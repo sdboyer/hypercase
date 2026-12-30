@@ -1,0 +1,77 @@
+{
+  "sections": [
+    {
+      "name": "in/sheet/A1",
+      "data": "=B1\n"
+    },
+    {
+      "name": "in/sheet/B1",
+      "data": "=A1\n"
+    },
+    {
+      "name": "flaws",
+      "data": "circular\n"
+    },
+    {
+      "name": "gaps",
+      "data": "evaluate/go Names each cell of the cycle once. Waits on sheets#7.\nvariant/* evaluate/go Names each cell of the cycle once. Waits on sheets#7.\nperturbation/looped/go evaluate/go Names the cell that refers to itself. Waits on sheets#8.\n"
+    },
+    {
+      "name": "out/evaluate/go/error.txt",
+      "data": "cycle: A1 -> B1 -> A1"
+    },
+    {
+      "name": "out/evaluate/go/failure",
+      "data": "evaluate failed: cycle: A1 -> B1 -> A1\n"
+    },
+    {
+      "name": "out/evaluate/go/outcome",
+      "data": "failed\n"
+    },
+    {
+      "name": "out/evaluate/rust/error.txt",
+      "data": "Y3ljbGU6IEExIP8gQjEK",
+      "base64": true
+    },
+    {
+      "name": "out/evaluate/rust/outcome",
+      "data": "failed\n"
+    },
+    {
+      "name": "variant/extra/about",
+      "data": "C1 is a number no formula refers to, so the cycle is the same.\n"
+    },
+    {
+      "name": "variant/extra/in/sheet/C1",
+      "data": "4\n"
+    },
+    {
+      "name": "variant/extra/out/evaluate/go/failure",
+      "data": "evaluate failed: cycle: A1 -> B1 -> A1\n"
+    },
+    {
+      "name": "variant/extra/out/evaluate/go/outcome",
+      "data": "failed\n"
+    },
+    {
+      "name": "perturbation/emptied/go/declined",
+      "data": "the base states circular, which emptied neither gives nor keeps\n"
+    },
+    {
+      "name": "perturbation/looped/go/in/sheet/A1",
+      "data": "=A1\n"
+    },
+    {
+      "name": "perturbation/looped/go/delete",
+      "data": "sheet/B1\n"
+    },
+    {
+      "name": "perturbation/looped/go/out/evaluate/go/error.txt",
+      "data": "cycle: A1 -> A1\n-- sheet/A1 --\n=A1\n"
+    },
+    {
+      "name": "perturbation/looped/go/out/evaluate/go/outcome",
+      "data": "failed\n"
+    }
+  ]
+}

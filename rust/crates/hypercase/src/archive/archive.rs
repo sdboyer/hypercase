@@ -48,9 +48,13 @@ impl CheckedArchive {
 }
 
 /// Parses an archive. txtar has no syntax errors, so parse always
-/// succeeds; [`Archive::check`] reports problems of the archive's form.
-/// Go: Parse, whose comment and sections share the bytes parsed; here each
-/// owns a copy.
+/// succeeds; [`Archive::check`] reports problems of the archive's form. An
+/// archive's file has only what people write, so the Archive parse returns
+/// has no case's out/ or via/ files, and
+/// [`CheckedArchive::variants`] lists none of the perturbations' variants:
+/// [`snapshot::read_merged`](crate::snapshot::read_merged) reads the
+/// archive with them. Go: Parse, whose comment and sections share the bytes
+/// parsed; here each owns a copy.
 pub fn parse(data: &[u8]) -> Archive {
     let ta = txtar::parse(data);
     Archive {

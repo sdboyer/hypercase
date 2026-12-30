@@ -1,0 +1,513 @@
+package snapshot
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/cases"
+	"github.com/sdboyer/hypercase/internal/conflict"
+	"github.com/sdboyer/hypercase/internal/lang"
+	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
+	"github.com/sdboyer/hypercase/internal/subtree"
+	"github.com/sdboyer/hypercase/root"
+)
+
+// loopArchive is the archive of the merged reader's tests, as a person
+// writes it: a cycle, with a hand-written variant, extra, whose cycle is
+// the same, and the gaps of a base's case, of the variant's case by
+// variant/*, of a case of the variant of the perturbation looped, and of
+// the variant of the perturbation emptied itself.
+const loopArchive = `A1 and B1 refer to each other.
+-- in/sheet/A1 --
+=B1
+-- in/sheet/B1 --
+=A1
+-- flaws --
+circular
+-- gaps --
+` + loopGaps + `-- variant/extra/about --
+C1 is a number no formula refers to, so the cycle is the same.
+-- variant/extra/in/sheet/C1 --
+4
+`
+
+// loopGaps is the archive's gaps section.
+const loopGaps = `evaluate/go Names each cell of the cycle once. Waits on sheets#7.
+variant/* evaluate/go Names each cell of the cycle once. Waits on sheets#7.
+perturbation/looped/go evaluate/go Names the cell that refers to itself. Waits on sheets#8.
+perturbation/emptied/go * Keeps a formula that refers to a cell the sheet has. Waits on sheets#9.
+`
+
+// loopGo are the members of the archive's packed file in the Go harness
+// directory of the module's root package, by name, as its update writes
+// them: the cases of evaluate in Go, whose error.txt of the base has no
+// final newline and whose error.txt of looped's variant has a line shaped
+// like a txtar marker, which txtar can't carry; the variant of looped, its
+// in/ and delete; emptied's decline; and a member of format, which no
+// package registers, so no update writes it.
+var loopGo = map[string]string{
+	"out/evaluate/outcome":                       "failed\n",
+	"out/evaluate/failure":                       "evaluate failed: cycle: A1 -> B1 -> A1\n",
+	"out/evaluate/error.txt":                     "cycle: A1 -> B1 -> A1",
+	"variant/extra/out/evaluate/outcome":         "failed\n",
+	"variant/extra/out/evaluate/failure":         "evaluate failed: cycle: A1 -> B1 -> A1\n",
+	"variant/extra/out/evaluate/error.txt":       "cycle: A1 -> B1 -> A1",
+	"perturbation/looped/in/sheet/A1":            "=A1\n",
+	"perturbation/looped/delete":                 "sheet/B1\n",
+	"perturbation/looped/out/evaluate/outcome":   "failed\n",
+	"perturbation/looped/out/evaluate/failure":   "evaluate failed: cycle: A1 -> A1\n",
+	"perturbation/looped/out/evaluate/error.txt": "cycle: A1 -> A1\n-- sheet/A1 --\n=A1\n",
+	"perturbation/emptied/declined":              "the base states circular, which emptied neither gives nor keeps\n",
+	"out/format/outcome":                         "passed\n",
+}
+
+// loopRust are the members of the archive's packed file in the Rust
+// harness directory of the package r: the base's case of evaluate in
+// Rust, whose error.txt has a byte that isn't UTF-8.
+var loopRust = map[string]string{
+	"out/evaluate/outcome":   "failed\n",
+	"out/evaluate/failure":   "evaluate failed: cycle: A1 -> B1 -> A1\n",
+	"out/evaluate/error.txt": "cycle: A1 \xff B1\n",
+}
+
+// loopMerged are the sections the merged reader reads of the archive, in
+// its order: the archive's own, and each member an update writes, by the
+// registries, named as the archive's grammar names it. format's member is
+// none of them.
+var loopMerged = []archive.Section{
+	{Name: "in/sheet/A1", Data: []byte("=B1\n")},
+	{Name: "in/sheet/B1", Data: []byte("=A1\n")},
+	{Name: "flaws", Data: []byte("circular\n")},
+	{Name: "gaps", Data: []byte(loopGaps)},
+	{Name: "out/evaluate/go/error.txt", Data: []byte("cycle: A1 -> B1 -> A1")},
+	{Name: "out/evaluate/go/failure", Data: []byte("evaluate failed: cycle: A1 -> B1 -> A1\n")},
+	{Name: "out/evaluate/go/outcome", Data: []byte("failed\n")},
+	{Name: "out/evaluate/rust/error.txt", Data: []byte("cycle: A1 \xff B1\n")},
+	{Name: "out/evaluate/rust/failure", Data: []byte("evaluate failed: cycle: A1 -> B1 -> A1\n")},
+	{Name: "out/evaluate/rust/outcome", Data: []byte("failed\n")},
+	{Name: "variant/extra/about", Data: []byte("C1 is a number no formula refers to, so the cycle is the same.\n")},
+	{Name: "variant/extra/in/sheet/C1", Data: []byte("4\n")},
+	{Name: "variant/extra/out/evaluate/go/error.txt", Data: []byte("cycle: A1 -> B1 -> A1")},
+	{Name: "variant/extra/out/evaluate/go/failure", Data: []byte("evaluate failed: cycle: A1 -> B1 -> A1\n")},
+	{Name: "variant/extra/out/evaluate/go/outcome", Data: []byte("failed\n")},
+	{Name: "perturbation/emptied/go/declined", Data: []byte("the base states circular, which emptied neither gives nor keeps\n")},
+	{Name: "perturbation/looped/go/in/sheet/A1", Data: []byte("=A1\n")},
+	{Name: "perturbation/looped/go/delete", Data: []byte("sheet/B1\n")},
+	{Name: "perturbation/looped/go/out/evaluate/go/error.txt", Data: []byte("cycle: A1 -> A1\n-- sheet/A1 --\n=A1\n")},
+	{Name: "perturbation/looped/go/out/evaluate/go/failure", Data: []byte("evaluate failed: cycle: A1 -> A1\n")},
+	{Name: "perturbation/looped/go/out/evaluate/go/outcome", Data: []byte("failed\n")},
+}
+
+// The registries of the merged reader's tests: the sheet's type in Go and
+// in Rust, the perturbations looped and emptied, which the Go root package
+// owns, and the suite evaluate, in each language.
+var (
+	loopFlaw    = registry.Flaw{Name: "circular", Description: "Some cell's formula refers back to itself, directly or through other cells."}
+	sheetDesc   = "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula."
+	rustSheet   = registry.TypeName{Spelling: "corpus::Sheet", Path: "corpus::Sheet"}
+	looped      = registry.Perturbation{Name: "looped", Description: "Makes A1 refer to itself, and removes B1.", Gives: []string{"circular"}, Owned: true}
+	emptied     = registry.Perturbation{Name: "emptied", Description: "Removes every formula but A1's.", Owned: true}
+	evaluateOut = []registry.Output{{Pattern: "error.txt", Description: "The cells of the cycle the sheet has, if any.", Inputs: registry.InputsNone}}
+)
+
+// evaluate is the suite evaluate over the sheet, which consumes typ.
+func evaluate(typ registry.TypeName) registry.Suite {
+	return registry.Suite{Name: "evaluate", Description: "Evaluates every cell of the sheet.", Consumes: typ, Corpora: []string{"sheet"},
+		Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: evaluateOut}
+}
+
+// mergedCorpus makes a module, the top of a git repository, whose corpus
+// root corp has the archive loop, with the registries of the Go root
+// package and of the Rust package r, each recording the root-package
+// check, and the packed files of loop that their updates write. It returns
+// the corpus root and the archive's path.
+func mergedCorpus(t *testing.T) (root.Corpus, string) {
+	t.Helper()
+	mod := newBareModule(t)
+	writeRegistryOf(t, mod, "corp", registry.Registry{
+		RootPackage: true,
+		Flaws:       []registry.Flaw{loopFlaw},
+		Types:       []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName, Perturbations: []registry.Perturbation{emptied, looped}}},
+		Suites:      []registry.Suite{evaluate(sheetTypeName)},
+	}, true)
+	r, err := introot.ParsePackage("r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	corp, err := introot.ParseRepoDir("corp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rust := registry.Registry{
+		CorpusRoot: corp, TestFiles: []string{"tests/[^.]*.rs"},
+		Update:      registry.Update{Dir: introot.TopDir(), Command: updateVar + "=1 cargo test --workspace"},
+		RootPackage: true,
+		Types:       []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: rustSheet}},
+		Suites:      []registry.Suite{evaluate(rustSheet)},
+	}
+	writeFile(t, filepath.Join(mod, filepath.FromSlash(registry.PathOf("rust", r))), rust.Marshal())
+	writeFile(t, filepath.Join(mod, "r", "tests", "corpus.rs"), []byte("// A rust harness.\n"))
+	writePacked(t, mod, registry.DirOf(lang.Go, introot.TopDir()), loopGo)
+	writePacked(t, mod, registry.DirOf("rust", r), loopRust)
+	c := corpusIn(t, mod, "corp")
+	path := filepath.Join(c.Dir(), "testdata", "sheet", "loop.txtar")
+	writeFile(t, path, []byte(loopArchive))
+	return c, path
+}
+
+// writePacked writes members, by name, as the packed file of the archive
+// loop in the harness directory dir, a slash path from the top of the
+// repository at top.
+func writePacked(t *testing.T, top, dir string, members map[string]string) {
+	t.Helper()
+	m := map[string][]byte{}
+	for name, data := range members {
+		m[name] = []byte(data)
+	}
+	data, err := subtree.Pack(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, packedPath(top, dir), data)
+}
+
+// packedPath is the path on disk of the packed file of the archive loop in
+// the harness directory dir, a slash path from the top of the repository
+// at top.
+func packedPath(top, dir string) string {
+	return filepath.Join(top, filepath.FromSlash(dir+"/"+subtree.PackedFile("sheet", "loop")))
+}
+
+// TestReadMerged: ReadMerged reads the archive merged with every member an
+// update writes for it, by the registries, in every language, each in its
+// place and named as the archive's grammar names it, byte for byte: an
+// output with no final newline, a line shaped like a txtar marker and a
+// byte that isn't UTF-8 among them. A member no update writes is left out.
+// The result is what the run's root-package check reads, by
+// subtree.ReadDeclared, and its variants are the hand-written one, then
+// the perturbations', the one emptied declined among them, where the
+// archive's file alone, as archive.Parse reads it, has the hand-written
+// one only, and no outputs.
+func TestReadMerged(t *testing.T) {
+	c, path := mergedCorpus(t)
+	a, err := ReadMerged(c, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(a.Comment) != "A1 and B1 refer to each other.\n" {
+		t.Errorf("the comment is %q", a.Comment)
+	}
+	if got, want := sectionLines(a.Sections), sectionLines(loopMerged); got != want {
+		t.Errorf("the merged sections are:\n%s\nwant:\n%s", got, want)
+	}
+	for _, s := range loopMerged {
+		if got, ok := a.Section(s.Name); !ok || !bytes.Equal(got, s.Data) {
+			t.Errorf("the section %s is %q, %v; want %q", s.Name, got, ok, s.Data)
+		}
+	}
+	if got, want := variantNames(a), []string{"variant/extra", "perturbation/emptied/go", "perturbation/looped/go"}; !slices.Equal(got, want) {
+		t.Errorf("the merged archive's variants are %v, want %v", got, want)
+	}
+
+	alone := archive.Parse([]byte(loopArchive))
+	if got, want := variantNames(alone), []string{"variant/extra"}; !slices.Equal(got, want) {
+		t.Errorf("the archive's file alone has the variants %v, want %v", got, want)
+	}
+	if _, ok := alone.Section("out/evaluate/go/outcome"); ok {
+		t.Error("the archive's file alone has an output")
+	}
+
+	top, rel, err := introot.RepoOnDisk(c.Dir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	at, err := introot.ParseRepoDir(rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := registry.ReadDeclared(os.DirFS(top), at, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, _, err := subtree.ReadDeclared(os.DirFS(top), d, "sheet", "loop", alone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := sectionLines(a.Sections), sectionLines(run.Sections); got != want || !bytes.Equal(a.Comment, run.Comment) {
+		t.Errorf("ReadMerged reads:\n%s\nand the run reads:\n%s", got, want)
+	}
+}
+
+// TestMarks: Marks of the merged archive is what the run reads with
+// cases.Marks: the base's case, the hand-written variant's that the
+// variant/* gap marks, as its failure is the base's, looped's variant's
+// case, and emptied's variant itself. Of the archive's file alone, which
+// has no failure files, the variant/* gap marks nothing.
+func TestMarks(t *testing.T) {
+	c, path := mergedCorpus(t)
+	a, err := ReadMerged(c, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evaluate := archive.NewTestID("evaluate", lang.Go)
+	looped, emptied := archive.PerturbationID("looped", lang.Go), archive.PerturbationID("emptied", lang.Go)
+	extra := archive.VariantID("extra")
+	want := map[Case]Mark{
+		{Test: evaluate}:                {Gaps: "gaps", Line: 1, Text: "Names each cell of the cycle once. Waits on sheets#7."},
+		{Input: extra, Test: evaluate}:  {Input: extra, Gaps: "gaps", Line: 2, Text: "Names each cell of the cycle once. Waits on sheets#7."},
+		{Input: looped, Test: evaluate}: {Input: looped, Gaps: "gaps", Line: 3, Text: "Names the cell that refers to itself. Waits on sheets#8."},
+		{Input: emptied}:                {Input: emptied, Gaps: "gaps", Line: 4, Text: "Keeps a formula that refers to a cell the sheet has. Waits on sheets#9."},
+	}
+	got := Marks(a)
+	if s, w := markLines(got), markLines(want); s != w {
+		t.Errorf("Marks gives:\n%s\nwant:\n%s", s, w)
+	}
+	run := map[Case]Mark{}
+	for c, m := range cases.Marks(a) {
+		run[Case{c.Input, c.Test}] = Mark{m.Input, m.Gaps, m.Line, m.Text}
+	}
+	if s, w := markLines(got), markLines(run); s != w {
+		t.Errorf("Marks gives:\n%s\nand the run reads:\n%s", s, w)
+	}
+	alone := Marks(archive.Parse([]byte(loopArchive)))
+	if _, ok := alone[Case{Input: extra, Test: evaluate}]; ok || len(alone) != 3 {
+		t.Errorf("Marks of the archive's file alone gives:\n%s\nwant every mark but the variant's", markLines(alone))
+	}
+}
+
+// TestReadMergedLock: ReadMerged reads the archive and its packed files
+// under the corpus root's lock, shared, so it waits while an update, which
+// takes it exclusively, writes them: while the test has the lock
+// exclusively, ReadMerged is still running a second later, and returns the
+// merged archive once the test releases it.
+func TestReadMergedLock(t *testing.T) {
+	c, path := mergedCorpus(t)
+	release, err := rootlock.Exclusive(introot.LockIn(c.Dir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type read struct {
+		a   *archive.Archive
+		err error
+	}
+	done := make(chan read, 1)
+	go func() {
+		a, err := ReadMerged(c, path)
+		done <- read{a, err}
+	}()
+	select {
+	case r := <-done:
+		release()
+		t.Fatalf("ReadMerged returned while the test had the lock exclusively: %v", r.err)
+	case <-time.After(time.Second):
+	}
+	release()
+	r := <-done
+	if r.err != nil {
+		t.Fatalf("ReadMerged failed once the test released the lock: %v", r.err)
+	}
+	if got, want := sectionLines(r.a.Sections), sectionLines(loopMerged); got != want {
+		t.Errorf("once the test released the lock, the merged sections are:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestReadMergedRefuses: ReadMerged returns no archive, and the run's
+// message where a run fails, wherever a run would fail or no update writes
+// the archive's files: a registry the run refuses, as stale or for git's
+// conflict markers; registries that disagree; a language none of whose
+// registries records the root-package check; a packed file that can't be
+// read, or that has git's conflict markers; a symbolic link in a harness
+// directory; an archive outside a corpus's directory, or none; a corpus
+// root no registry names; a corpus no registry declares; and an archive
+// with problems of form. A message names a registry by its path from the
+// module root, and a packed file by its path from the top.
+func TestReadMergedRefuses(t *testing.T) {
+	const archivePath = "corp/testdata/sheet/loop.txtar"
+	goDir := registry.DirOf(lang.Go, introot.TopDir())
+	for _, tt := range []struct {
+		name   string
+		change func(t *testing.T, c root.Corpus, path string) string // returns the path to read
+		want   string
+	}{
+		{
+			name: "a stale registry",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				pkg := filepath.Join(c.Module(), "gone")
+				writeRegistryOf(t, pkg, "corp", registry.Registry{Types: []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName}}}, false)
+				return path
+			},
+			want: "testdata/hypercase/go/gone/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\nDelete its harness directory, testdata/hypercase/go/gone/, or restore its package's tests.",
+		},
+		{
+			name: "a registry with git's conflict markers",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				p := filepath.Join(c.Module(), filepath.FromSlash(registry.PathOf(lang.Go, introot.TopDir())))
+				data := readFile(t, p)
+				writeFile(t, p, append([]byte("<<<<<<< HEAD\n=======\n>>>>>>> main\n"), data...))
+				return path
+			},
+			want: "testdata/hypercase/go/_top/registry.json has git's conflict markers at byte 0. " + conflict.Procedure,
+		},
+		{
+			name: "registries that disagree",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				writeRegistryOf(t, filepath.Join(c.Module(), "other"), "corp", registry.Registry{Flaws: []registry.Flaw{{Name: "circular", Description: "Another."}}, Types: []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName}}}, true)
+				return path
+			},
+			want: "the registries of the corpus root corp disagree: ",
+		},
+		{
+			name: "a language with no root-package check",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				p := filepath.Join(c.Module(), filepath.FromSlash(registry.PathOf("rust", mustPackage(t, "r"))))
+				g, err := registry.Parse(readFile(t, p))
+				if err != nil {
+					t.Fatal(err)
+				}
+				g.RootPackage = false
+				writeFile(t, p, g.Marshal())
+				return path
+			},
+			want: "for the corpus root corp, no rust registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister the root-package check in one rust package over the corpus root, then run that package's update, which records the check in its registry.",
+		},
+		{
+			name: "a packed file that can't be read",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				writeFile(t, packedPath(c.Module(), goDir), []byte("== out/evaluate/outcome 9 ==\nfailed\n"))
+				return path
+			},
+			want: "reading the files of " + archivePath + " in the harness directories: testdata/hypercase/go/_top/sheet/loop.hypercase, at byte 0: the member out/evaluate/outcome has 9 bytes by its header, which run past the end of the file, 7 bytes on",
+		},
+		{
+			name: "a packed file with git's conflict markers",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				writeFile(t, packedPath(c.Module(), goDir), []byte("== out/evaluate/outcome 7 ==\n<<<<<<< HEAD\nfailed\n=======\npassed\n>>>>>>> main\n\n"))
+				return path
+			},
+			want: "reading the files of " + archivePath + " in the harness directories: testdata/hypercase/go/_top/sheet/loop.hypercase has git's conflict markers at byte 29. " + conflict.Procedure,
+		},
+		{
+			name: "a symbolic link in a harness directory",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				p := packedPath(c.Module(), goDir)
+				if err := os.Rename(p, p+".real"); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(filepath.Base(p)+".real", p); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+			want: "reading the files of " + archivePath + " in the harness directories: testdata/hypercase/go/_top/sheet/loop.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to",
+		},
+		{
+			name: "an archive outside a corpus's directory",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				p := filepath.Join(c.Module(), "testdata", "sheet", "loop.txtar")
+				writeFile(t, p, []byte(loopArchive))
+				return p
+			},
+			want: "isn't in a corpus's directory under ",
+		},
+		{
+			name: "no archive",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				return filepath.Join(filepath.Dir(path), "gone.txtar")
+			},
+			want: "gone.txtar: no such file or directory.\nName an archive that exists, and that can be read.",
+		},
+		{
+			name: "a corpus no registry declares",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				p := filepath.Join(c.Dir(), "testdata", "notes", "loop.txtar")
+				writeFile(t, p, []byte(loopArchive))
+				return p
+			},
+			want: "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.",
+		},
+		{
+			name: "an archive with problems of form",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				writeFile(t, path, []byte(loopArchive+"-- notes --\nx\n"))
+				return path
+			},
+			want: archivePath + " has problems of form, so none of its cases run, and no update writes their files:\n  notes: ",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c, path := mergedCorpus(t)
+			a, err := ReadMerged(c, tt.change(t, c, path))
+			if a != nil || err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("ReadMerged gives %v and:\n%v\nwant no archive, and an error containing:\n%s", a != nil, err, tt.want)
+			}
+		})
+	}
+}
+
+// TestReadMergedNoRegistry: a corpus root no registry names has no file an
+// update writes, so ReadMerged refuses it, saying to run the updates, and
+// so does a corpus root in no git repository.
+func TestReadMergedNoRegistry(t *testing.T) {
+	mod := newBareModule(t)
+	c := corpusIn(t, mod, "corp")
+	path := filepath.Join(c.Dir(), "testdata", "sheet", "loop.txtar")
+	writeFile(t, path, []byte(loopArchive))
+	_, err := ReadMerged(c, path)
+	is(t, err, "no registry names the corpus root corp as its corpus root, so no update writes the files of corp/testdata/sheet/loop.txtar.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.")
+
+	if err := os.Remove(filepath.Join(mod, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	_, err = ReadMerged(c, path)
+	fails(t, err, "the corpus root corp has no registry: no directory, from ", "so it is in no git repository, and a repository's registries are at its top, so no update writes the files of corp/testdata/sheet/loop.txtar.")
+	if _, err := ReadMerged(root.Corpus{}, path); err == nil || !strings.HasPrefix(err.Error(), "ReadMerged was given no corpus root.") {
+		t.Errorf("ReadMerged of no corpus root gives %v", err)
+	}
+}
+
+// mustPackage is the package at dir, a slash path from the top.
+func mustPackage(t *testing.T, dir string) introot.RepoDir {
+	t.Helper()
+	p, err := introot.ParsePackage(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// sectionLines is each section's name and bytes, quoted, a line each.
+func sectionLines(ss []archive.Section) string {
+	var b strings.Builder
+	for _, s := range ss {
+		fmt.Fprintf(&b, "%s %q\n", s.Name, s.Data)
+	}
+	return b.String()
+}
+
+// variantNames are the archive's variants, by their inputs' names.
+func variantNames(a *archive.Archive) []string {
+	var names []string
+	for _, v := range a.Variants() {
+		names = append(names, v.ID.String())
+	}
+	return names
+}
+
+// markLines is each mark, a line each, sorted.
+func markLines(m map[Case]Mark) string {
+	var lines []string
+	for c, mk := range m {
+		lines = append(lines, fmt.Sprintf("%s %s: %s %s:%d %s", c.Input, c.Test, mk.Input, mk.Gaps, mk.Line, mk.Text))
+	}
+	slices.Sort(lines)
+	return strings.Join(lines, "\n")
+}

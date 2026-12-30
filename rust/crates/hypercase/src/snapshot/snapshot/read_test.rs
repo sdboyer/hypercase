@@ -1,0 +1,736 @@
+// Ported from github.com/sdboyer/hypercase/snapshot/read_test.go.
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+//
+// The fixture's languages are swapped from Go's, as the other tests here
+// swap them: the root package's registry is Rust's, and the package r's is
+// Go's.
+
+use std::collections::BTreeMap;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use super::helpers_test::{
+    Temps, corpus_in, fails, is, join, new_bare_module, read_file, sheet_type_name, write_file,
+    write_registry_of,
+};
+use super::{Case, Mark, marks, read_merged};
+use crate::archive::{self, CheckedArchive, InputId, Section, TestId};
+use crate::internal::conflict;
+use crate::internal::registry::{self, Registry};
+use crate::internal::root as introot;
+use crate::internal::{cases, osfs, rootlock, subtree};
+use crate::root::Corpus;
+use crate::toolchain::LANG;
+
+/// The archive of the merged reader's tests, as a person writes it: a
+/// cycle, with a hand-written variant, extra, whose cycle is the same, and
+/// the gaps of a base's case, of the variant's case by `variant/*`, of a
+/// case of the variant of the perturbation looped, and of the variant of
+/// the perturbation emptied itself. Go: loopArchive.
+fn loop_archive() -> String {
+    format!(
+        "A1 and B1 refer to each other.
+-- in/sheet/A1 --
+=B1
+-- in/sheet/B1 --
+=A1
+-- flaws --
+circular
+-- gaps --
+{}-- variant/extra/about --
+C1 is a number no formula refers to, so the cycle is the same.
+-- variant/extra/in/sheet/C1 --
+4
+",
+        LOOP_GAPS
+    )
+}
+
+/// The archive's gaps section. Go: loopGaps.
+const LOOP_GAPS: &str = "evaluate/rust Names each cell of the cycle once. Waits on sheets#7.
+variant/* evaluate/rust Names each cell of the cycle once. Waits on sheets#7.
+perturbation/looped/rust evaluate/rust Names the cell that refers to itself. Waits on sheets#8.
+perturbation/emptied/rust * Keeps a formula that refers to a cell the sheet has. Waits on sheets#9.
+";
+
+/// The members of the archive's packed file in the Rust harness directory
+/// of the workspace's root package, by name, as its update writes them: the
+/// cases of evaluate in Rust, whose error.txt of the base has no final
+/// newline and whose error.txt of looped's variant has a line shaped like a
+/// txtar marker, which txtar can't carry; the variant of looped, its in/ and
+/// delete; emptied's decline; and a member of format, which no package
+/// registers, so no update writes it. Go: loopGo.
+const LOOP_OWN: &[(&str, &[u8])] = &[
+    ("out/evaluate/outcome", b"failed\n"),
+    (
+        "out/evaluate/failure",
+        b"evaluate failed: cycle: A1 -> B1 -> A1\n",
+    ),
+    ("out/evaluate/error.txt", b"cycle: A1 -> B1 -> A1"),
+    ("variant/extra/out/evaluate/outcome", b"failed\n"),
+    (
+        "variant/extra/out/evaluate/failure",
+        b"evaluate failed: cycle: A1 -> B1 -> A1\n",
+    ),
+    (
+        "variant/extra/out/evaluate/error.txt",
+        b"cycle: A1 -> B1 -> A1",
+    ),
+    ("perturbation/looped/in/sheet/A1", b"=A1\n"),
+    ("perturbation/looped/delete", b"sheet/B1\n"),
+    ("perturbation/looped/out/evaluate/outcome", b"failed\n"),
+    (
+        "perturbation/looped/out/evaluate/failure",
+        b"evaluate failed: cycle: A1 -> A1\n",
+    ),
+    (
+        "perturbation/looped/out/evaluate/error.txt",
+        b"cycle: A1 -> A1\n-- sheet/A1 --\n=A1\n",
+    ),
+    (
+        "perturbation/emptied/declined",
+        b"the base states circular, which emptied neither gives nor keeps\n",
+    ),
+    ("out/format/outcome", b"passed\n"),
+];
+
+/// The members of the archive's packed file in the Go harness directory of
+/// the package r: the base's case of evaluate in Go, whose error.txt has a
+/// byte that isn't UTF-8. Go: loopRust.
+const LOOP_OTHER: &[(&str, &[u8])] = &[
+    ("out/evaluate/outcome", b"failed\n"),
+    (
+        "out/evaluate/failure",
+        b"evaluate failed: cycle: A1 -> B1 -> A1\n",
+    ),
+    ("out/evaluate/error.txt", b"cycle: A1 \xff B1\n"),
+];
+
+/// The sections the merged reader reads of the archive, in its order: the
+/// archive's own, and each member an update writes, by the registries,
+/// named as the archive's grammar names it. format's member is none of
+/// them. Go: loopMerged.
+fn loop_merged() -> Vec<Section> {
+    let sections: &[(&str, &[u8])] = &[
+        ("in/sheet/A1", b"=B1\n"),
+        ("in/sheet/B1", b"=A1\n"),
+        ("flaws", b"circular\n"),
+        ("gaps", LOOP_GAPS.as_bytes()),
+        ("out/evaluate/go/error.txt", b"cycle: A1 \xff B1\n"),
+        (
+            "out/evaluate/go/failure",
+            b"evaluate failed: cycle: A1 -> B1 -> A1\n",
+        ),
+        ("out/evaluate/go/outcome", b"failed\n"),
+        ("out/evaluate/rust/error.txt", b"cycle: A1 -> B1 -> A1"),
+        (
+            "out/evaluate/rust/failure",
+            b"evaluate failed: cycle: A1 -> B1 -> A1\n",
+        ),
+        ("out/evaluate/rust/outcome", b"failed\n"),
+        (
+            "variant/extra/about",
+            b"C1 is a number no formula refers to, so the cycle is the same.\n",
+        ),
+        ("variant/extra/in/sheet/C1", b"4\n"),
+        (
+            "variant/extra/out/evaluate/rust/error.txt",
+            b"cycle: A1 -> B1 -> A1",
+        ),
+        (
+            "variant/extra/out/evaluate/rust/failure",
+            b"evaluate failed: cycle: A1 -> B1 -> A1\n",
+        ),
+        ("variant/extra/out/evaluate/rust/outcome", b"failed\n"),
+        (
+            "perturbation/emptied/rust/declined",
+            b"the base states circular, which emptied neither gives nor keeps\n",
+        ),
+        ("perturbation/looped/rust/in/sheet/A1", b"=A1\n"),
+        ("perturbation/looped/rust/delete", b"sheet/B1\n"),
+        (
+            "perturbation/looped/rust/out/evaluate/rust/error.txt",
+            b"cycle: A1 -> A1\n-- sheet/A1 --\n=A1\n",
+        ),
+        (
+            "perturbation/looped/rust/out/evaluate/rust/failure",
+            b"evaluate failed: cycle: A1 -> A1\n",
+        ),
+        (
+            "perturbation/looped/rust/out/evaluate/rust/outcome",
+            b"failed\n",
+        ),
+    ];
+    sections
+        .iter()
+        .map(|(name, data)| Section {
+            name: (*name).to_owned(),
+            data: data.to_vec(),
+        })
+        .collect()
+}
+
+const SHEET_DESC: &str =
+    "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.";
+
+/// The flaw the archive states. Go: loopFlaw.
+fn loop_flaw() -> registry::Flaw {
+    registry::Flaw {
+        name: "circular".to_owned(),
+        description: "Some cell's formula refers back to itself, directly or through other cells."
+            .to_owned(),
+    }
+}
+
+/// The sheet's type as the Go registry of r records it. Go: rustSheet.
+fn go_sheet() -> registry::TypeName {
+    registry::TypeName {
+        spelling: "m.Sheet".to_owned(),
+        path: "example.com/m.Sheet".to_owned(),
+    }
+}
+
+/// The sheet's type in the root package's registry, with the perturbations
+/// emptied and looped, which the root package owns.
+fn sheet_type(
+    typ: registry::TypeName,
+    perturbations: Vec<registry::Perturbation>,
+) -> registry::Type {
+    registry::Type {
+        dir: "sheet".to_owned(),
+        description: SHEET_DESC.to_owned(),
+        r#type: typ,
+        perturbations,
+    }
+}
+
+/// The perturbations of the root package. Go: emptied and looped.
+fn perturbations() -> Vec<registry::Perturbation> {
+    vec![
+        registry::Perturbation {
+            name: "emptied".to_owned(),
+            description: "Removes every formula but A1's.".to_owned(),
+            owned: true,
+            ..registry::Perturbation::default()
+        },
+        registry::Perturbation {
+            name: "looped".to_owned(),
+            description: "Makes A1 refer to itself, and removes B1.".to_owned(),
+            gives: vec!["circular".to_owned()],
+            owned: true,
+            ..registry::Perturbation::default()
+        },
+    ]
+}
+
+/// The suite evaluate over the sheet, which consumes `typ`. Go: evaluate.
+fn evaluate(typ: registry::TypeName) -> registry::Suite {
+    registry::Suite {
+        name: "evaluate".to_owned(),
+        description: "Evaluates every cell of the sheet.".to_owned(),
+        consumes: typ,
+        corpora: vec!["sheet".to_owned()],
+        paths: vec![registry::Path {
+            corpus: "sheet".to_owned(),
+            ..registry::Path::default()
+        }],
+        probe: Some(false),
+        outputs: vec![registry::Output {
+            pattern: "error.txt".to_owned(),
+            description: "The cells of the cycle the sheet has, if any.".to_owned(),
+            inputs: registry::INPUTS_NONE.to_owned(),
+        }],
+        ..registry::Suite::default()
+    }
+}
+
+/// The package at `dir`, a slash path from the top. Go: mustPackage.
+fn must_package(dir: &str) -> introot::RepoDir {
+    introot::parse_package(dir).unwrap_or_else(|err| panic!("{err}"))
+}
+
+/// Makes a workspace, the top of a git repository, whose corpus root corp
+/// has the archive loop, with the registries of the Rust root package and
+/// of the Go package r, each recording the root-package check, and the
+/// packed files of loop that their updates write. It returns the corpus
+/// root and the archive's path. Go: mergedCorpus.
+fn merged_corpus(t: &Temps) -> (Corpus, String) {
+    let module = new_bare_module(t);
+    write_registry_of(
+        &module,
+        "corp",
+        &Registry {
+            root_package: true,
+            flaws: vec![loop_flaw()],
+            types: vec![sheet_type(sheet_type_name(), perturbations())],
+            suites: vec![evaluate(sheet_type_name())],
+            ..Registry::default()
+        },
+        true,
+    );
+    let r = must_package("r");
+    let go = Registry {
+        corpus_root: introot::parse_repo_dir("corp").unwrap_or_else(|err| panic!("{err}")),
+        test_files: vec!["[^._]*_test.go".to_owned()],
+        update: registry::Update {
+            dir: introot::top_dir(),
+            command: "M_UPDATE_GOLDEN=1 go test ./...".to_owned(),
+        },
+        root_package: true,
+        types: vec![sheet_type(go_sheet(), Vec::new())],
+        suites: vec![evaluate(go_sheet())],
+        ..Registry::default()
+    };
+    write_file(
+        &join(&module, &registry::path_of(LANG.go, &r)),
+        &go.marshal(),
+    );
+    write_file(&join(&module, "r/m_test.go"), b"package m\n");
+    write_packed(
+        &module,
+        &registry::dir_of(LANG.rust, &introot::top_dir()),
+        LOOP_OWN,
+    );
+    write_packed(&module, &registry::dir_of(LANG.go, &r), LOOP_OTHER);
+    let c = corpus_in(&module, "corp");
+    let path = join(&c.dir(), "testdata/sheet/loop.txtar");
+    write_file(&path, loop_archive().as_bytes());
+    (c, path)
+}
+
+/// Writes `members`, by name, as the packed file of the archive loop in the
+/// harness directory `dir`, a slash path from the top of the repository at
+/// `top`. Go: writePacked.
+fn write_packed(top: &str, dir: &str, members: &[(&str, &[u8])]) {
+    let m: BTreeMap<String, Vec<u8>> = members
+        .iter()
+        .map(|(n, d)| ((*n).to_owned(), d.to_vec()))
+        .collect();
+    write_file(
+        &packed_path(top, dir),
+        &subtree::pack(&m).unwrap_or_else(|err| panic!("{err}")),
+    );
+}
+
+/// The path on disk of the packed file of the archive loop in the harness
+/// directory `dir`, a slash path from the top of the repository at `top`.
+/// Go: packedPath.
+fn packed_path(top: &str, dir: &str) -> String {
+    join(
+        top,
+        &format!("{dir}/{}", subtree::packed_file("sheet", "loop")),
+    )
+}
+
+/// read_merged reads the archive merged with every member an update writes
+/// for it, by the registries, in every language, each in its place and
+/// named as the archive's grammar names it, byte for byte: an output with
+/// no final newline, a line shaped like a txtar marker and a byte that
+/// isn't UTF-8 among them. A member no update writes is left out. The
+/// result is what the run's root-package check reads, by
+/// subtree::read_declared, and its variants are the hand-written one, then
+/// the perturbations', the one emptied declined among them, where the
+/// archive's file alone, as archive::parse reads it, has the hand-written
+/// one only, and no outputs. Go: TestReadMerged.
+#[test]
+fn test_read_merged() {
+    let t = Temps::default();
+    let (c, path) = merged_corpus(&t);
+    let a = read_merged(&c, &path).unwrap_or_else(|err| panic!("{err}"));
+    assert!(
+        a.archive().comment == b"A1 and B1 refer to each other.\n",
+        "the comment is {:?}",
+        String::from_utf8_lossy(&a.archive().comment)
+    );
+    let (got, want) = (
+        section_lines(&a.archive().sections),
+        section_lines(&loop_merged()),
+    );
+    assert!(
+        got == want,
+        "the merged sections are:\n{got}\nwant:\n{want}"
+    );
+    for s in loop_merged() {
+        assert!(
+            a.archive().section(&s.name) == Some(s.data.as_slice()),
+            "the section {} is {:?}; want {:?}",
+            s.name,
+            a.archive().section(&s.name),
+            s.data
+        );
+    }
+    let want = [
+        "variant/extra",
+        "perturbation/emptied/rust",
+        "perturbation/looped/rust",
+    ];
+    assert!(
+        variant_names(&a) == want,
+        "the merged archive's variants are {:?}, want {want:?}",
+        variant_names(&a)
+    );
+
+    let alone = archive::parse(loop_archive().as_bytes());
+    let checked = alone.check().unwrap_or_else(|ps| panic!("{ps:?}"));
+    assert!(
+        variant_names(&checked) == ["variant/extra"],
+        "the archive's file alone has the variants {:?}, want [variant/extra]",
+        variant_names(&checked)
+    );
+    assert!(
+        alone.section("out/evaluate/rust/outcome").is_none(),
+        "the archive's file alone has an output"
+    );
+
+    let (top, rel) = introot::repo_on_disk(&c.dir()).unwrap_or_else(|err| panic!("{err}"));
+    let at = introot::parse_repo_dir(&rel).unwrap_or_else(|err| panic!("{err}"));
+    let d = registry::read_declared(&osfs::dir_fs(&top), &at, false)
+        .unwrap_or_else(|err| panic!("{err:?}"));
+    let (run, _) = subtree::read_declared(&osfs::dir_fs(&top), &d, "sheet", "loop", &alone)
+        .unwrap_or_else(|err| panic!("{err}"));
+    let (got, want) = (
+        section_lines(&a.archive().sections),
+        section_lines(&run.sections),
+    );
+    assert!(
+        got == want && a.archive().comment == run.comment,
+        "read_merged reads:\n{got}\nand the run reads:\n{want}"
+    );
+}
+
+/// marks of the merged archive is what the run reads with cases::marks: the
+/// base's case, the hand-written variant's that the `variant/*` gap marks,
+/// as its failure is the base's, looped's variant's case, and emptied's
+/// variant itself. Of the archive's file alone, which has no failure files,
+/// the `variant/*` gap marks nothing. Go: TestMarks.
+#[test]
+fn test_marks() {
+    let t = Temps::default();
+    let (c, path) = merged_corpus(&t);
+    let a = read_merged(&c, &path).unwrap_or_else(|err| panic!("{err}"));
+    let evaluate = TestId::new("evaluate", LANG.rust);
+    let looped = InputId::perturbation("looped", LANG.rust);
+    let emptied = InputId::perturbation("emptied", LANG.rust);
+    let extra = InputId::variant("extra");
+    let mark = |input: &InputId, line: usize, text: &str| Mark {
+        input: input.clone(),
+        gaps: "gaps".to_owned(),
+        line,
+        text: text.as_bytes().to_vec(),
+    };
+    let case = |input: &InputId, test: &TestId| Case {
+        input: input.clone(),
+        test: test.clone(),
+    };
+    let want = BTreeMap::from([
+        (
+            case(&InputId::BASE, &evaluate),
+            mark(
+                &InputId::BASE,
+                1,
+                "Names each cell of the cycle once. Waits on sheets#7.",
+            ),
+        ),
+        (
+            case(&extra, &evaluate),
+            mark(
+                &extra,
+                2,
+                "Names each cell of the cycle once. Waits on sheets#7.",
+            ),
+        ),
+        (
+            case(&looped, &evaluate),
+            mark(
+                &looped,
+                3,
+                "Names the cell that refers to itself. Waits on sheets#8.",
+            ),
+        ),
+        (
+            case(&emptied, &TestId::ZERO),
+            mark(
+                &emptied,
+                4,
+                "Keeps a formula that refers to a cell the sheet has. Waits on sheets#9.",
+            ),
+        ),
+    ]);
+    let got = marks(&a);
+    let (s, w) = (mark_lines(&got), mark_lines(&want));
+    assert!(s == w, "marks gives:\n{s}\nwant:\n{w}");
+    let run = cases::marks(&a);
+    let (s, w) = (mark_lines(&got), mark_lines(&run));
+    assert!(s == w, "marks gives:\n{s}\nand the run reads:\n{w}");
+    let alone = marks(
+        &archive::parse(loop_archive().as_bytes())
+            .check()
+            .unwrap_or_else(|ps| panic!("{ps:?}")),
+    );
+    assert!(
+        !alone.contains_key(&case(&extra, &evaluate)) && alone.len() == 3,
+        "marks of the archive's file alone gives:\n{}\nwant every mark but the variant's",
+        mark_lines(&alone)
+    );
+}
+
+/// read_merged reads the archive and its packed files under the corpus
+/// root's lock, shared, so it waits while an update, which takes it
+/// exclusively, writes them: while the test has the lock exclusively,
+/// read_merged is still running a second later, and returns the merged
+/// archive once the test releases it. Go: TestReadMergedLock.
+#[test]
+fn test_read_merged_lock() {
+    let t = Temps::default();
+    let (c, path) = merged_corpus(&t);
+    let taken =
+        rootlock::exclusive(&introot::lock_in(&c.dir())).unwrap_or_else(|err| panic!("{err}"));
+    let read = std::thread::scope(|s| {
+        let (done, finished) = mpsc::channel();
+        let (c, path) = (&c, &path);
+        s.spawn(move || {
+            let _ = done.send(read_merged(c, path));
+        });
+        if let Ok(r) = finished.recv_timeout(Duration::from_secs(1)) {
+            drop(taken);
+            panic!(
+                "read_merged returned while the test had the lock exclusively: {:?}",
+                r.map(|_| "an archive")
+            );
+        }
+        drop(taken);
+        finished.recv().expect("read_merged's result")
+    });
+    let a = read.unwrap_or_else(|err| panic!("read_merged failed once the test released the lock: {err}"));
+    let (got, want) = (section_lines(&a.archive().sections), section_lines(&loop_merged()));
+    assert!(
+        got == want,
+        "once the test released the lock, the merged sections are:\n{got}\nwant:\n{want}"
+    );
+}
+
+/// A change to the fixture, given the corpus root and the archive's path,
+/// which returns the path to read.
+type Change = fn(&Corpus, &str) -> String;
+
+/// read_merged returns no archive, and the run's message where a run fails,
+/// wherever a run would fail or no update writes the archive's files: a
+/// registry the run refuses, as stale or for git's conflict markers;
+/// registries that disagree; a language none of whose registries records
+/// the root-package check; a packed file that can't be read, or that has
+/// git's conflict markers; a symbolic link in a harness directory; an
+/// archive outside a corpus's directory, or none; a corpus root no registry
+/// names; a corpus no registry declares; and an archive with problems of
+/// form. A message names a registry by its path from the workspace root,
+/// and a packed file by its path from the top. Go: TestReadMergedRefuses.
+#[test]
+fn test_read_merged_refuses() {
+    const ARCHIVE_PATH: &str = "corp/testdata/sheet/loop.txtar";
+    let own_dir = || registry::dir_of(LANG.rust, &introot::top_dir());
+    let procedure = conflict::PROCEDURE;
+    let table: Vec<(&str, Change, String)> = vec![
+        (
+            "a stale registry",
+            |c, path| {
+                let pkg = join(c.workspace(), "gone");
+                write_registry_of(
+                    &pkg,
+                    "corp",
+                    &Registry {
+                        types: vec![sheet_type(sheet_type_name(), Vec::new())],
+                        ..Registry::default()
+                    },
+                    false,
+                );
+                path.to_owned()
+            },
+            "testdata/hypercase/rust/gone/registry.json is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\nDelete its harness directory, testdata/hypercase/rust/gone/, or restore its package's tests.".to_owned(),
+        ),
+        (
+            "a registry with git's conflict markers",
+            |c, path| {
+                let p = join(c.workspace(), &registry::path_of(LANG.rust, &introot::top_dir()));
+                let data = read_file(&p);
+                write_file(&p, &[b"<<<<<<< HEAD\n=======\n>>>>>>> main\n".as_slice(), &data].concat());
+                path.to_owned()
+            },
+            format!("testdata/hypercase/rust/_top/registry.json has git's conflict markers at byte 0. {procedure}"),
+        ),
+        (
+            "registries that disagree",
+            |c, path| {
+                write_registry_of(
+                    &join(c.workspace(), "other"),
+                    "corp",
+                    &Registry {
+                        flaws: vec![registry::Flaw {
+                            name: "circular".to_owned(),
+                            description: "Another.".to_owned(),
+                        }],
+                        types: vec![sheet_type(sheet_type_name(), Vec::new())],
+                        ..Registry::default()
+                    },
+                    true,
+                );
+                path.to_owned()
+            },
+            "the registries of the corpus root corp disagree: ".to_owned(),
+        ),
+        (
+            "a language with no root-package check",
+            |c, path| {
+                let p = join(c.workspace(), &registry::path_of(LANG.go, &must_package("r")));
+                let mut g = registry::parse(&read_file(&p)).unwrap_or_else(|err| panic!("{err}"));
+                g.root_package = false;
+                write_file(&p, &g.marshal());
+                path.to_owned()
+            },
+            "for the corpus root corp, no go registry records a root-package check, so no run of that language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister the root-package check in one go package over the corpus root, then run that package's update, which records the check in its registry.".to_owned(),
+        ),
+        (
+            "a packed file that can't be read",
+            |c, path| {
+                let dir = registry::dir_of(LANG.rust, &introot::top_dir());
+                write_file(&packed_path(c.workspace(), &dir), b"== out/evaluate/outcome 9 ==\nfailed\n");
+                path.to_owned()
+            },
+            format!("reading the files of {ARCHIVE_PATH} in the harness directories: {}/sheet/loop.hypercase, at byte 0: the member out/evaluate/outcome has 9 bytes by its header, which run past the end of the file, 7 bytes on", own_dir()),
+        ),
+        (
+            "a packed file with git's conflict markers",
+            |c, path| {
+                let dir = registry::dir_of(LANG.rust, &introot::top_dir());
+                write_file(
+                    &packed_path(c.workspace(), &dir),
+                    b"== out/evaluate/outcome 7 ==\n<<<<<<< HEAD\nfailed\n=======\npassed\n>>>>>>> main\n\n",
+                );
+                path.to_owned()
+            },
+            format!("reading the files of {ARCHIVE_PATH} in the harness directories: {}/sheet/loop.hypercase has git's conflict markers at byte 29. {procedure}", own_dir()),
+        ),
+        (
+            "a symbolic link in a harness directory",
+            |c, path| {
+                let dir = registry::dir_of(LANG.rust, &introot::top_dir());
+                let p = packed_path(c.workspace(), &dir);
+                std::fs::rename(&p, format!("{p}.real")).unwrap_or_else(|err| panic!("{err}"));
+                std::os::unix::fs::symlink(format!("{}.real", jenny::fs::base(&p)), &p)
+                    .unwrap_or_else(|err| panic!("{err}"));
+                path.to_owned()
+            },
+            format!("reading the files of {ARCHIVE_PATH} in the harness directories: {}/sheet/loop.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to", own_dir()),
+        ),
+        (
+            "an archive outside a corpus's directory",
+            |c, _| {
+                let p = join(c.workspace(), "testdata/sheet/loop.txtar");
+                write_file(&p, loop_archive().as_bytes());
+                p
+            },
+            "isn't in a corpus's directory under ".to_owned(),
+        ),
+        (
+            "no archive",
+            |_, path| join(&jenny::fs::dir(path), "gone.txtar"),
+            "gone.txtar: no such file or directory.\nName an archive that exists, and that can be read.".to_owned(),
+        ),
+        (
+            "a corpus no registry declares",
+            |c, _| {
+                let p = join(&c.dir(), "testdata/notes/loop.txtar");
+                write_file(&p, loop_archive().as_bytes());
+                p
+            },
+            "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.".to_owned(),
+        ),
+        (
+            "an archive with problems of form",
+            |_, path| {
+                write_file(path, format!("{}-- notes --\nx\n", loop_archive()).as_bytes());
+                path.to_owned()
+            },
+            format!("{ARCHIVE_PATH} has problems of form, so none of its cases run, and no update writes their files:\n  notes: "),
+        ),
+    ];
+    let mut failed = Vec::new();
+    for (name, change, want) in table {
+        let t = Temps::default();
+        let (c, path) = merged_corpus(&t);
+        let got = read_merged(&c, &change(&c, &path));
+        match got {
+            Err(err) if err.to_string().contains(&want) => {}
+            got => failed.push(format!(
+                "{name}: read_merged gives {:?}\nwant no archive, and an error containing:\n{want}",
+                got.map(|_| "an archive")
+            )),
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// A corpus root no registry names has no file an update writes, so
+/// read_merged refuses it, saying to run the updates, and so does a corpus
+/// root in no git repository. Go: TestReadMergedNoRegistry.
+#[test]
+fn test_read_merged_no_registry() {
+    let t = Temps::default();
+    let module = new_bare_module(&t);
+    let c = corpus_in(&module, "corp");
+    let path = join(&c.dir(), "testdata/sheet/loop.txtar");
+    write_file(&path, loop_archive().as_bytes());
+    is(
+        &read_merged(&c, &path),
+        "no registry names the corpus root corp as its corpus root, so no update writes the files of corp/testdata/sheet/loop.txtar.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.",
+    );
+
+    std::fs::remove_dir(join(&module, ".git")).unwrap_or_else(|err| panic!("{err}"));
+    fails(
+        read_merged(&c, &path),
+        &[
+            "the corpus root corp has no registry: no directory, from ",
+            "so it is in no git repository, and a repository's registries are at its top, so no update writes the files of corp/testdata/sheet/loop.txtar.",
+        ],
+    );
+    match read_merged(&Corpus::default(), &path) {
+        Err(err)
+            if err
+                .to_string()
+                .starts_with("ReadMerged was given no corpus root.") => {}
+        got => panic!(
+            "read_merged of no corpus root gives {:?}",
+            got.map(|_| "an archive")
+        ),
+    }
+}
+
+/// Each section's name and bytes, escaped, a line each. Go: sectionLines.
+fn section_lines(ss: &[Section]) -> String {
+    ss.iter()
+        .map(|s| format!("{} \"{}\"\n", s.name, s.data.escape_ascii()))
+        .collect()
+}
+
+/// The archive's variants, by their inputs' names. Go: variantNames.
+fn variant_names(a: &CheckedArchive) -> Vec<String> {
+    a.variants().iter().map(|v| v.id.to_string()).collect()
+}
+
+/// Each mark, a line each, sorted. Go: markLines.
+fn mark_lines(m: &BTreeMap<Case, Mark>) -> String {
+    let mut lines: Vec<String> = m
+        .iter()
+        .map(|(c, mk)| {
+            format!(
+                "{} {}: {} {}:{} {}",
+                c.input,
+                c.test,
+                mk.input,
+                mk.gaps,
+                mk.line,
+                String::from_utf8_lossy(&mk.text)
+            )
+        })
+        .collect();
+    lines.sort();
+    lines.join("\n")
+}

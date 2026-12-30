@@ -2,8 +2,10 @@
 // to make an input from real files, and to work on an input's files:
 // serialize trees of files as an archive's in/ sections, write a new
 // archive, load its input back through its corpus type, extract an input
-// view to a directory, and rewrite an archive's in/ sections. What it
-// writes reads back as the runner reads it.
+// view to a directory, rewrite an archive's in/ sections, and read an
+// archive merged with what updates wrote for it, as the run reads it, with
+// the cases its gaps mark. What it writes reads back as the runner reads
+// it.
 //
 // Which real files make a good input is the project's to say, so the
 // command that takes them is the project's, and so is the update command
@@ -12,7 +14,7 @@
 //
 // Create and RewriteInputs write in/ sections, which no update writes,
 // so each refuses while the project's update variable is set. Serialize,
-// Load and Extract write no archive.
+// Load, Extract, ReadMerged and Marks write no archive.
 //
 // The package doesn't import testing, so a project's command can import
 // it.
@@ -31,9 +33,11 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/hooks"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/hypercase/root"
 )
@@ -487,6 +491,7 @@ func problemList(ps []archive.Problem) string {
 // deletions Extract lays over the base, as the runner does. A perturbation's
 // variant isn't extracted: its inputs are what the perturbation makes, which
 // an update writes in a harness directory, and the archive hasn't.
+// [ReadMerged] reads the archive with them.
 //
 // dir must not exist, and its parent must. Each of these fails before dir
 // is created, naming the path or the variant: what Load refuses, a variant
@@ -530,6 +535,102 @@ func Extract(path, variant, dir string) error {
 		return fmt.Errorf("%v, so %s is removed.\n%s", err, dir, fix)
 	}
 	return nil
+}
+
+// ReadMerged reads the archive at path, under the corpus root c, merged
+// with its packed files: the archive the root-package check, the corpus
+// checks and the report read. An archive's file has only what people
+// write, and so has what archive.Parse makes of it: each section an update
+// writes, a case's out/ and via/ files and a perturbation's variant's
+// in/, delete and declined, is a member of the archive's packed file,
+// testdata/hypercase/<lang>/<harness>/<corpus>/<archive>.hypercase at the
+// top of the repository, in the harness directory of the package whose
+// update writes it. ReadMerged puts each member back in its place, from
+// every harness directory whose package's update writes it, by the
+// registries, in every language, so that [archive.Archive.Section] finds a
+// case's committed files and [archive.Archive.Variants] lists each
+// perturbation's variants, as if the archive had them. Each section's
+// bytes are the member's, exactly as the update wrote them: one may have
+// no final newline, lines shaped like txtar's markers, or bytes that
+// aren't UTF-8, which [archive.Archive.Format] doesn't write back as they
+// are. [Marks] says which of the archive's cases its gaps mark.
+//
+// c is as root.Find finds it, and path is an archive in a corpus's
+// directory under it, testdata/<corpus>/<name>.txtar. ReadMerged reads the
+// registries from the top of c's git repository, then the archive and its
+// packed files under the corpus root's lock, testdata/.hypercase.lock under
+// c, shared, as a run takes it to read them, so that it reads them as one
+// update left them.
+//
+// It returns no archive where a run would fail, and fails with the run's
+// message: on a registry the run refuses; on registries that disagree; on
+// a language none of whose registries records the root-package check; on a
+// packed file that can't be read, one with git's conflict markers among
+// them; and on a symbolic link in a harness directory. It fails too on an
+// archive outside testdata/<dir>/ under c, a path with no archive to read,
+// a corpus root no registry names, a corpus no registry declares, and an
+// archive with problems of form: no update writes the files of any of
+// them, so the archive alone would pass for one with no outputs. A message
+// names the archive and a registry by its path from c's module root, as a
+// run's does, and a packed file by its path from the top of the
+// repository.
+func ReadMerged(c root.Corpus, path string) (*archive.Archive, error) {
+	if c == (root.Corpus{}) {
+		return nil, noCorpus("ReadMerged")
+	}
+	if err := checkUnder(c, path); err != nil {
+		return nil, err
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("finding %s: %v.\nName the input's archive.", path, err)
+	}
+	corpus := filepath.Base(filepath.Dir(abs))
+	name, _ := introot.ArchiveName(filepath.Base(abs))
+	return subtree.ReadArchive(c.Dir(), corpus, name, path, corpusRoot(c).Named(), c.Module())
+}
+
+// A Case names a case of an archive by its input and its test, in the
+// language of the hypercase that ran it. A Case with the zero Test names a
+// perturbation's variant itself, whose in/, delete and declined sections a
+// gap that names the variant, then *, marks.
+type Case struct {
+	Input archive.InputID
+	Test  archive.TestID
+}
+
+// A Mark is the gap that marks a case, or a perturbation's variant.
+type Mark struct {
+	// Input is the input whose case it marks, or the variant it marks.
+	Input archive.InputID
+	// Gaps is the section that has the gap: gaps, for the base's cases, a
+	// perturbation's variant's, and a hand-written variant's that a
+	// variant/* gap marks, or variant/<name>/gaps, for a hand-written
+	// variant's that its own gap marks. Line is the gap's line number in
+	// it, and Text its text: what is right, and the issue it waits on.
+	Gaps string
+	Line int
+	Text string
+}
+
+// Marks returns the cases the gaps of a, an archive ReadMerged reads, mark,
+// with the gap that marks each, as a run reads them: the base's gaps mark
+// the base's cases and, by entries that name a perturbation, its
+// variant's, or the variant itself, for an entry whose test is *; a
+// hand-written variant's gaps mark its own. A variant/* gap of the base's
+// marks each hand-written variant's case of its test that the variant's
+// own gaps don't mark, and whose committed failure file is the base's
+// case's, byte for byte, but for a case whose committed outcome says
+// panicked. A case with no committed failure file has none to match, so
+// over an archive that isn't merged, which has none, a variant/* gap
+// marks nothing. The root-package check, the corpus checks, the report and
+// hypercase strip read the marks with the same code.
+func Marks(a *archive.Archive) map[Case]Mark {
+	m := map[Case]Mark{}
+	for c, mk := range cases.Marks(a) {
+		m[Case(c)] = Mark(mk)
+	}
+	return m
 }
 
 // errReadBack marks the failure of what Extract wrote to read back as the

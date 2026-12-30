@@ -486,6 +486,16 @@ func ModuleRoot() CorpusRoot { return CorpusRoot{dir: "."} }
 // package passes it to hypercase.Root: "." for the module root itself.
 func (c CorpusRoot) String() string { return c.dir }
 
+// Named names the corpus root in a message, as a run names it: the
+// module-root corpus, or the corpus root and its path relative to the
+// module root.
+func (c CorpusRoot) Named() string {
+	if c == ModuleRoot() {
+		return "the module-root corpus"
+	}
+	return "the corpus root " + c.dir
+}
+
 // Testdata returns the corpus root's testdata/, a slash path from the
 // module root.
 func (c CorpusRoot) Testdata() string { return path.Join(c.dir, testdata) }

@@ -13,7 +13,8 @@ use crate::archive::{
     parse_harness_path, parse_member, valid_name,
 };
 use crate::internal::registry::{self, Declared, Reg};
-use crate::internal::{osfs, tempwrite};
+use crate::internal::root as introot;
+use crate::internal::{conflict, osfs, rootlock, tempwrite};
 
 /// The directory of a harness directory's findings, one file for each
 /// corpus check, named `<check>.txt`. Go: ChecksDir.
@@ -443,6 +444,179 @@ pub fn prune(dir: &str, dirs: &BTreeSet<String>) -> Result<(), jenny::Error> {
         }
     }
     Ok(())
+}
+
+/// The archive at `file`, on disk, of the given name in the corpus, under
+/// the corpus root `dir`, on disk, merged with the members of its packed
+/// files that the registries of the corpus root's repository say each
+/// package's update writes, as [`read_declared`] reads them: the archive
+/// the run's root-package check, its corpus checks and the report read,
+/// with every section an update writes in its place, in every language. It
+/// reads the registries from the top of the repository on disk, as a
+/// reader of the repository's tree reads them, then the archive and its
+/// packed files under the corpus root's lock, shared, as
+/// [`rootlock`](crate::internal::rootlock) says, so that it reads them as
+/// one update left them.
+///
+/// It returns no archive where a run would fail, and fails with the run's
+/// message: on a registry the set refuses, as [`refused`] says it; on
+/// registries that disagree; on a language none of whose registries records
+/// the root-package check; and on a packed file it can't read, one with
+/// git's conflict markers among them, or a symbolic link in a harness
+/// directory. It fails too on a corpus root no registry names, a corpus no
+/// registry declares, and an archive with problems of form: an update writes
+/// no file of any of them, so the archive alone would pass for one with no
+/// outputs. Its messages name the corpus root `root_name`, and the archive,
+/// a registry or a package by its path relative to `base`, a directory on
+/// disk, as the run's name them relative to the workspace root; a packed
+/// file they name by its slash path from the repository's top, as the run's
+/// messages do too. Go: ReadArchive.
+pub fn read_archive(
+    dir: &str,
+    corpus: &str,
+    name: &str,
+    file: &str,
+    root_name: &str,
+    base: &str,
+) -> Result<Archive, jenny::Error> {
+    let abs = osfs::abs(file).map_err(|err| jenny::Error::new(format!("finding {file}: {err}")))?;
+    let path = introot::rel(base, &abs);
+    let (top, rel) = match introot::repo_on_disk(dir) {
+        Ok(found) => found,
+        Err(err) if err.find::<introot::NoRepoError>().is_some() => {
+            return Err(jenny::Error::new(format!(
+                "{root_name} has no registry: {err}, and a repository's registries are at its top, so no update writes the files of {path}.\nRead the archive in a git checkout of its repository."
+            )));
+        }
+        Err(err) => {
+            return Err(jenny::Error::new(format!(
+                "finding the repository of {root_name}: {err}"
+            )));
+        }
+    };
+    let at = introot::parse_repo_dir(&rel).map_err(|err| {
+        jenny::Error::new(format!("finding the repository of {root_name}: {err}"))
+    })?;
+    let shown = |p: &str| introot::rel(base, &jenny::fs::join(&[top.as_str(), p]));
+    let d = match registry::read_declared(&osfs::dir_fs(&top), &at, false) {
+        Ok(d) => d,
+        Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
+            let msgs: Vec<String> = errs.iter().map(|e| refused(e, &shown)).collect();
+            return Err(jenny::Error::new(msgs.join("\n")));
+        }
+        Err(registry::DeclaredFailure::Disagree(ds)) => {
+            let msgs: Vec<String> =
+                ds.0.iter()
+                    .map(|e| {
+                        format!(
+                            "the registries of {root_name} disagree: {}\n{}",
+                            e.fact, e.fix
+                        )
+                    })
+                    .collect();
+            return Err(jenny::Error::new(msgs.join("\n")));
+        }
+        Err(registry::DeclaredFailure::Set(registry::SetFailure::Reading(err))) => {
+            return Err(jenny::Error::new(format!(
+                "reading the registries of {root_name}: {err}"
+            )));
+        }
+    };
+    if d.regs.is_empty() {
+        return Err(jenny::Error::new(format!(
+            "no registry names {root_name} as its corpus root, so no update writes the files of {path}.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files."
+        )));
+    }
+    let unchecked = d.unchecked();
+    if !unchecked.is_empty() {
+        let msgs: Vec<String> = unchecked
+            .iter()
+            .map(|e| format!("for {root_name}, {e}.\n{}", e.fix()))
+            .collect();
+        return Err(jenny::Error::new(msgs.join("\n")));
+    }
+    if d.corpus(corpus).is_none() {
+        return Err(jenny::Error::new(format!(
+            "no registry of {root_name} declares the directory {}/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of {path}.\nName an archive of a corpus that a package of the corpus root registers.",
+            introot::corpus(corpus)
+        )));
+    }
+    let _lock = rootlock::shared(&introot::lock_in(dir))
+        .map_err(|err| jenny::Error::new(format!("taking the lock of {root_name}: {err}")))?;
+    let data =
+        osfs::read_file(&abs).map_err(|err| jenny::Error::new(format!("reading {path}: {err}")))?;
+    let a = archive::parse(&data);
+    if let Err(ps) = a.check() {
+        let lines: Vec<String> = ps.iter().map(|p| format!("  {p}")).collect();
+        return Err(jenny::Error::new(format!(
+            "{path} has problems of form, so none of its cases run, and no update writes their files:\n{}\nFix the archive by hand.",
+            lines.join("\n")
+        )));
+    }
+    read_declared(&osfs::dir_fs(&top), &d, corpus, name, &a)
+        .map(|(merged, _)| merged)
+        .map_err(|err| {
+            jenny::Error::new(format!(
+                "reading the files of {path} in the harness directories: {err}"
+            ))
+        })
+}
+
+/// What a registry the set refuses is and how to end it, in the words of
+/// the run's message on it, for a reader that is no package's run: the run
+/// formats each of its messages at its own site, so the reader repeats
+/// them. `shown` names a slash path from the repository's top. Go: refused.
+fn refused(e: &registry::SetError, shown: &dyn Fn(&str) -> String) -> String {
+    let reg = shown(&e.path);
+    // dir is the harness directory of a refused registry, whose other
+    // files go with it.
+    let dir = format!("{}/", shown(&jenny::fs::dir(&e.path)));
+    if let Some(ce) = e.why.conflict() {
+        return format!(
+            "{reg} has git's conflict markers at byte {}. {}",
+            ce.offset,
+            conflict::PROCEDURE
+        );
+    }
+    match &e.why {
+        registry::Refusal::Stale(_) => format!(
+            "{reg} is a registry, and {}.\nDelete its harness directory, {dir}, or restore its package's tests.",
+            e.why
+        ),
+        registry::Refusal::Unowned(err) if err.find::<registry::TempError>().is_some() => {
+            format!("{reg} is a temp file left by a write that was cut short.\nDelete it.")
+        }
+        registry::Refusal::Unowned(err) if err.find::<registry::LinkError>().is_some() => format!(
+            "{reg} is a registry, and {err}.\nDelete its harness directory, {dir}, and run its package's tests by the package's real path."
+        ),
+        registry::Refusal::Unowned(err) if err.find::<registry::OutsideError>().is_some() => {
+            format!(
+                "{reg} is a registry, and {err}.\nDelete its harness directory, {dir}, and pass hypercase.Root, in its package, a corpus root in the package's repository."
+            )
+        }
+        registry::Refusal::Unowned(err) if err.find::<registry::RootError>().is_some() => format!(
+            "{reg} is a registry, and {err}.\nDelete its harness directory, {dir}, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository."
+        ),
+        registry::Refusal::Unowned(err) if err.find::<registry::NoRegistryError>().is_some() => {
+            format!(
+                "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its {}.",
+                introot::REGISTRY_FILE
+            )
+        }
+        registry::Refusal::Unowned(err) if jenny::fs::base(&e.path) == introot::REGISTRY_FILE => {
+            format!(
+                "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete its harness directory, {dir}."
+            )
+        }
+        registry::Refusal::Unowned(err) => format!(
+            "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it."
+        ),
+        registry::Refusal::Parse(err) => format!(
+            "{reg} can't be read: {err}.\nRun the update of the {} package in {} to write it.",
+            e.lang,
+            shown(e.package.dir())
+        ),
+    }
 }
 
 #[cfg(test)]

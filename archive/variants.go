@@ -59,7 +59,10 @@ func (a *Archive) baseFiles() map[string][]byte {
 
 // Variants returns the archive's variants: the hand-written ones in the
 // order written, then the perturbations' by name. It is meant for an archive
-// [Archive.Check] passes.
+// [Archive.Check] passes, or, merged with its packed files,
+// [Archive.CheckWithWritten]. A perturbation's variant is in the packed
+// files alone, so an archive parsed alone has none: snapshot.ReadMerged
+// reads the archive with them.
 func (a *Archive) Variants() []VariantInput {
 	byInput := map[InputID]*VariantInput{}
 	var perturbations []InputID

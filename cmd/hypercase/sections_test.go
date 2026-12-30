@@ -1,0 +1,245 @@
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/conflict"
+	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/root"
+	pubroot "github.com/sdboyer/hypercase/root"
+	"github.com/sdboyer/hypercase/snapshot"
+)
+
+// The sections fixture: a module at the top of its repository, whose
+// corpus root is its root, with the archive loop of the corpus sheet, as a
+// person writes it, and the members of its packed files, as the updates
+// of the Go root package and of the Rust package r write them: the cases
+// of evaluate in each language, a hand-written variant's, extra, the
+// variant of the perturbation looped, and the decline of the perturbation
+// emptied. The base's Go error.txt has no final newline, looped's has a
+// line shaped like a txtar marker, and the base's Rust error.txt has a
+// byte that isn't UTF-8, none of which txtar can carry. A member of
+// format, which no package registers, is one no update writes.
+
+const sectionsArchive = `A1 and B1 refer to each other.
+-- in/sheet/A1 --
+=B1
+-- in/sheet/B1 --
+=A1
+-- flaws --
+circular
+-- gaps --
+evaluate/go Names each cell of the cycle once. Waits on sheets#7.
+variant/* evaluate/go Names each cell of the cycle once. Waits on sheets#7.
+perturbation/looped/go evaluate/go Names the cell that refers to itself. Waits on sheets#8.
+-- variant/extra/about --
+C1 is a number no formula refers to, so the cycle is the same.
+-- variant/extra/in/sheet/C1 --
+4
+`
+
+// sectionsFiles returns the fixture's files, each member of a packed file
+// by its location, as write takes it.
+func sectionsFiles() map[string]string {
+	rustType := registry.TypeName{Spelling: "corpus::Sheet", Path: "corpus::Sheet"}
+	goType := registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}
+	const sheetDesc = "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula."
+	evaluate := func(typ registry.TypeName) registry.Suite {
+		return registry.Suite{Name: "evaluate", Description: "Evaluates every cell of the sheet.", Consumes: typ, Corpora: []string{"sheet"},
+			Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false),
+			Outputs: []registry.Output{{Pattern: "error.txt", Description: "The cells of the cycle the sheet has, if any.", Inputs: registry.InputsNone}}}
+	}
+	goReg := registry.Registry{
+		Update: mUpdate, RootPackage: true,
+		Flaws: []registry.Flaw{{Name: "circular", Description: "A loop."}},
+		Types: []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: goType, Perturbations: []registry.Perturbation{
+			{Name: "emptied", Description: "Removes every formula but A1's.", Owned: true},
+			{Name: "looped", Description: "Makes A1 refer to itself, and removes B1.", Gives: []string{"circular"}, Owned: true},
+		}}},
+		Suites: []registry.Suite{evaluate(goType)},
+	}
+	rustReg := registry.Registry{
+		Update: registry.Update{Dir: root.TopDir(), Command: "M_UPDATE_GOLDEN=1 cargo test --workspace"}, RootPackage: true,
+		CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs"},
+		Types:  []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: rustType}},
+		Suites: []registry.Suite{evaluate(rustType)},
+	}
+	goFile := registry.DirOf("go", dirAt(".")) + "/sheet/loop.hypercase/"
+	rustFile := registry.DirOf("rust", dirAt("r")) + "/sheet/loop.hypercase/"
+	return map[string]string{
+		"go.mod":                                              "module example.com/m\n\ngo 1.27\n",
+		"m_test.go":                                           "package m\n",
+		"r/tests/corpus.rs":                                   "// A rust harness.\n",
+		regPath("."):                                          regIn(".", goReg),
+		registry.PathOf("rust", dirAt("r")):                   string(rustReg.Marshal()),
+		"testdata/sheet/loop.txtar":                           sectionsArchive,
+		goFile + "out/evaluate/outcome":                       "failed\n",
+		goFile + "out/evaluate/failure":                       "evaluate failed: cycle: A1 -> B1 -> A1\n",
+		goFile + "out/evaluate/error.txt":                     "cycle: A1 -> B1 -> A1",
+		goFile + "variant/extra/out/evaluate/outcome":         "failed\n",
+		goFile + "variant/extra/out/evaluate/failure":         "evaluate failed: cycle: A1 -> B1 -> A1\n",
+		goFile + "perturbation/looped/in/sheet/A1":            "=A1\n",
+		goFile + "perturbation/looped/delete":                 "sheet/B1\n",
+		goFile + "perturbation/looped/out/evaluate/outcome":   "failed\n",
+		goFile + "perturbation/looped/out/evaluate/error.txt": "cycle: A1 -> A1\n-- sheet/A1 --\n=A1\n",
+		goFile + "perturbation/emptied/declined":              "the base states circular, which emptied neither gives nor keeps\n",
+		goFile + "out/format/outcome":                         "passed\n",
+		rustFile + "out/evaluate/outcome":                     "failed\n",
+		rustFile + "out/evaluate/error.txt":                   "cycle: A1 \xff B1\n",
+	}
+}
+
+// TestSections: sections --json writes every section of the archive merged
+// with its packed files, in the merged archive's order, each section's
+// bytes as text where they are UTF-8 and in base64, which base64 true
+// records, where they aren't, as the golden records, and the JSON reads back as the sections
+// snapshot.ReadMerged reads, byte for byte. Without --json, it writes the
+// sections' names, a line each. Run in the archive's directory, with the
+// archive's path from there, it writes the same.
+func TestSections(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	write(t, g, sectionsFiles())
+	out := ok(t, g, "", "sections", "--json", "testdata/sheet/loop.txtar")
+	golden(t, "sections.json", out)
+
+	var got struct {
+		Sections []map[string]any `json:"sections"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	var read []archive.Section
+	for _, s := range got.Sections {
+		name, _ := s["name"].(string)
+		data, isText := s["data"].(string)
+		switch b64, _ := s["base64"].(bool); {
+		case !isText || len(s) != 2 && !(len(s) == 3 && b64):
+			t.Errorf("the section %s is %v, and has its name, its data and, where the data is base64, base64 true, alone", name, s)
+		case b64:
+			bytes, err := base64.StdEncoding.DecodeString(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			read = append(read, archive.Section{Name: name, Data: bytes})
+		default:
+			read = append(read, archive.Section{Name: name, Data: []byte(data)})
+		}
+	}
+	c, err := pubroot.Find(g.Dir, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := snapshot.ReadMerged(c, filepath.Join(g.Dir, "testdata", "sheet", "loop.txtar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := quoted(read), quoted(a.Sections); got != want {
+		t.Errorf("the JSON reads back as:\n%s\nand snapshot.ReadMerged reads:\n%s", got, want)
+	}
+	for _, name := range []string{"out/evaluate/go/error.txt", "out/evaluate/rust/error.txt", "perturbation/looped/go/out/evaluate/go/error.txt", "perturbation/emptied/go/declined"} {
+		if _, ok := a.Section(name); !ok {
+			t.Errorf("the merged archive has no section %s", name)
+		}
+	}
+	if _, ok := a.Section("out/format/go/outcome"); ok {
+		t.Error("the merged archive has format's member, which no update writes")
+	}
+
+	var names strings.Builder
+	for _, s := range a.Sections {
+		names.WriteString(s.Name + "\n")
+	}
+	if got := ok(t, g, "", "sections", "testdata/sheet/loop.txtar"); got != names.String() {
+		t.Errorf("sections without --json writes (-want +got):\n%s", diff.Lines([]byte(names.String()), []byte(got)))
+	}
+	if got := ok(t, g, "testdata/sheet", "sections", "--json", "loop.txtar"); got != out {
+		t.Errorf("sections run in the archive's directory writes (-want +got):\n%s", diff.Lines([]byte(out), []byte(got)))
+	}
+}
+
+// TestSectionsRefuses: sections exits 2 for a usage error, and 1, writing
+// nothing on stdout, where it reads no merged archive, with the message
+// snapshot.ReadMerged gives, each path named from the current directory: a
+// path that is no archive of a corpus root, a registry the run refuses, a
+// packed file with git's conflict markers, and a corpus no registry
+// declares.
+func TestSectionsRefuses(t *testing.T) {
+	t.Parallel()
+	const usage = "usage: hypercase sections [--json] <archive>\n"
+	cobraUsage := usageOf(t, []string{"sections"})
+	for _, tt := range []struct {
+		name  string
+		files map[string]string // added to the fixture's
+		drop  string            // the prefix of the fixture's files left out
+		dir   string
+		args  []string
+		code  int
+		want  string
+	}{
+		{name: "no archive", args: []string{"sections"}, code: 2, want: "hypercase sections takes one archive, and was given 0.\n" + usage},
+		{name: "two archives", args: []string{"sections", "a.txtar", "b.txtar"}, code: 2, want: "hypercase sections takes one archive, and was given 2.\n" + usage},
+		{name: "an empty path", args: []string{"sections", ""}, code: 2, want: "hypercase sections: the archive's path is empty.\n" + usage},
+		{name: "json twice", args: []string{"sections", "--json", "--json", "x.txtar"}, code: 2, want: "hypercase sections: --json is given twice, and each flag may be given once\n" + cobraUsage},
+		{name: "no archive's path", args: []string{"sections", "loop.txtar"}, code: 1, want: "hypercase sections: loop.txtar: it is not under the corpus root's testdata/, where a corpus's archives are, so no run reads it as an input.\nName an archive of the corpus root, testdata/<corpus>/<archive>.txtar under it.\n"},
+		{
+			name:  "a stale registry",
+			files: map[string]string{regPath("gone"): regIn(".", registry.Registry{Update: mUpdate})},
+			dir:   "testdata/sheet",
+			args:  []string{"sections", "loop.txtar"},
+			code:  1,
+			want:  "hypercase sections: ../hypercase/go/gone/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\nDelete its harness directory, ../hypercase/go/gone/, or restore its package's tests.\n",
+		},
+		{
+			name:  "a packed file with git's conflict markers",
+			files: map[string]string{registry.DirOf("rust", dirAt("r")) + "/sheet/loop.hypercase": "== out/evaluate/outcome 7 ==\n<<<<<<< HEAD\nfailed\n=======\npassed\n>>>>>>> main\n\n"},
+			drop:  registry.DirOf("rust", dirAt("r")) + "/sheet/loop.hypercase/",
+			args:  []string{"sections", "testdata/sheet/loop.txtar"},
+			code:  1,
+			want:  "hypercase sections: reading the files of testdata/sheet/loop.txtar in the harness directories: testdata/hypercase/rust/r/sheet/loop.hypercase has git's conflict markers at byte 29. " + conflict.Procedure + "\n",
+		},
+		{
+			name:  "a corpus no registry declares",
+			files: map[string]string{"testdata/notes/loop.txtar": sectionsArchive},
+			args:  []string{"sections", "testdata/notes/loop.txtar"},
+			code:  1,
+			want:  "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			g := gittest.New(t)
+			files := sectionsFiles()
+			for p := range files {
+				if tt.drop != "" && strings.HasPrefix(p, tt.drop) {
+					delete(files, p)
+				}
+			}
+			for p, data := range tt.files {
+				files[p] = data
+			}
+			write(t, g, files)
+			r := hypercase(t, g, tt.dir, tt.args...)
+			if r.code != tt.code || r.stdout != "" || r.stderr != tt.want {
+				t.Errorf("hypercase %s: exit %d, stdout %q, stderr (-want +got):\n%s", strings.Join(tt.args, " "), r.code, r.stdout, diff.Lines([]byte(tt.want), []byte(r.stderr)))
+			}
+		})
+	}
+}
+
+// quoted is each section's name and bytes, quoted, a line each.
+func quoted(ss []archive.Section) string {
+	var b strings.Builder
+	for _, s := range ss {
+		fmt.Fprintf(&b, "%s %q\n", s.Name, s.Data)
+	}
+	return b.String()
+}

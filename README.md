@@ -64,6 +64,14 @@ what matters.
   first, in one line, then, with `--view-url`, a link to the page of
   `hypercase view` it names and the revisions, or, without it, the
   revisions and the details, folded.
+- `hypercase sections <archive>` writes the sections of one archive
+  merged with what updates wrote for it: the archive's own, which people
+  write, and each case's outputs and each perturbation's variant, in their
+  places. It writes their names, or, with `--json`, each section's name
+  and bytes for a program, as text, or as base64 where the bytes aren't
+  UTF-8. A test that isn't written in Go or Rust reads an archive's
+  committed files through it; a Go or Rust one reads them with the
+  snapshot package's merged reader.
 - `hypercase strip` removes the files updates wrote for a corpus root, in
   its harness directories under `testdata/hypercase/`, for the next update
   to write again.

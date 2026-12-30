@@ -1037,10 +1037,7 @@ impl Runner {
 
     /// The corpus root, in a message. Go: rootName.
     pub(crate) fn root_name(&self) -> String {
-        if self.root == CorpusRoot::workspace_root() {
-            return format!("the {} corpus", ROOT_MODIFIER.rust);
-        }
-        format!("the corpus root {}", self.root)
+        self.root.named()
     }
 
     fn check_descriptions(&self, t: &mut NodeRun<'_>) {

@@ -13,7 +13,7 @@ use crate::archive::{
     valid_corpus_dir, valid_name,
 };
 use crate::decl::{CorpusType, Project, Type, new_corpus};
-use crate::internal::{hooks, osfs, registry, root as introot, walk};
+use crate::internal::{hooks, osfs, registry, root as introot, subtree, walk};
 use crate::root::Corpus;
 use crate::toolchain::{ROOT, TEST_COMMAND};
 
@@ -596,7 +596,7 @@ fn problem_list(ps: &[Problem]) -> String {
 /// overlay and deletions extract lays over the base, as the runner does. A
 /// perturbation's variant isn't extracted: its inputs are what the perturbation
 /// makes, which an update writes in a harness directory, and the archive
-/// hasn't.
+/// hasn't. [`read_merged`] reads the archive with them.
 ///
 /// `dir` must not exist, and its parent must. Each of these fails before
 /// `dir` is created, naming the path or the variant: what load refuses, a
@@ -879,6 +879,92 @@ pub fn rewrite_inputs(
     }
 }
 
+/// Reads the archive at `path`, under the corpus root `c`, merged with its
+/// packed files: the archive the root-package check, the corpus checks and
+/// the report read. An archive's file has only what people write, and so
+/// has what [`archive::parse`] makes of it: each section an update writes,
+/// a case's out/ and via/ files and a perturbation's variant's in/, delete
+/// and declined, is a member of the archive's packed file,
+/// `testdata/hypercase/<lang>/<harness>/<corpus>/<archive>.hypercase` at
+/// the top of the repository, in the harness directory of the package
+/// whose update writes it. read_merged puts each member back in its place,
+/// from every harness directory whose package's update writes it, by the
+/// registries, in every language, so that [`Archive::section`] finds a
+/// case's committed files and [`CheckedArchive::variants`] lists each
+/// perturbation's variants, as if the archive had them. Each section's
+/// bytes are the member's, exactly as the update wrote them: one may have
+/// no final newline, lines shaped like txtar's markers, or bytes that
+/// aren't UTF-8, which [`Archive::format`] doesn't write back as they are.
+/// [`marks`] says which of the archive's cases its gaps mark.
+///
+/// `c` is as [`root::find`](crate::root::find) finds it, and `path` is an
+/// archive in a corpus's directory under it,
+/// `testdata/<corpus>/<name>.txtar`. read_merged reads the registries from
+/// the top of `c`'s git repository, then the archive and its packed files
+/// under the corpus root's lock, `testdata/.hypercase.lock` under `c`,
+/// shared, as a run takes it to read them, so that it reads them as one
+/// update left them.
+///
+/// It returns no archive where a run would fail, and fails with the run's
+/// message: on a registry the run refuses; on registries that disagree; on
+/// a language none of whose registries records the root-package check; on
+/// a packed file that can't be read, one with git's conflict markers among
+/// them; and on a symbolic link in a harness directory. It fails too on an
+/// archive outside `testdata/<dir>/` under `c`, a path with no archive to
+/// read, a corpus root no registry names, a corpus no registry declares,
+/// and an archive with problems of form: no update writes the files of any
+/// of them, so the archive alone would pass for one with no outputs. A
+/// message names the archive and a registry by its path from `c`'s
+/// workspace root, as a run's does, and a packed file by its path from the
+/// top of the repository. Go: ReadMerged, which returns the
+/// `*archive.Archive` whose Variants lists the variants.
+pub fn read_merged(c: &Corpus, path: &str) -> Result<CheckedArchive, jenny::Error> {
+    if *c == Corpus::default() {
+        return Err(no_corpus("ReadMerged"));
+    }
+    check_under(c, path)?;
+    let abs = osfs::abs(path).map_err(|err| {
+        jenny::Error::new(format!("finding {path}: {err}.\nName the input's archive."))
+    })?;
+    let corpus_dir = jenny::fs::dir(&abs);
+    let file = jenny::fs::base(&abs);
+    let name = introot::archive_name(file).unwrap_or(file);
+    let merged = subtree::read_archive(
+        &c.dir(),
+        jenny::fs::base(&corpus_dir),
+        name,
+        path,
+        &c.corpus_root().named(),
+        c.workspace(),
+    )?;
+    // read_archive checked the archive's form, and merged only members a
+    // harness directory's layout has a place for, of a test or
+    // perturbation the archive's sections don't name, each read from the
+    // one package that owns it, with a declined file's reason UTF-8, so the
+    // merge has no problem of form either. Go returns the merge unchecked.
+    Ok(merged
+        .check_with_written()
+        .expect("an archive whose check passed, merged with harness directories"))
+}
+
+pub use crate::internal::cases::{Case, Mark};
+
+/// The cases the gaps of `a`, an archive [`read_merged`] reads, mark, with
+/// the gap that marks each, as a run reads them: the base's gaps mark the
+/// base's cases and, by entries that name a perturbation, its variant's, or
+/// the variant itself, for an entry whose test is `*`; a hand-written
+/// variant's gaps mark its own. A `variant/*` gap of the base's marks each
+/// hand-written variant's case of its test that the variant's own gaps
+/// don't mark, and whose committed failure file is the base's case's, byte
+/// for byte, but for a case whose committed outcome says panicked. A case
+/// with no committed failure file has none to match, so over an archive
+/// that isn't merged, which has none, a `variant/*` gap marks nothing. The
+/// root-package check, the corpus checks, the report and `hypercase strip`
+/// read the marks with the same code. Go: Marks.
+pub fn marks(a: &CheckedArchive) -> BTreeMap<Case, Mark> {
+    crate::internal::cases::marks(a)
+}
+
 /// Refuses an archive that isn't in a corpus directory of the corpus root
 /// `c`, `testdata/<corpus>/` under it, since `c`'s lock covers no other,
 /// and a path where no archive can be read.
@@ -918,6 +1004,8 @@ mod create_test;
 mod helpers_test;
 #[cfg(test)]
 mod load_test;
+#[cfg(test)]
+mod read_test;
 #[cfg(test)]
 mod rewrite_test;
 #[cfg(test)]

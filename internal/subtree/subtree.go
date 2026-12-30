@@ -30,6 +30,8 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/tempwrite"
 )
 
@@ -372,4 +374,135 @@ func Prune(dir string, dirs map[string]bool) error {
 		}
 	}
 	return nil
+}
+
+// ReadArchive returns the archive at file, on disk, of the given name in
+// the corpus, under the corpus root dir, on disk, merged with the members
+// of its packed files that the registries of the corpus root's repository
+// say each package's update writes, as ReadDeclared reads them: the
+// archive the run's root-package check, its corpus checks and the report
+// read, with every section an update writes in its place, in every
+// language. It reads the registries from the top of the repository on
+// disk, as a reader of the repository's tree reads them, then the archive
+// and its packed files under the corpus root's lock, shared, as rootlock
+// says, so that it reads them as one update left them.
+//
+// It returns no archive where a run would fail, and fails with the run's
+// message: on a registry the set refuses, as refused says it; on
+// registries that disagree; on a language none of whose registries
+// records the root-package check; and on a packed file it can't read, one
+// with git's conflict markers among them, or a symbolic link in a harness
+// directory. It fails too on a corpus root no registry names, a corpus no
+// registry declares, and an archive with problems of form: an update
+// writes no file of any of them, so the archive alone would pass for one
+// with no outputs. Its messages name the corpus root rootName, and the
+// archive, a registry or a package by its path relative to base, a
+// directory on disk, as the run's name them relative to the module root;
+// a packed file they name by its slash path from the repository's top, as
+// the run's messages do too.
+func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archive, error) {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return nil, fmt.Errorf("finding %s: %v", file, err)
+	}
+	path := root.Rel(base, abs)
+	top, rel, err := root.RepoOnDisk(dir)
+	if errors.As(err, new(*root.NoRepoError)) {
+		return nil, fmt.Errorf("%s has no registry: %v, and a repository's registries are at its top, so no update writes the files of %s.\nRead the archive in a git checkout of its repository.", rootName, err, path)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("finding the repository of %s: %v", rootName, err)
+	}
+	at, err := root.ParseRepoDir(rel)
+	if err != nil {
+		return nil, fmt.Errorf("finding the repository of %s: %v", rootName, err)
+	}
+	shown := func(p string) string { return root.Rel(base, filepath.Join(top, filepath.FromSlash(p))) }
+	d, err := registry.ReadDeclared(os.DirFS(top), at, false)
+	var errs registry.SetErrors
+	var ds registry.Disagreements
+	switch {
+	case errors.As(err, &errs):
+		var msgs []string
+		for _, e := range errs {
+			msgs = append(msgs, refused(e, shown))
+		}
+		return nil, errors.New(strings.Join(msgs, "\n"))
+	case errors.As(err, &ds):
+		var msgs []string
+		for _, e := range ds {
+			msgs = append(msgs, fmt.Sprintf("the registries of %s disagree: %s\n%s", rootName, e.Fact, e.Fix))
+		}
+		return nil, errors.New(strings.Join(msgs, "\n"))
+	case err != nil:
+		return nil, fmt.Errorf("reading the registries of %s: %v", rootName, err)
+	}
+	if len(d.Regs) == 0 {
+		return nil, fmt.Errorf("no registry names %s as its corpus root, so no update writes the files of %s.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.", rootName, path)
+	}
+	if u := d.Unchecked(); len(u) > 0 {
+		var msgs []string
+		for _, e := range u {
+			msgs = append(msgs, fmt.Sprintf("for %s, %v.\n%s", rootName, e, e.Fix()))
+		}
+		return nil, errors.New(strings.Join(msgs, "\n"))
+	}
+	if d.Corpus(corpus) == nil {
+		return nil, fmt.Errorf("no registry of %s declares the directory %s/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of %s.\nName an archive of a corpus that a package of the corpus root registers.", rootName, root.Corpus(corpus), path)
+	}
+	release, err := rootlock.Shared(root.LockIn(dir))
+	if err != nil {
+		return nil, fmt.Errorf("taking the lock of %s: %v", rootName, err)
+	}
+	defer release()
+	data, err := os.ReadFile(abs)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %v", path, err)
+	}
+	a := archive.Parse(data)
+	if ps := a.Check(); len(ps) > 0 {
+		lines := make([]string, len(ps))
+		for i, p := range ps {
+			lines[i] = "  " + p.String()
+		}
+		return nil, fmt.Errorf("%s has problems of form, so none of its cases run, and no update writes their files:\n%s\nFix the archive by hand.", path, strings.Join(lines, "\n"))
+	}
+	merged, _, err := ReadDeclared(os.DirFS(top), d, corpus, name, a)
+	if err != nil {
+		return nil, fmt.Errorf("reading the files of %s in the harness directories: %v", path, err)
+	}
+	return merged, nil
+}
+
+// refused says what a registry the set refuses is and how to end it, in
+// the words of the run's message on it, for a reader that is no package's
+// run: the run formats each of its messages at its own site, so the reader
+// repeats them. shown names a slash path from the repository's top.
+func refused(e *registry.SetError, shown func(string) string) string {
+	reg := shown(e.Path)
+	// dir is the harness directory of a refused registry, whose other
+	// files go with it.
+	dir := shown(path.Dir(e.Path)) + "/"
+	ce := (*conflict.Error)(nil)
+	switch {
+	case errors.As(e.Err, &ce):
+		return fmt.Sprintf("%s has git's conflict markers at byte %d. %s", reg, ce.Offset, conflict.Procedure)
+	case errors.As(e.Err, new(*registry.StaleError)):
+		return fmt.Sprintf("%s is a registry, and %v.\nDelete its harness directory, %s, or restore its package's tests.", reg, e.Err, dir)
+	case errors.As(e.Err, new(*registry.TempError)):
+		return fmt.Sprintf("%s is a temp file left by a write that was cut short.\nDelete it.", reg)
+	case errors.As(e.Err, new(*registry.LinkError)):
+		return fmt.Sprintf("%s is a registry, and %v.\nDelete its harness directory, %s, and run its package's tests by the package's real path.", reg, e.Err, dir)
+	case errors.As(e.Err, new(*registry.OutsideError)):
+		return fmt.Sprintf("%s is a registry, and %v.\nDelete its harness directory, %s, and pass hypercase.Root, in its package, a corpus root in the package's repository.", reg, e.Err, dir)
+	case errors.As(e.Err, new(*registry.RootError)):
+		return fmt.Sprintf("%s is a registry, and %v.\nDelete its harness directory, %s, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.", reg, e.Err, dir)
+	case errors.As(e.Err, new(*registry.NoRegistryError)):
+		return fmt.Sprintf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its %s.", reg, e.Err, root.RegistryFile)
+	case e.Unowned && path.Base(e.Path) == root.RegistryFile:
+		return fmt.Sprintf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete its harness directory, %s.", reg, e.Err, dir)
+	case e.Unowned:
+		return fmt.Sprintf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
+	}
+	return fmt.Sprintf("%s can't be read: %v.\nRun the update of the %s package in %s to write it.", reg, e.Err, e.Lang, shown(e.Package.Dir()))
 }

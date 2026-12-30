@@ -4,8 +4,9 @@
 // directory and around its stale step's deletions, and strip around its
 // removals. A run that reads another package's harness directory takes it
 // shared around each archive's read, and so do strip, as it decides what
-// to remove, and hypercase view and find, which read the working tree, so
-// that each reads the archive's members as one update left them. An
+// to remove, hypercase view, find and sections, which read the working
+// tree, and snapshot.ReadMerged, so that each reads the archive's members
+// as one update left them. An
 // update's write of an archive is its packed file, replaced with one
 // rename, as an archive's own file is, so a reader gets all of it; but an
 // update's stale step and strip change many files at once, and a reader

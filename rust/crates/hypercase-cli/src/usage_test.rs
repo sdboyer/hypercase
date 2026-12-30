@@ -437,7 +437,7 @@ fn test_command_lines() {
         (
             vec!["s"],
             2,
-            format!("hypercase: unknown command \"s\" for \"hypercase\"\n\nDid you mean this?\n\tstrip\n\n{root}"),
+            format!("hypercase: unknown command \"s\" for \"hypercase\"\n\nDid you mean this?\n\tsections\n\tstrip\n\n{root}"),
         ),
         (
             vec!["VIEW"],
@@ -540,7 +540,14 @@ fn test_command_lines() {
 /// command's.
 #[test]
 fn test_help() {
-    let all: [&[&str]; 5] = [&[], &["find"], &["report"], &["strip"], &["view"]];
+    let all: [&[&str]; 6] = [
+        &[],
+        &["find"],
+        &["report"],
+        &["sections"],
+        &["strip"],
+        &["view"],
+    ];
     cases(all.into_iter().map(|words| {
         let name = match words.first() {
             Some(w) => format!("help-{w}"),
@@ -710,7 +717,7 @@ fn test_single_dash() {
 /// the help command among them, keeps its usage line as its table writes
 /// it, after the path of the command above it, without cobra's [flags],
 /// and reads its flags only before its first argument; and the tree has
-/// four commands of hypercase's own. Go's other checks have no
+/// five commands of hypercase's own. Go's other checks have no
 /// counterpart here, each true by construction: that every command leaves
 /// its errors and usage to exit (SilenceErrors and SilenceUsage), as
 /// cobra::Tree returns what it refuses and writes nothing; that every
@@ -756,10 +763,11 @@ fn test_command_settings() {
         own == [
             "hypercase find",
             "hypercase report",
+            "hypercase sections",
             "hypercase strip",
             "hypercase view"
         ],
-        "the tree's commands of hypercase's own are {own:?}, want find, report, strip and view"
+        "the tree's commands of hypercase's own are {own:?}, want find, report, sections, strip and view"
     );
 }
 
@@ -927,6 +935,7 @@ fn test_doc_usage() {
     let want: Vec<String> = [
         crate::find::FIND.use_line,
         crate::REPORT.use_line,
+        crate::sections::SECTIONS.use_line,
         crate::strip::STRIP.use_line,
         crate::VIEW.use_line,
     ]
