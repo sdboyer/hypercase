@@ -697,7 +697,8 @@ fn test_parse_differences() {
         // Nothing checks that a document exists, nor that the word after
         // the two cases is meant as one: a line that cites none, whose
         // text's first word is a slash path, parses with that word as its
-        // document. Today's behavior, which hypercase#257 tracks.
+        // document; and any word holding :// is a URL. Today's behavior,
+        // which sdboyer/hypercase#306 tracks.
         (
             "echo/go echo/rust Rust's echo spells its values out.\n".to_owned(),
             vec![line(
@@ -705,6 +706,18 @@ fn test_parse_differences() {
                 "echo/go echo/rust Rust's echo spells its values out.",
                 "Rust's",
                 "echo spells its values out.",
+                &go_echo,
+                &rust_echo,
+            )],
+            &[],
+        ),
+        (
+            "echo/go echo/rust ../a://b Why.\n".to_owned(),
+            vec![line(
+                1,
+                "echo/go echo/rust ../a://b Why.",
+                "../a://b",
+                "Why.",
                 &go_echo,
                 &rust_echo,
             )],

@@ -466,6 +466,9 @@ func TestLangsCompared(t *testing.T) {
 	r := s.normal("perturbations")
 	s.fails(r,
 		"testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.\nperturbation/upper/go/out/echo/go/values.txt and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):\n- A1 SIX\n+ A1 SEVEN\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates)
+	// The message offers no line: none accepts a difference between the
+	// cases on perturbations' variants. Today's behavior, which
+	// sdboyer/hypercase#305 tracks.
 	s.lacks(r, "differ by design")
 	s.edit(twice, "a gap marks the other language's case of its upper's variant", set("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\nperturbation/upper/rust echo/rust The other language's echo prints A1 SIX. Waits on sheets#9.\n"))
 	s.passes(s.normal("perturbations"))
@@ -571,10 +574,13 @@ func TestLangsComparedProducts(t *testing.T) {
 // doubled's own line accepts doubled's. An update passes with the lines in
 // place. A line accepts any difference between its two cases, so where the
 // other language's case of the base prints yet another value, the normal run
-// passes still. Where the other language's case of the base prints this
-// one's value again, the base's line is stale, and the normal run fails on
-// it, but where a gap marks one of the two cases the line names, the
-// comparison leaves that case out, and the line fails nothing. A line that
+// passes still. The base's line doesn't reach the cases on upper's
+// variants: where the other language's prints another value, the normal run
+// fails, and offers no line. Where the other language's case of the base
+// prints this one's value again, the base's line is stale, and the normal
+// run fails on it, while the view shows the cases agree; but where a gap
+// marks one of the two cases the line names, the comparison leaves that case
+// out, and the line fails nothing. A line that
 // names a test no registry has over the corpus fails the normal run, as a
 // gap's does, and a line with no document is a problem of the archive's
 // form.
@@ -608,9 +614,26 @@ func TestLangsByDesign(t *testing.T) {
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "the other language's echo spells the base's value out otherwise", set("out/echo/rust/values.txt", "a1 SIX (6)\n"))
 	s.passes(s.normal("perturbations"))
+	// The base's line doesn't reach the cases on its perturbations'
+	// variants, and the message offers no line: today's behavior, which
+	// sdboyer/hypercase#305 tracks.
+	s.edit(twice, "the other language's echo spells upper's value out", set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX (6)\n"))
+	r = s.normal("perturbations")
+	s.fails(r, "testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.\n")
+	s.lacks(r, "differ by design")
+	s.edit(twice, "the other language's echo prints upper's value as this one's does", set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX\n"))
+	s.passes(s.normal("perturbations"))
 
 	s.edit(twice, "the other language's echo prints the base's value as this one's does", set("out/echo/rust/values.txt", "a1 six\n"))
 	s.fails(s.normal("perturbations"), "testdata/script/twice.txtar: differences, line 1, says script/twice#echo/go and script/twice#echo/rust differ by design, and they commit the same files: the difference is gone.\nRemove the line.")
+	// The view shows the cases agree, though the run fails on the line:
+	// today's behavior, which sdboyer/hypercase#304 tracks.
+	if got := s.viewed("echo"); !slices.Contains(got, "script/twice script/twice agrees") {
+		t.Errorf("hypercase view's built-in cross-check echo has the inputs\n%s\nwant script/twice script/twice agrees among them", strings.Join(got, "\n"))
+	}
+	// A gap on one of the line's cases suspends the line, and nothing
+	// says the archive holds both: today's behavior, which
+	// sdboyer/hypercase#307 tracks.
 	s.edit(twice, "a gap marks the other language's case of the base", insert("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\n", "differences"))
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "the gap is gone, and the other language's echo spells the base's value out again", func(a *archive.Archive) {
@@ -644,7 +667,7 @@ func TestLangsByDesign(t *testing.T) {
 // the other language's case and zig's differ by design: the other
 // language's commits the same files as this one's, so the line accepts the
 // difference between this one's and zig's. The view shows the base's cases
-// differ still.
+// differ still: today's behavior, which sdboyer/hypercase#304 tracks.
 func TestLangsMarkedOfThree(t *testing.T) {
 	t.Parallel()
 	const zig = "zig"

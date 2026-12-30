@@ -787,6 +787,9 @@ fn test_langs_compared() {
             &r,
             &[&format!("testdata/script/twice.txtar: script/twice/perturbation/upper/rust#echo/rust and script/twice/perturbation/upper/go#echo/go commit different files.\nperturbation/upper/rust/out/echo/rust/values.txt and perturbation/upper/go/out/echo/go/values.txt differ (-rust +go):\n- A1 SIX\n+ A1 SEVEN\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {updates}")],
         );
+        // The message offers no line: none accepts a difference between the
+        // cases on perturbations' variants. Today's behavior, which
+        // sdboyer/hypercase#305 tracks.
         s.lacks(&r, &["differ by design"]);
         s.edit(
             TWICE,
@@ -1027,10 +1030,13 @@ fn test_langs_compared_products() {
 /// base's; doubled's own line accepts doubled's. An update passes with the
 /// lines in place. A line accepts any difference between its two cases, so
 /// where the other language's case of the base prints yet another value,
-/// the normal run passes still. Where the other language's case of the base
-/// prints this one's value again, the base's line is stale, and the normal
-/// run fails on it, but where a gap marks one of the two cases the line
-/// names, the comparison leaves that case out, and the line fails nothing.
+/// the normal run passes still. The base's line doesn't reach the cases on
+/// upper's variants: where the other language's prints another value, the
+/// normal run fails, and offers no line. Where the other language's case of
+/// the base prints this one's value again, the base's line is stale, and
+/// the normal run fails on it, while the view shows the cases agree; but
+/// where a gap marks one of the two cases the line names, the comparison
+/// leaves that case out, and the line fails nothing.
 /// A line that names a test no registry has over the corpus fails the
 /// normal run, as a gap's does, and a line with no document is a problem of
 /// the archive's form. Go: TestLangsByDesign.
@@ -1122,6 +1128,27 @@ fn test_langs_by_design() {
         );
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
+        // The base's line doesn't reach the cases on its perturbations'
+        // variants, and the message offers no line: today's behavior, which
+        // sdboyer/hypercase#305 tracks.
+        s.edit(
+            TWICE,
+            "the other language's echo spells upper's value out",
+            set("perturbation/upper/go/out/echo/go/values.txt", "A1 SIX (6)\n"),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.fails(
+            &r,
+            &["testdata/script/twice.txtar: script/twice/perturbation/upper/rust#echo/rust and script/twice/perturbation/upper/go#echo/go commit different files.\n"],
+        );
+        s.lacks(&r, &["differ by design"]);
+        s.edit(
+            TWICE,
+            "the other language's echo prints upper's value as this one's does",
+            set("perturbation/upper/go/out/echo/go/values.txt", "A1 SIX\n"),
+        );
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
 
         s.edit(
             TWICE,
@@ -1133,6 +1160,18 @@ fn test_langs_by_design() {
             &r,
             &["testdata/script/twice.txtar: differences, line 1, says script/twice#echo/rust and script/twice#echo/go differ by design, and they commit the same files: the difference is gone.\nRemove the line."],
         );
+        // The view shows the cases agree, though the run fails on the line:
+        // today's behavior, which sdboyer/hypercase#304 tracks.
+        let got = viewed(&mut s, "echo");
+        if !got.iter().any(|l| l == "script/twice script/twice agrees") {
+            s.error(format!(
+                "hypercase view's built-in cross-check echo has the inputs\n{}\nwant script/twice script/twice agrees among them",
+                got.join("\n")
+            ));
+        }
+        // A gap on one of the line's cases suspends the line, and nothing
+        // says the archive holds both: today's behavior, which
+        // sdboyer/hypercase#307 tracks.
         s.edit(
             TWICE,
             "a gap marks the other language's case of the base",
@@ -1176,7 +1215,7 @@ fn test_langs_by_design() {
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &["testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes it:\n          differences, line 1: the line names echo/rust and echo/go and cites no document: after the two cases, cite the document that says why they differ, a URL or a slash path from the top of the repository, then say why\n"],
+            &["testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes its files:\n          differences, line 1: the line names echo/rust and echo/go and cites no document: after the two cases, cite the document that says why they differ, a URL or a slash path from the top of the repository, then say why\n"],
         );
         s.done();
     });
@@ -1200,7 +1239,8 @@ fn test_langs_by_design() {
 /// section says the other language's case and zig's differ by design: the
 /// other language's commits the same files as this one's, so the line
 /// accepts the difference between this one's and zig's. The view shows the
-/// base's cases differ still. Go: TestLangsMarkedOfThree.
+/// base's cases differ still: today's behavior, which
+/// sdboyer/hypercase#304 tracks. Go: TestLangsMarkedOfThree.
 #[test]
 fn test_langs_marked_of_three() {
     run("TestLangsMarkedOfThree", || {

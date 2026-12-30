@@ -516,8 +516,10 @@ func TestParseDifferences(t *testing.T) {
 		// Nothing checks that a document exists, nor that the word after
 		// the two cases is meant as one: a line that cites none, whose
 		// text's first word is a slash path, parses with that word as its
-		// document. Today's behavior, which hypercase#257 tracks.
+		// document; and any word holding :// is a URL. Today's behavior,
+		// which sdboyer/hypercase#306 tracks.
 		{"echo/go echo/rust Rust's echo spells its values out.\n", []Difference{line(1, "echo/go echo/rust Rust's echo spells its values out.", "Rust's", "echo spells its values out.", goEcho, rustEcho)}, nil},
+		{"echo/go echo/rust ../a://b Why.\n", []Difference{line(1, "echo/go echo/rust ../a://b Why.", "../a://b", "Why.", goEcho, rustEcho)}, nil},
 		{byDesign + "\necho/rust echo/go docs/echo.md Why again.\n", []Difference{line(1, byDesign, "docs/echo.md", "Rust's echo spells its values out.", goEcho, rustEcho)}, []string{"differences, line 2: lines 1 and 2 both say echo/rust and echo/go differ"}},
 	} {
 		got, ps := ParseDifferences([]byte(tt.data))

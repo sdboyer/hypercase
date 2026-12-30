@@ -562,7 +562,7 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        2044,
+        2045,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1721,28 +1721,28 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 5066,
+        fires: 5074,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2898,
+        fires: 2910,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 2111,
+        fires: 2117,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 407,
+        fires: 411,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -2068,7 +2068,7 @@ pub const RULES: &[Rule] = &[
         from: LANGS_SCRIPT_R.rust,
         to: LANGS_SCRIPT_R.go,
         why: LANGS_WHY,
-        fires: 186,
+        fires: 188,
     },
     Rule {
         scope: LANGS,
@@ -2159,7 +2159,7 @@ pub const RULES: &[Rule] = &[
         from: "/upper/go#echo/rust and script/twice/perturbation/upper/rust#echo/rust commit",
         to: "/upper/rust#echo/rust and script/twice/perturbation/upper/go#echo/go commit",
         why: COMPARED_WHY,
-        fires: 2,
+        fires: 3,
     },
     Rule {
         scope: LANGS,
@@ -2173,7 +2173,7 @@ pub const RULES: &[Rule] = &[
         from: " and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):",
         to: " and perturbation/upper/go/out/echo/go/values.txt differ (-rust +go):",
         why: COMPARED_WHY,
-        fires: 2,
+        fires: 3,
     },
     Rule {
         scope: LANGS,
@@ -2326,11 +2326,18 @@ pub const RULES: &[Rule] = &[
         fires: 1,
     },
     Rule {
+        scope: BY_DESIGN,
+        from: "/rust agrees",
+        to: "/go agrees",
+        why: COMPARED_WHY,
+        fires: 3,
+    },
+    Rule {
         scope: LANGS,
         from: "update: go's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
         to: "update: rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top, and go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
         why: COMPARED_WHY,
-        fires: 14,
+        fires: 15,
     },
     Rule {
         scope: VIEWED,
