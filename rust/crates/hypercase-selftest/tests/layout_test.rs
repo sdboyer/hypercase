@@ -350,6 +350,9 @@ fn test_run_no_repository() {
         let r = s.update("echo", &[]);
         s.fails(&r, &[refusal]);
         s.unchanged(&before);
+        if s.exists(".git") {
+            s.error("the refused update wrote .git, which no snapshot has");
+        }
         let r = s.normal("echo", &[]);
         s.fails(&r, &[refusal]);
         s.write(

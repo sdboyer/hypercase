@@ -1,11 +1,12 @@
 // Ported from github.com/sdboyer/hypercase/internal/gittest/gittest_test.go (368a072).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
+use std::collections::BTreeMap;
 use std::process::{Command, Stdio};
 
 use jenny::fs::FileMode;
 
-use super::{Repo, temp_dir};
+use super::{Repo, env, temp_dir};
 use crate::internal::{exec, osfs};
 
 /// The variable that marks a process of this test binary that runs one
@@ -86,4 +87,49 @@ fn test_new_object_format() {
     let got = r.git(&["rev-parse", "--show-object-format"]);
     let got = got.trim();
     assert_eq!(got, "sha1", "New made a {got} repository, want sha1");
+}
+
+/// TestCommitStartsNoMaintenance: a commit under [`env`] starts none of
+/// git's automatic maintenance, which git otherwise starts after a commit,
+/// in a process detached from the commit's, so that a sandbox's commit
+/// leaves nothing at work in its .git, and no lock there. Git's trace of
+/// the commit records each process the commit starts, and none of them is
+/// maintenance or gc.
+#[test]
+fn test_commit_starts_no_maintenance() {
+    let r = Repo::new();
+    r.write(&BTreeMap::from([("a.txt".to_owned(), "a\n".to_owned())]));
+    r.git(&["add", "-A"]);
+    let dir = TempDir(temp_dir());
+    let trace = jenny::fs::join(&[dir.0.as_str(), "trace.json"]);
+    let mut cmd = exec::command("git", &["commit", "-q", "-m", "a"]);
+    cmd.dir = r.dir.clone();
+    let mut e = env();
+    e.push(format!("GIT_TRACE2_EVENT={trace}"));
+    cmd.env = Some(e);
+    if let (_, stderr, Some(err)) = cmd.output_and_stderr() {
+        panic!("git commit: {err}\n{}", String::from_utf8_lossy(&stderr));
+    }
+    let data = std::fs::read_to_string(&trace).unwrap_or_else(|e| panic!("{trace}: {e}"));
+    assert!(
+        data.contains(r#""event":"start""#),
+        "git's trace of the commit records no start, so it shows nothing:\n{data}"
+    );
+    let started: Vec<&str> = data
+        .lines()
+        .filter(|l| {
+            l.contains(r#""event":"child_start""#)
+                && (l.contains(r#""maintenance""#) || l.contains(r#""gc""#))
+        })
+        .collect();
+    assert!(
+        started.is_empty(),
+        "the commit started a process of git's maintenance:\n{}",
+        started.join("\n")
+    );
+    let lock = jenny::fs::join(&[r.dir.as_str(), ".git", "objects", "maintenance.lock"]);
+    match std::fs::symlink_metadata(&lock) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        got => panic!("the commit left .git/objects/maintenance.lock: {got:?}"),
+    }
 }
