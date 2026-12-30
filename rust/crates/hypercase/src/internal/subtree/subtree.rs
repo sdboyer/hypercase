@@ -9,7 +9,7 @@ use jenny::fs::{FileMode, Fs};
 
 use super::pack::{EXT, pack, unpack};
 use crate::archive::{
-    self, Archive, DECLINED, DELETE, IN, InputId, InputKind, Section, TestId, VIA,
+    self, Archive, CheckedArchive, DECLINED, DELETE, IN, InputId, InputKind, Section, TestId, VIA,
     parse_harness_path, parse_member, valid_name,
 };
 use crate::internal::registry::{self, Declared, Reg};
@@ -454,23 +454,31 @@ pub fn prune(dir: &str, dirs: &BTreeSet<String>) -> Result<(), jenny::Error> {
 /// with every section an update writes in its place, in every language. It
 /// reads the registries from the top of the repository on disk, as a
 /// reader of the repository's tree reads them, then the archive and its
-/// packed files under the corpus root's lock, shared, as
-/// [`rootlock`](crate::internal::rootlock) says, so that it reads them as
-/// one update left them.
+/// packed files, all under the corpus root's lock, shared, as
+/// [`rootlock`](crate::internal::rootlock) says, so that it reads the
+/// packed files as one update left them. An update writes its package's
+/// registry, which takes no lock, before it takes the lock to write any
+/// packed file, so the registries it reads are those of each update whose
+/// members it reads, or later ones.
 ///
 /// It returns no archive where a run would fail, and fails with the run's
 /// message: on a registry the set refuses, as [`refused`] says it; on
 /// registries that disagree; on a language none of whose registries records
-/// the root-package check; and on a packed file it can't read, one with
-/// git's conflict markers among them, or a symbolic link in a harness
-/// directory. It fails too on a corpus root no registry names, a corpus no
-/// registry declares, and an archive with problems of form: an update writes
-/// no file of any of them, so the archive alone would pass for one with no
-/// outputs. Its messages name the corpus root `root_name`, and the archive,
-/// a registry or a package by its path relative to `base`, a directory on
-/// disk, as the run's name them relative to the workspace root; a packed
-/// file they name by its slash path from the repository's top, as the run's
-/// messages do too. Go: ReadArchive.
+/// the root-package check; on a packed file it can't read, one with git's
+/// conflict markers among them, or a symbolic link in a harness directory;
+/// and on a member of a packed file no update writes, by the registries, a
+/// perturbation's declined member that isn't UTF-8 among them, on which the
+/// run of the package whose harness directory has it fails. It fails too on
+/// a corpus root no registry names, a corpus no registry declares, and an
+/// archive with problems of form: an update writes no file of any of them,
+/// so the archive alone would pass for one with no outputs. And it fails on
+/// an archive that, merged with its packed files, has problems of form, as
+/// where one member's file is another's directory, which no run reads as it
+/// is. Its messages name the corpus root `root_name`, and the archive, a
+/// registry, a package or a member by its path relative to `base`, a
+/// directory on disk, as the run's name them relative to the workspace
+/// root; a packed file it can't read they name by its slash path from the
+/// repository's top, as the run's messages do too. Go: ReadArchive.
 pub fn read_archive(
     dir: &str,
     corpus: &str,
@@ -478,14 +486,14 @@ pub fn read_archive(
     file: &str,
     root_name: &str,
     base: &str,
-) -> Result<Archive, jenny::Error> {
+) -> Result<CheckedArchive, jenny::Error> {
     let abs = osfs::abs(file).map_err(|err| jenny::Error::new(format!("finding {file}: {err}")))?;
-    let path = introot::rel(base, &abs);
+    let shown_file = introot::rel(base, &abs);
     let (top, rel) = match introot::repo_on_disk(dir) {
         Ok(found) => found,
         Err(err) if err.find::<introot::NoRepoError>().is_some() => {
             return Err(jenny::Error::new(format!(
-                "{root_name} has no registry: {err}, and a repository's registries are at its top, so no update writes the files of {path}.\nRead the archive in a git checkout of its repository."
+                "{root_name} has no registry: {err}, and a repository's registries are at its top, so no update writes the files of {shown_file}.\nRead the archive in a git checkout of its repository."
             )));
         }
         Err(err) => {
@@ -498,7 +506,10 @@ pub fn read_archive(
         jenny::Error::new(format!("finding the repository of {root_name}: {err}"))
     })?;
     let shown = |p: &str| introot::rel(base, &jenny::fs::join(&[top.as_str(), p]));
-    let d = match registry::read_declared(&osfs::dir_fs(&top), &at, false) {
+    let _lock = rootlock::shared(&introot::lock_in(dir))
+        .map_err(|err| jenny::Error::new(format!("taking the lock of {root_name}: {err}")))?;
+    let fsys = osfs::dir_fs(&top);
+    let d = match registry::read_declared(&fsys, &at, false) {
         Ok(d) => d,
         Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
             let msgs: Vec<String> = errs.iter().map(|e| refused(e, &shown)).collect();
@@ -524,7 +535,7 @@ pub fn read_archive(
     };
     if d.regs.is_empty() {
         return Err(jenny::Error::new(format!(
-            "no registry names {root_name} as its corpus root, so no update writes the files of {path}.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files."
+            "no registry names {root_name} as its corpus root, so no update writes the files of {shown_file}.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files."
         )));
     }
     let unchecked = d.unchecked();
@@ -537,29 +548,78 @@ pub fn read_archive(
     }
     if d.corpus(corpus).is_none() {
         return Err(jenny::Error::new(format!(
-            "no registry of {root_name} declares the directory {}/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of {path}.\nName an archive of a corpus that a package of the corpus root registers.",
+            "no registry of {root_name} declares the directory {}/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of {shown_file}.\nName an archive of a corpus that a package of the corpus root registers.",
             introot::corpus(corpus)
         )));
     }
-    let _lock = rootlock::shared(&introot::lock_in(dir))
-        .map_err(|err| jenny::Error::new(format!("taking the lock of {root_name}: {err}")))?;
-    let data =
-        osfs::read_file(&abs).map_err(|err| jenny::Error::new(format!("reading {path}: {err}")))?;
+    let data = osfs::read_file(&abs)
+        .map_err(|err| jenny::Error::new(format!("reading {shown_file}: {err}")))?;
     let a = archive::parse(&data);
     if let Err(ps) = a.check() {
-        let lines: Vec<String> = ps.iter().map(|p| format!("  {p}")).collect();
         return Err(jenny::Error::new(format!(
-            "{path} has problems of form, so none of its cases run, and no update writes their files:\n{}\nFix the archive by hand.",
-            lines.join("\n")
+            "{shown_file} has problems of form, so none of its cases run, and no update writes their files:\n{}\nFix the archive by hand.",
+            problem_lines(&ps)
         )));
     }
-    read_declared(&osfs::dir_fs(&top), &d, corpus, name, &a)
-        .map(|(merged, _)| merged)
-        .map_err(|err| {
-            jenny::Error::new(format!(
-                "reading the files of {path} in the harness directories: {err}"
-            ))
-        })
+    // Of the members read has no place for, a perturbation's declined
+    // member is one whose bytes aren't UTF-8, by its location, as
+    // read_declared lists the members it leaves out.
+    let mut not_text = BTreeSet::new();
+    let (merged, left) = read_declared_with(
+        &mut |dir, lang| {
+            let f = read(&fsys, dir, lang, corpus, name)?;
+            for u in &f.unknown {
+                if parse_harness_path(lang, u).is_ok_and(|m| m.top() == DECLINED) {
+                    not_text.insert(format!(
+                        "{}/{u}",
+                        jenny::fs::join(&[dir, &packed_file(corpus, name)])
+                    ));
+                }
+            }
+            Ok(f)
+        },
+        &d,
+        corpus,
+        name,
+        &a,
+    )
+    .map_err(|err| {
+        jenny::Error::new(format!(
+            "reading the files of {shown_file} in the harness directories: {err}"
+        ))
+    })?;
+    if !left.is_empty() {
+        let msgs: Vec<String> = left
+            .iter()
+            .map(|p| {
+                if not_text.contains(p) {
+                    format!(
+                        "{} is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base.\nDelete it, or run hypercase strip, which removes it.",
+                        shown(p)
+                    )
+                } else {
+                    format!(
+                        "{} is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.",
+                        shown(p)
+                    )
+                }
+            })
+            .collect();
+        return Err(jenny::Error::new(msgs.join("\n")));
+    }
+    merged.check_with_written().map_err(|ps| {
+        jenny::Error::new(format!(
+            "{shown_file}, merged with its packed files, has problems of form:\n{}\nFix the packed files by hand.",
+            problem_lines(&ps)
+        ))
+    })
+}
+
+/// Problems of form, one a line, each indented, as the run lists them. Go:
+/// problemLines.
+fn problem_lines(ps: &[archive::Problem]) -> String {
+    let lines: Vec<String> = ps.iter().map(|p| format!("  {p}")).collect();
+    lines.join("\n")
 }
 
 /// What a registry the set refuses is and how to end it, in the words of

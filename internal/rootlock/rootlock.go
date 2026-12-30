@@ -6,12 +6,12 @@
 // shared around each archive's read, and so do strip, as it decides what
 // to remove, hypercase view, find and sections, which read the working
 // tree, and snapshot.ReadMerged, so that each reads the archive's members
-// as one update left them. An
-// update's write of an archive is its packed file, replaced with one
-// rename, as an archive's own file is, so a reader gets all of it; but an
-// update's stale step and strip change many files at once, and a reader
-// that came between those changes would read some old and some new, or
-// fail to open a file it listed that the change then removed.
+// as one update left them. An update's write of an archive is its packed
+// file, replaced with one rename, as an archive's own file is, so a reader
+// gets all of it; but an update's stale step and strip change many files
+// at once, and a reader that came between those changes would read some
+// old and some new, or fail to open a file it listed that the change then
+// removed.
 //
 // The lock is an OS advisory lock on a file of its own, the one
 // archive.Modify takes, which Go and Rust both take. Two takers in one

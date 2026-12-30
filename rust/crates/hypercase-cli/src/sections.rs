@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::io::{self, Write};
 
-use hypercase::archive::Archive;
+use hypercase::archive::{Archive, CheckedArchive};
 use hypercase::internal::json::Encoder;
 use hypercase::internal::root as introot;
 use hypercase::internal::view::Section;
@@ -49,9 +49,9 @@ fn sections_args(tree: &Tree<Runner>, cmd: Cmd, parsed: &Parsed) -> Result<(), R
 fn run_sections(ctx: &mut Context<'_>, _: &str, parsed: &Parsed) -> Result<(), Failure> {
     let a = read_sections(ctx.dir, &parsed.args[0]).map_err(|err| Failure::Ran(err.to_string()))?;
     let written = if parsed.bool("json") {
-        write_sections_json(ctx.stdout, &a)
+        write_sections_json(ctx.stdout, a.archive())
     } else {
-        write_sections(ctx.stdout, &a)
+        write_sections(ctx.stdout, a.archive())
     };
     // As the report's, a failed write's error is the errno's text alone,
     // where Go's names the file it wrote.
@@ -61,8 +61,9 @@ fn run_sections(ctx: &mut Context<'_>, _: &str, parsed: &Parsed) -> Result<(), F
 /// The archive at `p`, relative to `dir` or absolute, merged with its
 /// packed files, as [`subtree::read_archive`] reads it, under the corpus
 /// root its path gives: the directory its `testdata/` is in. Its messages
-/// name each path relative to `dir`. Go: readSections.
-fn read_sections(dir: &str, p: &str) -> Result<Archive, jenny::Error> {
+/// name the corpus root as a run does, by its path from its workspace
+/// root, and each other path relative to `dir`. Go: readSections.
+fn read_sections(dir: &str, p: &str) -> Result<CheckedArchive, jenny::Error> {
     let dir = osfs::abs(dir).map_err(|err| {
         jenny::Error::new(format!(
             "finding the current directory failed: {err}.\nRun sections from a directory that exists."
@@ -92,19 +93,18 @@ fn read_sections(dir: &str, p: &str) -> Result<Archive, jenny::Error> {
             e.reason, e.fix
         )));
     }
-    let mut corpus_root = parts[..n - 3].join("/");
-    if corpus_root.is_empty() {
-        corpus_root = "/".to_owned();
-    }
+    let corpus_root = jenny::fs::dir(&jenny::fs::dir(&jenny::fs::dir(&abs)));
+    let workspace = introot::workspace(&corpus_root).map_err(|err| {
+        jenny::Error::new(format!(
+            "finding the workspace of the corpus root {} failed: {err}.\nName an archive of a corpus root in a Cargo workspace: a run names the corpus root by its path from the workspace root.",
+            introot::rel(&dir, &corpus_root)
+        ))
+    })?;
+    // The workspace root is the corpus root or a directory above it.
+    let c = introot::parse_corpus_root(&introot::rel(&workspace, &corpus_root))
+        .expect("a corpus root's path from its workspace root");
     let name = introot::archive_name(parts[n - 1]).unwrap_or(parts[n - 1]);
-    subtree::read_archive(
-        &corpus_root,
-        parts[n - 2],
-        name,
-        &abs,
-        &format!("the corpus root {}", introot::rel(&dir, &corpus_root)),
-        &dir,
-    )
+    subtree::read_archive(&corpus_root, parts[n - 2], name, &abs, &c.named(), &dir)
 }
 
 /// Writes the name of each of the archive's sections, a line each, in the

@@ -558,22 +558,26 @@ func Extract(path, variant, dir string) error {
 // c is as root.Find finds it, and path is an archive in a corpus's
 // directory under it, testdata/<corpus>/<name>.txtar. ReadMerged reads the
 // registries from the top of c's git repository, then the archive and its
-// packed files under the corpus root's lock, testdata/.hypercase.lock under
-// c, shared, as a run takes it to read them, so that it reads them as one
-// update left them.
+// packed files, all under the corpus root's lock, testdata/.hypercase.lock
+// under c, shared, as a run takes it to read them, so that it reads the
+// packed files as one update left them.
 //
 // It returns no archive where a run would fail, and fails with the run's
 // message: on a registry the run refuses; on registries that disagree; on
 // a language none of whose registries records the root-package check; on a
 // packed file that can't be read, one with git's conflict markers among
-// them; and on a symbolic link in a harness directory. It fails too on an
-// archive outside testdata/<dir>/ under c, a path with no archive to read,
-// a corpus root no registry names, a corpus no registry declares, and an
-// archive with problems of form: no update writes the files of any of
-// them, so the archive alone would pass for one with no outputs. A message
-// names the archive and a registry by its path from c's module root, as a
-// run's does, and a packed file by its path from the top of the
-// repository.
+// them; and on a symbolic link in a harness directory. It fails too where
+// a run fails in another way: on a member of a packed file no update
+// writes, by the registries, and on an archive that, merged with its
+// packed files, has problems of form, as where one member's file is
+// another's directory. And it fails on an archive outside testdata/<dir>/
+// under c, a path with no archive to read, a corpus root no registry
+// names, a corpus no registry declares, and an archive with problems of
+// form: no update writes the files of any of them, so the archive alone
+// would pass for one with no outputs. A message names the archive, a
+// registry and a member by its path from c's module root, as a run's
+// does, and a packed file that can't be read by its path from the top of
+// the repository.
 func ReadMerged(c root.Corpus, path string) (*archive.Archive, error) {
 	if c == (root.Corpus{}) {
 		return nil, noCorpus("ReadMerged")

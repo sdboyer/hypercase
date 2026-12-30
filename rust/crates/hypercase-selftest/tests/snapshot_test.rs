@@ -20,7 +20,7 @@ use std::rc::Rc;
 use common::*;
 use hypercase::archive::{Section, View};
 use hypercase::internal::root as introot;
-use hypercase::internal::{hooks, osfs, registry};
+use hypercase::internal::{hooks, osfs, registry, tempwrite};
 use hypercase::root::{self, Corpus};
 use hypercase::snapshot;
 use hypercase::toolchain::LANG;
@@ -470,4 +470,206 @@ fn must_rel(base: &std::path::Path, target: &std::path::Path) -> String {
         t.to_str().expect("a UTF-8 path"),
     )
     .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// A registry of a package's head alone, naming the corpus root
+/// `corpus_root` and recording Rust's test file patterns.
+fn head_of(corpus_root: &str) -> Vec<u8> {
+    format!(
+        "{{\"format\": {}, \"corpusRoot\": \"{corpus_root}\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+        registry::FORMAT
+    )
+    .into_bytes()
+}
+
+/// Makes `name`, in the sandbox, a symbolic link to `target`, and notes it.
+fn link(s: &mut Sandbox, target: &str, name: &str) {
+    std::os::unix::fs::symlink(target, s.path(name)).unwrap_or_else(|e| panic!("{e}"));
+    s.note(&format!("{name} is a symbolic link to {target}"));
+}
+
+/// snapshot::read_merged is no package's run, so it repeats the run's
+/// message on each kind of registry the run refuses: for each, from one
+/// fixture, the normal run over the workspace-root corpus fails with the
+/// message read_merged gives, whole, from the start of a line to the end
+/// of one. The kinds: a registry with git's conflict markers, one whose
+/// package has no tests, a temp file among the registries, a registry
+/// named by a symbolic link's path, one of a package in a repository
+/// nested in the corpus root's, one whose corpus root goes through a
+/// symbolic link, a harness directory with no registry, a registry.json
+/// that is no registry, another file among the registries no update
+/// writes, and another package's registry from a later hypercase. Go:
+/// TestReadMergedRefusesAsTheRun.
+#[test]
+fn test_read_merged_refuses_as_the_run() {
+    run("TestReadMergedRefusesAsTheRun", || {
+        // Each kind: its name, the fixture's change, and what the message
+        // says of this kind alone.
+        let table: Vec<(&str, fn(&mut Sandbox), &str)> = vec![
+            (
+                "conflict markers",
+                |s| {
+                    s.write_package_tests("b", "a package with tests");
+                    let data = [
+                        b"<<<<<<< HEAD\n=======\n>>>>>>> main\n".as_slice(),
+                        &head_of("."),
+                    ]
+                    .concat();
+                    s.write(
+                        "testdata/hypercase/rust/b/registry.json",
+                        &data,
+                        "b's registry, with git's conflict markers",
+                    );
+                },
+                "has git's conflict markers at byte 0.",
+            ),
+            (
+                "untested",
+                |s| {
+                    s.write(
+                        "testdata/hypercase/rust/gone/registry.json",
+                        &head_of("."),
+                        "a registry whose package has no tests",
+                    )
+                },
+                "or restore its package's tests.",
+            ),
+            (
+                "temp file",
+                |s| {
+                    let p = format!("testdata/hypercase/rust/{}x-1", tempwrite::PREFIX);
+                    s.write(&p, b"x\n", "a temp file among the registries");
+                },
+                "is a temp file left by a write that was cut short.",
+            ),
+            (
+                "linked package",
+                |s| {
+                    s.write_package_tests("real", "a package with tests");
+                    link(s, "real", "link");
+                    s.write(
+                        "testdata/hypercase/rust/link/registry.json",
+                        &head_of("."),
+                        "a registry named by the link's path",
+                    );
+                },
+                "and run its package's tests by the package's real path.",
+            ),
+            (
+                "nested repository",
+                |s| {
+                    s.write(
+                        "sub/.git",
+                        b"gitdir: ../.git/modules/sub\n",
+                        "a git repository at sub, nested in the fixture's",
+                    );
+                    s.write_package_tests("sub/pkg", "a package with tests, in sub");
+                    s.write(
+                        "testdata/hypercase/rust/sub~pkg/registry.json",
+                        &head_of("."),
+                        "a registry of the package in sub",
+                    );
+                },
+                "a corpus root in the package's repository.",
+            ),
+            (
+                "linked corpus root",
+                |s| {
+                    s.write(
+                        "real/README",
+                        b"The corpus root real.\n",
+                        "the directory real",
+                    );
+                    link(s, "real", "other");
+                    s.write_package_tests("p", "a package with tests");
+                    s.write(
+                        "testdata/hypercase/rust/p/registry.json",
+                        &head_of("other"),
+                        "a registry that names the link's path as its corpus root",
+                    );
+                },
+                "the corpus root's real path, a directory of the package's repository.",
+            ),
+            (
+                "no registry",
+                |s| {
+                    s.write(
+                        "testdata/hypercase/rust/b/notes",
+                        b"x\n",
+                        "a harness directory with no registry",
+                    )
+                },
+                "Delete it, or run the update that writes its registry.json.",
+            ),
+            (
+                "no registry's head",
+                |s| {
+                    s.write_package_tests("b", "a package with tests");
+                    s.write(
+                        "testdata/hypercase/rust/b/registry.json",
+                        b"{}\n",
+                        "a registry.json with no format version",
+                    );
+                },
+                "Fix the file, or delete its harness directory, testdata/hypercase/rust/b/.",
+            ),
+            (
+                "no registry's file",
+                |s| {
+                    s.write(
+                        "testdata/hypercase/rust/README",
+                        b"x\n",
+                        "a file among the registries",
+                    )
+                },
+                "Fix the file, or delete it.",
+            ),
+            (
+                "later format",
+                |s| {
+                    s.write_package_tests("b", "a package with tests");
+                    let data = format!("{{\n  \"format\": {}\n}}\n", registry::FORMAT + 1);
+                    s.write(
+                        "testdata/hypercase/rust/b/registry.json",
+                        data.as_bytes(),
+                        "a registry from a later hypercase",
+                    );
+                },
+                "Run the update of the rust package in b to write it.",
+            ),
+        ];
+        let mut failed = Vec::new();
+        for (name, setup, kind) in table {
+            let mut s = sandbox(&format!("TestReadMergedRefusesAsTheRun/{name}"), "basic");
+            setup(&mut s);
+            let archive = format!("{}/testdata/script/twice.txtar", dir(&s));
+            let msg = match snapshot::read_merged(&module_corpus(&s), &archive) {
+                Err(e) if e.to_string().contains(kind) => e.to_string(),
+                got => {
+                    failed.push(format!(
+                        "{name}: read_merged gives {:?}, and the message of this kind says {kind:?}",
+                        got.map(|_| "an archive")
+                    ));
+                    continue;
+                }
+            };
+            let r = s.normal("echo", &[]);
+            let text = format!("\n{}\n", r.text());
+            let whole = format!(
+                "\n{}\n",
+                msg.split('\n')
+                    .map(|l| l.trim_start_matches(' '))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            );
+            if !text.contains(&whole) {
+                failed.push(format!(
+                    "{name}: the run's messages don't give read_merged's message whole:\n{msg}\nThe run's messages:\n{}",
+                    r.text()
+                ));
+            }
+            s.finish();
+        }
+        assert!(failed.is_empty(), "{}", failed.join("\n\n"));
+    });
 }

@@ -2,6 +2,7 @@ package hypercase_test
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 	"github.com/sdboyer/hypercase/root"
 	"github.com/sdboyer/hypercase/snapshot"
 )
@@ -316,4 +318,89 @@ func mustRel(t *testing.T, base, target string) string {
 		t.Fatal(err)
 	}
 	return r
+}
+
+// TestReadMergedRefusesAsTheRun: snapshot.ReadMerged is no package's run,
+// so it repeats the run's message on each kind of registry the run
+// refuses: for each, from one fixture, the normal run over the
+// module-root corpus fails with the message ReadMerged gives, whole, from
+// the start of a line to the end of one. The kinds: a registry with git's
+// conflict markers, one whose package has no tests, a temp file among the
+// registries, a registry named by a symbolic link's path, one of a package
+// in a repository nested in the corpus root's, one whose corpus root goes
+// through a symbolic link, a harness directory with no registry, a
+// registry.json that is no registry, another file among the registries no
+// update writes, and another package's registry from a later hypercase.
+func TestReadMergedRefusesAsTheRun(t *testing.T) {
+	t.Parallel()
+	registryOf := func(corpusRoot string) []byte {
+		return fmt.Appendf(nil, `{"format": %d, "corpusRoot": %q, "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format, corpusRoot)
+	}
+	link := func(s *sandbox, target, name string) {
+		s.t.Helper()
+		if err := os.Symlink(target, s.path(name)); err != nil {
+			s.t.Fatal(err)
+		}
+		s.note("%s is a symbolic link to %s", name, target)
+	}
+	for _, tt := range []struct {
+		name  string
+		setup func(s *sandbox)
+		kind  string // what the message says of this kind alone
+	}{
+		{"conflict markers", func(s *sandbox) {
+			s.write("b/corpus_test.go", []byte(packageTestFile), "a package with tests")
+			s.write("testdata/hypercase/go/b/registry.json", append([]byte("<<<<<<< HEAD\n=======\n>>>>>>> main\n"), registryOf(".")...), "b's registry, with git's conflict markers")
+		}, "has git's conflict markers at byte 0."},
+		{"untested", func(s *sandbox) {
+			s.write("testdata/hypercase/go/gone/registry.json", registryOf("."), "a registry whose package has no tests")
+		}, "or restore its package's tests."},
+		{"temp file", func(s *sandbox) {
+			s.write("testdata/hypercase/go/"+tempwrite.Prefix+"x-1", []byte("x\n"), "a temp file among the registries")
+		}, "is a temp file left by a write that was cut short."},
+		{"linked package", func(s *sandbox) {
+			s.write("real/corpus_test.go", []byte(packageTestFile), "a package with tests")
+			link(s, "real", "link")
+			s.write("testdata/hypercase/go/link/registry.json", registryOf("."), "a registry named by the link's path")
+		}, "and run its package's tests by the package's real path."},
+		{"nested repository", func(s *sandbox) {
+			s.write("sub/.git", []byte("gitdir: ../.git/modules/sub\n"), "a git repository at sub, nested in the fixture's")
+			s.write("sub/pkg/corpus_test.go", []byte(packageTestFile), "a package with tests, in sub")
+			s.write("testdata/hypercase/go/sub~pkg/registry.json", registryOf("."), "a registry of the package in sub")
+		}, "a corpus root in the package's repository."},
+		{"linked corpus root", func(s *sandbox) {
+			s.write("real/README", []byte("The corpus root real.\n"), "the directory real")
+			link(s, "real", "other")
+			s.write("p/corpus_test.go", []byte(packageTestFile), "a package with tests")
+			s.write("testdata/hypercase/go/p/registry.json", registryOf("other"), "a registry that names the link's path as its corpus root")
+		}, "the corpus root's real path, a directory of the package's repository."},
+		{"no registry", func(s *sandbox) {
+			s.write("testdata/hypercase/go/b/notes", []byte("x\n"), "a harness directory with no registry")
+		}, "Delete it, or run the update that writes its registry.json."},
+		{"no registry's head", func(s *sandbox) {
+			s.write("b/corpus_test.go", []byte(packageTestFile), "a package with tests")
+			s.write("testdata/hypercase/go/b/registry.json", []byte("{}\n"), "a registry.json with no format version")
+		}, "Fix the file, or delete its harness directory, testdata/hypercase/go/b/."},
+		{"no registry's file", func(s *sandbox) {
+			s.write("testdata/hypercase/go/README", []byte("x\n"), "a file among the registries")
+		}, "Fix the file, or delete it."},
+		{"later format", func(s *sandbox) {
+			s.write("b/corpus_test.go", []byte(packageTestFile), "a package with tests")
+			s.write("testdata/hypercase/go/b/registry.json", fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry from a later hypercase")
+		}, "Run the update of the go package in b to write it."},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			s := newSandbox(t, "basic")
+			tt.setup(s)
+			_, err := snapshot.ReadMerged(s.moduleCorpus(), s.path("testdata/script/twice.txtar"))
+			if err == nil || !strings.Contains(err.Error(), tt.kind) {
+				t.Fatalf("ReadMerged gives %v, and the message of this kind says %q", err, tt.kind)
+			}
+			r := s.normal("echo")
+			if !strings.Contains("\n"+flat(r.out), "\n"+flat(err.Error())+"\n") {
+				t.Errorf("the run's output doesn't give ReadMerged's message whole:\n%v\nThe run's output:\n%s", err, r.out)
+			}
+		})
+	}
 }

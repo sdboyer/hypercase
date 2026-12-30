@@ -384,31 +384,40 @@ func Prune(dir string, dirs map[string]bool) error {
 // read, with every section an update writes in its place, in every
 // language. It reads the registries from the top of the repository on
 // disk, as a reader of the repository's tree reads them, then the archive
-// and its packed files under the corpus root's lock, shared, as rootlock
-// says, so that it reads them as one update left them.
+// and its packed files, all under the corpus root's lock, shared, as
+// rootlock says, so that it reads the packed files as one update left
+// them. An update writes its package's registry, which takes no lock,
+// before it takes the lock to write any packed file, so the registries it
+// reads are those of each update whose members it reads, or later ones.
 //
 // It returns no archive where a run would fail, and fails with the run's
 // message: on a registry the set refuses, as refused says it; on
 // registries that disagree; on a language none of whose registries
-// records the root-package check; and on a packed file it can't read, one
+// records the root-package check; on a packed file it can't read, one
 // with git's conflict markers among them, or a symbolic link in a harness
-// directory. It fails too on a corpus root no registry names, a corpus no
+// directory; and on a member of a packed file no update writes, by the
+// registries, a perturbation's declined member that isn't UTF-8 among
+// them, on which the run of the package whose harness directory has it
+// fails. It fails too on a corpus root no registry names, a corpus no
 // registry declares, and an archive with problems of form: an update
 // writes no file of any of them, so the archive alone would pass for one
-// with no outputs. Its messages name the corpus root rootName, and the
-// archive, a registry or a package by its path relative to base, a
-// directory on disk, as the run's name them relative to the module root;
-// a packed file they name by its slash path from the repository's top, as
-// the run's messages do too.
+// with no outputs. And it fails on an archive that, merged with its
+// packed files, has problems of form, as where one member's file is
+// another's directory, which no run reads as it is. Its messages name the
+// corpus root rootName, and the archive, a registry, a package or a
+// member by its path relative to base, a directory on disk, as the run's
+// name them relative to the module root; a packed file it can't read they
+// name by its slash path from the repository's top, as the run's messages
+// do too.
 func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archive, error) {
 	abs, err := filepath.Abs(file)
 	if err != nil {
 		return nil, fmt.Errorf("finding %s: %v", file, err)
 	}
-	path := root.Rel(base, abs)
+	shownFile := root.Rel(base, abs)
 	top, rel, err := root.RepoOnDisk(dir)
 	if errors.As(err, new(*root.NoRepoError)) {
-		return nil, fmt.Errorf("%s has no registry: %v, and a repository's registries are at its top, so no update writes the files of %s.\nRead the archive in a git checkout of its repository.", rootName, err, path)
+		return nil, fmt.Errorf("%s has no registry: %v, and a repository's registries are at its top, so no update writes the files of %s.\nRead the archive in a git checkout of its repository.", rootName, err, shownFile)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("finding the repository of %s: %v", rootName, err)
@@ -418,7 +427,13 @@ func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archi
 		return nil, fmt.Errorf("finding the repository of %s: %v", rootName, err)
 	}
 	shown := func(p string) string { return root.Rel(base, filepath.Join(top, filepath.FromSlash(p))) }
-	d, err := registry.ReadDeclared(os.DirFS(top), at, false)
+	release, err := rootlock.Shared(root.LockIn(dir))
+	if err != nil {
+		return nil, fmt.Errorf("taking the lock of %s: %v", rootName, err)
+	}
+	defer release()
+	fsys := os.DirFS(top)
+	d, err := registry.ReadDeclared(fsys, at, false)
 	var errs registry.SetErrors
 	var ds registry.Disagreements
 	switch {
@@ -438,7 +453,7 @@ func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archi
 		return nil, fmt.Errorf("reading the registries of %s: %v", rootName, err)
 	}
 	if len(d.Regs) == 0 {
-		return nil, fmt.Errorf("no registry names %s as its corpus root, so no update writes the files of %s.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.", rootName, path)
+		return nil, fmt.Errorf("no registry names %s as its corpus root, so no update writes the files of %s.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.", rootName, shownFile)
 	}
 	if u := d.Unchecked(); len(u) > 0 {
 		var msgs []string
@@ -448,30 +463,59 @@ func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archi
 		return nil, errors.New(strings.Join(msgs, "\n"))
 	}
 	if d.Corpus(corpus) == nil {
-		return nil, fmt.Errorf("no registry of %s declares the directory %s/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of %s.\nName an archive of a corpus that a package of the corpus root registers.", rootName, root.Corpus(corpus), path)
+		return nil, fmt.Errorf("no registry of %s declares the directory %s/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of %s.\nName an archive of a corpus that a package of the corpus root registers.", rootName, root.Corpus(corpus), shownFile)
 	}
-	release, err := rootlock.Shared(root.LockIn(dir))
-	if err != nil {
-		return nil, fmt.Errorf("taking the lock of %s: %v", rootName, err)
-	}
-	defer release()
 	data, err := os.ReadFile(abs)
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %v", path, err)
+		return nil, fmt.Errorf("reading %s: %v", shownFile, err)
 	}
 	a := archive.Parse(data)
 	if ps := a.Check(); len(ps) > 0 {
-		lines := make([]string, len(ps))
-		for i, p := range ps {
-			lines[i] = "  " + p.String()
-		}
-		return nil, fmt.Errorf("%s has problems of form, so none of its cases run, and no update writes their files:\n%s\nFix the archive by hand.", path, strings.Join(lines, "\n"))
+		return nil, fmt.Errorf("%s has problems of form, so none of its cases run, and no update writes their files:\n%s\nFix the archive by hand.", shownFile, problemLines(ps))
 	}
-	merged, _, err := ReadDeclared(os.DirFS(top), d, corpus, name, a)
+	// Of the members Read has no place for, a perturbation's declined
+	// member is one whose bytes aren't UTF-8, by its location, as
+	// ReadDeclared lists the members it leaves out.
+	notText := map[string]bool{}
+	merged, left, err := ReadDeclaredWith(func(dir, lang string) (*Files, error) {
+		f, err := Read(fsys, dir, lang, corpus, name)
+		if err == nil {
+			for _, u := range f.Unknown {
+				if m, err := archive.ParseHarnessPath(lang, u); err == nil && m.Top() == archive.Declined {
+					notText[path.Join(dir, PackedFile(corpus, name))+"/"+u] = true
+				}
+			}
+		}
+		return f, err
+	}, d, corpus, name, a)
 	if err != nil {
-		return nil, fmt.Errorf("reading the files of %s in the harness directories: %v", path, err)
+		return nil, fmt.Errorf("reading the files of %s in the harness directories: %v", shownFile, err)
+	}
+	if len(left) > 0 {
+		msgs := make([]string, len(left))
+		for i, p := range left {
+			if notText[p] {
+				msgs[i] = fmt.Sprintf("%s is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base.\nDelete it, or run hypercase strip, which removes it.", shown(p))
+				continue
+			}
+			msgs[i] = fmt.Sprintf("%s is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.", shown(p))
+		}
+		return nil, errors.New(strings.Join(msgs, "\n"))
+	}
+	if ps := merged.CheckWithWritten(); len(ps) > 0 {
+		return nil, fmt.Errorf("%s, merged with its packed files, has problems of form:\n%s\nFix the packed files by hand.", shownFile, problemLines(ps))
 	}
 	return merged, nil
+}
+
+// problemLines lists problems of form, one a line, each indented, as the
+// run lists them.
+func problemLines(ps []archive.Problem) string {
+	lines := make([]string, len(ps))
+	for i, p := range ps {
+		lines[i] = "  " + p.String()
+	}
+	return strings.Join(lines, "\n")
 }
 
 // refused says what a registry the set refuses is and how to end it, in

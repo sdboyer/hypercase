@@ -58,9 +58,8 @@ const RUST_ERROR: &[u8] = b"cycle: A1 \xff B1\n";
 /// of evaluate in each language, a hand-written variant's, extra, the
 /// variant of the perturbation looped, and the decline of the perturbation
 /// emptied. The base's Go error.txt has no final newline, and looped's has
-/// a line shaped like a txtar marker, none of which txtar can carry. A
-/// member of format, which no package registers, is one no update writes.
-/// The base's Rust error.txt, [`RUST_ERROR`], [`write_sections`] writes.
+/// a line shaped like a txtar marker, none of which txtar can carry. The
+/// base's Rust error.txt, [`RUST_ERROR`], [`write_sections`] writes.
 /// Go: sectionsFiles.
 fn sections_files() -> BTreeMap<String, String> {
     let rust_type = type_name("corpus::Sheet", "corpus::Sheet");
@@ -173,7 +172,6 @@ fn sections_files() -> BTreeMap<String, String> {
             "perturbation/emptied/declined",
             "the base states circular, which emptied neither gives nor keeps\n",
         ),
-        ("out/format/outcome", "passed\n"),
     ] {
         files.insert(format!("{go_file}{name}"), data.to_owned());
     }
@@ -257,10 +255,6 @@ fn test_sections() {
             "the merged archive has no section {name}"
         );
     }
-    assert!(
-        a.archive().section("out/format/go/outcome").is_none(),
-        "the merged archive has format's member, which no update writes"
-    );
 
     let names: String = a
         .archive()
@@ -285,9 +279,12 @@ fn test_sections() {
 /// Go: TestSectionsRefuses. sections exits 2 for a usage error, and 1,
 /// writing nothing on stdout, where it reads no merged archive, with the
 /// message snapshot::read_merged gives, each path named from the current
-/// directory: a path that is no archive of a corpus root, a registry the
-/// run refuses, a packed file with git's conflict markers, and a corpus no
-/// registry declares.
+/// directory and the corpus root as a run names it, wherever sections
+/// runs: a path that is no archive of a corpus root, a registry the run
+/// refuses, a packed file with git's conflict markers, a member no update
+/// writes, and a corpus no registry declares, read from the workspace root
+/// and from below it. It exits 1 too for a corpus root in no Cargo
+/// workspace, by whose root a run would name it.
 #[test]
 fn test_sections_refuses() {
     const USAGE: &str = "usage: hypercase sections [--json] <archive>\n";
@@ -346,8 +343,28 @@ fn test_sections_refuses() {
         Case {
             files: vec![("testdata/notes/loop.txtar".to_owned(), SECTIONS_ARCHIVE.to_owned())],
             code: 1,
-            want: "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
+            want: "hypercase sections: no registry of the workspace-root corpus declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
             ..usage("a corpus no registry declares", &["sections", "testdata/notes/loop.txtar"], "")
+        },
+        Case {
+            files: vec![("testdata/notes/loop.txtar".to_owned(), SECTIONS_ARCHIVE.to_owned())],
+            dir: "testdata/sheet",
+            code: 1,
+            want: "hypercase sections: no registry of the workspace-root corpus declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of ../notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
+            ..usage("a corpus no registry declares, read from below the workspace root", &["sections", "../notes/loop.txtar"], "")
+        },
+        Case {
+            files: vec![(format!("{}/sheet/loop.hypercase/out/format/outcome", registry::dir_of(LANG.go, &dir_at("."))), "passed\n".to_owned())],
+            dir: "testdata/sheet",
+            code: 1,
+            want: "hypercase sections: ../hypercase/go/_top/sheet/loop.hypercase/out/format/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n".to_owned(),
+            ..usage("a member no update writes", &["sections", "loop.txtar"], "")
+        },
+        Case {
+            drop: MANIFEST.rust.to_owned(),
+            code: 1,
+            want: format!("hypercase sections: finding the workspace of the corpus root . failed: no {} in $DIR or any directory above it.\nName an archive of a corpus root in a Cargo workspace: a run names the corpus root by its path from the workspace root.\n", MANIFEST.rust),
+            ..usage("a corpus root in no Cargo workspace", &["sections", "testdata/sheet/loop.txtar"], "")
         },
     ];
     cases(table.into_iter().map(|tt| {
@@ -361,13 +378,14 @@ fn test_sections_refuses() {
             files.extend(tt.files);
             write_sections(&g, &files);
             let r = hypercase(&g, tt.dir, tt.args);
+            let want = tt.want.replace("$DIR", &g.dir);
             assert!(
-                r.code == tt.code && r.stdout.is_empty() && r.stderr == tt.want,
+                r.code == tt.code && r.stdout.is_empty() && r.stderr == want,
                 "hypercase {}: exit {}, stdout {:?}, stderr (-want +got):\n{}",
                 tt.args.join(" "),
                 r.code,
                 r.stdout,
-                diff::lines(tt.want.as_bytes(), r.stderr.as_bytes())
+                diff::lines(want.as_bytes(), r.stderr.as_bytes())
             );
         });
         (name, f)

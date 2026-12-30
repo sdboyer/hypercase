@@ -3,6 +3,7 @@ package snapshot
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -52,8 +53,7 @@ perturbation/emptied/go * Keeps a formula that refers to a cell the sheet has. W
 // them: the cases of evaluate in Go, whose error.txt of the base has no
 // final newline and whose error.txt of looped's variant has a line shaped
 // like a txtar marker, which txtar can't carry; the variant of looped, its
-// in/ and delete; emptied's decline; and a member of format, which no
-// package registers, so no update writes it.
+// in/ and delete; and emptied's decline.
 var loopGo = map[string]string{
 	"out/evaluate/outcome":                       "failed\n",
 	"out/evaluate/failure":                       "evaluate failed: cycle: A1 -> B1 -> A1\n",
@@ -67,7 +67,6 @@ var loopGo = map[string]string{
 	"perturbation/looped/out/evaluate/failure":   "evaluate failed: cycle: A1 -> A1\n",
 	"perturbation/looped/out/evaluate/error.txt": "cycle: A1 -> A1\n-- sheet/A1 --\n=A1\n",
 	"perturbation/emptied/declined":              "the base states circular, which emptied neither gives nor keeps\n",
-	"out/format/outcome":                         "passed\n",
 }
 
 // loopRust are the members of the archive's packed file in the Rust
@@ -81,8 +80,7 @@ var loopRust = map[string]string{
 
 // loopMerged are the sections the merged reader reads of the archive, in
 // its order: the archive's own, and each member an update writes, by the
-// registries, named as the archive's grammar names it. format's member is
-// none of them.
+// registries, named as the archive's grammar names it.
 var loopMerged = []archive.Section{
 	{Name: "in/sheet/A1", Data: []byte("=B1\n")},
 	{Name: "in/sheet/B1", Data: []byte("=A1\n")},
@@ -191,12 +189,11 @@ func packedPath(top, dir string) string {
 // update writes for it, by the registries, in every language, each in its
 // place and named as the archive's grammar names it, byte for byte: an
 // output with no final newline, a line shaped like a txtar marker and a
-// byte that isn't UTF-8 among them. A member no update writes is left out.
-// The result is what the run's root-package check reads, by
-// subtree.ReadDeclared, and its variants are the hand-written one, then
-// the perturbations', the one emptied declined among them, where the
-// archive's file alone, as archive.Parse reads it, has the hand-written
-// one only, and no outputs.
+// byte that isn't UTF-8 among them. The result is what the run's
+// root-package check reads, by subtree.ReadDeclared, and its variants are
+// the hand-written one, then the perturbations', the one emptied declined
+// among them, where the archive's file alone, as archive.Parse reads it,
+// has the hand-written one only, and no outputs.
 func TestReadMerged(t *testing.T) {
 	c, path := mergedCorpus(t)
 	a, err := ReadMerged(c, path)
@@ -320,16 +317,50 @@ func TestReadMergedLock(t *testing.T) {
 	}
 }
 
+// TestReadMergedRegistriesLock: ReadMerged reads the registries under the
+// corpus root's lock too, after the update that has it exclusively
+// releases it: a registry the run refuses, written while the test has the
+// lock and ReadMerged waits for it, fails ReadMerged once the test
+// releases the lock.
+func TestReadMergedRegistriesLock(t *testing.T) {
+	c, path := mergedCorpus(t)
+	release, err := rootlock.Exclusive(introot.LockIn(c.Dir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := ReadMerged(c, path)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		release()
+		t.Fatalf("ReadMerged returned while the test had the lock exclusively: %v", err)
+	case <-time.After(time.Second):
+	}
+	writeRegistryOf(t, filepath.Join(c.Module(), "gone"), "corp", registry.Registry{Types: []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName}}}, false)
+	release()
+	const want = "testdata/hypercase/go/gone/registry.json is a registry, and its test file patterns"
+	if err := <-done; err == nil || !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("once the test released the lock, ReadMerged gives %v, want the refusal of the registry written while ReadMerged waited, which starts:\n%s", err, want)
+	}
+}
+
 // TestReadMergedRefuses: ReadMerged returns no archive, and the run's
 // message where a run fails, wherever a run would fail or no update writes
 // the archive's files: a registry the run refuses, as stale or for git's
 // conflict markers; registries that disagree; a language none of whose
 // registries records the root-package check; a packed file that can't be
 // read, or that has git's conflict markers; a symbolic link in a harness
-// directory; an archive outside a corpus's directory, or none; a corpus
-// root no registry names; a corpus no registry declares; and an archive
-// with problems of form. A message names a registry by its path from the
-// module root, and a packed file by its path from the top.
+// directory; a member of a packed file no update writes, by the
+// registries, a perturbation's declined member that isn't UTF-8 among
+// them; an archive outside a corpus's directory, or none; a corpus root no
+// registry names; a corpus no registry declares; an archive with problems
+// of form; and an archive that, merged with its packed files, has problems
+// of form, as where one member's file is another's directory. A message
+// names a registry and a member by its path from the module root, and a
+// packed file that can't be read by its path from the top.
 func TestReadMergedRefuses(t *testing.T) {
 	const archivePath = "corp/testdata/sheet/loop.txtar"
 	goDir := registry.DirOf(lang.Go, introot.TopDir())
@@ -410,6 +441,30 @@ func TestReadMergedRefuses(t *testing.T) {
 			want: "reading the files of " + archivePath + " in the harness directories: testdata/hypercase/go/_top/sheet/loop.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to",
 		},
 		{
+			name: "a member no update writes",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				writePacked(t, c.Module(), goDir, with(loopGo, "out/format/outcome", "passed\n"))
+				return path
+			},
+			want: "testdata/hypercase/go/_top/sheet/loop.hypercase/out/format/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.",
+		},
+		{
+			name: "a declined member that isn't UTF-8",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				writePacked(t, c.Module(), goDir, with(loopGo, "perturbation/emptied/declined", "the base states circular \xff\n"))
+				return path
+			},
+			want: "testdata/hypercase/go/_top/sheet/loop.hypercase/perturbation/emptied/declined is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base.\nDelete it, or run hypercase strip, which removes it.",
+		},
+		{
+			name: "a member's file that is another's directory",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				writePacked(t, c.Module(), goDir, with(loopGo, "out/evaluate/error.txt/x", "x\n"))
+				return path
+			},
+			want: archivePath + ", merged with its packed files, has problems of form:\n  out/evaluate/go/error.txt: it is also the directory of out/evaluate/go/error.txt/x\nFix the packed files by hand.",
+		},
+		{
 			name: "an archive outside a corpus's directory",
 			change: func(t *testing.T, c root.Corpus, path string) string {
 				p := filepath.Join(c.Module(), "testdata", "sheet", "loop.txtar")
@@ -472,6 +527,13 @@ func TestReadMergedNoRegistry(t *testing.T) {
 	if _, err := ReadMerged(root.Corpus{}, path); err == nil || !strings.HasPrefix(err.Error(), "ReadMerged was given no corpus root.") {
 		t.Errorf("ReadMerged of no corpus root gives %v", err)
 	}
+}
+
+// with returns members, by name, with the member name set to data.
+func with(members map[string]string, name, data string) map[string]string {
+	m := maps.Clone(members)
+	m[name] = data
+	return m
 }
 
 // mustPackage is the package at dir, a slash path from the top.

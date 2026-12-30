@@ -58,8 +58,7 @@ perturbation/emptied/rust * Keeps a formula that refers to a cell the sheet has.
 /// cases of evaluate in Rust, whose error.txt of the base has no final
 /// newline and whose error.txt of looped's variant has a line shaped like a
 /// txtar marker, which txtar can't carry; the variant of looped, its in/ and
-/// delete; emptied's decline; and a member of format, which no package
-/// registers, so no update writes it. Go: loopGo.
+/// delete; and emptied's decline. Go: loopGo.
 const LOOP_OWN: &[(&str, &[u8])] = &[
     ("out/evaluate/outcome", b"failed\n"),
     (
@@ -91,7 +90,6 @@ const LOOP_OWN: &[(&str, &[u8])] = &[
         "perturbation/emptied/declined",
         b"the base states circular, which emptied neither gives nor keeps\n",
     ),
-    ("out/format/outcome", b"passed\n"),
 ];
 
 /// The members of the archive's packed file in the Go harness directory of
@@ -108,8 +106,7 @@ const LOOP_OTHER: &[(&str, &[u8])] = &[
 
 /// The sections the merged reader reads of the archive, in its order: the
 /// archive's own, and each member an update writes, by the registries,
-/// named as the archive's grammar names it. format's member is none of
-/// them. Go: loopMerged.
+/// named as the archive's grammar names it. Go: loopMerged.
 fn loop_merged() -> Vec<Section> {
     let sections: &[(&str, &[u8])] = &[
         ("in/sheet/A1", b"=B1\n"),
@@ -312,6 +309,21 @@ fn write_packed(top: &str, dir: &str, members: &[(&str, &[u8])]) {
     );
 }
 
+/// `members`, by name, with the member `name` set to `data`. Go: with.
+fn with<'a>(
+    members: &[(&'a str, &'a [u8])],
+    name: &'a str,
+    data: &'a [u8],
+) -> Vec<(&'a str, &'a [u8])> {
+    let mut m: Vec<(&str, &[u8])> = members
+        .iter()
+        .filter(|(n, _)| *n != name)
+        .copied()
+        .collect();
+    m.push((name, data));
+    m
+}
+
 /// The path on disk of the packed file of the archive loop in the harness
 /// directory `dir`, a slash path from the top of the repository at `top`.
 /// Go: packedPath.
@@ -326,12 +338,11 @@ fn packed_path(top: &str, dir: &str) -> String {
 /// for it, by the registries, in every language, each in its place and
 /// named as the archive's grammar names it, byte for byte: an output with
 /// no final newline, a line shaped like a txtar marker and a byte that
-/// isn't UTF-8 among them. A member no update writes is left out. The
-/// result is what the run's root-package check reads, by
-/// subtree::read_declared, and its variants are the hand-written one, then
-/// the perturbations', the one emptied declined among them, where the
-/// archive's file alone, as archive::parse reads it, has the hand-written
-/// one only, and no outputs. Go: TestReadMerged.
+/// isn't UTF-8 among them. The result is what the run's root-package check
+/// reads, by subtree::read_declared, and its variants are the hand-written
+/// one, then the perturbations', the one emptied declined among them, where
+/// the archive's file alone, as archive::parse reads it, has the
+/// hand-written one only, and no outputs. Go: TestReadMerged.
 #[test]
 fn test_read_merged() {
     let t = Temps::default();
@@ -501,12 +512,63 @@ fn test_read_merged_lock() {
         drop(taken);
         finished.recv().expect("read_merged's result")
     });
-    let a = read.unwrap_or_else(|err| panic!("read_merged failed once the test released the lock: {err}"));
-    let (got, want) = (section_lines(&a.archive().sections), section_lines(&loop_merged()));
+    let a = read
+        .unwrap_or_else(|err| panic!("read_merged failed once the test released the lock: {err}"));
+    let (got, want) = (
+        section_lines(&a.archive().sections),
+        section_lines(&loop_merged()),
+    );
     assert!(
         got == want,
         "once the test released the lock, the merged sections are:\n{got}\nwant:\n{want}"
     );
+}
+
+/// read_merged reads the registries under the corpus root's lock too,
+/// after the update that has it exclusively releases it: a registry the run
+/// refuses, written while the test has the lock and read_merged waits for
+/// it, fails read_merged once the test releases the lock. Go:
+/// TestReadMergedRegistriesLock.
+#[test]
+fn test_read_merged_registries_lock() {
+    let t = Temps::default();
+    let (c, path) = merged_corpus(&t);
+    let taken =
+        rootlock::exclusive(&introot::lock_in(&c.dir())).unwrap_or_else(|err| panic!("{err}"));
+    let read = std::thread::scope(|s| {
+        let (done, finished) = mpsc::channel();
+        let (c, path) = (&c, &path);
+        s.spawn(move || {
+            let _ = done.send(read_merged(c, path));
+        });
+        if let Ok(r) = finished.recv_timeout(Duration::from_secs(1)) {
+            drop(taken);
+            panic!(
+                "read_merged returned while the test had the lock exclusively: {:?}",
+                r.map(|_| "an archive")
+            );
+        }
+        write_registry_of(
+            &join(c.workspace(), "gone"),
+            "corp",
+            &Registry {
+                types: vec![sheet_type(sheet_type_name(), Vec::new())],
+                ..Registry::default()
+            },
+            false,
+        );
+        drop(taken);
+        finished.recv().expect("read_merged's result")
+    });
+    const WANT: &str =
+        "testdata/hypercase/rust/gone/registry.json is a registry, and its test file patterns";
+    match read {
+        Err(err) if err.to_string().starts_with(WANT) => {}
+        got => panic!(
+            "once the test released the lock, read_merged gives {:?}, want the refusal of the registry written while read_merged waited, which starts:\n{WANT}",
+            got.map(|_| "an archive")
+        ),
+    }
 }
 
 /// A change to the fixture, given the corpus root and the archive's path,
@@ -518,11 +580,15 @@ type Change = fn(&Corpus, &str) -> String;
 /// registry the run refuses, as stale or for git's conflict markers;
 /// registries that disagree; a language none of whose registries records
 /// the root-package check; a packed file that can't be read, or that has
-/// git's conflict markers; a symbolic link in a harness directory; an
-/// archive outside a corpus's directory, or none; a corpus root no registry
-/// names; a corpus no registry declares; and an archive with problems of
-/// form. A message names a registry by its path from the workspace root,
-/// and a packed file by its path from the top. Go: TestReadMergedRefuses.
+/// git's conflict markers; a symbolic link in a harness directory; a member
+/// of a packed file no update writes, by the registries, a perturbation's
+/// declined member that isn't UTF-8 among them; an archive outside a
+/// corpus's directory, or none; a corpus root no registry names; a corpus
+/// no registry declares; an archive with problems of form; and an archive
+/// that, merged with its packed files, has problems of form, as where one
+/// member's file is another's directory. A message names a registry and a
+/// member by its path from the workspace root, and a packed file that can't
+/// be read by its path from the top. Go: TestReadMergedRefuses.
 #[test]
 fn test_read_merged_refuses() {
     const ARCHIVE_PATH: &str = "corp/testdata/sheet/loop.txtar";
@@ -619,6 +685,33 @@ fn test_read_merged_refuses() {
                 path.to_owned()
             },
             format!("reading the files of {ARCHIVE_PATH} in the harness directories: {}/sheet/loop.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to", own_dir()),
+        ),
+        (
+            "a member no update writes",
+            |c, path| {
+                let dir = registry::dir_of(LANG.rust, &introot::top_dir());
+                write_packed(c.workspace(), &dir, &with(LOOP_OWN, "out/format/outcome", b"passed\n"));
+                path.to_owned()
+            },
+            format!("{}/sheet/loop.hypercase/out/format/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.", own_dir()),
+        ),
+        (
+            "a declined member that isn't UTF-8",
+            |c, path| {
+                let dir = registry::dir_of(LANG.rust, &introot::top_dir());
+                write_packed(c.workspace(), &dir, &with(LOOP_OWN, "perturbation/emptied/declined", b"the base states circular \xff\n"));
+                path.to_owned()
+            },
+            format!("{}/sheet/loop.hypercase/perturbation/emptied/declined is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base.\nDelete it, or run hypercase strip, which removes it.", own_dir()),
+        ),
+        (
+            "a member's file that is another's directory",
+            |c, path| {
+                let dir = registry::dir_of(LANG.rust, &introot::top_dir());
+                write_packed(c.workspace(), &dir, &with(LOOP_OWN, "out/evaluate/error.txt/x", b"x\n"));
+                path.to_owned()
+            },
+            format!("{ARCHIVE_PATH}, merged with its packed files, has problems of form:\n  out/evaluate/rust/error.txt: it is also the directory of out/evaluate/rust/error.txt/x\nFix the packed files by hand."),
         ),
         (
             "an archive outside a corpus's directory",

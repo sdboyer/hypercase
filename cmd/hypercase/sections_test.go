@@ -26,8 +26,7 @@ import (
 // variant of the perturbation looped, and the decline of the perturbation
 // emptied. The base's Go error.txt has no final newline, looped's has a
 // line shaped like a txtar marker, and the base's Rust error.txt has a
-// byte that isn't UTF-8, none of which txtar can carry. A member of
-// format, which no package registers, is one no update writes.
+// byte that isn't UTF-8, none of which txtar can carry.
 
 const sectionsArchive = `A1 and B1 refer to each other.
 -- in/sheet/A1 --
@@ -91,7 +90,6 @@ func sectionsFiles() map[string]string {
 		goFile + "perturbation/looped/out/evaluate/outcome":   "failed\n",
 		goFile + "perturbation/looped/out/evaluate/error.txt": "cycle: A1 -> A1\n-- sheet/A1 --\n=A1\n",
 		goFile + "perturbation/emptied/declined":              "the base states circular, which emptied neither gives nor keeps\n",
-		goFile + "out/format/outcome":                         "passed\n",
 		rustFile + "out/evaluate/outcome":                     "failed\n",
 		rustFile + "out/evaluate/error.txt":                   "cycle: A1 \xff B1\n",
 	}
@@ -100,10 +98,10 @@ func sectionsFiles() map[string]string {
 // TestSections: sections --json writes every section of the archive merged
 // with its packed files, in the merged archive's order, each section's
 // bytes as text where they are UTF-8 and in base64, which base64 true
-// records, where they aren't, as the golden records, and the JSON reads back as the sections
-// snapshot.ReadMerged reads, byte for byte. Without --json, it writes the
-// sections' names, a line each. Run in the archive's directory, with the
-// archive's path from there, it writes the same.
+// records, where they aren't, as the golden records, and the JSON reads
+// back as the sections snapshot.ReadMerged reads, byte for byte. Without
+// --json, it writes the sections' names, a line each. Run in the archive's
+// directory, with the archive's path from there, it writes the same.
 func TestSections(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -150,9 +148,6 @@ func TestSections(t *testing.T) {
 			t.Errorf("the merged archive has no section %s", name)
 		}
 	}
-	if _, ok := a.Section("out/format/go/outcome"); ok {
-		t.Error("the merged archive has format's member, which no update writes")
-	}
 
 	var names strings.Builder
 	for _, s := range a.Sections {
@@ -168,10 +163,13 @@ func TestSections(t *testing.T) {
 
 // TestSectionsRefuses: sections exits 2 for a usage error, and 1, writing
 // nothing on stdout, where it reads no merged archive, with the message
-// snapshot.ReadMerged gives, each path named from the current directory: a
-// path that is no archive of a corpus root, a registry the run refuses, a
-// packed file with git's conflict markers, and a corpus no registry
-// declares.
+// snapshot.ReadMerged gives, each path named from the current directory
+// and the corpus root as a run names it, wherever sections runs: a path
+// that is no archive of a corpus root, a registry the run refuses, a
+// packed file with git's conflict markers, a member no update writes, and
+// a corpus no registry declares, read from the module root and from below
+// it. It exits 1 too for a corpus root in no Go module, by whose root a
+// run would name it.
 func TestSectionsRefuses(t *testing.T) {
 	t.Parallel()
 	const usage = "usage: hypercase sections [--json] <archive>\n"
@@ -211,7 +209,30 @@ func TestSectionsRefuses(t *testing.T) {
 			files: map[string]string{"testdata/notes/loop.txtar": sectionsArchive},
 			args:  []string{"sections", "testdata/notes/loop.txtar"},
 			code:  1,
-			want:  "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n",
+			want:  "hypercase sections: no registry of the module-root corpus declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n",
+		},
+		{
+			name:  "a corpus no registry declares, read from below the module root",
+			files: map[string]string{"testdata/notes/loop.txtar": sectionsArchive},
+			dir:   "testdata/sheet",
+			args:  []string{"sections", "../notes/loop.txtar"},
+			code:  1,
+			want:  "hypercase sections: no registry of the module-root corpus declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of ../notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n",
+		},
+		{
+			name:  "a member no update writes",
+			files: map[string]string{registry.DirOf("go", dirAt(".")) + "/sheet/loop.hypercase/out/format/outcome": "passed\n"},
+			dir:   "testdata/sheet",
+			args:  []string{"sections", "loop.txtar"},
+			code:  1,
+			want:  "hypercase sections: ../hypercase/go/_top/sheet/loop.hypercase/out/format/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n",
+		},
+		{
+			name: "a corpus root in no Go module",
+			drop: "go.mod",
+			args: []string{"sections", "testdata/sheet/loop.txtar"},
+			code: 1,
+			want: "hypercase sections: finding the module of the corpus root . failed: no go.mod in $DIR or any directory above it.\nName an archive of a corpus root in a Go module: a run names the corpus root by its path from the module root.\n",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -228,8 +249,9 @@ func TestSectionsRefuses(t *testing.T) {
 			}
 			write(t, g, files)
 			r := hypercase(t, g, tt.dir, tt.args...)
-			if r.code != tt.code || r.stdout != "" || r.stderr != tt.want {
-				t.Errorf("hypercase %s: exit %d, stdout %q, stderr (-want +got):\n%s", strings.Join(tt.args, " "), r.code, r.stdout, diff.Lines([]byte(tt.want), []byte(r.stderr)))
+			want := strings.ReplaceAll(tt.want, "$DIR", g.Dir)
+			if r.code != tt.code || r.stdout != "" || r.stderr != want {
+				t.Errorf("hypercase %s: exit %d, stdout %q, stderr (-want +got):\n%s", strings.Join(tt.args, " "), r.code, r.stdout, diff.Lines([]byte(want), []byte(r.stderr)))
 			}
 		})
 	}

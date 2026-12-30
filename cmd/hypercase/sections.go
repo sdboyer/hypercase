@@ -65,7 +65,8 @@ func (sc *sectionsCommand) run(cmd *cobra.Command, args []string) error {
 // readSections reads the archive at p, relative to dir or absolute, merged
 // with its packed files, as subtree.ReadArchive reads it, under the corpus
 // root its path gives: the directory its testdata/ is in. Its messages
-// name each path relative to dir.
+// name the corpus root as a run does, by its path from its module root,
+// and each other path relative to dir.
 func readSections(dir, p string) (*archive.Archive, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
@@ -75,7 +76,8 @@ func readSections(dir, p string) (*archive.Archive, error) {
 	if !filepath.IsAbs(abs) {
 		abs = filepath.Join(dir, abs)
 	}
-	parts := strings.Split(filepath.ToSlash(filepath.Clean(abs)), "/")
+	abs = filepath.Clean(abs)
+	parts := strings.Split(filepath.ToSlash(abs), "/")
 	n := len(parts)
 	// The archive's path from its corpus root, testdata/<corpus>/<name>.txtar,
 	// where it is one; else from its nearest directory named testdata, or
@@ -94,12 +96,17 @@ func readSections(dir, p string) (*archive.Archive, error) {
 	if e := walk.ArchivePath(rel); e != nil {
 		return nil, fmt.Errorf("%s: %s, so no run reads it as an input.\n%s.", p, e.Reason, e.Fix)
 	}
-	corpusRoot := filepath.FromSlash(strings.Join(parts[:n-3], "/"))
-	if corpusRoot == "" {
-		corpusRoot = string(filepath.Separator)
+	corpusRoot := filepath.Dir(filepath.Dir(filepath.Dir(abs)))
+	mod, err := root.Module(corpusRoot)
+	if err != nil {
+		return nil, fmt.Errorf("finding the module of the corpus root %s failed: %v.\nName an archive of a corpus root in a Go module: a run names the corpus root by its path from the module root.", root.Rel(dir, corpusRoot), err)
+	}
+	c, err := root.ParseCorpusRoot(root.Rel(mod, corpusRoot))
+	if err != nil {
+		panic(err) // the module root is the corpus root or a directory above it
 	}
 	name, _ := root.ArchiveName(parts[n-1])
-	return subtree.ReadArchive(corpusRoot, parts[n-2], name, abs, "the corpus root "+root.Rel(dir, corpusRoot), dir)
+	return subtree.ReadArchive(corpusRoot, parts[n-2], name, abs, c.Named(), dir)
 }
 
 // writeSections writes the name of each of the archive's sections, a line

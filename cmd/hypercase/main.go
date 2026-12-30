@@ -227,12 +227,13 @@
 // registries, in every language. An archive has only what people write, so
 // a tool that reads a case's committed files reads them through sections,
 // or, in Go, through snapshot.ReadMerged, and in Rust, through
-// snapshot::read_merged. Its argument is the archive's path, relative to the current directory or
-// absolute: testdata/<corpus>/<name>.txtar under its corpus root, which is
-// the directory its testdata/ is in. sections reads the registries from the
-// top of the corpus root's git repository, then the archive and its packed
-// files under the corpus root's lock, testdata/.hypercase.lock, shared, as
-// a run takes it to read them, so it waits for an update that writes them.
+// snapshot::read_merged. Its argument is the archive's path, relative to
+// the current directory or absolute: testdata/<corpus>/<name>.txtar under
+// its corpus root, which is the directory its testdata/ is in. sections
+// reads the registries from the top of the corpus root's git repository,
+// then the archive and its packed files, all under the corpus root's lock,
+// testdata/.hypercase.lock, shared, as a run takes it to read them, so it
+// waits for an update that writes them.
 //
 // sections writes the sections' names, a line each, in the merged archive's
 // order. With --json, it writes them as JSON, for a tool to read: an object
@@ -250,13 +251,20 @@
 // registries that disagree, a language none of whose registries records the
 // root-package check, a packed file it can't read, one with git's conflict
 // markers among them, or a symbolic link in a harness directory. It exits 1
-// too where no update writes the archive's files: a path that is no archive
-// of a corpus root, a corpus root in no git repository or that no registry
-// names, a corpus no registry declares, and an archive with problems of
-// form; and where it can't read the archive. Its messages name each path
-// relative to the current directory, but a packed file, by its path from the
-// repository's top. It exits 2 for a usage error: an unknown flag, --json
-// given twice, no archive or more than one, or an empty path.
+// too where a run fails on what it reads in another way: a member of a
+// packed file no update writes, by the registries, and an archive that,
+// merged with its packed files, has problems of form, as where one member's
+// file is another's directory. And it exits 1 where no update writes the
+// archive's files: a path that is no archive of a corpus root, a corpus
+// root in no git repository or that no registry names, a corpus no registry
+// declares, and an archive with problems of form; where the corpus root is
+// in no Go module; and where it can't read the archive. Its messages name
+// the corpus root as a run does, by its path from its module root, the
+// nearest directory, from the corpus root upward, with a go.mod; and each
+// other path relative to the current directory, but a packed file it can't
+// read, by its path from the repository's top. It exits 2 for a usage
+// error: an unknown flag, --json given twice, no archive or more than one,
+// or an empty path.
 //
 // strip removes the files updates wrote for a corpus root: those of the
 // harness directory of each package whose registry names the corpus root,
