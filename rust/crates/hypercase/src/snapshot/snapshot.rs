@@ -884,30 +884,36 @@ pub fn rewrite_inputs(
 /// the top of `c`'s git repository, then the archive and its packed files,
 /// all under the corpus root's lock, `testdata/.hypercase.lock` under `c`,
 /// shared, as a run takes it to read them, so that it reads the packed
-/// files as one update left them. An update writes its package's registry
-/// outside the lock, before it takes the lock to rewrite the packed files,
-/// so a read while an update runs can fail on members that update is about
-/// to remove. A caller that has the corpus root's lock, as the function
+/// files as one update left them; it reads the registries once before it
+/// takes the lock too, so that a corpus root the registries refuse, or
+/// don't name, gets no lock file. An update writes its package's registry
+/// outside the lock, by a temp file it then renames, before it takes the
+/// lock to rewrite the packed files, so a read while an update runs can
+/// fail on that temp file, or on members that update is about to remove. A
+/// caller that has the corpus root's lock, as the function
 /// [`archive::modify`](crate::archive::modify) calls with that lock has it,
 /// waits forever in read_merged, which waits for the lock to be released.
 ///
 /// It returns no archive where a run would fail, and fails with the run's
 /// message: on a registry the run refuses; on registries that disagree; on
 /// a language none of whose registries records the root-package check; on
-/// a packed file that can't be read, one with git's conflict markers among
-/// them; and on a symbolic link in a harness directory. It fails too where
-/// a run fails in another way: on a member of a packed file no update
-/// writes, by the registries, and on an archive that, merged with its
-/// packed files, has problems of form, as where one member's file is
-/// another's directory. And it fails on an archive outside
-/// `testdata/<dir>/` under `c`, a path with no archive to read, a corpus
-/// root no registry names, a corpus no registry declares, and an archive
-/// with problems of form: no update writes the files of any of them, so the
-/// archive alone would pass for one with no outputs. A message names the
-/// archive, a registry and a member by its path from `c`'s workspace root,
-/// as a run's does, and a packed file that can't be read by its path from
-/// the top of the repository. Go: ReadMerged, which returns the
-/// `*archive.Archive` whose Variants lists the variants.
+/// a symbolic link in place of `c`'s `testdata/` or of the archive's corpus
+/// directory, or anywhere in that directory, the archive among them, and on
+/// an entry of the directory the run refuses as no archive; on a packed
+/// file that can't be read, one with git's conflict markers among them; and
+/// on a symbolic link in a harness directory. It fails too where a run
+/// fails in another way: on a member of a packed file no update writes, by
+/// the registries, and on an archive that, merged with its packed files,
+/// has problems of form, as where one member's file is another's directory.
+/// And it fails on an archive outside `testdata/<dir>/` under `c`, a path
+/// with no archive to read, a corpus root no registry names, a corpus no
+/// registry declares, and an archive with problems of form: no update
+/// writes the files of any of them, so the archive alone would pass for one
+/// with no outputs. A message names the archive, a registry and a member by
+/// its path from `c`'s workspace root, as a run's does, and a packed file
+/// that can't be read by its path from the top of the repository. Go:
+/// ReadMerged, which returns the `*archive.Archive` whose Variants lists
+/// the variants.
 pub fn read_merged(c: &Corpus, path: &str) -> Result<CheckedArchive, jenny::Error> {
     if *c == Corpus::default() {
         return Err(no_corpus("ReadMerged"));

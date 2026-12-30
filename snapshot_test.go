@@ -321,16 +321,18 @@ func mustRel(t *testing.T, base, target string) string {
 }
 
 // TestReadMergedRefusesAsTheRun: snapshot.ReadMerged is no package's run,
-// so it repeats the run's message on each kind of registry the run
-// refuses: for each, from one fixture, the normal run over the
-// module-root corpus fails with the message ReadMerged gives, whole, from
-// the start of a line to the end of one. The kinds: a registry with git's
-// conflict markers, one whose package has no tests, a temp file among the
-// registries, a registry named by a symbolic link's path, one of a package
-// in a repository nested in the corpus root's, one whose corpus root goes
-// through a symbolic link, a harness directory with no registry, a
-// registry.json that is no registry, another file among the registries no
-// update writes, and another package's registry from a later hypercase.
+// so it repeats the run's message on each kind of registry, and of entry
+// of the archive's corpus, the run refuses: for each, from one fixture,
+// the normal run over the module-root corpus fails with the message
+// ReadMerged gives, whole, from the start of a line to the end of one. The
+// kinds: a registry with git's conflict markers, one whose package has no
+// tests, a temp file among the registries, a registry named by a symbolic
+// link's path, one of a package in a repository nested in the corpus
+// root's, one whose corpus root goes through a symbolic link, a harness
+// directory with no registry, a registry.json that is no registry, another
+// file among the registries no update writes, another package's registry
+// from a later hypercase, an archive that is a symbolic link, a corpus's
+// directory that is one, and a directory among the corpus's archives.
 func TestReadMergedRefusesAsTheRun(t *testing.T) {
 	t.Parallel()
 	registryOf := func(corpusRoot string) []byte {
@@ -355,9 +357,11 @@ func TestReadMergedRefusesAsTheRun(t *testing.T) {
 		{"untested", func(s *sandbox) {
 			s.write("testdata/hypercase/go/gone/registry.json", registryOf("."), "a registry whose package has no tests")
 		}, "or restore its package's tests."},
+		// A read while an update writes its registry finds the update's
+		// temp file, and fails with this message: hypercase#310.
 		{"temp file", func(s *sandbox) {
 			s.write("testdata/hypercase/go/"+tempwrite.Prefix+"x-1", []byte("x\n"), "a temp file among the registries")
-		}, "is a temp file left by a write that was cut short."},
+		}, "testdata/hypercase/go/" + tempwrite.Prefix + "x-1 is a temp file left by a write that was cut short.\nDelete it."},
 		{"linked package", func(s *sandbox) {
 			s.write("real/corpus_test.go", []byte(packageTestFile), "a package with tests")
 			link(s, "real", "link")
@@ -388,6 +392,21 @@ func TestReadMergedRefusesAsTheRun(t *testing.T) {
 			s.write("b/corpus_test.go", []byte(packageTestFile), "a package with tests")
 			s.write("testdata/hypercase/go/b/registry.json", fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry from a later hypercase")
 		}, "Run the update of the go package in b to write it."},
+		{"linked archive", func(s *sandbox) {
+			if err := os.Rename(s.path("testdata/script/twice.txtar"), s.path("twice.real")); err != nil {
+				s.t.Fatal(err)
+			}
+			link(s, "../../twice.real", "testdata/script/twice.txtar")
+		}, "testdata/ holds no symbolic links: testdata/script/twice.txtar is one."},
+		{"linked corpus directory", func(s *sandbox) {
+			if err := os.Rename(s.path("testdata/script"), s.path("script.real")); err != nil {
+				s.t.Fatal(err)
+			}
+			link(s, "../script.real", "testdata/script")
+		}, "testdata/ holds no symbolic links: testdata/script is one."},
+		{"no archive's entry", func(s *sandbox) {
+			s.write("testdata/script/extra.txtar/README", []byte("x\n"), "a directory among the corpus's archives")
+		}, "testdata/script/extra.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory."},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

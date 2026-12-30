@@ -2,7 +2,9 @@ package snapshot
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -376,7 +378,9 @@ func TestReadMergedMidUpdate(t *testing.T) {
 // message where a run fails, wherever a run would fail or no update writes
 // the archive's files: a registry the run refuses, as stale or for git's
 // conflict markers; registries that disagree; a language none of whose
-// registries records the root-package check; a packed file that can't be
+// registries records the root-package check; a symbolic link in place of
+// the archive, of its corpus's directory or of testdata/; an entry of the
+// corpus's directory that is no archive; a packed file that can't be
 // read, or that has git's conflict markers; a symbolic link in a harness
 // directory; a member of a packed file no update writes, by the
 // registries, a perturbation's declined member that isn't UTF-8 among
@@ -466,6 +470,58 @@ func TestReadMergedRefuses(t *testing.T) {
 			want: "reading the files of " + archivePath + " in the harness directories: testdata/hypercase/go/_top/sheet/loop.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to",
 		},
 		{
+			name: "an archive that is a symbolic link",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				real := filepath.Join(c.Dir(), "loop.real")
+				if err := os.Rename(path, real); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink("../../loop.real", path); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+			want: "testdata/ holds no symbolic links: " + archivePath + " is one.\nRemove it, or replace it with a copy of what it names, if it names anything.",
+		},
+		{
+			name: "a corpus directory that is a symbolic link",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				dir := filepath.Dir(path)
+				if err := os.Rename(dir, filepath.Join(c.Dir(), "sheet.real")); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink("../sheet.real", dir); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+			want: "testdata/ holds no symbolic links: corp/testdata/sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything.",
+		},
+		{
+			name: "a testdata/ that is a symbolic link",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				td := filepath.Join(c.Dir(), "testdata")
+				if err := os.Rename(td, filepath.Join(c.Dir(), "testdata.real")); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink("testdata.real", td); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+			want: "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.",
+		},
+		{
+			name: "an entry of the corpus's directory that is no archive",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				if err := os.Mkdir(filepath.Join(filepath.Dir(path), "extra.txtar"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+			want: "corp/testdata/sheet/extra.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.",
+		},
+		{
 			name: "a member no update writes",
 			change: func(t *testing.T, c root.Corpus, path string) string {
 				writePacked(t, c.Module(), goDir, with(loopGo, "out/format/outcome", "passed\n"))
@@ -535,7 +591,8 @@ func TestReadMergedRefuses(t *testing.T) {
 
 // TestReadMergedNoRegistry: a corpus root no registry names has no file an
 // update writes, so ReadMerged refuses it, saying to run the updates, and
-// so does a corpus root in no git repository.
+// leaves no lock file in it; and so does a corpus root in no git
+// repository.
 func TestReadMergedNoRegistry(t *testing.T) {
 	mod := newBareModule(t)
 	c := corpusIn(t, mod, "corp")
@@ -543,6 +600,9 @@ func TestReadMergedNoRegistry(t *testing.T) {
 	writeFile(t, path, []byte(loopArchive))
 	_, err := ReadMerged(c, path)
 	is(t, err, "no registry names the corpus root corp as its corpus root, so no update writes the files of corp/testdata/sheet/loop.txtar.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.")
+	if _, err := os.Lstat(introot.LockIn(c.Dir())); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("ReadMerged of a corpus root no registry names leaves its lock file: %v", err)
+	}
 
 	if err := os.Remove(filepath.Join(mod, ".git")); err != nil {
 		t.Fatal(err)

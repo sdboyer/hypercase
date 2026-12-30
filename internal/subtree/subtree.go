@@ -33,6 +33,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/tempwrite"
+	"github.com/sdboyer/hypercase/internal/walk"
 )
 
 // ChecksDir is the directory of a harness directory's findings, one file
@@ -383,34 +384,40 @@ func Prune(dir string, dirs map[string]bool) error {
 // archive the run's root-package check, its corpus checks and the report
 // read, with every section an update writes in its place, in every
 // language. It reads the registries from the top of the repository on
-// disk, as a reader of the repository's tree reads them, then the archive
-// and its packed files, all under the corpus root's lock, shared, as
-// rootlock says, so that it reads the packed files as one update left
-// them. It never returns an archive without a member of its packed files:
-// a member no update writes, by the registries it reads, fails it. An
-// update writes its package's registry outside the lock, before it takes
-// the lock to rewrite the packed files, so a read while an update runs can
-// fail on members that update is about to remove.
+// disk, as a reader of the repository's tree reads them, once before it
+// takes the corpus root's lock, whose file a directory the registries
+// refuse, or don't name as a corpus root, never gets; then again, with the
+// archive's corpus directory, the archive and its packed files, all under
+// the lock, shared, as rootlock says, so that it reads the packed files as
+// one update left them. It never returns an archive without a member of
+// its packed files: a member no update writes, by the registries it reads,
+// fails it. An update writes its package's registry outside the lock, by a
+// temp file it then renames, before it takes the lock to rewrite the
+// packed files, so a read while an update runs can fail on that temp file,
+// or on members that update is about to remove.
 //
 // It returns no archive where a run would fail, and fails with the run's
-// message: on a registry the set refuses, as refused says it; on
-// registries that disagree; on a language none of whose registries
-// records the root-package check; and on a packed file it can't read, one
-// with git's conflict markers among them, or a symbolic link in a harness
-// directory. It fails too where a run fails in another way: on a member of
-// a packed file no update writes, by the registries, a perturbation's
-// declined member that isn't UTF-8 among them, on which the run of the
-// package whose harness directory has it fails; and on an archive that,
-// merged with its packed files, has problems of form, as where one
-// member's file is another's directory, which no run reads as it is. And
-// it fails on a corpus root no registry names, a corpus no registry
-// declares, and an archive with problems of form: an update writes no file
-// of any of them, so the archive alone would pass for one with no outputs.
-// Its messages name the corpus root rootName, and the archive, a registry,
-// a package or a member by its path relative to base, a directory on disk,
-// as the run's name them relative to the module root; a packed file it
-// can't read they name by its slash path from the repository's top, as the
-// run's messages do too.
+// message: on a registry the set refuses, as refused says it; on registries
+// that disagree; on a language none of whose registries records the
+// root-package check; on a symbolic link in place of the corpus root's
+// testdata/ or of the archive's corpus directory, or anywhere in that
+// directory, the archive among them, and on an entry of the directory
+// walk.Inputs refuses, as where the archive is no regular file; and on a
+// packed file it can't read, one with git's conflict markers among them, or
+// a symbolic link in a harness directory. It fails too where a run fails in
+// another way: on a member of a packed file no update writes, by the
+// registries, a perturbation's declined member that isn't UTF-8 among them,
+// on which the run of the package whose harness directory has it fails; and
+// on an archive that, merged with its packed files, has problems of form,
+// as where one member's file is another's directory, which no run reads as
+// it is. And it fails on a corpus root no registry names, a corpus no
+// registry declares, and an archive with problems of form: an update writes
+// no file of any of them, so the archive alone would pass for one with no
+// outputs. Its messages name the corpus root rootName, and the archive, a
+// registry, a package or a member by its path relative to base, a directory
+// on disk, as the run's name them relative to the module root; a packed
+// file it can't read they name by its slash path from the repository's top,
+// as the run's messages do too.
 func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archive, error) {
 	abs, err := filepath.Abs(file)
 	if err != nil {
@@ -429,43 +436,82 @@ func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archi
 		return nil, fmt.Errorf("finding the repository of %s: %v", rootName, err)
 	}
 	shown := func(p string) string { return root.Rel(base, filepath.Join(top, filepath.FromSlash(p))) }
+	fsys := os.DirFS(top)
+	// declared reads the registries, and fails where a run would on them,
+	// or where they don't declare the archive's corpus.
+	declared := func() (*registry.Declared, error) {
+		d, err := registry.ReadDeclared(fsys, at, false)
+		var errs registry.SetErrors
+		var ds registry.Disagreements
+		switch {
+		case errors.As(err, &errs):
+			var msgs []string
+			for _, e := range errs {
+				msgs = append(msgs, refused(e, shown))
+			}
+			return nil, errors.New(strings.Join(msgs, "\n"))
+		case errors.As(err, &ds):
+			var msgs []string
+			for _, e := range ds {
+				msgs = append(msgs, fmt.Sprintf("the registries of %s disagree: %s\n%s", rootName, e.Fact, e.Fix))
+			}
+			return nil, errors.New(strings.Join(msgs, "\n"))
+		case err != nil:
+			return nil, fmt.Errorf("reading the registries of %s: %v", rootName, err)
+		}
+		if len(d.Regs) == 0 {
+			return nil, fmt.Errorf("no registry names %s as its corpus root, so no update writes the files of %s.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.", rootName, shownFile)
+		}
+		if u := d.Unchecked(); len(u) > 0 {
+			var msgs []string
+			for _, e := range u {
+				msgs = append(msgs, fmt.Sprintf("for %s, %v.\n%s", rootName, e, e.Fix()))
+			}
+			return nil, errors.New(strings.Join(msgs, "\n"))
+		}
+		if d.Corpus(corpus) == nil {
+			return nil, fmt.Errorf("no registry of %s declares the directory %s/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of %s.\nName an archive of a corpus that a package of the corpus root registers.", rootName, root.Corpus(corpus), shownFile)
+		}
+		return d, nil
+	}
+	// Taking the lock makes its file, which a directory the registries
+	// refuse, or don't name as a corpus root, never gets.
+	if _, err := declared(); err != nil {
+		return nil, err
+	}
 	release, err := rootlock.Shared(root.LockIn(dir))
 	if err != nil {
 		return nil, fmt.Errorf("taking the lock of %s: %v", rootName, err)
 	}
 	defer release()
-	fsys := os.DirFS(top)
-	d, err := registry.ReadDeclared(fsys, at, false)
-	var errs registry.SetErrors
-	var ds registry.Disagreements
-	switch {
-	case errors.As(err, &errs):
-		var msgs []string
-		for _, e := range errs {
-			msgs = append(msgs, refused(e, shown))
+	d, err := declared()
+	if err != nil {
+		return nil, err
+	}
+	// The archive's corpus directory, as the run lists it: a symbolic link
+	// in place of testdata/ or of the directory, or anywhere in it, fails
+	// the read, and then an entry walk.Inputs refuses, each in the run's
+	// words.
+	td := root.TestdataIn(filepath.Join(top, filepath.FromSlash(at.Dir())))
+	cdir := filepath.Join(td, corpus)
+	var links []string
+	if fi, err := os.Lstat(td); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		links = []string{td}
+	} else if _, err := os.Lstat(cdir); !errors.Is(err, fs.ErrNotExist) {
+		if links, err = walk.Links(cdir); err != nil {
+			return nil, fmt.Errorf("reading %s: %v", root.Rel(base, cdir), err)
 		}
-		return nil, errors.New(strings.Join(msgs, "\n"))
-	case errors.As(err, &ds):
-		var msgs []string
-		for _, e := range ds {
-			msgs = append(msgs, fmt.Sprintf("the registries of %s disagree: %s\n%s", rootName, e.Fact, e.Fix))
-		}
-		return nil, errors.New(strings.Join(msgs, "\n"))
+	}
+	if len(links) > 0 {
+		reason, it := walk.LinkReason(td, links, func(p string) string { return root.Rel(base, p) })
+		return nil, fmt.Errorf("%s.\n"+walk.LinkFix+".", reason, it)
+	}
+	var entry *walk.EntryError
+	switch _, err := walk.Inputs(fsys, path.Join(at.Dir(), root.Corpus(corpus)), false); {
+	case errors.As(err, &entry):
+		return nil, errors.New(entry.Message(shown(entry.Path)))
 	case err != nil:
-		return nil, fmt.Errorf("reading the registries of %s: %v", rootName, err)
-	}
-	if len(d.Regs) == 0 {
-		return nil, fmt.Errorf("no registry names %s as its corpus root, so no update writes the files of %s.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.", rootName, shownFile)
-	}
-	if u := d.Unchecked(); len(u) > 0 {
-		var msgs []string
-		for _, e := range u {
-			msgs = append(msgs, fmt.Sprintf("for %s, %v.\n%s", rootName, e, e.Fix()))
-		}
-		return nil, errors.New(strings.Join(msgs, "\n"))
-	}
-	if d.Corpus(corpus) == nil {
-		return nil, fmt.Errorf("no registry of %s declares the directory %s/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of %s.\nName an archive of a corpus that a package of the corpus root registers.", rootName, root.Corpus(corpus), shownFile)
+		return nil, fmt.Errorf("reading %s: %v", root.Rel(base, cdir), err)
 	}
 	data, err := os.ReadFile(abs)
 	if err != nil {

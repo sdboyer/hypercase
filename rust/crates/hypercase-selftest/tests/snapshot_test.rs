@@ -489,16 +489,18 @@ fn link(s: &mut Sandbox, target: &str, name: &str) {
 }
 
 /// snapshot::read_merged is no package's run, so it repeats the run's
-/// message on each kind of registry the run refuses: for each, from one
-/// fixture, the normal run over the workspace-root corpus fails with the
-/// message read_merged gives, whole, from the start of a line to the end
-/// of one. The kinds: a registry with git's conflict markers, one whose
-/// package has no tests, a temp file among the registries, a registry
-/// named by a symbolic link's path, one of a package in a repository
-/// nested in the corpus root's, one whose corpus root goes through a
-/// symbolic link, a harness directory with no registry, a registry.json
-/// that is no registry, another file among the registries no update
-/// writes, and another package's registry from a later hypercase. Go:
+/// message on each kind of registry, and of entry of the archive's corpus,
+/// the run refuses: for each, from one fixture, the normal run over the
+/// workspace-root corpus fails with the message read_merged gives, whole,
+/// from the start of a line to the end of one. The kinds: a registry with
+/// git's conflict markers, one whose package has no tests, a temp file
+/// among the registries, a registry named by a symbolic link's path, one of
+/// a package in a repository nested in the corpus root's, one whose corpus
+/// root goes through a symbolic link, a harness directory with no registry,
+/// a registry.json that is no registry, another file among the registries
+/// no update writes, another package's registry from a later hypercase, an
+/// archive that is a symbolic link, a corpus's directory that is one, and a
+/// directory among the corpus's archives. Go:
 /// TestReadMergedRefusesAsTheRun.
 #[test]
 fn test_read_merged_refuses_as_the_run() {
@@ -534,13 +536,16 @@ fn test_read_merged_refuses_as_the_run() {
                 },
                 "or restore its package's tests.",
             ),
+            // A read while an update writes its registry finds the
+            // update's temp file, and fails with this message:
+            // hypercase#310.
             (
                 "temp file",
                 |s| {
                     let p = format!("testdata/hypercase/rust/{}x-1", tempwrite::PREFIX);
                     s.write(&p, b"x\n", "a temp file among the registries");
                 },
-                "is a temp file left by a write that was cut short.",
+                "x-1 is a temp file left by a write that was cut short.\nDelete it.",
             ),
             (
                 "linked package",
@@ -636,6 +641,35 @@ fn test_read_merged_refuses_as_the_run() {
                     );
                 },
                 "Run the update of the rust package in b to write it.",
+            ),
+            (
+                "linked archive",
+                |s| {
+                    std::fs::rename(s.path("testdata/script/twice.txtar"), s.path("twice.real"))
+                        .unwrap_or_else(|e| panic!("{e}"));
+                    link(s, "../../twice.real", "testdata/script/twice.txtar");
+                },
+                "testdata/ holds no symbolic links: testdata/script/twice.txtar is one.",
+            ),
+            (
+                "linked corpus directory",
+                |s| {
+                    std::fs::rename(s.path("testdata/script"), s.path("script.real"))
+                        .unwrap_or_else(|e| panic!("{e}"));
+                    link(s, "../script.real", "testdata/script");
+                },
+                "testdata/ holds no symbolic links: testdata/script is one.",
+            ),
+            (
+                "no archive's entry",
+                |s| {
+                    s.write(
+                        "testdata/script/extra.txtar/README",
+                        b"x\n",
+                        "a directory among the corpus's archives",
+                    )
+                },
+                "testdata/script/extra.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.",
             ),
         ];
         let mut failed = Vec::new();

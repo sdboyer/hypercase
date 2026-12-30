@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -205,8 +207,10 @@ func TestSectionsRustAlone(t *testing.T) {
 // sections runs: a path that is no archive of a corpus root, a registry
 // the run refuses, a packed file with git's conflict markers, a member no
 // update writes, a corpus no registry declares, read from the corpus root
-// and from below it, and a corpus root in no git repository, which it
-// names by its path on disk.
+// and from below it, a corpus root in no git repository, which it names by
+// its path on disk, and one no registry names, where it leaves no lock
+// file; and an archive or a corpus's directory that is a symbolic link,
+// and a directory in the archive's place, in the run's words.
 func TestSectionsRefuses(t *testing.T) {
 	t.Parallel()
 	const usage = "usage: hypercase sections [--json] <archive>\n"
@@ -216,10 +220,15 @@ func TestSectionsRefuses(t *testing.T) {
 		files map[string]string // added to the fixture's
 		drop  string            // the prefix of the fixture's files left out
 		noGit bool              // the repository's .git removed
-		dir   string
-		args  []string
-		code  int
-		want  string
+		// setup changes the repository at dir before the command runs.
+		setup func(t *testing.T, dir string)
+		// noLock is a lock file, relative to the repository, that the
+		// refusal leaves missing.
+		noLock string
+		dir    string
+		args   []string
+		code   int
+		want   string
 	}{
 		{name: "no archive", args: []string{"sections"}, code: 2, want: "hypercase sections takes one archive, and was given 0.\n" + usage},
 		{name: "two archives", args: []string{"sections", "a.txtar", "b.txtar"}, code: 2, want: "hypercase sections takes one archive, and was given 2.\n" + usage},
@@ -266,6 +275,49 @@ func TestSectionsRefuses(t *testing.T) {
 			want:  "hypercase sections: ../hypercase/go/_top/sheet/loop.hypercase/out/format/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n",
 		},
 		{
+			name:   "a corpus root no registry names",
+			files:  map[string]string{"other/testdata/sheet/loop.txtar": sectionsArchive},
+			args:   []string{"sections", "other/testdata/sheet/loop.txtar"},
+			code:   1,
+			noLock: "other/testdata/.hypercase.lock",
+			want:   "hypercase sections: no registry names the corpus root other as its corpus root, so no update writes the files of other/testdata/sheet/loop.txtar.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.\n",
+		},
+		{
+			name: "an archive that is a symbolic link",
+			setup: func(t *testing.T, dir string) {
+				rename(t, filepath.Join(dir, "testdata/sheet/loop.txtar"), filepath.Join(dir, "loop.real"))
+				symlink(t, "../../loop.real", filepath.Join(dir, "testdata/sheet/loop.txtar"))
+			},
+			args: []string{"sections", "testdata/sheet/loop.txtar"},
+			code: 1,
+			want: "hypercase sections: testdata/ holds no symbolic links: testdata/sheet/loop.txtar is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n",
+		},
+		{
+			name: "a corpus's directory that is a symbolic link",
+			setup: func(t *testing.T, dir string) {
+				rename(t, filepath.Join(dir, "testdata/sheet"), filepath.Join(dir, "sheet.real"))
+				symlink(t, "../sheet.real", filepath.Join(dir, "testdata/sheet"))
+			},
+			args: []string{"sections", "testdata/sheet/loop.txtar"},
+			code: 1,
+			want: "hypercase sections: testdata/ holds no symbolic links: testdata/sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n",
+		},
+		{
+			name: "a directory in the archive's place",
+			setup: func(t *testing.T, dir string) {
+				p := filepath.Join(dir, "testdata/sheet/loop.txtar")
+				if err := os.Remove(p); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Mkdir(p, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			},
+			args: []string{"sections", "testdata/sheet/loop.txtar"},
+			code: 1,
+			want: "hypercase sections: testdata/sheet/loop.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.\n",
+		},
+		{
 			name:  "a corpus root in no git repository",
 			noGit: true,
 			dir:   "testdata/sheet",
@@ -292,6 +344,9 @@ func TestSectionsRefuses(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if tt.setup != nil {
+				tt.setup(t, g.Dir)
+			}
 			r := hypercase(t, g, tt.dir, tt.args...)
 			real, err := filepath.EvalSymlinks(g.Dir)
 			if err != nil {
@@ -301,7 +356,29 @@ func TestSectionsRefuses(t *testing.T) {
 			if r.code != tt.code || r.stdout != "" || r.stderr != want {
 				t.Errorf("hypercase %s: exit %d, stdout %q, stderr (-want +got):\n%s", strings.Join(tt.args, " "), r.code, r.stdout, diff.Lines([]byte(want), []byte(r.stderr)))
 			}
+			if tt.noLock != "" {
+				if _, err := os.Lstat(filepath.Join(g.Dir, filepath.FromSlash(tt.noLock))); !errors.Is(err, fs.ErrNotExist) {
+					t.Errorf("hypercase %s leaves the lock file %s: %v", strings.Join(tt.args, " "), tt.noLock, err)
+				}
+			}
 		})
+	}
+}
+
+// rename renames the file at from to to, failing the test where it can't.
+func rename(t *testing.T, from, to string) {
+	t.Helper()
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// symlink makes name a symbolic link to target, failing the test where it
+// can't.
+func symlink(t *testing.T, target, name string) {
+	t.Helper()
+	if err := os.Symlink(target, name); err != nil {
+		t.Fatal(err)
 	}
 }
 

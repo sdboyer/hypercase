@@ -248,9 +248,12 @@
 //! reads the registries from the top of the corpus root's git repository,
 //! then the archive and its packed files, all under the corpus root's lock,
 //! `testdata/.hypercase.lock`, shared, as a run takes it to read them, so it
-//! waits for an update that writes them. An update writes its package's
-//! registry before it takes the lock, so sections, run while an update
-//! runs, can fail on members that update is about to remove.
+//! waits for an update that writes them. It reads the registries once before it
+//! takes the lock too, so that a directory the registries refuse, or don't name
+//! as a corpus root, gets no lock file. An update writes its package's registry
+//! before it takes the lock, by a temp file it then renames, so sections, run
+//! while an update runs, can fail on that temp file, or on members that update
+//! is about to remove.
 //!
 //! sections writes the sections' names, a line each, in the merged archive's
 //! order. With `--json`, it writes them as JSON, for a tool to read: an
@@ -269,21 +272,24 @@
 //! on stderr and nothing on stdout, where a run would fail on what it reads,
 //! saying so as the run does: a registry of the repository the run refuses,
 //! registries that disagree, a language none of whose registries records the
-//! root-package check, a packed file it can't read, one with git's conflict
-//! markers among them, or a symbolic link in a harness directory. It exits 1
-//! too where a run fails on what it reads in another way: a member of a
-//! packed file no update writes, by the registries, and an archive that,
-//! merged with its packed files, has problems of form, as where one member's
-//! file is another's directory. And it exits 1 where no update writes the
-//! archive's files: a path that is no archive of a corpus root, a corpus
-//! root in no git repository or that no registry names, a corpus no registry
-//! declares, and an archive with problems of form; and where it can't read
-//! the archive. Its messages name the corpus root by its path from the top
-//! of its git repository, the same from every directory, or, in no
-//! repository, by its path on disk; and each other path relative to the
-//! current directory, but a packed file it can't read, by its path from the
-//! repository's top. It exits 2 for a usage error: an unknown flag,
-//! `--json` given twice, no archive or more than one, or an empty path.
+//! root-package check, a symbolic link in place of the corpus root's
+//! `testdata/` or of the archive's corpus directory, or anywhere in that
+//! directory, the archive among them, an entry of the directory the run refuses
+//! as no archive, as where the archive is no regular file, a packed file it
+//! can't read, one with git's conflict markers among them, or a symbolic link
+//! in a harness directory. It exits 1 too where a run fails on what it reads in
+//! another way: a member of a packed file no update writes, by the registries,
+//! and an archive that, merged with its packed files, has problems of form, as
+//! where one member's file is another's directory. And it exits 1 where no
+//! update writes the archive's files: a path that is no archive of a corpus
+//! root, a corpus root in no git repository or that no registry names, a corpus
+//! no registry declares, and an archive with problems of form; and where it
+//! can't read the archive. Its messages name the corpus root by its path from
+//! the top of its git repository, the same from every directory, or, in no
+//! repository, by its path on disk; and each other path relative to the current
+//! directory, but a packed file it can't read, by its path from the
+//! repository's top. It exits 2 for a usage error: an unknown flag, `--json`
+//! given twice, no archive or more than one, or an empty path.
 //!
 //! # strip
 //!

@@ -619,9 +619,11 @@ type Change = fn(&Corpus, &str) -> String;
 /// wherever a run would fail or no update writes the archive's files: a
 /// registry the run refuses, as stale or for git's conflict markers;
 /// registries that disagree; a language none of whose registries records
-/// the root-package check; a packed file that can't be read, or that has
-/// git's conflict markers; a symbolic link in a harness directory; a member
-/// of a packed file no update writes, by the registries, a perturbation's
+/// the root-package check; a symbolic link in place of the archive, of its
+/// corpus's directory or of `testdata/`; an entry of the corpus's directory
+/// that is no archive; a packed file that can't be read, or that has git's
+/// conflict markers; a symbolic link in a harness directory; a member of a
+/// packed file no update writes, by the registries, a perturbation's
 /// declined member that isn't UTF-8 among them; an archive outside a
 /// corpus's directory, or none; a corpus root no registry names; a corpus
 /// no registry declares; an archive with problems of form; and an archive
@@ -727,6 +729,43 @@ fn test_read_merged_refuses() {
             format!("reading the files of {ARCHIVE_PATH} in the harness directories: {}/sheet/loop.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to", own_dir()),
         ),
         (
+            "an archive that is a symbolic link",
+            |c, path| {
+                std::fs::rename(path, join(&c.dir(), "loop.real")).unwrap_or_else(|err| panic!("{err}"));
+                std::os::unix::fs::symlink("../../loop.real", path).unwrap_or_else(|err| panic!("{err}"));
+                path.to_owned()
+            },
+            format!("testdata/ holds no symbolic links: {ARCHIVE_PATH} is one.\nRemove it, or replace it with a copy of what it names, if it names anything."),
+        ),
+        (
+            "a corpus directory that is a symbolic link",
+            |c, path| {
+                let dir = jenny::fs::dir(path);
+                std::fs::rename(&dir, join(&c.dir(), "sheet.real")).unwrap_or_else(|err| panic!("{err}"));
+                std::os::unix::fs::symlink("../sheet.real", &dir).unwrap_or_else(|err| panic!("{err}"));
+                path.to_owned()
+            },
+            "testdata/ holds no symbolic links: corp/testdata/sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything.".to_owned(),
+        ),
+        (
+            "a testdata/ that is a symbolic link",
+            |c, path| {
+                let td = join(&c.dir(), "testdata");
+                std::fs::rename(&td, join(&c.dir(), "testdata.real")).unwrap_or_else(|err| panic!("{err}"));
+                std::os::unix::fs::symlink("testdata.real", &td).unwrap_or_else(|err| panic!("{err}"));
+                path.to_owned()
+            },
+            "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.".to_owned(),
+        ),
+        (
+            "an entry of the corpus's directory that is no archive",
+            |_, path| {
+                std::fs::create_dir(join(&jenny::fs::dir(path), "extra.txtar")).unwrap_or_else(|err| panic!("{err}"));
+                path.to_owned()
+            },
+            "corp/testdata/sheet/extra.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.".to_owned(),
+        ),
+        (
             "a member no update writes",
             |c, path| {
                 let dir = registry::dir_of(LANG.rust, &introot::top_dir());
@@ -802,8 +841,9 @@ fn test_read_merged_refuses() {
 }
 
 /// A corpus root no registry names has no file an update writes, so
-/// read_merged refuses it, saying to run the updates, and so does a corpus
-/// root in no git repository. Go: TestReadMergedNoRegistry.
+/// read_merged refuses it, saying to run the updates, and leaves no lock
+/// file in it; and so does a corpus root in no git repository. Go:
+/// TestReadMergedNoRegistry.
 #[test]
 fn test_read_merged_no_registry() {
     let t = Temps::default();
@@ -814,6 +854,11 @@ fn test_read_merged_no_registry() {
     is(
         &read_merged(&c, &path),
         "no registry names the corpus root corp as its corpus root, so no update writes the files of corp/testdata/sheet/loop.txtar.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.",
+    );
+    let lock = introot::lock_in(&c.dir());
+    assert!(
+        osfs::lstat(&lock).is_err_and(|err| err.is_not_exist()),
+        "read_merged of a corpus root no registry names leaves its lock file {lock}"
     );
 
     std::fs::remove_dir(join(&module, ".git")).unwrap_or_else(|err| panic!("{err}"));
