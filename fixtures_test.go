@@ -741,6 +741,7 @@ var duringTest = map[string]func(t *testing.T){
 	"late":          func(t *testing.T) { hypercase.Register(own(withName(echo, "late"))) },
 	"testing-after": failAfterCases,
 	"testing-torn":  tearVerdict,
+	"testing-crash": crashAfterCases,
 }
 
 func runTest(t *testing.T) { hypercase.Test(t) }

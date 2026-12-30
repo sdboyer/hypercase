@@ -684,6 +684,13 @@ FAIL
 $ rm testdata/script/exits.txtar  # drop the input whose f exits
 $ edit testdata/script/subtest-panics.txtar  # an input where a subtest f starts panics
 $ rm testdata/script/subtest-panics.txtar  # drop the input where a subtest f starts panics
+$ edit testdata/script/goroutine-panics.txtar  # an input where a goroutine f starts panics
+$ rm testdata/script/goroutine-panics.txtar  # drop the input where a goroutine f starts panics
+$ edit testdata/script/hangs.txtar  # an input whose f hangs
+$ rm testdata/script/hangs.txtar  # drop the input whose f hangs
+$ edit testdata/script/holds.txtar  # an input whose f leaves a process that holds the child's output
+$ rm testdata/script/holds.txtar  # drop the input whose f leaves a process that holds the child's output
+$ rm testdata/hypercase/go/_top/script/holds.hypercase  # drop the files of its cases
 $ go test -run=^TestCorpus$/script/passes|^TestCorpus$/script/parallel  # testing
     === RUN   TestCorpus
     === RUN   TestCorpus/hypercase
@@ -792,6 +799,148 @@ $ go test -run=^TestCorpus$/script/passes/after  # testing
                 --- PASS: TestCorpus/hypercase/script/passes
                     --- PASS: TestCorpus/hypercase/script/passes/after
     PASS
+--- PASS: TestCorpus
+PASS
+$ go test -run=TestCorpus/hypercase/script/passes  # testing
+    === RUN   TestCorpus
+    === RUN   TestCorpus/hypercase
+    === RUN   TestCorpus/hypercase/script
+    === RUN   TestCorpus/hypercase/script/passes
+    === RUN   TestCorpus/hypercase/script/passes/after
+    === RUN   TestCorpus/testing/script/passes/tested
+    === RUN   TestCorpus/testing/script/passes/tested/f
+    === RUN   TestCorpus/hypercase/script/passes/real
+    === RUN   TestCorpus/testing/script/passes/real
+    === RUN   TestCorpus/testing/script/passes/real/f
+    === RUN   TestCorpus/hypercase/script/passes/tested
+    --- PASS: TestCorpus
+        --- PASS: TestCorpus/testing/script/passes/tested
+            --- PASS: TestCorpus/testing/script/passes/tested/f
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- PASS: TestCorpus/hypercase
+            --- PASS: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/after
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+                    --- PASS: TestCorpus/hypercase/script/passes/tested
+    PASS
+--- PASS: TestCorpus
+PASS
+$ go test -run=TestCorpus/testing/script/passes/real/f  # testing
+    === RUN   TestCorpus
+    === RUN   TestCorpus/hypercase
+    === RUN   TestCorpus/hypercase/script
+    === RUN   TestCorpus/hypercase/script/passes
+    === RUN   TestCorpus/hypercase/script/passes/real
+    === RUN   TestCorpus/testing/script/passes/real
+    === RUN   TestCorpus/testing/script/passes/real/f
+    --- PASS: TestCorpus
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- PASS: TestCorpus/hypercase
+            --- PASS: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+    PASS
+--- PASS: TestCorpus
+PASS
+$ go test -skip=TestCorpus/hypercase/script/parallel  # testing
+    === RUN   TestCorpus
+    === RUN   TestCorpus/hypercase
+    === RUN   TestCorpus/hypercase/script
+    === RUN   TestCorpus/hypercase/script/fails
+    === RUN   TestCorpus/hypercase/script/fails/after
+    === RUN   TestCorpus/testing/script/fails/tested
+    === RUN   TestCorpus/testing/script/fails/tested/f
+    === RUN   TestCorpus/hypercase/script/fails/real
+    === RUN   TestCorpus/testing/script/fails/real
+    === RUN   TestCorpus/testing/script/fails/real/f
+        the code under test did wrong
+    === RUN   TestCorpus/hypercase/script/fails/tested
+    === RUN   TestCorpus/hypercase/script/passes
+    === RUN   TestCorpus/hypercase/script/passes/after
+    === RUN   TestCorpus/testing/script/passes/tested
+    === RUN   TestCorpus/testing/script/passes/tested/f
+    === RUN   TestCorpus/hypercase/script/passes/real
+    === RUN   TestCorpus/testing/script/passes/real
+    === RUN   TestCorpus/testing/script/passes/real/f
+    === RUN   TestCorpus/hypercase/script/passes/tested
+    --- FAIL: TestCorpus
+        --- PASS: TestCorpus/testing/script/fails/tested
+            --- PASS: TestCorpus/testing/script/fails/tested/f
+        --- FAIL: TestCorpus/testing/script/fails/real
+            --- FAIL: TestCorpus/testing/script/fails/real/f
+        --- PASS: TestCorpus/testing/script/passes/tested
+            --- PASS: TestCorpus/testing/script/passes/tested/f
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- PASS: TestCorpus/hypercase
+            --- PASS: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/fails
+                    --- PASS: TestCorpus/hypercase/script/fails/after
+                    --- PASS: TestCorpus/hypercase/script/fails/real
+                    --- PASS: TestCorpus/hypercase/script/fails/tested
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/after
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+                    --- PASS: TestCorpus/hypercase/script/passes/tested
+    FAIL
+    The package's cases passed in a child process. Its tests that failed are those T.Testing gave cases that gaps mark.
+--- PASS: TestCorpus
+PASS
+$ go test -skip=TestCorpus/testing/script/parallel/real/f  # testing
+    === RUN   TestCorpus
+    === RUN   TestCorpus/hypercase
+    === RUN   TestCorpus/hypercase/script
+    === RUN   TestCorpus/hypercase/script/fails
+    === RUN   TestCorpus/hypercase/script/fails/after
+    === RUN   TestCorpus/testing/script/fails/tested
+    === RUN   TestCorpus/testing/script/fails/tested/f
+    === RUN   TestCorpus/hypercase/script/fails/real
+    === RUN   TestCorpus/testing/script/fails/real
+    === RUN   TestCorpus/testing/script/fails/real/f
+        the code under test did wrong
+    === RUN   TestCorpus/hypercase/script/fails/tested
+    === RUN   TestCorpus/hypercase/script/parallel
+    === RUN   TestCorpus/hypercase/script/parallel/after
+    === RUN   TestCorpus/testing/script/parallel/tested
+    === RUN   TestCorpus/testing/script/parallel/tested/f
+    === RUN   TestCorpus/hypercase/script/parallel/tested
+    === RUN   TestCorpus/hypercase/script/passes
+    === RUN   TestCorpus/hypercase/script/passes/after
+    === RUN   TestCorpus/testing/script/passes/tested
+    === RUN   TestCorpus/testing/script/passes/tested/f
+    === RUN   TestCorpus/hypercase/script/passes/real
+    === RUN   TestCorpus/testing/script/passes/real
+    === RUN   TestCorpus/testing/script/passes/real/f
+    === RUN   TestCorpus/hypercase/script/passes/tested
+    --- FAIL: TestCorpus
+        --- PASS: TestCorpus/testing/script/fails/tested
+            --- PASS: TestCorpus/testing/script/fails/tested/f
+        --- FAIL: TestCorpus/testing/script/fails/real
+            --- FAIL: TestCorpus/testing/script/fails/real/f
+        --- PASS: TestCorpus/testing/script/parallel/tested
+            --- PASS: TestCorpus/testing/script/parallel/tested/f
+        --- PASS: TestCorpus/testing/script/passes/tested
+            --- PASS: TestCorpus/testing/script/passes/tested/f
+        --- PASS: TestCorpus/testing/script/passes/real
+            --- PASS: TestCorpus/testing/script/passes/real/f
+        --- PASS: TestCorpus/hypercase
+            --- PASS: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/fails
+                    --- PASS: TestCorpus/hypercase/script/fails/after
+                    --- PASS: TestCorpus/hypercase/script/fails/real
+                    --- PASS: TestCorpus/hypercase/script/fails/tested
+                --- PASS: TestCorpus/hypercase/script/parallel
+                    --- PASS: TestCorpus/hypercase/script/parallel/after
+                    --- PASS: TestCorpus/hypercase/script/parallel/tested
+                --- PASS: TestCorpus/hypercase/script/passes
+                    --- PASS: TestCorpus/hypercase/script/passes/after
+                    --- PASS: TestCorpus/hypercase/script/passes/real
+                    --- PASS: TestCorpus/hypercase/script/passes/tested
+    FAIL
+    The package's cases passed in a child process. Its tests that failed are those T.Testing gave cases that gaps mark.
 --- PASS: TestCorpus
 PASS
 $ go test -failfast  # testing
@@ -946,7 +1095,7 @@ $ go test -run=^TestCorpus$/script/passes  # testing-after
                     --- PASS: TestCorpus/hypercase/script/passes/real
                     --- PASS: TestCorpus/hypercase/script/passes/tested
     FAIL
-    The package's cases passed in a child process, which then failed: it ended, exit status 1. Its output is above. A failure after the cases, as a cleanup's or TestMain's, fails the child.
+    The package's cases passed in a child process, which then failed: it ended, exit status 1. Its output is above. A failure after the cases, as a cleanup's, fails the child, and so does a crash.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]

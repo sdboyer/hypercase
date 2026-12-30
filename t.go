@@ -374,10 +374,14 @@ func (t *T) Parallel() {
 // such as an existing harness's functions that take a *testing.T and call
 // its Run, Fatal or Skip, and reports whether that test passed. It returns
 // once f has returned and every subtest f started has ended, those that
-// call t.Parallel included. The test is a subtest of the Go test's, named
-// testing/<case>/f, as [ChildProcess] says, in the child process that
-// option runs: in a package that doesn't register it, Testing panics and
-// fails the case whether or not a gap marks it, as T.Run does.
+// call t.Parallel included. The test runs in the child process
+// [ChildProcess] runs, as testing/<case>/f below the Go test that called
+// [Test], not below the case's own subtest, as that option says: in a
+// package that doesn't register it, Testing panics and fails the case
+// whether or not a gap marks it, as T.Run does. No test above f's runs in
+// parallel, so Go's testing lets f's call Setenv and Chdir, and under
+// [ConcurrentInputs] the change reaches the cases of the other inputs
+// running at once (sdboyer/hypercase#302).
 //
 // Where f's test fails, the case fails, as through t.Error, with a
 // failure that names the test and nothing else: f's messages, which name

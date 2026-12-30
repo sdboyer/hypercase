@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -18,16 +19,22 @@ import (
 // a child process of the test binary, and T.Testing gives code a
 // *testing.T of its own there. That test's failure fails the case, which a
 // gap may mark, and so not the run; its skip fails the case as T.Skip does;
-// f's panic fails its test; and code that exits ends the child, which the
-// run reports. Testing returns once f's test has ended, its parallel
-// subtests included, and an update writes from the child. The child runs
-// the cases the test binary's -run and -skip pick, under its -short, -cpu
-// -timeout, -parallel and -fullpath, and not its -failfast; the cases' code doesn't see the
-// variable that names the child's verdict file; a failure after the
-// cases fails the parent, where no test T.Testing gave failed; a verdict
-// the child left torn fails the parent as no verdict does; and the
-// parent's test log holds what the child read. Without the option,
-// Testing is a misuse, and the option is registered once.
+// f's panic fails its test; and code that exits, or panics in a subtest or
+// a goroutine it starts, ends the child, which the run reports. Where a
+// case hangs, the child's time runs out first, and it prints the tests it
+// was running; where a process f started holds the child's output after
+// the child has exited, the run fails. Testing returns once f's test has
+// ended, its parallel subtests included, and an update writes from the
+// child. The child runs the cases the test binary's -run and -skip pick,
+// the names its output gives included, under its -short, -cpu, -timeout,
+// -parallel and -fullpath, and not its -failfast; the cases' code doesn't
+// see the variable that names the child's verdict file; a failure after
+// the cases fails the parent, where no test T.Testing gave failed, and a
+// crash after them fails it where one did; a verdict the child left torn
+// fails the parent as no verdict does; the child is the binary's file,
+// whatever its os.Args[0]; the parent's test log holds what the child read;
+// and under -json, no event names a test of the child's. Without the
+// option, Testing is a misuse, and the option is registered once.
 func TestTesting(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "testing")
@@ -94,6 +101,32 @@ func TestTesting(t *testing.T) {
 	s.fails(s.exec(".", "testing", nil), "panic: the code under test panicked", "The child process that runs the package's cases ended before its run did: it ended, exit status 2.")
 	s.remove("testdata/script/subtest-panics.txtar", "drop the input where a subtest f starts panics")
 
+	// So does a panic in a goroutine f starts.
+	s.write("testdata/script/goroutine-panics.txtar", []byte("A goroutine f starts panics.\n-- in/real/goroutine-panic --\nthe code under test panicked\n"), "an input where a goroutine f starts panics")
+	s.fails(s.exec(".", "testing", nil), "panic: the code under test panicked", "The child process that runs the package's cases ended before its run did: it ended, exit status 2.")
+	s.remove("testdata/script/goroutine-panics.txtar", "drop the input where a goroutine f starts panics")
+
+	// Where a case hangs, the child's time runs out before the test
+	// binary's, so the child prints the tests it was running, and the run
+	// says the child ended. The run isn't recorded: the child's panic gives
+	// its timeout, the binary's time left less a margin.
+	s.write("testdata/script/hangs.txtar", []byte("f waits an hour.\n-- in/real/hang --\n1\n"), "an input whose f hangs")
+	s.fails(s.exec(".", "testing", nil, "-test.run=^TestCorpus$/script/hangs", "-test.timeout=12s"), "panic: test timed out after ", "running tests:", "TestCorpus/testing/script/hangs/real/f (",
+		"The child process that runs the package's cases ended before its run did: it ended, exit status 2.")
+	s.remove("testdata/script/hangs.txtar", "drop the input whose f hangs")
+
+	// Where a process f started still holds the child's output once the
+	// child has exited, the run fails, as go test fails, and doesn't wait
+	// for that process to end. The run isn't recorded: the input names a
+	// file outside the sandbox, where f writes that process's id.
+	held := filepath.Join(t.TempDir(), "held")
+	s.write("testdata/script/holds.txtar", []byte("f leaves a process that holds the child's output.\n-- in/real/hold --\n"+held+"\n"), "an input whose f leaves a process that holds the child's output")
+	r = s.exec(".", "testing", []string{fixtureUpdate + "=1"}, "-test.run=^TestCorpus$/script/holds")
+	killHeld(t, held)
+	s.fails(r, "The package's cases passed in a child process, which exited, and a process it started still held its output 5s later.")
+	s.remove("testdata/script/holds.txtar", "drop the input whose f leaves a process that holds the child's output")
+	s.remove(harnessDir(".")+"script/holds.hypercase", "drop the files of its cases")
+
 	// Each alternative of a -run pattern picks its cases in the child.
 	r = s.normal("testing", "-test.run=^TestCorpus$/script/passes|^TestCorpus$/script/parallel")
 	s.passes(r)
@@ -112,6 +145,25 @@ func TestTesting(t *testing.T) {
 	r = s.normal("testing", "-test.run=^TestCorpus$/script/passes/after")
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/hypercase/script/passes/after", "--- PASS: TestCorpus/testing/script/passes/tested/f")
+
+	// A name the child's output gives picks its case in -run, and skips it
+	// in -skip: a case's subtest's, and that of the test T.Testing gives.
+	r = s.normal("testing", "-test.run=TestCorpus/hypercase/script/passes")
+	s.passes(r)
+	s.contains(r, "--- PASS: TestCorpus/hypercase/script/passes/real")
+	s.lacks(r, "TestCorpus/hypercase/script/parallel")
+	r = s.normal("testing", "-test.run=TestCorpus/testing/script/passes/real/f")
+	s.passes(r)
+	s.contains(r, "--- PASS: TestCorpus/hypercase/script/passes/real", "--- PASS: TestCorpus/testing/script/passes/real/f")
+	s.lacks(r, "TestCorpus/hypercase/script/parallel", "TestCorpus/hypercase/script/passes/after")
+	r = s.normal("testing", "-test.skip=TestCorpus/hypercase/script/parallel")
+	s.passes(r)
+	s.contains(r, "--- PASS: TestCorpus/hypercase/script/passes/real")
+	s.lacks(r, "TestCorpus/hypercase/script/parallel")
+	r = s.normal("testing", "-test.skip=TestCorpus/testing/script/parallel/real/f")
+	s.passes(r)
+	s.contains(r, "--- PASS: TestCorpus/hypercase/script/passes/real", "--- PASS: TestCorpus/hypercase/script/parallel/after")
+	s.lacks(r, "TestCorpus/hypercase/script/parallel/real")
 
 	// The child doesn't run under -failfast: a test T.Testing gave that
 	// failed, which a gap marks, doesn't keep the later cases from
@@ -144,16 +196,37 @@ func TestTesting(t *testing.T) {
 	// A failure in the child after its cases fails the parent, where no
 	// test T.Testing gave failed.
 	s.fails(s.normal("testing-after", "-test.run=^TestCorpus$/script/passes"), "a check after the cases failed",
-		"The package's cases passed in a child process, which then failed: it ended, exit status 1. Its output is above. A failure after the cases, as a cleanup's or TestMain's, fails the child.")
+		"The package's cases passed in a child process, which then failed: it ended, exit status 1. Its output is above. A failure after the cases, as a cleanup's, fails the child, and so does a crash.")
 	// Where one did, which a gap marks, the parent can't tell a failure
-	// after the cases from that test's, and passes.
+	// after the cases from that test's, whose exit status is the same, and
+	// passes.
 	r = s.normal("testing-after")
 	s.passes(r)
 	s.contains(r, "a check after the cases failed", "The package's cases passed in a child process. Its tests that failed are those T.Testing gave cases that gaps mark.")
+	// A crash after the cases, whose exit status is another, fails it. The
+	// run isn't recorded: the crash prints the stacks of the child's
+	// goroutines.
+	s.fails(s.exec(".", "testing-crash", nil), "panic: a check after the cases crashed",
+		"The package's cases passed in a child process, which then failed: it ended, exit status 2. Its output is above. A failure after the cases, as a cleanup's, fails the child, and so does a crash.")
 
 	// A verdict the child left torn, as a crash while it wrote the verdict
 	// would leave it, is no verdict.
 	s.fails(s.normal("testing-torn", "-test.run=^TestCorpus$/script/passes"), "The child process that runs the package's cases ended before its run did: it ended, exit status 2.")
+
+	// The child is the test binary's file, whatever the binary's
+	// os.Args[0] says: here a name no directory holds. The run isn't
+	// recorded: its command is go test's.
+	s.passes(s.execAs("hypercase.test", ".", "testing", "-test.run=^TestCorpus$/script/passes"))
+
+	// Under go test -json, the child's output is the output of the
+	// binary's own TestCorpus: no event names a test of the child's, a
+	// case's subtest or a test T.Testing gives. Today's behavior, which
+	// sdboyer/hypercase#303 tracks. The run isn't recorded: its
+	// output is test2json's input.
+	raw := s.execRaw(".", "testing", nil, "-test.v=test2json", "-test.run=^TestCorpus$/script/passes")
+	if out := string(raw.out); raw.code != 0 || !strings.Contains(out, "\x16=== RUN   TestCorpus\n") || !strings.Contains(out, "=== RUN   TestCorpus/hypercase/script/passes/real\n") || strings.Contains(out, "\x16=== RUN   TestCorpus/") || strings.Contains(out, "\x16--- PASS: TestCorpus/") {
+		t.Errorf("under -test.v=test2json, the run exited %d, and its output frames another test than TestCorpus, or doesn't hold the child's:\n%q", raw.code, out)
+	}
 
 	// The parent's test log, which go test caches its result by, holds
 	// what the child read: the update variable, and the corpus's files.
@@ -171,6 +244,33 @@ func TestTesting(t *testing.T) {
 		}
 	}
 	s.done()
+}
+
+// execAs runs the child as exec does, with argv0 as its os.Args[0].
+func (s *sandbox) execAs(argv0, pkg, registration string, args ...string) result {
+	cmd := s.childCmd(pkg, registration, nil, args...)
+	cmd.Args[0] = argv0
+	r := runRaw(cmd)
+	return result{out: s.shown(r), code: r.code}
+}
+
+// killHeld kills the process whose id f wrote to the file at path, as
+// real/hold has it, where it hasn't ended.
+func killHeld(t *testing.T, path string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Errorf("f wrote no process id: %v", err)
+		return
+	}
+	pid, err := strconv.Atoi(string(data))
+	if err != nil {
+		t.Errorf("f wrote %q, which is no process id", data)
+		return
+	}
+	if p, err := os.FindProcess(pid); err == nil {
+		_ = p.Kill()
+	}
 }
 
 // framing matches a line of go test -v that says when a test runs, the
@@ -200,7 +300,8 @@ func unordered(out string) string {
 // t.Parallel has ended. The run ends, and gives the tests the results and
 // the messages, and its update writes the files, that the package that
 // runs its inputs one at a time gives and writes, but for the order of the
-// child's lines and those that say when its tests ran.
+// child's lines and those that say when its tests ran. Go's testing
+// refuses neither Setenv nor Chdir of the test T.Testing gives there.
 func TestTestingConcurrentInputs(t *testing.T) {
 	t.Parallel()
 	update := []string{fixtureUpdate + "=1"}
@@ -264,5 +365,14 @@ func TestTestingConcurrentInputs(t *testing.T) {
 		same(r, off.exec(".", "testing", nil, flag))
 		s.note("Under -parallel=%s, testing-concurrent, and testing, which runs the inputs one at a time, give each run the same results and messages, up to their order, and each update writes the same files: with an input whose f fails, which a gap marks, then one whose f fails, which none does.", parallel)
 	}
+
+	// Go's testing refuses neither Setenv nor Chdir of the test T.Testing
+	// gives, since no test above it runs in parallel, though the change
+	// either makes reaches the cases of the inputs that run at once.
+	// Today's behavior, which sdboyer/hypercase#302 decides.
+	s.write("testdata/script/setenv.txtar", []byte("f calls Setenv and Chdir.\n-- in/real/setenv --\n1\n"), "an input whose f calls Setenv and Chdir")
+	s.passes(s.runEnv(".", "testing-concurrent", update, "-test.run=^TestCorpus$/script/setenv"))
+	s.hasSections("testdata/script/setenv.txtar", map[string]string{"out/real/go/setenv.txt": "Setenv refused: false\nChdir refused: false\n"})
+	s.catInput("testdata/script/setenv.txtar")
 	s.done()
 }

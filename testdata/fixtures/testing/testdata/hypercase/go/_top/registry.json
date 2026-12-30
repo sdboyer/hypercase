@@ -110,6 +110,11 @@
           "inputs": "all"
         },
         {
+          "pattern": "setenv.txt",
+          "description": "Whether the *testing.T refused Setenv, and whether it refused Chdir.",
+          "inputs": "all"
+        },
+        {
           "pattern": "values.txt",
           "description": "Whether the *testing.T passed, and how many of its subtests had ended when T.Testing returned.",
           "inputs": "all"

@@ -47,3 +47,60 @@ $ cat testdata/hypercase/go/_top/script/b.hypercase/out/tested/outcome
 passed
 # Under -parallel=1, testing-concurrent, and testing, which runs the inputs one at a time, give each run the same results and messages, up to their order, and each update writes the same files: with an input whose f fails, which a gap marks, then one whose f fails, which none does.
 # Under -parallel=4, testing-concurrent, and testing, which runs the inputs one at a time, give each run the same results and messages, up to their order, and each update writes the same files: with an input whose f fails, which a gap marks, then one whose f fails, which none does.
+$ edit testdata/script/setenv.txtar  # an input whose f calls Setenv and Chdir
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=^TestCorpus$/script/setenv  # testing-concurrent
+    === RUN   TestCorpus
+    === RUN   TestCorpus/hypercase
+        The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    === RUN   TestCorpus/hypercase/script
+    === RUN   TestCorpus/hypercase/script/setenv
+    === PAUSE TestCorpus/hypercase/script/setenv
+    === CONT  TestCorpus/hypercase/script/setenv
+    === RUN   TestCorpus/hypercase/script/setenv/after
+    === RUN   TestCorpus/testing/script/setenv/tested
+    === RUN   TestCorpus/testing/script/setenv/tested/f
+    === RUN   TestCorpus/hypercase/script/setenv/real
+    === RUN   TestCorpus/testing/script/setenv/real
+    === RUN   TestCorpus/testing/script/setenv/real/f
+    === RUN   TestCorpus/hypercase/script/setenv/tested
+    --- PASS: TestCorpus
+        --- PASS: TestCorpus/testing/script/setenv/tested
+            --- PASS: TestCorpus/testing/script/setenv/tested/f
+        --- PASS: TestCorpus/testing/script/setenv/real
+            --- PASS: TestCorpus/testing/script/setenv/real/f
+        --- PASS: TestCorpus/hypercase
+            --- PASS: TestCorpus/hypercase/script
+                --- PASS: TestCorpus/hypercase/script/setenv
+                    --- PASS: TestCorpus/hypercase/script/setenv/after
+                    --- PASS: TestCorpus/hypercase/script/setenv/real
+                    --- PASS: TestCorpus/hypercase/script/setenv/tested
+    PASS
+--- PASS: TestCorpus
+PASS
+$ cat testdata/script/setenv.txtar
+f calls Setenv and Chdir.
+-- in/real/setenv --
+1
+$ cat testdata/hypercase/go/_top/script/setenv.hypercase/out/after/inputs
+values.txt
+  all inputs
+$ cat testdata/hypercase/go/_top/script/setenv.hypercase/out/after/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/setenv.hypercase/out/after/values.txt
+reached
+$ cat testdata/hypercase/go/_top/script/setenv.hypercase/out/real/inputs
+setenv.txt
+  all inputs
+values.txt
+  all inputs
+$ cat testdata/hypercase/go/_top/script/setenv.hypercase/out/real/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/setenv.hypercase/out/real/setenv.txt
+Setenv refused: false
+Chdir refused: false
+$ cat testdata/hypercase/go/_top/script/setenv.hypercase/out/real/values.txt
+passed: true
+subtests ended: 0
+$ cat testdata/hypercase/go/_top/script/setenv.hypercase/out/tested/inputs
+$ cat testdata/hypercase/go/_top/script/setenv.hypercase/out/tested/outcome
+passed
