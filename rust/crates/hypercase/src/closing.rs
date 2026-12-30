@@ -855,7 +855,7 @@ impl Staging<'_> {
             FATE_STOPPED => {
                 if !cl.reads.is_empty() {
                     return format!(
-                        "{u} doesn't run {test}: the input stopped at {detail}, on {test}'s path, where the morphism has no product for it, before {}, whose committed outcome and product a normal run reads.",
+                        "{u} doesn't run {test}: the input stopped at {detail}, on {test}'s path, where the morphism has no product for the input, before {}, whose committed outcome and product a normal run reads.",
                         cl.reads
                     );
                 }

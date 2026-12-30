@@ -492,9 +492,10 @@ Until now, `evaluate` has done two jobs at once: parsing the ASCII table and
 evaluating its formulas. Because both live in one test, an input that exposes
 a parse bug (`negative.txtar`) shows up as an `evaluate` failure. A
 **morphism** splits that upstream step into its own test, and passes its
-result to downstream tests. A morphism turns an input of one type into a value
-of another, and morphisms chain. Morphisms do not have to produce readable
-files, though writing them here lets you inspect the intermediate output.
+result to downstream tests. A morphism turns an input of one type into a
+product of another, and morphisms chain. Morphisms do not have to produce
+readable files, though writing them here lets you inspect the intermediate
+output.
 
 To split parsing out of `evaluate`, we add `parse_test.go`. It defines typed
 inputs `Sheet` and `Cells` and adds a `parse` morphism that turns a `Sheet`

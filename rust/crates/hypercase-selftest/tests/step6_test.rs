@@ -452,9 +452,9 @@ fn test_morphism_no_product() {
         let want = [
             none_msg.as_str(),
             marked_msg.as_str(),
-            "script/none: the input stopped at pick, on walk's path, where the morphism has no product for it: it returned no product and no error.",
-            "script/none: the input stopped at pick, on unpick's path, where the morphism has no product for it: it returned no product and no error.",
-            "script/none: the input stopped at pick, on format's path, where the morphism has no product for it: it returned no product and no error.",
+            "script/none: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.",
+            "script/none: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.",
+            "script/none: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.",
         ];
         let cases = |s: &mut Sandbox, r: &Run| {
             s.result(r, "script/marked/pick", Status::Fail);

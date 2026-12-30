@@ -3476,7 +3476,7 @@ impl Runner {
             && out.fatal
         {
             t.skip(format_args!(
-                "{}: the input stopped at {}, on {}'s path, where the morphism has no product for it: its run ended before it returned.",
+                "{}: the input stopped at {}, on {}'s path, where the morphism has no product for the input: its run ended before it returned.",
                 c.name, b.failed, test.name
             ));
         } else if let Some(out) = self.stopped_run(c, b)

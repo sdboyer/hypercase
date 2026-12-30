@@ -612,7 +612,7 @@ func (st *staging) does(cl claims) string {
 		// run: what differs is the outcome and product of the last one,
 		// whose committed files this run reads, as Reads names it.
 		if cl.Reads != "" {
-			return fmt.Sprintf("%s doesn't run %s: the input stopped at %s, on %s's path, where the morphism has no product for it, before %s, whose committed outcome and product a normal run reads.", u, test, detail, test, cl.Reads)
+			return fmt.Sprintf("%s doesn't run %s: the input stopped at %s, on %s's path, where the morphism has no product for the input, before %s, whose committed outcome and product a normal run reads.", u, test, detail, test, cl.Reads)
 		}
 		return fmt.Sprintf("%s doesn't run %s: %s, and the input stopped at %s, on %s's path, where the morphism has no product for it.", u, test, how, detail, test)
 	}

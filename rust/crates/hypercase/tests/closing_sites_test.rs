@@ -3019,7 +3019,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "skip",
-                "{}: the input stopped at {}, on {}'s path, where the morphism has no product for it: its run ended before it returned.",
+                "{}: the input stopped at {}, on {}'s path, where the morphism has no product for the input: its run ended before it returned.",
                 "a case before which the input stopped at a morphism whose run ended through FailNow, which the morphism's own case reports, and which it skips: it fails nothing",
             ),
             (

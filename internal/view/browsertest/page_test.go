@@ -2763,7 +2763,7 @@ func TestStageWords(t *testing.T) {
 	page, m = serve(t, g, "")
 	open(ctx, page, m, "csv/wrapped", "evaluate")
 	outcome := eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'outcome'); return d ? d.querySelector('.val').textContent : ''; })()`)
-	if want := "stopped the input stopped at parse, so it ran nothing"; !strings.HasPrefix(outcome, want) {
+	if want := "stopped at parse, so it ran nothing"; !strings.HasPrefix(outcome, want) {
 		t.Errorf("%s's outcome reads %q, want it to start %q", address("csv/wrapped", "evaluate"), outcome, want)
 	}
 }

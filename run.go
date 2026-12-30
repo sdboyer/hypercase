@@ -2154,9 +2154,9 @@ func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b
 	case b.outcome != "":
 		t.Skipf("%s: the input stopped at %s, on %s's path, where %s, %s, records the morphism's outcome as %q.", c.name, b.morphism.name, test.name, r.rel(c.path), b.outcome, b.committed)
 	case c.state.runs[b.morphism].out.noProduct:
-		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism has no product for it: it returned no product and no error.", c.name, b.failed, test.name)
+		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism has no product for the input: it returned no product and no error.", c.name, b.failed, test.name)
 	case c.state.runs[b.morphism].out.fatal || c.state.runs[b.morphism].out.skipped || c.state.runs[b.morphism].out.goexit:
-		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism has no product for it: its run ended before it returned.", c.name, b.failed, test.name)
+		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism has no product for the input: its run ended before it returned.", c.name, b.failed, test.name)
 	case c.state.runs[b.morphism].out.panicked || c.state.runs[b.morphism].out.misused:
 		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism panicked on the input.", c.name, b.failed, test.name)
 	case !r.update && hasSection(c.a, c.outName(b.failed, errorFile)):

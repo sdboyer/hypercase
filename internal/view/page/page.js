@@ -2217,7 +2217,7 @@
   function outcomeWords(kase, ran, test) {
     if (!kase.present) return fw('no outcome', '', 'the archive commits no outcome for it');
     const st = fw(kase.state, 's-' + kase.state);
-    let words = kase.state === 'stopped' ? `${st} the input stopped at ${nm(kase.detail)}, so it ran nothing`
+    let words = kase.state === 'stopped' ? `${st} at ${nm(kase.detail)}, so it ran nothing`
       : kase.state === 'skipped' && !ran ? `${st} by ${nm(test)}’s probe${kase.detail ? `: ${prose(esc(kase.detail))}` : ''}, so it ran nothing`
       : `${st}${kase.detail ? ' ' + prose(esc(kase.detail)) : ''}`;
     if (kase.codes.length) words += ` · ${fw('codes')} ${kase.codes.map(nm).join(' ')}`;

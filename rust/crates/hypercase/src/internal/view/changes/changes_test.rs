@@ -1084,7 +1084,7 @@ fn test_compare_report_only() {
 /// hypercase's mark counts its cases alone. A gap added to a case
 /// where the input stopped is misplaced, a problem with the archive and no
 /// known gap, so it is neither failed nor gap, but passed, and the change
-/// says it is misplaced; and a case whose the input now stops, with a file
+/// says it is misplaced; and a case whose input now stops, with a file
 /// left beside it, which the run fails, is passed.
 #[test]
 fn test_compare_mark_not_run() {
