@@ -1,15 +1,15 @@
 // Ported from github.com/sdboyer/hypercase/cmd/hypercase/sections.go.
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::collections::BTreeMap;
 use std::io::{self, Write};
 
 use hypercase::archive::{Archive, CheckedArchive};
-use hypercase::internal::json::Encoder;
+use hypercase::internal::json::{self, Encoder};
 use hypercase::internal::root as introot;
 use hypercase::internal::view::Section;
 use hypercase::internal::{base64, osfs, subtree, walk};
 use jenny::fs::OsError;
+use serde::Serialize;
 
 use crate::cobra::{Cmd, Command, Flag, Kind, Parsed, Refusal, Tree};
 use crate::{Context, Failure, Runner};
@@ -61,8 +61,9 @@ fn run_sections(ctx: &mut Context<'_>, _: &str, parsed: &Parsed) -> Result<(), F
 /// The archive at `p`, relative to `dir` or absolute, merged with its
 /// packed files, as [`subtree::read_archive`] reads it, under the corpus
 /// root its path gives: the directory its `testdata/` is in. Its messages
-/// name the corpus root as a run does, by its path from its workspace
-/// root, and each other path relative to `dir`. Go: readSections.
+/// name the corpus root by its path from the top of its git repository,
+/// the same from every directory, or, in no repository, by its path on
+/// disk; and each other path relative to `dir`. Go: readSections.
 fn read_sections(dir: &str, p: &str) -> Result<CheckedArchive, jenny::Error> {
     let dir = osfs::abs(dir).map_err(|err| {
         jenny::Error::new(format!(
@@ -74,37 +75,24 @@ fn read_sections(dir: &str, p: &str) -> Result<CheckedArchive, jenny::Error> {
     } else {
         jenny::fs::join(&[&dir, p])
     };
-    let parts: Vec<&str> = abs.split('/').collect();
-    let n = parts.len();
-    // The archive's path from its corpus root, testdata/<corpus>/<name>.txtar,
-    // where it is one; else from its nearest directory named testdata, or
-    // its file name, whose refusal says where an archive is.
-    let rel = if n >= 3 && introot::is_testdata(parts[n - 3]) {
-        parts[n - 3..].join("/")
-    } else {
-        match parts.iter().rposition(|p| introot::is_testdata(p)) {
-            Some(i) => parts[i..].join("/"),
-            None => parts[n - 1].to_owned(),
-        }
-    };
-    if let Some(e) = walk::archive_path(&rel) {
-        return Err(jenny::Error::new(format!(
-            "{p}: {}, so no run reads it as an input.\n{}.",
-            e.reason, e.fix
-        )));
-    }
+    walk::check_file(p, &abs)?;
     let corpus_root = jenny::fs::dir(&jenny::fs::dir(&jenny::fs::dir(&abs)));
-    let workspace = introot::workspace(&corpus_root).map_err(|err| {
-        jenny::Error::new(format!(
-            "finding the workspace of the corpus root {} failed: {err}.\nName an archive of a corpus root in a Cargo workspace: a run names the corpus root by its path from the workspace root.",
-            introot::rel(&dir, &corpus_root)
-        ))
-    })?;
-    // The workspace root is the corpus root or a directory above it.
-    let c = introot::parse_corpus_root(&introot::rel(&workspace, &corpus_root))
-        .expect("a corpus root's path from its workspace root");
-    let name = introot::archive_name(parts[n - 1]).unwrap_or(parts[n - 1]);
-    subtree::read_archive(&corpus_root, parts[n - 2], name, &abs, &c.named(), &dir)
+    // In no repository, which read_archive refuses, the corpus root has no
+    // path from a top.
+    let root_name = match introot::repo_on_disk(&corpus_root) {
+        Ok((_, rel)) => format!("the corpus root {rel}"),
+        Err(_) => format!("the corpus root {corpus_root}"),
+    };
+    let file = jenny::fs::base(&abs);
+    let name = introot::archive_name(file).unwrap_or(file);
+    subtree::read_archive(
+        &corpus_root,
+        jenny::fs::base(&jenny::fs::dir(&abs)),
+        name,
+        &abs,
+        &root_name,
+        &dir,
+    )
 }
 
 /// Writes the name of each of the archive's sections, a line each, in the
@@ -118,13 +106,25 @@ fn write_sections(w: &mut dyn Write, a: &Archive) -> io::Result<()> {
     w.write_all(out.as_bytes())
 }
 
-/// Writes the archive's sections, in its order, as indented JSON, ending
-/// with a newline, with no character escaped for HTML, as view --json
-/// writes its model, each section as the model writes an archive's: its
-/// name and its data, its bytes as text where they are UTF-8, and else
+/// What `sections --json` writes: the archive's comment, by the rule of a
+/// section's data, and its sections. Go: writeSectionsJSON's struct.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SectionsJson {
+    comment: String,
+    /// `comment` is base64.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    comment_base64: bool,
+    sections: Vec<Section>,
+}
+
+/// Writes the archive's comment and its sections, in its order, as indented
+/// JSON, ending with a newline, with no character escaped for HTML, as view
+/// --json writes its model, each section as the model writes an archive's:
+/// its name and its data, its bytes as text where they are UTF-8, and else
 /// their base64, which `base64` records, so that a reader gets back the
-/// bytes exactly. A map of the one member `sections` is written as Go's
-/// struct of that one field is. Go: writeSectionsJSON.
+/// bytes exactly. The comment is written by the same rule, and
+/// `commentBase64` records its base64. Go: writeSectionsJSON.
 fn write_sections_json(w: &mut dyn Write, a: &Archive) -> io::Result<()> {
     let sections: Vec<Section> = a
         .sections
@@ -143,7 +143,18 @@ fn write_sections_json(w: &mut dyn Write, a: &Archive) -> io::Result<()> {
             },
         })
         .collect();
-    let out = BTreeMap::from([("sections", sections)]);
+    let out = match std::str::from_utf8(&a.comment) {
+        Ok(text) => SectionsJson {
+            comment: text.to_owned(),
+            comment_base64: false,
+            sections,
+        },
+        Err(_) => SectionsJson {
+            comment: base64::encode(&a.comment),
+            comment_base64: true,
+            sections,
+        },
+    };
     let mut enc = Encoder::new();
     enc.set_escape_html(false);
     enc.set_indent("  ");

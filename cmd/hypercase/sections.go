@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/spf13/cobra"
@@ -65,8 +64,9 @@ func (sc *sectionsCommand) run(cmd *cobra.Command, args []string) error {
 // readSections reads the archive at p, relative to dir or absolute, merged
 // with its packed files, as subtree.ReadArchive reads it, under the corpus
 // root its path gives: the directory its testdata/ is in. Its messages
-// name the corpus root as a run does, by its path from its module root,
-// and each other path relative to dir.
+// name the corpus root by its path from the top of its git repository,
+// the same from every directory, or, in no repository, by its path on
+// disk; and each other path relative to dir.
 func readSections(dir, p string) (*archive.Archive, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
@@ -77,36 +77,18 @@ func readSections(dir, p string) (*archive.Archive, error) {
 		abs = filepath.Join(dir, abs)
 	}
 	abs = filepath.Clean(abs)
-	parts := strings.Split(filepath.ToSlash(abs), "/")
-	n := len(parts)
-	// The archive's path from its corpus root, testdata/<corpus>/<name>.txtar,
-	// where it is one; else from its nearest directory named testdata, or
-	// its file name, whose refusal says where an archive is.
-	rel := parts[n-1]
-	if n >= 3 && root.IsTestdata(parts[n-3]) {
-		rel = strings.Join(parts[n-3:], "/")
-	} else {
-		for i := n - 1; i >= 0; i-- {
-			if root.IsTestdata(parts[i]) {
-				rel = strings.Join(parts[i:], "/")
-				break
-			}
-		}
-	}
-	if e := walk.ArchivePath(rel); e != nil {
-		return nil, fmt.Errorf("%s: %s, so no run reads it as an input.\n%s.", p, e.Reason, e.Fix)
+	if err := walk.CheckFile(p, abs); err != nil {
+		return nil, err
 	}
 	corpusRoot := filepath.Dir(filepath.Dir(filepath.Dir(abs)))
-	mod, err := root.Module(corpusRoot)
-	if err != nil {
-		return nil, fmt.Errorf("finding the module of the corpus root %s failed: %v.\nName an archive of a corpus root in a Go module: a run names the corpus root by its path from the module root.", root.Rel(dir, corpusRoot), err)
+	// In no repository, which ReadArchive refuses, the corpus root has no
+	// path from a top.
+	rootName := "the corpus root " + corpusRoot
+	if _, rel, err := root.RepoOnDisk(corpusRoot); err == nil {
+		rootName = "the corpus root " + rel
 	}
-	c, err := root.ParseCorpusRoot(root.Rel(mod, corpusRoot))
-	if err != nil {
-		panic(err) // the module root is the corpus root or a directory above it
-	}
-	name, _ := root.ArchiveName(parts[n-1])
-	return subtree.ReadArchive(corpusRoot, parts[n-2], name, abs, c.Named(), dir)
+	name, _ := root.ArchiveName(filepath.Base(abs))
+	return subtree.ReadArchive(corpusRoot, filepath.Base(filepath.Dir(abs)), name, abs, rootName, dir)
 }
 
 // writeSections writes the name of each of the archive's sections, a line
@@ -121,16 +103,22 @@ func writeSections(w io.Writer, a *archive.Archive) error {
 	return err
 }
 
-// writeSectionsJSON writes the archive's sections, in its order, as
-// indented JSON, ending with a newline, with no character escaped for HTML,
-// as view --json writes its model, each section as the model writes an
-// archive's: its name and its data, its bytes as text where they are UTF-8,
-// and else their base64, which base64 records, so that a reader gets back
-// the bytes exactly.
+// writeSectionsJSON writes the archive's comment and its sections, in its
+// order, as indented JSON, ending with a newline, with no character
+// escaped for HTML, as view --json writes its model, each section as the
+// model writes an archive's: its name and its data, its bytes as text
+// where they are UTF-8, and else their base64, which base64 records, so
+// that a reader gets back the bytes exactly. The comment is written by the
+// same rule, and commentBase64 records its base64.
 func writeSectionsJSON(w io.Writer, a *archive.Archive) error {
 	out := struct {
-		Sections []view.Section `json:"sections"`
-	}{Sections: []view.Section{}}
+		Comment       string         `json:"comment"`
+		CommentBase64 bool           `json:"commentBase64,omitempty"`
+		Sections      []view.Section `json:"sections"`
+	}{Comment: string(a.Comment), Sections: []view.Section{}}
+	if !utf8.Valid(a.Comment) {
+		out.Comment, out.CommentBase64 = base64.StdEncoding.EncodeToString(a.Comment), true
+	}
 	for _, s := range a.Sections {
 		vs := view.Section{Name: s.Name, Data: string(s.Data)}
 		if !utf8.Valid(s.Data) {

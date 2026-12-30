@@ -233,17 +233,21 @@
 // reads the registries from the top of the corpus root's git repository,
 // then the archive and its packed files, all under the corpus root's lock,
 // testdata/.hypercase.lock, shared, as a run takes it to read them, so it
-// waits for an update that writes them.
+// waits for an update that writes them. An update writes its package's
+// registry before it takes the lock, so sections, run while an update
+// runs, can fail on members that update is about to remove.
 //
 // sections writes the sections' names, a line each, in the merged archive's
 // order. With --json, it writes them as JSON, for a tool to read: an object
-// whose sections are each section, in the same order, with its name and its
-// data, as view --json writes an archive's sections. data is the section's
-// bytes, exactly as a person or an update wrote them, where they are UTF-8;
-// where they aren't, which a JSON string can't carry, data is their base64,
-// in the standard alphabet with padding, and base64 is true. A section may
-// have no final newline, or lines shaped like txtar's markers, which only
-// the JSON gives as they are.
+// whose comment is the archive's comment, which describes its base input,
+// and whose sections are each section, in the same order, with its name and
+// its data, as view --json writes an archive's sections. data is the
+// section's bytes, exactly as a person or an update wrote them, where they
+// are UTF-8; where they aren't, which a JSON string can't carry, data is
+// their base64, in the standard alphabet with padding, and base64 is true.
+// The comment is written by the same rule, and commentBase64 is true where
+// it is base64. A section may have no final newline, or lines shaped like
+// txtar's markers, which only the JSON gives as they are.
 //
 // sections exits 0 when it writes the sections. It exits 1, with the cause
 // on stderr and nothing on stdout, where a run would fail on what it reads,
@@ -257,14 +261,13 @@
 // file is another's directory. And it exits 1 where no update writes the
 // archive's files: a path that is no archive of a corpus root, a corpus
 // root in no git repository or that no registry names, a corpus no registry
-// declares, and an archive with problems of form; where the corpus root is
-// in no Go module; and where it can't read the archive. Its messages name
-// the corpus root as a run does, by its path from its module root, the
-// nearest directory, from the corpus root upward, with a go.mod; and each
-// other path relative to the current directory, but a packed file it can't
-// read, by its path from the repository's top. It exits 2 for a usage
-// error: an unknown flag, --json given twice, no archive or more than one,
-// or an empty path.
+// declares, and an archive with problems of form; and where it can't read
+// the archive. Its messages name the corpus root by its path from the top
+// of its git repository, the same from every directory, or, in no
+// repository, by its path on disk; and each other path relative to the
+// current directory, but a packed file it can't read, by its path from the
+// repository's top. It exits 2 for a usage error: an unknown flag, --json
+// given twice, no archive or more than one, or an empty path.
 //
 // strip removes the files updates wrote for a corpus root: those of the
 // harness directory of each package whose registry names the corpus root,

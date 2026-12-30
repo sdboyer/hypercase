@@ -137,22 +137,8 @@ func mergedCorpus(t *testing.T) (root.Corpus, string) {
 		Types:       []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName, Perturbations: []registry.Perturbation{emptied, looped}}},
 		Suites:      []registry.Suite{evaluate(sheetTypeName)},
 	}, true)
-	r, err := introot.ParsePackage("r")
-	if err != nil {
-		t.Fatal(err)
-	}
-	corp, err := introot.ParseRepoDir("corp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rust := registry.Registry{
-		CorpusRoot: corp, TestFiles: []string{"tests/[^.]*.rs"},
-		Update:      registry.Update{Dir: introot.TopDir(), Command: updateVar + "=1 cargo test --workspace"},
-		RootPackage: true,
-		Types:       []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: rustSheet}},
-		Suites:      []registry.Suite{evaluate(rustSheet)},
-	}
-	writeFile(t, filepath.Join(mod, filepath.FromSlash(registry.PathOf("rust", r))), rust.Marshal())
+	r := mustPackage(t, "r")
+	writeFile(t, filepath.Join(mod, filepath.FromSlash(registry.PathOf("rust", r))), rustRegistry(t).Marshal())
 	writeFile(t, filepath.Join(mod, "r", "tests", "corpus.rs"), []byte("// A rust harness.\n"))
 	writePacked(t, mod, registry.DirOf(lang.Go, introot.TopDir()), loopGo)
 	writePacked(t, mod, registry.DirOf("rust", r), loopRust)
@@ -160,6 +146,23 @@ func mergedCorpus(t *testing.T) (root.Corpus, string) {
 	path := filepath.Join(c.Dir(), "testdata", "sheet", "loop.txtar")
 	writeFile(t, path, []byte(loopArchive))
 	return c, path
+}
+
+// rustRegistry is the registry of the Rust package r, whose corpus root is
+// corp: the sheet's type in Rust, and the suite evaluate.
+func rustRegistry(t *testing.T) registry.Registry {
+	t.Helper()
+	corp, err := introot.ParseRepoDir("corp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return registry.Registry{
+		CorpusRoot: corp, TestFiles: []string{"tests/[^.]*.rs"},
+		Update:      registry.Update{Dir: introot.TopDir(), Command: updateVar + "=1 cargo test --workspace"},
+		RootPackage: true,
+		Types:       []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: rustSheet}},
+		Suites:      []registry.Suite{evaluate(rustSheet)},
+	}
 }
 
 // writePacked writes members, by name, as the packed file of the archive
@@ -344,6 +347,28 @@ func TestReadMergedRegistriesLock(t *testing.T) {
 	const want = "testdata/hypercase/go/gone/registry.json is a registry, and its test file patterns"
 	if err := <-done; err == nil || !strings.HasPrefix(err.Error(), want) {
 		t.Errorf("once the test released the lock, ReadMerged gives %v, want the refusal of the registry written while ReadMerged waited, which starts:\n%s", err, want)
+	}
+}
+
+// TestReadMergedMidUpdate: an update writes its package's registry outside
+// the corpus root's lock, then takes the lock to rewrite the packed files,
+// so a read between the two finds the new registry beside the old packed
+// file. Where the update drops a suite, as the Rust package's registry here
+// drops evaluate, ReadMerged fails on the suite's members, which the
+// update is about to remove, as members no update writes. The test records
+// today's message: hypercase#TODO tracks the update's write of its
+// registry outside the corpus root's lock.
+func TestReadMergedMidUpdate(t *testing.T) {
+	c, path := mergedCorpus(t)
+	reg := rustRegistry(t)
+	reg.Suites = nil
+	writeFile(t, filepath.Join(c.Module(), filepath.FromSlash(registry.PathOf("rust", mustPackage(t, "r")))), reg.Marshal())
+	_, err := ReadMerged(c, path)
+	const want = "testdata/hypercase/rust/r/sheet/loop.hypercase/out/evaluate/error.txt is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n" +
+		"testdata/hypercase/rust/r/sheet/loop.hypercase/out/evaluate/failure is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n" +
+		"testdata/hypercase/rust/r/sheet/loop.hypercase/out/evaluate/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it."
+	if err == nil || err.Error() != want {
+		t.Errorf("ReadMerged gives %v, want:\n%s", err, want)
 	}
 }
 

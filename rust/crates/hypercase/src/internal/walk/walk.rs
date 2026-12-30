@@ -289,6 +289,34 @@ pub fn check_path(root: &str, path: &str) -> Result<(), jenny::Error> {
     }
 }
 
+/// Refuses a file the runner reads no input from, by the rule of an archive
+/// of a corpus root, [`archive_path`], for a reader that isn't given the
+/// corpus root: it judges the last three elements of `abs`, the file's
+/// absolute path, when the first of them is testdata, as an input's are,
+/// corpus testdata/'s among them, and otherwise the path from its nearest
+/// directory named testdata, whose refusal says where an archive is. Its
+/// message names the file `p`, as the reader was given it. Go: CheckFile.
+pub fn check_file(p: &str, abs: &str) -> Result<(), jenny::Error> {
+    // Go's filepath.ToSlash, the identity on Unix.
+    let parts: Vec<&str> = abs.split('/').collect();
+    let n = parts.len();
+    let rel = if n >= 3 && root::is_testdata(parts[n - 3]) {
+        parts[n - 3..].join("/")
+    } else {
+        match parts.iter().rposition(|p| root::is_testdata(p)) {
+            Some(i) => parts[i..].join("/"),
+            None => parts[n - 1].to_owned(),
+        }
+    };
+    match archive_path(&rel) {
+        Some(e) => Err(jenny::Error::new(format!(
+            "{p}: {}, so no run reads it as an input.\n{}.",
+            e.reason, e.fix
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// Why a path is no archive of the corpus root, and what to do about it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PathError {

@@ -437,13 +437,9 @@ func read(path string) (*archive.Archive, []archive.Problem, string, error) {
 }
 
 // checkPath refuses a path the runner reads no input from, by the rule of
-// an archive of a corpus root, [walk.ArchivePath]: a file
+// an archive of a corpus root, as [walk.CheckFile] judges it: a file
 // testdata/<corpus>/<name>.txtar, where the corpus's directory isn't
-// checks and each name follows the naming rule. It isn't given
-// the corpus root, so it judges the path's last three elements when the
-// first of them is testdata, as an input's are, corpus testdata/'s among
-// them, and otherwise the path from its nearest directory named testdata,
-// whose refusal says where the archive is. It returns the path made
+// checks and each name follows the naming rule. It returns the path made
 // absolute, which names the directories a relative path, such as a bare
 // file name, leaves out.
 func checkPath(path string) (string, error) {
@@ -454,20 +450,8 @@ func checkPath(path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("finding %s: %v.\nName the input's archive.", path, err)
 	}
-	parts := strings.Split(filepath.ToSlash(abs), "/")
-	rel := parts[len(parts)-1]
-	if n := len(parts); n >= 3 && introot.IsTestdata(parts[n-3]) {
-		rel = strings.Join(parts[n-3:], "/")
-	} else {
-		for i := len(parts) - 1; i >= 0; i-- {
-			if introot.IsTestdata(parts[i]) {
-				rel = strings.Join(parts[i:], "/")
-				break
-			}
-		}
-	}
-	if e := walk.ArchivePath(rel); e != nil {
-		return "", fmt.Errorf("%s: %s, so no run reads it as an input.\n%s.", path, e.Reason, e.Fix)
+	if err := walk.CheckFile(path, abs); err != nil {
+		return "", err
 	}
 	return abs, nil
 }
@@ -560,7 +544,12 @@ func Extract(path, variant, dir string) error {
 // registries from the top of c's git repository, then the archive and its
 // packed files, all under the corpus root's lock, testdata/.hypercase.lock
 // under c, shared, as a run takes it to read them, so that it reads the
-// packed files as one update left them.
+// packed files as one update left them. An update writes its package's
+// registry outside the lock, before it takes the lock to rewrite the
+// packed files, so a read while an update runs can fail on members that
+// update is about to remove. A caller that has the corpus root's lock, as
+// the function archive.Modify calls with that lock has it, waits forever
+// in ReadMerged, which waits for the lock to be released.
 //
 // It returns no archive where a run would fail, and fails with the run's
 // message: on a registry the run refuses; on registries that disagree; on

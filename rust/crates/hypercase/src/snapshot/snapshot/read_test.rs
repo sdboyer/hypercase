@@ -266,21 +266,9 @@ fn merged_corpus(t: &Temps) -> (Corpus, String) {
         true,
     );
     let r = must_package("r");
-    let go = Registry {
-        corpus_root: introot::parse_repo_dir("corp").unwrap_or_else(|err| panic!("{err}")),
-        test_files: vec!["[^._]*_test.go".to_owned()],
-        update: registry::Update {
-            dir: introot::top_dir(),
-            command: "M_UPDATE_GOLDEN=1 go test ./...".to_owned(),
-        },
-        root_package: true,
-        types: vec![sheet_type(go_sheet(), Vec::new())],
-        suites: vec![evaluate(go_sheet())],
-        ..Registry::default()
-    };
     write_file(
         &join(&module, &registry::path_of(LANG.go, &r)),
-        &go.marshal(),
+        &go_registry().marshal(),
     );
     write_file(&join(&module, "r/m_test.go"), b"package m\n");
     write_packed(
@@ -293,6 +281,23 @@ fn merged_corpus(t: &Temps) -> (Corpus, String) {
     let path = join(&c.dir(), "testdata/sheet/loop.txtar");
     write_file(&path, loop_archive().as_bytes());
     (c, path)
+}
+
+/// The registry of the Go package r, whose corpus root is corp: the sheet's
+/// type in Go, and the suite evaluate. Go: rustRegistry.
+fn go_registry() -> Registry {
+    Registry {
+        corpus_root: introot::parse_repo_dir("corp").unwrap_or_else(|err| panic!("{err}")),
+        test_files: vec!["[^._]*_test.go".to_owned()],
+        update: registry::Update {
+            dir: introot::top_dir(),
+            command: "M_UPDATE_GOLDEN=1 go test ./...".to_owned(),
+        },
+        root_package: true,
+        types: vec![sheet_type(go_sheet(), Vec::new())],
+        suites: vec![evaluate(go_sheet())],
+        ..Registry::default()
+    }
 }
 
 /// Writes `members`, by name, as the packed file of the archive loop in the
@@ -566,6 +571,41 @@ fn test_read_merged_registries_lock() {
         Err(err) if err.to_string().starts_with(WANT) => {}
         got => panic!(
             "once the test released the lock, read_merged gives {:?}, want the refusal of the registry written while read_merged waited, which starts:\n{WANT}",
+            got.map(|_| "an archive")
+        ),
+    }
+}
+
+/// An update writes its package's registry outside the corpus root's lock,
+/// then takes the lock to rewrite the packed files, so a read between the
+/// two finds the new registry beside the old packed file. Where the update
+/// drops a suite, as the Go package's registry here drops evaluate,
+/// read_merged fails on the suite's members, which the update is about to
+/// remove, as members no update writes. The test records today's message:
+/// hypercase#TODO tracks the update's write of its registry outside the
+/// corpus root's lock. Go: TestReadMergedMidUpdate.
+#[test]
+fn test_read_merged_mid_update() {
+    let t = Temps::default();
+    let (c, path) = merged_corpus(&t);
+    let reg = Registry {
+        suites: Vec::new(),
+        ..go_registry()
+    };
+    write_file(
+        &join(
+            c.workspace(),
+            &registry::path_of(LANG.go, &must_package("r")),
+        ),
+        &reg.marshal(),
+    );
+    const WANT: &str = "testdata/hypercase/go/r/sheet/loop.hypercase/out/evaluate/error.txt is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n\
+        testdata/hypercase/go/r/sheet/loop.hypercase/out/evaluate/failure is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n\
+        testdata/hypercase/go/r/sheet/loop.hypercase/out/evaluate/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.";
+    match read_merged(&c, &path) {
+        Err(err) if err.to_string() == WANT => {}
+        got => panic!(
+            "read_merged gives {:?}, want:\n{WANT}",
             got.map(|_| "an archive")
         ),
     }

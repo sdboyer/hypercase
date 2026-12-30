@@ -200,14 +200,16 @@ fn write_sections(g: &Repo, files: &BTreeMap<String, String>) {
     }
 }
 
-/// Go: TestSections. sections --json writes every section of the archive
-/// merged with its packed files, in the merged archive's order, each
-/// section's bytes as text where they are UTF-8 and in base64, which
-/// base64 true records, where they aren't, as the golden records, and the
-/// JSON reads back as the sections snapshot::read_merged reads, byte for
-/// byte. Without --json, it writes the sections' names, a line each. Run
-/// in the archive's directory, with the archive's path from there, it
-/// writes the same.
+/// Go: TestSections. sections --json writes the archive's comment and
+/// every section of the archive merged with its packed files, in the
+/// merged archive's order, each section's bytes as text where they are
+/// UTF-8 and in base64, which base64 true records, where they aren't, as
+/// the golden records, and the JSON reads back as the comment and the
+/// sections snapshot::read_merged reads, byte for byte. A comment that
+/// isn't UTF-8 it writes in base64, which commentBase64 true records.
+/// Without --json, it writes the sections' names, a line each. Run in the
+/// archive's directory, with the archive's path from there, it writes the
+/// same.
 #[test]
 fn test_sections() {
     let g = Repo::new();
@@ -239,10 +241,17 @@ fn test_sections() {
         &fs::join(&[g.dir.as_str(), "testdata/sheet/loop.txtar"]),
     )
     .unwrap_or_else(|err| panic!("{err}"));
-    let (got, want) = (quoted(&read), quoted(&a.archive().sections));
+    let (got_sections, want) = (quoted(&read), quoted(&a.archive().sections));
     assert!(
-        got == want,
-        "the JSON reads back as:\n{got}\nand snapshot::read_merged reads:\n{want}"
+        got_sections == want,
+        "the JSON reads back as:\n{got_sections}\nand snapshot::read_merged reads:\n{want}"
+    );
+    let comment = std::str::from_utf8(&a.archive().comment).expect("the comment is UTF-8");
+    assert!(
+        got["comment"].as_str() == Some(comment) && got.get("commentBase64").is_none(),
+        "the JSON's comment is {:?}, base64 {:?}, and snapshot::read_merged reads the comment {comment:?}",
+        got["comment"],
+        got.get("commentBase64")
     );
     for name in [
         "out/evaluate/go/error.txt",
@@ -274,17 +283,62 @@ fn test_sections() {
         "sections run in the archive's directory writes (-want +got):\n{}",
         diff::lines(out.as_bytes(), got.as_bytes())
     );
+
+    const COMMENT: &[u8] = b"A1 and B1 refer to each other \xff.\n";
+    let (_, rest) = SECTIONS_ARCHIVE.split_once('\n').expect("a comment line");
+    std::fs::write(
+        fs::join(&[g.dir.as_str(), "testdata/sheet/loop.txtar"]),
+        [COMMENT, rest.as_bytes()].concat(),
+    )
+    .unwrap_or_else(|err| panic!("{err}"));
+    let got: serde_json::Value = serde_json::from_str(&ok(
+        &g,
+        "",
+        &["sections", "--json", "testdata/sheet/loop.txtar"],
+    ))
+    .unwrap_or_else(|err| panic!("{err}"));
+    let want = base64::encode(COMMENT);
+    assert!(
+        got["comment"].as_str() == Some(want.as_str())
+            && got["commentBase64"].as_bool() == Some(true),
+        "of a comment that isn't UTF-8, the JSON's comment is {:?}, base64 {:?}, want {want:?}, base64 true",
+        got["comment"],
+        got.get("commentBase64")
+    );
+}
+
+/// Go: TestSectionsRustAlone. sections reads an archive of a repository
+/// with no Cargo.toml, whose registries are Go's alone, as a Go project's
+/// are: it writes the archive's sections merged with the Go package's
+/// members.
+#[test]
+fn test_sections_go_alone() {
+    let g = Repo::new();
+    let mut files = sections_files();
+    files.retain(|p, _| {
+        p != MANIFEST.rust
+            && !p.starts_with("r/")
+            && !p.starts_with(&format!("{}/", registry::dir_of(LANG.rust, &dir_at("r"))))
+    });
+    write_sections(&g, &files);
+    const WANT: &str = "in/sheet/A1\nin/sheet/B1\nflaws\ngaps\nout/evaluate/go/error.txt\nout/evaluate/go/failure\nout/evaluate/go/outcome\nvariant/extra/about\nvariant/extra/in/sheet/C1\nvariant/extra/out/evaluate/go/failure\nvariant/extra/out/evaluate/go/outcome\nperturbation/emptied/go/declined\nperturbation/looped/go/in/sheet/A1\nperturbation/looped/go/delete\nperturbation/looped/go/out/evaluate/go/error.txt\nperturbation/looped/go/out/evaluate/go/outcome\n";
+    let got = ok(&g, "", &["sections", "testdata/sheet/loop.txtar"]);
+    assert!(
+        got == WANT,
+        "sections writes (-want +got):\n{}",
+        diff::lines(WANT.as_bytes(), got.as_bytes())
+    );
 }
 
 /// Go: TestSectionsRefuses. sections exits 2 for a usage error, and 1,
 /// writing nothing on stdout, where it reads no merged archive, with the
 /// message snapshot::read_merged gives, each path named from the current
-/// directory and the corpus root as a run names it, wherever sections
-/// runs: a path that is no archive of a corpus root, a registry the run
-/// refuses, a packed file with git's conflict markers, a member no update
-/// writes, and a corpus no registry declares, read from the workspace root
-/// and from below it. It exits 1 too for a corpus root in no Cargo
-/// workspace, by whose root a run would name it.
+/// directory and the corpus root by its path from the repository's top,
+/// wherever sections runs: a path that is no archive of a corpus root, a
+/// registry the run refuses, a packed file with git's conflict markers, a
+/// member no update writes, a corpus no registry declares, read from the
+/// corpus root and from below it, and a corpus root in no git repository,
+/// which it names by its path on disk.
 #[test]
 fn test_sections_refuses() {
     const USAGE: &str = "usage: hypercase sections [--json] <archive>\n";
@@ -299,6 +353,8 @@ fn test_sections_refuses() {
         files: Vec<(String, String)>,
         /// The prefix of the fixture's files left out.
         drop: String,
+        /// The repository's .git removed.
+        no_git: bool,
         dir: &'static str,
         args: &'static [&'static str],
         code: i32,
@@ -308,6 +364,7 @@ fn test_sections_refuses() {
         name,
         files: Vec::new(),
         drop: String::new(),
+        no_git: false,
         dir: "",
         args,
         code: 2,
@@ -343,15 +400,15 @@ fn test_sections_refuses() {
         Case {
             files: vec![("testdata/notes/loop.txtar".to_owned(), SECTIONS_ARCHIVE.to_owned())],
             code: 1,
-            want: "hypercase sections: no registry of the workspace-root corpus declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
+            want: "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
             ..usage("a corpus no registry declares", &["sections", "testdata/notes/loop.txtar"], "")
         },
         Case {
             files: vec![("testdata/notes/loop.txtar".to_owned(), SECTIONS_ARCHIVE.to_owned())],
             dir: "testdata/sheet",
             code: 1,
-            want: "hypercase sections: no registry of the workspace-root corpus declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of ../notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
-            ..usage("a corpus no registry declares, read from below the workspace root", &["sections", "../notes/loop.txtar"], "")
+            want: "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of ../notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
+            ..usage("a corpus no registry declares, read from below the corpus root", &["sections", "../notes/loop.txtar"], "")
         },
         Case {
             files: vec![(format!("{}/sheet/loop.hypercase/out/format/outcome", registry::dir_of(LANG.go, &dir_at("."))), "passed\n".to_owned())],
@@ -361,10 +418,11 @@ fn test_sections_refuses() {
             ..usage("a member no update writes", &["sections", "loop.txtar"], "")
         },
         Case {
-            drop: MANIFEST.rust.to_owned(),
+            no_git: true,
+            dir: "testdata/sheet",
             code: 1,
-            want: format!("hypercase sections: finding the workspace of the corpus root . failed: no {} in $DIR or any directory above it.\nName an archive of a corpus root in a Cargo workspace: a run names the corpus root by its path from the workspace root.\n", MANIFEST.rust),
-            ..usage("a corpus root in no Cargo workspace", &["sections", "testdata/sheet/loop.txtar"], "")
+            want: "hypercase sections: the corpus root $DIR has no registry: no directory, from $REAL upward, has a .git, so it is in no git repository, and a repository's registries are at its top, so no update writes the files of loop.txtar.\nRead the archive in a git checkout of its repository.\n".to_owned(),
+            ..usage("a corpus root in no git repository", &["sections", "loop.txtar"], "")
         },
     ];
     cases(table.into_iter().map(|tt| {
@@ -377,8 +435,16 @@ fn test_sections_refuses() {
             }
             files.extend(tt.files);
             write_sections(&g, &files);
+            if tt.no_git {
+                std::fs::remove_dir_all(fs::join(&[g.dir.as_str(), ".git"]))
+                    .unwrap_or_else(|err| panic!("{err}"));
+            }
             let r = hypercase(&g, tt.dir, tt.args);
-            let want = tt.want.replace("$DIR", &g.dir);
+            let real = std::fs::canonicalize(&g.dir).unwrap_or_else(|err| panic!("{err}"));
+            let want = tt
+                .want
+                .replace("$DIR", &g.dir)
+                .replace("$REAL", &real.to_string_lossy());
             assert!(
                 r.code == tt.code && r.stdout.is_empty() && r.stderr == want,
                 "hypercase {}: exit {}, stdout {:?}, stderr (-want +got):\n{}",

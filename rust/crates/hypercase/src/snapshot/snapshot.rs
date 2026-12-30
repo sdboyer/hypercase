@@ -538,13 +538,9 @@ fn read(path: &str) -> Result<(Result<CheckedArchive, Vec<Problem>>, String), je
 }
 
 /// Refuses a path the runner reads no input from, by the rule of an archive
-/// of a corpus root, [`walk::archive_path`]: a file
+/// of a corpus root, as [`walk::check_file`] judges it: a file
 /// `testdata/<corpus>/<name>.txtar`, where the corpus's directory isn't
-/// checks and each name follows the naming rule. It isn't given
-/// the corpus root, so it judges the path's last three elements when the
-/// first of them is testdata, as an input's are, corpus testdata/'s among
-/// them, and otherwise the path from its nearest directory named testdata,
-/// whose refusal says where the archive is. It returns the path made
+/// checks and each name follows the naming rule. It returns the path made
 /// absolute, which names the directories a relative path, such as a bare
 /// file name, leaves out.
 fn check_path(path: &str) -> Result<String, jenny::Error> {
@@ -556,22 +552,7 @@ fn check_path(path: &str) -> Result<String, jenny::Error> {
     let abs = osfs::abs(path).map_err(|err| {
         jenny::Error::new(format!("finding {path}: {err}.\nName the input's archive."))
     })?;
-    // Go's filepath.ToSlash, the identity on Unix.
-    let slashed = &abs;
-    let parts: Vec<&str> = slashed.split('/').collect();
-    let n = parts.len();
-    let mut rel = parts[n - 1].to_owned();
-    if n >= 3 && introot::is_testdata(parts[n - 3]) {
-        rel = parts[n - 3..].join("/");
-    } else if let Some(i) = parts.iter().rposition(|&p| introot::is_testdata(p)) {
-        rel = parts[i..].join("/");
-    }
-    if let Some(e) = walk::archive_path(&rel) {
-        return Err(jenny::Error::new(format!(
-            "{path}: {}, so no run reads it as an input.\n{}.",
-            e.reason, e.fix
-        )));
-    }
+    walk::check_file(path, &abs)?;
     Ok(abs)
 }
 
@@ -903,7 +884,12 @@ pub fn rewrite_inputs(
 /// the top of `c`'s git repository, then the archive and its packed files,
 /// all under the corpus root's lock, `testdata/.hypercase.lock` under `c`,
 /// shared, as a run takes it to read them, so that it reads the packed
-/// files as one update left them.
+/// files as one update left them. An update writes its package's registry
+/// outside the lock, before it takes the lock to rewrite the packed files,
+/// so a read while an update runs can fail on members that update is about
+/// to remove. A caller that has the corpus root's lock, as the function
+/// [`archive::modify`](crate::archive::modify) calls with that lock has it,
+/// waits forever in read_merged, which waits for the lock to be released.
 ///
 /// It returns no archive where a run would fail, and fails with the run's
 /// message: on a registry the run refuses; on registries that disagree; on

@@ -386,29 +386,31 @@ func Prune(dir string, dirs map[string]bool) error {
 // disk, as a reader of the repository's tree reads them, then the archive
 // and its packed files, all under the corpus root's lock, shared, as
 // rootlock says, so that it reads the packed files as one update left
-// them. An update writes its package's registry, which takes no lock,
-// before it takes the lock to write any packed file, so the registries it
-// reads are those of each update whose members it reads, or later ones.
+// them. It never returns an archive without a member of its packed files:
+// a member no update writes, by the registries it reads, fails it. An
+// update writes its package's registry outside the lock, before it takes
+// the lock to rewrite the packed files, so a read while an update runs can
+// fail on members that update is about to remove.
 //
 // It returns no archive where a run would fail, and fails with the run's
 // message: on a registry the set refuses, as refused says it; on
 // registries that disagree; on a language none of whose registries
-// records the root-package check; on a packed file it can't read, one
+// records the root-package check; and on a packed file it can't read, one
 // with git's conflict markers among them, or a symbolic link in a harness
-// directory; and on a member of a packed file no update writes, by the
-// registries, a perturbation's declined member that isn't UTF-8 among
-// them, on which the run of the package whose harness directory has it
-// fails. It fails too on a corpus root no registry names, a corpus no
-// registry declares, and an archive with problems of form: an update
-// writes no file of any of them, so the archive alone would pass for one
-// with no outputs. And it fails on an archive that, merged with its
-// packed files, has problems of form, as where one member's file is
-// another's directory, which no run reads as it is. Its messages name the
-// corpus root rootName, and the archive, a registry, a package or a
-// member by its path relative to base, a directory on disk, as the run's
-// name them relative to the module root; a packed file it can't read they
-// name by its slash path from the repository's top, as the run's messages
-// do too.
+// directory. It fails too where a run fails in another way: on a member of
+// a packed file no update writes, by the registries, a perturbation's
+// declined member that isn't UTF-8 among them, on which the run of the
+// package whose harness directory has it fails; and on an archive that,
+// merged with its packed files, has problems of form, as where one
+// member's file is another's directory, which no run reads as it is. And
+// it fails on a corpus root no registry names, a corpus no registry
+// declares, and an archive with problems of form: an update writes no file
+// of any of them, so the archive alone would pass for one with no outputs.
+// Its messages name the corpus root rootName, and the archive, a registry,
+// a package or a member by its path relative to base, a directory on disk,
+// as the run's name them relative to the module root; a packed file it
+// can't read they name by its slash path from the repository's top, as the
+// run's messages do too.
 func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archive, error) {
 	abs, err := filepath.Abs(file)
 	if err != nil {

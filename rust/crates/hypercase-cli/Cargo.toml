@@ -13,6 +13,8 @@ workspace = true
 [dependencies]
 hypercase.workspace = true
 jenny.workspace = true
+# The JSON sections --json writes: serde's derive says what it holds.
+serde.workspace = true
 # Ending the process by SIGPIPE when a write to stdout or stderr finds the
 # pipe's reader gone, as Go's runtime ends a Go program: Rust's runtime
 # ignores SIGPIPE, and putting back its default action takes code that is
