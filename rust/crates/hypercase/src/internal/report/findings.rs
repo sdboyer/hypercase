@@ -49,12 +49,12 @@ impl Snapshot {
     }
 
     /// Reads the findings files of each package whose registry the
-    /// snapshot reads, in its `testdata/checks/`. A registry lists its
-    /// package's checks, each with its description, and the report reads
-    /// each listed check's findings, and lists as a problem a listed check
-    /// with no findings file, one with something other than a regular file
-    /// in its findings file's place, and each other file there, which is
-    /// no listed check's findings. A findings file that isn't as an update
+    /// snapshot reads, in `checks/` in its harness directory. A registry
+    /// lists its package's checks, each with its description, and the
+    /// report reads each listed check's findings, and lists as a problem a
+    /// listed check with no findings file, one with something other than a
+    /// regular file in its findings file's place, and each other file
+    /// there, which is no listed check's findings. A findings file that isn't as an update
     /// writes it is a problem, and the report shows no change in its
     /// check's findings at this revision. A package's problems are listed
     /// by path. Go: snapshot.readFindings.
@@ -66,7 +66,7 @@ impl Snapshot {
         for g in &d.regs {
             let (pkg, dir, reg) = (
                 &self.loc.at(g.package.dir()),
-                &self.loc.at(&g.package.findings()),
+                &registry::findings_of(&g.lang, &g.dir),
                 &g.path(),
             );
             let entries = match tree.read_dir(dir) {

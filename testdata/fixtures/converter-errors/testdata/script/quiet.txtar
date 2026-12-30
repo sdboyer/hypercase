@@ -3,25 +3,3 @@ The script states malformed, and parse accepts it.
 D1: not a number
 -- flaws --
 malformed
--- out/calc/go/error.txt --
-D1: not a number
--- out/calc/go/inputs --
-error.txt
--- out/calc/go/outcome --
-passed
-reads malformed
--- out/evaluate/go/inputs --
--- out/evaluate/go/outcome --
-passed
--- out/format/go/inputs --
-trail.txt
--- out/format/go/outcome --
-passed
--- out/format/go/trail.txt --
-parse
--- out/parse/go/inputs --
--- out/parse/go/outcome --
-passed
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
-passed

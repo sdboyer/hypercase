@@ -1,0 +1,15 @@
+== out/calc/inputs 0 ==
+
+== out/calc/outcome 7 ==
+passed
+
+== out/evaluate/inputs 0 ==
+
+== out/evaluate/outcome 7 ==
+passed
+
+== out/resolve/inputs 0 ==
+
+== out/resolve/outcome 7 ==
+passed
+

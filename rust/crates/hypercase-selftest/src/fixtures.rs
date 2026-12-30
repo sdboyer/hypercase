@@ -33,6 +33,7 @@ pub mod outcomes;
 pub mod perturbations;
 pub mod raw;
 pub mod strip;
+pub mod subtree;
 pub mod topology;
 
 /// The environment variable the fixtures' project runs an update with.
@@ -171,10 +172,11 @@ pub fn later_type() -> Type<Later> {
 /// <tree>/has-none        calls t.has with no flaw
 /// <tree>/tempdir         written as dir.txt: the path of a temp dir
 /// <tree>/archive         written as archive.txt: the archive's name
-/// <tree>/edit            names a section of the archive, or "comment", then
-///                        optionally a line: the run adds the line, or
-///                        "edited", to it on disk, as a person's edit
-///                        during the run would
+/// <tree>/edit            names a section of the archive, or "comment", or
+///                        a file under testdata/hypercase/ by its path
+///                        from the corpus root, then optionally a line:
+///                        the run adds the line, or "edited", to it on
+///                        disk, as a person's edit during the run would
 /// <tree>/meet            names a meeting, then how many cases meet there:
 ///                        the run waits until that many have come
 /// <tree>/probe           read by with_probe's probe, and ignored by the run
@@ -678,14 +680,37 @@ pub fn judge_result<V>(t: &T, r: &Result<V, Error>, ps: &[Flaw]) {
     judge_err(t, r.as_ref().err().map(|e| e as &dyn std::fmt::Display), ps);
 }
 
-/// Adds a line to a section of the archive, or to its comment, unless it
-/// already ends with that line. The instruction is the section's name, then
-/// optionally the line, which is "edited" when it is left out. Go:
-/// editArchive.
+/// Adds a line to a section of the archive, or to its comment, or to a
+/// member of a packed file under testdata/hypercase/, named by its location
+/// from the corpus root, as [`hypercase::internal::subtree::split_member`]
+/// splits it, unless it already ends with that line. The instruction is the
+/// section's name, or the member's location, then optionally the line,
+/// which is "edited" when it is left out. Go: editArchive.
 fn edit_archive(archive_name: &str, instruction: &str) -> Result<(), Error> {
     let (section, line) = instruction.split_once('\n').unwrap_or((instruction, ""));
     let line = format!("{}\n", if line.is_empty() { "edited" } else { line });
     let corpus = root::find(".", ".")?;
+    let edit = |b: &mut Vec<u8>| {
+        if !b.ends_with(line.as_bytes()) {
+            b.extend_from_slice(line.as_bytes());
+        }
+    };
+    if section.starts_with("testdata/hypercase/") {
+        let Some((file, name)) = hypercase::internal::subtree::split_member(section) else {
+            return Err(format!("{section} is no member of a packed file").into());
+        };
+        let mut found = false;
+        hypercase::internal::subtree::rewrite(&jenny::fs::join(&[corpus.dir().as_str(), file]), |m| {
+            if let Some(data) = m.get_mut(name) {
+                found = true;
+                edit(data);
+            }
+        })?;
+        if !found {
+            return Err(format!("{file} has no member {name}").into());
+        }
+        return Ok(());
+    }
     let p = jenny::fs::join(&[
         corpus.dir().as_str(),
         "testdata",
@@ -694,11 +719,6 @@ fn edit_archive(archive_name: &str, instruction: &str) -> Result<(), Error> {
     ]);
     let data = osfs::read_file(&p)?;
     let mut a = archive::parse(&data);
-    let edit = |b: &mut Vec<u8>| {
-        if !b.ends_with(line.as_bytes()) {
-            b.extend_from_slice(line.as_bytes());
-        }
-    };
     if section == "comment" {
         edit(&mut a.comment);
     }
@@ -1146,15 +1166,6 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("corp-root-only", || {
         register![project(), root("corp"), root_package()]
     }),
-    ("spaced-a", || {
-        register![
-            project(),
-            root("my corp"),
-            root_package(),
-            script_type(),
-            own![echo()]
-        ]
-    }),
     // Issue links, given out of order.
     ("echo-links", || {
         let mut p = project();
@@ -1205,6 +1216,7 @@ pub fn registration(name: &str) -> Option<Box<dyn FnOnce() -> Registration>> {
         raw::REGISTRATIONS,
         converters::REGISTRATIONS,
         strip::REGISTRATIONS,
+        subtree::REGISTRATIONS,
         perturbations::REGISTRATIONS,
         outcomes::REGISTRATIONS,
         chain::REGISTRATIONS,
@@ -1255,7 +1267,6 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
     ("missing-error", &[pkg(".", "judged")]),
     ("missing-golden", &[pkg(".", "echo")]),
     ("newline", &[pkg(".", "echo")]),
-    ("order", &[pkg(".", "echo")]),
     ("orphans", &[pkg(".", "echo")]),
     ("panic", &[pkg(".", "echo")]),
     ("panic-states", &[pkg(".", "judged")]),

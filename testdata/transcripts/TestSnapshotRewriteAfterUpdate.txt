@@ -41,32 +41,32 @@ $ cat testdata/script/six.txtar
 calc gives 6.
 -- in/calc/out/values.txt --
 7
--- out/calc/go/inputs --
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/calc/inputs
 values.txt
   in/calc/out/values.txt
--- out/calc/go/outcome --
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/calc/outcome
 passed
--- out/calc/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/calc/values.txt
 6
--- out/evaluate/go/inputs --
--- out/evaluate/go/outcome --
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/evaluate/inputs
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/evaluate/outcome
 passed
--- out/format/go/inputs --
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/format/inputs
 trail.txt
--- out/format/go/outcome --
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/format/outcome
 passed
--- out/format/go/trail.txt --
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/format/trail.txt
 parse
--- out/parse/go/inputs --
--- out/parse/go/outcome --
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/parse/inputs
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/parse/outcome
 passed
--- out/resolve/go/inputs --
--- out/resolve/go/outcome --
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/resolve/inputs
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/resolve/outcome
 passed
 $ go test  # ladder
     script/six: calc gives 6.
         calc: Does what the input's calc/ tree says.
-        out/calc/go/values.txt differs (-golden +got):
+        out/calc/values.txt differs (-golden +got):
         - 6
         + 7
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.

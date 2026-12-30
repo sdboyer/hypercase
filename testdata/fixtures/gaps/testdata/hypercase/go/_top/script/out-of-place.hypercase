@@ -1,0 +1,18 @@
+== out/echo/a.txt 2 ==
+a
+
+== out/echo/b.txt 2 ==
+b
+
+== out/echo/failure 32 ==
+b.txt says b, and should say a.
+
+== out/echo/inputs 48 ==
+a.txt
+  in/do/out/a.txt
+b.txt
+  in/do/out/b.txt
+
+== out/echo/outcome 7 ==
+failed
+

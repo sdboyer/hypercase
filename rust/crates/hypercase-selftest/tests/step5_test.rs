@@ -6,6 +6,7 @@
 mod common;
 
 use common::*;
+use hypercase_selftest::sandbox::rust_harness;
 
 #[test]
 fn test_two_tests() {
@@ -28,7 +29,7 @@ fn test_two_tests() {
             "shout now prints SEVEN",
         );
         let r = s.normal("echo-shout", &[]);
-        s.fails(&r, &["out/shout/rust/values.txt differs"]);
+        s.fails(&r, &["out/shout/values.txt differs"]);
         s.result(&r, "script/twice/echo", Status::Pass);
         s.result(&r, "script/twice/shout", Status::Fail);
         s.done();
@@ -59,24 +60,16 @@ fn test_gap_marks_one_case() {
         );
         let gap = r#"gaps, line 1, marks the case: "shout/rust A1 is SIX, not SIX!. Waits on sheets#11.""#;
         let r = s.normal("echo-shout", &[]);
-        s.fails(
-            &r,
-            &["out/echo/rust/values.txt differs (-golden +got):", gap],
-        );
+        s.fails(&r, &["out/echo/values.txt differs (-golden +got):", gap]);
         s.result(&r, "script/gap/echo", Status::Fail);
         s.result(&r, "script/gap/shout", Status::Fail);
         // The update writes echo's case, and leaves shout's as committed.
         let r = s.update("echo-shout", &[]);
         s.fails(&r, &[gap]);
-        s.cat("testdata/script/gap.txtar");
-        let got = s.read("testdata/script/gap.txtar");
-        if !holds(&got, "-- out/echo/rust/values.txt --\nA1 7\n")
-            || !holds(&got, "-- out/shout/rust/values.txt --\nA1 SIX!\n")
-        {
-            s.error(
-                "the update should write echo's case and leave shout's, a known gap, as committed",
-            );
-        }
+        s.cat_input("testdata/script/gap.txtar");
+        let h = rust_harness(".");
+        s.bytes_are(&format!("{h}script/gap.hypercase/out/echo/values.txt"), "A1 7\n");
+        s.bytes_are(&format!("{h}script/gap.hypercase/out/shout/values.txt"), "A1 SIX!\n");
         let r = s.normal("echo-shout", &[]);
         s.fails(&r, &[]);
         s.result(&r, "script/gap/echo", Status::Pass);
@@ -109,7 +102,7 @@ fn test_probes() {
         let want = [
             "echo's probe says the input isn't for it: already serves 4",
             "echo's probe said the input isn't for it, and gave no reason.\nFix the probe: when it says no, it says why.",
-            "out/echo/rust/values.txt is recorded, and echo's probe says the input isn't for it: no formulas\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
+            "out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas\nIf the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
             "gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\nRemove the line, or fix the probe.",
             "echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this case.",
         ];
@@ -143,13 +136,11 @@ fn test_probes() {
         );
         let r = s.update("probe", &[]);
         s.result(&r, "script/panics/echo", Status::Pass);
-        s.cat("testdata/script/panics.txtar");
-        if !holds(
-            &s.read("testdata/script/panics.txtar"),
-            "-- out/echo/rust/error.txt --\nprobe overflow\n",
-        ) {
-            s.error("the update didn't write the probe's panic as error.txt");
-        }
+        s.cat_input("testdata/script/panics.txtar");
+        s.bytes_are(
+            &format!("{}script/panics.hypercase/out/echo/error.txt", rust_harness(".")),
+            "probe overflow\n",
+        );
         let r = s.normal("probe", &[]);
         s.result(&r, "script/panics/echo", Status::Pass);
         s.done();
@@ -163,7 +154,7 @@ fn test_probe_registry() {
     run("TestProbeRegistry", || {
         let mut s = sandbox("TestProbeRegistry", "probes");
         if !holds(
-            &s.read("testdata/hypercase/rust/..json"),
+            &s.read("testdata/hypercase/rust/_top/registry.json"),
             "\n      \"probe\": true,\n",
         ) {
             s.error("the registry of a suite with a probe should record probe true");
@@ -172,7 +163,7 @@ fn test_probe_registry() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/..json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/_top/registry.json differs from what the package registers (-committed +registered):",
                 r#"-       "probe": true,"#,
                 r#"+       "probe": false,"#,
             ],
@@ -180,7 +171,7 @@ fn test_probe_registry() {
         let r = s.update("probe-none", &["script/yes/"]);
         s.passes(&r);
         if !holds(
-            &s.read("testdata/hypercase/rust/..json"),
+            &s.read("testdata/hypercase/rust/_top/registry.json"),
             "\n      \"probe\": false,\n",
         ) {
             s.error("the update should record probe false for a suite without a probe");
@@ -245,11 +236,11 @@ fn test_declared_outputs() {
             .map(|n| s.read(&format!("testdata/script/{n}.txtar")))
             .collect();
         let want = [
-            "out/echo/rust/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.",
-            "out/echo/rust/stdout.txt, which holds what the run wrote to stdout, is not declared.",
-            "out/echo/rust/stderr.txt, which holds what the run wrote to stderr, is not declared.",
-            "out/echo/rust/error.txt, which holds the error the test wrote, is not declared.",
-            "out/echo/rust/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this case.",
+            "out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.",
+            "out/echo/stdout.txt, which holds what the run wrote to stdout, is not declared.",
+            "out/echo/stderr.txt, which holds what the run wrote to stderr, is not declared.",
+            "out/echo/error.txt, which holds the error the test wrote, is not declared.",
+            "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this case.",
         ];
         let r = s.normal("narrow", &[]);
         s.fails(&r, &want);
@@ -272,11 +263,11 @@ fn test_output_without_description() {
         let want = "the suite echo declares the output values.txt with no description.\nAdd one: it says what the files hold, in prose.";
         let r = s.update("output-nodesc", &[]);
         s.fails(&r, &[want]);
-        s.cat("testdata/script/twice.txtar");
-        if !holds(
-            &s.read("testdata/script/twice.txtar"),
-            "-- out/echo/rust/values.txt --",
-        ) {
+        s.cat_input("testdata/script/twice.txtar");
+        if !s.exists(&format!(
+            "{}script/twice.hypercase/out/echo/values.txt",
+            rust_harness(".")
+        )) {
             s.error("the update didn't write outputs");
         }
         let r = s.normal("output-nodesc", &[]);
@@ -337,13 +328,13 @@ fn test_registry() {
         let mut s = sandbox("TestRegistry", "basic");
         let r = s.normal("echo", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/..json");
+        s.cat("testdata/hypercase/rust/_top/registry.json");
         // A new suite changes what the package registers.
         let r = s.normal("echo-shout", &[]);
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/..json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/_top/registry.json differs from what the package registers (-committed +registered):",
                 r#"+       "name": "shout","#,
                 "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read the diff before committing.",
             ],
@@ -352,52 +343,55 @@ fn test_registry() {
         s.passes(&r);
         let r = s.normal("echo-shout", &[]);
         s.passes(&r);
-        let full = s.read("testdata/hypercase/rust/..json");
+        let full = s.read("testdata/hypercase/rust/_top/registry.json");
 
-        s.remove("testdata/hypercase/rust/..json", "the registry is lost");
-        let r = s.normal("echo-shout", &[]);
-        s.fails(
-            &r,
-            &["testdata/hypercase/rust/..json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."],
+        s.remove(
+            "testdata/hypercase/rust/_top/registry.json",
+            "the registry is lost",
         );
+        let lost = s.normal("echo-shout", &[]);
+        s.fails(
+            &lost,
+            &["testdata/hypercase/rust/_top/registry.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."],
+        );
+        s.lacks(&lost, &["testdata/hypercase/rust/_top can't be read"]);
         // The registry holds what was registered, whichever cases the
         // harness's filter selects.
         let r = s.update("echo-shout", &["script/twice/shout"]);
         s.passes(&r);
-        s.same("testdata/hypercase/rust/..json", &full);
+        s.same("testdata/hypercase/rust/_top/registry.json", &full);
 
-        // A temp file beside the registry, of a harness that is gone, fails
-        // a normal run, where no write runs. An update passes over it,
-        // since it may be another harness's write still running.
+        // A harness directory with no registry, such as one whose first
+        // registry write was cut short, fails a normal run, where no write
+        // runs. An update passes over it, since it may be another package's
+        // write still running.
         s.write(
-            "testdata/hypercase/rust/.hypercase-tmp-b.json-99",
+            "testdata/hypercase/rust/b/.hypercase-tmp-registry.json-99",
             b"{\n",
             "a write of b's registry, killed after b was removed",
         );
         let r = s.normal("echo-shout", &[]);
         s.fails(
             &r,
-            &["testdata/hypercase/rust/.hypercase-tmp-b.json-99 is a temp file left by a write that was cut short.\nDelete it."],
+            &["testdata/hypercase/rust/b can't be read: it has no registry.json, the package's registry, only a temp file a write of it left, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its registry.json."],
         );
         let r = s.update("echo-shout", &[]);
         s.passes(&r);
+        s.remove_all("testdata/hypercase/rust/b", "b's directory is deleted");
+        // A temp file beside the package's own registry fails every run.
         s.write(
-            "testdata/hypercase/rust/.hypercase-tmp-..json-99",
+            "testdata/hypercase/rust/_top/.hypercase-tmp-registry.json-99",
             b"{\n",
             "a write of the registry was killed",
         );
-        let want = "testdata/hypercase/rust/.hypercase-tmp-..json-99 is a temp file left by a write that was cut short.\nDelete it.";
+        let want = "testdata/hypercase/rust/_top/.hypercase-tmp-registry.json-99 is a temp file left by a write that was cut short.\nDelete it.";
         let r = s.normal("echo-shout", &[]);
         s.fails(&r, &[want]);
         let r = s.update("echo-shout", &[]);
         s.fails(&r, &[want]);
         s.remove(
-            "testdata/hypercase/rust/.hypercase-tmp-..json-99",
+            "testdata/hypercase/rust/_top/.hypercase-tmp-registry.json-99",
             "the temp file is deleted",
-        );
-        s.remove(
-            "testdata/hypercase/rust/.hypercase-tmp-b.json-99",
-            "and b's",
         );
 
         // A corpus check changes what the package registers too: the registry
@@ -406,7 +400,7 @@ fn test_registry() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/..json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/_top/registry.json differs from what the package registers (-committed +registered):",
                 "+       \"name\": \"cases\",\n        +       \"description\": \"Lists every case,",
                 "+       \"name\": \"none\",\n        +       \"description\": \"Gives the findings it was declared with.\"",
             ],
@@ -415,7 +409,7 @@ fn test_registry() {
         s.passes(&r);
         let r = s.normal("echo-shout-checks", &[]);
         s.passes(&r);
-        s.cat("testdata/hypercase/rust/..json");
+        s.cat("testdata/hypercase/rust/_top/registry.json");
         s.done();
     });
 }

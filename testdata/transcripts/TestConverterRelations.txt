@@ -10,9 +10,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # calc-only
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ cat testdata/hypercase/go/..json
+$ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 22,
+  "format": 23,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -115,7 +115,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # converter-only
             --- PASS: TestCorpus/script/fine/parse
 PASS
 $ go test  # converter-reads-unregistered
-    testdata/hypercase/go/..json differs from what the package registers (-committed +registered):
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
             "codes": false,
             "positions": true,
             "issueLinks": [],

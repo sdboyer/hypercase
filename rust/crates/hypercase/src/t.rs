@@ -209,7 +209,8 @@ impl T {
     }
 
     /// Writes a file of the case, at a slash path under the test's
-    /// directory, `out/<test>/<lang>/`. The test's outputs declare it, and an
+    /// directory, `out/<test>/` in the archive's packed file in the
+    /// package's harness directory. The test's outputs declare it, and an
     /// update writes it as the case's golden. A converter writes its files
     /// as a suite's test does, a rendering of its product among them: they
     /// are its own case's, and never part of its product, which is what its

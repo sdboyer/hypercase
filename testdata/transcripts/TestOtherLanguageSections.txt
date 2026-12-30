@@ -1,6 +1,14 @@
-$ edit testdata/script/loop.txtar  # sections the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them
+$ edit testdata/script/loop.txtar  # files the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them
+$ edit testdata/hypercase/rust/_top/script/loop.hypercase/out/echo/outcome  # files the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them
+$ edit testdata/hypercase/rust/_top/script/loop.hypercase/out/echo/values.txt  # files the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them
+$ edit testdata/hypercase/rust/_top/script/loop.hypercase/perturbation/looped/in/do/error  # files the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them
+$ edit testdata/hypercase/rust/_top/script/loop.hypercase/perturbation/looped/out/echo/outcome  # files the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them
+$ edit testdata/hypercase/rust/_top/script/loop.hypercase/variant/neg/out/echo/outcome  # files the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them
 $ edit testdata/script/negative.txtar  # a variant that keeps the base's failure, and lines of Rust's echo, a variant/* line among them
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # check-gaps
+    The update fails on none of the registries the run refuses:
+          testdata/hypercase/rust/_top: it has no registry.json, the package's registry
+        The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative/variant/doubled: B1 doubles A1, and the code errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
@@ -10,8 +18,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # check-gaps
         Fix the code or the test. An update writes nothing for this case.
     script/negative/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/negative/perturbation/upper/go: upper declines the base: the base's do/ tree has no output
-    the corpus check located can't read its cases: testdata/script/loop.txtar holds perturbation/looped/rust, and no corpus type of testdata/script/ in a rust registry lists a perturbation named looped
-        Fix what the message names. No check runs, and an update writes no findings.
+    the corpus check located can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.
+        The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/loop
@@ -30,23 +38,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # check-gaps
                 --- FAIL: TestCorpus/script/negative/variant/doubled/echo
             --- SKIP: TestCorpus/script/negative/perturbation/looped/go
             --- SKIP: TestCorpus/script/negative/perturbation/upper/go
-    --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/located
+    --- PASS: TestCorpus/checks
+        --- SKIP: TestCorpus/checks/located
 FAIL
 [exit 1]
 $ go test  # check-gaps
-    testdata/script/loop.txtar: gaps, line 2, names perturbation/looped/rust, and no corpus type of testdata/script/ in a rust registry lists a perturbation named looped.
-        List the perturbation, or remove the line.
-    testdata/script/loop.txtar: variant/neg/gaps, line 2, names echo/rust, and no rust registry has a test named echo over the corpus script.
-        Register the test, or remove the line.
-    testdata/script/loop.txtar: no registry claims out/echo/rust/outcome, out/echo/rust/values.txt and variant/neg/out/echo/rust/outcome: no rust test named echo runs over the corpus script.
-        If a test should write them, register the test. If not, remove the gap on line 2 of variant/neg/gaps, which marks a case or a variant of theirs, so that strip removes them; then run hypercase strip --root . --test echo/rust at the module root. It removes echo/rust's sections from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
-    testdata/script/loop.txtar: no registry claims perturbation/looped/rust/in/do/error and perturbation/looped/rust/out/echo/rust/outcome: no corpus type of testdata/script/ in a rust registry lists a perturbation named looped.
-        If a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove the gap on line 2 of gaps, which marks a case or a variant of theirs, so that strip removes them; then run hypercase strip --root . --perturbation looped/rust at the module root. It removes the sections under perturbation/looped/rust/ from every archive under the module-root corpus, but those of cases and variants a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top until nothing changes, and read what each run reports.
-    testdata/script/negative.txtar: gaps, line 2, names echo/rust, and no rust registry has a test named echo over the corpus script.
-        Register the test, or remove the line.
-    testdata/script/negative.txtar: gaps, line 3, names echo/rust, and no rust registry has a test named echo over the corpus script.
-        Register the test, or remove the line.
+    testdata/hypercase/rust/_top can't be read: it has no registry.json, the package's registry, so the run can't tell what corpus root it names, or the update that writes it.
+        Delete it, or run the update that writes its registry.json.
     script/negative/variant/doubled: B1 doubles A1, and the code errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
         echo failed:
@@ -55,8 +53,7 @@ $ go test  # check-gaps
         Fix the code or the test. An update writes nothing for this case.
     script/negative/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/negative/perturbation/upper/go: upper declines the base: the base's do/ tree has no output
-    the corpus check located can't read its cases: testdata/script/loop.txtar holds perturbation/looped/rust, and no corpus type of testdata/script/ in a rust registry lists a perturbation named looped
-        Fix what the message names. No check runs, and an update writes no findings.
+    the corpus check located can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/loop

@@ -5,21 +5,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # poke
         poke failed on the base: poke: the base is too big
         Fix its jenny, or make its probe decline such a base.
     script/flat/perturbation/poke/go: Adds do/out/p.txt.
-        poke made a variant an archive can't hold:
-          perturbation/poke/go/in/flat: an input belongs in a tree, as perturbation/poke/go/in/<tree>/<file>
+        poke made a variant with problems of form:
+          perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>
         Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.
-    script/marker/perturbation/poke/go: Adds do/out/p.txt.
-        poke made files an archive can't hold:
-          do/out/m.txt: its line 2 is shaped like a section marker, which starts another section when the archive is read
-        Fix its jenny.
     script/nest/perturbation/poke/go: Adds do/out/p.txt.
         poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.
         Fix its jenny.
+    script/newline/perturbation/poke/go: Adds do/out/p.txt.
+        poke made a variant with problems of form:
+          "perturbation/poke/in/do/out/a\nb.txt": a packed file can't have a member of that name: it has a newline, which would end the member's header
+        Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.
     script/panic/perturbation/poke/go: Adds do/out/p.txt.
         poke panicked on the base: boom
         Fix its jenny.
     script/probe-lines/perturbation/poke/go: Adds do/out/p.txt.
-        poke's probe said the base isn't for it, and "the base is\ntoo small" can't be held in a declined section: a reason is one line, not empty, with no space at either end
+        poke's probe said the base isn't for it, and "the base is\ntoo small" can't be a declined section's reason: a reason is one line, not empty, with no space at either end
         Fix the probe.
     script/probe-no/perturbation/poke/go: poke declines the base: the base is too small
     script/probe-none/perturbation/poke/go: Adds do/out/p.txt.
@@ -39,12 +39,16 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # poke
         --- FAIL: TestCorpus/script/flat
             --- PASS: TestCorpus/script/flat/echo
             --- FAIL: TestCorpus/script/flat/perturbation/poke/go
-        --- FAIL: TestCorpus/script/marker
+        --- PASS: TestCorpus/script/marker
             --- PASS: TestCorpus/script/marker/echo
-            --- FAIL: TestCorpus/script/marker/perturbation/poke/go
+            --- PASS: TestCorpus/script/marker/perturbation/poke/go
+                --- PASS: TestCorpus/script/marker/perturbation/poke/go/echo
         --- FAIL: TestCorpus/script/nest
             --- PASS: TestCorpus/script/nest/echo
             --- FAIL: TestCorpus/script/nest/perturbation/poke/go
+        --- FAIL: TestCorpus/script/newline
+            --- PASS: TestCorpus/script/newline/echo
+            --- FAIL: TestCorpus/script/newline/perturbation/poke/go
         --- FAIL: TestCorpus/script/panic
             --- PASS: TestCorpus/script/panic/echo
             --- FAIL: TestCorpus/script/panic/perturbation/poke/go
@@ -60,9 +64,17 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # poke
         --- FAIL: TestCorpus/script/probe-panic
             --- PASS: TestCorpus/script/probe-panic/echo
             --- FAIL: TestCorpus/script/probe-panic/perturbation/poke/go
+        --- PASS: TestCorpus/script/question
+            --- PASS: TestCorpus/script/question/echo
+            --- PASS: TestCorpus/script/question/perturbation/poke/go
+                --- PASS: TestCorpus/script/question/perturbation/poke/go/echo
         --- FAIL: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/echo
             --- FAIL: TestCorpus/script/same/perturbation/poke/go
+        --- PASS: TestCorpus/script/temp
+            --- PASS: TestCorpus/script/temp/echo
+            --- PASS: TestCorpus/script/temp/perturbation/poke/go
+                --- PASS: TestCorpus/script/temp/perturbation/poke/go/echo
 FAIL
 [exit 1]
 $ go test  # poke
@@ -70,21 +82,21 @@ $ go test  # poke
         poke failed on the base: poke: the base is too big
         Fix its jenny, or make its probe decline such a base.
     script/flat/perturbation/poke/go: Adds do/out/p.txt.
-        poke made a variant an archive can't hold:
-          perturbation/poke/go/in/flat: an input belongs in a tree, as perturbation/poke/go/in/<tree>/<file>
+        poke made a variant with problems of form:
+          perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>
         Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.
-    script/marker/perturbation/poke/go: Adds do/out/p.txt.
-        poke made files an archive can't hold:
-          do/out/m.txt: its line 2 is shaped like a section marker, which starts another section when the archive is read
-        Fix its jenny.
     script/nest/perturbation/poke/go: Adds do/out/p.txt.
         poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.
         Fix its jenny.
+    script/newline/perturbation/poke/go: Adds do/out/p.txt.
+        poke made a variant with problems of form:
+          "perturbation/poke/in/do/out/a\nb.txt": a packed file can't have a member of that name: it has a newline, which would end the member's header
+        Fix its jenny: what it makes is the variant's whole input view, with the trees as its top-level directories.
     script/panic/perturbation/poke/go: Adds do/out/p.txt.
         poke panicked on the base: boom
         Fix its jenny.
     script/probe-lines/perturbation/poke/go: Adds do/out/p.txt.
-        poke's probe said the base isn't for it, and "the base is\ntoo small" can't be held in a declined section: a reason is one line, not empty, with no space at either end
+        poke's probe said the base isn't for it, and "the base is\ntoo small" can't be a declined section's reason: a reason is one line, not empty, with no space at either end
         Fix the probe.
     script/probe-no/perturbation/poke/go: poke declines the base: the base is too small
     script/probe-none/perturbation/poke/go: Adds do/out/p.txt.
@@ -104,12 +116,16 @@ $ go test  # poke
         --- FAIL: TestCorpus/script/flat
             --- PASS: TestCorpus/script/flat/echo
             --- FAIL: TestCorpus/script/flat/perturbation/poke/go
-        --- FAIL: TestCorpus/script/marker
+        --- PASS: TestCorpus/script/marker
             --- PASS: TestCorpus/script/marker/echo
-            --- FAIL: TestCorpus/script/marker/perturbation/poke/go
+            --- PASS: TestCorpus/script/marker/perturbation/poke/go
+                --- PASS: TestCorpus/script/marker/perturbation/poke/go/echo
         --- FAIL: TestCorpus/script/nest
             --- PASS: TestCorpus/script/nest/echo
             --- FAIL: TestCorpus/script/nest/perturbation/poke/go
+        --- FAIL: TestCorpus/script/newline
+            --- PASS: TestCorpus/script/newline/echo
+            --- FAIL: TestCorpus/script/newline/perturbation/poke/go
         --- FAIL: TestCorpus/script/panic
             --- PASS: TestCorpus/script/panic/echo
             --- FAIL: TestCorpus/script/panic/perturbation/poke/go
@@ -125,9 +141,17 @@ $ go test  # poke
         --- FAIL: TestCorpus/script/probe-panic
             --- PASS: TestCorpus/script/probe-panic/echo
             --- FAIL: TestCorpus/script/probe-panic/perturbation/poke/go
+        --- PASS: TestCorpus/script/question
+            --- PASS: TestCorpus/script/question/echo
+            --- PASS: TestCorpus/script/question/perturbation/poke/go
+                --- PASS: TestCorpus/script/question/perturbation/poke/go/echo
         --- FAIL: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/echo
             --- FAIL: TestCorpus/script/same/perturbation/poke/go
+        --- PASS: TestCorpus/script/temp
+            --- PASS: TestCorpus/script/temp/echo
+            --- PASS: TestCorpus/script/temp/perturbation/poke/go
+                --- PASS: TestCorpus/script/temp/perturbation/poke/go/echo
 FAIL
 [exit 1]
 $ cat testdata/script/error.txtar
@@ -136,24 +160,24 @@ poke fails on the base.
 x
 -- in/tr/error --
 the base is too big
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/error.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/error.hypercase/out/echo/outcome
 passed
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/error.hypercase/out/echo/values.txt
 x
 $ cat testdata/script/same.txtar
 poke makes the base, unchanged.
 -- in/do/out/values.txt --
 x
 -- in/tr/same --
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/same.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/same.hypercase/out/echo/outcome
 passed
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/same.hypercase/out/echo/values.txt
 x
 $ cat testdata/script/probe-no.txtar
 poke's probe says no, with a reason.
@@ -161,20 +185,20 @@ poke's probe says no, with a reason.
 x
 -- in/tr/probe --
 the base is too small
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/probe-no.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/probe-no.hypercase/out/echo/outcome
 passed
--- out/echo/go/values.txt --
+$ cat testdata/hypercase/go/_top/script/probe-no.hypercase/out/echo/values.txt
 x
--- perturbation/poke/go/declined --
+$ cat testdata/hypercase/go/_top/script/probe-no.hypercase/perturbation/poke/declined
 the base is too small
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # poke-b
     script/error/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/flat/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
-    script/marker/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/nest/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
+    script/newline/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/panic/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/probe-lines/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/probe-no/perturbation/poke/go: poke declines the base: the base is too small
@@ -191,10 +215,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # poke-b
             --- SKIP: TestCorpus/script/flat/perturbation/poke/go
         --- PASS: TestCorpus/script/marker
             --- PASS: TestCorpus/script/marker/copy
-            --- SKIP: TestCorpus/script/marker/perturbation/poke/go
+            --- PASS: TestCorpus/script/marker/perturbation/poke/go
+                --- PASS: TestCorpus/script/marker/perturbation/poke/go/copy
         --- PASS: TestCorpus/script/nest
             --- PASS: TestCorpus/script/nest/copy
             --- SKIP: TestCorpus/script/nest/perturbation/poke/go
+        --- PASS: TestCorpus/script/newline
+            --- PASS: TestCorpus/script/newline/copy
+            --- SKIP: TestCorpus/script/newline/perturbation/poke/go
         --- PASS: TestCorpus/script/panic
             --- PASS: TestCorpus/script/panic/copy
             --- SKIP: TestCorpus/script/panic/perturbation/poke/go
@@ -210,15 +238,23 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # poke-b
         --- PASS: TestCorpus/script/probe-panic
             --- PASS: TestCorpus/script/probe-panic/copy
             --- SKIP: TestCorpus/script/probe-panic/perturbation/poke/go
+        --- PASS: TestCorpus/script/question
+            --- PASS: TestCorpus/script/question/copy
+            --- PASS: TestCorpus/script/question/perturbation/poke/go
+                --- PASS: TestCorpus/script/question/perturbation/poke/go/copy
         --- PASS: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/copy
             --- SKIP: TestCorpus/script/same/perturbation/poke/go
+        --- PASS: TestCorpus/script/temp
+            --- PASS: TestCorpus/script/temp/copy
+            --- PASS: TestCorpus/script/temp/perturbation/poke/go
+                --- PASS: TestCorpus/script/temp/perturbation/poke/go/copy
 PASS
 $ go test ./b  # poke-b
     script/error/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/flat/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
-    script/marker/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/nest/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
+    script/newline/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/panic/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/probe-lines/perturbation/poke/go: the perturbation poke failed on the base, and the package that owns it reports why.
     script/probe-no/perturbation/poke/go: poke declines the base: the base is too small
@@ -235,10 +271,14 @@ $ go test ./b  # poke-b
             --- SKIP: TestCorpus/script/flat/perturbation/poke/go
         --- PASS: TestCorpus/script/marker
             --- PASS: TestCorpus/script/marker/copy
-            --- SKIP: TestCorpus/script/marker/perturbation/poke/go
+            --- PASS: TestCorpus/script/marker/perturbation/poke/go
+                --- PASS: TestCorpus/script/marker/perturbation/poke/go/copy
         --- PASS: TestCorpus/script/nest
             --- PASS: TestCorpus/script/nest/copy
             --- SKIP: TestCorpus/script/nest/perturbation/poke/go
+        --- PASS: TestCorpus/script/newline
+            --- PASS: TestCorpus/script/newline/copy
+            --- SKIP: TestCorpus/script/newline/perturbation/poke/go
         --- PASS: TestCorpus/script/panic
             --- PASS: TestCorpus/script/panic/copy
             --- SKIP: TestCorpus/script/panic/perturbation/poke/go
@@ -254,7 +294,15 @@ $ go test ./b  # poke-b
         --- PASS: TestCorpus/script/probe-panic
             --- PASS: TestCorpus/script/probe-panic/copy
             --- SKIP: TestCorpus/script/probe-panic/perturbation/poke/go
+        --- PASS: TestCorpus/script/question
+            --- PASS: TestCorpus/script/question/copy
+            --- PASS: TestCorpus/script/question/perturbation/poke/go
+                --- PASS: TestCorpus/script/question/perturbation/poke/go/copy
         --- PASS: TestCorpus/script/same
             --- PASS: TestCorpus/script/same/copy
             --- SKIP: TestCorpus/script/same/perturbation/poke/go
+        --- PASS: TestCorpus/script/temp
+            --- PASS: TestCorpus/script/temp/copy
+            --- PASS: TestCorpus/script/temp/perturbation/poke/go
+                --- PASS: TestCorpus/script/temp/perturbation/poke/go/copy
 PASS

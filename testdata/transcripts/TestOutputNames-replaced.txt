@@ -1,0 +1,136 @@
+$ edit testdata/script/moved.txtar  # an input whose output c.txt upper's variant changes
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=^TestCorpus$/^script$/^moved$  # tr-nested
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/moved
+            --- PASS: TestCorpus/script/moved/echo
+            --- PASS: TestCorpus/script/moved/perturbation/looped/go
+                --- PASS: TestCorpus/script/moved/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/moved/perturbation/upper/go
+                --- PASS: TestCorpus/script/moved/perturbation/upper/go/echo
+PASS
+$ go test -run=^TestCorpus$/^script$/^moved$  # tr-nested
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/moved
+            --- PASS: TestCorpus/script/moved/echo
+            --- PASS: TestCorpus/script/moved/perturbation/looped/go
+                --- PASS: TestCorpus/script/moved/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/moved/perturbation/upper/go
+                --- PASS: TestCorpus/script/moved/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/moved.txtar  # c.txt/d in place of c.txt
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=^TestCorpus$/^script$/^moved$  # tr-nested
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/moved: echo's output c.txt becomes the directory of c.txt/d, then a file again, and so does upper's variant's input c.txt.
+        echo: Does what the input's do/ tree says.
+        out/echo/c.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/moved/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        echo: Does what the input's do/ tree says.
+        perturbation/looped/out/echo/c.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/moved/perturbation/upper/go: Uppercases every file under do/out/.
+        echo: Does what the input's do/ tree says.
+        perturbation/upper/out/echo/c.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/moved
+            --- FAIL: TestCorpus/script/moved/echo
+            --- FAIL: TestCorpus/script/moved/perturbation/looped/go
+                --- FAIL: TestCorpus/script/moved/perturbation/looped/go/echo
+            --- FAIL: TestCorpus/script/moved/perturbation/upper/go
+                --- FAIL: TestCorpus/script/moved/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ rm testdata/hypercase/go/_top/script/moved.hypercase/out/echo/c.txt  # an output the run no longer produces
+$ rm testdata/hypercase/go/_top/script/moved.hypercase/perturbation/looped/out/echo/c.txt  # an output the run no longer produces
+$ rm testdata/hypercase/go/_top/script/moved.hypercase/perturbation/upper/out/echo/c.txt  # an output the run no longer produces
+$ go test -run=^TestCorpus$/^script$/^moved$  # tr-nested
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/moved
+            --- PASS: TestCorpus/script/moved/echo
+            --- PASS: TestCorpus/script/moved/perturbation/looped/go
+                --- PASS: TestCorpus/script/moved/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/moved/perturbation/upper/go
+                --- PASS: TestCorpus/script/moved/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/moved.txtar  # c.txt again, in place of c.txt/d
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=^TestCorpus$/^script$/^moved$  # tr-nested
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/moved: echo's output c.txt becomes the directory of c.txt/d, then a file again, and so does upper's variant's input c.txt.
+        echo: Does what the input's do/ tree says.
+        out/echo/c.txt/d is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/moved/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        echo: Does what the input's do/ tree says.
+        perturbation/looped/out/echo/c.txt/d is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/moved/perturbation/upper/go: Uppercases every file under do/out/.
+        echo: Does what the input's do/ tree says.
+        perturbation/upper/out/echo/c.txt/d is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/moved
+            --- FAIL: TestCorpus/script/moved/echo
+            --- FAIL: TestCorpus/script/moved/perturbation/looped/go
+                --- FAIL: TestCorpus/script/moved/perturbation/looped/go/echo
+            --- FAIL: TestCorpus/script/moved/perturbation/upper/go
+                --- FAIL: TestCorpus/script/moved/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ rm testdata/hypercase/go/_top/script/moved.hypercase/out/echo/c.txt/d  # an output the run no longer produces
+$ rm testdata/hypercase/go/_top/script/moved.hypercase/perturbation/looped/out/echo/c.txt/d  # an output the run no longer produces
+$ rm testdata/hypercase/go/_top/script/moved.hypercase/perturbation/upper/out/echo/c.txt/d  # an output the run no longer produces
+$ go test -run=^TestCorpus$/^script$/^moved$  # tr-nested
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/moved
+            --- PASS: TestCorpus/script/moved/echo
+            --- PASS: TestCorpus/script/moved/perturbation/looped/go
+                --- PASS: TestCorpus/script/moved/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/moved/perturbation/upper/go
+                --- PASS: TestCorpus/script/moved/perturbation/upper/go/echo
+PASS
+$ edit testdata/script/moved.txtar  # C.txt in place of c.txt
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=^TestCorpus$/^script$/^moved$  # tr-nested
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/moved: echo's output c.txt becomes the directory of c.txt/d, then a file again, and so does upper's variant's input c.txt.
+        echo: Does what the input's do/ tree says.
+        out/echo/c.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/moved/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        echo: Does what the input's do/ tree says.
+        perturbation/looped/out/echo/c.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/moved/perturbation/upper/go: Uppercases every file under do/out/.
+        echo: Does what the input's do/ tree says.
+        perturbation/upper/out/echo/c.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/moved
+            --- FAIL: TestCorpus/script/moved/echo
+            --- FAIL: TestCorpus/script/moved/perturbation/looped/go
+                --- FAIL: TestCorpus/script/moved/perturbation/looped/go/echo
+            --- FAIL: TestCorpus/script/moved/perturbation/upper/go
+                --- FAIL: TestCorpus/script/moved/perturbation/upper/go/echo
+FAIL
+[exit 1]
+$ rm testdata/hypercase/go/_top/script/moved.hypercase/out/echo/c.txt  # an output the run no longer produces
+$ rm testdata/hypercase/go/_top/script/moved.hypercase/perturbation/looped/out/echo/c.txt  # an output the run no longer produces
+$ rm testdata/hypercase/go/_top/script/moved.hypercase/perturbation/upper/out/echo/c.txt  # an output the run no longer produces
+$ go test -run=^TestCorpus$/^script$/^moved$  # tr-nested
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/moved
+            --- PASS: TestCorpus/script/moved/echo
+            --- PASS: TestCorpus/script/moved/perturbation/looped/go
+                --- PASS: TestCorpus/script/moved/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/moved/perturbation/upper/go
+                --- PASS: TestCorpus/script/moved/perturbation/upper/go/echo
+PASS

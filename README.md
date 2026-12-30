@@ -39,8 +39,9 @@ later ones, and the framework is worth having even if the last step never
 pans out.
 
 A matrix of inputs × tests shows, in the change that causes it, how that
-change moves other parts' outputs. txtar is only how inputs and their cases
-are stored, not the point.
+change moves other parts' outputs. txtar is only how inputs are stored, and
+`testdata/hypercase/` only where updates write their files; the matrix is
+what matters.
 
 ## Commands
 
@@ -63,8 +64,9 @@ are stored, not the point.
   first, in one line, then, with `--view-url`, a link to the page of
   `hypercase view` it names and the revisions, or, without it, the
   revisions and the details, folded.
-- `hypercase strip` removes update-written sections from a corpus root's
-  archives, for the next update to write again.
+- `hypercase strip` removes the files updates wrote for a corpus root, in
+  its harness directories under `testdata/hypercase/`, for the next update
+  to write again.
 - `hypercase view --base <a>` writes one HTML page of what changed in a corpus
   root since revision `<a>`: a matrix of the inputs against the tests, grouped
   by type, that keeps only the inputs and the tests with a hypercase that

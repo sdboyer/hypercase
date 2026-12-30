@@ -105,13 +105,13 @@ pub struct Mark {
 /// where the case's committed files are its run's, but for a case whose
 /// committed outcome says panicked. A case with no committed failure file
 /// has none to match, and neither has a base without one. Go: Marks, of an
-/// archive that Check passes, as strip and the root-package check give it.
+/// archive that Check passes, as the root-package check gives it.
 pub fn marks(a: &CheckedArchive) -> BTreeMap<Case, Mark> {
     marks_of(a.archive())
 }
 
-/// [`marks`] of any archive, whose form the report doesn't check, as Go's
-/// Marks is of the report's archives. Its gaps and variants are read as
+/// [`marks`] of any archive, whose form the report and strip don't check,
+/// as Go's Marks is of their archives. Its gaps and variants are read as
 /// [`CheckedArchive::gaps`] and [`CheckedArchive::variants`] read them.
 pub(crate) fn marks_of(a: &Archive) -> BTreeMap<Case, Mark> {
     let mut m = BTreeMap::new();

@@ -1,0 +1,10 @@
+== out/echo/error.txt 16 ==
+A1 -> A1: cycle
+
+== out/echo/inputs 10 ==
+error.txt
+
+== out/echo/outcome 22 ==
+passed
+reads circular
+

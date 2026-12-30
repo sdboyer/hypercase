@@ -7,9 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use jenny::quote::quote;
-
-use crate::archive::{self, InputId, Outcome, holds, holds_name, parse_outcome};
+use crate::archive::{self, InputId, Outcome, parse_outcome};
 use crate::closing::{Claims, Closing, NoteKind, Notes, observing};
 use crate::harness::NodeRun;
 use crate::hypotheses::RegisteredHypothesis;
@@ -365,7 +363,7 @@ pub(crate) struct InputState {
 /// A converter's run on an input: what one call of its function left. A
 /// file converter's also holds its product's files, and the faults of its
 /// Run, if any: files with no call of its pipeline recorded, files jenny
-/// refuses, or a product an archive can't hold. Only a product with no
+/// refuses, or a product no update can write. Only a product with no
 /// fault has a view and a value. Go: converterRun.
 #[derive(Default)]
 pub(crate) struct ConverterRun {
@@ -641,7 +639,11 @@ impl InputState {
         }
         let mut rd = ConverterRead::default();
         let section = c.out(&l.name, archive::OUTCOME_FILE);
-        match c.a.archive().section(&section) {
+        match c
+            .a
+            .archive()
+            .section(&c.out_name(&l.name, archive::OUTCOME_FILE))
+        {
             None => {
                 rd.stop = Some(Rc::new(Stoppage {
                     outcome: section,
@@ -657,7 +659,10 @@ impl InputState {
                 };
                 match parse_outcome(data) {
                     Ok(Outcome::Passed { .. } | Outcome::Failed { .. })
-                        if c.a.archive().section(&c.out(&l.name, ERROR_FILE)).is_some() =>
+                        if c.a
+                            .archive()
+                            .section(&c.out_name(&l.name, ERROR_FILE))
+                            .is_some() =>
                     {
                         b.erred = c.out(&l.name, ERROR_FILE);
                         rd.stop = Some(Rc::new(b));
@@ -686,7 +691,7 @@ impl InputState {
     /// returns its product's files, made by the jenny pipeline it calls
     /// with [`T::calls`], which records each call: one that returns files
     /// with no call recorded fails the case, and so do files jenny refuses,
-    /// and a product an archive can't hold. Go: inputState.runConverter.
+    /// and a product no update can write. Go: inputState.runConverter.
     pub(crate) fn run_converter(
         &self,
         r: &Runner,
@@ -796,8 +801,9 @@ fn run_converter_in(
 }
 
 /// A file converter's product, by path in its view, from what its jenny
-/// made for the input `input`, and the problems that keep it from being
-/// one.
+/// made for the input `input`, and why no update writes it, if none does: a
+/// file outside any tree, or in the tree params; a file that is also a
+/// directory; and a file no declaration matches, or two do. Go: productOf.
 fn product_of(
     l: &RegisteredConverter,
     input: &InputId,
@@ -824,23 +830,15 @@ fn product_of(
         };
         files.insert(f.path().to_owned(), data.to_vec());
     }
-    let at = |p: &str| input.via(&test_id(&l.name), p).to_string();
-    let mut paths = Vec::new();
-    for p in files.keys() {
-        if let Err(err) = holds_name(&at(p)) {
-            problems.add(
-                NoteKind::Fault,
-                format!("{} can't be held in an archive: {}.", quote(&at(p)), err),
-                Closing::new(
-                    format!("Fix {}'s jenny so the file's name can be held.", l.name),
-                    nothing(),
-                ),
-            );
-            continue;
-        }
-        paths.push(p.clone());
-    }
-    for p in archive::check_via(input, &test_id(&l.name), &paths) {
+    let at = |p: &str| format!("{}{}/{}/{p}", input.harness_prefix(), archive::VIA, l.name);
+    let paths: Vec<String> = files.keys().cloned().collect();
+    // check_via names the product's files by their sections' names, with
+    // the language, which a message leaves out, as the harness directory
+    // does.
+    let section = input.via_dir(&test_id(&l.name));
+    for mut p in archive::check_via(input, &test_id(&l.name), &paths) {
+        p.section = p.section.replacen(&section, &at(""), 1);
+        p.msg = p.msg.replace(&section, &at(""));
         problems.add(
             NoteKind::Fault,
             format!("{p}."),
@@ -882,16 +880,6 @@ fn product_of(
                     nothing(),
                 ),
             ),
-        }
-        if let Err(err) = holds(&files[p]) {
-            problems.add(
-                NoteKind::Fault,
-                format!("{} can't be held in an archive: {}.", at(p), err),
-                Closing::new(
-                    format!("Fix {}'s jenny so the file can be held.", l.name),
-                    nothing(),
-                ),
-            );
         }
     }
     (files, problems)

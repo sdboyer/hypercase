@@ -1,4 +1,7 @@
-$ edit testdata/script/x.txtar  # remove the outcomes of the root package's converters, which it owns no longer
+$ rm testdata/hypercase/go/_top/script/x.hypercase/out/parse/inputs  # remove the outcomes of the root package's converters, which it owns no longer
+$ rm testdata/hypercase/go/_top/script/x.hypercase/out/parse/outcome  # remove the outcomes of the root package's converters, which it owns no longer
+$ rm testdata/hypercase/go/_top/script/x.hypercase/out/resolve/inputs  # remove the outcomes of the root package's converters, which it owns no longer
+$ rm testdata/hypercase/go/_top/script/x.hypercase/out/resolve/outcome  # remove the outcomes of the root package's converters, which it owns no longer
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # root-only
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -21,8 +24,8 @@ FAIL
 [exit 1]
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 $ go test  # root-only
-    testdata/hypercase/go/b.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
-        Delete it, or restore its package's tests.
+    testdata/hypercase/go/b/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.
+        Delete its harness directory, testdata/hypercase/go/b/, or restore its package's tests.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]

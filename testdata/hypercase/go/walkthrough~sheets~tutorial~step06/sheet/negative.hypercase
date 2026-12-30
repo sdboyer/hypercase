@@ -1,0 +1,16 @@
+== out/evaluate/outcome 14 ==
+stopped parse
+
+== out/parse/error.txt 26 ==
+parse: A1: unexpected "-"
+
+== out/parse/failure 49 ==
+can't parse the sheet: parse: A1: unexpected "-"
+
+== out/parse/inputs 23 ==
+error.txt
+  all inputs
+
+== out/parse/outcome 7 ==
+failed
+

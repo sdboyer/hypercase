@@ -1,0 +1,18 @@
+== out/evaluate/outcome 14 ==
+stopped parse
+
+== out/parse/error.txt 45 ==
+A1: not a number or a formula: ""
+  sheet/A1
+
+== out/parse/inputs 24 ==
+error.txt
+  in/sheet/A1
+
+== out/parse/outcome 23 ==
+passed
+reads malformed
+
+== out/resolve/outcome 14 ==
+stopped parse
+

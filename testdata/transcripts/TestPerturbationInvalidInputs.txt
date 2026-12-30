@@ -44,13 +44,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/script/twice.txtar  # lay a file over looped's view below the base's values.txt
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/in/do/out/values.txt/x  # lay a file over looped's view below the base's values.txt
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        The archive's inputs for looped's variant are invalid, and no case runs on them:
+        The committed inputs for looped's variant are invalid, and no case runs on them:
           perturbation/looped/go: the variant's input view holds do/out/values.txt, and do/out/values.txt/x below it
         The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns looped.
 --- FAIL: TestCorpus
@@ -76,7 +76,7 @@ $ go test ./b  # tr-b
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        The archive's inputs for looped's variant are invalid, and no case runs on them:
+        The committed inputs for looped's variant are invalid, and no case runs on them:
           perturbation/looped/go: the variant's input view holds do/out/values.txt, and do/out/values.txt/x below it
         The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns looped. If no package owns looped, no update rewrites the inputs.
 --- FAIL: TestCorpus
@@ -186,14 +186,14 @@ $ go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/script/twice.txtar  # give looped a delete line that is no path
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/delete  # give looped a delete line that is no path
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        The archive's inputs for looped's variant are invalid, and no case runs on them:
-          perturbation/looped/go/delete, line 1: "../x" is not a path in the input view
+        The committed inputs for looped's variant are invalid, and no case runs on them:
+          perturbation/looped/delete, line 1: "../x" is not a path in the input view
         The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns looped.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -218,8 +218,8 @@ $ go test ./b  # tr-b
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        The archive's inputs for looped's variant are invalid, and no case runs on them:
-          perturbation/looped/go/delete, line 1: "../x" is not a path in the input view
+        The committed inputs for looped's variant are invalid, and no case runs on them:
+          perturbation/looped/delete, line 1: "../x" is not a path in the input view
         The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns looped. If no package owns looped, no update rewrites the inputs.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -328,14 +328,14 @@ $ go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/script/twice.txtar  # give looped a delete line twice
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/delete  # give looped a delete line twice
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        The archive's inputs for looped's variant are invalid, and no case runs on them:
-          perturbation/looped/go/delete, line 2: do/out/values.txt is listed twice, on lines 1 and 2
+        The committed inputs for looped's variant are invalid, and no case runs on them:
+          perturbation/looped/delete, line 2: do/out/values.txt is listed twice, on lines 1 and 2
         The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns looped.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -360,8 +360,8 @@ $ go test ./b  # tr-b
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        The archive's inputs for looped's variant are invalid, and no case runs on them:
-          perturbation/looped/go/delete, line 2: do/out/values.txt is listed twice, on lines 1 and 2
+        The committed inputs for looped's variant are invalid, and no case runs on them:
+          perturbation/looped/delete, line 2: do/out/values.txt is listed twice, on lines 1 and 2
         The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns looped. If no package owns looped, no update rewrites the inputs.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -470,14 +470,14 @@ $ go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/script/twice.txtar  # give looped an empty delete
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/delete  # give looped an empty delete
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        The archive's inputs for looped's variant are invalid, and no case runs on them:
-          perturbation/looped/go/delete: the section is empty; a variant that removes nothing has no delete section
+        The committed inputs for looped's variant are invalid, and no case runs on them:
+          perturbation/looped/delete: the section is empty; a variant that removes nothing has no delete section
         The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns looped.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -502,8 +502,8 @@ $ go test ./b  # tr-b
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        The archive's inputs for looped's variant are invalid, and no case runs on them:
-          perturbation/looped/go/delete: the section is empty; a variant that removes nothing has no delete section
+        The committed inputs for looped's variant are invalid, and no case runs on them:
+          perturbation/looped/delete: the section is empty; a variant that removes nothing has no delete section
         The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns looped. If no package owns looped, no update rewrites the inputs.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -612,10 +612,10 @@ $ go test ./b  # tr-b
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
-$ edit testdata/script/errs.txtar  # give looped, which declines errs, an empty delete
+$ edit testdata/hypercase/go/_top/script/errs.hypercase/perturbation/looped/delete  # give looped, which declines errs, an empty delete
 $ go test  # perturbations
     script/errs/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        perturbation/looped/go/delete is written, and looped declines the base: the base's do/ tree already errs
+        perturbation/looped/delete is written, and looped declines the base: the base's do/ tree already errs
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps

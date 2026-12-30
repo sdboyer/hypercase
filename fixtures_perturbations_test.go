@@ -27,6 +27,12 @@ import (
 //	tr/panic        the jenny panics with what it holds
 //	tr/same         the jenny makes the base's view, unchanged
 //	tr/flat         the jenny adds a file outside any tree
+//	tr/question     the jenny adds do/out/?.txt, whose name has a question
+//	                mark
+//	tr/temp         the jenny adds tr/.hypercase-tmp-p, whose name starts
+//	                with the prefix of hypercase's temp files
+//	tr/newline      the jenny adds do/out/a<newline>b.txt, whose name has
+//	                a newline
 //	tr/marker       the jenny adds do/out/m.txt, with a line shaped like a
 //	                section marker
 //	tr/nest         the jenny adds tr/nest/x, below the file tr/nest
@@ -65,6 +71,15 @@ func steeredPerturbation(name, description string, change func(files map[string]
 			}
 			if _, ok := files["tr/flat"]; ok {
 				files["flat"] = []byte("x\n")
+			}
+			if _, ok := files["tr/question"]; ok {
+				files["do/out/?.txt"] = []byte("x\n")
+			}
+			if _, ok := files["tr/temp"]; ok {
+				files["tr/.hypercase-tmp-p"] = []byte("x\n")
+			}
+			if _, ok := files["tr/newline"]; ok {
+				files["do/out/a\nb.txt"] = []byte("x\n")
 			}
 			if _, ok := files["tr/marker"]; ok {
 				files["do/out/m.txt"] = []byte("a\n-- x --\n")
@@ -172,7 +187,12 @@ var perturbationRegistrations = map[string]func(){
 	"variants":      func() { perturbations(scriptType, own(echoJudged)) },
 	"variants-b":    func() { hypercase.Register(append([]any{project, scriptType, own(shout)}, sheetsFlaws...)...) },
 	"perturbations": func() { perturbations(perturbationType, own(echoJudged, looped, upper)) },
-	"tr-ladder":     func() { perturbations(perturbationType, own(parse, resolve, looped, upper)) },
+	// tr-nested is perturbations, with echo's outputs one directory down.
+	"tr-nested": func() {
+		perturbations(perturbationType, own(withOutputs(echoJudged, append(steeredOutputs("do"),
+			decl.Output{Pattern: "*/*", Description: "A file one directory down.", Inputs: steeredInputs("do")})...), looped, upper))
+	},
+	"tr-ladder": func() { perturbations(perturbationType, own(parse, resolve, looped, upper)) },
 	// Converting stops before evaluate's case of looped's variant: resolve
 	// errs on it.
 	"tr-ladder-eval": func() { perturbations(perturbationType, own(parse, resolve, evaluate, looped, upper)) },

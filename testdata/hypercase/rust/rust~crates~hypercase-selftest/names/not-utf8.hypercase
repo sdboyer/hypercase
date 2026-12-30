@@ -1,0 +1,8 @@
+== out/names/failure 59 ==
+names/sections, line 1, is no UTF-8 string: "in/tree/\xff"
+
+== out/names/inputs 0 ==
+
+== out/names/outcome 7 ==
+failed
+

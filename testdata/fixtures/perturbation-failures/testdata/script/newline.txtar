@@ -1,0 +1,4 @@
+poke adds a file whose name has a newline, which no packed file can have as a member name, so the variant it makes has a problem of form.
+-- in/do/out/values.txt --
+x
+-- in/tr/newline --

@@ -32,11 +32,11 @@ $ go test  # tr-checks
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         gaps, line 1, marks the variant: "perturbation/looped/go * looped makes a variant of a malformed base. Waits on sheets#15."
-        Its committed sections record today's behavior, and looped now gives different ones:
-        perturbation/looped/go/declined is new
-        perturbation/looped/go/in/do/error is no longer made
-        perturbation/looped/go/in/resolve/error is no longer made
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+        Its committed files record today's behavior, and looped now gives different ones:
+        perturbation/looped/declined is new
+        perturbation/looped/in/do/error is no longer made
+        perturbation/looped/in/resolve/error is no longer made
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined files.
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         echo: Does what the input's do/ tree says.
         echo failed:
@@ -45,11 +45,11 @@ $ go test  # tr-checks
         Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         gaps, line 2, marks the variant: "perturbation/upper/go * upper makes a variant of a malformed base. Waits on sheets#15."
-        Its committed sections record today's behavior, and upper now gives different ones:
-        perturbation/upper/go/declined is new
-        perturbation/upper/go/in/do/out/values.txt is no longer made
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
-    testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+        Its committed files record today's behavior, and upper now gives different ones:
+        perturbation/upper/declined is new
+        perturbation/upper/in/do/out/values.txt is no longer made
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined files.
+    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
           script/errs echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
           script/errs/perturbation/upper/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
           script/garbled echo/go: passed; the suite echo of .; states [malformed]; files [inputs outcome values.txt]
@@ -89,11 +89,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         gaps, line 1, marks the variant: "perturbation/looped/go * looped makes a variant of a malformed base. Waits on sheets#15."
-        Its committed sections record today's behavior, and looped now gives different ones:
-        perturbation/looped/go/declined is new
-        perturbation/looped/go/in/do/error is no longer made
-        perturbation/looped/go/in/resolve/error is no longer made
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+        Its committed files record today's behavior, and looped now gives different ones:
+        perturbation/looped/declined is new
+        perturbation/looped/in/do/error is no longer made
+        perturbation/looped/in/resolve/error is no longer made
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined files.
     script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         echo: Does what the input's do/ tree says.
         echo failed:
@@ -102,10 +102,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
         Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         gaps, line 2, marks the variant: "perturbation/upper/go * upper makes a variant of a malformed base. Waits on sheets#15."
-        Its committed sections record today's behavior, and upper now gives different ones:
-        perturbation/upper/go/declined is new
-        perturbation/upper/go/in/do/out/values.txt is no longer made
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.
+        Its committed files record today's behavior, and upper now gives different ones:
+        perturbation/upper/declined is new
+        perturbation/upper/in/do/out/values.txt is no longer made
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs

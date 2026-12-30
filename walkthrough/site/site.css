@@ -107,6 +107,8 @@ body.step.wide-view { grid-template-columns: minmax(17rem, 21rem) minmax(0, .8fr
   background: var(--code-bg);
   padding: .1em .35em;
   border-radius: 4px;
+  /* A harness directory's path is longer than the pane is wide. */
+  overflow-wrap: anywhere;
 }
 strong.term { font-weight: 700; }
 
@@ -147,6 +149,16 @@ pre.intro-code {
   border-radius: 6px;
   overflow-x: auto;
 }
+/* A tree: the files under a directory, each a reference to its pane. */
+pre.tree {
+  margin: .6em 0 1.1em;
+  padding: 10px 14px;
+  font: 13px/1.55 var(--mono);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  overflow-x: auto;
+}
+pre.tree code { font-size: inherit; }
 
 /* Clickable: references to a file, and the arrows to a pane. */
 .ref {
@@ -185,6 +197,9 @@ pre.intro-code {
 .group + .group { border-top: 3px double var(--rule); }
 .group-code { flex-grow: 1.15; }
 .tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 14px; padding: 10px 18px 0; border-bottom: 1px solid var(--rule); }
+/* A harness directory has a file for each output of each case, too many
+   for every tab to show at once. */
+.group-harness .tabs { max-height: 7.5em; overflow-y: auto; }
 .group-title { padding-bottom: 7px; margin-right: 6px; }
 .tab {
   border: 0; background: none; cursor: pointer; padding: 3px 0 6px;
@@ -202,7 +217,7 @@ pre.intro-code {
 .panel .rewritten { margin: 0 18px 8px; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .panels { overflow: auto; min-height: 0; flex: 1; }
 .panel { padding: 8px 0 24px; }
-.panel .path { margin: 0 18px 6px; font: 11.5px/1.4 var(--mono); color: var(--faint); }
+.panel .path { margin: 0 18px 6px; font: 11.5px/1.4 var(--mono); color: var(--faint); overflow-wrap: anywhere; }
 .group.pulse { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 pre.code { margin: 0; font: 12.5px/1.55 var(--mono); tab-size: 4; }

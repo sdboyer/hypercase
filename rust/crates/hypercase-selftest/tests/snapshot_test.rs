@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use common::*;
-use hypercase::archive::{self, Section, View};
+use hypercase::archive::{Section, View};
 use hypercase::internal::root as introot;
 use hypercase::internal::{hooks, osfs, registry};
 use hypercase::root::{self, Corpus};
@@ -26,7 +26,7 @@ use hypercase::snapshot;
 use hypercase::toolchain::LANG;
 use hypercase_selftest::fixtures::converters::grid_type;
 use hypercase_selftest::fixtures::{FIXTURE_UPDATE, project, script_type};
-use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, insert};
+use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, insert, rust_harness, rust_registry};
 use jenny::fs::Fs;
 
 /// Fails the test when the fixtures' update variable is set in this
@@ -131,11 +131,8 @@ fn test_snapshot_flaws() {
         let failed = "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case.";
         let r = s.update("ladder", &[]);
         s.fails(&r, &[failed]);
-        s.cat(&rel);
-        if archive::parse(&s.read(&rel))
-            .section("out/resolve/rust/outcome")
-            .is_some()
-        {
+        s.cat_input(&rel);
+        if s.merged(&rel).section("out/resolve/rust/outcome").is_some() {
             let text = String::from_utf8_lossy(&s.read(&rel)).into_owned();
             s.error(format!(
                 "the update wrote resolve's outcome, for a case whose test fails:\n{text}"
@@ -179,7 +176,7 @@ fn test_snapshot_description() {
         let rel = create(&mut s, "six", &[("calc", &calc)]);
         let r = s.update("ladder", &[]);
         s.passes(&r);
-        s.cat(&rel);
+        s.cat_input(&rel);
         s.has_sections(&rel, &[("out/calc/rust/values.txt", "6\n")], &[]);
         let r = s.normal("ladder", &[]);
         s.fails(
@@ -224,7 +221,7 @@ fn test_snapshot_rewrite_after_update() {
         s.note(&format!(
             "snapshot.RewriteInputs replaced in/calc/out/values.txt in {rel}"
         ));
-        s.cat(&rel);
+        s.cat_input(&rel);
         s.has_sections(
             &rel,
             &[
@@ -234,7 +231,7 @@ fn test_snapshot_rewrite_after_update() {
             &[],
         );
         let r = s.normal("ladder", &[]);
-        s.fails(&r, &["out/calc/rust/values.txt differs"]);
+        s.fails(&r, &["out/calc/values.txt differs"]);
         s.done();
     });
 }
@@ -298,7 +295,7 @@ fn snapshot_corpus_root(c: CorpusRootCase) {
     let u = s.update(c.registration, &[]);
     s.passes(&u);
     s.result(&u, &format!("script/six/{}", c.test), Status::Pass);
-    s.cat(&rel);
+    s.cat_input(&rel);
     s.has_sections(&rel, c.out, &[]);
     let r = s.normal(c.registration, &[]);
     s.passes(&r);
@@ -410,7 +407,7 @@ fn test_snapshot_untested_registry() {
         s.write_package_tests("b", "give b its tests");
         let r = s.run("b", "grid-converter", true, &[]);
         s.passes(&r);
-        if !s.exists("testdata/hypercase/rust/b.json") {
+        if !s.exists(&rust_registry("b")) {
             panic!("b's first update wrote no registry");
         }
         let cases = tree(&[("A1", "6\n")]);
@@ -451,9 +448,12 @@ fn test_snapshot_untested_registry() {
         s.unchanged(&before);
         let undeclared = "testdata/grid/ holds archives, and no registry declares the directory";
         let r = s.normal("ladder", &[]);
-        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b.json")]);
+        s.fails(&r, &[&untested_refusal(&rust_registry("b"))]);
         s.lacks(&r, &[undeclared]);
-        s.remove("testdata/hypercase/rust/b.json", "delete b's registry");
+        s.remove_all(
+            &rust_harness("b"),
+            "delete b's harness directory, with its registry",
+        );
         let r = s.normal("ladder", &[]);
         s.fails(&r, &[undeclared]);
         s.done();

@@ -22,15 +22,65 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ edit r/tests/corpus.rs  # the test file of the other language's harness
-$ edit testdata/hypercase/rust/r.json  # the registry the other language's update writes for its harness
-$ edit testdata/script/errs.txtar  # the other language's sections, a copy of the root package's language's
-$ edit testdata/script/garbled.txtar  # the other language's sections, a copy of the root package's language's
-$ edit testdata/script/twice.txtar  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/registry.json  # the registry the other language's update writes for its harness
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/looped/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/in/do/out/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/errs.hypercase/perturbation/upper/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/perturbation/looped/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/garbled.hypercase/perturbation/upper/declined  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/in/do/error  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/in/resolve/error  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/inputs  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/outcome  # the other language's sections, a copy of the root package's language's
+$ edit testdata/hypercase/rust/r/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # the other language's sections, a copy of the root package's language's
 $ edit z/tests/corpus.rs  # the test file of zig's harness
-$ edit testdata/hypercase/zig/z.json  # the registry zig's update writes for its harness
-$ edit testdata/script/errs.txtar  # zig's sections, a copy of the root package's language's
-$ edit testdata/script/garbled.txtar  # zig's sections, a copy of the root package's language's
-$ edit testdata/script/twice.txtar  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/registry.json  # the registry zig's update writes for its harness
+$ edit testdata/hypercase/zig/z/script/errs.hypercase/out/echo/error.txt  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/errs.hypercase/out/echo/inputs  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/errs.hypercase/out/echo/outcome  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/errs.hypercase/out/echo/values.txt  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/errs.hypercase/perturbation/looped/declined  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/errs.hypercase/perturbation/upper/in/do/out/values.txt  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/errs.hypercase/perturbation/upper/out/echo/error.txt  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/errs.hypercase/perturbation/upper/out/echo/inputs  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/errs.hypercase/perturbation/upper/out/echo/outcome  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/errs.hypercase/perturbation/upper/out/echo/values.txt  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/garbled.hypercase/out/echo/inputs  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/garbled.hypercase/out/echo/outcome  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/garbled.hypercase/out/echo/values.txt  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/garbled.hypercase/perturbation/looped/declined  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/garbled.hypercase/perturbation/upper/declined  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/out/echo/inputs  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/out/echo/outcome  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/out/echo/values.txt  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/looped/in/do/error  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/looped/in/resolve/error  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/looped/out/echo/error.txt  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/looped/out/echo/inputs  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/looped/out/echo/outcome  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/looped/out/echo/values.txt  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/upper/out/echo/inputs  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/upper/out/echo/outcome  # zig's sections, a copy of the root package's language's
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # zig's sections, a copy of the root package's language's
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -62,6 +112,7 @@ script/twice script/twice script/twice agrees
 script/twice/perturbation/looped/go script/twice/perturbation/looped/rust script/twice/perturbation/looped/zig agrees
 script/twice/perturbation/upper/go script/twice/perturbation/upper/rust script/twice/perturbation/upper/zig agrees
 $ edit testdata/script/twice.txtar  # a gap marks the other language's case of the base, and zig's echo prints another value
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/out/echo/values.txt  # a gap marks the other language's case of the base, and zig's echo prints another value
 $ go test  # perturbations
     testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/zig commit different files.
         out/echo/go/values.txt and out/echo/zig/values.txt differ (-go +zig):
@@ -98,6 +149,8 @@ script/twice script/twice script/twice differs values.txt marked echo/rust
 script/twice/perturbation/looped/go script/twice/perturbation/looped/rust script/twice/perturbation/looped/zig agrees
 script/twice/perturbation/upper/go script/twice/perturbation/upper/rust script/twice/perturbation/upper/zig agrees
 $ edit testdata/script/twice.txtar  # zig's echo prints a1 six again, a gap marks the other language's variant of upper instead, and zig's upper makes another do/out/values.txt
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/out/echo/values.txt  # zig's echo prints a1 six again, a gap marks the other language's variant of upper instead, and zig's upper makes another do/out/values.txt
+$ edit testdata/hypercase/zig/z/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # zig's echo prints a1 six again, a gap marks the other language's variant of upper instead, and zig's upper makes another do/out/values.txt
 $ go test  # perturbations
     testdata/script/twice.txtar: script/twice/perturbation/upper/go and script/twice/perturbation/upper/zig are different variants.
         perturbation/upper/go/in/do/out/values.txt and perturbation/upper/zig/in/do/out/values.txt differ (-go +zig):

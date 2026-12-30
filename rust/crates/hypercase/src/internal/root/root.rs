@@ -10,7 +10,7 @@ use jenny::fs::{Fs, valid_path};
 use jenny::quote::{quote, quote_bytes};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::archive::{CHECKS_DIR, LOCK_FILE};
+use crate::archive::LOCK_FILE;
 use crate::internal::osfs;
 use crate::toolchain::{
     AUTOTESTS, EDITION, EDITION_2015, IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, NESTED_WHY,
@@ -155,12 +155,14 @@ impl From<NoRepoError> for jenny::Error {
     }
 }
 
-/// The directory of a repository's registries, relative to its top:
-/// `testdata/hypercase/`, [`TESTDATA`] and
+/// The directory of everything the updates of a repository's packages
+/// write, relative to its top: `testdata/hypercase/`, [`TESTDATA`] and
 /// [`REGISTRIES_DIR`](crate::archive::REGISTRIES_DIR). It has a directory
-/// for each language, named by it, of the registries of that language's
-/// packages in the repository, each named by its package, as
-/// [`RepoDir::file`] names it. Go: Registries.
+/// for each language, named by it, with a harness directory for each of
+/// that language's packages in the repository, named as
+/// [`RepoDir::harness_dir`] names it, which has the package's registry,
+/// [`REGISTRY_FILE`], and everything else its update writes. Go:
+/// Registries.
 pub const REGISTRIES: &str = "testdata/hypercase";
 
 /// Whether `dir`, on disk, has a `testdata/hypercase/` of its own, a
@@ -252,20 +254,27 @@ fn up(s: &str) -> usize {
     s.split('/').take_while(|e| *e == "..").count()
 }
 
-/// What the name of a registry's file writes for each `/` of its package's
-/// path. Go: fileSep.
+/// What the name of a harness directory writes for each `/` of its
+/// package's path. Go: fileSep.
 const FILE_SEP: &str = "~";
 
-/// What ends the name of a registry's file. Go: registryExt.
-const REGISTRY_EXT: &str = ".json";
+/// The name of the harness directory of the package at the repository's
+/// top. [`parse_package`] refuses a package at the top-level directory of
+/// this name, so no other package's harness directory has it. Go:
+/// TopHarness.
+pub const TOP_HARNESS: &str = "_top";
+
+/// The name of a package's registry in its harness directory. Go:
+/// RegistryFile.
+pub const REGISTRY_FILE: &str = "registry.json";
 
 /// A directory of a repository, as a slash path from the repository's top:
 /// `.` for the top itself, and never one that starts with `..`, since
 /// nothing above the top is the repository's. A registry records its
-/// corpus root as one, and its file is named by its package's. Only
-/// [`parse_repo_dir`], [`parse_package`], [`package_of_file`],
-/// [`top_dir`] and decoding make one. The default RepoDir is none. Go:
-/// RepoDir.
+/// corpus root as one, and its harness directory is named by its
+/// package's. Only [`parse_repo_dir`], [`parse_package`],
+/// [`package_of_harness_dir`], [`top_dir`] and decoding make one. The
+/// default RepoDir is none. Go: RepoDir.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RepoDir {
     dir: String,
@@ -292,32 +301,47 @@ pub fn parse_repo_dir(s: &str) -> Result<RepoDir, jenny::Error> {
 }
 
 /// The package directory `s`, a slash path from the repository's top, or
-/// why no registry's file can be named by it: `s` is a directory
-/// [`parse_repo_dir`] accepts, with no `~`, which the name of a registry's
-/// file writes for each `/`. Go: ParsePackage.
+/// why no harness directory can be named by it: `s` is a directory
+/// [`parse_repo_dir`] accepts, with no `~`, which the name of a harness
+/// directory writes for each `/`, and is not the top-level directory
+/// [`TOP_HARNESS`], whose name is the harness directory of the package at
+/// the top. Go: ParsePackage.
 pub fn parse_package(s: &str) -> Result<RepoDir, jenny::Error> {
     let d = parse_repo_dir(s)?;
     if s.contains(FILE_SEP) {
         return Err(jenny::Error::new(format!(
-            "{} has a {FILE_SEP}, which the name of a registry's file writes for each /",
+            "{} has a {FILE_SEP}, which the name of a harness directory writes for each /",
+            quote(s)
+        )));
+    }
+    if s == TOP_HARNESS {
+        return Err(jenny::Error::new(format!(
+            "{}, the name of the harness directory of the package at the repository's top",
             quote(s)
         )));
     }
     Ok(d)
 }
 
-/// The package whose registry's file is named `name`, as
-/// [`RepoDir::file`] names it, or `None` where `name` is the file of none.
-/// Go: PackageOfFile, whose `ok` is false where this is `None`.
-pub fn package_of_file(name: &str) -> Option<RepoDir> {
-    let stem = name.strip_suffix(REGISTRY_EXT)?;
-    parse_package(&stem.replace(FILE_SEP, "/")).ok()
+/// The package whose harness directory is named `name`, as
+/// [`RepoDir::harness_dir`] names it, or `None` where `name` is the harness
+/// directory of none. Go: PackageOfHarnessDir, whose `ok` is false where
+/// this is `None`.
+pub fn package_of_harness_dir(name: &str) -> Option<RepoDir> {
+    if name == TOP_HARNESS {
+        return Some(top_dir());
+    }
+    if name.contains('/') {
+        return None;
+    }
+    parse_package(&name.replace(FILE_SEP, "/"))
+        .ok()
+        .filter(|d| *d != top_dir())
 }
 
-/// How a registry's file is named, as [`RepoDir::file`] names it, with
-/// [`FILE_SEP`] and [`REGISTRY_EXT`]. Go: FileRule.
-pub const FILE_RULE: &str =
-    "its package's path from the repository's top, each / written ~, then .json";
+/// How a harness directory is named, as [`RepoDir::harness_dir`] names it,
+/// with [`FILE_SEP`] and [`TOP_HARNESS`]. Go: HarnessDirRule.
+pub const HARNESS_DIR_RULE: &str = "its package's path from the repository's top, each / written ~, or _top for the package at the top";
 
 impl RepoDir {
     /// The directory, a slash path from the repository's top. Go: Dir.
@@ -325,12 +349,16 @@ impl RepoDir {
         &self.dir
     }
 
-    /// The name of the registry's file of the package in the directory: its
-    /// path from the repository's top, each `/` written `~`, then `.json`,
-    /// as `..json` for the top's own package and `cmd~sheet.json` for
-    /// `cmd/sheet`. Go: File.
-    pub fn file(&self) -> String {
-        format!("{}{REGISTRY_EXT}", self.dir.replace('/', FILE_SEP))
+    /// The name of the harness directory of the package in the directory,
+    /// in its language's directory under `testdata/hypercase/`: its path
+    /// from the repository's top, each `/` written `~`, as `cmd~sheet` for
+    /// `cmd/sheet`, or [`TOP_HARNESS`] for the top's own package. Go:
+    /// HarnessDir.
+    pub fn harness_dir(&self) -> String {
+        if self.dir == "." {
+            return TOP_HARNESS.to_owned();
+        }
+        self.dir.replace('/', FILE_SEP)
     }
 }
 
@@ -395,12 +423,6 @@ impl Harness {
     /// starts: the `..` names it starts with. Go: Up.
     pub fn up(&self) -> usize {
         up(&self.dir)
-    }
-
-    /// The directory of the harness's findings, its `testdata/checks/`, a
-    /// slash path from the corpus root. Go: Findings.
-    pub fn findings(&self) -> String {
-        jenny::fs::join(&[&self.dir, TESTDATA, CHECKS_DIR])
     }
 }
 
@@ -1028,12 +1050,6 @@ impl Pkg {
     /// The package's `testdata/`, a slash path from the workspace root.
     pub fn testdata(&self) -> String {
         jenny::fs::join(&[&self.dir, TESTDATA])
-    }
-
-    /// The directory of the package's findings, its `testdata/checks/`, a
-    /// slash path from the workspace root.
-    pub fn findings(&self) -> String {
-        jenny::fs::join(&[&self.dir, TESTDATA, CHECKS_DIR])
     }
 }
 

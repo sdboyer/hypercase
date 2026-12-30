@@ -1,0 +1,28 @@
+== out/evaluate/inputs 23 ==
+table.txt
+  all inputs
+
+== out/evaluate/outcome 7 ==
+passed
+
+== out/evaluate/table.txt 96 ==
+  |    A    |    B    |
+--+---------+---------+
+1 | 6       | 3       |
+2 |         |         |
+
+== out/parse/inputs 64 ==
+via/parse/cells/A1
+  all inputs
+via/parse/cells/B1
+  all inputs
+
+== out/parse/outcome 7 ==
+passed
+
+== via/parse/cells/A1 6 ==
+=B1*2
+
+== via/parse/cells/B1 2 ==
+3
+

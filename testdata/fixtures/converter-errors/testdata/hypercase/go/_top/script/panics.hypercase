@@ -1,0 +1,19 @@
+== out/calc/error.txt 17 ==
+D1: not a number
+
+== out/calc/inputs 10 ==
+error.txt
+
+== out/calc/outcome 23 ==
+passed
+reads malformed
+
+== out/evaluate/outcome 14 ==
+stopped parse
+
+== out/format/outcome 14 ==
+stopped parse
+
+== out/resolve/outcome 14 ==
+stopped parse
+

@@ -17,8 +17,8 @@
 //! also writes what it did as [`records`].
 //!
 //! The declarations themselves are in [`decl`], and use nothing of the test
-//! harness, as do [`archive`], [`root`](mod@root), [`snapshot`] and
-//! [`strip`], so a project's commands use them too. [`toolchain`] holds the facts of Go's
+//! harness, as do [`archive`], [`root`](mod@root) and [`snapshot`], so a
+//! project's commands use them too. [`toolchain`] holds the facts of Go's
 //! toolchain that hypercase's Go implementation is built on, and what
 //! stands for each on Cargo's.
 //!
@@ -41,6 +41,7 @@ mod register;
 mod rootcheck;
 mod run;
 mod stages;
+mod subtree;
 mod suite;
 mod t;
 
@@ -70,7 +71,6 @@ pub mod internal;
 pub mod records;
 pub mod root;
 pub mod snapshot;
-pub mod strip;
 #[cfg(feature = "testkit")]
 pub mod testkit;
 pub mod toolchain;

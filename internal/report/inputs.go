@@ -116,7 +116,7 @@ func inputsOf(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, fc FileChange, at
 	for i := range 2 {
 		var m *revmap.File
 		if shown[i] {
-			m = cases[i].mapOf(fc.Path)
+			m = cases[i].mapOf(mapKey(fc, k.test))
 		}
 		if m == nil {
 			continue
@@ -341,8 +341,6 @@ func (s *snapshot) note(c inputKey, section string) string {
 		if _, marked := s.gaps[ck]; marked && s.cases[ck] != nil {
 			return fmt.Sprintf("The case of %s that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what %s makes now, and they may not be the lines this case read.", converter, converter)
 		}
-	case m.Top() == archive.In && in.Kind() == archive.Perturbation && !s.listed(c.corpus, in):
-		return fmt.Sprintf("No %s registry owns the perturbation %s, so no update writes its variant's own inputs, and these may not be the lines the case read.", in.Lang(), in.Name())
 	}
 	return ""
 }
@@ -361,7 +359,7 @@ func (s *snapshot) kept(k caseKey, c *caseAt) string {
 	}
 	files := slices.Sorted(maps.Keys(c.files))
 	for _, f := range slices.Sorted(maps.Keys(c.product)) {
-		files = append(files, archive.InputID{}.Via(k.test, f).String())
+		files = append(files, productPrefix(k.test)+f)
 	}
 	patterns := make([]string, len(test.outputs))
 	for i, o := range test.outputs {
@@ -389,13 +387,13 @@ func (s *snapshot) kept(k caseKey, c *caseAt) string {
 // badRange says what keeps a range from naming lines of an archive's
 // sections, or is "": a section the archive doesn't hold, or lines past
 // the section's last.
-func badRange(r revmap.Range, sections map[string][]byte) string {
+func badRange(r revmap.Range, name string, sections map[string][]byte) string {
 	data, ok := sections[r.Section]
 	switch {
 	case !ok:
-		return "the archive holds no section " + r.Section
+		return "the archive holds no section " + name
 	case r.End > lineCount(data):
-		return fmt.Sprintf("%s has %s", r.Section, lines(lineCount(data)))
+		return fmt.Sprintf("%s has %s", name, lines(lineCount(data)))
 	}
 	return ""
 }

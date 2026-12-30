@@ -15,8 +15,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/root"
@@ -51,14 +53,111 @@ func Others(top string, own root.RepoDir, roots []root.RepoDir) []string {
 	return out
 }
 
-// Links returns each symbolic link under dir, dir included, and the
-// walk's error, which ends it. It follows none, and passes over no
-// directory: an update writes in the repository's testdata/hypercase/ and
-// in each corpus's directory, which may have another corpus root in it,
-// and a run reads a corpus's directory whole, so each refuses a link
-// anywhere under the directory it writes in or reads.
+// Links returns each symbolic link under dir, dir included, in lexical
+// order, or else the first error a walk in that order meets. It follows
+// none, and passes over no directory: an update writes in the
+// repository's testdata/hypercase/ and in each corpus's directory, which
+// may have another corpus root in it, and a run reads a corpus's
+// directory whole, so each refuses a link anywhere under the directory it
+// writes in or reads.
+//
+// It reads the directories at each depth several at once: a harness
+// directory has a directory for each case of each archive, which reads
+// one after another would wait on in turn.
 func Links(dir string) (links []string, err error) {
-	return walkTestdata(dir, nil, false, func(string, fs.DirEntry) {})
+	fi, err := os.Lstat(dir)
+	switch {
+	case err != nil:
+		return nil, err
+	case fi.Mode()&fs.ModeSymlink != 0:
+		return []string{dir}, nil
+	case !fi.IsDir():
+		return nil, nil
+	}
+	// The first directory, in lexical order, that couldn't be read, and
+	// why.
+	var failed string
+	for level := []string{dir}; len(level) > 0; {
+		read := readDirs(level)
+		var below []string
+		for i, rd := range read {
+			if rd.err != nil {
+				if err == nil || lexical(level[i], failed) < 0 {
+					failed, err = level[i], rd.err
+				}
+				continue
+			}
+			for _, e := range rd.entries {
+				p := filepath.Join(level[i], e.Name())
+				switch {
+				case e.Type()&fs.ModeSymlink != 0:
+					links = append(links, p)
+				case e.IsDir():
+					below = append(below, p)
+				}
+			}
+		}
+		level = below
+	}
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(links, lexical)
+	return links, nil
+}
+
+// A dirRead is what os.ReadDir gave for a directory.
+type dirRead struct {
+	entries []fs.DirEntry
+	err     error
+}
+
+// readDirs reads each of dirs, several at once, and returns what it read,
+// in their order.
+func readDirs(dirs []string) []dirRead {
+	read := make([]dirRead, len(dirs))
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for range min(runtime.GOMAXPROCS(0), len(dirs)) {
+		wg.Go(func() {
+			for i := range next {
+				read[i].entries, read[i].err = os.ReadDir(dirs[i])
+			}
+		})
+	}
+	for i := range dirs {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	return read
+}
+
+// lexical compares two paths on disk in the order a walk in lexical order
+// reaches them: each directory before what is under it, and the entries
+// of a directory in the order of their names.
+func lexical(a, b string) int {
+	sep := string(filepath.Separator)
+	return strings.Compare(strings.ReplaceAll(a, sep, "\x00"), strings.ReplaceAll(b, sep, "\x00"))
+}
+
+// LinksOutside returns each symbolic link under dir, dir included, as
+// Links does, but passes over skip, a directory under dir, and what is
+// under it: an update walks the repository's testdata/ so, and walks only
+// its own harness directory under testdata/hypercase/, where it writes.
+func LinksOutside(dir, skip string) (links []string, err error) {
+	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.Type()&fs.ModeSymlink != 0:
+			links = append(links, p)
+		case p == skip && d.IsDir():
+			return filepath.SkipDir
+		}
+		return nil
+	})
+	return links, err
 }
 
 // walkTestdata walks td for Testdata, passing over others, or for Links,
@@ -141,9 +240,10 @@ func IsFile(p string) bool {
 // CheckPath reports why path is no archive of the corpus root, or nil
 // when it is one: a file of a corpus's directory,
 // testdata/<corpus>/<archive>.txtar under the root, where the corpus's
-// directory is not testdata/checks/, which holds corpus checks' findings,
-// and each name follows the naming rule. Only such an archive's cases
-// run, so only it is one an update writes. The error ends with the fix:
+// directory is not checks, the name of a harness directory's directory of
+// corpus checks' findings, and each name follows the naming rule. Only
+// such an archive's cases run, so only its cases' files are ones an update
+// writes. The error ends with the fix:
 // it is a [*PathError], but where the path can't be made relative to the
 // root.
 func CheckPath(root, path string) error {
@@ -208,7 +308,7 @@ func notTxtar(file string) string {
 // badName says why a file named <name>.txtar is no archive, and
 // renameArchive is the fix.
 func badName(name string) string {
-	return fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so none of its cases run, and no update writes it", name, archive.NameRule)
+	return fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so none of its cases run, and no update writes its files", name, archive.NameRule)
 }
 
 const renameArchive = "Rename the archive"

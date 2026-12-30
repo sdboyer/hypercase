@@ -10,8 +10,6 @@ $ edit testdata/script/ghost.txtar  # mark the case with a line alone
 $ go test -run=TestCorpus/script/ghost/  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
-    testdata/script/out-of-place.txtar has update-written sections out of their place.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
@@ -26,8 +24,6 @@ $ edit testdata/script/ghost.txtar  # state a flaw echo's test doesn't read
 $ go test -run=TestCorpus/script/ghost/  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
-    testdata/script/out-of-place.txtar has update-written sections out of their place.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
@@ -42,14 +38,12 @@ $ edit testdata/script/ghost.txtar  # state the flaw the decision would most lik
 $ go test -run=TestCorpus/script/ghost/  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
-    testdata/script/out-of-place.txtar has update-written sections out of their place.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case: "echo/go A reference to a missing cell is likely an error. Waits on sheets#5."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/go/failure is new
-        out/echo/go/outcome differs (-committed +got):
+        out/echo/failure is new
+        out/echo/outcome differs (-committed +got):
         - passed
         + failed
         + reads dangling
@@ -66,8 +60,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case: "echo/go A reference to a missing cell is likely an error. Waits on sheets#5."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/go/failure is new
-        out/echo/go/outcome differs (-committed +got):
+        out/echo/failure is new
+        out/echo/outcome differs (-committed +got):
         - passed
         + failed
         + reads dangling
@@ -78,7 +72,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
             --- FAIL: TestCorpus/script/ghost/echo
 FAIL
 [exit 1]
-$ edit testdata/script/ghost.txtar  # delete the case's files
+$ rm testdata/hypercase/go/_top/script/ghost.hypercase  # delete the case's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -89,8 +83,6 @@ PASS
 $ go test -run=TestCorpus/script/ghost/  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
-    testdata/script/out-of-place.txtar has update-written sections out of their place.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/ghost
@@ -101,8 +93,6 @@ $ edit testdata/script/ghost.txtar  # withdraw the flaw
 $ go test -run=TestCorpus/script/ghost/  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
-    testdata/script/out-of-place.txtar has update-written sections out of their place.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
@@ -124,8 +114,6 @@ PASS
 $ go test -run=TestCorpus/script/ghost/  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
-    testdata/script/out-of-place.txtar has update-written sections out of their place.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/ghost

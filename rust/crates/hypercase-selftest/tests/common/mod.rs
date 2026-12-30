@@ -119,6 +119,21 @@ pub fn find(data: &[u8], what: &[u8]) -> Option<usize> {
     data.windows(what.len()).position(|w| w == what)
 }
 
+/// The files under `dir`, a directory of the sandbox, or the members of
+/// the packed file `dir`, each by its path below `dir`, with its text. Go:
+/// step3_test.go's filesOf.
+#[allow(dead_code)]
+pub fn files_in(s: &Sandbox, dir: &str) -> std::collections::BTreeMap<String, String> {
+    s.files_under(dir)
+        .into_iter()
+        .map(|p| {
+            let text = String::from_utf8_lossy(&s.read(&p)).into_owned();
+            let rel = p.strip_prefix(&format!("{dir}/")).unwrap_or(&p).to_string();
+            (rel, text)
+        })
+        .collect()
+}
+
 /// Whether `data` holds `what`. Go: bytes.Contains.
 #[allow(dead_code)]
 pub fn holds(data: &[u8], what: &str) -> bool {
@@ -129,7 +144,10 @@ pub fn holds(data: &[u8], what: &str) -> bool {
 /// workspace root, when its package has no tests. Go: untestedRefusal.
 #[allow(dead_code)]
 pub fn untested_refusal(reg: &str) -> String {
-    format!("{reg} is a registry, and {UNTESTED_WHY}.\nDelete it, or restore its package's tests.")
+    let dir = reg.rsplit_once('/').map_or(".", |(d, _)| d);
+    format!(
+        "{reg} is a registry, and {UNTESTED_WHY}.\nDelete its harness directory, {dir}/, or restore its package's tests."
+    )
 }
 
 /// What a normal run says of the workspace-root corpus's registries that

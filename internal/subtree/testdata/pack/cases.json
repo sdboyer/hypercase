@@ -1,0 +1,239 @@
+{
+	"packed": [
+		{
+			"name": "none",
+			"about": "No members: the file is empty.",
+			"members": []
+		},
+		{
+			"name": "one",
+			"about": "One member, text with a final newline.",
+			"members": [
+				{
+					"name": "out/evaluate/outcome",
+					"text": "passed\n"
+				}
+			]
+		},
+		{
+			"name": "sorted",
+			"about": "Names sorted by their bytes: upper case before lower, '-' and '.' before '/'.",
+			"members": [
+				{
+					"name": "out/evaluate/values.txt",
+					"text": "x\n"
+				},
+				{
+					"name": "out/evaluate/Values.txt",
+					"text": "X\n"
+				},
+				{
+					"name": "out/evaluate/a/b",
+					"text": "b\n"
+				},
+				{
+					"name": "out/evaluate/a-b",
+					"text": "-\n"
+				},
+				{
+					"name": "out/evaluate/a.txt",
+					"text": ".\n"
+				},
+				{
+					"name": "out/evaluate/a",
+					"text": "a\n"
+				}
+			]
+		},
+		{
+			"name": "header-lines",
+			"about": "Bytes with lines shaped like headers, packed and txtar's, which the reader skips by the length.",
+			"members": [
+				{
+					"name": "out/evaluate/stdout.txt",
+					"text": "== out/evaluate/outcome 7 ==\npassed\n== fake ==\n-- out/evaluate/outcome --\n== \n"
+				}
+			]
+		},
+		{
+			"name": "no-final-newline",
+			"about": "Bytes with no final newline.",
+			"members": [
+				{
+					"name": "out/evaluate/table.txt",
+					"text": "A1 6"
+				}
+			]
+		},
+		{
+			"name": "carriage-returns",
+			"about": "Carriage returns, alone and before newlines.",
+			"members": [
+				{
+					"name": "out/evaluate/stdout.txt",
+					"text": "a\r\nb\rc\r"
+				}
+			]
+		},
+		{
+			"name": "empty-member",
+			"about": "A member with no bytes.",
+			"members": [
+				{
+					"name": "out/evaluate/stderr.txt",
+					"text": ""
+				},
+				{
+					"name": "out/evaluate/outcome",
+					"text": "passed\n"
+				}
+			]
+		},
+		{
+			"name": "names",
+			"about": "Names with spaces, a colon, a header's end, a temp file's prefix, and letters beyond ASCII.",
+			"members": [
+				{
+					"name": "out/evaluate/a b.txt",
+					"text": "1\n"
+				},
+				{
+					"name": "out/evaluate/a:b",
+					"text": "2\n"
+				},
+				{
+					"name": "out/evaluate/x == 3 ==",
+					"text": "3\n"
+				},
+				{
+					"name": "out/evaluate/.hypercase-tmp-x",
+					"text": "4\n"
+				},
+				{
+					"name": "out/évaluer/résultat",
+					"text": "été\n"
+				}
+			]
+		},
+		{
+			"name": "binary",
+			"about": "Bytes that aren't text: a NUL, 0xff, newlines and a carriage return.",
+			"members": [
+				{
+					"name": "via/parse/sheet/A1",
+					"hex": "00ff0a0a0d3d3d"
+				}
+			]
+		}
+	],
+	"refused": [
+		{
+			"name": "crlf-line-ends",
+			"text": "== a 2 ==\r\nx\r\n\r\n",
+			"offset": 0,
+			"error": "the line is no header: a header is == <name> <length in bytes> =="
+		},
+		{
+			"name": "empty-name",
+			"text": "==  1 ==\nx\n",
+			"offset": 0,
+			"error": "the header names no member a packed file can have: the name is empty"
+		},
+		{
+			"name": "leading-zero",
+			"text": "== a 01 ==\nx\n",
+			"offset": 0,
+			"error": "the header's length is no length: a length is a number of bytes, in decimal, with no sign and no leading zero"
+		},
+		{
+			"name": "name-not-utf8",
+			"hex": "3d3d20ff2031203d3d0a780a",
+			"offset": 0,
+			"error": "the header names no member a packed file can have: the name isn't UTF-8"
+		},
+		{
+			"name": "negative",
+			"text": "== a -1 ==\nx\n",
+			"offset": 0,
+			"error": "the header's length is no length: a length is a number of bytes, in decimal, with no sign and no leading zero"
+		},
+		{
+			"name": "no-end-marker",
+			"text": "== a 1\nx\n",
+			"offset": 0,
+			"error": "the line is no header: a header is == <name> <length in bytes> =="
+		},
+		{
+			"name": "no-header-end",
+			"text": "== a 1 ==",
+			"offset": 0,
+			"error": "the file ends in bytes that are no header: a header is == <name> <length in bytes> ==, on a line of its own"
+		},
+		{
+			"name": "no-length",
+			"text": "== a ==\nx\n",
+			"offset": 0,
+			"error": "the line is no header: a header is == <name> <length in bytes> =="
+		},
+		{
+			"name": "no-separator",
+			"text": "== a 1 ==\nxy\n",
+			"offset": 11,
+			"error": "the 1 byte of the member a are followed by no newline"
+		},
+		{
+			"name": "no-separator-at-end",
+			"text": "== a 2 ==\nxy",
+			"offset": 12,
+			"error": "the 2 bytes of the member a are followed by no newline"
+		},
+		{
+			"name": "not-header",
+			"text": "hello\n",
+			"offset": 0,
+			"error": "the line is no header: a header is == <name> <length in bytes> =="
+		},
+		{
+			"name": "past-end",
+			"text": "== a 1 ==\nx\n== b 5 ==\nab\n",
+			"offset": 12,
+			"error": "the member b has 5 bytes by its header, which run past the end of the file, 3 bytes on"
+		},
+		{
+			"name": "past-end-one",
+			"text": "== a 2 ==\nx",
+			"offset": 0,
+			"error": "the member a has 2 bytes by its header, which run past the end of the file, 1 byte on"
+		},
+		{
+			"name": "signed",
+			"text": "== a +1 ==\nx\n",
+			"offset": 0,
+			"error": "the header's length is no length: a length is a number of bytes, in decimal, with no sign and no leading zero"
+		},
+		{
+			"name": "trailing",
+			"text": "== a 1 ==\nx\ntrailing",
+			"offset": 12,
+			"error": "the file ends in bytes that are no header: a header is == <name> <length in bytes> ==, on a line of its own"
+		},
+		{
+			"name": "twice",
+			"text": "== a 1 ==\nx\n== a 1 ==\ny\n",
+			"offset": 12,
+			"error": "the member a is given twice"
+		},
+		{
+			"name": "txtar-header",
+			"text": "-- a 1 --\nx\n",
+			"offset": 0,
+			"error": "the line is no header: a header is == <name> <length in bytes> =="
+		},
+		{
+			"name": "unsorted",
+			"text": "== b 1 ==\nx\n== a 1 ==\ny\n",
+			"offset": 12,
+			"error": "the member a comes after b, and a packed file's members are sorted by name"
+		}
+	]
+}

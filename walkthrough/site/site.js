@@ -4,11 +4,22 @@
 (() => {
   const esc = s => (window.CSS && CSS.escape) ? CSS.escape(s) : s.replace(/"/g, '\\"');
 
+  // reveal scrolls a tab strip with more tabs than it shows to the tab.
+  function reveal(tab) {
+    const strip = tab && tab.closest('.tabs');
+    if (!strip || strip.scrollHeight <= strip.clientHeight) return;
+    const top = tab.offsetTop - strip.offsetTop;
+    if (top < strip.scrollTop || top + tab.offsetHeight > strip.scrollTop + strip.clientHeight) {
+      strip.scrollTop = top;
+    }
+  }
+
   function select(file) {
     const panel = document.querySelector(`.panel[data-file="${esc(file)}"]`);
     if (!panel) return null;
     const group = panel.closest('.group');
     group.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.file === file)));
+    reveal(group.querySelector(`.tab[data-file="${esc(file)}"]`));
     group.querySelectorAll('.panel').forEach(p => { p.hidden = p !== panel; });
     return panel;
   }
@@ -50,6 +61,8 @@
     if (window.matchMedia('(max-width: 900px)').matches) view.scrollIntoView({ behavior: 'smooth', block: 'start' });
     pulse(view);
   }
+
+  document.querySelectorAll('.tab[aria-selected="true"]').forEach(reveal);
 
   document.addEventListener('click', e => {
     const tab = e.target.closest('.tab');

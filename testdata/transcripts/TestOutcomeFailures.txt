@@ -85,7 +85,7 @@ $ go test  # outcomes
             --- FAIL: TestCorpus/script/reason/echo
 FAIL
 [exit 1]
-$ edit testdata/script/cl-panic.txtar  # commit a values.txt the run no longer gives
+$ edit testdata/hypercase/go/_top/script/cl-panic.hypercase/out/echo/values.txt  # commit a values.txt the run no longer gives
 $ go test  # outcomes
     script/bad-code: Codes gives a code with a space in it.
         echo: Does what the input's do/ tree says.
@@ -103,7 +103,7 @@ $ go test  # outcomes
         echo: Does what the input's do/ tree says.
         echo's classifier steered panicked: classifier boom
         Fix the classifier. An update writes nothing for this case.
-        out/echo/go/values.txt differs (-golden +got):
+        out/echo/values.txt differs (-golden +got):
         - A1 7
         + A1 6
         Fix the problems above first. An update writes nothing for this case.
@@ -133,7 +133,7 @@ $ go test  # outcomes
             --- FAIL: TestCorpus/script/reason/echo
 FAIL
 [exit 1]
-$ edit testdata/script/cl-panic.txtar  # restore the case
+$ rm testdata/hypercase/go/_top/script/cl-panic.hypercase/out/echo/values.txt  # restore the case
 $ edit testdata/script/bad-code.txtar  # mark the case
 $ edit testdata/script/codes-panic.txtar  # mark the case
 $ edit testdata/script/cl-error.txtar  # mark the case
@@ -233,7 +233,8 @@ $ edit testdata/script/cl-error.txtar  # remove the line
 $ edit testdata/script/cl-panic.txtar  # remove the line
 $ edit testdata/script/cl-bad.txtar  # remove the line
 $ edit testdata/script/reason.txtar  # remove the line
-$ edit testdata/script/cl-error.txtar  # commit the case's files, as before the classifier failed
+$ edit testdata/hypercase/go/_top/script/cl-error.hypercase/out/echo/outcome  # commit the case's files, as before the classifier failed
+$ edit testdata/hypercase/go/_top/script/cl-error.hypercase/out/echo/values.txt  # commit the case's files, as before the classifier failed
 $ go test  # outcomes
     script/bad-code: Codes gives a code with a space in it.
         echo: Does what the input's do/ tree says.
@@ -409,7 +410,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
             --- FAIL: TestCorpus/script/reason/echo
 FAIL
 [exit 1]
-$ edit testdata/script/cl-error.txtar  # commit a values.txt the run no longer gives
+$ edit testdata/hypercase/go/_top/script/cl-error.hypercase/out/echo/values.txt  # commit a values.txt the run no longer gives
 $ go test  # outcomes
     script/bad-code: Codes gives a code with a space in it.
         echo: Does what the input's do/ tree says.
@@ -425,7 +426,7 @@ $ go test  # outcomes
         Fix the classifier. An update writes nothing for this case.
         gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/go/values.txt differs (-committed +got):
+        out/echo/values.txt differs (-committed +got):
         - A1 7
         + A1 6
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
@@ -475,7 +476,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
         Fix the classifier. An update writes nothing for this case.
         gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/go/values.txt differs (-committed +got):
+        out/echo/values.txt differs (-committed +got):
         - A1 7
         + A1 6
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
@@ -509,7 +510,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
             --- FAIL: TestCorpus/script/reason/echo
 FAIL
 [exit 1]
-$ edit testdata/script/cl-error.txtar  # commit only the known gap's outcome
+$ rm testdata/hypercase/go/_top/script/cl-error.hypercase/out/echo/values.txt  # commit only the known gap's outcome
 $ go test  # outcomes
     script/bad-code: Codes gives a code with a space in it.
         echo: Does what the input's do/ tree says.
@@ -525,7 +526,7 @@ $ go test  # outcomes
         Fix the classifier. An update writes nothing for this case.
         gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/go/values.txt is new
+        out/echo/values.txt is new
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
@@ -573,7 +574,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
         Fix the classifier. An update writes nothing for this case.
         gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/go/values.txt is new
+        out/echo/values.txt is new
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
@@ -605,7 +606,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
             --- FAIL: TestCorpus/script/reason/echo
 FAIL
 [exit 1]
-$ edit testdata/script/cl-error.txtar  # commit a file the run doesn't give, and the values.txt it does
+$ edit testdata/hypercase/go/_top/script/cl-error.hypercase/out/echo/g.txt  # commit a file the run doesn't give, and the values.txt it does
+$ edit testdata/hypercase/go/_top/script/cl-error.hypercase/out/echo/values.txt  # commit a file the run doesn't give, and the values.txt it does
 $ go test  # outcomes
     script/bad-code: Codes gives a code with a space in it.
         echo: Does what the input's do/ tree says.
@@ -621,7 +623,7 @@ $ go test  # outcomes
         Fix the classifier. An update writes nothing for this case.
         gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/go/g.txt is no longer produced
+        out/echo/g.txt is no longer produced
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
@@ -669,7 +671,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
         Fix the classifier. An update writes nothing for this case.
         gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/go/g.txt is no longer produced
+        out/echo/g.txt is no longer produced
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.

@@ -14,8 +14,9 @@ use jenny::fs::Fs;
 
 use super::converters::{evaluate, parse, resolve};
 use super::{
-    Other, Registered, Script, circular, dangling, echo, loop_, malformed, other_type, project,
-    script_type, shout, steered, steered_probe, upper_str, with_judge, with_name, with_probe,
+    Other, Registered, Script, circular, dangling, do_output, echo, loop_, malformed, other_type,
+    project, script_type, shout, steered, steered_outputs, steered_probe, upper_str, with_judge,
+    with_name, with_outputs, with_probe,
 };
 use crate::{own, register};
 
@@ -38,6 +39,12 @@ pub type Decline = fn(&View) -> Result<(), String>;
 /// tr/panic        the jenny panics with what it holds
 /// tr/same         the jenny makes the base's view, unchanged
 /// tr/flat         the jenny adds a file outside any tree
+/// tr/question     the jenny adds do/out/?.txt, whose name has a question
+///                 mark
+/// tr/temp         the jenny adds tr/.hypercase-tmp-p, whose name starts
+///                 with the prefix of hypercase's temp files
+/// tr/newline      the jenny adds do/out/a<newline>b.txt, whose name has
+///                 a newline
 /// tr/marker       the jenny adds do/out/m.txt, with a line shaped like a
 ///                 section marker
 /// tr/nest         the jenny adds tr/nest/x, below the file tr/nest
@@ -85,6 +92,15 @@ pub fn steered_perturbation(
                 }
                 if files.contains_key("tr/flat") {
                     files.insert("flat".to_owned(), b"x\n".to_vec());
+                }
+                if files.contains_key("tr/question") {
+                    files.insert("do/out/?.txt".to_owned(), b"x\n".to_vec());
+                }
+                if files.contains_key("tr/temp") {
+                    files.insert("tr/.hypercase-tmp-p".to_owned(), b"x\n".to_vec());
+                }
+                if files.contains_key("tr/newline") {
+                    files.insert("do/out/a\nb.txt".to_owned(), b"x\n".to_vec());
                 }
                 if files.contains_key("tr/marker") {
                     files.insert("do/out/m.txt".to_owned(), b"a\n-- x --\n".to_vec());
@@ -311,6 +327,15 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         perturbations([
             perturbation_type().into(),
             own![echo_judged(), looped(), upper()].into(),
+        ])
+    }),
+    // tr-nested is perturbations, with echo's outputs one directory down.
+    ("tr-nested", || {
+        let mut outputs = steered_outputs("do");
+        outputs.push(do_output("*/*", "A file one directory down."));
+        perturbations([
+            perturbation_type().into(),
+            own![with_outputs(echo_judged(), outputs), looped(), upper()].into(),
         ])
     }),
     ("tr-ladder", || {

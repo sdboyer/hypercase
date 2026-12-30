@@ -10,8 +10,8 @@ use super::archive::{blank, line_strings, problem};
 use super::outcome::one_line;
 use super::{
     Archive, CheckedArchive, FLAWS, GAPS, Gap, IN, InputId, InputKind, PROPERTIES, Problem,
-    Section, Statement, View, check_description, hand_written, holds, parse_flaws_in,
-    parse_gaps_in, parse_member, parse_properties_in, split_input, valid_name,
+    Section, Statement, View, check_description, hand_written, parse_flaws_in, parse_gaps_in,
+    parse_member, parse_properties_in, split_input, valid_name,
 };
 
 /// The sections of a variant below its name, beside in/ and out/: about
@@ -270,9 +270,8 @@ fn variant_files(base: &BTreeMap<String, Vec<u8>>, v: &VariantInput) -> BTreeMap
 
 /// What makes a reason unfit for a perturbation's declined section, whose one
 /// line it is: a reason is UTF-8 text, one line, not empty, with no space at
-/// either end, and is kept as written, so no line shaped like a section marker.
-/// The reason is bytes, as a Go string is, so one that isn't UTF-8 reaches the
-/// check, which refuses it, as Go's does. Go: CheckDeclined.
+/// either end. The reason is bytes, as a Go string is, so one that isn't UTF-8
+/// reaches the check, which refuses it, as Go's does. Go: CheckDeclined.
 pub fn check_declined(reason: impl AsRef<[u8]>) -> Result<(), jenny::Error> {
     let reason = reason.as_ref();
     if std::str::from_utf8(reason).is_err() {
@@ -283,15 +282,8 @@ pub fn check_declined(reason: impl AsRef<[u8]>) -> Result<(), jenny::Error> {
     }
     if !one_line(reason) {
         return Err(jenny::Error::new(format!(
-            "{} can't be held in a declined section: a reason is one line, not empty, with no space at either end",
+            "{} can't be a declined section's reason: a reason is one line, not empty, with no space at either end",
             quote_bytes(reason)
-        )));
-    }
-    if let Err(err) = holds(&[reason, b"\n"].concat()) {
-        return Err(jenny::Error::new(format!(
-            "{} can't be held in a declined section: {}",
-            quote_bytes(reason),
-            err
         )));
     }
     Ok(())
@@ -331,7 +323,7 @@ impl Archive {
         }
 
         // Each input's hand-written sections sit together, the base's first,
-        // so an update never moves one.
+        // so each input reads as one.
         let mut seen = HashSet::new();
         let mut last = InputId::BASE;
         for s in &self.sections {

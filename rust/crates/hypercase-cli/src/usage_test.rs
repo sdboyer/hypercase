@@ -848,13 +848,13 @@ fn test_archive_form() {
         ),
         (
             "a variant's outcome",
-            "-- variant/v/out/calc/go/outcome --\npassed \n",
+            "-- variant/v/about --\nA variant.\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/out/calc/go/outcome --\npassed \n",
             "variant/v/out/calc/go/outcome: ",
         ),
         (
             "a section twice",
-            "-- out/calc/go/outcome --\npassed\n-- out/calc/go/outcome --\npassed\n",
-            "out/calc/go/outcome: the section appears twice",
+            "-- in/sheet/A1 --\n2\n-- out/calc/go/outcome --\npassed\n",
+            "in/sheet/A1: the section appears twice",
         ),
         (
             "a blank flaws line",

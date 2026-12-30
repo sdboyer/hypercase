@@ -465,6 +465,12 @@ func namesNone(root introot.RepoDir) string {
 // A located corpus root is the corpus root of one revision.
 type located struct {
 	dir introot.RepoDir // the corpus root, as a directory of the repository
+	// lock is the corpus root's lock on disk, which the loader takes
+	// shared around each archive's read of the harness directories, where
+	// the revision is the working tree and the corpus root has a
+	// testdata/ directory; or "", where it takes none, as at a commit,
+	// whose files no update writes.
+	lock string
 }
 
 // locate locates the corpus root root.
@@ -508,19 +514,19 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		leftOut := a.leftOut[k] || b.leftOut[k]
 		ch.Files = fileChanges([2]*snapshot{a, b}, k, !leftOut)
 		onceDiffs(ch.Files)
-		// An inputs file maps a product's files by revmap.Product's
-		// names, which resolve as products only at a revision that
-		// declares the converter a file converter.
-		var product string
-		if leftOut {
-			product = revmap.Product(archive.InputID{}, k.test.Name(), "")
-		}
 		var ia, ib *inputsFile
 		if ca != nil {
 			ia = ca.inputs
 		}
 		if cb != nil {
 			ib = cb.inputs
+		}
+		// An inputs file maps a product's files under productPrefix,
+		// which a revision that leaves the product out reads as no
+		// file of the case.
+		var product string
+		if leftOut {
+			product = productPrefix(k.test)
 		}
 		ch.Inputs = inputsChange(ia, ib, product)
 		if ch.Rank == BytesChanged && !slices.ContainsFunc(ch.Files, func(f FileChange) bool { return f.How != RangesOnly }) {
@@ -579,15 +585,33 @@ func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
 	if !products {
 		product = [2]map[string][]byte{}
 	}
-	return append(changedFiles(snaps, cases, k, files, ""), changedFiles(snaps, cases, k, product, archive.InputID{}.ViaDir(k.test))...)
+	return append(changedFiles(snaps, cases, k, files, false), changedFiles(snaps, cases, k, product, true)...)
+}
+
+// productPrefix is what the path of a file of a file converter's product
+// starts with, as the report names it and an inputs file maps it:
+// via/<converter>/, as in its archive's packed file in a harness
+// directory.
+func productPrefix(converter archive.TestID) string {
+	return revmap.Product(archive.InputID{}, converter.Name(), "")
+}
+
+// mapKey is the path a case's inputs file maps the changed file fc under,
+// in the case's reverse maps: its path, or for a file of its product, the
+// name of the base's via/<converter>/<lang>/ section that commits it.
+func mapKey(fc FileChange, test archive.TestID) string {
+	if !fc.Product {
+		return fc.Path
+	}
+	return archive.InputID{}.Via(test, strings.TrimPrefix(fc.Path, productPrefix(test))).String()
 }
 
 // changedFiles returns the files that differ between two revisions' sets
-// of a case's files, or whose reverse maps alone do, by path, each with
-// its diff, what changed in its map and its input lines, and each path
-// after the prefix, which is also the path its map is under. Either case
-// may be nil.
-func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[string][]byte, prefix string) []FileChange {
+// of a case's files, or of its product's, as product says, or whose
+// reverse maps alone do, by path, each with its diff, what changed in its
+// map and its input lines. A product's file's path is under
+// productPrefix. Either case may be nil.
+func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[string][]byte, product bool) []FileChange {
 	ca, cb := cases[0], cases[1]
 	fa, fb := set[0], set[1]
 	paths := map[string]bool{}
@@ -601,9 +625,12 @@ func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[st
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		da, inA := fa[p]
 		db, inB := fb[p]
-		fc := FileChange{Path: prefix + p, Product: prefix != ""}
+		fc := FileChange{Path: p, Product: product}
+		if product {
+			fc.Path = productPrefix(k.test) + p
+		}
 		if inA && inB {
-			fc.Ranges = rangeChanges(ca.mapOf(fc.Path), cb.mapOf(fc.Path))
+			fc.Ranges = rangeChanges(ca.writtenOf(mapKey(fc, k.test)), cb.writtenOf(mapKey(fc, k.test)))
 		}
 		switch {
 		case !inA:

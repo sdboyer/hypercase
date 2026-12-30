@@ -41,11 +41,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
 PASS
-$ edit testdata/export/prices.txtar  # louder's committed inputs delete a path the base lacks, and parse's case of louder's variant commits a stale outcome
+$ edit testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/delete  # louder's committed inputs delete a path the base lacks, and parse's case of louder's variant commits a stale outcome
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/parse/outcome  # louder's committed inputs delete a path the base lacks, and parse's case of louder's variant commits a stale outcome
 $ go test  # chain-a
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
-        perturbation/louder/go/out/parse/go/outcome differs (-golden +got):
+        perturbation/louder/out/parse/outcome differs (-golden +got):
         - panicked
         + passed
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.

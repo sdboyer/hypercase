@@ -1,0 +1,11 @@
+== out/calc/error.txt 21 ==
+A1: B1 doesn't exist
+
+== out/calc/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== out/calc/outcome 22 ==
+passed
+reads dangling
+

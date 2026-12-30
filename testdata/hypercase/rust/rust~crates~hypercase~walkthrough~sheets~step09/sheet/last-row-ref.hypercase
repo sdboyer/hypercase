@@ -1,0 +1,27 @@
+== out/evaluate/outcome 16 ==
+stopped resolve
+
+== out/parse/inputs 0 ==
+
+== out/parse/outcome 7 ==
+passed
+
+== out/resolve/error.txt 51 ==
+A1: B1048576 doesn't exist
+  sheet/A1:1: =B1048576
+
+== out/resolve/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== out/resolve/outcome 33 ==
+passed
+codes S202
+reads dangling
+
+== perturbation/looped/declined 63 ==
+the base states dangling, which looped neither gives nor keeps
+
+== perturbation/renamed/declined 55 ==
+A1: B1048576 is on the last row, so it can't move down
+

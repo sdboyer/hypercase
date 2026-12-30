@@ -39,11 +39,11 @@ stack overflow
 circular
 -- gaps --
 echo/go A cycle is an error, not a crash. Waits on sheets#9.
--- out/echo/go/error.txt --
+$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/echo/error.txt
 stack overflow
--- out/echo/go/inputs --
+$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/echo/inputs
 error.txt
--- out/echo/go/outcome --
+$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/echo/outcome
 panicked
 $ go test  # judged
 --- PASS: TestCorpus

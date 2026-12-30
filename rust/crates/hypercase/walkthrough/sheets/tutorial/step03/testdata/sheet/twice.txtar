@@ -4,13 +4,3 @@ A1 is twice B1.
 --+---------+---------+
 1 | =B1*2   | 3       |
 2 |         |         |
--- out/evaluate/rust/inputs --
-table.txt
-  all inputs
--- out/evaluate/rust/outcome --
-passed
--- out/evaluate/rust/table.txt --
-  |    A    |    B    |
---+---------+---------+
-1 | 6       | 3       |
-2 |         |         |

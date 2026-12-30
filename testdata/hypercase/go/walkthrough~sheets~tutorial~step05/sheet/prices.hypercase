@@ -1,0 +1,13 @@
+== out/evaluate/inputs 23 ==
+table.txt
+  all inputs
+
+== out/evaluate/outcome 7 ==
+passed
+
+== out/evaluate/table.txt 96 ==
+  |    A    |    B    |
+--+---------+---------+
+1 | 4       | 6       |
+2 | 10      |         |
+

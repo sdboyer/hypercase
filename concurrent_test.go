@@ -34,11 +34,12 @@ func messagesOf(out, test string) string {
 // until both have come, which they can only where their inputs run at once.
 // Then a's case fails, and each case writes its values and its stderr: each
 // case's messages are its own, and the update writes b's case, to b's
-// archive alone, and nothing of a's, whose case fails.
+// directory in the harness directory alone, and nothing of a's, whose case
+// fails.
 func TestConcurrentInputsMeet(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "concurrent-meet")
-	a := s.read("testdata/script/a.txtar")
+	a, b := s.read("testdata/script/a.txtar"), s.read("testdata/script/b.txtar")
 	r := s.runByTest("concurrent-meet", false, "-test.parallel=2")
 	s.fails(r, "a fails on purpose")
 	own := func(r result) {
@@ -55,10 +56,15 @@ func TestConcurrentInputsMeet(t *testing.T) {
 	s.fails(r, "a fails on purpose")
 	own(r)
 	s.same("testdata/script/a.txtar", a)
-	s.cat("testdata/script/b.txtar")
-	if b := s.read("testdata/script/b.txtar"); !bytes.Contains(b, []byte("-- out/echo/go/stderr.txt --\nwritten by b\n")) || bytes.Contains(b, []byte("written by a")) {
-		t.Errorf("the update didn't write b's case alone to b's archive:\n%s", b)
+	s.same("testdata/script/b.txtar", b)
+	s.catInput("testdata/script/b.txtar")
+	s.bytesAre(harnessDir(".")+"script/b.hypercase/out/echo/stderr.txt", "written by b\n")
+	for _, p := range s.filesUnder(harnessDir(".") + "script/b.hypercase") {
+		if bytes.Contains(s.read(p), []byte("written by a")) {
+			t.Errorf("the update wrote what a's case did to b's file %s", p)
+		}
 	}
+	s.noneMatch("/script/a.hypercase/", "the update writes nothing of a's case, which fails")
 	r = s.runByTest("concurrent-meet", false, "-test.parallel=2")
 	s.fails(r, "a fails on purpose")
 	own(r)
@@ -84,7 +90,7 @@ func TestConcurrentInputsAsOneAtATime(t *testing.T) {
 		}
 	}
 	r := on.runByTest("concurrent", false)
-	on.fails(r, "echo fails on purpose", "no registry claims out/gone/go/values.txt", "out/echo/go/values.txt has no golden.")
+	on.fails(r, "echo fails on purpose", "testdata/hypercase/go/_top/script/calm.hypercase/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over testdata/script/.", "out/echo/values.txt has no golden.")
 	same(r, off.execByTest("one-at-a-time", nil))
 	r = on.runByTest("concurrent", true)
 	on.fails(r, "The root-package check for the module-root corpus runs in normal runs")
@@ -100,8 +106,8 @@ func TestConcurrentInputsAsOneAtATime(t *testing.T) {
 			t.Errorf("the update one at a time wrote %s, and the update at once didn't", p)
 		}
 	}
-	on.cat("testdata/script/new.txtar")
-	on.cat("testdata/checks/cases.txt")
+	on.catInput("testdata/script/new.txtar")
+	on.cat(harnessDir(".") + "checks/cases.txt")
 	r = on.runByTest("concurrent", false)
 	on.fails(r, "echo fails on purpose")
 	same(r, off.execByTest("one-at-a-time", nil))

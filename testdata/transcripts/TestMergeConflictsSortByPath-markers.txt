@@ -1,0 +1,83 @@
+# main and the branch each change the code, and the repository's attributes leave merge set for testdata/hypercase/
+$ edit .gitattributes  # what the repository says of its files
+$ edit testdata/script/twice.txtar  # an input
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # merge-do
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ git init -q -b main --object-format=sha1
+$ git add -A
+$ git commit -q -m the base
+$ git checkout -q -b branch
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # merge-other
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ git add -A
+$ git commit -q -m the branch
+$ git checkout -q main
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # merge-alt
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ git add -A
+$ git commit -q -m main
+$ git checkout -q branch
+$ git merge -q main
+Auto-merging testdata/hypercase/go/_top/registry.json
+CONFLICT (content): Merge conflict in testdata/hypercase/go/_top/registry.json
+Auto-merging testdata/hypercase/go/_top/script/twice.hypercase
+CONFLICT (content): Merge conflict in testdata/hypercase/go/_top/script/twice.hypercase
+Automatic merge failed; fix conflicts and then commit the result.
+[exit 1]
+$ git diff --name-only --diff-filter=U
+testdata/hypercase/go/_top/registry.json
+testdata/hypercase/go/_top/script/twice.hypercase
+$ go test  # merge-alt
+    testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
+            "suites": [
+              {
+                "name": "echo",
+        - <<<<<<< HEAD
+        -       "description": "Does what the input's other/ tree says.",
+        - =======
+                "description": "Does what the input's alt/ tree says.",
+        - >>>>>>> main
+                "consumes": {
+                  "spelling": "hypercase_test.Script",
+                  "path": "github.com/sdboyer/hypercase_test.Script"
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    testdata/hypercase/go/_top/registry.json has git's conflict markers at byte 657. An update writes every file under testdata/hypercase/, and no one merges them by hand: take the main branch's side of every file under testdata/hypercase/, run each language's update until it changes nothing, then run the tests normally.
+    reading testdata/hypercase/go/_top/script: testdata/hypercase/go/_top/script/twice.hypercase has git's conflict markers at byte 0. An update writes every file under testdata/hypercase/, and no one merges them by hand: take the main branch's side of every file under testdata/hypercase/, run each language's update until it changes nothing, then run the tests normally.
+    reading the files of testdata/script/twice.txtar: testdata/hypercase/go/_top/script/twice.hypercase has git's conflict markers at byte 0. An update writes every file under testdata/hypercase/, and no one merges them by hand: take the main branch's side of every file under testdata/hypercase/, run each language's update until it changes nothing, then run the tests normally.
+    the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+        A suite that applies to no input checks nothing. Add an input it applies to.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+FAIL
+[exit 1]
+$ git checkout --theirs -- testdata/hypercase
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # merge-alt
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ git add -A
+$ git commit -q -m merge main
+$ go test  # merge-alt
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS

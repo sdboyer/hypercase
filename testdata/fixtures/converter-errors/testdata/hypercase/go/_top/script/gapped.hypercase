@@ -1,0 +1,26 @@
+== out/calc/inputs 0 ==
+
+== out/calc/outcome 7 ==
+passed
+
+== out/evaluate/outcome 14 ==
+stopped parse
+
+== out/format/outcome 14 ==
+stopped parse
+
+== out/parse/error.txt 21 ==
+A1: wrongly an error
+
+== out/parse/failure 71 ==
+an error, and the input states none of malformed: A1: wrongly an error
+
+== out/parse/inputs 10 ==
+error.txt
+
+== out/parse/outcome 7 ==
+failed
+
+== out/resolve/outcome 14 ==
+stopped parse
+

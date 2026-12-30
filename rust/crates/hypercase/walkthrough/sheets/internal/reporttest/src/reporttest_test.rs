@@ -11,8 +11,8 @@ use jenny::fs::{Step as Walk, join};
 use jenny::quote::quote_bytes;
 
 use super::{
-    GIT_INIT, KEEP, Step, TOY, TempDir, copy_dir, copy_tree, copy_tutorial, git, git_env, notes,
-    scratch_manifest, scratch_repo, write_file,
+    Edit, GIT_INIT, KEEP, Step, TOY, TempDir, copy_dir, copy_tree, copy_tutorial, git, git_env,
+    notes, scratch_manifest, scratch_repo, write_file,
 };
 
 // Go's TestGoEnv checks that the go env file applies to the go commands the
@@ -254,6 +254,38 @@ fn test_copy_tutorial() {
         .map(|&name| (name.to_owned(), name.to_owned()))
         .collect();
     assert!(got == want, "copied {got:?}, want {want:?}");
+}
+
+/// Go: TestEditDelete. An edit that deletes removes the file it names, or
+/// the directory and everything below it, and leaves the rest of the
+/// workspace.
+#[test]
+fn test_edit_delete() {
+    let repo = TempDir::new();
+    for name in ["a/x.txt", "b/c/y.txt", "b/z.txt", "kept.txt"] {
+        write_file(&join(&[repo.path(), name]), format!("{name}\n").as_bytes())
+            .unwrap_or_else(|err| panic!("{err}"));
+    }
+    for path in ["a/x.txt", "b"] {
+        Edit {
+            path,
+            delete: true,
+            ..Edit::default()
+        }
+        .apply(repo.path());
+    }
+    let mut left = Vec::new();
+    osfs::walk_dir(repo.path(), &mut |p, _, err| {
+        if let Some(err) = err {
+            return Err(err);
+        }
+        if p != repo.path() {
+            left.push(osfs::rel(repo.path(), p)?);
+        }
+        Ok(Walk::Continue)
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(left, ["a", "kept.txt"], "what the workspace has");
 }
 
 /// Go: TestScratchRepo. A report's scratch repository is a new temp dir, or

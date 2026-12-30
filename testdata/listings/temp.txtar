@@ -5,25 +5,3 @@ one cut short; during one, another package's write may be in flight.
 An archive.
 -- in/dir/.hypercase-tmp-a.txtar-1234 --
 Part of a new a.txtar.
--- out/listing/go/inputs --
-listing.txt
-  all inputs
--- out/listing/go/listing.txt --
-outside an update:
-  refused: dir/.hypercase-tmp-a.txtar-1234 is a temp file left by a write that was cut short.
-  Delete it.
-during an update:
-  a, at dir/a.txtar
--- out/listing/go/outcome --
-passed
--- out/listing/rust/inputs --
-listing.txt
-  all inputs
--- out/listing/rust/listing.txt --
-outside an update:
-  refused: dir/.hypercase-tmp-a.txtar-1234 is a temp file left by a write that was cut short.
-  Delete it.
-during an update:
-  a, at dir/a.txtar
--- out/listing/rust/outcome --
-passed

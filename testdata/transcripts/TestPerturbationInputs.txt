@@ -21,32 +21,33 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/script/twice.txtar  # edit upper's input by hand, and add one it doesn't make
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # edit upper's input by hand, and add one it doesn't make
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/z.txt  # edit upper's input by hand, and add one it doesn't make
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         upper's variant of the base differs from its committed inputs:
-        perturbation/upper/go/in/do/out/values.txt differs (-committed +made):
+        perturbation/upper/in/do/out/values.txt differs (-committed +made):
         - A1 SEVEN
         + A1 SIX
-        perturbation/upper/go/in/do/out/z.txt is no longer made
+        perturbation/upper/in/do/out/z.txt is no longer made
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
-        perturbation/upper/go/out/echo/go/inputs differs (-golden +got):
+        perturbation/upper/out/echo/inputs differs (-golden +got):
           values.txt
             perturbation/upper/in/do/out/values.txt
         + z.txt
         +   perturbation/upper/in/do/out/z.txt
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
-        perturbation/upper/go/out/echo/go/values.txt differs (-golden +got):
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs. Run it, fix what it reports, and read the diff before committing.
+        perturbation/upper/out/echo/values.txt differs (-golden +got):
         - A1 SIX
         + A1 SEVEN
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
-        perturbation/upper/go/out/echo/go/z.txt has no golden.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs. Run it, fix what it reports, and read the diff before committing.
+        perturbation/upper/out/echo/z.txt has no golden.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs. Run it, fix what it reports, and read the diff before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs
@@ -89,13 +90,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/script/twice.txtar  # remove upper's inputs, and leave its outputs
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # remove upper's inputs, and leave its outputs
 $ go test  # perturbations
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
-        upper's variant of the base isn't written: the archive holds none of its inputs.
+        upper's variant of the base isn't written: its owner's harness directory has none of its inputs.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

@@ -1,0 +1,13 @@
+== out/calc/error.txt 51 ==
+A1: B1048576 doesn't exist
+  sheet/A1:1: =B1048576
+
+== out/calc/inputs 28 ==
+error.txt
+  in/sheet/A1:1-1
+
+== out/calc/outcome 33 ==
+passed
+codes S202
+reads dangling
+

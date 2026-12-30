@@ -1,0 +1,449 @@
+// Ported from github.com/sdboyer/hypercase/internal/subtree/subtree.go.
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::error::Error as StdError;
+use std::fmt;
+
+use jenny::fs::{FileMode, Fs};
+
+use super::pack::{EXT, pack, unpack};
+use crate::archive::{
+    self, Archive, DECLINED, DELETE, IN, InputId, InputKind, Section, TestId, VIA,
+    parse_harness_path, parse_member, valid_name,
+};
+use crate::internal::registry::{self, Declared, Reg};
+use crate::internal::{osfs, tempwrite};
+
+/// The directory of a harness directory's findings, one file for each
+/// corpus check, named `<check>.txt`. Go: ChecksDir.
+pub const CHECKS_DIR: &str = archive::CHECKS_DIR;
+
+/// The path of an archive's packed file in a harness directory, below it:
+/// `<corpus>/<archive>.hypercase`. Go: PackedFile.
+pub fn packed_file(corpus: &str, name: &str) -> String {
+    format!("{corpus}/{name}{EXT}")
+}
+
+/// The name of the archive whose packed file has the given name, an entry
+/// of a corpus's directory in a harness directory, where it is one: the
+/// name of an archive with [`EXT`] after it. Go: ArchiveOf.
+pub fn archive_of(entry: &str) -> Option<&str> {
+    entry.strip_suffix(EXT).filter(|name| valid_name(name))
+}
+
+/// The packed file and the member's name of `p`, a member's location as a
+/// message names it: the packed file's slash path, a slash and the
+/// member's name, where `p` is one: where it has a packed file's name,
+/// `<archive>.hypercase`, before a slash. Go: SplitMember.
+pub fn split_member(p: &str) -> Option<(&str, &str)> {
+    let sep = format!("{EXT}/");
+    let mut i = 0;
+    while let Some(j) = p[i..].find(&sep) {
+        let (file, name) = (&p[..i + j + EXT.len()], &p[i + j + EXT.len() + 1..]);
+        if archive_of(&jenny::fs::base(file)).is_some() && !name.is_empty() {
+            return Some((file, name));
+        }
+        i += j + EXT.len();
+    }
+    None
+}
+
+/// What a harness directory of one language has for one archive: the
+/// members of its packed file the layout places, and those it has no place
+/// for. Go: Files.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Files {
+    /// The members the layout places, each named as the archive's grammar
+    /// names it, by [`parse_harness_path`], in the packed file's order.
+    pub sections: Vec<Section>,
+    /// The names of the members the layout has no place for, in the packed
+    /// file's order, which is sorted.
+    pub unknown: Vec<String>,
+}
+
+/// A symbolic link in a harness directory, which no reader follows, since
+/// a revision's tree has no files under one. Go: LinkError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkError {
+    /// Its slash path in the tree read.
+    pub path: String,
+}
+
+/// Go: `*LinkError`'s Error method.
+impl fmt::Display for LinkError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to",
+            self.path
+        )
+    }
+}
+
+impl StdError for LinkError {}
+
+impl From<LinkError> for jenny::Error {
+    fn from(e: LinkError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
+/// A file other than a directory where a harness directory, or a corpus's
+/// directory in one, would be. The report lists one in a harness directory
+/// as a file the layout has no place for, and every other reader refuses
+/// it. Go: NotDirError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotDirError {
+    /// Its slash path in the tree read.
+    pub path: String,
+    /// Whether it is where a corpus's directory would be.
+    pub corpus: bool,
+}
+
+/// Go: `*NotDirError`'s Error method.
+impl fmt::Display for NotDirError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.corpus {
+            return write!(
+                f,
+                "{} is no directory, and a harness directory has a directory for each corpus, of its archives' packed files",
+                self.path
+            );
+        }
+        write!(
+            f,
+            "{} is no directory, and a package's harness directory is one",
+            self.path
+        )
+    }
+}
+
+impl StdError for NotDirError {}
+
+impl From<NotDirError> for jenny::Error {
+    fn from(e: NotDirError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
+/// The members the harness directory `dir`, a slash path in `fsys`, of the
+/// language `lang`, has for the archive of the given name in the corpus:
+/// those of its packed file, `<corpus>/<archive>.hypercase`. An archive
+/// with no packed file there has no members. A symbolic link in place of
+/// the packed file, of the corpus's directory or of the harness directory
+/// is a [`LinkError`], another file that isn't a directory in place of
+/// either directory is a [`NotDirError`], and a packed file [`unpack`]
+/// can't read is the [`FormatError`](super::FormatError) or
+/// [`conflict::Error`](crate::internal::conflict::Error) it gives, with its
+/// path. A member the layout has no place for, by [`parse_harness_path`],
+/// is unknown, and so is a declined member that isn't UTF-8, which a
+/// reason is not. Go: Read.
+pub fn read(
+    fsys: &dyn Fs,
+    dir: &str,
+    lang: &str,
+    corpus: &str,
+    name: &str,
+) -> Result<Files, jenny::Error> {
+    let file = jenny::fs::join(&[dir, &packed_file(corpus, name)]);
+    let mut f = Files::default();
+    for p in [
+        dir.to_owned(),
+        jenny::fs::join(&[dir, corpus]),
+        file.clone(),
+    ] {
+        match fsys.lstat(&p) {
+            Err(err) if err.is_not_exist() => return Ok(f),
+            Err(err) => return Err(err),
+            Ok(fi) if fi.mode().0 & FileMode::SYMLINK.0 != 0 => {
+                return Err(LinkError { path: p }.into());
+            }
+            Ok(fi) if p != file && !fi.is_dir() => {
+                let corpus = p != dir;
+                return Err(NotDirError { path: p, corpus }.into());
+            }
+            Ok(fi) if p == file && !fi.mode().is_regular() => {
+                return Err(jenny::Error::new(format!(
+                    "{p} is no file, and a harness directory has an archive's members in a file, {}",
+                    packed_file(corpus, "<archive>")
+                )));
+            }
+            Ok(_) => {}
+        }
+    }
+    let data = fsys.read_file(&file)?;
+    let ms = unpack(&data).map_err(|e| e.named(&file))?;
+    for mb in ms {
+        match parse_harness_path(lang, &mb.name) {
+            Ok(m) if !(m.top() == DECLINED && std::str::from_utf8(&mb.data).is_err()) => {
+                f.sections.push(Section {
+                    name: m.to_string(),
+                    data: mb.data,
+                });
+            }
+            _ => f.unknown.push(mb.name),
+        }
+    }
+    Ok(f)
+}
+
+/// A member two harness directories that a reader merges each have a file
+/// of. Go: DuplicateError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuplicateError {
+    /// The member, as the archive's grammar names it.
+    pub name: String,
+}
+
+/// Go: `*DuplicateError`'s Error method.
+impl fmt::Display for DuplicateError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "two harness directories each have a file of {}",
+            self.name
+        )
+    }
+}
+
+impl StdError for DuplicateError {}
+
+impl From<DuplicateError> for jenny::Error {
+    fn from(e: DuplicateError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
+/// The archive `a`, which has only what people write, with the sections of
+/// each of `files` added, in their places, as
+/// [`Archive::place`](crate::archive::Archive::place) places them. A name
+/// two of them have, or `a` has, is a [`DuplicateError`]. Go: Merge.
+pub fn merge(a: &Archive, files: &[Vec<Section>]) -> Result<Archive, jenny::Error> {
+    let mut m = Archive {
+        comment: a.comment.clone(),
+        sections: a.sections.clone(),
+    };
+    let mut seen: HashSet<&str> = a.sections.iter().map(|s| s.name.as_str()).collect();
+    for ss in files {
+        for s in ss {
+            if !seen.insert(s.name.as_str()) {
+                return Err(DuplicateError {
+                    name: s.name.clone(),
+                }
+                .into());
+            }
+            m.sections.push(s.clone());
+        }
+    }
+    Ok(m.place())
+}
+
+/// The archive `a`, which has only what people write, of the given name in
+/// the corpus, merged with the members of its packed files that the
+/// registries `d` say each package's update writes, read from `fsys`,
+/// rooted at the top of the repository: of each test, those of the harness
+/// directory of the package that owns it, its via/ only a file
+/// converter's, and of each perturbation's variants' inputs, those of the
+/// package that owns the perturbation, in every language. It returns too
+/// the members it leaves out of the archive's packed file in each
+/// registry's harness directory, each by its packed file's slash path from
+/// the top, a slash and its name, sorted: those no update of the package
+/// writes, and those the layout has no place for. What else a harness
+/// directory has is the business of its package's run, which fails on it,
+/// as a stale entry or a file or member the layout has no place for. Go:
+/// ReadDeclared.
+pub fn read_declared(
+    fsys: &dyn Fs,
+    d: &Declared,
+    corpus: &str,
+    name: &str,
+    a: &Archive,
+) -> Result<(Archive, Vec<String>), jenny::Error> {
+    read_declared_with(
+        &mut |dir, lang| read(fsys, dir, lang, corpus, name),
+        d,
+        corpus,
+        name,
+        a,
+    )
+}
+
+/// [`read_declared`], reading the archive's members in each harness
+/// directory, `dir`, of the language `lang`, with `read_dir`, which returns
+/// what [`read`] would. Go: ReadDeclaredWith.
+pub fn read_declared_with(
+    read_dir: &mut dyn FnMut(&str, &str) -> Result<Files, jenny::Error>,
+    d: &Declared,
+    corpus: &str,
+    name: &str,
+    a: &Archive,
+) -> Result<(Archive, Vec<String>), jenny::Error> {
+    let writes = d.corpus(corpus).map(|c| declared_writes(d, c, a));
+    let mut files = Vec::new();
+    let mut left = Vec::new();
+    for g in &d.regs {
+        let harness = registry::dir_of(&g.lang, &g.dir);
+        let file = jenny::fs::join(&[harness.as_str(), &packed_file(corpus, name)]);
+        let f = read_dir(&harness, &g.lang)?;
+        let mut written = Vec::new();
+        for s in f.sections {
+            let m = parse_member(&s.name).expect("a member read named");
+            if writes.as_ref().is_some_and(|w| w.writes(g, &m)) {
+                written.push(s);
+            } else {
+                left.push(format!("{file}/{}", m.harness_path()));
+            }
+        }
+        for u in &f.unknown {
+            left.push(format!("{file}/{u}"));
+        }
+        files.push(written);
+    }
+    let m = merge(a, &files)?;
+    left.sort();
+    Ok((m, left))
+}
+
+/// Whether, by the registries, the update of a registry's package writes
+/// the file of a member of an archive of a corpus: [`DeclaredWrites::writes`].
+/// Go: the func declaredWrites returns.
+struct DeclaredWrites<'d> {
+    d: &'d Declared,
+    variants: HashSet<InputId>,
+    owners: HashMap<&'d TestId, &'d Reg>,
+    perturbations: HashMap<&'d InputId, &'d Reg>,
+}
+
+/// What the update of each registry's package writes of an archive `a` of
+/// the corpus `c`, by the registries `d`. Go: declaredWrites.
+fn declared_writes<'d>(
+    d: &'d Declared,
+    c: &'d registry::Corpus,
+    a: &Archive,
+) -> DeclaredWrites<'d> {
+    let mut owners = HashMap::new();
+    for t in d.owned(&c.dir) {
+        owners.insert(&t.id, t.owner.as_ref().expect("an owned test has an owner"));
+    }
+    DeclaredWrites {
+        d,
+        variants: archive::variants(a).into_iter().map(|v| v.id).collect(),
+        owners,
+        perturbations: c
+            .perturbations
+            .iter()
+            .map(|cp| (&cp.id, &cp.owner))
+            .collect(),
+    }
+}
+
+impl DeclaredWrites<'_> {
+    /// Whether the update of the package of the registry `g` writes the
+    /// file of the member `m`.
+    fn writes(&self, g: &Reg, m: &archive::Member) -> bool {
+        let same = |x: &Reg, y: &Reg| x.lang == y.lang && x.dir == y.dir;
+        let r#in = m.input();
+        match r#in.kind() {
+            Some(InputKind::Variant) if !self.variants.contains(r#in) => return false,
+            Some(InputKind::Perturbation) => {
+                let Some(o) = self.perturbations.get(r#in) else {
+                    return false;
+                };
+                if [IN, DELETE, DECLINED].contains(&m.top()) {
+                    return same(o, g);
+                }
+            }
+            _ => {}
+        }
+        let Some(o) = self.owners.get(m.test()) else {
+            return false;
+        };
+        if m.top() == VIA
+            && !self
+                .d
+                .test(m.test())
+                .and_then(|t| t.converter())
+                .is_some_and(|l| l.file)
+        {
+            return false;
+        }
+        same(o, g)
+    }
+}
+
+/// Changes the members of the packed file at `file`, on disk, by `edit`,
+/// which gets them by name, and may set and delete them. It writes the file
+/// only where its bytes change, through a temp file renamed over it,
+/// unsynced, as [`tempwrite::unsynced`] writes one, and removes it, with
+/// its corpus's directory where that empties, where no member is left. A
+/// packed file that isn't there has no members, and one [`unpack`] can't
+/// read is the error it gives, with its path, and nothing written.
+/// Only the update of the directory's package writes there, under the
+/// corpus root's lock, taken exclusively, as rootlock says, and a reader
+/// gets the old file or the new one, never part of one. A crash soon after
+/// the rename can leave the file cut short, and the next normal run fails
+/// on it. Go: Rewrite.
+pub fn rewrite(
+    file: &str,
+    edit: impl FnOnce(&mut BTreeMap<String, Vec<u8>>),
+) -> Result<(), jenny::Error> {
+    let (old, exists) = match osfs::read_file(file) {
+        Ok(data) => (data, true),
+        Err(err) if err.is_not_exist() => (Vec::new(), false),
+        Err(err) => return Err(err),
+    };
+    let ms = unpack(&old).map_err(|e| e.named(file))?;
+    let mut members: BTreeMap<String, Vec<u8>> = ms.into_iter().map(|m| (m.name, m.data)).collect();
+    edit(&mut members);
+    if members.is_empty() {
+        if !exists {
+            return Ok(());
+        }
+        osfs::remove(file)?;
+        return prune(&jenny::fs::dir(file), &BTreeSet::from([".".to_owned()]));
+    }
+    let data = pack(&members)?;
+    if exists && old == data {
+        return Ok(());
+    }
+    osfs::mkdir_all(&jenny::fs::dir(file), FileMode(0o755))?;
+    tempwrite::unsynced(file, &data)
+}
+
+/// Removes each directory of `dirs`, slash paths below `dir`, that has
+/// nothing in it, the deepest first, and `dir` itself, `.`, where it is
+/// among them and empty then. It removes no directory above `dir`. Go:
+/// Prune.
+pub fn prune(dir: &str, dirs: &BTreeSet<String>) -> Result<(), jenny::Error> {
+    let mut sorted: Vec<&String> = dirs.iter().filter(|d| *d != ".").collect();
+    sorted.sort_by(|a, b| {
+        b.matches('/')
+            .count()
+            .cmp(&a.matches('/').count())
+            .then_with(|| a.cmp(b))
+    });
+    // "." has no slash, as a directory one level down has none, so it goes
+    // last of all.
+    let dot = ".".to_owned();
+    if dirs.contains(".") {
+        sorted.push(&dot);
+    }
+    for d in sorted {
+        let name = jenny::fs::join(&[dir, d]);
+        match osfs::read_dir(&name) {
+            Err(err) if err.is_not_exist() => continue,
+            Err(err) => return Err(err),
+            Ok(entries) if !entries.is_empty() => continue,
+            Ok(_) => {}
+        }
+        match osfs::remove(&name) {
+            Err(err) if !err.is_not_exist() => return Err(err),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod subtree_test;

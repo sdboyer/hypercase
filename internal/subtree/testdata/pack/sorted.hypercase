@@ -1,0 +1,18 @@
+== out/evaluate/Values.txt 2 ==
+X
+
+== out/evaluate/a 2 ==
+a
+
+== out/evaluate/a-b 2 ==
+-
+
+== out/evaluate/a.txt 2 ==
+.
+
+== out/evaluate/a/b 2 ==
+b
+
+== out/evaluate/values.txt 2 ==
+x
+

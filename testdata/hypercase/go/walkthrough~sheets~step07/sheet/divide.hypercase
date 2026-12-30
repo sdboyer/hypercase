@@ -1,0 +1,85 @@
+== out/evaluate/inputs 53 ==
+values.txt
+  in/sheet/A1
+  in/sheet/B1
+  in/sheet/C1
+
+== out/evaluate/outcome 7 ==
+passed
+
+== out/evaluate/values.txt 21 ==
+A1 #DIV/0!
+B1 1
+C1 0
+
+== out/parse/inputs 0 ==
+
+== out/parse/outcome 7 ==
+passed
+
+== out/resolve/inputs 0 ==
+
+== out/resolve/outcome 7 ==
+passed
+
+== perturbation/looped/in/sheet/A1 4 ==
+=A1
+
+== perturbation/looped/out/evaluate/outcome 16 ==
+stopped resolve
+
+== perturbation/looped/out/parse/inputs 0 ==
+
+== perturbation/looped/out/parse/outcome 7 ==
+passed
+
+== perturbation/looped/out/resolve/error.txt 34 ==
+A1 -> A1: cycle
+  sheet/A1:1: =A1
+
+== perturbation/looped/out/resolve/inputs 48 ==
+error.txt
+  perturbation/looped/in/sheet/A1:1-1
+
+== perturbation/looped/out/resolve/outcome 22 ==
+passed
+reads circular
+
+== perturbation/renamed/delete 27 ==
+sheet/A1
+sheet/B1
+sheet/C1
+
+== perturbation/renamed/in/sheet/A2 7 ==
+=B2/C2
+
+== perturbation/renamed/in/sheet/B2 2 ==
+1
+
+== perturbation/renamed/in/sheet/C2 2 ==
+0
+
+== perturbation/renamed/out/evaluate/inputs 116 ==
+values.txt
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
+
+== perturbation/renamed/out/evaluate/outcome 7 ==
+passed
+
+== perturbation/renamed/out/evaluate/values.txt 21 ==
+A2 #DIV/0!
+B2 1
+C2 0
+
+== perturbation/renamed/out/parse/inputs 0 ==
+
+== perturbation/renamed/out/parse/outcome 7 ==
+passed
+
+== perturbation/renamed/out/resolve/inputs 0 ==
+
+== perturbation/renamed/out/resolve/outcome 7 ==
+passed
+

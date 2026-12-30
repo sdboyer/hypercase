@@ -4,6 +4,8 @@
 use std::collections::BTreeSet;
 use std::error::Error as StdError;
 use std::fmt;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jenny::fs::{DirEntry, FileMode, PathError as FsPathError, Step};
 use jenny::quote::{quote, quote_bytes};
@@ -48,16 +50,116 @@ pub fn others(top: &str, own: &root::RepoDir, roots: &[root::RepoDir]) -> Vec<St
         .collect()
 }
 
-/// Each symbolic link under `dir`, `dir` included, and the walk's error,
-/// which ends it. It follows none, and passes over no directory: an update
-/// writes in the repository's `testdata/hypercase/` and in each corpus's
-/// directory, which may have another corpus root in it, and a run reads a
-/// corpus's directory whole, so each refuses a link anywhere under the
-/// directory it writes in or reads. Go: Links, which returns the links
-/// found before an error with the error; here the error is the second of
-/// the pair.
+/// Each symbolic link under `dir`, `dir` included, in lexical order, or
+/// else the first error a walk in that order meets. It follows none, and
+/// passes over no directory: an update writes in the repository's
+/// `testdata/hypercase/` and in each corpus's directory, which may have
+/// another corpus root in it, and a run reads a corpus's directory whole,
+/// so each refuses a link anywhere under the directory it writes in or
+/// reads.
+///
+/// It reads the directories at each depth several at once: a harness
+/// directory has a directory for each case of each archive, which reads
+/// one after another would wait on in turn. Go: Links; here the error is
+/// the second of the pair.
 pub fn links(dir: &str) -> (Vec<String>, Option<jenny::Error>) {
-    walk_testdata(dir, &[], false, &mut |_, _| {})
+    match osfs::lstat(dir) {
+        Err(err) => return (Vec::new(), Some(err)),
+        Ok(fi) if (fi.mode() & FileMode::SYMLINK).0 != 0 => return (vec![dir.to_owned()], None),
+        Ok(fi) if !fi.is_dir() => return (Vec::new(), None),
+        Ok(_) => {}
+    }
+    let mut links = Vec::new();
+    // The first directory, in lexical order, that couldn't be read, and
+    // why.
+    let mut failed: Option<(String, jenny::Error)> = None;
+    let mut level = vec![dir.to_owned()];
+    while !level.is_empty() {
+        let mut below = Vec::new();
+        for (d, read) in level.iter().zip(read_dirs(&level)) {
+            let entries = match read {
+                Ok(entries) => entries,
+                Err(err) => {
+                    if failed.as_ref().is_none_or(|(at, _)| lexical(d, at).is_lt()) {
+                        failed = Some((d.clone(), err));
+                    }
+                    continue;
+                }
+            };
+            for e in entries {
+                let p = jenny::fs::join(&[d, e.name()]);
+                if (e.type_bits() & FileMode::SYMLINK).0 != 0 {
+                    links.push(p);
+                } else if e.is_dir() {
+                    below.push(p);
+                }
+            }
+        }
+        level = below;
+    }
+    if let Some((_, err)) = failed {
+        return (Vec::new(), Some(err));
+    }
+    links.sort_by(|a, b| lexical(a, b));
+    (links, None)
+}
+
+/// What [`osfs::read_dir`] gives for each of `dirs`, in their order, read
+/// several at once. Go: readDirs.
+fn read_dirs(dirs: &[String]) -> Vec<Result<Vec<DirEntry>, jenny::Error>> {
+    let read: Vec<OnceLock<Result<Vec<DirEntry>, jenny::Error>>> =
+        dirs.iter().map(|_| OnceLock::new()).collect();
+    let workers = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(dirs.len());
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(d) = dirs.get(i) else {
+                        break;
+                    };
+                    let _ = read[i].set(osfs::read_dir(d));
+                }
+            });
+        }
+    });
+    read.into_iter()
+        .map(|r| r.into_inner().expect("each directory read"))
+        .collect()
+}
+
+/// Compares two paths on disk in the order a walk in lexical order reaches
+/// them: each directory before what is under it, and the entries of a
+/// directory in the order of their names. Go: lexical.
+fn lexical(a: &str, b: &str) -> std::cmp::Ordering {
+    a.split('/').cmp(b.split('/'))
+}
+
+/// Each symbolic link under `dir`, `dir` included, as [`links`] finds them,
+/// but passing over `skip`, a directory under `dir`, and what is under it:
+/// an update walks the repository's testdata/ so, and walks only its own
+/// harness directory under testdata/hypercase/, where it writes. Go:
+/// LinksOutside, which returns the links found before an error with the
+/// error; here the error is the second of the pair.
+pub fn links_outside(dir: &str, skip: &str) -> (Vec<String>, Option<jenny::Error>) {
+    let mut links = Vec::new();
+    let err = osfs::walk_dir(dir, &mut |p, d, err| {
+        if let Some(err) = err {
+            return Err(err);
+        }
+        let d = d.expect("an entry the walk read");
+        if (d.type_bits() & FileMode::SYMLINK).0 != 0 {
+            links.push(p.to_owned());
+        } else if p == skip && d.is_dir() {
+            return Ok(Step::SkipDir);
+        }
+        Ok(Step::Continue)
+    })
+    .err();
+    (links, err)
 }
 
 /// Walks `td` for [`testdata`], passing over `others`, or for [`links`],
@@ -171,10 +273,10 @@ pub fn is_file(p: &str) -> bool {
 
 /// Why `path` is no archive of the corpus root `root`, or `Ok` when it is
 /// one: a file of a corpus's directory, `testdata/<corpus>/<archive>.txtar`
-/// under the root, where the corpus's directory is not `testdata/checks/`,
-/// which holds corpus checks' findings, and each name follows the naming
-/// rule. Only such an archive's cases run, so only it is one an update
-/// writes. The error ends with the fix: it is a [`PathError`], but where
+/// under the root, where the corpus's directory is not `checks`, the name
+/// of a harness directory's directory of corpus checks' findings, and each
+/// name follows the naming rule. Only such an archive's cases run, so only
+/// its cases' files are ones an update writes. The error ends with the fix: it is a [`PathError`], but where
 /// the path can't be made relative to the root.
 pub fn check_path(root: &str, path: &str) -> Result<(), jenny::Error> {
     let abs_root = osfs::abs(root)?;
@@ -283,7 +385,7 @@ fn not_txtar(file: &str) -> String {
 /// fix. The name is bytes, as a directory's entry has it. Go: badName.
 fn bad_name(name: &[u8]) -> String {
     format!(
-        "the archive's name, {}, breaks the naming rule: {NAME_RULE}, so none of its cases run, and no update writes it",
+        "the archive's name, {}, breaks the naming rule: {NAME_RULE}, so none of its cases run, and no update writes its files",
         quote_bytes(name)
     )
 }

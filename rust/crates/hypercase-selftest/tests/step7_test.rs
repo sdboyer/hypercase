@@ -35,7 +35,7 @@ fn test_variants() {
         ] {
             s.result(&u, case, Status::Pass);
         }
-        s.cat(TWICE);
+        s.cat_input(TWICE);
         s.has_sections(
             TWICE,
             &[
@@ -109,16 +109,16 @@ fn test_variant_gaps() {
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    variant/more/gaps, line 1, marks the case: \"echo/rust b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/rust/b.txt differs (-committed +got):"],
+            &["script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    variant/more/gaps, line 1, marks the case: \"echo/rust b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):"],
         );
         if r.status("script/twice/echo") == Some(Status::Fail) {
             s.error("script/twice/echo fails, and shouldn't");
         }
         // An update leaves the known gap as it is.
-        let before = s.read(TWICE);
+        let before = s.merged(TWICE);
         let r = s.update("variants", &[]);
         s.fails(&r, &["marks the case: \""]);
-        s.same(TWICE, &before);
+        s.same_merged(TWICE, &before);
         s.done();
     });
 }
@@ -186,7 +186,7 @@ fn test_shared_gaps() {
         );
         let r = s.update("variants", &[]);
         s.passes(&r);
-        s.cat(negative);
+        s.cat_input(negative);
         let failure =
             "an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n";
         s.has_sections(
@@ -203,7 +203,7 @@ fn test_shared_gaps() {
             ],
             &["variant/fixed/out/echo/rust/failure"],
         );
-        let written = s.read(negative);
+        let written = s.merged(negative);
         let r = s.normal("variants", &[]);
         s.passes(&r);
 
@@ -216,16 +216,16 @@ fn test_shared_gaps() {
                 "b1 is three times a1\n",
             ),
         );
-        let want = "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/rust/b.txt differs (-committed +got):";
+        let want = "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):";
         let r = s.normal("variants", &[]);
         s.fails(&r, &[want]);
         not_failed(&mut s, &r, "script/negative/echo");
         not_failed(&mut s, &r, "script/negative/variant/summed/echo");
-        let before = s.read(negative);
+        let before = s.merged(negative);
         let r = s.update("variants", &[]);
         s.fails(&r, &[want]);
-        s.same(negative, &before);
-        s.write(negative, &written, "put it back");
+        s.same_merged(negative, &before);
+        s.restore_merged(negative, &written, "put it back");
 
         // A variant's own line outranks it, whatever the case's failure.
         s.edit(
@@ -238,7 +238,7 @@ fn test_shared_gaps() {
             &r,
             &["variant/kept/gaps, line 1, marks the case: \"echo/rust A negative number beside another is valid. Waits on sheets#4.\""],
         );
-        s.write(negative, &written, "put it back");
+        s.restore_merged(negative, &written, "put it back");
 
         // A case that fails otherwise isn't marked, and fails as an
         // unmarked case does, naming the line and the failure it marks.
@@ -257,14 +257,14 @@ fn test_shared_gaps() {
             &["script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the case where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gap of its own."],
         );
         not_failed(&mut s, &r, "script/negative/variant/doubled/echo");
-        let before = s.read(negative);
+        let before = s.merged(negative);
         let r = s.update("variants", &[]);
         s.fails(
             &r,
             &["Fix the code or the test, or give the variant a gap of its own."],
         );
-        s.same(negative, &before);
-        s.write(negative, &written, "put it back");
+        s.same_merged(negative, &before);
+        s.restore_merged(negative, &written, "put it back");
 
         // Removing the line unmarks every case it marked.
         s.edit(
@@ -284,7 +284,7 @@ fn test_shared_gaps() {
         s.result(&r, "script/negative/variant/summed/echo", Status::Fail);
         not_failed(&mut s, &r, "script/negative/variant/kept/echo");
         not_failed(&mut s, &r, "script/negative/variant/moved/echo");
-        s.write(negative, &written, "put it back");
+        s.restore_merged(negative, &written, "put it back");
 
         // Where the base's case passes, its own line is closed, and the
         // variant/* line marks no case, which fails too.
@@ -302,7 +302,7 @@ fn test_shared_gaps() {
                 "gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.",
             ],
         );
-        s.write(negative, &written, "put it back");
+        s.restore_merged(negative, &written, "put it back");
 
         // A line that marks no case fails, in every run, updates included.
         s.edit(negative, "drop the variants the line marks", |a| {
@@ -328,7 +328,7 @@ fn test_shared_gaps() {
         );
         let r = s.normal("variants", &[]);
         s.passes(&r);
-        s.write(negative, &written, "put it back");
+        s.restore_merged(negative, &written, "put it back");
 
         // The harness's filter can pick a marked case alone: the base's
         // committed failure stands in for its run's.
@@ -362,7 +362,7 @@ b1 is twice a1
         s.fails(&r, &[panics_none]);
         s.result(&r, "script/panics/variant/doubled/echo", Status::Fail);
         not_failed(&mut s, &r, "script/panics/echo");
-        s.remove(panics, "remove it");
+        s.remove_archive(panics, "remove it");
 
         // A case that fails with the base's failure and then panics isn't
         // marked: the panic is no part of the base's gap.
@@ -378,7 +378,7 @@ b1 is twice a1
         s.fails(&r, &["echo panicked: boom"]);
         s.result(&r, "script/negative/variant/summed/echo", Status::Fail);
         not_failed(&mut s, &r, "script/negative/variant/doubled/echo");
-        s.write(negative, &written, "put it back");
+        s.restore_merged(negative, &written, "put it back");
 
         // Where the base and its one variant each fail and then panic, the
         // line marks no case, and says the variant's case panicked too.
@@ -409,7 +409,7 @@ b1 is twice a1
             &r,
             &["no hand-written variant's case of echo/rust that the variant's own gaps don't mark fails"],
         );
-        s.remove(boom, "remove it");
+        s.remove_archive(boom, "remove it");
 
         // A variant whose case panics without failing didn't fail with the
         // base's failure, even where the base's has no text.
@@ -436,14 +436,15 @@ do/fail
             &["gaps, line 2, marks the case of echo/rust in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/rust that the variant's own gaps don't mark fails with the base's failure."],
         );
         s.lacks(&r, &["panicked too"]);
-        s.remove(mute, "remove it");
+        s.remove_archive(mute, "remove it");
 
-        // The root-package check reads the line's marks from the committed
-        // failure files: it keeps strip from removing doubled's sections of
-        // a test no registry has.
+        // The files of a test no registry has are stale entries of the
+        // harness directory they are in, though lines of the gaps mark them:
+        // a gap keeps no file that no update writes any longer, and each of
+        // its lines names a test no registry has.
         s.edit(
             negative,
-            "sections and lines of a test no registry has",
+            "files and lines of a test no registry has",
             |a| {
                 set(
                     "gaps",
@@ -460,8 +461,16 @@ do/fail
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["testdata/script/negative.txtar: no registry claims out/shout/rust/failure and variant/doubled/out/shout/rust/failure: no rust test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases or variants of theirs, so that strip removes them;"],
+            &[
+                "testdata/script/negative.txtar: gaps, line 3, names shout/rust, and no rust registry has a test named shout over the corpus script.",
+                "testdata/script/negative.txtar: gaps, line 4, names shout/rust, and no rust registry has a test named shout over the corpus script.",
+                "testdata/hypercase/rust/_top/script/negative.hypercase/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.",
+                "testdata/hypercase/rust/_top/script/negative.hypercase/variant/doubled/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.",
+            ],
         );
+        let r = s.update("variants", &[]);
+        s.passes(&r);
+        s.has_sections(negative, &[], &["out/shout/", "variant/doubled/out/shout/"]);
         s.done();
     });
 }
@@ -529,8 +538,9 @@ b1 is twice a1
 }
 
 /// TestVariantRootCheck: the root-package check reads each variant's
-/// description, flaws and gaps, and the sections no registry claims
-/// in any input.
+/// description, flaws and gaps. A variant's files that no update of the
+/// package writes, of a test it doesn't own or a perturbation its corpus
+/// type doesn't list, are stale entries of its harness directory.
 #[test]
 fn test_variant_root_check() {
     run("TestVariantRootCheck", || {
@@ -539,7 +549,7 @@ fn test_variant_root_check() {
         s.passes(&r);
         s.edit(
             TWICE,
-            "a variant with no about, states and lines nothing declares, and sections no registry claims",
+            "a variant with no about, states and lines nothing declares, and files no update writes",
             |a| {
                 drop_sections("variant/blank/about")(a);
                 insert("variant/more/flaws", "loopy\n", "variant/more/out/")(a);
@@ -562,8 +572,8 @@ fn test_variant_root_check() {
                 "testdata/script/twice.txtar: variant/more/flaws states loopy, and no registry under the workspace-root corpus lists a flaw of that name.",
                 "testdata/script/twice.txtar: variant/more/gaps, line 1, names format/rust, and no rust registry has a test named format over the corpus script.",
                 "testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/rust, and no corpus type of testdata/script/ in a rust registry lists a perturbation named nope.\nList the perturbation, or remove the line.",
-                "testdata/script/twice.txtar: no registry claims variant/more/out/shout/rust/values.txt: no rust test named shout runs over the corpus script.",
-                "testdata/script/twice.txtar: no registry claims perturbation/nope/rust/in/do/out/values.txt and perturbation/nope/rust/out/echo/rust/values.txt: no corpus type of testdata/script/ in a rust registry lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove the gap on line 1 of gaps, which marks a case or a variant of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope/rust at the workspace root.",
+                "testdata/hypercase/rust/_top/script/twice.hypercase/variant/more/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
+                "testdata/hypercase/rust/_top/script/twice.hypercase/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation nope.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
             ],
         );
         s.done();
@@ -593,18 +603,18 @@ fn test_variant_form() {
                 )(a);
             },
         );
-        let before = s.read(TWICE);
+        let before = s.merged(TWICE);
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes it:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together"],
+            &["testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes its files:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together"],
         );
         let r = s.update("variants", &[]);
         s.contains(
             &r,
-            &["testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them."],
+            &["testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them."],
         );
-        s.same(TWICE, &before);
+        s.same_merged(TWICE, &before);
         s.done();
     });
 }
@@ -711,9 +721,9 @@ fn test_perturbations() {
             ],
         );
         for a in ["twice", "errs", "garbled"] {
-            s.cat(&format!("testdata/script/{a}.txtar"));
+            s.cat_input(&format!("testdata/script/{a}.txtar"));
         }
-        s.cat("testdata/hypercase/rust/..json");
+        s.cat("testdata/hypercase/rust/_top/registry.json");
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
         s.done();
@@ -728,7 +738,7 @@ fn test_perturbation_inputs() {
         let mut s = sandbox("TestPerturbationInputs", "perturbations");
         let r = s.update("perturbations", &[]);
         s.passes(&r);
-        let fresh = s.read(TWICE);
+        let fresh = s.merged(TWICE);
 
         s.edit(
             TWICE,
@@ -746,16 +756,16 @@ fn test_perturbation_inputs() {
         s.fails(
             &r,
             &[
-                "script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n    upper's variant of the base differs from its committed inputs:\n    perturbation/upper/rust/in/do/out/values.txt differs (-committed +made):",
-                "perturbation/upper/rust/in/do/out/z.txt is no longer made\n    If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing.",
+                "script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n    upper's variant of the base differs from its committed inputs:\n    perturbation/upper/in/do/out/values.txt differs (-committed +made):",
+                "perturbation/upper/in/do/out/z.txt is no longer made\n    If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing.",
                 // The cases read the committed inputs.
-                "perturbation/upper/rust/out/echo/rust/values.txt differs (-golden +got):",
-                "perturbation/upper/rust/out/echo/rust/z.txt has no golden.",
+                "perturbation/upper/out/echo/values.txt differs (-golden +got):",
+                "perturbation/upper/out/echo/z.txt has no golden.",
             ],
         );
         let r = s.update("perturbations", &[]);
         s.passes(&r);
-        s.same(TWICE, &fresh);
+        s.same_merged(TWICE, &fresh);
 
         s.edit(
             TWICE,
@@ -765,11 +775,11 @@ fn test_perturbation_inputs() {
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &["script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n    upper's variant of the base isn't written: the archive holds none of its inputs.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write them, and read them before committing."],
+            &["script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n    upper's variant of the base isn't written: its owner's harness directory has none of its inputs.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write them, and read them before committing."],
         );
         let r = s.update("perturbations", &[]);
         s.passes(&r);
-        s.same(TWICE, &fresh);
+        s.same_merged(TWICE, &fresh);
         s.done();
     });
 }
@@ -807,7 +817,7 @@ fn test_perturbation_base_edited() {
         let r = s.normal("trim", &[]);
         s.fails(
         &r,
-        &["script/twice/perturbation/trim/rust: Removes do/out/values.txt, and adds do/out/k.txt.\n    trim's variant of the base differs from its committed inputs:\n    perturbation/trim/rust/delete is no longer made"],
+        &["script/twice/perturbation/trim/rust: Removes do/out/values.txt, and adds do/out/k.txt.\n    trim's variant of the base differs from its committed inputs:\n    perturbation/trim/delete is no longer made"],
     );
         s.lacks(&r, &["problems of form"]);
         let r = s.update("trim", &[]);
@@ -845,13 +855,13 @@ fn test_perturbation_base_edited() {
         let r = s.normal("perturbations", &[]);
         s.fails(
         &r,
-        &["perturbation/looped/rust/in/do/error and perturbation/looped/rust/in/resolve/error are written, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to remove them."],
+        &["perturbation/looped/in/do/error and perturbation/looped/in/resolve/error are written, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to remove them."],
     );
         s.lacks(&r, &["problems of form"]);
         let r = s.update("perturbations", &[]);
         s.fails(
             &r,
-            &["perturbation/looped/rust/out/echo/rust/error.txt is recorded, and looped declines the base"],
+            &["perturbation/looped/out/echo/error.txt is recorded, and looped declines the base"],
         );
         s.has_sections(TWICE, &[], &["perturbation/looped/rust/in/"]);
         s.done();
@@ -873,8 +883,8 @@ fn test_perturbation_invalid_inputs() {
         s.passes(&r);
         let r = s.run("b", "tr-b", true, &[]);
         s.passes(&r);
-        let fresh = s.read(TWICE);
-        let failure = "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    The archive's inputs for looped's variant are invalid, and no case runs on them:\n      ";
+        let fresh = s.merged(TWICE);
+        let failure = "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    The committed inputs for looped's variant are invalid, and no case runs on them:\n      ";
         let repair = "\n    The workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns looped.";
         for (desc, section, data, before, problem) in [
             (
@@ -889,21 +899,21 @@ fn test_perturbation_invalid_inputs() {
                 "perturbation/looped/rust/delete",
                 "../x\n",
                 "perturbation/looped/rust/out/",
-                r#"perturbation/looped/rust/delete, line 1: "../x" is not a path in the input view"#,
+                r#"perturbation/looped/delete, line 1: "../x" is not a path in the input view"#,
             ),
             (
                 "give looped a delete line twice",
                 "perturbation/looped/rust/delete",
                 "do/out/values.txt\ndo/out/values.txt\n",
                 "perturbation/looped/rust/out/",
-                "perturbation/looped/rust/delete, line 2: do/out/values.txt is listed twice, on lines 1 and 2",
+                "perturbation/looped/delete, line 2: do/out/values.txt is listed twice, on lines 1 and 2",
             ),
             (
                 "give looped an empty delete",
                 "perturbation/looped/rust/delete",
                 "",
                 "perturbation/looped/rust/out/",
-                "perturbation/looped/rust/delete: the section is empty; a variant that removes nothing has no delete section",
+                "perturbation/looped/delete: the section is empty; a variant that removes nothing has no delete section",
             ),
         ] {
             let want = format!("{failure}{problem}{repair}");
@@ -926,7 +936,7 @@ fn test_perturbation_invalid_inputs() {
             s.passes(&r);
             let r = s.update("perturbations", &[]);
             s.passes(&r);
-            s.same(TWICE, &fresh);
+            s.same_merged(TWICE, &fresh);
             let r = s.normal("perturbations", &[]);
             s.passes(&r);
             let r = s.run("b", "tr-b", false, &[]);
@@ -937,7 +947,7 @@ fn test_perturbation_invalid_inputs() {
         // owner's normal run fails on them, valid or not, and its update
         // removes them; another package's run passes the variant by.
         let errs = "testdata/script/errs.txtar";
-        let before = s.read(errs);
+        let before = s.merged(errs);
         s.edit(
             errs,
             "give looped, which declines errs, an empty delete",
@@ -950,7 +960,7 @@ fn test_perturbation_invalid_inputs() {
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &["script/errs/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    perturbation/looped/rust/delete is written, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to remove them."],
+            &["script/errs/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    perturbation/looped/delete is written, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to remove them."],
         );
         s.lacks(&r, &["are invalid"]);
         let b = s.run("b", "tr-b", false, &[]);
@@ -961,7 +971,7 @@ fn test_perturbation_invalid_inputs() {
         );
         let r = s.update("perturbations", &[]);
         s.passes(&r);
-        s.same(errs, &before);
+        s.same_merged(errs, &before);
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
         s.done();
@@ -979,19 +989,19 @@ fn test_perturbation_declines() {
         let mut s = sandbox("TestPerturbationDeclines", "perturbations");
         let r = s.update("perturbations", &[]);
         s.passes(&r);
-        let fresh = s.read(TWICE);
+        let fresh = s.merged(TWICE);
         s.edit(TWICE, "make the base err, so looped declines it", |a| {
             insert("in/do/error", "A1 -> B1 -> A1: cycle\n", "out/")(a);
             insert("flaws", "circular\n", "out/")(a);
         });
-        let erring = s.read(TWICE);
+        let erring = s.merged(TWICE);
         let r = s.normal("perturbations", &[]);
         s.fails(
         &r,
         &[
-            "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    perturbation/looped/rust/in/do/error and perturbation/looped/rust/in/resolve/error are written, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to remove them.",
-            "    perturbation/looped/rust/declined has no golden, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.",
-            "perturbation/looped/rust/out/echo/rust/error.txt is recorded, and looped declines the base: the base's do/ tree already errs\n    If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
+            "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    perturbation/looped/in/do/error and perturbation/looped/in/resolve/error are written, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to remove them.",
+            "    perturbation/looped/declined has no golden, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.",
+            "perturbation/looped/out/echo/error.txt is recorded, and looped declines the base: the base's do/ tree already errs\n    If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
         ],
     );
         // The update replaces the inputs with the declined section, and fails
@@ -999,7 +1009,7 @@ fn test_perturbation_declines() {
         let r = s.update("perturbations", &[]);
         s.fails(
             &r,
-            &["perturbation/looped/rust/out/echo/rust/error.txt is recorded, and looped declines the base"],
+            &["perturbation/looped/out/echo/error.txt is recorded, and looped declines the base"],
         );
         s.has_sections(
             TWICE,
@@ -1017,7 +1027,7 @@ fn test_perturbation_declines() {
             &r,
             &[
                 "are written, and looped declines the base",
-                "perturbation/looped/rust/declined",
+                "perturbation/looped/declined",
             ],
         );
         s.edit(
@@ -1027,7 +1037,7 @@ fn test_perturbation_declines() {
         );
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
-        let declined = s.read(TWICE);
+        let declined = s.merged(TWICE);
 
         // A hand edit of the section fails a normal run, and so does its
         // removal, and the update writes it again.
@@ -1039,11 +1049,11 @@ fn test_perturbation_declines() {
         let r = s.normal("perturbations", &[]);
         s.fails(
         &r,
-        &["script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    perturbation/looped/rust/declined differs (-golden +got):\n    - the base errs\n    + the base's do/ tree already errs\n    If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing."],
+        &["script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    perturbation/looped/declined differs (-golden +got):\n    - the base errs\n    + the base's do/ tree already errs\n    If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing."],
     );
         let r = s.update("perturbations", &[]);
         s.passes(&r);
-        s.same(TWICE, &declined);
+        s.same_merged(TWICE, &declined);
         s.edit(
             TWICE,
             "remove looped's declined section",
@@ -1052,16 +1062,16 @@ fn test_perturbation_declines() {
         let r = s.normal("perturbations", &[]);
         s.fails(
         &r,
-        &["script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    perturbation/looped/rust/declined has no golden, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing."],
+        &["script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    perturbation/looped/declined has no golden, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing."],
     );
         let r = s.update("perturbations", &[]);
         s.passes(&r);
-        s.same(TWICE, &declined);
+        s.same_merged(TWICE, &declined);
 
         // When looped applies again, the update replaces the declined section
         // with the variant's inputs, and writes its cases. The base doesn't
         // err, and the archive records that looped declines it, as it did.
-        s.write(
+        s.restore_merged(
             TWICE,
             &fresh,
             "the base as it was, which looped doesn't decline",
@@ -1082,23 +1092,23 @@ fn test_perturbation_declines() {
         s.fails(
         &r,
         &[
-            "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    perturbation/looped/rust/declined is written, and looped doesn't decline the base: it makes its variant.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.",
-            "    looped's variant of the base isn't written: the archive holds none of its inputs.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write them, and read them before committing.",
+            "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    perturbation/looped/declined is written, and looped doesn't decline the base: it makes its variant.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.",
+            "    looped's variant of the base isn't written: its owner's harness directory has none of its inputs.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write them, and read them before committing.",
         ],
     );
         let r = s.update("perturbations", &[]);
         s.passes(&r);
-        s.same(TWICE, &fresh);
+        s.same_merged(TWICE, &fresh);
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
 
         // And the reverse, from the archive the update wrote, in one update:
         // the inputs go, and the declined section comes, beside the orphans.
-        s.write(TWICE, &erring, "make the base err again");
+        s.restore_merged(TWICE, &erring, "make the base err again");
         let r = s.update("perturbations", &[]);
         s.fails(
             &r,
-            &["perturbation/looped/rust/out/echo/rust/error.txt is recorded, and looped declines the base"],
+            &["perturbation/looped/out/echo/error.txt is recorded, and looped declines the base"],
         );
         s.has_sections(
             TWICE,
@@ -1222,25 +1232,25 @@ fn test_perturbation_variant_gap() {
                 "out/",
             ),
         );
-        let marked = s.read(TWICE);
+        let marked = s.merged(TWICE);
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
         let r = s.update("perturbations", &[]);
         s.passes(&r);
-        s.same(TWICE, &marked);
+        s.same_merged(TWICE, &marked);
 
         // upper's jenny now doubles what it uppercases. The update fails on
         // the change, and writes nothing to the variant; the normal run
         // fails on it too, and its case reads the committed inputs.
         let changed = "script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n\
             gaps, line 1, marks the variant: \"perturbation/upper/rust * upper keeps the case of each letter. Waits on sheets#11.\"\n\
-            Its committed sections record today's behavior, and upper now gives different ones:\n\
-            perturbation/upper/rust/in/do/out/values.txt differs (-committed +made):\n  \
+            Its committed files record today's behavior, and upper now gives different ones:\n\
+            perturbation/upper/in/do/out/values.txt differs (-committed +made):\n  \
             A1 SIX\n+ A1 SIX\n\
-            If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined sections.";
+            If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined files.";
         let r = s.update("tr-jenny", &[]);
         s.fails(&r, &[changed]);
-        s.same(TWICE, &marked);
+        s.same_merged(TWICE, &marked);
         let r = s.normal("tr-jenny", &[]);
         s.fails(&r, &[changed]);
         s.result(
@@ -1287,13 +1297,13 @@ fn test_perturbation_variant_gap() {
                 "perturbation/upper/rust/out/",
             ),
         );
-        let invalid = s.read(TWICE);
-        let broken = "The archive's inputs for upper's variant are invalid, and no case runs on them:\n\
-            perturbation/upper/rust/delete: the section is empty; a variant that removes nothing has no delete section\n\
+        let invalid = s.merged(TWICE);
+        let broken = "The committed inputs for upper's variant are invalid, and no case runs on them:\n\
+            perturbation/upper/delete: the section is empty; a variant that removes nothing has no delete section\n\
             A gap marks the variant: fix them by hand.";
         let r = s.update("tr-jenny", &[]);
         s.fails(&r, &[broken]);
-        s.same(TWICE, &invalid);
+        s.same_merged(TWICE, &invalid);
         let r = s.normal("tr-jenny", &[]);
         s.fails(&r, &[broken]);
         s.no_result(&r, "script/twice/perturbation/upper/rust/echo");
@@ -1308,7 +1318,7 @@ fn test_perturbation_variant_gap() {
         // looped's variant, marked, and a base that errs, which looped
         // declines. The update fails on the change and leaves the variant's
         // inputs, which its cases read, in place of a declined section.
-        s.write(TWICE, &marked, "upper's variant as upper made it");
+        s.restore_merged(TWICE, &marked, "upper's variant as upper made it");
         s.edit(
             TWICE,
             "mark looped's variant, and make the base err, so looped declines it",
@@ -1323,10 +1333,10 @@ fn test_perturbation_variant_gap() {
         );
         let declines = "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n\
             gaps, line 1, marks the variant: \"perturbation/looped/rust * looped makes a variant of a base that errs. Waits on sheets#12.\"\n\
-            Its committed sections record today's behavior, and looped now gives different ones:\n\
-            perturbation/looped/rust/declined is new\n\
-            perturbation/looped/rust/in/do/error is no longer made\n\
-            perturbation/looped/rust/in/resolve/error is no longer made\n";
+            Its committed files record today's behavior, and looped now gives different ones:\n\
+            perturbation/looped/declined is new\n\
+            perturbation/looped/in/do/error is no longer made\n\
+            perturbation/looped/in/resolve/error is no longer made\n";
         let r = s.update("perturbations", &[]);
         s.fails(&r, &[declines]);
         s.has_sections(
@@ -1361,16 +1371,16 @@ fn test_perturbation_variant_gap() {
         );
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
-        let recorded = s.read(TWICE);
+        let recorded = s.merged(TWICE);
         let r = s.update("perturbations", &[]);
         s.passes(&r);
-        s.same(TWICE, &recorded);
+        s.same_merged(TWICE, &recorded);
 
         // The archive records that looped declines a base that doesn't err,
         // and a gap marks the variant: looped makes it. The update fails on
         // the change, and leaves the declined section in place; once the
         // line is gone, it writes the variant.
-        s.write(
+        s.restore_merged(
             TWICE,
             &marked,
             "upper's variant as upper made it, and a base that doesn't err",
@@ -1393,10 +1403,10 @@ fn test_perturbation_variant_gap() {
         );
         let makes = "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n\
             gaps, line 1, marks the variant: \"perturbation/looped/rust * looped makes a variant of a base that errs. Waits on sheets#12.\"\n\
-            Its committed sections record today's behavior, and looped now gives different ones:\n\
-            perturbation/looped/rust/in/do/error is new\n\
-            perturbation/looped/rust/in/resolve/error is new\n\
-            perturbation/looped/rust/declined is no longer made\n";
+            Its committed files record today's behavior, and looped now gives different ones:\n\
+            perturbation/looped/in/do/error is new\n\
+            perturbation/looped/in/resolve/error is new\n\
+            perturbation/looped/declined is no longer made\n";
         let r = s.update("perturbations", &[]);
         s.fails(&r, &[makes]);
         s.has_sections(
@@ -1431,8 +1441,8 @@ fn test_perturbation_variant_gap() {
 fn test_perturbation_converters() {
     run("TestPerturbationConverters", || {
         let mut s = sandbox("TestPerturbationConverters", "perturbations");
-        s.remove("testdata/script/errs.txtar", "");
-        s.remove("testdata/script/garbled.txtar", "");
+        s.remove_archive("testdata/script/errs.txtar", "");
+        s.remove_archive("testdata/script/garbled.txtar", "");
         s.edit(TWICE, "a hand-written variant parse errs on", |a| {
             set("variant/bad/about", "parse errs on the variant.\n")(a);
             set("variant/bad/flaws", "malformed\n")(a);
@@ -1490,7 +1500,7 @@ fn test_perturbation_expected_errors() {
 /// TestPerturbationsShared: one package owns each perturbation, and writes and
 /// judges its variants' inputs. Every package that runs the type runs each
 /// variant's cases: an update on what the perturbation makes, and a normal
-/// run on the inputs the archive holds.
+/// run on the committed inputs.
 #[test]
 fn test_perturbations_shared() {
     run("TestPerturbationsShared", || {
@@ -1528,8 +1538,8 @@ fn test_perturbations_shared() {
         s.fails(
             &b,
             &[
-                "perturbation/upper/rust/out/copy/rust/values.txt differs (-golden +got):",
-                "A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/rust/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+                "perturbation/upper/out/copy/values.txt differs (-golden +got):",
+                "A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
             ],
         );
         s.lacks(&b, &["differs from its committed inputs"]);
@@ -1552,7 +1562,7 @@ fn test_perturbations_shared() {
         let r = s.run("b", "tr-b", false, &[]);
         s.fails(
             &r,
-            &["perturbation/upper/rust/out/copy/rust/values.txt differs (-golden +got):"],
+            &["perturbation/upper/out/copy/values.txt differs (-golden +got):"],
         );
         let r = s.update("perturbations", &[]);
         s.passes(&r);
@@ -1592,11 +1602,11 @@ fn test_perturbation_jenny_changes() {
         s.passes(&r);
         let r = s.run("b", "tr-b", true, &[]);
         s.passes(&r);
-        let before = s.read(TWICE);
+        let before = s.merged(TWICE);
 
         // upper's jenny now doubles what it uppercases. b's update alone
         // writes its cases on what upper makes, and b's normal run, on the
-        // inputs the archive holds, fails and names the workspace's update.
+        // committed inputs, fails and names the workspace's update.
         let r = s.run("b", "tr-b-jenny", true, &[]);
         s.passes(&r);
         s.has_sections(
@@ -1614,8 +1624,8 @@ fn test_perturbation_jenny_changes() {
         s.fails(
         &r,
         &[
-            "perturbation/upper/rust/out/copy/rust/values.txt differs (-golden +got):",
-            "A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/rust/in/do/out/values.txt differs (-committed +made):\n  A1 SIX\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+            "perturbation/upper/out/copy/values.txt differs (-golden +got):",
+            "A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n  A1 SIX\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
         ],
     );
         // The rest of the workspace's update, the owner's, settles it.
@@ -1639,7 +1649,7 @@ fn test_perturbation_jenny_changes() {
             ],
             &[],
         );
-        let settled = s.read(TWICE);
+        let settled = s.merged(TWICE);
         let r = s.normal("tr-jenny", &[]);
         s.passes(&r);
         let r = s.run("b", "tr-b-jenny", false, &[]);
@@ -1647,7 +1657,7 @@ fn test_perturbation_jenny_changes() {
 
         // From before the change, one pass of the workspace's update settles
         // it with the owner first too, and with both at once.
-        s.write(
+        s.restore_merged(
             TWICE,
             &before,
             "restore the archive from before the jenny changed",
@@ -1660,8 +1670,8 @@ fn test_perturbation_jenny_changes() {
         s.passes(&r);
         let r = s.run("b", "tr-b-jenny", true, &[]);
         s.passes(&r);
-        s.same(TWICE, &settled);
-        s.write(
+        s.same_merged(TWICE, &settled);
+        s.restore_merged(
             TWICE,
             &before,
             "restore the archive from before the jenny changed",
@@ -1669,13 +1679,13 @@ fn test_perturbation_jenny_changes() {
         for r in s.parallel(&both("tr-jenny", "tr-b-jenny")) {
             s.passes(&r);
         }
-        s.same(TWICE, &settled);
+        s.same_merged(TWICE, &settled);
         // A further pass changes nothing.
         let r = s.update("tr-jenny", &[]);
         s.passes(&r);
         let r = s.run("b", "tr-b-jenny", true, &[]);
         s.passes(&r);
-        s.same(TWICE, &settled);
+        s.same_merged(TWICE, &settled);
         let r = s.normal("tr-jenny", &[]);
         s.passes(&r);
         let r = s.run("b", "tr-b-jenny", false, &[]);
@@ -1700,11 +1710,11 @@ fn test_perturbation_jenny_changes() {
 fn test_perturbation_jenny_known_gap() {
     run("TestPerturbationJennyKnownGap", || {
         let mut s = sandbox("TestPerturbationJennyKnownGap", "perturbations");
-        s.remove(
+        s.remove_archive(
             "testdata/script/errs.txtar",
             "leave twice, whose known gaps this follows",
         );
-        s.remove(
+        s.remove_archive(
             "testdata/script/garbled.txtar",
             "leave twice, whose known gaps this follows",
         );
@@ -1807,8 +1817,8 @@ fn test_perturbation_jenny_known_gap() {
         // A person deletes echo's known gap alone. The root package's
         // normal run fails on the input, and b's update, which fails on its own
         // known gap, leaves echo's unwritten too.
-        let echo_missing = "echo: Does what the input's do/ tree says.\n    perturbation/upper/rust/out/echo/rust/failure has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/rust/out/echo/rust/inputs has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/rust/out/echo/rust/outcome has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/rust/out/echo/rust/values.txt has no golden.";
-        let both_gaps = s.read(TWICE);
+        let echo_missing = "echo: Does what the input's do/ tree says.\n    perturbation/upper/out/echo/failure has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/out/echo/inputs has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/out/echo/outcome has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/out/echo/values.txt has no golden.";
+        let both_gaps = s.merged(TWICE);
         s.edit(
             TWICE,
             "delete upper's known gap of echo",
@@ -1819,7 +1829,7 @@ fn test_perturbation_jenny_known_gap() {
         let r = s.run("b", "tr-b-jenny", true, &[]);
         s.fails(&r, &[&known("copy", "2")]);
         s.has_sections(TWICE, &[], &["perturbation/upper/rust/out/echo/rust/"]);
-        s.write(TWICE, &both_gaps, "restore echo's known gap");
+        s.restore_merged(TWICE, &both_gaps, "restore echo's known gap");
 
         // A person deletes echo's known gap, and fixes copy's test and
         // removes its gap, so no package's update fails on a known
@@ -1839,9 +1849,9 @@ fn test_perturbation_jenny_known_gap() {
                 )(a);
             },
         );
-        let edited = s.read(TWICE);
+        let edited = s.merged(TWICE);
         let copy_differs =
-            "perturbation/upper/rust/out/copy/rust/values.txt differs (-golden +got):";
+            "perturbation/upper/out/copy/values.txt differs (-golden +got):";
         let r = s.normal("tr-jenny", &[]);
         s.fails(&r, &[echo_missing]);
         let r = s.run("b", "tr-b-jenny", false, &[]);
@@ -1879,7 +1889,7 @@ fn test_perturbation_jenny_known_gap() {
         let r = s.run("b", "tr-b-jenny", false, &[]);
         s.passes(&r);
 
-        s.write(
+        s.restore_merged(
             TWICE,
             &edited,
             "restore the edited archive, for b's update first",
@@ -1934,8 +1944,8 @@ fn test_perturbation_stale_inputs() {
         s.passes(&r);
         let r = s.run("b", "tr-b", true, &[]);
         s.passes(&r);
-        let settled = s.read(TWICE);
-        let restaged = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.";
+        let settled = s.merged(TWICE);
+        let restaged = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the variant's committed inputs. Run it, fix what it reports, and read the diff before committing.";
 
         s.edit(
             TWICE,
@@ -1951,11 +1961,11 @@ fn test_perturbation_stale_inputs() {
             &r,
             &[
                 &format!("copy failed:\n  stop\n{restaged}"),
-                "A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/rust/in/do/fatal is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+                "A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/fatal is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
             ],
         );
 
-        s.write(TWICE, &settled, "restore the settled archive");
+        s.restore_merged(TWICE, &settled, "restore the settled archive");
         let r = s.run("b", "tr-b-probe", true, &[]);
         s.passes(&r);
         s.edit(
@@ -1972,13 +1982,13 @@ fn test_perturbation_stale_inputs() {
             &r,
             &[
                 "copy's probe said the input isn't for it, and gave no reason.",
-                "A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/rust/in/do/probe is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+                "A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/probe is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
             ],
         );
 
         // A known gap's own note says the update runs it on what upper
         // makes.
-        s.write(TWICE, &settled, "restore the settled archive");
+        s.restore_merged(TWICE, &settled, "restore the settled archive");
         s.edit(
             TWICE,
             "mark upper's case of copy, whose test fails on what upper makes, and delete its files",
@@ -2004,14 +2014,14 @@ fn test_perturbation_stale_inputs() {
         s.fails(
             &r,
             &[
-                &format!("gaps, line 1, marks the case: \"perturbation/upper/rust copy/rust Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/rust/out/copy/rust/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n{restaged}"),
-                &format!("A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/rust/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n{rewrites}"),
+                &format!("gaps, line 1, marks the case: \"perturbation/upper/rust copy/rust Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n{restaged}"),
+                &format!("A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n{rewrites}"),
             ],
         );
         s.lacks(&r, &["known gaps", "copy's"]);
 
         // Only the cases that failed are noted: not a known gap that passes.
-        s.write(TWICE, &settled, "restore the settled archive");
+        s.restore_merged(TWICE, &settled, "restore the settled archive");
         s.edit(
             TWICE,
             "mark upper's case of keep, whose test fails on what upper makes",
@@ -2057,17 +2067,18 @@ fn test_perturbation_stale_inputs() {
     });
 }
 
-/// TestPerturbationUnowned: a package that doesn't own a perturbation can't
-/// know whether another does, so a message that names the update in the
-/// package that owns it adds what happens when none does: the registries
-/// disagree, which every normal run says, and no update rewrites the
-/// inputs. Here the root package gives its perturbations up, its normal run
-/// reports them, and neither package's update rewrites the inputs. Both
-/// halves are also true when the only owner's package has no tests
-/// (TestPerturbationOwnerUntested), and when the owner dropped the
-/// perturbation from Own (TestPerturbationOwnerDropped), once its update
-/// runs; until then that package's normal run fails on its registry. With
-/// no root-package check registered, the normal run says so all the same
+/// TestPerturbationUnowned: a perturbation's variants' inputs are in the
+/// harness directory of the package that owns it, so where no package
+/// does, none has them: every package runs the variants' cases on what the
+/// perturbation makes, and the registries disagree, which every normal run
+/// says. Here the root package gives its perturbations up, and its update
+/// removes their variants' inputs from its harness directory. Inputs a
+/// person writes there are a stale entry, which the root package's normal
+/// run fails on, b's runs don't read, and the root package's update
+/// removes. So it is when the owner dropped the perturbation from Own
+/// (TestPerturbationOwnerDropped), once its update runs; until then that
+/// package's normal run fails on its registry. With no root-package
+/// check registered, the normal run says so all the same
 /// (TestPerturbationUnownedNoRootCheck).
 #[test]
 fn test_perturbation_unowned() {
@@ -2081,61 +2092,48 @@ fn test_perturbation_unowned() {
         // The root package gives up its perturbations, and its update records it.
         let r = s.update("tr-unowned", &[]);
         s.passes(&r);
+        s.has_sections(
+            TWICE,
+            &[],
+            &["perturbation/upper/rust/in/", "perturbation/looped/rust/in/"],
+        );
+        let unowned = "the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package";
+        let r = s.normal("tr-unowned", &[]);
+        s.fails(&r, &[unowned]);
+        let r = s.run("b", "tr-b", false, &[]);
+        s.fails(&r, &[unowned]);
+        s.result(&r, "script/twice/perturbation/upper/rust/copy", Status::Pass);
+
+        s.edit(
+            TWICE,
+            "write upper's input by hand",
+            set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n"),
+        );
         let r = s.normal("tr-unowned", &[]);
         s.fails(
             &r,
-            &["the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package"],
-        );
-        let settled = s.read(TWICE);
-
-        s.edit(
-            TWICE,
-            "edit upper's input by hand",
-            set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n"),
-        );
-        let r = s.run("b", "tr-b", false, &[]);
-        s.fails(
-            &r,
             &[
-                "perturbation/upper/rust/out/copy/rust/values.txt differs (-golden +got):",
-                "The workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.",
+                unowned,
+                "testdata/hypercase/rust/_top/script/twice.hypercase/perturbation/upper/in/ is left by an update, and no update of the package writes it any longer: the package doesn't own the perturbation upper, so its update writes none of its variants' inputs.",
             ],
         );
+        let r = s.run("b", "tr-b", false, &[]);
+        s.fails(&r, &[unowned]);
+        s.result(&r, "script/twice/perturbation/upper/rust/copy", Status::Pass);
+        s.lacks(&r, &["perturbation/upper/out/copy/values.txt differs"]);
         let r = s.update("tr-unowned", &[]);
         s.passes(&r);
-        let r = s.run("b", "tr-b", true, &[]);
-        s.passes(&r);
-        s.has_sections(
-            TWICE,
-            &[("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n")],
-            &[],
-        );
-
-        s.write(TWICE, &settled, "restore the archive");
-        s.edit(
-            TWICE,
-            "give upper an empty delete by hand",
-            insert(
-                "perturbation/upper/rust/delete",
-                "",
-                "perturbation/upper/rust/out/",
-            ),
-        );
-        let r = s.run("b", "tr-b", false, &[]);
-        s.fails(
-            &r,
-            &["script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n    The archive's inputs for upper's variant are invalid, and no case runs on them:\n      perturbation/upper/rust/delete: the section is empty; a variant that removes nothing has no delete section\n    The workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs."],
-        );
+        s.has_sections(TWICE, &[], &["perturbation/upper/rust/in/"]);
         s.done();
     });
 }
 
 /// TestPerturbationUnownedNoRootCheck: a perturbation no package owns is
 /// registries that disagree, and fails every normal run, with no
-/// root-package check registered as with one, beside the note that says no
-/// update rewrites the variant's inputs if no package owns the
-/// perturbation. While the registries disagree, the run says nothing of the
-/// missing check. No update rewrites the variant's inputs in either state.
+/// root-package check registered as with one. While the registries
+/// disagree, the run says nothing of the missing check. No harness
+/// directory has the variant's inputs in either state, and every package
+/// runs its cases on what the perturbation makes.
 #[test]
 fn test_perturbation_unowned_no_root_check() {
     run("TestPerturbationUnownedNoRootCheck", || {
@@ -2153,31 +2151,11 @@ fn test_perturbation_unowned_no_root_check() {
         let r = s.normal("tr-unowned-noroot", &[]);
         s.fails(&r, &[unowned]);
         s.lacks(&r, &[missing]);
-
-        s.edit(
-            TWICE,
-            "edit upper's input by hand",
-            set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n"),
-        );
         let r = s.run("b", "tr-b", false, &[]);
-        s.fails(
-            &r,
-            &[
-                unowned,
-                "perturbation/upper/rust/out/copy/rust/values.txt differs (-golden +got):",
-                "If no package owns upper, no update rewrites the inputs.",
-            ],
-        );
+        s.fails(&r, &[unowned]);
+        s.result(&r, "script/twice/perturbation/upper/rust/copy", Status::Pass);
         s.lacks(&r, &[missing]);
-        let r = s.update("tr-unowned-noroot", &[]);
-        s.passes(&r);
-        let r = s.run("b", "tr-b", true, &[]);
-        s.passes(&r);
-        s.has_sections(
-            TWICE,
-            &[("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n")],
-            &[],
-        );
+        s.has_sections(TWICE, &[], &["perturbation/upper/rust/in/"]);
 
         // The root package registers the check again, and the run reports
         // upper as before.
@@ -2186,11 +2164,7 @@ fn test_perturbation_unowned_no_root_check() {
         let r = s.normal("tr-unowned", &[]);
         s.fails(&r, &[unowned]);
         s.lacks(&r, &[missing]);
-        s.has_sections(
-            TWICE,
-            &[("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n")],
-            &[],
-        );
+        s.has_sections(TWICE, &[], &["perturbation/upper/rust/in/"]);
         s.done();
     });
 }
@@ -2223,7 +2197,7 @@ fn test_perturbation_owner_untested() {
         s.passes(&r);
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
-        let refused_b = untested_refusal("testdata/hypercase/rust/b.json");
+        let refused_b = untested_refusal("testdata/hypercase/rust/b/registry.json");
         let r = s.normal("tr-owns-looped", &[]);
         s.fails(&r, &[&refused_b]);
         s.lacks(&r, &["is owned by no package"]);
@@ -2233,7 +2207,7 @@ fn test_perturbation_owner_untested() {
             set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n"),
         );
         let logged_b =
-            update_refusal(&[&format!("testdata/hypercase/rust/b.json: {UNTESTED_WHY}")]);
+            update_refusal(&[&format!("testdata/hypercase/rust/b/registry.json: {UNTESTED_WHY}")]);
         let r = s.update("tr-owns-looped", &[]);
         s.passes(&r);
         s.contains(&r, &[&logged_b]);
@@ -2254,7 +2228,7 @@ fn test_perturbation_owner_untested() {
             &r,
             &[
                 &refused_b,
-                &untested_refusal("testdata/hypercase/rust/c.json"),
+                &untested_refusal("testdata/hypercase/rust/c/registry.json"),
             ],
         );
         s.lacks(&r, &["is owned by no package"]);
@@ -2283,12 +2257,12 @@ fn test_perturbation_listed_untested() {
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
         let r = s.normal("root-only", &[]);
-        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b.json")]);
+        s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b/registry.json")]);
         s.lacks(
             &r,
             &[
                 "is owned by no package",
-                "no registry claims",
+                "is left by an update",
                 "lists a perturbation",
             ],
         );
@@ -2300,8 +2274,9 @@ fn test_perturbation_listed_untested() {
 /// with no update, leaves its registry recording that it owns it, so every
 /// run, which reads the registries, still counts it as the owner. The state
 /// reports itself: the package's own normal run fails on its registry, and
-/// names the update, after which every normal run reports the perturbation
-/// owned by no package, and no update rewrites the variant's inputs.
+/// names the update, which removes the variant's inputs from the package's
+/// harness directory, after which every normal run reports the
+/// perturbation owned by no package.
 #[test]
 fn test_perturbation_owner_dropped() {
     run("TestPerturbationOwnerDropped", || {
@@ -2319,7 +2294,7 @@ fn test_perturbation_owner_dropped() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/b.json differs from what the package registers (-committed +registered):",
+                "testdata/hypercase/rust/b/registry.json differs from what the package registers (-committed +registered):",
                 "-           \"owned\": true\n+           \"owned\": false",
                 "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read the diff before committing.",
             ],
@@ -2338,20 +2313,7 @@ fn test_perturbation_owner_dropped() {
             &r,
             &["the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package"],
         );
-        s.edit(
-            TWICE,
-            "edit upper's input by hand",
-            set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n"),
-        );
-        let r = s.update("tr-owns-looped", &[]);
-        s.passes(&r);
-        let r = s.run("b", "tr-b", true, &[]);
-        s.passes(&r);
-        s.has_sections(
-            TWICE,
-            &[("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n")],
-            &[],
-        );
+        s.has_sections(TWICE, &[], &["perturbation/upper/rust/in/"]);
         s.done();
     });
 }
@@ -2414,15 +2376,23 @@ fn test_perturbation_failures() {
             "script/error/perturbation/poke/rust: Adds do/out/p.txt.\n    poke failed on the base: poke: the base is too big\n    Fix its jenny, or make its probe decline such a base.",
             "script/panic/perturbation/poke/rust: Adds do/out/p.txt.\n    poke panicked on the base: boom\n    Fix its jenny.",
             "script/same/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made an input view equal to the base's. A variant changes the base.\n    Make its probe decline such a base.",
-            "script/flat/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made a variant an archive can't hold:\n      perturbation/poke/rust/in/flat: an input belongs in a tree, as perturbation/poke/rust/in/<tree>/<file>",
-            "script/marker/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made files an archive can't hold:\n      do/out/m.txt: its line 2 is shaped like a section marker",
+            "script/flat/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>",
             "script/nest/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.\n    Fix its jenny.",
+            "script/newline/perturbation/poke/rust: Adds do/out/p.txt.\n    poke made a variant with problems of form:\n      \"perturbation/poke/in/do/out/a\\nb.txt\": a packed file can't have a member of that name: it has a newline, which would end the member's header",
             "script/probe-panic/perturbation/poke/rust: Adds do/out/p.txt.\n    poke's probe panicked on the base: probe boom\n    Fix the probe.",
             "script/probe-none/perturbation/poke/rust: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.",
-            "script/probe-lines/perturbation/poke/rust: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and \"the base is\\ntoo small\" can't be held in a declined section: a reason is one line, not empty, with no space at either end\n    Fix the probe.",
+            "script/probe-lines/perturbation/poke/rust: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and \"the base is\\ntoo small\" can't be a declined section's reason: a reason is one line, not empty, with no space at either end\n    Fix the probe.",
         ];
         let r = s.update("poke", &[]);
         s.fails(&r, &want);
+        // A member of a packed file is bytes of the length its header gives,
+        // so a line shaped like a section marker is a line like any other,
+        // and its name is any name, one a Go module can't have as a file's
+        // and one that starts with the prefix of hypercase's temp files among
+        // them.
+        s.result(&r, "script/marker/perturbation/poke/rust/echo", Status::Pass);
+        s.result(&r, "script/question/perturbation/poke/rust/echo", Status::Pass);
+        s.result(&r, "script/temp/perturbation/poke/rust/echo", Status::Pass);
         let r = s.normal("poke", &[]);
         s.fails(&r, &want);
         s.fails(
@@ -2430,7 +2400,7 @@ fn test_perturbation_failures() {
             &["script/probe-no/perturbation/poke/rust: poke declines the base: the base is too small"],
         );
         for a in ["error", "same", "probe-no"] {
-            s.cat(&format!("testdata/script/{a}.txtar"));
+            s.cat_input(&format!("testdata/script/{a}.txtar"));
         }
         // A package that doesn't own the perturbation skips the variant on
         // every failure, in its update and in its normal run, and leaves the
@@ -2440,8 +2410,8 @@ fn test_perturbation_failures() {
             "panic",
             "same",
             "flat",
-            "marker",
             "nest",
+            "newline",
             "probe-panic",
             "probe-none",
             "probe-lines",
@@ -2639,10 +2609,10 @@ b1 is twice a1
         s.fails(&r, &[marked]);
         // The line marks doubled's case, so it marks one.
         s.lacks(&r, &["and it marks none"]);
-        let before = s.read(negative);
+        let before = s.merged(negative);
         let r = s.update("probe", only);
         s.fails(&r, &[marked]);
-        s.same(negative, &before);
+        s.same_merged(negative, &before);
 
         // Where its committed outcome says panicked, the line doesn't mark
         // it, though its failure is the base's. Nothing panicked in this
@@ -2678,7 +2648,7 @@ b1 is twice a1
             ],
         );
         s.lacks(&r, &["panicked too"]);
-        s.write(negative, &before, "put it back");
+        s.restore_merged(negative, &before, "put it back");
 
         // So does a probe that says no with no reason, which the run fails.
         s.edit(
@@ -2692,10 +2662,10 @@ b1 is twice a1
         let r = s.normal("probe", only);
         s.fails(&r, &[probe_failed]);
         s.lacks(&r, &["and it marks none"]);
-        let before = s.read(negative);
+        let before = s.merged(negative);
         let r = s.update("probe", only);
         s.fails(&r, &[probe_failed]);
-        s.same(negative, &before);
+        s.same_merged(negative, &before);
 
         // And one whose probe panics: the line marks the case by its
         // committed files, as it would the case of an own line, so the run
@@ -2711,7 +2681,7 @@ b1 is twice a1
         let r = s.normal("probe", only);
         s.fails(
             &r,
-            &["script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/rust/error.txt differs (-committed +got):"],
+            &["script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):"],
         );
         s.lacks(&r, &["and it marks none", "echo's probe panicked"]);
         s.edit(
@@ -2726,7 +2696,7 @@ b1 is twice a1
         let r = s.normal("probe", only);
         s.fails(
             &r,
-            &["variant/doubled/gaps, line 1, marks the case: \"echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/rust/error.txt differs (-committed +got):"],
+            &["variant/doubled/gaps, line 1, marks the case: \"echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):"],
         );
         s.lacks(&r, &["echo's probe panicked"]);
 
@@ -2796,8 +2766,8 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
         );
         let only: &[&str] = &["script/neg/"];
         s.update("ladder", only);
-        s.cat(neg);
-        let written = s.read(neg);
+        s.cat_input(neg);
+        let written = s.merged(neg);
         let failure = "A1: unexpected \"-\"\n";
         s.has_sections(
             neg,
@@ -2825,13 +2795,13 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
         let r = s.update("ladder", only);
         s.fails(&r, &[stopped]);
         s.lacks(&r, &["and it marks none"]);
-        s.cat(neg);
+        s.cat_input(neg);
         s.has_sections(
             neg,
             &[("variant/doubled/out/evaluate/rust/failure", failure)],
             &[],
         );
-        s.write(neg, &written, "put it back");
+        s.restore_merged(neg, &written, "put it back");
 
         // Converting stops at parse on the base, and so on doubled, which
         // keeps the base's input.
@@ -2847,7 +2817,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
         let r = s.update("ladder", only);
         s.fails(&r, &[stopped]);
         s.lacks(&r, &["and it marks none"]);
-        s.cat(neg);
+        s.cat_input(neg);
         s.has_sections(
             neg,
             &[
@@ -2856,7 +2826,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
             ],
             &[],
         );
-        s.write(neg, &written, "put it back");
+        s.restore_merged(neg, &written, "put it back");
 
         // The base's case passes, while converting stops before doubled's.
         // The base's closed line keeps its case as committed, with its
@@ -2890,10 +2860,10 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
             ],
             &[],
         );
-        let before = s.read(neg);
+        let before = s.merged(neg);
         let r = s.update("ladder", only);
         s.fails(&r, &[stopped]);
-        s.same(neg, &before);
+        s.same_merged(neg, &before);
         s.done();
     });
 }

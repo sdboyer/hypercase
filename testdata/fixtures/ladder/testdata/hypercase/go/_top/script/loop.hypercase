@@ -1,0 +1,13 @@
+== out/calc/inputs 0 ==
+
+== out/calc/outcome 7 ==
+passed
+
+== out/evaluate/outcome 16 ==
+stopped resolve
+
+== out/parse/inputs 0 ==
+
+== out/parse/outcome 7 ==
+passed
+

@@ -11,6 +11,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/revmap"
 )
 
 // TestPageStates: each of an outcome's five states shows in the matrix,
@@ -184,10 +185,11 @@ func TestCorpusMissing(t *testing.T) {
 
 // TestProblems: what the report can't show as it is, it lists as a problem
 // at its revision, and doesn't pick: a stated name no registry lists; a
-// gap naming a test or a perturbation no registry has; a committed test no
-// registry claims; a section it can't place, such as via/ before a later
-// step teaches it; a case with files and no outcome; and a perturbation's
-// variant no corpus type lists.
+// gap naming a test or a perturbation no registry has; a file of a harness
+// directory that no update writes, by the registries, such as a case's of
+// a test no registry lists, a suite's under via/, or a variant's of a
+// perturbation no corpus type lists; a section it can't place; and a case
+// with files and no outcome.
 func TestProblems(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
@@ -197,7 +199,7 @@ func TestProblems(t *testing.T) {
 	files := module(map[string]string{
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n" +
 			"-- gaps --\nnope/go Waits on sheets#1.\nperturbation/gone/go calc/go Waits on sheets#2.\n" +
-			"-- out/calc/go/outcome --\npassed\n-- out/old/go/outcome --\npassed\n-- out/format/go/stdout.txt --\n1\n" +
+			"-- out/calc/go/outcome --\npassed\n-- out/calc/go/inputs --\n-- out/old/go/outcome --\npassed\n-- out/evaluate/go/stdout.txt --\n1\n" +
 			"-- via/calc/go/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n" +
 			"-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n-- variant/v/properties --\nmissing\n" +
 			"-- perturbation/t/go/in/sheet/A1 --\n2\n-- perturbation/t/go/out/calc/go/outcome --\npassed\n-- perturbation/t/go/about --\nNo.\n",
@@ -208,27 +210,31 @@ func TestProblems(t *testing.T) {
 	page := ok(t, g, "", "report", c[0], c[1])
 	ps := section(t, page, `<section id="problems">`, "</section>")
 	const x = "<code>testdata/sheet/x.txtar"
+	const h, unwritten = "<code>testdata/hypercase/go/_top/sheet/x.hypercase/", "</code>: no update writes the member, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.</li>"
 	want := []string{
-		`<h2>Problems <span class="count">14</span></h2>`,
+		`<h2>Problems <span class="count">17</span></h2>`,
 		`<h3>At <span class="rev">` + c[1] + `</span></h3>`,
+		h + "out/old/inputs" + unwritten,
+		h + "out/old/outcome" + unwritten,
+		h + "perturbation/t/in/sheet/A1" + unwritten,
+		h + "perturbation/t/out/calc/inputs" + unwritten,
+		h + "perturbation/t/out/calc/outcome" + unwritten,
+		h + "via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
 		x + ", flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>",
 		x + ", properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>",
 		x + ", gaps, line 2</code>: the line names perturbation/gone/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named gone.</li>",
-		x + ", via/calc/go/sheet/A1</code>: the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
 		x + ", delete</code>: the report can&#39;t place the section",
 		x + ", out/outcome</code>: the report can&#39;t place the section",
 		x + ", variant//out/calc/outcome</code>: the report can&#39;t place the section",
 		x + ", variant/v/flaws, line 1</code>: the input states missing, and no registry lists a flaw of that name.</li>",
 		x + ", variant/v/properties, line 1</code>: the input states missing, and no registry lists a property of that name.</li>",
 		x + ", perturbation/t/go/about</code>: the report can&#39;t place the section",
-		x + ", out/format/go/</code>: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
-		x + ", perturbation/t/go/</code>: no corpus type of testdata/sheet/ in a go registry lists the perturbation t, so the report can&#39;t say what its variant states.</li>",
-		"<code>testdata/sheet/</code>: the directory holds 1 case of the test old/go, and no go registry claims a test named old over it.</li>",
+		x + ", out/evaluate/</code>: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
 	}
 	holds(t, "the problems", ps, want...)
-	if n := strings.Count(ps, "<li>"); n != 14 {
-		t.Errorf("the page lists %d problems, want 14:\n%s", n, ps)
+	if n := strings.Count(ps, "<li>"); n != 17 {
+		t.Errorf("the page lists %d problems, want 17:\n%s", n, ps)
 	}
 	_, cases := matrixRow(t, page, "sheet", "sheet/x")
 	var tests []string
@@ -236,12 +242,11 @@ func TestProblems(t *testing.T) {
 	for _, c := range regexp.MustCompile(`<th scope="col"[^>]*>([^<]*)</th>`).FindAllStringSubmatch(m, -1) {
 		tests = append(tests, c[1])
 	}
-	if want := []string{"input", "calc/go", "evaluate/go", "nope/go", "old/go"}; !slices.Equal(tests, want) {
+	if want := []string{"input", "calc/go", "evaluate/go", "nope/go"}; !slices.Equal(tests, want) {
 		t.Errorf("the matrix's header is %q, want %q", tests, want)
 	}
-	holds(t, "x's old", cases[3], `class="case s-passed appeared"`)
 	holds(t, "x's nope", cases[2], `<div class="gap">Waits on`)
-	if got := rowNames(t, page, "sheet"); !slices.Equal(got, []string{"sheet/x", "sheet/x/variant/v", "sheet/x/perturbation/gone/go", "sheet/x/perturbation/t/go"}) {
+	if got := rowNames(t, page, "sheet"); !slices.Equal(got, []string{"sheet/x", "sheet/x/variant/v", "sheet/x/perturbation/gone/go"}) {
 		t.Errorf("the matrix's rows are %q", got)
 	}
 
@@ -250,7 +255,7 @@ func TestProblems(t *testing.T) {
 	c = append(c, revisions(t, g, later)...)
 	both := section(t, ok(t, g, "", "report", c[1], c[2]), `<section id="problems">`, "</section>")
 	atB, atA := `<h3>At <span class="rev">`+c[2]+`</span></h3>`, `<h3>At <span class="rev">`+c[1]+`</span></h3>`
-	holds(t, "the problems at both", both, `<h2>Problems <span class="count">15</span></h2>`, atB, atA, "the input states later")
+	holds(t, "the problems at both", both, `<h2>Problems <span class="count">18</span></h2>`, atB, atA, "the input states later")
 	if strings.Index(both, atB) > strings.Index(both, atA) {
 		t.Errorf("the problems at a come before b's:\n%s", both)
 	}
@@ -429,12 +434,12 @@ func TestPageDescriptions(t *testing.T) {
 // TestPageProducts: the page shows a change to a file converter's product
 // in the converter's case, with its line diff, and describes the
 // converter's product declarations with its outputs, each as
-// via/<converter>/<lang>/<pattern>. A via/<converter>/<lang>/ section of a test the
-// registries declare over its corpus as no file converter, a suite, is a
-// problem, which the report leaves out. One of a test no registry declares
-// over its corpus, a file converter's over another corpus, may be a file
-// converter's product, as hypercase strip and the root-package check have
-// it, so it is part of that test's case, which here has no outcome file.
+// via/<converter>/<pattern>. A product's file of a test the registries
+// declare over its corpus as no file converter, a suite, is a file no
+// update writes, as is one of a file converter over another corpus: each
+// is a problem, which the report leaves out, and compares no product of
+// its case. A file converter's case with
+// its product and no outcome file is a problem too.
 func TestPageProducts(t *testing.T) {
 	t.Parallel()
 	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- via/calc/go/sheet/A1 --\nV\n" +
@@ -445,6 +450,7 @@ func TestPageProducts(t *testing.T) {
 	a[regPath(".")] = regIn(".", ra)
 	b := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "5")})
 	b["testdata/sheet/y.txtar"] = mapped("A sheet.\n-- in/sheet/A1 --\n1\n-- via/import/go/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n")
+	b["testdata/csv/z.txtar"] = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\n4\n"
 	g := gittest.New(t)
 	c := revisions(t, g, a, b)
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -452,16 +458,17 @@ func TestPageProducts(t *testing.T) {
 	imp := archive.NewTestID("import", lang.Go)
 	holds(t, "x import's change", change(t, page, "csv/x", "import"),
 		fmt.Sprintf(`<li class="changed"><details><summary><code>%s</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>`+"\n"+
-			`<pre class="diff"><span class="del">- 4</span><span class="add">&#43; 5</span></pre></details>`+"\n", archive.InputID{}.Via(imp, "sheet/A1")))
+			`<pre class="diff"><span class="del">- 4</span><span class="add">&#43; 5</span></pre></details>`+"\n", revmap.Product(archive.InputID{}, "import", "sheet/A1")))
 	lacks(t, "the changes", section(t, page, `<section id="changes">`, "</section>"), `<span class="input">csv/x</span> <span class="test">calc/go</span>`)
 
 	only := ` <span class="badge">only at ` + c[0] + `</span>`
 	holds(t, "the csv corpus's descriptions", section(t, page, `<section class="corpus" id="describe-csv">`, "</section>"),
 		fmt.Sprintf(`<dt>%s</dt><dd>Imports the CSV as a sheet.<ul class="outputs"><li><code>error.txt</code>: Why the importer rejects the CSV. <span class="statement">It depends on all inputs.</span></li>`, imp)+
-			fmt.Sprintf(`<li><code>%s</code>%s: A note, only at a. <span class="statement">Its ranges come from a function.</span></li>`, archive.InputID{}.Via(imp, "notes/*"), only)+
-			fmt.Sprintf(`<li><code>%s</code>: One file per cell, as a sheet&#39;s in/sheet/ holds them. <span class="statement">Its ranges come from a function.</span></li></ul></dd>`, archive.InputID{}.Via(imp, "sheet/*")))
+			fmt.Sprintf(`<li><code>%s</code>%s: A note, only at a. <span class="statement">Its ranges come from a function.</span></li>`, revmap.Product(archive.InputID{}, "import", "notes/*"), only)+
+			fmt.Sprintf(`<li><code>%s</code>: One file per cell, as a sheet&#39;s in/sheet/ holds them. <span class="statement">Its ranges come from a function.</span></li></ul></dd>`, revmap.Product(archive.InputID{}, "import", "sheet/*")))
 
 	holds(t, "the problems", section(t, page, `<section id="problems">`, "</section>"),
-		"<code>testdata/csv/x.txtar, via/calc/go/sheet/A1</code>: the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
-		"<code>testdata/sheet/y.txtar, via/import/go/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>")
+		"<code>testdata/hypercase/go/_top/csv/x.hypercase/via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+		"<code>testdata/hypercase/go/_top/sheet/y.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+		"<code>testdata/csv/z.txtar, via/import/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>")
 }

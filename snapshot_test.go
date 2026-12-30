@@ -95,8 +95,8 @@ func TestSnapshotFlaws(t *testing.T) {
 	rel := s.create("cycle", map[string]fs.FS{"resolve": fstest.MapFS{"error": {Data: []byte("A1 -> B1 -> A1: cycle\n")}}})
 	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case."
 	s.fails(s.update("ladder"), failed)
-	s.cat(rel)
-	if _, ok := archive.Parse(s.read(rel)).Section("out/resolve/go/outcome"); ok {
+	s.catInput(rel)
+	if _, ok := s.merged(rel).Section("out/resolve/go/outcome"); ok {
 		t.Errorf("the update wrote resolve's outcome, for a case whose test fails:\n%s", s.read(rel))
 	}
 	s.edit(rel, "a person describes the input", func(a *archive.Archive) {
@@ -121,7 +121,7 @@ func TestSnapshotDescription(t *testing.T) {
 	s.registers("ladder")
 	rel := s.create("six", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}})
 	s.passes(s.update("ladder"))
-	s.cat(rel)
+	s.catInput(rel)
 	s.hasSections(rel, map[string]string{"out/calc/go/values.txt": "6\n"})
 	s.fails(s.normal("ladder"), rel+": the archive has no description: its comment, the text before the first section, is empty\nWrite the input's description, in prose, as the archive's comment, the text before its first section.")
 	s.done()
@@ -129,8 +129,9 @@ func TestSnapshotDescription(t *testing.T) {
 
 // TestSnapshotRewriteAfterUpdate: a command loads an input that Create
 // wrote, an update in another process writes the case's outputs, then the
-// command's RewriteInputs runs: the update's sections survive beside the
-// replaced input, and the next normal run compares the output against it.
+// command's RewriteInputs runs: the update's files survive, in the harness
+// directory, beside the replaced input, and the next normal run compares
+// the output against them.
 func TestSnapshotRewriteAfterUpdate(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
@@ -149,9 +150,9 @@ func TestSnapshotRewriteAfterUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.note("snapshot.RewriteInputs replaced in/calc/out/values.txt in %s", rel)
-	s.cat(rel)
+	s.catInput(rel)
 	s.hasSections(rel, map[string]string{"in/calc/out/values.txt": "7\n", "out/calc/go/values.txt": "6\n"})
-	s.fails(s.normal("ladder"), "out/calc/go/values.txt differs")
+	s.fails(s.normal("ladder"), "out/calc/values.txt differs")
 	s.done()
 }
 
@@ -203,7 +204,7 @@ func TestSnapshotCorpusRoot(t *testing.T) {
 			u := s.update(c.registration)
 			s.passes(u)
 			s.contains(u, "--- PASS: TestCorpus/script/six/"+c.test)
-			s.cat(rel)
+			s.catInput(rel)
 			s.hasSections(rel, c.out)
 			s.passes(s.normal(c.registration))
 			s.done()
@@ -259,14 +260,15 @@ func TestSnapshotFailedCreate(t *testing.T) {
 // input into the type's directory, testdata/grid/. Once b holds no _test.go
 // file, Create refuses b's registry, and writes nothing, and so does the
 // run, before the root-package check, which would fail on the archive in
-// testdata/grid/, as it does once b's registry is gone.
+// testdata/grid/, as it does once b's harness directory, with its registry,
+// is gone.
 func TestSnapshotUntestedRegistry(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
 	s.registers("ladder")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "give b its tests")
 	s.passes(s.run("b", "grid-converter", true))
-	if !s.exists("testdata/hypercase/go/b.json") {
+	if !s.exists("testdata/hypercase/go/b/registry.json") {
 		t.Fatal("b's first update wrote no registry")
 	}
 	trees := map[string]fs.FS{"cells": fstest.MapFS{"A1": {Data: []byte("6\n")}}}
@@ -290,9 +292,9 @@ func TestSnapshotUntestedRegistry(t *testing.T) {
 	s.unchanged(before)
 	undeclared := "testdata/grid/ holds archives, and no registry declares the directory"
 	r := s.normal("ladder")
-	s.fails(r, untestedRefusal("testdata/hypercase/go/b.json"))
+	s.fails(r, untestedRefusal("testdata/hypercase/go/b/registry.json"))
 	s.lacks(r, undeclared)
-	s.remove("testdata/hypercase/go/b.json", "delete b's registry")
+	s.removeAll(harnessDir("b"), "delete b's harness directory, with its registry")
 	s.fails(s.normal("ladder"), undeclared)
 	s.done()
 }
