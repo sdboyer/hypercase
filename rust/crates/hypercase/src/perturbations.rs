@@ -763,7 +763,7 @@ impl Runner {
     /// declined section, which says why, and its owner's normal run
     /// compares the section as it does an outcome. What is left under
     /// perturbation/<name>/<lang>/out/ is each test's orphan. A file
-    /// converter has no product on the variant, so its owner's update
+    /// morphism has no product on the variant, so its owner's update
     /// removes the committed one, which other cases read, unless a gap marks
     /// its case. A variant a gap marks, whose committed declined section
     /// records that the perturbation declines the base, is declined for the
@@ -881,7 +881,7 @@ impl Runner {
                     ),
                 );
             }
-            let Some(l) = test.converter.as_ref().filter(|l| l.file) else {
+            let Some(l) = test.morphism.as_ref().filter(|l| l.file) else {
                 continue;
             };
             if gap.is_some() {
@@ -931,7 +931,7 @@ fn is_are(n: usize) -> &'static str {
 /// is the base's input, and `shared` the base's `variant/*` lines, which
 /// mark a hand-written variant's cases; a hand-written variant's input
 /// joins `hand` once its node runs. Once the archive stops, `stop`, the
-/// variant skips, and runs nothing but its converters' cleanups. Go:
+/// variant skips, and runs nothing but its morphisms' cleanups. Go:
 /// runVariant, as the variant's Go test runs it, and the append to hand of
 /// the input it returns.
 #[allow(clippy::too_many_arguments)]
@@ -1154,7 +1154,7 @@ pub(crate) fn emit_variant(
                     if !c.view_or_stop(r, t, &p, from, &stop) {
                         return;
                     }
-                    // A case before which converting stops on the inputs may
+                    // A case before which the input stops on the inputs may
                     // be one the update, which stages the variant on what
                     // the perturbation makes, runs. Inputs that differ only in
                     // a delete line naming a path the base lacks give the
@@ -1198,6 +1198,6 @@ pub(crate) fn emit_variant(
             });
         }
     }
-    plan.work(move |_, t| cleanups.run_converter_cleanups(t));
+    plan.work(move |_, t| cleanups.run_morphism_cleanups(t));
     plan.end();
 }

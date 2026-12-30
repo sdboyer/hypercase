@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "walkthrough/sheets/tutorial/step06",
   "testFiles": [
     "[^._]*_test.go"
@@ -39,7 +39,7 @@
       "perturbations": []
     }
   ],
-  "converters": [
+  "morphisms": [
     {
       "name": "parse",
       "description": "Parses the ASCII table into one file per non-empty cell.",
@@ -59,7 +59,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
@@ -93,11 +93,11 @@
       "paths": [
         {
           "corpus": "cells",
-          "converters": []
+          "morphisms": []
         },
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "parse"
           ]
         }

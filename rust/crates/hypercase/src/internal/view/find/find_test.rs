@@ -85,7 +85,7 @@ fn row(input: &str, kind: &str, desc: &str, flaws: Vec<Stated>, cases: Vec<Case>
 /// given, and spill's variant of twice is of a perturbation no registry
 /// lists. stray's parse records S101, and its calc no code. closed has a
 /// gap on a case whose test passed, a closed gap, stopped one on a case
-/// where converting stopped, a misplaced gap, and wide one on a case that
+/// where the input stopped, a misplaced gap, and wide one on a case that
 /// doesn't exist; each of those three links sheets#3. blank's calc says
 /// skipped under a test with no probe, which the run fails, and its gap
 /// names #12 in plain text, as a project with no issue link patterns

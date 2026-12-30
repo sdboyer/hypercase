@@ -1,6 +1,6 @@
 [package]
 name = "tutorial-step06"
-description = "Step 6 of the tutorial: converters."
+description = "Step 6 of the tutorial: morphisms."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

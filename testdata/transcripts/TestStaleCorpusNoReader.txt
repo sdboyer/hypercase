@@ -2,7 +2,7 @@ $ go test  # type-only
     testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
               }
             ],
-            "converters": [],
+            "morphisms": [],
         -   "suites": [
         -     {
         -       "name": "echo",
@@ -17,7 +17,7 @@ $ go test  # type-only
         -       "paths": [
         -         {
         -           "corpus": "script",
-        -           "converters": []
+        -           "morphisms": []
         -         }
         -       ],
         -       "probe": false,

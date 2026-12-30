@@ -8,4 +8,4 @@ module example.com/sheets
 -- in/module/sheets_test.go --
 package sheets_test
 -- in/module/testdata/hypercase/go/format/registry.json --
-{"format": 23, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}

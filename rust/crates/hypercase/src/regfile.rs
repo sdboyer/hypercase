@@ -62,8 +62,8 @@ impl Runner {
             }
             g.types.push(rt);
         }
-        for l in &self.converters {
-            g.converters.push(registry::Converter {
+        for l in &self.morphisms {
+            g.morphisms.push(registry::Morphism {
                 name: l.name.clone(),
                 description: l.description.clone(),
                 input: type_name(l.input),
@@ -77,7 +77,7 @@ impl Runner {
             });
         }
         for c in &self.tests {
-            if c.converter.is_some() {
+            if c.morphism.is_some() {
                 continue;
             }
             let mut consumes = type_name(c.consumes);

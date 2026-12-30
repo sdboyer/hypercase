@@ -42,14 +42,14 @@ func TestOf(t *testing.T) {
 }
 
 // TestPart: an out/ section is part of its case. A via/ section is, unless
-// what is known says its test is no file converter; a test nothing says
+// what is known says its test is no file morphism; a test nothing says
 // may be one.
 func TestPart(t *testing.T) {
 	known := map[archive.TestID]bool{goTest("import"): true, goTest("resolve"): false}
 	for _, tt := range []struct {
-		section    string
-		converters map[archive.TestID]bool
-		want       bool
+		section   string
+		morphisms map[archive.TestID]bool
+		want      bool
 	}{
 		{"out/resolve/go/outcome", known, true},
 		{"via/import/go/sheet/A1", known, true},
@@ -62,8 +62,8 @@ func TestPart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := Part(m, tt.converters); got != tt.want {
-			t.Errorf("Part(%q, %v) = %v, want %v", tt.section, tt.converters, got, tt.want)
+		if got := Part(m, tt.morphisms); got != tt.want {
+			t.Errorf("Part(%q, %v) = %v, want %v", tt.section, tt.morphisms, got, tt.want)
 		}
 	}
 }

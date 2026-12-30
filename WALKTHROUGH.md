@@ -1395,7 +1395,7 @@ var SheetType = decl.Type[Sheet]{
 	Description: "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 }
 
-var Parse = hypercase.Converter[Sheet, *sheet.Parsed]{
+var Parse = hypercase.Morphism[Sheet, *sheet.Parsed]{
 	Name:        "parse",
 	Description: "Parses every cell.",
 	Outputs: []decl.Output{
@@ -1413,7 +1413,7 @@ var Parse = hypercase.Converter[Sheet, *sheet.Parsed]{
 	},
 }
 
-var Resolve = hypercase.Converter[*sheet.Parsed, *sheet.Graph]{
+var Resolve = hypercase.Morphism[*sheet.Parsed, *sheet.Graph]{
 	Name:        "resolve",
 	Description: "Orders the cells so that each comes after the cells it refers to.",
 	Outputs: []decl.Output{
@@ -3066,7 +3066,7 @@ var Importer = jenny.For[CSV]().New("import", func(in CSV) (jenny.Files, error) 
 	return view(sheet.ImportCSV(in, paths[0]))
 })
 
-var Import = hypercase.FileConverter[CSV, Sheet]{
+var Import = hypercase.FileMorphism[CSV, Sheet]{
 	Name:        "import",
 	Description: "Turns each CSV field into a cell: row 1, field 2 is B1.",
 	Outputs: []decl.Output{
@@ -4007,13 +4007,13 @@ polarity came from, and one for each case that breaks a prediction, a
 <!-- source: testdata/hypercase/go/walkthrough~sheets~step12/checks/circular.txt -->
 ```
 polarity csv/loop: P, by the predicate through import, then parse
-polarity csv/open-quote: unclassified; converting stopped at import before the predicate
-polarity csv/past-xfd: unclassified; converting stopped at import before the predicate
+polarity csv/open-quote: unclassified; the input stopped at import before the predicate
+polarity csv/past-xfd: unclassified; the input stopped at import before the predicate
 polarity csv/prices: anti-P, by the predicate through import, then parse
-polarity csv/stray-quote: unclassified; converting stopped at import before the predicate
-polarity csv/wrapped: unclassified; converting stopped at parse before the predicate
-polarity sheet/blank: unclassified; converting stopped at parse before the predicate
-polarity sheet/directory: unclassified; converting stopped at parse before the predicate
+polarity csv/stray-quote: unclassified; the input stopped at import before the predicate
+polarity csv/wrapped: unclassified; the input stopped at parse before the predicate
+polarity sheet/blank: unclassified; the input stopped at parse before the predicate
+polarity sheet/directory: unclassified; the input stopped at parse before the predicate
 polarity sheet/divide/perturbation/looped/go: P, by the predicate through parse
 polarity sheet/divide/perturbation/renamed/go: anti-P, by the predicate through parse
 polarity sheet/divide: anti-P, by the predicate through parse
@@ -4025,16 +4025,16 @@ polarity sheet/loop: P, stated and by the predicate through parse
 polarity sheet/missing/perturbation/renamed/go: neither, by the predicate through parse
 polarity sheet/missing: neither, by the predicate through parse
 polarity sheet/negative/perturbation/looped/go: P, by the predicate through parse
-polarity sheet/negative/perturbation/renamed/go: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative/perturbation/renamed/go parse)
-polarity sheet/negative/variant/doubled: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative/variant/doubled parse)
-polarity sheet/negative/variant/summed: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative/variant/summed parse)
-polarity sheet/negative: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative parse)
-polarity sheet/notes-directory: unclassified; converting stopped at parse before the predicate
-polarity sheet/notes: unclassified; converting stopped at parse before the predicate
+polarity sheet/negative/perturbation/renamed/go: unclassified; the input stopped at parse before the predicate (known gap: sheet/negative/perturbation/renamed/go parse)
+polarity sheet/negative/variant/doubled: unclassified; the input stopped at parse before the predicate (known gap: sheet/negative/variant/doubled parse)
+polarity sheet/negative/variant/summed: unclassified; the input stopped at parse before the predicate (known gap: sheet/negative/variant/summed parse)
+polarity sheet/negative: unclassified; the input stopped at parse before the predicate (known gap: sheet/negative parse)
+polarity sheet/notes-directory: unclassified; the input stopped at parse before the predicate
+polarity sheet/notes: unclassified; the input stopped at parse before the predicate
 polarity sheet/prices/perturbation/looped/go: P, by the predicate through parse
 polarity sheet/prices/perturbation/renamed/go: anti-P, by the predicate through parse
 polarity sheet/prices: anti-P, by the predicate through parse
-polarity sheet/stray: unclassified; converting stopped at parse before the predicate
+polarity sheet/stray: unclassified; the input stopped at parse before the predicate
 polarity sheet/twice/perturbation/looped/go: P, by the predicate through parse
 polarity sheet/twice/perturbation/renamed/go: anti-P, by the predicate through parse
 polarity sheet/twice/variant/cycle-missing: neither, by the predicate through parse

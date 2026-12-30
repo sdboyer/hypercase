@@ -92,16 +92,16 @@ $ go test  # strip-a
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
           export/prices/variant/doubled list/go: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
-          export/prices/variant/doubled parse/go: passed; the converter parse of .; states []; files [inputs outcome]
-          export/prices/variant/doubled resolve/go: passed; the converter resolve of .; states []; files [inputs outcome]
+          export/prices/variant/doubled parse/go: passed; the morphism parse of .; states []; files [inputs outcome]
+          export/prices/variant/doubled resolve/go: passed; the morphism resolve of .; states []; files [inputs outcome]
         - script/plain evaluate/go: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
         - script/plain list/go: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
-        - script/plain parse/go: passed; the converter parse of .; states []; files [inputs outcome]
-        - script/plain resolve/go: passed; the converter resolve of .; states []; files [inputs outcome]
+        - script/plain parse/go: passed; the morphism parse of .; states []; files [inputs outcome]
+        - script/plain resolve/go: passed; the morphism resolve of .; states []; files [inputs outcome]
         - script/plain/variant/more evaluate/go: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
         - script/plain/variant/more list/go: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
-        - script/plain/variant/more parse/go: passed; the converter parse of .; states []; files [inputs outcome]
-        - script/plain/variant/more resolve/go: passed; the converter resolve of .; states []; files [inputs outcome]
+        - script/plain/variant/more parse/go: passed; the morphism parse of .; states []; files [inputs outcome]
+        - script/plain/variant/more resolve/go: passed; the morphism resolve of .; states []; files [inputs outcome]
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     what ran, in order:
         import ran

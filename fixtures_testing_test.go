@@ -150,9 +150,9 @@ var real = hypercase.Suite[Script]{
 type Tested struct{ view fs.FS }
 
 var (
-	// tested is a value converter whose run calls T.Testing, which fails
+	// tested is a value morphism whose run calls T.Testing, which fails
 	// where the input has real/conv-fail.
-	tested = hypercase.Converter[Script, *Tested]{
+	tested = hypercase.Morphism[Script, *Tested]{
 		Name:        "tested",
 		Description: "Passes the script on once a *testing.T of its own has passed on it.",
 		Run: func(t *hypercase.T, in Script) (*Tested, error) {

@@ -221,15 +221,15 @@ func (a *Archive) check(written bool) []Problem {
 }
 
 // CheckVia reports the problems of form that the sections of a file
-// converter's product would have: the product's files are at paths in its
-// input view, and its sections are via/<converter>/<lang>/<path>, in the
+// morphism's product would have: the product's files are at paths in its
+// input view, and its sections are via/<morphism>/<lang>/<path>, in the
 // input id. It reports a file outside any tree or in the tree params, one
 // that is also the directory of another, and one [Unpackable] reports.
-func CheckVia(id InputID, converter TestID, paths []string) []Problem {
+func CheckVia(id InputID, morphism TestID, paths []string) []Problem {
 	var ps []Problem
 	var names []string
 	for _, p := range paths {
-		name := id.Via(converter, p).String()
+		name := id.Via(morphism, p).String()
 		names = append(names, name)
 		if _, err := ParseMember(name); err != nil {
 			ps = append(ps, Problem{Section: name, Msg: err.Error()})

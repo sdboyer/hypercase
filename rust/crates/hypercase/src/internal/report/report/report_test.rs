@@ -132,7 +132,7 @@ fn test_change_no_closed_gap() {
             "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n".to_owned(),
         ),
         (
-            "a line on a case where converting stopped",
+            "a line on a case where the input stopped",
             format!(
                 "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/outcome --\nstopped import\n"
             ),

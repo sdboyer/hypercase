@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "walkthrough/sheets/step06",
   "testFiles": [
     "[^._]*_test.go"
@@ -38,7 +38,7 @@
       "perturbations": []
     }
   ],
-  "converters": [
+  "morphisms": [
     {
       "name": "parse",
       "description": "Parses every cell.",
@@ -58,7 +58,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
@@ -89,7 +89,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "parse"
           ]
         }
@@ -118,7 +118,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "resolve",
             "parse"
           ]

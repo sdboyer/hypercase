@@ -96,7 +96,7 @@ var namesSuite = hypercase.Suite[NameLists]{
 	Name:        "names",
 	Description: "Takes each name of each list apart with the one parser of its kind, archive.ParseMember for a section's, archive.ParseInput for an input's, archive.ParseTestID for a test's and archive.ParseCaseID for a case's address, and records the parts, or the parser's refusal. It fails where a name the parser takes writes back as anything but itself.",
 	Outputs: []decl.Output{
-		{Pattern: "sections.txt", Description: "Each name of the sections list, with its input, its top-level name, its test or converter and that test's language, and its path, where it has them, and whether it is hand-written; or why the grammar refuses it.", Inputs: decl.AllInputs},
+		{Pattern: "sections.txt", Description: "Each name of the sections list, with its input, its top-level name, its test or morphism and that test's language, and its path, where it has them, and whether it is hand-written; or why the grammar refuses it.", Inputs: decl.AllInputs},
 		{Pattern: "inputs.txt", Description: "Each name of the inputs list, with the input it names and the prefix of that input's sections; or why it names none.", Inputs: decl.AllInputs},
 		{Pattern: "tests.txt", Description: "Each test of the tests list, with its name and its language; or why it names no test.", Inputs: decl.AllInputs},
 		{Pattern: "addresses.txt", Description: "Each address of the addresses list, with its corpus, its archive, its input, and its test and that test's language, where it has one; or why it is no case's address.", Inputs: decl.AllInputs},

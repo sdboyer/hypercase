@@ -13,8 +13,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::{
-    Check, Converter, CrossCheck, FORMAT, FlatError, FormatError, Hypothesis, INPUTS_ALL,
-    INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, NoRegistryError, Output,
+    Check, CrossCheck, FORMAT, FlatError, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
+    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Morphism, NoRegistryError, Output,
     OutsideError, PARSE_CHECKS, Path, Perturbation, Predicate, Prediction, Property, RAW_INPUT,
     Refusal, Reg, Registry, RootError, SetFailure, Suite, TempError, Type, TypeName, Update,
     has_test_file, one_match, parse, peek, read_roots, read_set, variant_flaws,
@@ -46,7 +46,7 @@ fn format_error_of(err: &jenny::Error) -> Option<i64> {
 /// TestParse: a registry of this hypercase's format reads back as what was
 /// marshaled; one of another format, older or newer, is a FormatError that
 /// names it; and what is no registry is refused as none. Marshal sorts a
-/// test's paths by corpus, and keeps each path's converters in their order,
+/// test's paths by corpus, and keeps each path's morphisms in their order,
 /// the nearest to the test first, writing none as [], sorts the corpus
 /// checks by name, keeps a cross-check's tests, by name or by pattern, in
 /// their order and sorts its files, and records whether each suite has a
@@ -135,20 +135,20 @@ fn test_parse() {
     let want_paths = vec![
         Path {
             corpus: "csv".to_owned(),
-            converters: strs(&["resolve", "parse", "import"]),
+            morphisms: strs(&["resolve", "parse", "import"]),
         },
         Path {
             corpus: "sheet".to_owned(),
-            converters: strs(&["resolve", "parse"]),
+            morphisms: strs(&["resolve", "parse"]),
         },
     ];
     assert_eq!(got.suites[1].paths, want_paths, "evaluate's paths");
-    let ps = &got.converters[1].paths;
+    let ps = &got.morphisms[1].paths;
     assert!(
         ps.len() == 1
             && text.contains(
                 "\"corpus\": \"sheet\",
-          \"converters\": []"
+          \"morphisms\": []"
             ),
         "parse's path is written as {ps:?}, and the registry as\n{text}"
     );
@@ -449,20 +449,20 @@ fn parse_now() -> Registry {
         description: description.to_owned(),
         inputs: inputs.to_owned(),
     };
-    let path = |corpus: &str, converters: &[&str]| Path {
+    let path = |corpus: &str, morphisms: &[&str]| Path {
         corpus: corpus.to_owned(),
-        converters: strs(converters),
+        morphisms: strs(morphisms),
     };
-    let converter = |name: &str,
-                     (input, product): (TypeName, TypeName),
-                     corpus: &str,
-                     paths: Vec<Path>| Converter {
+    let morphism = |name: &str,
+                    (input, product): (TypeName, TypeName),
+                    corpus: &str,
+                    paths: Vec<Path>| Morphism {
         name: name.to_owned(),
         input,
         product,
         corpora: strs(&[corpus]),
         paths,
-        ..Converter::default()
+        ..Morphism::default()
     };
     let sheet = || type_name_of("m.Sheet", "example.com/m.Sheet");
     let parsed = || type_name_of("*m.Parsed", "*example.com/m.Parsed");
@@ -533,17 +533,17 @@ fn parse_now() -> Registry {
                 classifier: None,
             },
         ],
-        converters: vec![
-            Converter {
+        morphisms: vec![
+            Morphism {
                 outputs: vec![out("error.txt", "Why it fails.", INPUTS_ALL)],
-                ..converter(
+                ..morphism(
                     "parse",
                     (sheet(), parsed()),
                     "sheet",
                     vec![path("sheet", &[])],
                 )
             },
-            converter(
+            morphism(
                 "resolve",
                 (parsed(), graph()),
                 "sheet",
@@ -551,10 +551,10 @@ fn parse_now() -> Registry {
             ),
             // A product file's pattern may match error.txt: no product file
             // is a case's error.txt.
-            Converter {
+            Morphism {
                 file: true,
                 product_files: vec![out("*", "A file.", INPUTS_FUNC)],
-                ..converter(
+                ..morphism(
                     "import",
                     (type_name_of("m.CSV", "example.com/m.CSV"), sheet()),
                     "csv",
@@ -648,7 +648,7 @@ struct ByHand {
 /// Edits of [`parse_now`]'s registry, read back by [`parse`], that the
 /// update couldn't have written, each with what [`parse`]'s error says.
 /// Each is written by hand, as Marshal, which sorts, doesn't write it. The
-/// converters read back sorted: import, parse, resolve. Go: byHand.
+/// morphisms read back sorted: import, parse, resolve. Go: byHand.
 const BY_HAND: &[ByHand] = &[
     ByHand {
         edit: |r| r.update.command = String::new(),
@@ -671,12 +671,12 @@ const BY_HAND: &[ByHand] = &[
         want: r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,"#,
     },
     ByHand {
-        edit: |r| r.converters[1].product.path = String::new(),
-        want: r#"the registry records the product of the converter parse with the spelling "*m.Parsed" and the path "", where a registry records each type by its spelling and its path"#,
+        edit: |r| r.morphisms[1].product.path = String::new(),
+        want: r#"the registry records the product of the morphism parse with the spelling "*m.Parsed" and the path "", where a registry records each type by its spelling and its path"#,
     },
     ByHand {
-        edit: |r| r.converters[0].input.spelling = RAW_INPUT.to_owned(),
-        want: "the registry records the input of the converter import as raw, where only a suite consumes the raw input view",
+        edit: |r| r.morphisms[0].input.spelling = RAW_INPUT.to_owned(),
+        want: "the registry records the input of the morphism import as raw, where only a suite consumes the raw input view",
     },
     ByHand {
         edit: |r| {
@@ -687,10 +687,10 @@ const BY_HAND: &[ByHand] = &[
     },
     ByHand {
         edit: |r| {
-            r.converters[0].corpora[0] = "checks".to_owned();
-            r.converters[0].paths[0].corpus = "checks".to_owned();
+            r.morphisms[0].corpora[0] = "checks".to_owned();
+            r.morphisms[0].paths[0].corpus = "checks".to_owned();
         },
-        want: r#"the converter import runs over the corpus "checks", where"#,
+        want: r#"the morphism import runs over the corpus "checks", where"#,
     },
     ByHand {
         edit: |r| {
@@ -722,58 +722,58 @@ const BY_HAND: &[ByHand] = &[
         want: "the suite calc runs over testdata/sheet/, and has paths from none,",
     },
     ByHand {
-        edit: |r| r.converters[2].paths.clear(),
-        want: "the converter resolve runs over testdata/sheet/, and has paths from none,",
+        edit: |r| r.morphisms[2].paths.clear(),
+        want: "the morphism resolve runs over testdata/sheet/, and has paths from none,",
     },
     ByHand {
-        edit: |r| r.suites[1].paths[0].converters[2] = "nosuch".to_owned(),
-        want: "the suite evaluate's path from testdata/csv/ names nosuch, and the registry lists no converter of that name, where every converter on a test's path is one its package registers",
+        edit: |r| r.suites[1].paths[0].morphisms[2] = "nosuch".to_owned(),
+        want: "the suite evaluate's path from testdata/csv/ names nosuch, and the registry lists no morphism of that name, where every morphism on a test's path is one its package registers",
     },
     ByHand {
-        edit: |r| r.converters[2].paths[0].converters = strs(&["resolve"]),
-        want: "the converter resolve's path from testdata/sheet/ names the converter itself, where a test's path names the converters before it",
-    },
-    ByHand {
-        edit: |r| {
-            r.converters[2].corpora = strs(&["sheet", "sheet"]);
-            let p = r.converters[2].paths[0].clone();
-            r.converters[2].paths.push(p);
-        },
-        want: "the converter resolve runs over testdata/sheet/ twice, where a registry lists each corpus a test runs over once",
-    },
-    ByHand {
-        edit: |r| r.suites[0].paths[0].converters = strs(&["parse"]),
-        want: "the suite calc consumes the raw input view, and its path from testdata/sheet/ names parse, where a suite over the raw input view passes through no converter",
-    },
-    ByHand {
-        edit: |r| r.suites[1].paths[1].converters = strs(&["resolve", "parse", "parse"]),
-        want: "the suite evaluate's path from testdata/sheet/ names parse twice, where a test's path names each converter before it once",
+        edit: |r| r.morphisms[2].paths[0].morphisms = strs(&["resolve"]),
+        want: "the morphism resolve's path from testdata/sheet/ names the morphism itself, where a test's path names the morphisms before it",
     },
     ByHand {
         edit: |r| {
-            let l = r.converters[2].clone();
-            r.converters.push(l);
+            r.morphisms[2].corpora = strs(&["sheet", "sheet"]);
+            let p = r.morphisms[2].paths[0].clone();
+            r.morphisms[2].paths.push(p);
         },
-        want: "the registry lists the converter resolve twice, where each suite and converter a package registers, owned or used, has a name of its own",
+        want: "the morphism resolve runs over testdata/sheet/ twice, where a registry lists each corpus a test runs over once",
+    },
+    ByHand {
+        edit: |r| r.suites[0].paths[0].morphisms = strs(&["parse"]),
+        want: "the suite calc consumes the raw input view, and its path from testdata/sheet/ names parse, where a suite over the raw input view passes through no morphism",
+    },
+    ByHand {
+        edit: |r| r.suites[1].paths[1].morphisms = strs(&["resolve", "parse", "parse"]),
+        want: "the suite evaluate's path from testdata/sheet/ names parse twice, where a test's path names each morphism before it once",
+    },
+    ByHand {
+        edit: |r| {
+            let l = r.morphisms[2].clone();
+            r.morphisms.push(l);
+        },
+        want: "the registry lists the morphism resolve twice, where each suite and morphism a package registers, owned or used, has a name of its own",
     },
     ByHand {
         edit: |r| {
             let s = r.suites[0].clone();
             r.suites.push(s);
         },
-        want: "the registry lists the suite calc twice, where each suite and converter a package registers, owned or used, has a name of its own",
+        want: "the registry lists the suite calc twice, where each suite and morphism a package registers, owned or used, has a name of its own",
     },
     ByHand {
         edit: |r| r.suites[0].name = "parse".to_owned(),
-        want: "the registry lists a suite and a converter named parse, where each suite and converter a package registers, owned or used, has a name of its own",
+        want: "the registry lists a suite and a morphism named parse, where each suite and morphism a package registers, owned or used, has a name of its own",
     },
     ByHand {
         edit: |r| r.suites[0].outputs[1].inputs = String::new(),
         want: r#"the suite calc declares the output stdout.txt with inputs "", where a registry records "func", "positions", "all" or "none""#,
     },
     ByHand {
-        edit: |r| r.converters[0].product_files[0].inputs = "lines".to_owned(),
-        want: r#"the converter import declares the product file * with inputs "lines", where a registry records "func", "positions", "all" or "none""#,
+        edit: |r| r.morphisms[0].product_files[0].inputs = "lines".to_owned(),
+        want: r#"the morphism import declares the product file * with inputs "lines", where a registry records "func", "positions", "all" or "none""#,
     },
     ByHand {
         edit: |r| r.suites[1].outputs[1].inputs = INPUTS_POSITIONS.to_owned(),
@@ -781,21 +781,21 @@ const BY_HAND: &[ByHand] = &[
     },
     ByHand {
         edit: |r| {
-            r.converters[0].product_files[0] = Output {
+            r.morphisms[0].product_files[0] = Output {
                 pattern: "error.txt".to_owned(),
                 description: String::new(),
                 inputs: INPUTS_POSITIONS.to_owned(),
             }
         },
-        want: r#"the converter import declares the product file error.txt with inputs "positions", where only an output whose pattern is error.txt takes its ranges from Positions"#,
+        want: r#"the morphism import declares the product file error.txt with inputs "positions", where only an output whose pattern is error.txt takes its ranges from Positions"#,
     },
     ByHand {
         edit: |r| r.suites[1].outputs[0].inputs = INPUTS_FUNC.to_owned(),
         want: r#"the suite evaluate declares the output e* with inputs "func", and the pattern matches error.txt, where error.txt's ranges come from Positions or the whole input view, never from a function"#,
     },
     ByHand {
-        edit: |r| r.converters[1].outputs[0].inputs = INPUTS_FUNC.to_owned(),
-        want: r#"the converter parse declares the output error.txt with inputs "func", and the pattern matches error.txt,"#,
+        edit: |r| r.morphisms[1].outputs[0].inputs = INPUTS_FUNC.to_owned(),
+        want: r#"the morphism parse declares the output error.txt with inputs "func", and the pattern matches error.txt,"#,
     },
     ByHand {
         edit: |r| r.checks = None,
@@ -872,17 +872,17 @@ const BY_HAND: &[ByHand] = &[
     },
     ByHand {
         edit: |r| {
-            hypothesis(r).predicate.as_mut().expect("a predicate").paths[1].converters =
+            hypothesis(r).predicate.as_mut().expect("a predicate").paths[1].morphisms =
                 strs(&["nosuch"])
         },
-        want: "the predicate of the hypothesis circular's path from testdata/sheet/ names nosuch, and the registry lists no converter of that name, where every converter on a predicate's path is one its package registers",
+        want: "the predicate of the hypothesis circular's path from testdata/sheet/ names nosuch, and the registry lists no morphism of that name, where every morphism on a predicate's path is one its package registers",
     },
     ByHand {
         edit: |r| {
-            hypothesis(r).predicate.as_mut().expect("a predicate").paths[1].converters =
+            hypothesis(r).predicate.as_mut().expect("a predicate").paths[1].morphisms =
                 strs(&["parse", "parse"])
         },
-        want: "the predicate of the hypothesis circular's path from testdata/sheet/ names parse twice, where a predicate's path names each converter before it once",
+        want: "the predicate of the hypothesis circular's path from testdata/sheet/ names parse twice, where a predicate's path names each morphism before it once",
     },
     ByHand {
         edit: |r| {
@@ -1005,7 +1005,7 @@ fn keys_file() -> PathBuf {
 /// hand: once a commit of main has today's format, a change to its keys
 /// is a new format, which only the person changing them knows, so no
 /// update rewrites the sum. Go: keysSum.
-const KEYS_SUM: &str = "394ee01a18cbe599c1f0ed7eb98a20f548f4f7372e777b233befa64974731342";
+const KEYS_SUM: &str = "22d3f1656df7fe3774f08a55dc210c9b1e008af5d447b0fe9add12e7646f3375";
 
 /// TestFormatKeys: testdata/keys-<N>.txt lists the key paths of a registry
 /// of today's format, N, as encoding/json writes them, recorded by its sum
@@ -1038,24 +1038,24 @@ fn test_format_keys() {
     );
 
     // A registry with every key, and that the update could have written, so
-    // that Parse's checks of what it records pass: its converter is named apart
+    // that Parse's checks of what it records pass: its morphism is named apart
     // from its suite, the suite's path and the hypothesis's predicate's pass
-    // through the converter, each output declaration records one of the
+    // through the morphism, each output declaration records one of the
     // statements of Inputs, and the cross-check is a check of its own, of two
     // tests, since no check is both a hypothesis and a cross-check.
     let mut g = Registry::populated();
-    g.converters[0].name = "y".to_owned();
-    g.converters[0].paths[0].converters = Vec::new();
-    g.suites[0].paths[0].converters = strs(&["y"]);
+    g.morphisms[0].name = "y".to_owned();
+    g.morphisms[0].paths[0].morphisms = Vec::new();
+    g.suites[0].paths[0].morphisms = strs(&["y"]);
     hypothesis(&mut g)
         .predicate
         .as_mut()
         .expect("a populated predicate")
         .paths[0]
-        .converters = strs(&["y"]);
+        .morphisms = strs(&["y"]);
     g.suites[0].outputs[0].inputs = INPUTS_ALL.to_owned();
-    g.converters[0].outputs[0].inputs = INPUTS_ALL.to_owned();
-    g.converters[0].product_files[0].inputs = INPUTS_ALL.to_owned();
+    g.morphisms[0].outputs[0].inputs = INPUTS_ALL.to_owned();
+    g.morphisms[0].product_files[0].inputs = INPUTS_ALL.to_owned();
     let checks = g.checks.as_mut().expect("populated checks");
     checks[0].cross_check = None;
     checks.push(Check {

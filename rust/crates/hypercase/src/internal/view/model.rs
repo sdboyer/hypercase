@@ -33,7 +33,7 @@ pub struct Model {
     pub flaws: Vec<Flaw>,
     /// The nodes of the type graph, by depth, then ID.
     pub types: Vec<Type>,
-    /// Every suite and converter the registries list, and every test a case
+    /// Every suite and morphism the registries list, and every test a case
     /// or a gap names that none lists, by name.
     pub tests: Vec<Test>,
     /// The corpora the registries declare, by directory, each with its
@@ -191,7 +191,7 @@ pub struct CrossCheck {
     pub tests: Vec<String>,
     /// The files it compares, by path under `out/<test>/`, sorted.
     /// It compares every file of a case where it lists none, as a built-in
-    /// one does, a file converter's product among them.
+    /// one does, a file morphism's product among them.
     pub files: Vec<String>,
     /// The groups of tests it pairs, as
     /// [`crosscheck::pairs`](crate::internal::crosscheck::pairs) gives
@@ -241,7 +241,7 @@ pub struct CrossCheckInput {
     /// unpaired; and the tests whose case a gap marks, or whose case's
     /// variant, for one that is exempt. It is empty for one that agrees.
     pub detail: Vec<String>,
-    /// The files of a file converter's product that differ, by path under
+    /// The files of a file morphism's product that differ, by path under
     /// `via/<test>/`, for an input of a built-in cross-check that
     /// differs, and empty otherwise.
     pub product: Vec<String>,
@@ -269,7 +269,7 @@ pub struct Flaw {
     pub packages: Vec<String>,
 }
 
-/// A node of the type graph: a corpus type, a stage some converter reaches
+/// A node of the type graph: a corpus type, a stage some morphism reaches
 /// or some test consumes, or the raw input view of a suite's corpus, with
 /// its type in each language that names the project gives relate to it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -288,12 +288,12 @@ pub struct Type {
     pub raw: bool,
     /// A corpus type's description.
     pub description: Text,
-    /// The most converters any chain of converters takes to reach the node
-    /// from a node no converter reaches, which orders tests by where they
+    /// The most morphisms any chain of morphisms takes to reach the node
+    /// from a node no morphism reaches, which orders tests by where they
     /// sit. A chain that comes back to a node it passed through stops
-    /// there, so on a cycle of converters, which a run refuses but a
+    /// there, so on a cycle of morphisms, which a run refuses but a
     /// registry can record, depths are those of a walk from each node in
-    /// turn, by ID, and a converter on the cycle can go to a lesser depth.
+    /// turn, by ID, and a morphism on the cycle can go to a lesser depth.
     pub depth: usize,
     /// The packages that register a corpus type, by directory. No package
     /// owns a type.
@@ -310,13 +310,13 @@ pub struct LangType {
     pub path: String,
 }
 
-/// The kind of a converter. Go: Converter.
-pub const CONVERTER: &str = "converter";
+/// The kind of a morphism. Go: Morphism.
+pub const MORPHISM: &str = "morphism";
 /// The kind of a suite. Go: Suite.
 pub const SUITE: &str = "suite";
 
-/// A suite or a converter, as the registries declare it, with what its
-/// cases reach. Wherever the model names a test, a converter among them, it
+/// A suite or a morphism, as the registries declare it, with what its
+/// cases reach. Wherever the model names a test, a morphism among them, it
 /// writes the test's `name`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -329,17 +329,17 @@ pub struct Test {
     #[serde(skip)]
     pub id: TestId,
     /// The language of the hypercase that runs it, which a page names a
-    /// converter of the test's language with.
+    /// morphism of the test's language with.
     pub lang: String,
-    /// [`CONVERTER`] or [`SUITE`], or empty for a test no registry lists,
+    /// [`MORPHISM`] or [`SUITE`], or empty for a test no registry lists,
     /// which a case or a gap names.
     pub kind: String,
     pub description: Text,
     /// The directory of the package that owns the test, or empty where none
-    /// does: a converter that packages only use, or a test no registry
+    /// does: a morphism that packages only use, or a test no registry
     /// lists.
     pub owner: String,
-    /// The packages that only use a converter, in their order. A converter
+    /// The packages that only use a morphism, in their order. A morphism
     /// they only use runs over every user's corpora, with every user's
     /// paths, and the rest of its declaration is the first user's
     /// registry's.
@@ -349,14 +349,14 @@ pub struct Test {
     /// The type node a suite consumes, a [`Type`]'s ID.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub consumes: String,
-    /// The type node a converter goes from, a [`Type`]'s ID.
+    /// The type node a morphism goes from, a [`Type`]'s ID.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub from: String,
-    /// The type node a converter goes to, a [`Type`]'s ID.
+    /// The type node a morphism goes to, a [`Type`]'s ID.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub to: String,
-    /// A file converter, whose product is committed under `product_dir`,
-    /// `via/<converter>/`.
+    /// A file morphism, whose product is committed under `product_dir`,
+    /// `via/<morphism>/`.
     pub file: bool,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub product_dir: String,
@@ -364,17 +364,17 @@ pub struct Test {
     /// registry lists, which runs over none, those its cases and gaps
     /// name.
     pub corpora: Vec<String>,
-    /// The converters the test's input passes through from each of its
+    /// The morphisms the test's input passes through from each of its
     /// corpora, nearest the test first, or `None` for a test no registry
     /// lists.
     pub paths: Option<Vec<Path>>,
     /// Whether a suite has a probe, or `None` where no registry says: for a
-    /// converter, which has none, and for a test no registry lists.
+    /// morphism, which has none, and for a test no registry lists.
     pub probe: Option<bool>,
     /// The test's output declarations.
     pub outputs: Vec<Output>,
-    /// A file converter's product's output declarations, each by its path
-    /// under `via/<converter>/`.
+    /// A file morphism's product's output declarations, each by its path
+    /// under `via/<morphism>/`.
     pub product_files: Vec<Output>,
     pub classifier: Option<Classifier>,
     /// Every outcome the test's cases could reach, and every one they do
@@ -395,21 +395,21 @@ pub(super) fn test_ids(models: &[&Model]) -> BTreeMap<String, TestId> {
 
 impl Test {
     /// Whether a registry declares the test and says it has no probe: a
-    /// converter, or a suite whose registry records none. No case of such a
+    /// morphism, or a suite whose registry records none. No case of such a
     /// test is skipped, so the run runs it on a case whose outcome says
     /// skipped, and fails that outcome. Go: Test.NoProbe.
     pub fn no_probe(&self) -> bool {
-        self.kind == CONVERTER || self.kind == SUITE && self.probe == Some(false)
+        self.kind == MORPHISM || self.kind == SUITE && self.probe == Some(false)
     }
 }
 
-/// The converters a test's input passes through from one corpus, nearest
+/// The morphisms a test's input passes through from one corpus, nearest
 /// the test first.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Path {
     pub corpus: String,
-    pub converters: Vec<String>,
+    pub morphisms: Vec<String>,
 }
 
 /// An output declaration: its pattern, its description, and what its
@@ -431,7 +431,7 @@ pub struct Classifier {
 }
 
 /// The basis of an end state the registries say a case can reach: passed,
-/// failed and panicked always; stopped at each converter on its paths;
+/// failed and panicked always; stopped at each morphism on its paths;
 /// skipped for a suite whose registry records a probe. Go: Possible.
 pub const POSSIBLE: &str = "possible";
 /// The basis of an end state known only because some case reaches it: the
@@ -440,8 +440,8 @@ pub const POSSIBLE: &str = "possible";
 pub const REACHED: &str = "reached";
 /// The basis of an end state some case reaches though the registries say
 /// none can: codes where the test declares no error.txt, or where the
-/// project supplies no Codes; stopped at a converter on none of its paths;
-/// skipped in a converter's test or in a suite's whose registry records
+/// project supplies no Codes; stopped at a morphism on none of its paths;
+/// skipped in a morphism's test or in a suite's whose registry records
 /// that it has no probe. Go: Unpredicted.
 pub const UNPREDICTED: &str = "unpredicted";
 
@@ -456,9 +456,9 @@ pub struct EndState {
     /// state is that set of codes'.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub codes: Vec<String>,
-    /// A stopped case's converter.
+    /// A stopped case's morphism.
     #[serde(skip_serializing_if = "json::is_empty")]
-    pub converter: String,
+    pub morphism: String,
     /// [`POSSIBLE`], [`REACHED`] or [`UNPREDICTED`].
     pub basis: String,
     /// How many of the test's cases reach the state.
@@ -479,7 +479,7 @@ pub struct Corpus {
     /// of one name makes in each language that lists it for the corpus's
     /// type, compare, by archive, then perturbation name.
     pub variant_pairs: Vec<VariantPair>,
-    /// Its matrix's tests: its converters, then its suites, each by the
+    /// Its matrix's tests: its morphisms, then its suites, each by the
     /// depth of the type it consumes, then by name; then the tests no
     /// registry lists, by name.
     pub tests: Vec<String>,
@@ -629,7 +629,7 @@ pub struct Case {
     /// committed: a known gap.
     pub known_gap: bool,
     /// The gap marks one that ran nothing: one the probe skipped, or where
-    /// converting stopped. A gap marks a case whose test fails, so the run
+    /// the input stopped. A gap marks a case whose test fails, so the run
     /// refuses such a gap, and it is a problem with the archive, not a
     /// known gap, which [`Model::problems`] names.
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -653,7 +653,7 @@ pub struct Case {
     /// a case that ran, inputs, which a case that didn't run has none of. A
     /// known gap's failure file, its test's failure text, is among them.
     pub files: Vec<String>,
-    /// A file converter's product's files under `via/<test>/`, by path.
+    /// A file morphism's product's files under `via/<test>/`, by path.
     pub product: Vec<String>,
     /// Its inputs file, where it has one that parses: the reverse map of
     /// each of its files, by path.
@@ -662,9 +662,9 @@ pub struct Case {
     /// then its test, as `sheet/twice/variant/cycle#resolve/rust`.
     pub address: String,
     /// Its paths, each the IDs of its row's stages its input passes on the
-    /// way to its test's outputs: the input, the variant, each converter's,
+    /// way to its test's outputs: the input, the variant, each morphism's,
     /// the test's. A test has one path from a corpus, but for a test that
-    /// records none, which has one with no converters.
+    /// records none, which has one with no morphisms.
     pub paths: Vec<Vec<String>>,
     /// The addresses of the nearest cases a page opens above it, below it,
     /// before it and after it in the matrix, or, given changes, the nearest

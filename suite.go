@@ -13,15 +13,15 @@ import (
 
 // A Suite is a test of the matrix: it covers a class of outputs, or one
 // command. In is the type the suite consumes: a corpus type, for the raw
-// trees, or a stage, the product of a value converter. The suite runs over
+// trees, or a stage, the product of a value morphism. The suite runs over
 // every archive whose corpus type reaches In through the registered
-// converters, and its files for an input are that case's files, under
+// morphisms, and its files for an input are that case's files, under
 // out/<Name>/<lang>/. A Suite[fs.FS] runs over the archives of the
 // directory its Corpus names, on their raw input views, with no corpus
 // type.
 type Suite[In any] struct {
 	// Name is the test's name, and names its directory, out/<Name>/<lang>/.
-	// Test names are unique per language per corpus root, converters' and
+	// Test names are unique per language per corpus root, morphisms' and
 	// suites' together.
 	Name string
 	// Description says what the suite does. It is required.
@@ -75,7 +75,7 @@ func ownGaps(gaps []archive.Gap) []archive.Gap {
 	return own
 }
 
-// aTest is a test with its type erased: a suite's, or a converter's.
+// aTest is a test with its type erased: a suite's, or a morphism's.
 type aTest struct {
 	name        string
 	description string
@@ -85,21 +85,21 @@ type aTest struct {
 	probe       func(in any) (string, bool)
 	run         func(t *T, in any)
 	classifier  *classifier // a suite's, or nil
-	converter   *converter  // the test's converter, for a converter's test
+	morphism    *morphism   // the test's morphism, for a morphism's test
 }
 
 // kind names what the test is, in a message.
 func (c *aTest) kind() string {
-	if c.converter != nil {
-		return "converter"
+	if c.morphism != nil {
+		return "morphism"
 	}
 	return "suite"
 }
 
 // describe names the test and what it consumes, in a message.
 func (c *aTest) describe() string {
-	if c.converter != nil {
-		return c.converter.describe()
+	if c.morphism != nil {
+		return c.morphism.describe()
 	}
 	if c.corpus != "" {
 		return "the suite " + c.name + ", over the raw input views of testdata/" + c.corpus + "/"

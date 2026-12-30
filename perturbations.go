@@ -461,7 +461,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 			r.judgeInputs(t, c, pc, v, w)
 		}
 		c.setView(r, p, overlayOrigin(view, v.id, v.committed.Overlay), t)
-		// A case before which converting stops on the inputs may be one the
+		// A case before which the input stops on the inputs may be one the
 		// update, which stages the variant on what the perturbation makes,
 		// runs. Inputs that differ only in a delete line naming a path the
 		// base lacks give the same view, on which the update runs each case
@@ -570,7 +570,7 @@ func (r *runner) judgeInputs(t *testing.T, c *anInput, pc plannedArchive, v *pla
 // no case runs. Its owner's update replaces the variant's inputs with its
 // declined section, which says why, and its owner's normal run compares
 // the section as it does an outcome. What is left under
-// perturbation/<name>/<lang>/out/ is each test's orphan. A file converter has no
+// perturbation/<name>/<lang>/out/ is each test's orphan. A file morphism has no
 // product on the variant, so its owner's update removes the committed one,
 // which other cases read, unless a gap marks its case. A variant a gap
 // marks, whose committed declined section records that the perturbation
@@ -613,15 +613,15 @@ func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, 
 		for _, f := range slices.Sorted(maps.Keys(c.goldens(test.name))) {
 			ns.addFile(aboutOrphan, c.out(test.name, f), fmt.Sprintf("%s is recorded, and %s declines the base: %s", c.out(test.name, f), v.id.Name(), why), closing{"If the perturbation should make the variant, fix it. If not, delete the file by hand;", claims{Leaves: c.out(test.name, f)}})
 		}
-		if test.converter == nil || !test.converter.file || marked {
+		if test.morphism == nil || !test.morphism.file || marked {
 			continue
 		}
 		if r.update {
-			w.replaceProduct(c.id, testID(test.converter.name), nil)
+			w.replaceProduct(c.id, testID(test.morphism.name), nil)
 			continue
 		}
-		for _, f := range slices.Sorted(maps.Keys(c.product(test.converter))) {
-			at := c.via(test.converter, f)
+		for _, f := range slices.Sorted(maps.Keys(c.product(test.morphism))) {
+			at := c.via(test.morphism, f)
 			ns.addFile(aboutProductOrphan, at, fmt.Sprintf("%s is recorded, and %s declines the base: %s", at, v.id.Name(), why), closing{claims: claims{Removes: at}})
 		}
 	}

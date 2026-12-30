@@ -73,7 +73,7 @@ fn test_outcome_format() {
         (
             "stopped resolve\n",
             Outcome::Stopped {
-                converter: Name::new("resolve"),
+                morphism: Name::new("resolve"),
             },
         ),
         (
@@ -216,12 +216,12 @@ fn test_outcome_refused() {
         ),
         (
             "stopped\n",
-            "stopped is followed by the converter where converting stopped",
+            "stopped is followed by the morphism where the input stopped",
         ),
-        ("stopped Resolve\n", r#""Resolve" is no converter's name"#),
+        ("stopped Resolve\n", r#""Resolve" is no morphism's name"#),
         (
             "stopped resolve parse\n",
-            r#""resolve parse" is no converter's name"#,
+            r#""resolve parse" is no morphism's name"#,
         ),
         ("blocked resolve\n", r#"not "blocked""#),
         ("skipped\n", "skipped is followed by the probe's reason"),

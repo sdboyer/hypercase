@@ -14,7 +14,7 @@ use crate::archive::{Section, parse, parse_member};
 use crate::internal::conflict;
 use crate::internal::osfs;
 use crate::internal::registry::{
-    Converter, FORMAT, Path, Perturbation, Reg, Registry, Set, Suite, Type, TypeName, declare,
+    FORMAT, Morphism, Path, Perturbation, Reg, Registry, Set, Suite, Type, TypeName, declare,
 };
 use crate::internal::root::{harness_of, parse_package, top_dir};
 use crate::internal::testutil::{TempDir, write as write_file};
@@ -231,8 +231,8 @@ fn test_merge() {
 /// read_declared merges the archive with the members of the archive's
 /// packed files that each package's update writes, by the registries: a
 /// case's files in the harness directory of the package that owns its
-/// test, a suite, a file converter or a value converter, whose via/ only a
-/// file converter's has, of the base and of each of the archive's
+/// test, a suite, a file morphism or a value morphism, whose via/ only a
+/// file morphism's has, of the base and of each of the archive's
 /// hand-written variants; and a perturbation's variant's input in the
 /// harness directory of the package that owns the perturbation, whose
 /// cases' files are their tests' owners'. It leaves out, by their packed
@@ -248,9 +248,9 @@ fn test_read_declared() {
     };
     let (sheet, parsed) = (name("a.Sheet"), name("a.Parsed"));
     let over = vec!["sheet".to_owned()];
-    let path = |converters: &[&str]| Path {
+    let path = |morphisms: &[&str]| Path {
         corpus: "sheet".to_owned(),
-        converters: converters.iter().map(|c| c.to_string()).collect(),
+        morphisms: morphisms.iter().map(|c| c.to_string()).collect(),
     };
     let ty = |owned: bool| Type {
         dir: "sheet".to_owned(),
@@ -266,8 +266,8 @@ fn test_read_declared() {
     let top = Registry {
         format: FORMAT,
         types: vec![ty(true)],
-        converters: vec![
-            Converter {
+        morphisms: vec![
+            Morphism {
                 name: "parse".to_owned(),
                 description: "Parses.".to_owned(),
                 input: sheet.clone(),
@@ -275,9 +275,9 @@ fn test_read_declared() {
                 owned: true,
                 corpora: over.clone(),
                 paths: vec![path(&[])],
-                ..Converter::default()
+                ..Morphism::default()
             },
-            Converter {
+            Morphism {
                 name: "copy".to_owned(),
                 description: "Copies.".to_owned(),
                 input: sheet.clone(),
@@ -286,7 +286,7 @@ fn test_read_declared() {
                 file: true,
                 corpora: over.clone(),
                 paths: vec![path(&[])],
-                ..Converter::default()
+                ..Morphism::default()
             },
         ],
         suites: vec![Suite {

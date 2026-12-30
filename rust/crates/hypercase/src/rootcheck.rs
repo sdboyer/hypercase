@@ -63,7 +63,7 @@ impl Runner {
                 .map(|u| self.pkg_name(&self.under_root(u.reg.package.dir())))
                 .collect();
             t.error(format_args!(
-                "the converter {} is used by {}, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use.",
+                "the morphism {} is used by {}, and no package owns it, so its error is recorded nowhere.\nOwn the morphism in one of them: give it to hypercase.Own in place of hypercase.Use.",
                 c.id,
                 and_list(&users)
             ));
@@ -177,54 +177,54 @@ impl Runner {
     }
 }
 
-/// Shows a converter's path from a corpus, from the corpus to the
-/// converter: `testdata/export/ → import → parse`. `converters` run from
+/// Shows a morphism's path from a corpus, from the corpus to the
+/// morphism: `testdata/export/ → import → parse`. `morphisms` run from
 /// the corpus. Go: route.
-fn route(corpus: &str, converters: &[String], converter: &str) -> String {
+fn route(corpus: &str, morphisms: &[String], morphism: &str) -> String {
     let mut s = format!("testdata/{corpus}/");
-    for l in converters {
+    for l in morphisms {
         s += " → ";
         s += l;
     }
-    format!("{s} → {converter}")
+    format!("{s} → {morphism}")
 }
 
 impl Runner {
-    /// Fails where a package that uses a converter reaches it from a corpus
-    /// otherwise than the converter's owner does, so that the converter's
+    /// Fails where a package that uses a morphism reaches it from a corpus
+    /// otherwise than the morphism's owner does, so that the morphism's
     /// cases the owner writes are the ones the user's cases past it are
     /// built through, as a corpus check reads them on a case's path. A
-    /// converter with no owner has no path to compare with, and root_check
+    /// morphism with no owner has no path to compare with, and root_check
     /// fails on it otherwise.
     ///
-    /// It fails once for each user, converter and corpus the user reaches
-    /// the converter from otherwise than its owner: each failure is one
+    /// It fails once for each user, morphism and corpus the user reaches
+    /// the morphism from otherwise than its owner: each failure is one
     /// conflict, whatever others share its cause. It states the conflict,
     /// and what must become true to end it, either way, and not the
-    /// registrations that make it so: those depend on the converters and
+    /// registrations that make it so: those depend on the morphisms and
     /// corpus types each package registers beside, and on the other
     /// packages that use them, and the maintainers choose the way. Go:
     /// usedPaths.
     fn used_paths(&self, t: &mut NodeRun<'_>, d: &registry::Declared) {
         for c in &d.tests {
-            let (Some(owner_reg), Some(l)) = (&c.owner, c.converter()) else {
+            let (Some(owner_reg), Some(l)) = (&c.owner, c.morphism()) else {
                 continue;
             };
             let name = c.id.name();
             let owner = self.pkg_name(&self.under_root(owner_reg.package.dir()));
-            // corpus → the owner's converters from it, from the corpus
+            // corpus → the owner's morphisms from it, from the corpus
             let owned: HashMap<&str, Vec<String>> = l
                 .paths
                 .iter()
-                .map(|p| (p.corpus.as_str(), reversed(&p.converters)))
+                .map(|p| (p.corpus.as_str(), reversed(&p.morphisms)))
                 .collect();
             for u in &c.uses {
                 let user = self.pkg_name(&self.under_root(u.reg.package.dir()));
-                for p in &u.converter.paths {
-                    let mine = reversed(&p.converters);
+                for p in &u.morphism.paths {
+                    let mine = reversed(&p.morphisms);
                     match owned.get(p.corpus.as_str()) {
                         None => t.error(format_args!(
-                            "the converter {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. {}",
+                            "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. {}",
                             c.id,
                             route(&p.corpus, &mine, name),
                             p.corpus,
@@ -233,7 +233,7 @@ impl Runner {
                             registry::rewrite(&[owner_reg.clone(), u.reg.clone()])
                         )),
                         Some(theirs) if mine != *theirs => t.error(format_args!(
-                            "the converter {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. {}",
+                            "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. {}",
                             c.id,
                             route(&p.corpus, &mine, name),
                             route(&p.corpus, theirs, name),

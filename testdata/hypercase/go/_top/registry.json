@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -79,7 +79,7 @@
       "perturbations": []
     }
   ],
-  "converters": [],
+  "morphisms": [],
   "suites": [
     {
       "name": "corpus-roots",
@@ -94,7 +94,7 @@
       "paths": [
         {
           "corpus": "module",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,
@@ -120,7 +120,7 @@
       "paths": [
         {
           "corpus": "listings",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,
@@ -146,7 +146,7 @@
       "paths": [
         {
           "corpus": "names",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,
@@ -163,7 +163,7 @@
         },
         {
           "pattern": "sections.txt",
-          "description": "Each name of the sections list, with its input, its top-level name, its test or converter and that test's language, and its path, where it has them, and whether it is hand-written; or why the grammar refuses it.",
+          "description": "Each name of the sections list, with its input, its top-level name, its test or morphism and that test's language, and its path, where it has them, and whether it is hand-written; or why the grammar refuses it.",
           "inputs": "all"
         },
         {
@@ -187,7 +187,7 @@
       "paths": [
         {
           "corpus": "module",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,

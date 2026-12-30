@@ -97,9 +97,9 @@ $ go test  # strip-a
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/export/prices.hypercase/out/variant/ is left by an update, and no update of the package writes it any longer: the package owns no test variant over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/_top/export/prices.hypercase/via/Old/ is left by an update, and no update of the package writes it any longer: the package owns no file converter Old over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/via/Old/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism Old over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/_top/export/prices.hypercase/via/perturbation/ is left by an update, and no update of the package writes it any longer: the package owns no file converter perturbation over testdata/export/.
+    testdata/hypercase/go/_top/export/prices.hypercase/via/perturbation/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism perturbation over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         import ran

@@ -18,7 +18,7 @@ use crate::decl::{
     CorpusType, CorpusView, Flaw, Inputs, Output, Perturbation, Project, Type, UpdateVar,
 };
 use crate::{
-    Check, Converter, FileConverter, Item, Registration, Suite, own, root, root_package, r#use,
+    Check, FileMorphism, Item, Morphism, Registration, Suite, own, root, root_package, r#use,
 };
 
 pub(crate) struct Sheet(CorpusView);
@@ -102,8 +102,8 @@ fn perturbation(name: &'static str) -> Perturbation<Sheet> {
     }
 }
 
-fn stage(name: &'static str) -> Converter<Sheet, String> {
-    Converter {
+fn stage(name: &'static str) -> Morphism<Sheet, String> {
+    Morphism {
         name: Name::new(name),
         description: "Reads it.".to_owned(),
         outputs: Vec::new(),
@@ -111,8 +111,8 @@ fn stage(name: &'static str) -> Converter<Sheet, String> {
     }
 }
 
-fn file_converter(name: &'static str) -> FileConverter<Sheet, Grid> {
-    FileConverter {
+fn file_morphism(name: &'static str) -> FileMorphism<Sheet, Grid> {
+    FileMorphism {
         name: Name::new(name),
         description: "Lays it out.".to_owned(),
         outputs: Vec::new(),
@@ -170,7 +170,7 @@ fn a_registration_holds_what_it_registers_in_order() {
         sheet_type().into(),
         suite::<Sheet>("b").into(),
         own([stage("parse").into(), suite::<String>("a").into()]).into(),
-        r#use([file_converter("layout").into()]).into(),
+        r#use([file_morphism("layout").into()]).into(),
         own([check("tidy").into()]).into(),
         root("walkthrough/step05").into(),
         root_package().into(),
@@ -181,12 +181,12 @@ fn a_registration_holds_what_it_registers_in_order() {
     assert_eq!(r.types.len(), 1);
     let tests: Vec<&str> = r.tests.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(tests, ["b", "parse", "a"]);
-    let converters: Vec<(&str, bool)> = r
-        .converters
+    let morphisms: Vec<(&str, bool)> = r
+        .morphisms
         .iter()
         .map(|l| (l.name.as_str(), l.owned))
         .collect();
-    assert_eq!(converters, [("parse", true), ("layout", false)]);
+    assert_eq!(morphisms, [("parse", true), ("layout", false)]);
     assert_eq!(r.checks.len(), 1);
     assert_eq!(
         (r.root.as_str(), r.root_set, r.root_package),
@@ -254,7 +254,7 @@ fn suites() {
         );
     }
     refused(
-        "the suite s declares an output with the pattern \"via/s/x\", under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+        "the suite s declares an output with the pattern \"via/s/x\", under via/, where an inputs file names a file morphism's product. Declare the output outside via/.",
         || {
             let mut s = suite::<Sheet>("s");
             s.outputs = vec![output("via/s/x", Some(Inputs::All))];
@@ -262,9 +262,9 @@ fn suites() {
         },
     );
     refused(
-        "the converter layout declares an output with the pattern \"via/layout/grid/*\", under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+        "the morphism layout declares an output with the pattern \"via/layout/grid/*\", under via/, where an inputs file names a file morphism's product. Declare the output outside via/.",
         || {
-            let mut l = file_converter("layout");
+            let mut l = file_morphism("layout");
             l.outputs = vec![output("via/layout/grid/*", Some(Inputs::All))];
             vec![own([l.into()]).into()]
         },
@@ -272,7 +272,7 @@ fn suites() {
     for under in ["[v]ia/s/*", "\\via/s/*"] {
         refused(
             &format!(
-                "the suite s declares an output with the pattern {}, under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+                "the suite s declares an output with the pattern {}, under via/, where an inputs file names a file morphism's product. Declare the output outside via/.",
                 super::quote(under)
             ),
             move || {
@@ -382,9 +382,9 @@ fn inputs() {
         },
     );
     refused(
-        "the converter layout declares the product file \"grid/*\" with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.",
+        "the morphism layout declares the product file \"grid/*\" with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.",
         || {
-            let mut l = file_converter("layout");
+            let mut l = file_morphism("layout");
             l.product = vec![output("grid/*", Some(Inputs::FromPositions))];
             vec![own([l.into()]).into()]
         },
@@ -410,10 +410,10 @@ fn test_names() {
         );
     }
     refused(
-        "the converter name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the converter.",
+        "the morphism name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the morphism.",
         || {
             vec![
-                own([Converter {
+                own([Morphism {
                     name: Name::new("variant"),
                     ..stage("x")
                 }
@@ -430,7 +430,7 @@ fn test_names() {
     );
     refused(
         &format!(
-            "two tests are named parse: the converter parse, from {SHEET} to alloc::string::String, and the suite parse, over the raw input views of testdata/raw/. Test names are unique; rename one."
+            "two tests are named parse: the morphism parse, from {SHEET} to alloc::string::String, and the suite parse, over the raw input views of testdata/raw/. Test names are unique; rename one."
         ),
         || {
             vec![
@@ -441,26 +441,26 @@ fn test_names() {
     );
     refused(
         &format!(
-            "two tests are named parse: the converter parse, from {SHEET} to alloc::string::String, and the file converter parse, from {SHEET} to {GRID}. Test names are unique; rename one."
+            "two tests are named parse: the morphism parse, from {SHEET} to alloc::string::String, and the file morphism parse, from {SHEET} to {GRID}. Test names are unique; rename one."
         ),
         || {
             vec![
                 own([stage("parse").into()]).into(),
-                own([file_converter("parse").into()]).into(),
+                own([file_morphism("parse").into()]).into(),
             ]
         },
     );
 }
 
 #[test]
-fn converters() {
+fn morphisms() {
     refused(
-        "the file converter layout declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.",
+        "the file morphism layout declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.",
         || {
             vec![
-                own([FileConverter {
+                own([FileMorphism {
                     product: Vec::new(),
-                    ..file_converter("layout")
+                    ..file_morphism("layout")
                 }
                 .into()])
                 .into(),
@@ -483,17 +483,17 @@ fn converters() {
     ] {
         refused(
             &format!(
-                "the converter layout declares a product file with the pattern {pattern:?}, {why}"
+                "the morphism layout declares a product file with the pattern {pattern:?}, {why}"
             ),
             || {
-                let mut l = file_converter("layout");
+                let mut l = file_morphism("layout");
                 l.product = vec![output(pattern, Some(Inputs::All))];
                 vec![own([l.into()]).into()]
             },
         );
     }
     refused(
-        "the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
+        "the morphism parse declares the output stdout.txt, which a morphism never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
         || {
             let mut l = stage("parse");
             l.outputs = vec![output("stdout.txt", Some(Inputs::All))];
@@ -501,23 +501,23 @@ fn converters() {
         },
     );
     refused(
-        "the converter layout declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
+        "the morphism layout declares the output stdout.txt, which a morphism never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
         || {
-            let mut l = file_converter("layout");
+            let mut l = file_morphism("layout");
             l.outputs = vec![output("stdout.txt", Some(Inputs::All))];
             vec![own([l.into()]).into()]
         },
     );
     refused(
-        "the converter parse is given to hypercase.Own twice. Own it once.",
+        "the morphism parse is given to hypercase.Own twice. Own it once.",
         || vec![own([stage("parse").into(), stage("parse").into()]).into()],
     );
     refused(
-        "the converter parse is given to hypercase.Use twice. Use it once.",
+        "the morphism parse is given to hypercase.Use twice. Use it once.",
         || vec![r#use([stage("parse").into(), stage("parse").into()]).into()],
     );
     refused(
-        "the converter parse is given to both hypercase.Own and hypercase.Use. A package owns a converter, or only uses it: pass it to one.",
+        "the morphism parse is given to both hypercase.Own and hypercase.Use. A package owns a morphism, or only uses it: pass it to one.",
         || {
             vec![
                 r#use([stage("parse").into()]).into(),
@@ -527,21 +527,21 @@ fn converters() {
     );
 }
 
-/// A value converter whose product is a registered corpus type is refused
-/// with Go's message for a hypercase.Converter whose product is shaped as a
+/// A value morphism whose product is a registered corpus type is refused
+/// with Go's message for a hypercase.Morphism whose product is shaped as a
 /// corpus type, whichever is registered first: Rust can't tell a type's
 /// shape, so a type the package registers as a corpus type is the one it
 /// refuses.
 #[test]
-fn a_value_converter_to_a_corpus_type() {
-    let to_sheet = || Converter::<String, Sheet> {
+fn a_value_morphism_to_a_corpus_type() {
+    let to_sheet = || Morphism::<String, Sheet> {
         name: Name::new("parse"),
         description: "Reads it.".to_owned(),
         outputs: Vec::new(),
         run: Arc::new(|_, _| panic!("never run")),
     };
     let want = format!(
-        "the converter parse is a hypercase.Converter, and its product, {SHEET}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."
+        "the morphism parse is a hypercase.Morphism, and its product, {SHEET}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."
     );
     refused(&want, || {
         vec![sheet_type().into(), own([to_sheet().into()]).into()]

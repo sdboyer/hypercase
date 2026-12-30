@@ -174,8 +174,8 @@ func TestSuiteRefusals(t *testing.T) {
 	for _, tt := range []struct{ reg, want string }{
 		{"bad-pattern", `panic: hypercase: the suite echo declares an output with the pattern "values[.txt", which is not a pattern of slash paths under out/echo/ in the syntax of path.Match.`},
 		{"bad-pattern-path", `panic: hypercase: the suite echo declares an output with the pattern "../values.txt", which is not a pattern`},
-		{"via-pattern", `panic: hypercase: the suite echo declares an output with the pattern "via/echo/values.txt", under via/, where an inputs file names a file converter's product. Declare the output outside via/.`},
-		{"via-class", `panic: hypercase: the suite echo declares an output with the pattern "[v]ia/echo/*", under via/, where an inputs file names a file converter's product. Declare the output outside via/.`},
+		{"via-pattern", `panic: hypercase: the suite echo declares an output with the pattern "via/echo/values.txt", under via/, where an inputs file names a file morphism's product. Declare the output outside via/.`},
+		{"via-class", `panic: hypercase: the suite echo declares an output with the pattern "[v]ia/echo/*", under via/, where an inputs file names a file morphism's product. Declare the output outside via/.`},
 		{"corpus-set", `panic: hypercase: the suite echo consumes hypercase_test.Script and names the Corpus "script". Only a suite over the raw input view, fs.FS, names a Corpus: the type a suite consumes says which archives it runs over. Remove Corpus.`},
 		{"bad-dir", `panic: hypercase: the corpus type hypercase_test.Script declares the directory "Script", which breaks the naming rule`},
 		{"two-roots", `panic: hypercase: Register was given hypercase.Root a second time, with "b".`},

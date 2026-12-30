@@ -53,8 +53,8 @@ func (r *runner) ownRegistry() registry.Registry {
 		}
 		g.Types = append(g.Types, rt)
 	}
-	for _, l := range r.converters {
-		g.Converters = append(g.Converters, registry.Converter{
+	for _, l := range r.morphisms {
+		g.Morphisms = append(g.Morphisms, registry.Morphism{
 			Name:         l.name,
 			Description:  l.description,
 			Input:        typeName(l.in),
@@ -68,7 +68,7 @@ func (r *runner) ownRegistry() registry.Registry {
 		})
 	}
 	for _, c := range r.tests {
-		if c.converter != nil {
+		if c.morphism != nil {
 			continue
 		}
 		consumes := typeName(c.consumes)

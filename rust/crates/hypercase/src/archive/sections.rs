@@ -68,7 +68,7 @@ pub const fn valid_name(s: &str) -> bool {
 /// Whether `s` is a name a test may have: one the naming rule accepts,
 /// other than variant and perturbation, the names an input's subtests give
 /// its variants. Registration refuses any other name of a suite or a
-/// converter. Go: ValidTestName.
+/// morphism. Go: ValidTestName.
 pub fn valid_test_name(s: &str) -> bool {
     valid_name(s) && s != VARIANT && s != PERTURBATION
 }

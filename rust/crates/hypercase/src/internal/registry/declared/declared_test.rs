@@ -11,7 +11,7 @@ use super::{
 };
 use crate::archive::{TestId, View};
 use crate::internal::registry::{
-    Check, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, Output, Path, Perturbation, Property,
+    Check, Flaw, INPUTS_ALL, INPUTS_FUNC, Morphism, Output, Path, Perturbation, Property,
     RAW_INPUT, Reg, Registry, Suite, Type, TypeName, Update, path_of, updates,
 };
 use crate::internal::root::{harness_of, parse_repo_dir, top_dir};
@@ -26,10 +26,10 @@ const RUST: &str = LANG.rust;
 /// of their files' names would put a-b before a: four in Go and one, r's,
 /// in Rust. Each harness has a `tests/x.rs` file. Go: declaredTree.
 ///
-///   - . owns the suite calc and the converter parse over the sheet corpus,
+///   - . owns the suite calc and the morphism parse over the sheet corpus,
 ///     and the perturbation upper in Go, and lists the flaw circular and the
 ///     property loops.
-///   - a uses parse, as . declares it, and the file converter import, from
+///   - a uses parse, as . declares it, and the file morphism import, from
 ///     sheet, and lists circular too, and sheet's type, whose perturbation
 ///     it doesn't own.
 ///   - a-b uses import from the csv corpus, whose type it declares.
@@ -91,11 +91,11 @@ fn raw_rust() -> TypeName {
     type_name(RAW_INPUT, "hypercase::archive::fs::View")
 }
 
-/// The path from `corpus` with no converters.
+/// The path from `corpus` with no morphisms.
 fn from(corpus: &str) -> Vec<Path> {
     vec![Path {
         corpus: corpus.to_owned(),
-        converters: Vec::new(),
+        morphisms: Vec::new(),
     }]
 }
 
@@ -130,7 +130,7 @@ fn new_declared_tree() -> DeclaredTree {
         description: "What it prints.".to_owned(),
         inputs: INPUTS_ALL.to_owned(),
     }];
-    let parse = Converter {
+    let parse = Morphism {
         name: "parse".to_owned(),
         description: "Parses.".to_owned(),
         input: type_name("m.Sheet", "example.com/m.Sheet"),
@@ -138,13 +138,13 @@ fn new_declared_tree() -> DeclaredTree {
         corpora: strs(&["sheet"]),
         paths: from("sheet"),
         outputs: stdout.clone(),
-        ..Converter::default()
+        ..Morphism::default()
     };
-    let owned_parse = Converter {
+    let owned_parse = Morphism {
         owned: true,
         ..parse.clone()
     };
-    let importer = Converter {
+    let importer = Morphism {
         name: "import".to_owned(),
         description: "Imports a CSV.".to_owned(),
         input: type_name("m.CSV", "example.com/m.CSV"),
@@ -156,14 +156,14 @@ fn new_declared_tree() -> DeclaredTree {
             description: "A cell.".to_owned(),
             inputs: INPUTS_FUNC.to_owned(),
         }],
-        ..Converter::default()
+        ..Morphism::default()
     };
-    let from_sheet = Converter {
+    let from_sheet = Morphism {
         corpora: strs(&["sheet"]),
         paths: from("sheet"),
         ..importer.clone()
     };
-    let from_csv = Converter {
+    let from_csv = Morphism {
         corpora: strs(&["csv"]),
         paths: from("csv"),
         ..importer
@@ -202,12 +202,12 @@ fn new_declared_tree() -> DeclaredTree {
     }];
     tr.dot.types = vec![owned(&sheet)];
     tr.dot.suites = vec![calc.clone()];
-    tr.dot.converters = vec![owned_parse];
+    tr.dot.morphisms = vec![owned_parse];
     tr.a.flaws = vec![flaw("circular", "A loop.")];
     tr.a.types = vec![sheet];
-    tr.a.converters = vec![parse, from_sheet];
+    tr.a.morphisms = vec![parse, from_sheet];
     tr.ab.types = vec![csv];
-    tr.ab.converters = vec![from_csv];
+    tr.ab.morphisms = vec![from_csv];
     let grid = Type {
         dir: "grid".to_owned(),
         description: "A grid.".to_owned(),
@@ -298,7 +298,7 @@ fn pkgs_of(regs: &[Reg]) -> Vec<String> {
 /// corpus directory of its own, grid, whose type its calc consumes, so the
 /// name calc relates grid's type to sheet's, which Go's calc consumes: the
 /// two are one type node, and the raw input view of loose is another. A
-/// converter that packages only use takes its entry from its first user, and
+/// morphism that packages only use takes its entry from its first user, and
 /// runs over every user's corpora, by every user's paths.
 #[test]
 fn test_declare() {
@@ -409,12 +409,12 @@ fn test_declare() {
         let paths: Vec<String> = c
             .paths()
             .iter()
-            .map(|p| format!("{}:{}", p.corpus, p.converters.join(",")))
+            .map(|p| format!("{}:{}", p.corpus, p.morphisms.join(",")))
             .collect();
         let (kind, desc) = match &c.entry {
             TestEntry::Suite(s) => ("suite", s.description.clone()),
-            TestEntry::Converter(l) => (
-                "converter",
+            TestEntry::Morphism(l) => (
+                "morphism",
                 format!("{} over {:?}", l.description, l.corpora),
             ),
         };
@@ -432,8 +432,8 @@ fn test_declare() {
     let want = [
         r#"calc/go suite, owned by ., used by [], Runs calc., over ["sheet"] by ["sheet:"]"#,
         r#"calc/rust suite, owned by r, used by [], Runs calc., over ["grid"] by ["grid:"]"#,
-        r#"import/go converter, no owner, used by ["a", "a-b"], Imports a CSV. over ["sheet"], over ["csv", "sheet"] by ["csv:", "sheet:"]"#,
-        r#"parse/go converter, owned by ., used by ["a"], Parses. over ["sheet"], over ["sheet"] by ["sheet:"]"#,
+        r#"import/go morphism, no owner, used by ["a", "a-b"], Imports a CSV. over ["sheet"], over ["csv", "sheet"] by ["csv:", "sheet:"]"#,
+        r#"parse/go morphism, owned by ., used by ["a"], Parses. over ["sheet"], over ["sheet"] by ["sheet:"]"#,
         r#"tally/go suite, owned by z, used by [], Tallies., over ["loose"] by ["loose:"]"#,
     ];
     assert!(
@@ -473,7 +473,7 @@ fn test_declare() {
         ("loose", BTreeMap::from([(go("tally"), false)])),
         ("gone", BTreeMap::new()),
     ] {
-        assert_eq!(d.file_converters(dir), want, "file_converters({dir})");
+        assert_eq!(d.file_morphisms(dir), want, "file_morphisms({dir})");
     }
 
     let types: Vec<String> = d.types.iter().map(node_of).collect();
@@ -557,15 +557,15 @@ fn node_of(n: &TypeNode) -> String {
     s
 }
 
-/// A converter of a name, from one type to another, that a package owns.
-fn converter(name: &str, input: TypeName, product: TypeName) -> Converter {
-    Converter {
+/// A morphism of a name, from one type to another, that a package owns.
+fn morphism(name: &str, input: TypeName, product: TypeName) -> Morphism {
+    Morphism {
         name: own(name),
         description: own("Converts."),
         input,
         product,
         owned: true,
-        ..Converter::default()
+        ..Morphism::default()
     }
 }
 
@@ -590,14 +590,14 @@ fn test_declare_relates() {
     let rust_grid = || type_name("m::Grid", "m::Grid");
     let cases = [
         RelateCase {
-            name: "a generic type in each language, through a converter's name",
+            name: "a generic type in each language, through a morphism's name",
             edit: |tr| {
-                tr.dot.converters.push(converter(
+                tr.dot.morphisms.push(morphism(
                     "pair",
                     type_name("m.Sheet", "example.com/m.Sheet"),
                     type_name("m.Pair[int,string]", "example.com/m.Pair[int,string]"),
                 ));
-                tr.r.converters.push(converter(
+                tr.r.morphisms.push(morphism(
                     "pair",
                     type_name("m::Grid", "m::Grid"),
                     type_name(
@@ -610,14 +610,14 @@ fn test_declare_relates() {
             want: "go:example.com/m.Pair[int,string], go m.Pair[int,string] (example.com/m.Pair[int,string]), rust m::Pair<i64, String> (m::Pair<i64, alloc::string::String>)",
         },
         RelateCase {
-            name: "Go's *Parsed and Rust's Box<Parsed>, through a converter's name",
+            name: "Go's *Parsed and Rust's Box<Parsed>, through a morphism's name",
             edit: |tr| {
-                tr.dot.converters.push(converter(
+                tr.dot.morphisms.push(morphism(
                     "resolve",
                     type_name("m.Sheet", "example.com/m.Sheet"),
                     type_name("*m.Parsed", "*example.com/m.Parsed"),
                 ));
-                tr.r.converters.push(converter(
+                tr.r.morphisms.push(morphism(
                     "resolve",
                     type_name("m::Grid", "m::Grid"),
                     type_name("Box<m::Parsed>", "alloc::boxed::Box<m::Parsed>"),
@@ -676,13 +676,13 @@ fn test_declare_relates() {
     let mut tr = new_declared_tree();
     let a = type_name("sheet.Parsed", "example.com/a/sheet.Parsed");
     let b = type_name("sheet.Parsed", "example.com/b/sheet.Parsed");
-    tr.dot.converters[0].product = a.clone();
-    tr.a.converters[0].product = a;
-    tr.dot.converters.push(converter("reparse", go_sheet(), b));
-    let mut parse = converter("parse", rust_grid(), type_name("m::Parsed", "m::Parsed"));
+    tr.dot.morphisms[0].product = a.clone();
+    tr.a.morphisms[0].product = a;
+    tr.dot.morphisms.push(morphism("reparse", go_sheet(), b));
+    let mut parse = morphism("parse", rust_grid(), type_name("m::Parsed", "m::Parsed"));
     parse.description = own("Parses.");
-    parse.outputs = tr.dot.converters[0].outputs.clone();
-    tr.r.converters.push(parse);
+    parse.outputs = tr.dot.morphisms[0].outputs.clone();
+    tr.r.morphisms.push(parse);
     let d = tr.declared().unwrap_or_else(|f| panic!("{f:?}"));
     for (test, want) in [
         (
@@ -937,9 +937,9 @@ struct DisagreementCase {
 /// directory with two types in one language, the raw input view in one
 /// language and a type in another, or a type with two descriptions; a
 /// perturbation, in one language, that no package of that language owns, or
-/// that two do; a flaw's, or a property's, two entries; a converter's entries
+/// that two do; a flaw's, or a property's, two entries; a morphism's entries
 /// that differ; a type of one language spelled two ways; a test that is a
-/// suite in one language and a converter in another; a suite of one name over
+/// suite in one language and a morphism in another; a suite of one name over
 /// the raw input views of different corpora in different languages; and names
 /// the project gives that relate two types of one language. Registries of two
 /// languages disagree on none of their tests, which are keyed by language. Each
@@ -1016,29 +1016,29 @@ fn test_declare_disagreements() {
             )],
         },
         DisagreementCase {
-            name: "a converter two packages own",
-            edit: |tr| tr.a.converters[0].owned = true,
+            name: "a morphism two packages own",
+            edit: |tr| tr.a.morphisms[0].owned = true,
             want: vec![own(
-                "the test parse/go is owned by . and ./a, each as a converter. Test names are unique per language per corpus root, and one package owns each test.\nRename one of the converters, or remove one. Of . and ./a, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.",
+                "the test parse/go is owned by . and ./a, each as a morphism. Test names are unique per language per corpus root, and one package owns each test.\nRename one of the morphisms, or remove one. Of . and ./a, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own.",
             )],
         },
         DisagreementCase {
-            name: "a suite and the converter its users use",
+            name: "a suite and the morphism its users use",
             edit: |tr| {
                 let mut tally = tr.z.suites[0].clone();
                 tally.name = own("import");
                 tr.z.suites.push(tally);
             },
             want: vec![own(
-                "the test import/go is owned by ./z as a suite, and used by ./a and ./a-b, each as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.\nRename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it.",
+                "the test import/go is owned by ./z as a suite, and used by ./a and ./a-b, each as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root. No package owns the morphism, and owning it would add a test of the name.\nRename the suite or the morphism, or remove one. To remove the morphism, drop it from hypercase.Use in every package that uses it.",
             )],
         },
         DisagreementCase {
             name: "two corpus types",
             edit: |tr| {
                 tr.ab.types[0].dir = own("sheet");
-                tr.ab.converters[0].corpora = vec![own("sheet")];
-                tr.ab.converters[0].paths = from("sheet");
+                tr.ab.morphisms[0].corpora = vec![own("sheet")];
+                tr.ab.morphisms[0].paths = from("sheet");
             },
             want: vec![format!(
                 "the corpus directory sheet has two different corpus types:\n  . and ./a in go: m.Sheet (example.com/m.Sheet): \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b in go: m.CSV (example.com/m.CSV): \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
@@ -1064,7 +1064,7 @@ fn test_declare_disagreements() {
                 tr.r.types.push(sheet);
             },
             want: vec![format!(
-                "names the project gives relate more than one type of one language: in rust, m::Grid (m::Grid) and m::Sheet (m::Sheet).\n  the corpus directory sheet: m.Sheet (example.com/m.Sheet) in go, m::Sheet (m::Sheet) in rust\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.\nGive these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
+                "names the project gives relate more than one type of one language: in rust, m::Grid (m::Grid) and m::Sheet (m::Sheet).\n  the corpus directory sheet: m.Sheet (example.com/m.Sheet) in go, m::Sheet (m::Sheet) in rust\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a morphism's name its product too, and the types related to one type are one type, so they relate at most one type of each language.\nGive these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
             )],
         },
         // The directory grid relates Go's m.Grid to Rust's m::Grid, which
@@ -1087,19 +1087,19 @@ fn test_declare_disagreements() {
         // m::Grid, which calc relates to Go's m.Sheet, which parse's input
         // relates to Rust's m::Text.
         DisagreementCase {
-            name: "a chain through a converter's product",
+            name: "a chain through a morphism's product",
             edit: |tr| {
-                let mut parse = converter(
+                let mut parse = morphism(
                     "parse",
                     type_name("m::Text", "m::Text"),
                     type_name("m::Grid", "m::Grid"),
                 );
                 parse.description = own("Parses.");
-                parse.outputs = tr.dot.converters[0].outputs.clone();
-                tr.r.converters = vec![parse];
+                parse.outputs = tr.dot.morphisms[0].outputs.clone();
+                tr.r.morphisms = vec![parse];
             },
             want: vec![own(
-                "names the project gives relate more than one type of one language: in go, m.Graph (example.com/m.Graph) and m.Sheet (example.com/m.Sheet); in rust, m::Grid (m::Grid) and m::Text (m::Text).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the converter parse's input: m.Sheet (example.com/m.Sheet) in go, m::Text (m::Text) in rust\n  the converter parse's product: m.Graph (example.com/m.Graph) in go, m::Grid (m::Grid) in rust\n",
+                "names the project gives relate more than one type of one language: in go, m.Graph (example.com/m.Graph) and m.Sheet (example.com/m.Sheet); in rust, m::Grid (m::Grid) and m::Text (m::Text).\n  the suite calc's input: m.Sheet (example.com/m.Sheet) in go, m::Grid (m::Grid) in rust\n  the morphism parse's input: m.Sheet (example.com/m.Sheet) in go, m::Text (m::Text) in rust\n  the morphism parse's product: m.Graph (example.com/m.Graph) in go, m::Grid (m::Grid) in rust\n",
             )],
         },
         // The raw input view of a directory is a type of every language:
@@ -1174,10 +1174,10 @@ fn test_declare_disagreements() {
             )],
         },
         DisagreementCase {
-            name: "a suite in Go and a converter in Rust",
+            name: "a suite in Go and a morphism in Rust",
             edit: |tr| {
                 tr.r.suites = Vec::new();
-                tr.r.converters = vec![Converter {
+                tr.r.morphisms = vec![Morphism {
                     name: own("calc"),
                     description: own("Calculates."),
                     input: type_name("m::Grid", "m::Grid"),
@@ -1185,11 +1185,11 @@ fn test_declare_disagreements() {
                     owned: true,
                     corpora: strs(&["grid"]),
                     paths: from("grid"),
-                    ..Converter::default()
+                    ..Morphism::default()
                 }];
             },
             want: vec![format!(
-                "the test calc is a suite in some languages and a converter in others:\n  . in go: a suite\n  ./r in rust: a converter\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.\nMake the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
+                "the test calc is a suite in some languages and a morphism in others:\n  . in go: a suite\n  ./r in rust: a morphism\nA test of one name is one test, which each language runs, so it is a suite in every language or a morphism in every one.\nMake the test a suite in every language, or a morphism in every one, or rename it in some. If the code does one of these already, a registry is stale. Each registry's update rewrites it: {BOTH_RUN}",
             )],
         },
         DisagreementCase {
@@ -1223,32 +1223,32 @@ fn test_declare_disagreements() {
             )],
         },
         DisagreementCase {
-            name: "a converter's description and outputs in two languages",
+            name: "a morphism's description and outputs in two languages",
             edit: |tr| {
-                let mut parse = converter(
+                let mut parse = morphism(
                     "parse",
                     type_name("m::Grid", "m::Grid"),
                     type_name("m::Graph", "m::Graph"),
                 );
                 parse.description = own("Parses in Rust.");
-                tr.r.converters = vec![parse];
+                tr.r.morphisms = vec![parse];
             },
             want: vec![format!(
                 "the test parse is declared otherwise in different languages, in description and outputs:\n  description:\n    . in go: \"Parses.\"\n    ./r in rust: \"Parses in Rust.\"\n  outputs:\n    . in go: stdout.txt \"What it prints.\" (inputs: all)\n    ./r in rust: none\n{DECLARED_ALIKE}{BOTH_RUN}",
             )],
         },
         DisagreementCase {
-            name: "a file converter's product files in two languages",
+            name: "a file morphism's product files in two languages",
             edit: |tr| {
-                let mut import = converter(
+                let mut import = morphism(
                     "import",
                     type_name("m::CSV", "m::CSV"),
                     type_name("m::Grid", "m::Grid"),
                 );
                 import.description = own("Imports a CSV.");
                 import.file = true;
-                import.outputs = tr.ab.converters[0].outputs.clone();
-                tr.r.converters = vec![import];
+                import.outputs = tr.ab.morphisms[0].outputs.clone();
+                tr.r.morphisms = vec![import];
             },
             want: vec![format!(
                 "the test import is declared otherwise in different languages, in productFiles:\n  productFiles:\n    ./a and ./a-b in go: sheet/* \"A cell.\" (inputs: func)\n    ./r in rust: none\n{DECLARED_ALIKE}{BOTH_RUN}",
@@ -1389,25 +1389,25 @@ fn test_declare_disagreements() {
             )],
         },
         DisagreementCase {
-            name: "a converter's entries",
+            name: "a morphism's entries",
             edit: |tr| {
-                tr.a.converters[0].description = own("Parses, as a says.");
-                tr.ab.converters[0].file = false;
-                tr.ab.converters[0].product_files = Vec::new();
+                tr.a.morphisms[0].description = own("Parses, as a says.");
+                tr.ab.morphisms[0].file = false;
+                tr.ab.morphisms[0].product_files = Vec::new();
             },
             want: vec![
                 format!(
-                    "the registries that own or use the converter import/go differ in file and productFiles:\n  file:\n    ./a: true\n    ./a-b: false\n  productFiles:\n    ./a: sheet/* \"A cell.\" (inputs: func)\n    ./a-b: none\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
+                    "the registries that own or use the morphism import/go differ in file and productFiles:\n  file:\n    ./a: true\n    ./a-b: false\n  productFiles:\n    ./a: sheet/* \"A cell.\" (inputs: func)\n    ./a-b: none\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it. Declare the morphism once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
                 ),
                 format!(
-                    "the registries that own or use the converter parse/go differ in description:\n  description:\n    .: \"Parses.\"\n    ./a: \"Parses, as a says.\"\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
+                    "the registries that own or use the morphism parse/go differ in description:\n  description:\n    .: \"Parses.\"\n    ./a: \"Parses, as a says.\"\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a morphism runs its own declaration of it to stage the cases past it, and the morphism's case, which the package that owns it writes, records what the owner's declaration does. Declare the morphism once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
                 ),
             ],
         },
         DisagreementCase {
             name: "each in turn",
             edit: |tr| {
-                tr.a.converters[0].owned = true;
+                tr.a.morphisms[0].owned = true;
                 tr.ab.types.push(Type {
                     dir: own("loose"),
                     description: own("Loose."),
@@ -1420,17 +1420,17 @@ fn test_declare_disagreements() {
                     name: own("loops"),
                     description: own("Loops."),
                 }];
-                tr.r.converters = vec![Converter {
+                tr.r.morphisms = vec![Morphism {
                     name: own("parse"),
                     description: own("Parses."),
                     input: type_name("m::Grid", "m::Grid"),
                     product: type_name("m::Graph", "m::Graph"),
                     owned: true,
-                    ..Converter::default()
+                    ..Morphism::default()
                 }];
             },
             want: vec![
-                own("the test parse/go is owned by . and ./a, each as a converter."),
+                own("the test parse/go is owned by . and ./a, each as a morphism."),
                 own("the corpus directory loose has two different corpus types:"),
                 own("the perturbation upper/rust, of testdata/grid/, is owned by no package"),
                 own("the flaw circular has two different entries:"),

@@ -12,9 +12,9 @@ import (
 
 // A Matrix is the revision's hypercases, laid out as a page shows them.
 // Down its side are inputs, archives' bases, grouped by their corpus's
-// type, in row groups; across its top are tests, every suite and converter,
+// type, in row groups; across its top are tests, every suite and morphism,
 // grouped by the type each consumes, in test groups. Both kinds of group
-// are in converter order, so each chain of converters stays together. A
+// are in morphism order, so each chain of morphisms stays together. A
 // test of one name is one test, which each language that has it runs, so a
 // test group's tests of one name are one test of the matrix.
 //
@@ -25,21 +25,21 @@ import (
 // the base, down the side; the test's variants across the top; and the
 // paths from the input's type to the test's, for each pair of a row group
 // and a test group. A member that is no case of the hypercase stands in it
-// with a reason: stopped, where converting stopped at a converter on the
+// with a reason: stopped, where the input stopped at a morphism on the
 // path, skipped by the test's probe, declined, missing, with no variant and
 // no recorded decline, or with no outcome. Each language's part of a
 // hypercase is a Hypercase of its own, of that language's test.
 type Matrix struct {
-	// Order is every type node in converter order: a topological order of
-	// the converter graph, depth first from each type no converter reaches,
-	// by ID, so each chain of converters stays together. The raw input view
+	// Order is every type node in morphism order: a topological order of
+	// the morphism graph, depth first from each type no morphism reaches,
+	// by ID, so each chain of morphisms stays together. The raw input view
 	// of a corpus comes just before its corpus type. On a cycle of
-	// converters, which a run refuses but a registry can record, the types
+	// morphisms, which a run refuses but a registry can record, the types
 	// no walk from such a type reaches come last, in the reverse of a
 	// postorder walk from each in turn, last ID first.
 	Order []string `json:"order"`
 	// TestGroups are the test groups: one for each type some test consumes,
-	// in converter order, then one whose Type is "" for the tests whose
+	// in morphism order, then one whose Type is "" for the tests whose
 	// type the model doesn't know: a test no registry lists, of a name no
 	// registry lists in any language.
 	TestGroups []TestGroup `json:"testGroups"`
@@ -47,7 +47,7 @@ type Matrix struct {
 	// the order of the groups' tests, then of each one's languages: every
 	// test some corpus reaches, each once.
 	Tests []string `json:"tests"`
-	// Rows are the row groups: one for each corpus type, in converter
+	// Rows are the row groups: one for each corpus type, in morphism
 	// order, then one whose Type is "" for the corpora with no type.
 	Rows []RowGroup `json:"rows"`
 	// Expands are the axes some hypercase expands, in the order
@@ -68,7 +68,7 @@ const (
 )
 
 // A TestGroup is the tests that consume one type: its suites, by name, then the
-// converters from it, by where the type each makes is in converter order, then
+// morphisms from it, by where the type each makes is in morphism order, then
 // by name. A test's name relates the type it consumes in each of its languages,
 // and registries that can't be related so are refused. A name relates no raw
 // input views, but registries in which suites of one name run over the raw
@@ -122,17 +122,17 @@ type RowGroup struct {
 // path axis of every hypercase of the pair.
 type Reach struct {
 	// ByType records that the row group's type is the test group's, or a
-	// chain of converters goes from the one to the other, or the test
+	// chain of morphisms goes from the one to the other, or the test
 	// group's is the raw input view of one of the row group's corpora.
 	ByType bool `json:"byType"`
-	// Paths are the distinct paths of converters that the test group's
+	// Paths are the distinct paths of morphisms that the test group's
 	// tests record from the row group's corpora, each nearest the tests
-	// first, each converter by its name, which it has in every language,
+	// first, each morphism by its name, which it has in every language,
 	// sorted: none where no test of the group runs over any of the corpora,
 	// and nil where one that does records no path from one it runs over. A
-	// path from a test's own type has no converters. A test's path in each
-	// language goes through that language's converters, so the paths of a
-	// test's languages that go through converters of the same names are
+	// path from a test's own type has no morphisms. A test's path in each
+	// language goes through that language's morphisms, so the paths of a
+	// test's languages that go through morphisms of the same names are
 	// one path.
 	Paths [][]string `json:"paths"`
 }
@@ -238,7 +238,7 @@ type InputFile struct {
 
 // Why a corpus doesn't reach a test.
 const (
-	// ByType is a test whose type no chain of converters reaches from the
+	// ByType is a test whose type no chain of morphisms reaches from the
 	// corpus's.
 	ByType = "type"
 	// NotRun is a test whose type the corpus's reaches, or whose type the
@@ -273,7 +273,7 @@ const (
 	// test. One whose outcome says skipped under a test with no probe is a
 	// case the run fails, since the run runs it.
 	StandNA = "na"
-	// StandStopped is one where converting stopped: a converter on the path
+	// StandStopped is one where the input stopped: a morphism on the path
 	// had no product for it, so no input of its reaches the test.
 	StandStopped = "stopped"
 	// StandNoOutcome is one with no outcome under a test the corpus
@@ -305,7 +305,7 @@ type Hypercase struct {
 	// Unreached is why the input's corpus doesn't reach the test, ByType or
 	// NotRun, or "" where it does.
 	Unreached string `json:"unreached,omitempty"`
-	// Paths are the converters the test's input passes through from the
+	// Paths are the morphisms the test's input passes through from the
 	// input's corpus, as the test's Paths give them, nearest the test
 	// first: none where the test doesn't run over the corpus, and nil where
 	// it does and records no path from it.
@@ -348,7 +348,7 @@ type Member struct {
 	// Standing is one of StandCase, StandNA, StandStopped, StandNoOutcome,
 	// StandDeclined, StandMissing, StandUnrecorded and StandUnreached.
 	Standing string `json:"standing"`
-	// Reason is the converter converting stopped at, the reason the test's
+	// Reason is the morphism the input stopped at, the reason the test's
 	// probe skipped it, the reason the perturbation declined the base, as
 	// its Declined gives it, or, for a variant with no outcome, the text of
 	// the gap that marks the case, if one does.
@@ -532,29 +532,29 @@ func inOrder(set map[string]bool, some ...string) []string {
 	return out
 }
 
-// testRank orders a test group's tests: suites, then converters, by where
-// the type each makes is in converter order, then the tests no registry
+// testRank orders a test group's tests: suites, then morphisms, by where
+// the type each makes is in morphism order, then the tests no registry
 // lists.
 func testRank(c Test, at map[string]int) int {
 	switch c.Kind {
 	case Suite:
 		return 0
-	case Converter:
+	case Morphism:
 		return 1 + at[c.To]
 	}
 	return 1 + len(at)
 }
 
-// A graph is the converter graph of a model: its type nodes in converter
+// A graph is the morphism graph of a model: its type nodes in morphism
 // order, the type each test consumes, and which types each reaches through
-// converters.
+// morphisms.
 type graph struct {
 	order []string
-	// consumes is each test's type: a suite's, the type a converter goes
+	// consumes is each test's type: a suite's, the type a morphism goes
 	// from, or "" for a test no registry lists.
 	consumes map[string]string
 	// reaches holds, for each type, the types it reaches through
-	// converters, its own among them.
+	// morphisms, its own among them.
 	reaches map[string]map[string]bool
 }
 
@@ -565,15 +565,15 @@ func newGraph(m *Model) graph {
 		known[t.ID] = true
 	}
 	ids := slices.Sorted(maps.Keys(known))
-	converters := map[string][]string{} // a type → the types converters from it make
+	morphisms := map[string][]string{} // a type → the types morphisms from it make
 	for _, c := range m.Tests {
 		switch c.Kind {
 		case Suite:
 			g.consumes[c.Name] = c.Consumes
-		case Converter:
+		case Morphism:
 			g.consumes[c.Name] = c.From
-			if known[c.From] && known[c.To] && !slices.Contains(converters[c.From], c.To) {
-				converters[c.From] = append(converters[c.From], c.To)
+			if known[c.From] && known[c.To] && !slices.Contains(morphisms[c.From], c.To) {
+				morphisms[c.From] = append(morphisms[c.From], c.To)
 			}
 		}
 	}
@@ -581,11 +581,11 @@ func newGraph(m *Model) graph {
 	for _, c := range m.Corpora {
 		typeOf[c.Name] = c.Type
 	}
-	// The order walks converters; no converter goes to a raw input view, so
+	// The order walks morphisms; no morphism goes to a raw input view, so
 	// each is a root, and moves after to just before its corpus type.
 	next := map[string][]string{}
 	into := map[string]bool{}
-	for from, tos := range converters {
+	for from, tos := range morphisms {
 		next[from] = slices.Clone(tos)
 		for _, to := range tos {
 			into[to] = true
@@ -649,7 +649,7 @@ func newGraph(m *Model) graph {
 		var visit func(id string)
 		visit = func(id string) {
 			r[id] = true
-			for _, n := range converters[id] {
+			for _, n := range morphisms[id] {
 				if !r[n] {
 					visit(n)
 				}
@@ -661,7 +661,7 @@ func newGraph(m *Model) graph {
 	return g
 }
 
-// byType reports whether a corpus reaches a test's type through converters:
+// byType reports whether a corpus reaches a test's type through morphisms:
 // its type is the test's, or reaches it, or the test consumes the
 // corpus's raw input view, or the raw input view of several corpora,
 // which every corpus has.
@@ -706,19 +706,19 @@ func reach(g graph, corpora []Corpus, cg TestGroup, decls map[string]Test) Reach
 			if !of(p.Corpus) {
 				continue
 			}
-			// A registry's path names only converters it lists, each a test
+			// A registry's path names only morphisms it lists, each a test
 			// of the model, in the path's test's language: the registry's
 			// check refuses any other.
-			converters := []string{}
-			for _, l := range p.Converters {
+			morphisms := []string{}
+			for _, l := range p.Morphisms {
 				c, ok := decls[l]
 				if !ok {
 					panic("view: " + t + "'s path from " + p.Corpus + " names " + l + ", which is no test of the model")
 				}
-				converters = append(converters, c.ID.Name())
+				morphisms = append(morphisms, c.ID.Name())
 			}
-			if !slices.ContainsFunc(r.Paths, func(q []string) bool { return slices.Equal(q, converters) }) {
-				r.Paths = append(r.Paths, converters)
+			if !slices.ContainsFunc(r.Paths, func(q []string) bool { return slices.Equal(q, morphisms) }) {
+				r.Paths = append(r.Paths, morphisms)
 			}
 		}
 	}

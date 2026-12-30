@@ -1,13 +1,13 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where the morphism returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -100,7 +100,7 @@ $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and 
 $ edit testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's committed outcome is stale, and import now makes evaluate/probe
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -110,10 +110,10 @@ $ go test  # chain
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
         It writes the outcome "skipped the script says evaluate is not for it", not this one.
-        out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
         If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
         If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -139,9 +139,9 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
-        out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         parse: Parses the script, as its parse/ tree says.
@@ -149,7 +149,7 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         resolve: Resolves the parsed script, as its resolve/ tree says.
@@ -157,12 +157,12 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
         variant/doubled/out/import/inputs differs (-golden +got):
@@ -280,7 +280,7 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -289,10 +289,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
         If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where the morphism returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         variant/doubled/out/evaluate/inputs is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
@@ -396,7 +396,7 @@ $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and 
 $ edit testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's committed outcome is stale, and import now makes evaluate/probe-panic
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -405,9 +405,9 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe panics: the probe gives up. Fix the probe. It writes nothing for the case.
-        out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe panics: the probe gives up. Fix the probe.
-        out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe panics: the probe gives up. Fix the probe.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
@@ -432,9 +432,9 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
-        out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         parse: Parses the script, as its parse/ tree says.
@@ -442,7 +442,7 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         resolve: Resolves the parsed script, as its resolve/ tree says.
@@ -450,12 +450,12 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
         variant/doubled/out/import/inputs differs (-golden +got):
@@ -573,7 +573,7 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -583,10 +583,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         out/evaluate/values.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     stack of the panic: [stack]
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where the morphism returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate's probe panicked: the probe gives up
@@ -692,7 +692,7 @@ $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and 
 $ edit testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's committed outcome is stale, and import now makes an evaluate/probe that gives no reason
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -701,9 +701,9 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe says the input isn't for it, and gives no reason. Fix the probe. It writes nothing for the case.
-        out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe says the input isn't for it, and gives no reason. Fix the probe.
-        out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe says the input isn't for it, and gives no reason. Fix the probe.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
@@ -728,9 +728,9 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
-        out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         parse: Parses the script, as its parse/ tree says.
@@ -738,7 +738,7 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         resolve: Resolves the parsed script, as its resolve/ tree says.
@@ -746,12 +746,12 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
         variant/doubled/out/import/inputs differs (-golden +got):
@@ -869,17 +869,17 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate's probe said the input isn't for it, and gave no reason.
         Fix the probe: when it says no, it says why.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where the morphism returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate's probe said the input isn't for it, and gave no reason.
@@ -979,7 +979,7 @@ $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and 
 $ edit testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's committed outcome is stale, and import now makes an evaluate/probe that gives a reason an outcome can't hold
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -988,9 +988,9 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end. Fix the probe. It writes nothing for the case.
-        out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end. Fix the probe.
-        out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose committed outcome and product a normal run reads, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end. Fix the probe.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
@@ -1015,9 +1015,9 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
-        out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         parse: Parses the script, as its parse/ tree says.
@@ -1025,7 +1025,7 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         resolve: Resolves the parsed script, as its resolve/ tree says.
@@ -1033,12 +1033,12 @@ $ go test  # chain
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
-        out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has the committed outcome "panicked", in out/import/outcome.
+        out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
         variant/doubled/out/import/inputs differs (-golden +got):
@@ -1156,17 +1156,17 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate's probe said the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
         Fix the probe. An update writes nothing for this case.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where the morphism returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate's probe said the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
@@ -1265,7 +1265,7 @@ $ edit testdata/export/prices.txtar and its files  # restore it
 $ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/probe  # import's committed product holds an evaluate/probe, which import doesn't make, with a reason an outcome can't hold
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -1297,10 +1297,10 @@ $ go test  # chain
             via/import/quote/A1
             via/import/quote/B1
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list on another value than this run: it reruns import, whose committed outcome and product a normal run reads. Run it, fix what it reports, and read the diff before committing.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     what ran, in order:
         parse ran on empty
         resolve ran on empty
@@ -1395,13 +1395,13 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where the morphism returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -1494,7 +1494,7 @@ $ rm testdata/hypercase/go/_top/export/prices.hypercase/out/evaluate/values.txt 
 $ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/probe  # import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's case has no values.txt
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -1524,10 +1524,10 @@ $ go test  # chain
             via/import/quote/A1
             via/import/quote/B1
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list on another value than this run: it reruns import, whose committed outcome and product a normal run reads. Run it, fix what it reports, and read the diff before committing.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     what ran, in order:
         parse ran on empty
         resolve ran on empty
@@ -1622,13 +1622,13 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where the morphism returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -1721,7 +1721,7 @@ $ edit testdata/export/prices.txtar  # import makes the evaluate/probe its commi
 $ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/probe  # import makes the evaluate/probe its committed product holds, with a reason an outcome can't hold
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -1756,10 +1756,10 @@ $ go test  # chain
             via/import/quote/A1
             via/import/quote/B1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
         variant/doubled/out/import/inputs differs (-golden +got):
@@ -1881,7 +1881,7 @@ $ edit testdata/export/prices.txtar and its files  # restore it
 $ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/probe  # import's committed product holds an evaluate/probe import doesn't make
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -1915,10 +1915,10 @@ $ go test  # chain
             via/import/quote/A1
             via/import/quote/B1
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list on another value than this run: it reruns import, whose committed outcome and product a normal run reads. Run it, fix what it reports, and read the diff before committing.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     what ran, in order:
         parse ran on empty
         resolve ran on empty
@@ -2013,13 +2013,13 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where the morphism returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -2118,14 +2118,14 @@ $ rm testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/out/eval
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: evaluate's probe says the input isn't for it: the new reason
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where the morphism returned an error, so it has no product for the input.
     export/prices/variant/doubled: evaluate's probe says the input isn't for it: the new reason
     export/prices/perturbation/louder/go: evaluate's probe says the input isn't for it: the new reason
     what ran, in order:
@@ -2216,7 +2216,7 @@ PASS
 $ edit testdata/hypercase/go/_top/export/prices.hypercase/via/import/evaluate/probe  # import's committed product gives evaluate/probe another reason
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -2242,10 +2242,10 @@ $ go test  # chain
           quote/A1 "3\n"
           quote/B1 "=A1*2\n"
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list on another value than this run: it reruns import, whose committed outcome and product a normal run reads. Run it, fix what it reports, and read the diff before committing.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/doubled: evaluate's probe says the input isn't for it: the new reason
     export/prices/perturbation/louder/go: evaluate's probe says the input isn't for it: the new reason
     what ran, in order:
@@ -2340,14 +2340,14 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: evaluate's probe says the input isn't for it: the new reason
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: the input stopped at import, on resolve's path, where the morphism returned an error, so it has no product for the input.
     export/prices/variant/doubled: evaluate's probe says the input isn't for it: the new reason
     export/prices/perturbation/louder/go: evaluate's probe says the input isn't for it: the new reason
     what ran, in order:

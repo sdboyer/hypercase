@@ -12,7 +12,7 @@ use hypercase::toolchain::LANG;
 use hypercase::{Case, Check, Classifier, Item, Registration, Suite, TestKind, root_package};
 use jenny::fs::Fs;
 
-use super::converters::{calc, evaluate, format, grid_parse, grid_type, ladder, parse, resolve};
+use super::morphisms::{calc, evaluate, format, grid_parse, grid_type, ladder, parse, resolve};
 use super::perturbations::{
     echo_judged, looped, perturbation_type, perturbations, sheets_flaws, upper,
 };
@@ -144,7 +144,7 @@ pub fn cases_check() -> Check {
                 };
                 let kind = match c.entry.kind {
                     TestKind::Suite => "suite",
-                    TestKind::Converter => "converter",
+                    TestKind::Morphism => "morphism",
                 };
                 let files: Vec<&str> = c.files.keys().map(String::as_str).collect();
                 out.push(format!(
@@ -271,14 +271,14 @@ pub fn located_echo() -> Suite<Script> {
 
 /// Lists the path of each test from each corpus, as each of its cases gives
 /// it, so a case whose path differs from its test's others' adds a finding.
-/// So does each converter on a case's path that has no case of the input,
-/// and a nearest converter whose case of the input is built through other
-/// converters than the rest of the case's path, so it isn't the case the
+/// So does each morphism on a case's path that has no case of the input,
+/// and a nearest morphism whose case of the input is built through other
+/// morphisms than the rest of the case's path, so it isn't the case the
 /// case is built through. Go: pathsCheck.
 pub fn paths_check() -> Check {
     Check {
         name: Name::new("paths"),
-        description: "Lists the converters each test's cases are built through, from each corpus, each converter on a case's path with no case of the input, and each nearest converter whose case is built otherwise.".to_owned(),
+        description: "Lists the morphisms each test's cases are built through, from each corpus, each morphism on a case's path with no case of the input, and each nearest morphism whose case is built otherwise.".to_owned(),
         run: Arc::new(|cases| {
             // "<input> <test>" → its case's path.
             let mut paths: HashMap<String, &[TestId]> = HashMap::new();
@@ -287,7 +287,7 @@ pub fn paths_check() -> Check {
             }
             let show = |path: &[TestId]| {
                 if path.is_empty() {
-                    "no converter".to_owned()
+                    "no morphism".to_owned()
                 } else {
                     let names: Vec<String> = path.iter().map(TestId::to_string).collect();
                     names.join(", ")
@@ -348,9 +348,9 @@ pub fn path_mutating_check() -> Check {
 }
 
 /// Lists what a page made of evaluate's cases that ran shows. It leaves out
-/// each case a gap marks, and each case built through a converter's
-/// case a gap marks: the gap marks the converter's case, and the
-/// converter's product still reaches the cases past it, which may be built
+/// each case a gap marks, and each case built through a morphism's
+/// case a gap marks: the gap marks the morphism's case, and the
+/// morphism's product still reaches the cases past it, which may be built
 /// on what the gap says is wrong. Go: pageCheck.
 pub fn page_check() -> Check {
     Check {

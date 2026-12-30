@@ -399,9 +399,9 @@ pub(super) fn excerpt_lines(
 impl Snapshot {
     /// Why lines of a section that a case's ranges name may not be the ones
     /// the case read, where the report can tell from the revision's files,
-    /// or empty: past a file converter whose case a gap marks while it has
+    /// or empty: past a file morphism whose case a gap marks while it has
     /// committed files, whose product stays as committed while the cases
-    /// past it run on what the converter makes now. `c` is the case's
+    /// past it run on what the morphism makes now. `c` is the case's
     /// input. The section is named by its bytes, which are read as
     /// UTF-8: a section that isn't, or whose name breaks the grammar, is no
     /// archive's, and its note is shown nowhere. Go: snapshot.note.
@@ -414,18 +414,18 @@ impl Snapshot {
         };
         let input = m.input();
         if m.top() == VIA {
-            let converter = m.test();
+            let morphism = m.test();
             let ck = CaseKey {
                 c: InputKey {
                     corpus: c.corpus.clone(),
                     archive: c.archive.clone(),
                     input: input.clone(),
                 },
-                test: converter.to_owned(),
+                test: morphism.to_owned(),
             };
             if self.gaps.contains_key(&ck) && self.cases.contains_key(&ck) {
                 return format!(
-                    "The case of {converter} that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what {converter} makes now, and they may not be the lines this case read."
+                    "The case of {morphism} that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what {morphism} makes now, and they may not be the lines this case read."
                 );
             }
         }

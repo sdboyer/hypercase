@@ -207,7 +207,7 @@ fn a_transcript_no_test_replays_fails_unless_accounted_for() {
     );
     assert_eq!(
         problems(
-            "TestB C3\nTestC-sub form Rust's converters can't return neither a product nor an error\n",
+            "TestB C3\nTestC-sub form Rust's morphisms can't return neither a product nor an error\n",
             &set(&["TestD"]),
             &gos,
             &replayed

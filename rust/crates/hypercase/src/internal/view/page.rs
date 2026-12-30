@@ -179,7 +179,7 @@ fn is_hash(name: &str, commit: &str) -> bool {
 /// The page's files: for each archive, by path, each of its sections that
 /// is a file a case shows, by section name, as HTML. Those are each file of
 /// a variant's input, under `in/`, and each file of a case, under
-/// `out/<test>/<lang>/` and `via/<converter>/<lang>/`, but its outcome and
+/// `out/<test>/<lang>/` and `via/<morphism>/<lang>/`, but its outcome and
 /// inputs files, which have no output. A section that isn't UTF-8, or that
 /// the loader dropped, is left out. An inputs file a case lists among its
 /// files, one beside a case the run doesn't run, is a file the run fails,

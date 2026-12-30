@@ -140,8 +140,8 @@ func TestTesting(t *testing.T) {
 	s.contains(r, "--- PASS: TestCorpus/hypercase/script/passes/real")
 	s.lacks(r, "TestCorpus/hypercase/script/parallel")
 
-	// A -run pattern that picks a suite past a converter leaves in the
-	// test T.Testing gives the converter, which names no suite.
+	// A -run pattern that picks a suite past a morphism leaves in the
+	// test T.Testing gives the morphism, which names no suite.
 	r = s.normal("testing", "-test.run=^TestCorpus$/script/passes/after")
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/hypercase/script/passes/after", "--- PASS: TestCorpus/testing/script/passes/tested/f")

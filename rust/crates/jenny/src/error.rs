@@ -1,7 +1,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The error type of jenny, which hypercase shares: a generator func
-//! returns one, and so do the jennies, converters and suites built on them,
+//! returns one, and so do the jennies, morphisms and suites built on them,
 //! so that an error passes between the two crates unchanged.
 //!
 //! An [`Error`] is a message, an error of a type of its own (an

@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/tutorial/step10",
   "testFiles": [
     "tests/evaluate_test.rs",
@@ -52,7 +52,7 @@
       ]
     }
   ],
-  "converters": [
+  "morphisms": [
     {
       "name": "parse",
       "description": "Parses the ASCII table into one file per non-empty cell.",
@@ -72,7 +72,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
@@ -106,11 +106,11 @@
       "paths": [
         {
           "corpus": "cells",
-          "converters": []
+          "morphisms": []
         },
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "parse"
           ]
         }
@@ -144,11 +144,11 @@
       "paths": [
         {
           "corpus": "cells",
-          "converters": []
+          "morphisms": []
         },
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "parse"
           ]
         }

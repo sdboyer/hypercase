@@ -431,21 +431,21 @@ func TestPageDescriptions(t *testing.T) {
 	holds(t, "kept/variant/v's row", head, `<div class="desc">A variant both have, at b.</div>`)
 }
 
-// TestPageProducts: the page shows a change to a file converter's product
-// in the converter's case, with its line diff, and describes the
-// converter's product declarations with its outputs, each as
-// via/<converter>/<pattern>. A product's file of a test the registries
-// declare over its corpus as no file converter, a suite, is a file no
-// update writes, as is one of a file converter over another corpus: each
+// TestPageProducts: the page shows a change to a file morphism's product
+// in the morphism's case, with its line diff, and describes the
+// morphism's product declarations with its outputs, each as
+// via/<morphism>/<pattern>. A product's file of a test the registries
+// declare over its corpus as no file morphism, a suite, is a file no
+// update writes, as is one of a file morphism over another corpus: each
 // is a problem, which the report leaves out, and compares no product of
-// its case. A file converter's case with
+// its case. A file morphism's case with
 // its product and no outcome file is a problem too.
 func TestPageProducts(t *testing.T) {
 	t.Parallel()
 	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- via/calc/go/sheet/A1 --\nV\n" +
 		"-- out/calc/go/outcome --\npassed\n-- out/import/go/outcome --\npassed\n"
 	ra := productRegistry()
-	ra.Converters[0].ProductFiles = append(ra.Converters[0].ProductFiles, registry.Output{Pattern: "notes/*", Description: "A note, only at a.", Inputs: registry.InputsFunc})
+	ra.Morphisms[0].ProductFiles = append(ra.Morphisms[0].ProductFiles, registry.Output{Pattern: "notes/*", Description: "A note, only at a.", Inputs: registry.InputsFunc})
 	a := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "4")})
 	a[regPath(".")] = regIn(".", ra)
 	b := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "5")})

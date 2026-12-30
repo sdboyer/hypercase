@@ -284,7 +284,7 @@ failed
 
 /// A file no reader reads is part of no case, so plan removes it though a
 /// gap marks the case its name gives, and leaves the case's files that are
-/// read: a via/<test>/… of a test that is no file converter, which no
+/// read: a via/<test>/… of a test that is no file morphism, which no
 /// update writes, goes, and the case's out/<test>/… stays. With no file
 /// read, every one goes. Go: TestPlanUnread.
 #[test]

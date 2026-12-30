@@ -42,7 +42,7 @@ type Model struct {
 	Flaws       []Flaw       `json:"flaws"` // by name
 	// Types are the nodes of the type graph, by depth, then ID.
 	Types []Type `json:"types"`
-	// Tests are every suite and converter the registries list, and every
+	// Tests are every suite and morphism the registries list, and every
 	// test a case or a gap names that none lists, by name.
 	Tests []Test `json:"tests"`
 	// Corpora are the corpora the registries declare, by directory, each
@@ -146,7 +146,7 @@ type CrossCheck struct {
 	Tests []string `json:"tests"`
 	// Files are the files it compares, by path under out/<test>/, sorted.
 	// It compares every file of a case where it lists none, as a built-in
-	// one does, a file converter's product among them.
+	// one does, a file morphism's product among them.
 	Files []string `json:"files"`
 	// Groups are the groups of tests it pairs, as crosscheck.Pairs gives
 	// them, each with the standings of its inputs; a built-in one has one,
@@ -191,7 +191,7 @@ type CrossCheckInput struct {
 	// unpaired; and the tests whose case a gap marks, or whose case's
 	// variant, for one that is exempt. It is empty for one that agrees.
 	Detail []string `json:"detail"`
-	// Product is the files of a file converter's product that differ, by
+	// Product is the files of a file morphism's product that differ, by
 	// path under via/<test>/, for an input of a built-in cross-check that
 	// differs, and empty otherwise.
 	Product []string `json:"product"`
@@ -217,7 +217,7 @@ type Flaw struct {
 	Packages    []string `json:"packages"`
 }
 
-// A Type is a node of the type graph: a corpus type, a stage some converter
+// A Type is a node of the type graph: a corpus type, a stage some morphism
 // reaches or some test consumes, or the raw input view of a suite's
 // corpus, with its type in each language that names the project gives
 // relate to it.
@@ -235,12 +235,12 @@ type Type struct {
 	Raw    bool   `json:"raw"`
 	// Description is a corpus type's.
 	Description Text `json:"description"`
-	// Depth is the most converters any chain of converters takes to reach
-	// the node from a node no converter reaches, which orders tests by
+	// Depth is the most morphisms any chain of morphisms takes to reach
+	// the node from a node no morphism reaches, which orders tests by
 	// where they sit. A chain that comes back to a node it passed through
-	// stops there, so on a cycle of converters, which a run refuses but a
+	// stops there, so on a cycle of morphisms, which a run refuses but a
 	// registry can record, depths are those of a walk from each node in
-	// turn, by ID, and a converter on the cycle can go to a lesser depth.
+	// turn, by ID, and a morphism on the cycle can go to a lesser depth.
 	Depth int `json:"depth"`
 	// Packages are those that register a corpus type, by directory. No
 	// package owns a type.
@@ -257,12 +257,12 @@ type LangType struct {
 
 // Kinds of test.
 const (
-	Converter = "converter"
-	Suite     = "suite"
+	Morphism = "morphism"
+	Suite    = "suite"
 )
 
-// A Test is a suite or a converter, as the registries declare it, with what
-// its cases reach. Wherever the model names a test, a converter among them,
+// A Test is a suite or a morphism, as the registries declare it, with what
+// its cases reach. Wherever the model names a test, a morphism among them,
 // it writes the test's Name.
 type Test struct {
 	// Name is the test as an archive and an address write it: its name,
@@ -272,45 +272,45 @@ type Test struct {
 	Name string         `json:"name"`
 	ID   archive.TestID `json:"-"`
 	// Lang is the language of the hypercase that runs it, which a page
-	// names a converter of the test's language with.
+	// names a morphism of the test's language with.
 	Lang string `json:"lang"`
-	// Kind is Converter or Suite, or "" for a test no registry lists, which
+	// Kind is Morphism or Suite, or "" for a test no registry lists, which
 	// a case or a gap names.
 	Kind        string `json:"kind"`
 	Description Text   `json:"description"`
 	// Owner is the directory of the package that owns the test, or "" where
-	// none does: a converter that packages only use, or a test no registry
-	// lists. Users are the packages that only use a converter, in their
-	// order. A converter they only use runs over every user's Corpora,
+	// none does: a morphism that packages only use, or a test no registry
+	// lists. Users are the packages that only use a morphism, in their
+	// order. A morphism they only use runs over every user's Corpora,
 	// with every user's Paths, and the rest of its declaration is the
 	// first user's registry's. Registries is the owner's registry, or none.
 	Owner      string   `json:"owner"`
 	Users      []string `json:"users"`
 	Registries []string `json:"registries"`
 	// Consumes is the type node a suite consumes, and From and To the type
-	// nodes a converter goes between, each a Type's ID.
+	// nodes a morphism goes between, each a Type's ID.
 	Consumes string `json:"consumes,omitempty"`
 	From     string `json:"from,omitempty"`
 	To       string `json:"to,omitempty"`
-	// File records a file converter, whose product is committed under
-	// ProductDir, via/<converter>/.
+	// File records a file morphism, whose product is committed under
+	// ProductDir, via/<morphism>/.
 	File       bool   `json:"file"`
 	ProductDir string `json:"productDir,omitempty"`
 	// Corpora are the corpus directories the test runs over, or, for a
 	// test no registry lists, which runs over none, those its cases and
 	// gaps name.
 	Corpora []string `json:"corpora"`
-	// Paths are the converters the test's input passes through from each of
+	// Paths are the morphisms the test's input passes through from each of
 	// its corpora, nearest the test first, or nil for a test no registry
 	// lists.
 	Paths []Path `json:"paths"`
 	// Probe records whether a suite has a probe, or is nil where no
-	// registry says: for a converter, which has none, and for a test no
+	// registry says: for a morphism, which has none, and for a test no
 	// registry lists.
 	Probe *bool `json:"probe"`
 	// Outputs are the test's output declarations, and ProductFiles a
-	// file converter's product's, each by its path under
-	// via/<converter>/.
+	// file morphism's product's, each by its path under
+	// via/<morphism>/.
 	Outputs      []Output    `json:"outputs"`
 	ProductFiles []Output    `json:"productFiles"`
 	Classifier   *Classifier `json:"classifier"`
@@ -331,18 +331,18 @@ func testIDs(models ...*Model) map[string]archive.TestID {
 }
 
 // NoProbe reports whether a registry declares the test and says it has no
-// probe: a converter, or a suite whose registry records none. No
+// probe: a morphism, or a suite whose registry records none. No
 // case of such a test is skipped, so the run runs it on a case whose
 // outcome says skipped, and fails that outcome.
 func (c Test) NoProbe() bool {
-	return c.Kind == Converter || c.Kind == Suite && c.Probe != nil && !*c.Probe
+	return c.Kind == Morphism || c.Kind == Suite && c.Probe != nil && !*c.Probe
 }
 
-// A Path is the converters a test's input passes through from one corpus,
+// A Path is the morphisms a test's input passes through from one corpus,
 // nearest the test first.
 type Path struct {
-	Corpus     string   `json:"corpus"`
-	Converters []string `json:"converters"`
+	Corpus    string   `json:"corpus"`
+	Morphisms []string `json:"morphisms"`
 }
 
 // An Output is an output declaration: its pattern, its description, and
@@ -363,7 +363,7 @@ type Classifier struct {
 // The bases of an end state: what says a test's cases can reach it.
 const (
 	// Possible is a state the registries say a case can reach: passed,
-	// failed and panicked always; stopped at each converter on its paths;
+	// failed and panicked always; stopped at each morphism on its paths;
 	// skipped for a suite whose registry records a probe.
 	Possible = "possible"
 	// Reached is a state known only because some case reaches it: the
@@ -372,8 +372,8 @@ const (
 	Reached = "reached"
 	// Unpredicted is a state some case reaches though the registries say
 	// none can: codes where the test declares no error.txt, or where the
-	// project supplies no Codes; stopped at a converter on none of its
-	// paths; skipped in a converter's test or in a suite's whose registry
+	// project supplies no Codes; stopped at a morphism on none of its
+	// paths; skipped in a morphism's test or in a suite's whose registry
 	// records that it has no probe.
 	Unpredicted = "unpredicted"
 )
@@ -382,11 +382,11 @@ const (
 type EndState struct {
 	// State is an outcome's state, the test's verdict. Codes are the codes
 	// of the error a passed or a failed case wrote, where the state is that
-	// set of codes', and Converter a stopped case's converter. Each case
+	// set of codes', and Morphism a stopped case's morphism. Each case
 	// reaches one end state.
-	State     string   `json:"state"`
-	Codes     []string `json:"codes,omitempty"`
-	Converter string   `json:"converter,omitempty"`
+	State    string   `json:"state"`
+	Codes    []string `json:"codes,omitempty"`
+	Morphism string   `json:"morphism,omitempty"`
 	// Basis is Possible, Reached or Unpredicted.
 	Basis string `json:"basis"`
 	// Cases is how many of the test's cases reach the state.
@@ -404,7 +404,7 @@ type Corpus struct {
 	// that a perturbation of one name makes in each language that lists it
 	// for the corpus's type, compare, by archive, then perturbation name.
 	VariantPairs []VariantPair `json:"variantPairs"`
-	// Tests are its matrix's tests: its converters, then its suites, each
+	// Tests are its matrix's tests: its morphisms, then its suites, each
 	// by the depth of the type it consumes, then by name; then the tests
 	// no registry lists, by name.
 	Tests []string `json:"tests"`
@@ -533,7 +533,7 @@ type Case struct {
 	// records that it marks one that exists and ran, which the run doesn't
 	// fail as committed: a known gap. Misplaced records
 	// that it marks one that ran nothing: one the probe skipped, or where
-	// converting stopped. A gap marks a case whose test fails, so the
+	// the input stopped. A gap marks a case whose test fails, so the
 	// run refuses such a gap, and it is a problem with the archive, not
 	// a known gap, which Model.Problems names.
 	Gap       Text `json:"gap"`
@@ -555,7 +555,7 @@ type Case struct {
 	Fails bool `json:"fails"`
 	// Files are its files under out/<test>/, less outcome and, for a case
 	// that ran, inputs, which a case that didn't run has none of, and
-	// Product a file converter's product's under via/<test>/, each by
+	// Product a file morphism's product's under via/<test>/, each by
 	// path.
 	// A known gap's failure file, its test's failure text, is among
 	// Files.
@@ -569,8 +569,8 @@ type Case struct {
 	Address string `json:"address"`
 	// Paths are its paths, each the IDs of its row's stages its input
 	// passes on the way to its test's outputs: the input, the variant,
-	// each converter's, the test's. A test has one path from a corpus, but
-	// for a test that records none, which has one with no converters.
+	// each morphism's, the test's. A test has one path from a corpus, but
+	// for a test that records none, which has one with no morphisms.
 	Paths [][]string `json:"paths"`
 	// Neighbours are the addresses of the nearest cases a page opens above
 	// it, below it, before it and after it in the matrix, or, given

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
-use hypercase::{FileConverter, T};
+use hypercase::{FileMorphism, T};
 use jenny::Files;
 
 use crate::looped_test::looped;
@@ -55,12 +55,12 @@ pub fn cells_type() -> Type<Cells> {
     }
 }
 
-pub fn parse() -> FileConverter<Sheet, Cells> {
+pub fn parse() -> FileMorphism<Sheet, Cells> {
     let parser =
         jenny::r#for::<Sheet>([]).new("parse", |input: &Sheet| -> Result<Files, jenny::Error> {
             tutorial::files(sheet::parse_table_fs(input.view()))
         });
-    FileConverter {
+    FileMorphism {
         name: Name::new("parse"),
         description: "Parses the ASCII table into one file per non-empty cell.".to_owned(),
         outputs: vec![Output {

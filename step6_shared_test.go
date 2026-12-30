@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Step 6: converters across packages, over the fixture shared-ladder. The
+// Step 6: morphisms across packages, over the fixture shared-ladder. The
 // root package, ., owns parse, resolve and evaluate, and ./b uses parse for
 // its suite outline.
 
@@ -22,12 +22,12 @@ func TestUse(t *testing.T) {
 
 	// parse errs where no flaw says it should, so its test fails. Its owner
 	// fails; b neither judges nor writes parse's case, drops what parse
-	// writes to stderr, and converting stops at parse, before its case past
+	// writes to stderr, and the input stops at parse, before its case past
 	// it.
 	s.write("testdata/script/bad.txtar", []byte("parse errs on the script, and nothing says it should.\n-- in/parse/error --\nA1: not a number\n-- in/parse/stderr --\nparse: a warning\n-- in/outline/out/values.txt --\noutline 2\n"), "an input parse wrongly errs on")
 	b := s.run("b", "ladder-b", true)
 	s.passes(b)
-	s.contains(b, "script/bad: converting stopped at parse, on outline's path, where the converter returned an error, so it has no product for the input.")
+	s.contains(b, "script/bad: the input stopped at parse, on outline's path, where the morphism returned an error, so it has no product for the input.")
 	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/outline/go/outcome": "stopped parse\n"}, "out/")
 	s.passes(s.run("b", "ladder-b", false))
 	failed := "parse failed:\n  an error, and the input states none of malformed: A1: not a number"
@@ -42,28 +42,28 @@ func TestUse(t *testing.T) {
 	s.done()
 }
 
-func TestRootCheckConverters(t *testing.T) {
+func TestRootCheckMorphisms(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
 	s.passes(s.update("ladder-a"))
 	s.passes(s.run("b", "ladder-b-owns", true))
-	s.fails(s.normal("ladder-a"), disagree("the test parse/go is owned by . and ./b, each as a converter. Test names are unique per language per corpus root, and one package owns each test.", "Rename one of the converters, or remove one. Of . and ./b, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own."))
+	s.fails(s.normal("ladder-a"), disagree("the test parse/go is owned by . and ./b, each as a morphism. Test names are unique per language per corpus root, and one package owns each test.", "Rename one of the morphisms, or remove one. Of . and ./b, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own."))
 
 	s.passes(s.run("b", "ladder-b", true))
 	s.passes(s.update("ladder-a-useonly"))
-	s.fails(s.normal("ladder-a-useonly"), "the converter parse/go is used by . and ./b, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use.")
+	s.fails(s.normal("ladder-a-useonly"), "the morphism parse/go is used by . and ./b, and no package owns it, so its error is recorded nowhere.\nOwn the morphism in one of them: give it to hypercase.Own in place of hypercase.Use.")
 
 	// ., ./b and ./c own parse: one rename or removal leaves two owners.
 	s.passes(s.update("ladder-a"))
 	s.passes(s.run("b", "ladder-b-owns", true))
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
 	s.passes(s.run("c", "ladder-b-owns", true))
-	s.fails(s.normal("ladder-a"), disagree("the test parse/go is owned by ., ./b and ./c, each as a converter. Test names are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the converters. Of ., ./b and ./c, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own."))
+	s.fails(s.normal("ladder-a"), disagree("the test parse/go is owned by ., ./b and ./c, each as a morphism. Test names are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the morphisms. Of ., ./b and ./c, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own."))
 	s.done()
 }
 
-// TestRootCheckUsedPath: a package that uses a converter reaches it from
-// each corpus by the path the converter's owner records. Here . owns parse
+// TestRootCheckUsedPath: a package that uses a morphism reaches it from
+// each corpus by the path the morphism's owner records. Here . owns parse
 // and resolve, and ./b uses resolve, and reaches it through parse2, a copy
 // of parse it owns, so the cases of resolve that ./b's cases past it are
 // built through are cases no package writes, and the root-package check
@@ -95,9 +95,9 @@ func TestRootCheckUsedPath(t *testing.T) {
 				t.Errorf("the paths check finds no case built otherwise than the case past it")
 			}
 			r := s.normal("ladder-a-paths")
-			s.fails(r, "the converter resolve/go is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the cases of resolve that ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.")
+			s.fails(r, "the morphism resolve/go is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the cases of resolve that ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.")
 			if n := strings.Count(string(r.out), " is used by "); n != 1 {
-				t.Errorf("the root-package check fails %d times on converters used otherwise than their owner reaches them, and should fail once", n)
+				t.Errorf("the root-package check fails %d times on morphisms used otherwise than their owner reaches them, and should fail once", n)
 			}
 			s.passes(s.run("b", "ladder-b-producer", false))
 
@@ -112,18 +112,18 @@ func TestRootCheckUsedPath(t *testing.T) {
 	}
 }
 
-// TestRootCheckConverterOwnerUntested: the run refuses a registry in a
-// package with no _test.go file, though the root package uses a converter
+// TestRootCheckMorphismOwnerUntested: the run refuses a registry in a
+// package with no _test.go file, though the root package uses a morphism
 // that only that registry owns. So the run says nothing of a test the
 // registry and another package both own, and the root-package check, which
-// would report the converter as owned by no package, doesn't run. With two such packages, the run
+// would report the morphism as owned by no package, doesn't run. With two such packages, the run
 // refuses each registry. An update fails on neither: it logs each.
-func TestRootCheckConverterOwnerUntested(t *testing.T) {
+func TestRootCheckMorphismOwnerUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
 	s.passes(s.update("ladder-a"))
 	s.passes(s.run("b", "ladder-b-owns", true))
-	s.fails(s.normal("ladder-a"), "the registries of the module-root corpus disagree: the test parse/go is owned by . and ./b, each as a converter.")
+	s.fails(s.normal("ladder-a"), "the registries of the module-root corpus disagree: the test parse/go is owned by . and ./b, each as a morphism.")
 
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	refusedB := untestedRefusal("testdata/hypercase/go/b/registry.json")
@@ -138,7 +138,7 @@ func TestRootCheckConverterOwnerUntested(t *testing.T) {
 	s.contains(r, loggedB)
 	r = s.normal("ladder-a-useonly")
 	s.fails(r, refusedB)
-	s.lacks(r, "the converter parse/go is used by", "no registry claims")
+	s.lacks(r, "the morphism parse/go is used by", "no registry claims")
 
 	// A second package's registry owns parse too, and loses its tests.
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
@@ -148,74 +148,74 @@ func TestRootCheckConverterOwnerUntested(t *testing.T) {
 	s.remove("c/corpus_test.go", "remove c's tests, and leave its registry")
 	r = s.normal("ladder-a-useonly")
 	s.fails(r, refusedB, untestedRefusal("testdata/hypercase/go/c/registry.json"))
-	s.lacks(r, "the converter parse/go is used by")
+	s.lacks(r, "the morphism parse/go is used by")
 	s.done()
 }
 
-// TestRootCheckConverterUsedUntested: of a converter that only packages
+// TestRootCheckMorphismUsedUntested: of a morphism that only packages
 // with no _test.go file use, the run refuses those packages' registries,
 // and reports nothing beyond.
-func TestRootCheckConverterUsedUntested(t *testing.T) {
+func TestRootCheckMorphismUsedUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
-	s.edit("testdata/script/x.txtar", "remove the outcomes of the root package's converters, which it owns no longer", drop("out/"))
+	s.edit("testdata/script/x.txtar", "remove the outcomes of the root package's morphisms, which it owns no longer", drop("out/"))
 	// The root package registers no corpus type, and b uses parse, which
 	// no package owns.
 	s.passes(s.update("root-only"))
 	s.passes(s.run("b", "ladder-b", true))
-	s.fails(s.normal("root-only"), "the converter parse/go is used by ./b, and no package owns it, so its error is recorded nowhere.")
+	s.fails(s.normal("root-only"), "the morphism parse/go is used by ./b, and no package owns it, so its error is recorded nowhere.")
 
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	r := s.normal("root-only")
 	s.fails(r, untestedRefusal("testdata/hypercase/go/b/registry.json"))
-	s.lacks(r, "the converter parse", "no registry claims")
+	s.lacks(r, "the morphism parse", "no registry claims")
 	s.done()
 }
 
-// TestRootCheckConverterSuiteName: converters share the suites' test names,
-// so a suite named like a converter that another package uses collides with
-// it, and is no owner of the converter, which no package then owns. The
-// registries disagree: the disagreement names the converter's users in
-// place of its owners, says that owning the converter would add a test of
-// the name, and that removing the converter is dropping it from every
+// TestRootCheckMorphismSuiteName: morphisms share the suites' test names,
+// so a suite named like a morphism that another package uses collides with
+// it, and is no owner of the morphism, which no package then owns. The
+// registries disagree: the disagreement names the morphism's users in
+// place of its owners, says that owning the morphism would add a test of
+// the name, and that removing the morphism is dropping it from every
 // user's hypercase.Use. The users together count as one test, so two of
 // them leave the fix at one rename or removal. The root-package check,
-// which would say no package owns the converter, doesn't run. A suite
-// named like a converter another package owns is that test owned twice:
+// which would say no package owns the morphism, doesn't run. A suite
+// named like a morphism another package owns is that test owned twice:
 // the disagreement says which package owns it as which, and offers
-// hypercase.Use to no one, since the converter's one owner is the owner it
+// hypercase.Use to no one, since the morphism's one owner is the owner it
 // needs.
-func TestRootCheckConverterSuiteName(t *testing.T) {
+func TestRootCheckMorphismSuiteName(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
 	s.passes(s.update("ladder-a-useonly"))
 	s.passes(s.run("b", "ladder-b-suite", true))
 	r := s.normal("ladder-a-useonly")
-	s.fails(r, disagree("the test parse/go is owned by ./b as a suite, and used by . as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.", "Rename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it."))
-	s.lacks(r, "the converter parse/go is used by", "Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.")
+	s.fails(r, disagree("the test parse/go is owned by ./b as a suite, and used by . as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root. No package owns the morphism, and owning it would add a test of the name.", "Rename the suite or the morphism, or remove one. To remove the morphism, drop it from hypercase.Use in every package that uses it."))
+	s.lacks(r, "the morphism parse/go is used by", "Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.")
 
-	// ./c uses the converter too.
+	// ./c uses the morphism too.
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
 	s.passes(s.run("c", "ladder-b", true))
 	r = s.normal("ladder-a-useonly")
-	s.fails(r, disagree("the test parse/go is owned by ./b as a suite, and used by . and ./c, each as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.", "Rename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it."))
-	s.lacks(r, "all but one", "the converter parse/go is used by")
+	s.fails(r, disagree("the test parse/go is owned by ./b as a suite, and used by . and ./c, each as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root. No package owns the morphism, and owning it would add a test of the name.", "Rename the suite or the morphism, or remove one. To remove the morphism, drop it from hypercase.Use in every package that uses it."))
+	s.lacks(r, "all but one", "the morphism parse/go is used by")
 
 	// The root package owns parse. Its update writes parse's case in its
 	// own harness directory, and reads nothing of what b's suite of the
 	// same name wrote in b's, so it passes, and logs the disagreement.
 	s.passes(s.update("ladder-a"))
 	r = s.normal("ladder-a")
-	s.fails(r, disagree("the test parse/go is owned by ./b as a suite, and by . as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename the suite or the converter, or remove one."))
-	s.lacks(r, "hypercase.Use", "the converter parse/go is used by")
+	s.fails(r, disagree("the test parse/go is owned by ./b as a suite, and by . as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename the suite or the morphism, or remove one."))
+	s.lacks(r, "hypercase.Use", "the morphism parse/go is used by")
 	s.done()
 }
 
-// TestRootCheckConverterSuiteNameUntested: a suite named like a used
-// converter, beside an owner of the converter with no _test.go file: the
+// TestRootCheckMorphismSuiteNameUntested: a suite named like a used
+// morphism, beside an owner of the morphism with no _test.go file: the
 // run refuses the owner's registry, and says nothing of the collision, or
-// of the converter owned by no package. An update fails on the registry not at all: it logs it.
-func TestRootCheckConverterSuiteNameUntested(t *testing.T) {
+// of the morphism owned by no package. An update fails on the registry not at all: it logs it.
+func TestRootCheckMorphismSuiteNameUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
 	s.passes(s.update("ladder-a-useonly"))
@@ -228,50 +228,50 @@ func TestRootCheckConverterSuiteNameUntested(t *testing.T) {
 	s.contains(r, updateRefusal("testdata/hypercase/go/c/registry.json: "+untestedWhy))
 	r = s.normal("ladder-a-useonly")
 	s.fails(r, refusedC)
-	s.lacks(r, "Converters share the suites' test names", "the converter parse/go is used by")
+	s.lacks(r, "Morphisms share the suites' test names", "the morphism parse/go is used by")
 	s.done()
 }
 
-// TestRootCheckConverterSuiteNameMany: a name that three or four tests hold
+// TestRootCheckMorphismSuiteNameMany: a name that three or four tests hold
 // fails once, naming each package's kind: a suite and two owners of the
-// converter; two suites and one owner; two suites and a converter only
+// morphism; two suites and one owner; two suites and a morphism only
 // used, whose user counts as one test; and two suites and two owners. One
 // rename or removal leaves two tests of the name or more, so the fix is to
 // rename or remove all but one. When two or more packages own the
-// converter, they are named, and told that one that only reads its product
+// morphism, they are named, and told that one that only reads its product
 // stops owning it with hypercase.Use.
-func TestRootCheckConverterSuiteNameMany(t *testing.T) {
+func TestRootCheckMorphismSuiteNameMany(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
 	s.passes(s.update("ladder-a"))
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
 
-	// ./b owns a suite named parse, and . and ./c own the converter. Each
+	// ./b owns a suite named parse, and . and ./c own the morphism. Each
 	// package's update writes only its own harness directory, so none
 	// reads another's files of the name, and each passes.
 	s.passes(s.run("b", "ladder-b-suite", true))
 	s.passes(s.run("c", "ladder-b-owns", true))
-	s.fails(s.normal("ladder-a"), disagree("the test parse/go is owned by ./b as a suite, and by . and ./c, each as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the tests. Of . and ./c, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own."))
+	s.fails(s.normal("ladder-a"), disagree("the test parse/go is owned by ./b as a suite, and by . and ./c, each as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the tests. Of . and ./c, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own."))
 
-	// ./b and ./c own suites named parse, and . owns the converter.
+	// ./b and ./c own suites named parse, and . owns the morphism.
 	s.passes(s.run("c", "ladder-b-suite", true))
 	r := s.normal("ladder-a")
-	s.fails(r, disagree("the test parse/go is owned by ./b and ./c, each as a suite, and by . as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the tests."))
+	s.fails(r, disagree("the test parse/go is owned by ./b and ./c, each as a suite, and by . as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the tests."))
 	s.lacks(r, "hypercase.Use", "Test names are unique per language per corpus root, and one package owns each test.")
 
-	// . uses the converter, which no package owns, and ./b and ./c own
-	// suites of its name: the same failure, with the converter's user in
+	// . uses the morphism, which no package owns, and ./b and ./c own
+	// suites of its name: the same failure, with the morphism's user in
 	// place of its owner.
 	s.passes(s.update("ladder-a-useonly"))
 	r = s.normal("ladder-a-useonly")
-	s.fails(r, disagree("the test parse/go is owned by ./b and ./c, each as a suite, and used by . as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.", "Rename or remove all but one of the suites and the converter. To remove the converter, drop it from hypercase.Use in every package that uses it."))
-	s.lacks(r, "Test names are unique per language per corpus root, and one package owns each test.", "hypercase.Use in place of hypercase.Own", "the converter parse/go is used by")
+	s.fails(r, disagree("the test parse/go is owned by ./b and ./c, each as a suite, and used by . as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root. No package owns the morphism, and owning it would add a test of the name.", "Rename or remove all but one of the suites and the morphism. To remove the morphism, drop it from hypercase.Use in every package that uses it."))
+	s.lacks(r, "Test names are unique per language per corpus root, and one package owns each test.", "hypercase.Use in place of hypercase.Own", "the morphism parse/go is used by")
 
-	// ./b and ./c own suites named parse, and . and ./d own the converter.
+	// ./b and ./c own suites named parse, and . and ./d own the morphism.
 	s.write("d/corpus_test.go", []byte(packageTestFile), "a package d over the corpus")
 	s.passes(s.run("d", "ladder-b-owns", true))
 	s.passes(s.update("ladder-a"))
-	s.fails(s.normal("ladder-a"), disagree("the test parse/go is owned by ./b and ./c, each as a suite, and by . and ./d, each as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the tests. Of . and ./d, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own."))
+	s.fails(s.normal("ladder-a"), disagree("the test parse/go is owned by ./b and ./c, each as a suite, and by . and ./d, each as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the tests. Of . and ./d, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own."))
 	s.done()
 }
 

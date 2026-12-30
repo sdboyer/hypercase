@@ -66,12 +66,12 @@ pub(crate) fn file_map(path: &str, ranges: Vec<Range>) -> File {
 /// its own lines where they aren't. A section whose bytes changed shows its
 /// line diff, folded, after its last excerpt. A map of all inputs, or of no
 /// ranges, is shown as such. Ranges are shown into a hand variant's
-/// overlay, a perturbation's variant's own inputs, a file converter's
+/// overlay, a perturbation's variant's own inputs, a file morphism's
 /// product and a variant's product.
 ///
 /// Lines that may not be the ones the case read carry a note: past a file
-/// converter whose case a gap marks while it has committed files, in
-/// the base, a variant or a perturbation's variant. A gap that marks a converter's
+/// morphism whose case a gap marks while it has committed files, in
+/// the base, a variant or a perturbation's variant. A gap that marks a morphism's
 /// case the revision doesn't have gives no note. A range into a section the
 /// archive doesn't contain, or past its last line, is a problem at its
 /// revision, and the page shows no lines of it. The text list shows no
@@ -478,9 +478,9 @@ fn test_input_lines() {
     );
     lacks("owned calc's change", owned, &[r#"<p class="note">"#]);
 
-    let gap_note = |converter: &str| {
+    let gap_note = |morphism: &str| {
         format!(
-            r#"<p class="note">The case of {converter} that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what {converter} makes now, and they may not be the lines this case read.</p></div>"#
+            r#"<p class="note">The case of {morphism} that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what {morphism} makes now, and they may not be the lines this case read.</p></div>"#
         )
     };
     let one4 = r#"<span class="ctx">   1  4</span></pre>"#;
@@ -597,7 +597,7 @@ fn test_input_lines() {
 }
 
 /// Go: TestInputsOutputUnderVia. An output of a test that is no file
-/// converter, at a path under via/ and its test's name, as a file of a
+/// morphism, at a path under via/ and its test's name, as a file of a
 /// product is, is the case's output, and its inputs file maps it by that
 /// path: the report finds no problem in the map, and shows the output's
 /// ranges. No test registers such an output, but an archive may commit one
@@ -655,7 +655,7 @@ fn test_inputs_output_under_via() {
 #[test]
 fn test_inputs_named_two_ways() {
     let mut reg = product_registry();
-    reg.converters[0]
+    reg.morphisms[0]
         .product_files
         .push(hypercase::internal::registry::Output {
             pattern: "go/sheet/*".to_owned(),
@@ -723,7 +723,7 @@ fn test_inputs_named_two_ways() {
 #[test]
 fn test_inputs_named_two_ways_past_end() {
     let mut reg = product_registry();
-    reg.converters[0]
+    reg.morphisms[0]
         .product_files
         .push(hypercase::internal::registry::Output {
             pattern: "go/sheet/*".to_owned(),

@@ -24,7 +24,7 @@ use hypercase::internal::{hooks, osfs, registry};
 use hypercase::root::{self, Corpus};
 use hypercase::snapshot;
 use hypercase::toolchain::LANG;
-use hypercase_selftest::fixtures::converters::grid_type;
+use hypercase_selftest::fixtures::morphisms::grid_type;
 use hypercase_selftest::fixtures::{FIXTURE_UPDATE, project, script_type};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, insert, rust_harness, rust_registry};
 use jenny::fs::Fs;
@@ -391,7 +391,7 @@ fn test_snapshot_failed_create() {
     });
 }
 
-/// A package, b, that registers a corpus type and a converter over it, and
+/// A package, b, that registers a corpus type and a morphism over it, and
 /// no suite, passes its first update with no input yet, and the update
 /// writes its registry, so create then writes an input into the type's
 /// directory, testdata/grid/. Once b holds no tests/*.rs file, create
@@ -405,7 +405,7 @@ fn test_snapshot_untested_registry() {
         let mut s = sandbox("TestSnapshotUntestedRegistry", "");
         registers(&mut s, "ladder");
         s.write_package_tests("b", "give b its tests");
-        let r = s.run("b", "grid-converter", true, &[]);
+        let r = s.run("b", "grid-morphism", true, &[]);
         s.passes(&r);
         if !s.exists(&rust_registry("b")) {
             panic!("b's first update wrote no registry");

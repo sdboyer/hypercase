@@ -150,9 +150,9 @@ $ go test ./b  # strip-b
         - passed
         + stopped import
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-        out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.
+        out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
-        out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.
+        out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
@@ -160,9 +160,9 @@ $ go test ./b  # strip-b
         - passed
         + stopped import
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-        out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.
+        out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
-        out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.
+        out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     export/prices/variant/doubled: The prices are doubled.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
@@ -170,9 +170,9 @@ $ go test ./b  # strip-b
         - passed
         + stopped import
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-        variant/doubled/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
+        variant/doubled/out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
-        variant/doubled/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
+        variant/doubled/out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     export/prices/variant/doubled: The prices are doubled.
         list: Lists the files of the script's input view, with their bytes.
@@ -180,9 +180,9 @@ $ go test ./b  # strip-b
         - passed
         + stopped import
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-        variant/doubled/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
+        variant/doubled/out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
-        variant/doubled/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
+        variant/doubled/out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has no committed outcome, variant/doubled/out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
@@ -190,9 +190,9 @@ $ go test ./b  # strip-b
         - passed
         + stopped import
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-        perturbation/louder/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
+        perturbation/louder/out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
-        perturbation/louder/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
+        perturbation/louder/out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
@@ -200,9 +200,9 @@ $ go test ./b  # strip-b
         - passed
         + stopped import
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Run it, fix what it reports, and read the diff before committing.
-        perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
+        perturbation/louder/out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
-        perturbation/louder/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
+        perturbation/louder/out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has no committed outcome, perturbation/louder/out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.
     the corpus check products can't read its cases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
     what ran, in order:

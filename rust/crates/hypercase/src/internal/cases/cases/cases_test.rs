@@ -81,13 +81,13 @@ fn test_of() {
 }
 
 /// An out/ section is part of its case. A via/ section is, unless what is
-/// known says its test is no file converter; a test nothing says may be
+/// known says its test is no file morphism; a test nothing says may be
 /// one. Go: TestPart, whose nil map is an empty one.
 #[test]
 fn test_part() {
     let known = BTreeMap::from([(go_test("import"), true), (go_test("resolve"), false)]);
     let none = BTreeMap::new();
-    for (section, converters, want) in [
+    for (section, morphisms, want) in [
         ("out/resolve/go/outcome", &known, true),
         ("via/import/go/sheet/A1", &known, true),
         ("via/resolve/go/sheet/A1", &known, false),
@@ -96,9 +96,9 @@ fn test_part() {
         ("via/resolve/go/sheet/A1", &none, true),
     ] {
         assert_eq!(
-            part(&member(section), converters),
+            part(&member(section), morphisms),
             want,
-            "part({section:?}, {converters:?})"
+            "part({section:?}, {morphisms:?})"
         );
     }
 }

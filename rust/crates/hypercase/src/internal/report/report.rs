@@ -149,11 +149,11 @@ pub struct Change {
     /// The outcome at B, as `before` is at A.
     pub after: Vec<u8>,
     /// The case's other files that were added, changed or removed, or whose
-    /// reverse maps alone changed, by path, then, for a file converter's
+    /// reverse maps alone changed, by path, then, for a file morphism's
     /// case, its product's, by path. Its inputs file is none of them.
     pub files: Vec<FileChange>,
     /// How its inputs file changed, as a file's `how` says: added, changed
-    /// or removed, or empty where it didn't. Of a file converter's case
+    /// or removed, or empty where it didn't. Of a file morphism's case
     /// whose product the report leaves out, its product's maps aren't
     /// compared.
     pub inputs: String,
@@ -255,8 +255,8 @@ pub(super) fn variant_gap_changes(
 }
 
 /// One file of a case that changed, by its path under the test's directory,
-/// or, for a file of a file converter's product, by its path from the
-/// input's `via/`, as `via/<converter>/<lang>/<path>`: its bytes, with a
+/// or, for a file of a file morphism's product, by its path from the
+/// input's `via/`, as `via/<morphism>/<lang>/<path>`: its bytes, with a
 /// line diff from A to B, or its reverse map alone.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileChange {
@@ -723,16 +723,16 @@ fn file_changes(snaps: [&Snapshot; 2], k: &CaseKey, products: bool) -> Vec<FileC
     out
 }
 
-/// What the path of a file of a file converter's product starts with, as
-/// the report names it and an inputs file maps it: `via/<converter>/`, as
+/// What the path of a file of a file morphism's product starts with, as
+/// the report names it and an inputs file maps it: `via/<morphism>/`, as
 /// in its archive's packed file in a harness directory. Go: productPrefix.
-pub(super) fn product_prefix(converter: &TestId) -> String {
-    revmap::product(&InputId::BASE, converter.name(), "")
+pub(super) fn product_prefix(morphism: &TestId) -> String {
+    revmap::product(&InputId::BASE, morphism.name(), "")
 }
 
 /// The path a case's inputs file maps the changed file `fc` under, in the
 /// case's reverse maps: its path, or for a file of its product, the name
-/// of the base's `via/<converter>/<lang>/` section that commits it. Go:
+/// of the base's `via/<morphism>/<lang>/` section that commits it. Go:
 /// mapKey.
 pub(super) fn map_key(fc: &FileChange, test: &TestId) -> String {
     if !fc.product {

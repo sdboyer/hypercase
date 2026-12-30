@@ -19,7 +19,7 @@ import (
 // Register registers what a package declares to hypercase: its project,
 // its flaws, its properties, its corpus types, its suites, its corpus
 // checks, hypotheses and cross-checks, and its options, among them the tests it owns
-// and the converters it uses. A suite given to
+// and the morphisms it uses. A suite given to
 // Register is one the package owns, as one given to [Own] is. It is called
 // when the package is initialized, from an init function, before any test
 // runs. A test function runs what was registered with [Test], and
@@ -55,8 +55,8 @@ func Register(items ...any) {
 			reg.addTest(v.test())
 		case Check:
 			reg.addCheck(v)
-		case converterDecl:
-			refuse(fmt.Sprintf("Register was given the converter %s. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product.", v.converter(false).name))
+		case morphismDecl:
+			refuse(fmt.Sprintf("Register was given the morphism %s. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product.", v.morphism(false).name))
 		default:
 			e, _ := erase.Of(item)
 			switch e := e.(type) {
@@ -72,7 +72,7 @@ func Register(items ...any) {
 }
 
 // An Option is a registration that isn't a declaration: the tests the
-// package owns, the converters it uses, where its corpus root is, that it
+// package owns, the morphisms it uses, where its corpus root is, that it
 // runs the root-package check, that it runs its inputs at once, or that it
 // runs its cases in a child process. [Register] takes it.
 type Option struct {
@@ -80,7 +80,7 @@ type Option struct {
 }
 
 // Own is the option that registers the tests the package owns: suites, and
-// converters, [Converter] and [FileConverter] values. The package runs
+// morphisms, [Morphism] and [FileMorphism] values. The package runs
 // their cases, and writes and judges their sections. One package owns each
 // test, by its name and language.
 //
@@ -121,8 +121,8 @@ func Own(tests ...any) Option {
 				r.addCrossCheck(c)
 				continue
 			}
-			if l, ok := item.(converterDecl); ok {
-				r.addConverter(l.converter(true))
+			if l, ok := item.(morphismDecl); ok {
+				r.addMorphism(l.morphism(true))
 				continue
 			}
 			if e, _ := erase.Of(item); e != nil {
@@ -131,36 +131,36 @@ func Own(tests ...any) Option {
 					continue
 				}
 			}
-			refuse(fmt.Sprintf("hypercase.Own was given a %T. It takes the tests the package owns, hypercase.Suite, hypercase.Converter and hypercase.FileConverter values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and cross-checks it owns, hypercase.Check, hypercase.Hypothesis and hypercase.CrossCheck values.", item))
+			refuse(fmt.Sprintf("hypercase.Own was given a %T. It takes the tests the package owns, hypercase.Suite, hypercase.Morphism and hypercase.FileMorphism values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and cross-checks it owns, hypercase.Check, hypercase.Hypothesis and hypercase.CrossCheck values.", item))
 		}
 	}}
 }
 
-// Use is the option that registers converters, [Converter] and
-// [FileConverter] values, whose products the package's tests read, and
+// Use is the option that registers morphisms, [Morphism] and
+// [FileMorphism] values, whose products the package's tests read, and
 // whose tests another package owns. The package computes their products,
-// and neither writes nor judges their sections. Converting still stops at a
-// converter that has no product, before the package's cases past it, and
-// what the converter writes, to stderr and with WriteFile, is dropped. A
-// file converter's product is the exception in a normal run: the package's
+// and neither writes nor judges their sections. The input still stops at a
+// morphism that has no product, before the package's cases past it, and
+// what the morphism writes, to stderr and with WriteFile, is dropped. A
+// file morphism's product is the exception in a normal run: the package's
 // cases past it read the product and the outcome the archive commits, as
-// every package's do, and the converter doesn't run.
-func Use(converters ...any) Option {
+// every package's do, and the morphism doesn't run.
+func Use(morphisms ...any) Option {
 	return Option{apply: func(r *registrations) {
-		for _, item := range converters {
-			if l, ok := item.(converterDecl); ok {
-				r.addConverter(l.converter(false))
+		for _, item := range morphisms {
+			if l, ok := item.(morphismDecl); ok {
+				r.addMorphism(l.morphism(false))
 				continue
 			}
 			if e, _ := erase.Of(item); e != nil {
 				if e, ok := e.(*erase.Perturbation); ok {
-					refuse(fmt.Sprintf("hypercase.Use was given the perturbation %s. It takes converters only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.", e.Name))
+					refuse(fmt.Sprintf("hypercase.Use was given the perturbation %s. It takes morphisms only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.", e.Name))
 				}
 			}
 			if c, ok := item.(testDecl); ok {
-				refuse(fmt.Sprintf("hypercase.Use was given the suite %s. It takes converters only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it.", c.test().name))
+				refuse(fmt.Sprintf("hypercase.Use was given the suite %s. It takes morphisms only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it.", c.test().name))
 			}
-			refuse(fmt.Sprintf("hypercase.Use was given a %T. It takes converters, hypercase.Converter and hypercase.FileConverter values.", item))
+			refuse(fmt.Sprintf("hypercase.Use was given a %T. It takes morphisms, hypercase.Morphism and hypercase.FileMorphism values.", item))
 		}
 	}}
 }
@@ -231,14 +231,14 @@ func RootPackage() Option {
 // go test's -parallel flag bounds how many run at once. An archive's own
 // inputs run in order on its subtest, as without the option: its base's
 // cases, then each variant's, then, in an update, the write of what they
-// made. An input's tests run in order too, since they share its converters'
+// made. An input's tests run in order too, since they share its morphisms'
 // products. The corpora run one after another, and what runs before them,
 // such as the root-package check, and after them, such as the corpus
 // checks, runs as without the option.
 //
 // What the run writes is what a run of one input at a time writes, byte for
 // byte, and each case's messages are its subtest's. The package's suites,
-// converters, probes, predicates and Project hooks then run on several
+// morphisms, probes, predicates and Project hooks then run on several
 // inputs at once, so each must be safe to call so. Go's testing refuses
 // t.Setenv and t.Chdir in a test below one that runs in parallel, so under
 // the option, a test's call of either, through the testing.TB a [T]
@@ -265,8 +265,8 @@ type registrations struct {
 	// properties are what the package's hypotheses classify inputs by.
 	properties []decl.Property
 	types      []*corpusType
-	converters []*converter // owned and used
-	tests      []*aTest     // the owned suites and converters
+	morphisms  []*morphism // owned and used
+	tests      []*aTest    // the owned suites and morphisms
 	// ownedPerturbations are the perturbations given to Own.
 	ownedPerturbations []*perturbation
 	checks             []Check
@@ -345,56 +345,56 @@ func (r *registrations) addTest(c *aTest) {
 	r.tests = append(r.tests, c)
 }
 
-func (r *registrations) addConverter(l *converter) {
+func (r *registrations) addMorphism(l *morphism) {
 	if !validName(l.name) {
-		refuse(fmt.Sprintf("the converter name %q breaks the naming rule: %s. Rename the converter.", l.name, nameRule))
+		refuse(fmt.Sprintf("the morphism name %q breaks the naming rule: %s. Rename the morphism.", l.name, nameRule))
 	}
 	if l.file {
 		switch {
 		case l.files == nil:
-			refuse(fmt.Sprintf("the file converter %s has no Run. Give it the function that makes its product's files.", l.name))
+			refuse(fmt.Sprintf("the file morphism %s has no Run. Give it the function that makes its product's files.", l.name))
 		case len(l.product) == 0:
-			refuse(fmt.Sprintf("the file converter %s declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.", l.name))
+			refuse(fmt.Sprintf("the file morphism %s declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.", l.name))
 		}
 		checkProductPatterns(l)
 		checkProductInputs(l)
 	} else {
 		switch {
 		case isCorpusShape(l.out):
-			refuse(fmt.Sprintf("the converter %s is a hypercase.Converter, and its product, %s, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.", l.name, l.out))
+			refuse(fmt.Sprintf("the morphism %s is a hypercase.Morphism, and its product, %s, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.", l.name, l.out))
 		case l.run == nil:
-			refuse(fmt.Sprintf("the converter %s has no Run. Give it the function that makes its product.", l.name))
+			refuse(fmt.Sprintf("the morphism %s has no Run. Give it the function that makes its product.", l.name))
 		}
 	}
-	checkPatterns("converter", l.name, l.outputs)
-	checkInputs("converter", l.name, l.outputs)
+	checkPatterns("morphism", l.name, l.outputs)
+	checkInputs("morphism", l.name, l.outputs)
 	for _, o := range l.outputs {
 		if o.Pattern == stdoutFile {
-			refuse(fmt.Sprintf("the converter %s declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.", l.name))
+			refuse(fmt.Sprintf("the morphism %s declares the output stdout.txt, which a morphism never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.", l.name))
 		}
 	}
-	for _, o := range r.converters {
+	for _, o := range r.morphisms {
 		if o.name != l.name || o.in != l.in || o.out != l.out {
 			continue
 		}
 		switch {
 		case o.owned && l.owned:
-			refuse(fmt.Sprintf("the converter %s is given to hypercase.Own twice. Own it once.", l.name))
+			refuse(fmt.Sprintf("the morphism %s is given to hypercase.Own twice. Own it once.", l.name))
 		case !o.owned && !l.owned:
-			refuse(fmt.Sprintf("the converter %s is given to hypercase.Use twice. Use it once.", l.name))
+			refuse(fmt.Sprintf("the morphism %s is given to hypercase.Use twice. Use it once.", l.name))
 		default:
-			refuse(fmt.Sprintf("the converter %s is given to both hypercase.Own and hypercase.Use. A package owns a converter, or only uses it: pass it to one.", l.name))
+			refuse(fmt.Sprintf("the morphism %s is given to both hypercase.Own and hypercase.Use. A package owns a morphism, or only uses it: pass it to one.", l.name))
 		}
 	}
-	r.checkTestName("converter", l.name, l.describe())
-	r.converters = append(r.converters, l)
+	r.checkTestName("morphism", l.name, l.describe())
+	r.morphisms = append(r.morphisms, l)
 	if l.owned {
 		r.tests = append(r.tests, l.test())
 	}
 }
 
-// checkTestName refuses a second test, or converter, of one name:
-// converters and suites share the test names, and a converter the package
+// checkTestName refuses a second test, or morphism, of one name:
+// morphisms and suites share the test names, and a morphism the package
 // uses is a test of the corpus root. It refuses the names an input's
 // subtests give its variants, too.
 func (r *registrations) checkTestName(kind, name, what string) {
@@ -408,7 +408,7 @@ func (r *registrations) checkTestName(kind, name, what string) {
 			refuse(fmt.Sprintf("two tests are named %s: %s, and %s. Test names are unique; rename one.", name, c.describe(), what))
 		}
 	}
-	for _, l := range r.converters {
+	for _, l := range r.morphisms {
 		if l.name == name {
 			refuse(fmt.Sprintf("two tests are named %s: %s, and %s. Test names are unique; rename one.", name, l.describe(), what))
 		}
@@ -437,7 +437,7 @@ func checkPatterns(kind, name string, outputs []decl.Output) {
 		// other paths too, is left to the run, which fails a case on an
 		// output there.
 		if first, _, ok := strings.Cut(o.Pattern, "/"); ok && matchesOnly(first, archive.Via) {
-			refuse(fmt.Sprintf("the %s %s declares an output with the pattern %q, under via/, where an inputs file names a file converter's product. Declare the output outside via/.", kind, name, o.Pattern))
+			refuse(fmt.Sprintf("the %s %s declares an output with the pattern %q, under via/, where an inputs file names a file morphism's product. Declare the output outside via/.", kind, name, o.Pattern))
 		}
 	}
 }
@@ -520,20 +520,20 @@ func patternChar(pattern string) (c rune, rest string, ok bool) {
 	return c, pattern[size:], true
 }
 
-// checkProductPatterns refuses a file converter's product declaration whose
+// checkProductPatterns refuses a file morphism's product declaration whose
 // pattern is no pattern of paths in an input view, or matches only files
 // no input view holds: one outside any tree, or in the tree params, which
 // every input view reserves. A pattern that could match a file of params,
-// such as */x, is left to the converter's case, which fails on such a file.
-func checkProductPatterns(l *converter) {
+// such as */x, is left to the morphism's case, which fails on such a file.
+func checkProductPatterns(l *morphism) {
 	for _, o := range l.product {
 		switch tree, _, _ := strings.Cut(o.Pattern, "/"); {
 		case !validPattern(o.Pattern):
-			refuse(fmt.Sprintf("the converter %s declares a product file with the pattern %q, which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.", l.name, o.Pattern))
+			refuse(fmt.Sprintf("the morphism %s declares a product file with the pattern %q, which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.", l.name, o.Pattern))
 		case !strings.Contains(o.Pattern, "/"):
-			refuse(fmt.Sprintf("the converter %s declares a product file with the pattern %q, which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.", l.name, o.Pattern))
+			refuse(fmt.Sprintf("the morphism %s declares a product file with the pattern %q, which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.", l.name, o.Pattern))
 		case tree == archive.ParamsTree:
-			refuse(fmt.Sprintf("the converter %s declares a product file with the pattern %q, in the tree params, which every input view reserves. Fix the pattern.", l.name, o.Pattern))
+			refuse(fmt.Sprintf("the morphism %s declares a product file with the pattern %q, in the tree params, which every input view reserves. Fix the pattern.", l.name, o.Pattern))
 		}
 	}
 }

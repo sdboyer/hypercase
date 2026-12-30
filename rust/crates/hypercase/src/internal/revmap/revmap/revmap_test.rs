@@ -465,16 +465,16 @@ fn test_plain_names() {
     }
 }
 
-/// An inputs file names a file of a file converter's product as
-/// [`product`] writes it, without the language of the converter's case or
+/// An inputs file names a file of a file morphism's product as
+/// [`product`] writes it, without the language of the morphism's case or
 /// of a perturbation's variant, so a case of every language writes the same
 /// name, and [`File::resolve`] gives back, in the case's language, the
 /// section that commits the file: its path for a file of the case's own
-/// product, where the case's test is a file converter, and each range's
-/// section for a file of any converter's product, in any input. Generated
+/// product, where the case's test is a file morphism, and each range's
+/// section for a file of any morphism's product, in any input. Generated
 /// over the base, a hand-written variant and a perturbation's variant, made
 /// by the case's language, as every perturbation's variant a case reads is,
-/// two converters and the case's test, nested paths and a path with a
+/// two morphisms and the case's test, nested paths and a path with a
 /// space, in two languages, and checked against archive's names of the
 /// sections. Go: TestProductResolve.
 #[test]
@@ -487,22 +487,22 @@ fn test_product_resolve() {
             InputId::variant("cycle"),
             InputId::perturbation("looped", lang),
         ] {
-            for converter in ["parse", "import", "import-csv"] {
+            for morphism in ["parse", "import", "import-csv"] {
                 for p in ["cells/A1", "sheet/sub/B1", "tables/a b.csv"] {
                     n += 1;
-                    let name = product(input, converter, p);
+                    let name = product(input, morphism, p);
                     let pre = match input.kind() {
                         None => "",
                         Some(InputKind::Variant) => "variant/cycle/",
                         Some(InputKind::Perturbation) => "perturbation/looped/",
                     };
-                    let want = format!("{pre}via/{converter}/{p}");
-                    assert_eq!(name, want, "product({input}, {converter:?}, {p:?})");
+                    let want = format!("{pre}via/{morphism}/{p}");
+                    assert_eq!(name, want, "product({input}, {morphism:?}, {p:?})");
                     assert!(
                         plain(name.as_bytes()),
-                        "product({input}, {converter:?}, {p:?}) = {name:?} isn't plain"
+                        "product({input}, {morphism:?}, {p:?}) = {name:?} isn't plain"
                     );
-                    let section = input.via(&TestId::new(converter, lang), p).to_string();
+                    let section = input.via(&TestId::new(morphism, lang), p).to_string();
                     let f = ranges("parsed.txt", &[lines(&name, 1, 2), whole(&name)]);
                     let want = ranges("parsed.txt", &[lines(&section, 1, 2), whole(&section)]);
                     for product in [true, false] {
@@ -534,11 +534,11 @@ fn test_product_resolve() {
 
 /// [`written`] names each section of a case's input view, and of a
 /// product, as an inputs file writes it: without the language of a file
-/// converter's case or of a perturbation's variant. [`File::resolve`], in a
+/// morphism's case or of a perturbation's variant. [`File::resolve`], in a
 /// case of the language those name, gives back the section's name, and an
 /// origin's name, as [`written`] writes it, of a range is the same in every
 /// language. Generated over the base, a hand-written variant and a
-/// perturbation's variant, an in/ file, a file of two converters' products
+/// perturbation's variant, an in/ file, a file of two morphisms' products
 /// and the variant's other sections, in two languages. Go: TestWritten.
 #[test]
 fn test_written() {
@@ -613,11 +613,11 @@ fn test_written() {
 }
 
 /// [`File::resolve`] leaves every other name as it is: a path that is an
-/// output's, or a file of another converter's product, which no case maps,
-/// or a converter's with no path below it, and every path where the case's
-/// test is no file converter, whose outputs aren't its product; and a
+/// output's, or a file of another morphism's product, which no case maps,
+/// or a morphism's with no path below it, and every path where the case's
+/// test is no file morphism, whose outputs aren't its product; and a
 /// range's section that is an input's, in the base or a hand-written
-/// variant, or a via/ name with no converter or no path below it, which
+/// variant, or a via/ name with no morphism or no path below it, which
 /// names no section. A name that isn't UTF-8, as no section's name is,
 /// stays as it is too. Go: TestResolveLeaves.
 #[test]
@@ -648,7 +648,7 @@ fn test_resolve_leaves() {
         assert_eq!(
             file(p).resolve(&test, false).path,
             p.as_bytes(),
-            "resolve, in a case of no file converter, takes the path {p:?}, want it as it is"
+            "resolve, in a case of no file morphism, takes the path {p:?}, want it as it is"
         );
     }
     for s in [
@@ -684,9 +684,9 @@ fn test_resolve_leaves() {
 }
 
 /// Resolve takes no two paths of files to one, in a case of a file
-/// converter or of any other test, in either language: over paths of its
+/// morphism or of any other test, in either language: over paths of its
 /// own product, written as product writes them and with a language in
-/// them, of another converter's, of the case's own files, and ones resolve
+/// them, of another morphism's, of the case's own files, and ones resolve
 /// leaves as they are. An inputs file maps no path twice, as parse refuses
 /// one, so a reader's map of an inputs file's files, by their resolved
 /// paths, has one entry for each. Go: TestResolveOneToOne.

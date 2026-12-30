@@ -130,7 +130,7 @@ $ go test  # testing-in-process
                 "perturbations": []
               }
             ],
-        -   "converters": [
+        -   "morphisms": [
         -     {
         -       "name": "tested",
         -       "description": "Passes the script on once a *testing.T of its own has passed on it.",
@@ -150,14 +150,14 @@ $ go test  # testing-in-process
         -       "paths": [
         -         {
         -           "corpus": "script",
-        -           "converters": []
+        -           "morphisms": []
         -         }
         -       ],
         -       "outputs": [],
         -       "productFiles": []
         -     }
         -   ],
-        +   "converters": [],
+        +   "morphisms": [],
             "suites": [
         -     {
         -       "name": "after",
@@ -172,7 +172,7 @@ $ go test  # testing-in-process
         -       "paths": [
         -         {
         -           "corpus": "script",
-        -           "converters": [
+        -           "morphisms": [
         -             "tested"
         -           ]
         -         }

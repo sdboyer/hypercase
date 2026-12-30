@@ -201,7 +201,7 @@ func Merge(a *archive.Archive, files ...[]archive.Section) (*archive.Archive, er
 // files that the registries d say each package's update writes, read from
 // fsys, rooted at the top of the repository: of each test, those of the
 // harness directory of the package that owns it, its via/ only a file
-// converter's, and of each perturbation's variants' inputs, those of the
+// morphism's, and of each perturbation's variants' inputs, those of the
 // package that owns the perturbation, in every language. It returns too
 // the members it leaves out of the archive's packed file in each
 // registry's harness directory, each by its packed file's slash path from
@@ -284,7 +284,7 @@ func declaredWrites(d *registry.Declared, c *registry.Corpus, a *archive.Archive
 			}
 		}
 		o, ok := owners[m.Test()]
-		if !ok || m.Top() == archive.Via && (d.Test(m.Test()).Converter == nil || !d.Test(m.Test()).Converter.File) {
+		if !ok || m.Top() == archive.Via && (d.Test(m.Test()).Morphism == nil || !d.Test(m.Test()).Morphism.File) {
 			return false
 		}
 		return same(o, g)

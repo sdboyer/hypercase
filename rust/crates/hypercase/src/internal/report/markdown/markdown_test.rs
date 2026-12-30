@@ -806,7 +806,7 @@ fn test_write_markdown_no_file_lines() {
 
 /// Go: TestWriteMarkdownAppearedStates. An appeared case that no gap
 /// marks is listed by its test, with its outcome's state where that isn't
-/// passed, so a new input that stops at a converter reads otherwise than
+/// passed, so a new input that stops at a morphism reads otherwise than
 /// one whose cases all pass, though its outcomes are left out.
 #[test]
 fn test_write_markdown_appeared_states() {

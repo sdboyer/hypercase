@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -38,7 +38,7 @@
       "perturbations": []
     }
   ],
-  "converters": [
+  "morphisms": [
     {
       "name": "pick",
       "description": "Picks the script's view, as its pick/ tree says.",
@@ -58,18 +58,18 @@
       "paths": [
         {
           "corpus": "script",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the converter has no product for the input.",
+          "description": "Why the morphism has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the converter writes to stderr.",
+          "description": "What the morphism writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -94,7 +94,7 @@
       "paths": [
         {
           "corpus": "script",
-          "converters": [
+          "morphisms": [
             "pick"
           ]
         }
@@ -102,12 +102,12 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the converter has no product for the input.",
+          "description": "Why the morphism has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the converter writes to stderr.",
+          "description": "What the morphism writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -128,7 +128,7 @@
       "paths": [
         {
           "corpus": "script",
-          "converters": [
+          "morphisms": [
             "unpick",
             "pick"
           ]
@@ -192,7 +192,7 @@
       "paths": [
         {
           "corpus": "script",
-          "converters": [
+          "morphisms": [
             "pick"
           ]
         }

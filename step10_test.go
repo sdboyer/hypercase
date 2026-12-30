@@ -15,7 +15,7 @@ import (
 )
 
 // Step 10: chaining, over the fixtures of fixtures_chain_test.go. The file
-// converter import makes a Script of each export, committed under
+// morphism import makes a Script of each export, committed under
 // via/import/go/.
 
 const (
@@ -45,12 +45,12 @@ func move(name, before string) func(a *archive.Archive) {
 	}
 }
 
-// TestChain: a file converter's product is committed under
-// via/<converter>/<lang>/, which has nothing else, at every level of an
-// input, and the converter's own files stay under out/<converter>/<lang>/.
-// An input on which it errs has no via/<converter>/<lang>/. A product may
+// TestChain: a file morphism's product is committed under
+// via/<morphism>/<lang>/, which has nothing else, at every level of an
+// input, and the morphism's own files stay under out/<morphism>/<lang>/.
+// An input on which it errs has no via/<morphism>/<lang>/. A product may
 // use any names, a case's own files' included, and an empty one is
-// committed as no section. The tests past the converter run on the
+// committed as no section. The tests past the morphism run on the
 // exports, suites over Script and *Graph alike, and those over Script and
 // *Graph run on the scripts too.
 func TestChain(t *testing.T) {
@@ -65,7 +65,7 @@ func TestChain(t *testing.T) {
 		"--- PASS: TestCorpus/script/plain/evaluate",
 		"--- PASS: TestCorpus/script/plain/list",
 		"--- PASS: TestCorpus/export/prices/variant/unclosed/import",
-		"export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.")
+		"export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.")
 	s.catInput(prices)
 	s.catInput(names)
 	s.catInput("testdata/export/empty.txtar")
@@ -127,12 +127,12 @@ func TestChain(t *testing.T) {
 	s.done()
 }
 
-// TestFileConverterWriteFile: a file converter writes files with WriteFile
-// as a value converter does, under out/<converter>/<lang>/, as its Outputs
+// TestFileMorphismWriteFile: a file morphism writes files with WriteFile
+// as a value morphism does, under out/<morphism>/<lang>/, as its Outputs
 // declare them. They are its case's own files, never part of its product:
-// via/<converter>/<lang>/ has only what its Run returns, and the tests past
+// via/<morphism>/<lang>/ has only what its Run returns, and the tests past
 // it read only that.
-func TestFileConverterWriteFile(t *testing.T) {
+func TestFileMorphismWriteFile(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
@@ -152,29 +152,29 @@ func TestFileConverterWriteFile(t *testing.T) {
 	s.done()
 }
 
-// TestFileConverterWriteUnderVia: a file converter that writes a file
+// TestFileMorphismWriteUnderVia: a file morphism that writes a file
 // under via/, as a pattern that matches paths there and elsewhere lets it,
 // at the name an inputs file gives a file of its product, via/import/quote/A1,
 // fails its case on that file, before the case's inputs are mapped. The
 // update writes nothing for the case.
-func TestFileConverterWriteUnderVia(t *testing.T) {
+func TestFileMorphismWriteUnderVia(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
 	s.edit(prices, "import writes a file at the name of one of its product's", insert("in/import/write/via/import/quote/A1", "3\n", "via/"))
 	before := s.filesOf(prices)
-	const wrote = "The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file converter's product."
+	const wrote = "The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file morphism's product."
 	s.fails(s.normal("chain-via-writes"), wrote)
 	s.fails(s.update("chain-via-writes"), wrote)
 	s.sameFiles(prices, before)
 	s.done()
 }
 
-// TestChainExpectedErrors: a file converter's test judges the converter's
+// TestChainExpectedErrors: a file morphism's test judges the morphism's
 // error through its t, as a suite's test judges its code's, and the tests
-// an input reaches through the converter read its flaws, as any other test
-// does. A converter whose Run judges nothing passes whether it errs or not.
-// A case before which converting stopped runs nothing, so it has no
+// an input reaches through the morphism read its flaws, as any other test
+// does. A morphism whose Run judges nothing passes whether it errs or not.
+// A case before which the input stopped runs nothing, so it has no
 // verdict.
 func TestChainExpectedErrors(t *testing.T) {
 	t.Parallel()
@@ -206,18 +206,18 @@ func TestChainExpectedErrors(t *testing.T) {
 	s.edit("testdata/export/looped.txtar", "looped states nothing", drop("flaws"))
 	s.fails(s.normal("chain"), "export/looped: import makes a script with a cycle, on which resolve errs, and the export states.\nresolve: Resolves the parsed script, as its resolve/ tree says.\nresolve failed:\n  an error, and the input states none of circular, dangling: A1 -> A1: cycle")
 
-	// Converting stops before unclosed's evaluate, so its case runs
+	// The input stops before unclosed's evaluate, so its case runs
 	// nothing: a gap that marks it marks a case with no verdict.
 	s.edit(prices, "a gap marks unclosed's evaluate", insert("variant/unclosed/gaps", "evaluate/go The importer reads a quote to the line's end. Waits on sheets#9.\n", "variant/unclosed/in/"))
-	s.fails(s.normal("chain"), "variant/unclosed/gaps, line 1, marks the case, and converting stopped at import, on evaluate's path, where the converter has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the converter or the input.")
+	s.fails(s.normal("chain"), "variant/unclosed/gaps, line 1, marks the case, and the input stopped at import, on evaluate's path, where the morphism has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the morphism or the input.")
 	s.done()
 }
 
-// TestChainReadsCommitted: in a normal run, the tests past a file converter
+// TestChainReadsCommitted: in a normal run, the tests past a file morphism
 // read its committed product, as its committed outcome and error decide,
-// so a change in what the converter makes fails its own test alone. A case
-// before which converting stops at the committed outcome or error, or at a
-// converter that fails on the committed product, may run in the update, and
+// so a change in what the morphism makes fails its own test alone. A case
+// before which the input stops at the committed outcome or error, or at a
+// morphism that fails on the committed product, may run in the update, and
 // its committed files are then no orphans.
 func TestChainReadsCommitted(t *testing.T) {
 	t.Parallel()
@@ -233,7 +233,7 @@ func TestChainReadsCommitted(t *testing.T) {
 	s.contains(r, "--- PASS: TestCorpus/export/prices/evaluate", "--- PASS: TestCorpus/export/prices/list")
 	s.restore(prices, clean, "restore it")
 
-	// A committed error stops converting at the converter, as the error it
+	// A committed error stops the input at the morphism, as the error it
 	// records would, and so does a committed outcome that is neither passed
 	// nor failed. import passes on prices now, so the update runs the cases
 	// past it, and their committed files are no orphans: the advice keeps
@@ -243,42 +243,42 @@ func TestChainReadsCommitted(t *testing.T) {
 	s.fails(s.normal("chain"),
 		"out/import/error.txt records an error, but the run has none.",
 		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-		"out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, out/import/error.txt, which a normal run reads."+keep)
+		"out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has a committed error, out/import/error.txt, which a normal run reads."+keep)
 	s.restore(prices, clean, "restore it")
 	for _, outcome := range []string{"panicked", "skipped by hand"} {
 		s.edit(prices, "import's committed outcome is "+outcome, set("out/import/go/outcome", outcome+"\n"))
 		s.fails(s.normal("chain"),
 			"out/import/outcome differs (-golden +got):\n- "+outcome+"\n+ passed\nIf the change is intended",
 			"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-			"out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome \""+outcome+"\", in out/import/outcome."+keep)
+			"out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome \""+outcome+"\", in out/import/outcome."+keep)
 		s.restore(prices, clean, "restore it")
 	}
 	s.edit(prices, "import's case has no committed outcome", drop("out/import/go/outcome"))
 	s.fails(s.normal("chain"),
 		"out/import/outcome has no golden.",
 		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-		"out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads."+keep)
+		"out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads."+keep)
 	s.passes(s.update("chain"))
 	s.sameFiles(prices, clean)
 
 	// parse errs on the committed product, which import no longer makes,
 	// and the update runs evaluate on what import makes now: the committed
-	// files of evaluate's case, where converting stops at parse, are no
+	// files of evaluate's case, where the input stops at parse, are no
 	// orphans either.
 	s.edit(prices, "the committed product has parse err", insert("via/import/go/parse/error", "a stale error\n", "via/import/go/quote/"))
 	s.fails(s.normal("chain"),
 		"via/import/parse/error is a file of import's committed product, which this run of import doesn't make.",
 		"parse failed:\n  an error, and the input states none of malformed: a stale error\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse on another value than this run: it reruns import, whose committed outcome and product a normal run reads. Run it, fix what it reports, and read the diff before committing.",
-		"out/evaluate/values.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input."+keep)
+		"out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it."+keep)
 	s.passes(s.update("chain"))
 	s.sameFiles(prices, clean)
 	s.done()
 }
 
-// TestChainPastAFailingConverter: converting stops at a converter that
-// errs, before a file converter past it and every case past the file
-// converter, in an update and as the archive commits it.
-func TestChainPastAFailingConverter(t *testing.T) {
+// TestChainPastAFailingMorphism: the input stops at a morphism that
+// errs, before a file morphism past it and every case past the file
+// morphism, in an update and as the archive commits it.
+func TestChainPastAFailingMorphism(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain-past")
 	s.passes(s.update("chain-past"))
@@ -296,24 +296,24 @@ func TestChainPastAFailingConverter(t *testing.T) {
 	n := s.normal("chain-past")
 	s.passes(n)
 	s.contains(n,
-		"export/stuck: converting stopped at unpack, on repack's path, where the converter returned an error, so it has no product for the input, and testdata/export/stuck.txtar, out/unpack/error.txt, records the error.",
-		"export/stuck: the converter repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/outcome, which records that converting stopped at unpack.")
+		"export/stuck: the input stopped at unpack, on repack's path, where the morphism returned an error, so it has no product for the input, and testdata/export/stuck.txtar, out/unpack/error.txt, records the error.",
+		"export/stuck: the morphism repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/outcome, which records that the input stopped at unpack.")
 
-	// A file converter before which converting newly stops has no product:
+	// A file morphism before which the input newly stops has no product:
 	// its committed one fails its test, and the update removes it.
 	packed := "testdata/export/packed.txtar"
 	s.edit(packed, "unpack now errs on packed, which says so", func(a *archive.Archive) {
 		insert("flaws", "unterminated\n", "in/")(a)
 		insert("in/unpack/error", "line 1: unclosed quote\n", "via/")(a)
 	})
-	stopped := "via/repack/evaluate/out/values.txt is recorded, and converting stopped at unpack, on repack's path, where the converter has no product for the input, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing."
+	stopped := "via/repack/evaluate/out/values.txt is recorded, and the input stopped at unpack, on repack's path, where the morphism has no product for it, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing."
 	s.fails(s.normal("chain-past"), stopped)
-	s.fails(s.update("chain-past"), "out/evaluate/values.txt is recorded, and converting stopped at unpack, on evaluate's path, where the converter has no product for the input.")
+	s.fails(s.update("chain-past"), "out/evaluate/values.txt is recorded, and the input stopped at unpack, on evaluate's path, where the morphism has no product for it.")
 	s.hasSections(packed, map[string]string{"out/repack/go/outcome": "stopped unpack\n", "out/evaluate/go/values.txt": "a1 3\n"}, "via/")
 	s.done()
 }
 
-// TestChainUpdate: an update's cases past a file converter read the product
+// TestChainUpdate: an update's cases past a file morphism read the product
 // it makes, so one update moves the product and what is past it together,
 // the normal run after it passes, and a second changes nothing.
 func TestChainUpdate(t *testing.T) {
@@ -333,14 +333,14 @@ func TestChainUpdate(t *testing.T) {
 	s.done()
 }
 
-// TestChainTwice: a grid reaches Script through two file converters, export
+// TestChainTwice: a grid reaches Script through two file morphisms, export
 // then import, each with its product under its via/. In a normal run, a
-// committed outcome or error of export or import that stops converting
+// committed outcome or error of export or import that stops the input
 // before a case past it may not be what the update does: the normal run
 // runs export and import as the update does, so when export makes a product
 // of the grid, the committed files of import's case and list's are their
-// own, which the update keeps, however many converters back the committed
-// outcome stops converting before them; when export errs on it, the update
+// own, which the update keeps, however many morphisms back the committed
+// outcome stops the input before them; when export errs on it, the update
 // removes import's product.
 func TestChainTwice(t *testing.T) {
 	t.Parallel()
@@ -361,7 +361,7 @@ func TestChainTwice(t *testing.T) {
 	s.fails(s.normal("chain-twice"),
 		"out/export/outcome has no golden.",
 		"out/import/outcome differs (-golden +got):\n- passed\n+ stopped export",
-		"via/import/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has no committed outcome, out/export/outcome, which a normal run reads, so import has no product in this run."+updateRuns("import", "export"))
+		"via/import/quote/A1 is recorded, and the input stopped at export, on import's path, where the morphism has no committed outcome, out/export/outcome, which a normal run reads, so import has no product in this run."+updateRuns("import", "export"))
 	s.passes(s.update("chain-twice"))
 	s.sameFiles(sheet, clean)
 
@@ -369,13 +369,13 @@ func TestChainTwice(t *testing.T) {
 		insert("flaws", "unterminated\n", "in/")(a)
 		insert("in/export/error", "line 1: unclosed quote\n", "in/export/out/")(a)
 	})
-	s.fails(s.update("chain-twice"), "out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.")
+	s.fails(s.update("chain-twice"), "out/list/files.txt is recorded, and the input stopped at export, on list's path, where the morphism has no product for it.")
 	s.hasSections(sheet, map[string]string{"out/export/go/error.txt": "export: line 1: unclosed quote\n", "out/export/go/outcome": "passed\n", "out/import/go/outcome": "stopped export\n", "out/list/go/files.txt": "1 files\nquote/A1 \"3\\n\"\n"}, "via/")
 	s.edit(sheet, "import's product back by hand", insert("via/import/go/quote/A1", "3\n", "out/"))
-	stopsImport := "via/import/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has a committed error, out/export/error.txt, which a normal run reads, so import has no product in this run."
+	stopsImport := "via/import/quote/A1 is recorded, and the input stopped at export, on import's path, where the morphism has a committed error, out/export/error.txt, which a normal run reads, so import has no product in this run."
 	s.fails(s.normal("chain-twice"), stopsImport+"\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
 
-	// export makes a product of the grid again. Converting stops before
+	// export makes a product of the grid again. The input stops before
 	// import at export's committed error, and before list at import's
 	// committed outcome, which records it stopped at export, and the update
 	// runs both.
@@ -386,48 +386,48 @@ func TestChainTwice(t *testing.T) {
 	s.fails(s.normal("chain-twice"),
 		"out/export/error.txt records an error, but the run has none.",
 		stopsImport+updateRuns("import", "export"),
-		"out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that converting stopped at export."+updateRuns("list", "import"))
+		"out/list/files.txt is recorded, and the morphism import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that the input stopped at export."+updateRuns("list", "import"))
 	s.edit(sheet, "export's error deleted by hand, as its message says", drop("out/export/go/error.txt"))
 	s.passes(s.update("chain-twice"))
 	s.sameFiles(sheet, clean)
 
 	// import's committed outcome is edited to name foo, which is no
-	// converter. Converting stops before list at import, whose committed
+	// morphism. The input stops before list at import, whose committed
 	// outcome the run reads, and list's outcome and messages name foo, as
-	// that outcome records: nothing checks the converter it names against
+	// that outcome records: nothing checks the morphism it names against
 	// the path (#100). The update reruns import.
-	s.edit(sheet, "import's committed outcome names no converter, by hand", set("out/import/go/outcome", "stopped foo\n"))
+	s.edit(sheet, "import's committed outcome names no morphism, by hand", set("out/import/go/outcome", "stopped foo\n"))
 	s.fails(s.normal("chain-twice"),
 		"out/import/outcome differs (-golden +got):\n- stopped foo\n+ passed\nIf the change is intended",
 		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped foo",
-		"out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped foo\", in out/import/outcome, which records that converting stopped at foo."+updateRuns("list", "import"))
+		"out/list/files.txt is recorded, and the morphism import, on list's path, has the committed outcome \"stopped foo\", in out/import/outcome, which records that the input stopped at foo."+updateRuns("list", "import"))
 	s.passes(s.update("chain-twice"))
 	s.sameFiles(sheet, clean)
 
 	// import's committed outcome says blocked, which is no outcome's state.
-	// It doesn't parse, so converting stops before list at import itself,
+	// It doesn't parse, so the input stops before list at import itself,
 	// as list's outcome says, and the message quotes the committed outcome.
 	// The update reruns import.
 	s.edit(sheet, "import's committed outcome says blocked, by hand", set("out/import/go/outcome", "blocked export\n"))
 	s.fails(s.normal("chain-twice"),
 		"out/import/outcome differs (-golden +got):\n- blocked export\n+ passed\nIf the change is intended",
 		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped import",
-		"out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"blocked export\", in out/import/outcome."+updateRuns("list", "import"))
+		"out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome \"blocked export\", in out/import/outcome."+updateRuns("list", "import"))
 	s.passes(s.update("chain-twice"))
 	s.sameFiles(sheet, clean)
 	s.done()
 }
 
 // updateRuns is the advice a normal run gives on the committed files of a
-// case before which it finds converting stopped, past a file converter,
+// case before which it finds the input stopped, past a file morphism,
 // when the update runs it.
-func updateRuns(test, converter string) string {
-	return "\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs " + test + ": it reruns " + converter + ", whose committed outcome and product a normal run reads. Delete nothing by hand before it has run."
+func updateRuns(test, morphism string) string {
+	return "\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs " + test + ": it reruns " + morphism + ", whose committed outcome and product a normal run reads. Delete nothing by hand before it has run."
 }
 
 // TestChainTwiceShared: a package that owns import but only uses export
 // doesn't run export in a normal run, so it can't tell whether the update
-// runs the cases past import before which converting stops at a committed
+// runs the cases past import before which the input stops at a committed
 // outcome, and says to run the update before deleting their files. The
 // update runs them.
 func TestChainTwiceShared(t *testing.T) {
@@ -455,7 +455,7 @@ func TestChainTwiceShared(t *testing.T) {
 		insert("in/export/error", "line 1: unclosed quote\n", "in/export/out/")(a)
 	})
 	s.passes(s.update("chain-twice-a"))
-	s.fails(s.run("b", "chain-twice-b", true), "out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
+	s.fails(s.run("b", "chain-twice-b", true), "out/list/files.txt is recorded, and the input stopped at export, on list's path, where the morphism has no product for it.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
 	s.hasSections(sheet, map[string]string{"out/export/go/error.txt": "export: line 1: unclosed quote\n", "out/export/go/outcome": "passed\n", "out/import/go/outcome": "stopped export\n", "out/list/go/files.txt": "1 files\nquote/A1 \"3\\n\"\n"}, "via/")
 
 	s.edit(sheet, "export makes a product of the grid again", func(a *archive.Archive) {
@@ -463,7 +463,7 @@ func TestChainTwiceShared(t *testing.T) {
 		drop("in/export/error")(a)
 	})
 	b := s.run("b", "chain-twice-b", false)
-	s.fails(b, "out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that converting stopped at export.\nOnly the package that owns export runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads export's committed outcome and product. Delete nothing by hand before it has run.")
+	s.fails(b, "out/list/files.txt is recorded, and the morphism import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that the input stopped at export.\nOnly the package that owns export runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads export's committed outcome and product. Delete nothing by hand before it has run.")
 	s.lacks(b, "export ran")
 	s.edit(sheet, "export's error deleted by hand", drop("out/export/go/error.txt"))
 	update()
@@ -480,7 +480,7 @@ func TestChainTwiceShared(t *testing.T) {
 // import/out/quote/A1 that export makes, so import makes no quote/A1; or
 // has an import/error export doesn't make, so import errs on the grid. Each
 // time the update reruns export, runs import as before, and changes
-// nothing. When converting stops before import in the update, where export
+// nothing. When the input stops before import in the update, where export
 // now errs on the grid, it removes import's product; when it writes nothing
 // for export's case, where export's test now fails, it writes nothing for
 // import's either, and leaves the product.
@@ -519,11 +519,11 @@ func TestChainTwiceStaleProduct(t *testing.T) {
 	})
 	r = s.normal("chain-twice")
 	s.fails(r,
-		"import failed:\n  no error, and the input states one of unterminated\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run import: "+reruns+", and converting stopped at export, on import's path, where the converter has no product for the input. Run it, fix what it reports, and read the diff before committing.",
-		"via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run import: "+reruns+", and converting stopped at export, on import's path, where the converter has no product for the input. It removes the file: read the diff before committing.",
-		"out/list/files.txt differs (-golden +got):\n- 1 files\n+ 2 files\n  quote/A1 \"3\\n\"\n+ quote/Z9 \"9\\n\"\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run list: "+reruns+", and converting stopped at export, on list's path, where the converter has no product for the input. Run it, fix what it reports, and read the diff before committing.")
+		"import failed:\n  no error, and the input states one of unterminated\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run import: "+reruns+", and the input stopped at export, on import's path, where the morphism has no product for it. Run it, fix what it reports, and read the diff before committing.",
+		"via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run import: "+reruns+", and the input stopped at export, on import's path, where the morphism has no product for it. It removes the file: read the diff before committing.",
+		"out/list/files.txt differs (-golden +got):\n- 1 files\n+ 2 files\n  quote/A1 \"3\\n\"\n+ quote/Z9 \"9\\n\"\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run list: "+reruns+", and the input stopped at export, on list's path, where the morphism has no product for it. Run it, fix what it reports, and read the diff before committing.")
 	s.lacks(r, "Fix the code or the test")
-	s.fails(s.update("chain-twice"), "out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.")
+	s.fails(s.update("chain-twice"), "out/list/files.txt is recorded, and the input stopped at export, on list's path, where the morphism has no product for it.")
 	s.hasSections(sheet, map[string]string{"out/import/go/outcome": "stopped export\n"}, "via/")
 	s.restore(sheet, clean, "restore it")
 
@@ -532,22 +532,22 @@ func TestChainTwiceStaleProduct(t *testing.T) {
 		insert("via/import/go/quote/Z9", "9\n", "out/")(a)
 	})
 	r = s.normal("chain-twice")
-	s.fails(r, "via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for import: "+reruns+", and it writes nothing for the case of the converter export, on import's path. Fix what export's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.")
+	s.fails(r, "via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for import: "+reruns+", and it writes nothing for the case of the morphism export, on import's path. Fix what export's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.")
 	s.lacks(r, "which removes it")
 	before := s.snapshot()
-	s.fails(s.update("chain-twice"), "The case of the converter export, on import's path")
+	s.fails(s.update("chain-twice"), "The case of the morphism export, on import's path")
 	s.unchanged(before)
 	s.done()
 }
 
 // TestChainVariantAsUpdate: a normal run tells whether the update runs a
-// case before which it finds converting stopped, on a perturbation's
+// case before which it finds the input stopped, on a perturbation's
 // variant, by staging the variant as the update does, on what the
 // perturbation makes, where the normal run reads the committed inputs. Here
 // louder's committed inputs differ from what it makes, each way: they have
 // an import/error louder doesn't make, so the update runs list, before
-// which converting stops at the committed error; or a stale delete hides
-// the import/error louder makes, so converting stops before list in the
+// which the input stops at the committed error; or a stale delete hides
+// the import/error louder makes, so the input stops before list in the
 // update too, which writes the import/error.txt for which the normal run,
 // on the committed inputs, finds no error.
 func TestChainVariantAsUpdate(t *testing.T) {
@@ -569,7 +569,7 @@ func TestChainVariantAsUpdate(t *testing.T) {
 		"import failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nThe variant states what louder gives, and each flaw it keeps that the base states. Here, that is nothing.\n"+runsImport+" Run it, fix what it reports, and read the diff before committing.",
 		"perturbation/louder/via/import/quote/A1 is recorded, and import has no product for the input in this run.\n"+runsImport+" Its run may still make the file: delete nothing by hand before it has run.",
 		"perturbation/louder/out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+runs+" What it writes for the case, if anything, is its run's.",
-		"perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.\n"+runs+" Delete nothing by hand before it has run.")
+		"perturbation/louder/out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.\n"+runs+" Delete nothing by hand before it has run.")
 	s.edit(prices, "import's error deleted by hand", drop("perturbation/louder/go/out/import/go/error.txt"))
 	s.passes(s.update("chain"))
 	s.sameFiles(prices, clean)
@@ -579,9 +579,9 @@ func TestChainVariantAsUpdate(t *testing.T) {
 		insert("in/import/error", "line 2: unclosed quote\n", "in/import/out/")(a)
 		insert("variant/doubled/flaws", "unterminated\n", "variant/doubled/in/")(a)
 	})
-	orphan := "perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter "
-	deleteByHand := "\nIf the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
-	s.fails(s.update("chain"), orphan+"has no product for the input."+deleteByHand)
+	orphan := "perturbation/louder/out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism "
+	deleteByHand := "\nIf the case should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
+	s.fails(s.update("chain"), orphan+"has no product for it."+deleteByHand)
 	s.hasSections(prices, map[string]string{
 		"perturbation/louder/go/out/import/go/error.txt": "import: line 2: unclosed quote\n",
 		"perturbation/louder/go/out/import/go/outcome":   "passed\n",
@@ -595,13 +595,13 @@ func TestChainVariantAsUpdate(t *testing.T) {
 		"import failed:\n  no error, and the input states one of unterminated\nThe variant states what louder gives, and each flaw it keeps that the base states. Here, that is unterminated.\n"+runsImport,
 		"perturbation/louder/out/import/error.txt records an error, but the run has none.\n"+runsImport+" Its run may still write the file: delete nothing by hand before it has run.")
 	s.lacks(r, "runs list")
-	s.fails(s.update("chain"), orphan+"has no product for the input."+deleteByHand)
+	s.fails(s.update("chain"), orphan+"has no product for it."+deleteByHand)
 	s.hasSections(prices, map[string]string{"perturbation/louder/go/out/import/go/error.txt": "import: line 2: unclosed quote\n"}, "perturbation/louder/go/delete")
 	s.done()
 }
 
 // TestChainProbeAsUpdate: a normal run tells what the update does with a
-// case past a file converter, before which it finds converting stopped or
+// case past a file morphism, before which it finds the input stopped or
 // which it skips, by the test's probe too, on the value the update stages,
 // and says it of the case's outcome and its files. Here import's committed
 // outcome or product is stale. import now makes evaluate/probe, so the
@@ -624,13 +624,13 @@ func TestChainProbeAsUpdate(t *testing.T) {
 		set("out/import/go/outcome", "panicked\n")(a)
 		insert("in/import/out/evaluate/probe", "the script says evaluate is not for it\n", "in/import/out/quote/")(a)
 	})
-	const stopped = "converting stopped at import, on evaluate's path, where the converter has the committed outcome \"panicked\", in out/import/outcome."
+	const stopped = "the input stopped at import, on evaluate's path, where the morphism has the committed outcome \"panicked\", in out/import/outcome."
 	skips := "FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: " + reruns + ", and evaluate's probe says the input isn't for it: the script says evaluate is not for it"
 	r := s.normal("chain")
 	s.fails(r,
 		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+skips+"\nIt writes the outcome \"skipped the script says evaluate is not for it\", not this one.",
 		"out/evaluate/values.txt is recorded, and "+stopped+"\n"+skips+"\nIf the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
-		"out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/outcome."+updateRuns("list", "import"))
+		"out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome \"panicked\", in out/import/outcome."+updateRuns("list", "import"))
 	s.lacks(r, "runs evaluate")
 	s.fails(s.update("chain"), "out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it\nIf the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
 	s.hasSections(prices, map[string]string{"out/evaluate/go/outcome": "skipped the script says evaluate is not for it\n", "out/evaluate/go/values.txt": "a1 3\nb1 6\n"})
@@ -731,9 +731,9 @@ func TestChainProbeAsUpdate(t *testing.T) {
 	s.done()
 }
 
-// TestChainOutcomeAsUpdate: when a normal run finds converting stopped
-// before a case past a file converter, and in the update it stops at
-// another converter, the normal run says what outcome the update writes.
+// TestChainOutcomeAsUpdate: when a normal run finds the input stopped
+// before a case past a file morphism, and in the update it stops at
+// another morphism, the normal run says what outcome the update writes.
 // When the update runs the case, it says that what the update writes is the
 // run's, which may be nothing. Here import's committed outcome is stale,
 // and import now makes a script on which resolve errs; or import's test now
@@ -755,7 +755,7 @@ func TestChainOutcomeAsUpdate(t *testing.T) {
 		insert("in/import/out/resolve/error", "A1 -> A1: cycle\n", "out/")(a)
 	})
 	r := s.normal("chain")
-	s.fails(r, "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run evaluate: "+reruns+", and converting stopped at resolve, on evaluate's path, where the converter has no product for the input. It writes the outcome \"stopped resolve\", not this one.")
+	s.fails(r, "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run evaluate: "+reruns+", and the input stopped at resolve, on evaluate's path, where the morphism has no product for it. It writes the outcome \"stopped resolve\", not this one.")
 	s.lacks(r, "runs evaluate")
 	s.passes(s.update("chain"))
 	s.hasSections(names, map[string]string{"out/evaluate/go/outcome": "stopped resolve\n", "out/resolve/go/outcome": "passed\n"})
@@ -765,11 +765,11 @@ func TestChainOutcomeAsUpdate(t *testing.T) {
 		set("out/import/go/outcome", "panicked\n")(a)
 		insert("in/import/fail", "the generator's error\n", "via/")(a)
 	})
-	nothing := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: " + reruns + ", and it writes nothing for the case of the converter import, on list's path."
+	nothing := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: " + reruns + ", and it writes nothing for the case of the morphism import, on list's path."
 	r = s.normal("chain")
 	s.fails(r,
 		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+nothing+" Fix what import's case reports.",
-		"out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/outcome.\n"+nothing+" Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.")
+		"out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome \"panicked\", in out/import/outcome.\n"+nothing+" Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.")
 	s.lacks(r, "runs list")
 	before := s.snapshot()
 	s.fails(s.update("chain"), listHeldBack)
@@ -786,11 +786,11 @@ func TestChainOutcomeAsUpdate(t *testing.T) {
 	s.done()
 }
 
-// TestChainOrphanAsUpdate: a case past a file converter that runs on a
+// TestChainOrphanAsUpdate: a case past a file morphism that runs on a
 // stale committed product, and no longer produces a file it commits, may
-// write it in the update, which runs the case on what the converter makes:
+// write it in the update, which runs the case on what the morphism makes:
 // the normal run says to delete nothing by hand. When the committed product
-// is what the converter makes, the update's run is this run, and the file
+// is what the morphism makes, the update's run is this run, and the file
 // is an orphan.
 func TestChainOrphanAsUpdate(t *testing.T) {
 	t.Parallel()
@@ -817,11 +817,11 @@ func TestChainOrphanAsUpdate(t *testing.T) {
 	s.done()
 }
 
-// TestChainConverterNowErrs: an update removes the product of a converter
-// that now errs, where converting stops before the cases past it, their
+// TestChainMorphismNowErrs: an update removes the product of a morphism
+// that now errs, where the input stops before the cases past it, their
 // committed files orphans that it leaves. A committed product beside an
-// error fails the converter's test.
-func TestChainConverterNowErrs(t *testing.T) {
+// error fails the morphism's test.
+func TestChainMorphismNowErrs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
@@ -829,9 +829,9 @@ func TestChainConverterNowErrs(t *testing.T) {
 		insert("flaws", "unterminated\n", "in/")(a)
 		insert("in/import/error", "line 2: unclosed quote\n", "in/import/out/")(a)
 	})
-	orphan := "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter "
+	orphan := "out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism "
 	u := s.update("chain")
-	s.fails(u, orphan+"has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
+	s.fails(u, orphan+"has no product for it.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
 	s.catInput(names)
 	s.hasSections(names, map[string]string{
 		"out/import/go/error.txt": "import: line 2: unclosed quote\n",
@@ -840,7 +840,7 @@ func TestChainConverterNowErrs(t *testing.T) {
 	}, "via/")
 	// The committed error is what import does now, so the files of the
 	// cases past it are orphans, in a normal run as in the update.
-	s.fails(s.normal("chain"), orphan+"has a committed error, out/import/error.txt, which a normal run reads.\nIf the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
+	s.fails(s.normal("chain"), orphan+"has a committed error, out/import/error.txt, which a normal run reads.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
 
 	s.edit(names, "a product beside the error", insert("via/import/go/inputs/x", "a tree named inputs\n", "out/"))
 	r := s.normal("chain")
@@ -864,7 +864,7 @@ func TestChainDeclined(t *testing.T) {
 	s.done()
 }
 
-// TestChainKnownGap: a gap that marks a file converter's case marks its
+// TestChainKnownGap: a gap that marks a file morphism's case marks its
 // product with its files. No update writes either; one whose product
 // changed writes the cases past it from the new product, which then fail
 // in normal runs until the known gap is resolved. Here import's test
@@ -911,11 +911,11 @@ func TestChainKnownGap(t *testing.T) {
 	s.done()
 }
 
-// TestChainKnownGapOutcome: the cases past a file converter's known gap
-// part from normal runs whenever the converter newly has a product or newly
+// TestChainKnownGapOutcome: the cases past a file morphism's known gap
+// part from normal runs whenever the morphism newly has a product or newly
 // has none, as they do when its product changes: an update writes them from
-// what the converter does now, and a normal run reads what the case
-// commits. empty's product is empty, so only the converter's error tells
+// what the morphism does now, and a normal run reads what the case
+// commits. empty's product is empty, so only the morphism's error tells
 // the two apart, in either direction. import's test fails on empty either
 // way, through its import/errorf.
 func TestChainKnownGapOutcome(t *testing.T) {
@@ -968,8 +968,8 @@ func TestChainKnownGapOutcome(t *testing.T) {
 	})
 }
 
-// TestChainRenderError: past a file converter, RenderError receives the
-// converter's product as the view: the one it makes in an update, and the
+// TestChainRenderError: past a file morphism, RenderError receives the
+// morphism's product as the view: the one it makes in an update, and the
 // one committed in a normal run.
 func TestChainRenderError(t *testing.T) {
 	t.Parallel()
@@ -983,8 +983,8 @@ func TestChainRenderError(t *testing.T) {
 	s.done()
 }
 
-// TestChainHeldBack: an update writes the cases past a file converter only
-// when it writes the converter's case, since a normal run reads what that
+// TestChainHeldBack: an update writes the cases past a file morphism only
+// when it writes the morphism's case, since a normal run reads what that
 // case commits. Here import now errs on quoted, and the renderer panics on
 // its error, so no update writes import's case, and its committed product
 // and outcome stay: the cases past it run nothing, and the update writes
@@ -1003,13 +1003,13 @@ func TestChainHeldBack(t *testing.T) {
 	u := s.update("chain-render")
 	s.fails(u, "The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this case.")
 	for _, test := range []string{"evaluate", "parse", "resolve"} {
-		s.fails(u, "The case of the converter import, on "+test+"'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.")
+		s.fails(u, "The case of the morphism import, on "+test+"'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.")
 	}
 	s.unchanged(before)
 	s.done()
 }
 
-// TestChainKnownGapUnwritable: a file converter's known gap whose run
+// TestChainKnownGapUnwritable: a file morphism's known gap whose run
 // differs, and that an update couldn't write even with no gap, keeps the
 // update from writing the cases past it, so it doesn't say an update writes
 // them.
@@ -1026,13 +1026,13 @@ func TestChainKnownGapUnwritable(t *testing.T) {
 	before := s.snapshot()
 	u := s.update("chain-render")
 	s.fails(u, "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.",
-		"The case of the converter import, on parse's path")
+		"The case of the morphism import, on parse's path")
 	s.lacks(u, "The cases past import fail in normal runs")
 	s.unchanged(before)
 	s.done()
 }
 
-// TestChainTwoPaths: from a corpus type, a path through a file converter
+// TestChainTwoPaths: from a corpus type, a path through a file morphism
 // counts, so a second path to a type a test consumes fails the run
 // before any case runs.
 func TestChainTwoPaths(t *testing.T) {
@@ -1046,9 +1046,9 @@ func TestChainTwoPaths(t *testing.T) {
 }
 
 // TestChainProductProblems: a product no harness directory can keep fails
-// the converter's case, naming the file. A normal run's cases past the
-// converter read the committed product still; an update writes nothing for
-// the converter, nor for the cases past it, which fail.
+// the morphism's case, naming the file. A normal run's cases past the
+// morphism read the committed product still; an update writes nothing for
+// the morphism, nor for the cases past it, which fail.
 func TestChainProductProblems(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
@@ -1096,12 +1096,12 @@ func TestChainProductOddNames(t *testing.T) {
 
 // listHeldBack is how an update fails names' list, which it holds back
 // when it writes nothing for import's case.
-const listHeldBack = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports."
+const listHeldBack = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports."
 
-// TestChainJennyFaults: a file converter's jenny faults where its own check
+// TestChainJennyFaults: a file morphism's jenny faults where its own check
 // fails, as on two files at one path, or at paths that differ only by
 // case, and where the Run returns files jenny refuses, as a tree that
-// fails to render. A fault fails the converter's case whatever its test
+// fails to render. A fault fails the morphism's case whatever its test
 // decides, and an update writes nothing for the case, nor for the cases
 // past it. An error the generator returns is no fault: it means only that
 // the input has no product, and the test judges it.
@@ -1143,12 +1143,12 @@ func TestChainJennyFaults(t *testing.T) {
 		insert("in/import/error", "line 2: unclosed quote\n", "via/")(a)
 		insert("in/import/fail", "the generator's error\n", "via/")(a)
 	})
-	s.fails(s.update("chain"), "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
+	s.fails(s.update("chain"), "out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no product for it.")
 	s.hasSections(names, map[string]string{"out/import/go/error.txt": "import: line 2: unclosed quote\nthe generator's error\n", "out/import/go/outcome": "passed\n"}, "via/")
 	s.done()
 }
 
-// TestChainCodesThroughJenny: a file converter's error is the one its
+// TestChainCodesThroughJenny: a file morphism's error is the one its
 // generator returned, through the jenny's own wrapping, so the project's
 // Codes finds it with errors.As.
 func TestChainCodesThroughJenny(t *testing.T) {
@@ -1177,8 +1177,8 @@ func TestChainCodesThroughJenny(t *testing.T) {
 	s.done()
 }
 
-// TestChainCheck: a corpus check's Case holds a file converter's committed
-// product, which it reads when the converter now makes another.
+// TestChainCheck: a corpus check's Case holds a file morphism's committed
+// product, which it reads when the morphism now makes another.
 func TestChainCheck(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
@@ -1197,7 +1197,7 @@ func TestChainCheck(t *testing.T) {
 		}
 	}
 	if strings.Contains(string(committed), fmt.Sprintf(" %s ", goTest("list"))) || strings.Contains(string(committed), fmt.Sprintf(" %s ", goTest("parse"))) {
-		t.Errorf("a test that isn't a file converter has a product:\n%s", committed)
+		t.Errorf("a test that isn't a file morphism has a product:\n%s", committed)
 	}
 	s.edit(prices, "import makes other values", set("in/import/out/evaluate/out/values.txt", "a1 4\nb1 8\n"))
 	r := s.normal("chain-check")
@@ -1207,11 +1207,11 @@ func TestChainCheck(t *testing.T) {
 	s.done()
 }
 
-// TestChainCheckPaths: a case's path runs through a file converter whose
+// TestChainCheckPaths: a case's path runs through a file morphism whose
 // product is another corpus type, on to the case's own corpus type: an
 // export's case of evaluate is built through resolve, parse and import, and
 // a script's, of the type import makes, through resolve and parse. Past two
-// file converters, the path runs through both. The registry records each
+// file morphisms, the path runs through both. The registry records each
 // path, and a check reads it there.
 func TestChainCheckPaths(t *testing.T) {
 	t.Parallel()
@@ -1223,29 +1223,29 @@ func TestChainCheckPaths(t *testing.T) {
 		{
 			"through import", "chain", "chain-paths",
 			"export evaluate/go: through resolve/go, parse/go, import/go\n" +
-				"export import/go: through no converter\n" +
+				"export import/go: through no morphism\n" +
 				"export list/go: through import/go\n" +
 				"export parse/go: through import/go\n" +
 				"export resolve/go: through parse/go, import/go\n" +
 				"script evaluate/go: through resolve/go, parse/go\n" +
-				"script list/go: through no converter\n" +
-				"script parse/go: through no converter\n" +
+				"script list/go: through no morphism\n" +
+				"script parse/go: through no morphism\n" +
 				"script resolve/go: through parse/go\n",
 			map[string][]registry.Path{
-				"suite evaluate":    {{Corpus: "export", Converters: []string{"resolve", "parse", "import"}}, {Corpus: "script", Converters: []string{"resolve", "parse"}}},
-				"suite list":        {{Corpus: "export", Converters: []string{"import"}}, {Corpus: "script", Converters: []string{}}},
-				"converter import":  {{Corpus: "export", Converters: []string{}}},
-				"converter resolve": {{Corpus: "export", Converters: []string{"parse", "import"}}, {Corpus: "script", Converters: []string{"parse"}}},
+				"suite evaluate":   {{Corpus: "export", Morphisms: []string{"resolve", "parse", "import"}}, {Corpus: "script", Morphisms: []string{"resolve", "parse"}}},
+				"suite list":       {{Corpus: "export", Morphisms: []string{"import"}}, {Corpus: "script", Morphisms: []string{}}},
+				"morphism import":  {{Corpus: "export", Morphisms: []string{}}},
+				"morphism resolve": {{Corpus: "export", Morphisms: []string{"parse", "import"}}, {Corpus: "script", Morphisms: []string{"parse"}}},
 			},
 		},
 		{
 			"through export and import", "chain-twice", "chain-twice-paths",
-			"grid export/go: through no converter\n" +
+			"grid export/go: through no morphism\n" +
 				"grid import/go: through export/go\n" +
 				"grid list/go: through import/go, export/go\n",
 			map[string][]registry.Path{
-				"suite list":       {{Corpus: "export", Converters: []string{"import"}}, {Corpus: "grid", Converters: []string{"import", "export"}}, {Corpus: "script", Converters: []string{}}},
-				"converter import": {{Corpus: "export", Converters: []string{}}, {Corpus: "grid", Converters: []string{"export"}}},
+				"suite list":      {{Corpus: "export", Morphisms: []string{"import"}}, {Corpus: "grid", Morphisms: []string{"import", "export"}}, {Corpus: "script", Morphisms: []string{}}},
+				"morphism import": {{Corpus: "export", Morphisms: []string{}}, {Corpus: "grid", Morphisms: []string{"export"}}},
 			},
 		},
 	} {
@@ -1267,12 +1267,12 @@ func TestChainCheckPaths(t *testing.T) {
 
 // TestChainSharedCheckPaths: a check reads the path of each test over
 // the corpus root from the registry of the package that owns it, so a
-// case of a test that another package runs through converters it only uses
+// case of a test that another package runs through morphisms it only uses
 // carries the path that package's registry records. A registry entry that
 // doesn't give one path from each corpus its test runs over, in the
 // order of its corpora, can't be read, and so can't one whose path names
-// a converter the registry doesn't list, or the test itself, whether the
-// test is the package's or a converter it uses, and so can't one whose
+// a morphism the registry doesn't list, or the test itself, whether the
+// test is the package's or a morphism it uses, and so can't one whose
 // inputs, for an output, name no statement of Inputs, or one
 // registration refuses there, or one that lists a corpus check twice, or
 // gives no list of them: a normal run refuses the registry, so no check
@@ -1290,7 +1290,7 @@ func TestChainSharedCheckPaths(t *testing.T) {
 	const findings, reg = "testdata/hypercase/go/_top/checks/paths.txt", "testdata/hypercase/go/b/registry.json"
 	s.cat(findings)
 	const want = "export evaluate/go: through resolve/go, parse/go, import/go\n" +
-		"export import/go: through no converter\n" +
+		"export import/go: through no morphism\n" +
 		"export list/go: through import/go\n" +
 		"export parse/go: through import/go\n" +
 		"export resolve/go: through parse/go, import/go\n"
@@ -1298,8 +1298,8 @@ func TestChainSharedCheckPaths(t *testing.T) {
 		t.Errorf("the cases' paths are\n%s\nwant\n%s", got, want)
 	}
 	s.wantPaths(reg, map[string][]registry.Path{
-		"suite evaluate":    {{Corpus: "export", Converters: []string{"resolve", "parse", "import"}}, {Corpus: "script", Converters: []string{"resolve", "parse"}}},
-		"converter resolve": {{Corpus: "export", Converters: []string{"parse", "import"}}, {Corpus: "script", Converters: []string{"parse"}}},
+		"suite evaluate":   {{Corpus: "export", Morphisms: []string{"resolve", "parse", "import"}}, {Corpus: "script", Morphisms: []string{"resolve", "parse"}}},
+		"morphism resolve": {{Corpus: "export", Morphisms: []string{"parse", "import"}}, {Corpus: "script", Morphisms: []string{"parse"}}},
 	})
 
 	clean := s.read(reg)
@@ -1345,8 +1345,8 @@ func TestChainSharedCheckPaths(t *testing.T) {
 	refused(evaluateRuns + "testdata/script/ and testdata/export/" + rule)
 	edit("give evaluate a third path, from script, after its two in b's registry, by hand", evaluate(func(c *registry.Suite) { c.Paths = append(c.Paths, c.Paths[1]) }))
 	refused(evaluateRuns + "testdata/export/, testdata/script/ and testdata/script/" + rule)
-	edit("name a converter b's registry doesn't list on evaluate's path from export, by hand", evaluate(func(c *registry.Suite) { c.Paths[0].Converters = []string{"resolve", "nosuch"} }))
-	refused("the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no converter of that name, where every converter on a test's path is one its package registers")
+	edit("name a morphism b's registry doesn't list on evaluate's path from export, by hand", evaluate(func(c *registry.Suite) { c.Paths[0].Morphisms = []string{"resolve", "nosuch"} }))
+	refused("the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no morphism of that name, where every morphism on a test's path is one its package registers")
 	edit("record evaluate's values.txt with inputs no declaration states in b's registry, by hand", evaluate(func(c *registry.Suite) {
 		c.Outputs[slices.IndexFunc(c.Outputs, func(o registry.Output) bool { return o.Pattern == "values.txt" })].Inputs = "lines"
 	}))
@@ -1359,34 +1359,34 @@ func TestChainSharedCheckPaths(t *testing.T) {
 	edit("give b's registry no list of corpus checks, by hand", func(g *registry.Registry) { g.Checks = nil })
 	refused("the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none")
 
-	// The converters b uses are held to the same rules as its tests.
-	edit("drop the paths from export of the converters b uses, parse and resolve, from b's registry, by hand", func(g *registry.Registry) {
-		for i, l := range g.Converters {
+	// The morphisms b uses are held to the same rules as its tests.
+	edit("drop the paths from export of the morphisms b uses, parse and resolve, from b's registry, by hand", func(g *registry.Registry) {
+		for i, l := range g.Morphisms {
 			if l.Name == "parse" || l.Name == "resolve" {
-				g.Converters[i].Paths = slices.DeleteFunc(g.Converters[i].Paths, func(p registry.Path) bool { return p.Corpus == "export" })
+				g.Morphisms[i].Paths = slices.DeleteFunc(g.Morphisms[i].Paths, func(p registry.Path) bool { return p.Corpus == "export" })
 			}
 		}
 	})
-	refused("the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/" + rule)
+	refused("the morphism parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/" + rule)
 	edit("name resolve on its own path from script in b's registry, by hand", func(g *registry.Registry) {
-		l := &g.Converters[slices.IndexFunc(g.Converters, func(l registry.Converter) bool { return l.Name == "resolve" })]
-		l.Paths[1].Converters = []string{"resolve"}
+		l := &g.Morphisms[slices.IndexFunc(g.Morphisms, func(l registry.Morphism) bool { return l.Name == "resolve" })]
+		l.Paths[1].Morphisms = []string{"resolve"}
 	})
-	refused("the converter resolve's path from testdata/script/ names the converter itself, where a test's path names the converters before it")
+	refused("the morphism resolve's path from testdata/script/ names the morphism itself, where a test's path names the morphisms before it")
 	s.same(findings, []byte(want))
 	s.write(reg, clean, "restore it")
 	s.passes(s.normal("chain-a-paths"))
 	s.done()
 }
 
-// TestChainRootCheckUsedPath: a package that uses a converter reaches it
-// from each corpus by the path the converter's owner records. Here . owns
+// TestChainRootCheckUsedPath: a package that uses a morphism reaches it
+// from each corpus by the path the morphism's owner records. Here . owns
 // parse and resolve over script alone, and ./b, which uses them, reaches
 // them from export too, through import, which it owns. No package writes
 // the cases of parse and resolve that ./b's cases of export are built
 // through, as the paths check finds, and the root-package check fails once
-// for each converter. Applying the first way each failure states, . running
-// the converter over export by ./b's path, makes every run pass: .
+// for each morphism. Applying the first way each failure states, . running
+// the morphism over export by ./b's path, makes every run pass: .
 // registers export's corpus type and uses import. A registry edited by hand
 // back to the conflict brings the failures back, and the update, which they
 // name where a registry is stale, ends them.
@@ -1397,13 +1397,13 @@ func TestChainRootCheckUsedPath(t *testing.T) {
 	s.passes(s.update("used-fewer-a"))
 	s.cat("testdata/hypercase/go/_top/checks/paths.txt")
 	failures := []string{
-		"the converter parse/go is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
-		"the converter resolve/go is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
+		"the morphism parse/go is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
+		"the morphism resolve/go is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
 	}
 	r := s.normal("used-fewer-a")
 	s.fails(r, failures...)
 	if n := strings.Count(string(r.out), " is used by "); n != len(failures) {
-		t.Errorf("the root-package check fails %d times on converters used otherwise than their owner reaches them, and should fail %d times", n, len(failures))
+		t.Errorf("the root-package check fails %d times on morphisms used otherwise than their owner reaches them, and should fail %d times", n, len(failures))
 	}
 	s.passes(s.run("b", "used-fewer-b", false))
 
@@ -1422,10 +1422,10 @@ func TestChainRootCheckUsedPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, l := range g.Converters {
+	for i, l := range g.Morphisms {
 		if l.Name == "parse" || l.Name == "resolve" {
-			g.Converters[i].Corpora = slices.DeleteFunc(l.Corpora, func(c string) bool { return c == "export" })
-			g.Converters[i].Paths = slices.DeleteFunc(l.Paths, func(p registry.Path) bool { return p.Corpus == "export" })
+			g.Morphisms[i].Corpora = slices.DeleteFunc(l.Corpora, func(c string) bool { return c == "export" })
+			g.Morphisms[i].Paths = slices.DeleteFunc(l.Paths, func(p registry.Path) bool { return p.Corpus == "export" })
 		}
 	}
 	s.write("testdata/hypercase/go/_top/registry.json", g.Marshal(), "drop export from the corpora and paths of parse and resolve in .'s registry, by hand")
@@ -1451,11 +1451,11 @@ func TestChainRootCheckUsedUnowned(t *testing.T) {
 	s.passes(s.update("used-fewer-a"))
 	r := s.normal("used-fewer-a")
 	s.fails(r,
-		"the converter import/go is used by ./b, and no package owns it, so its error is recorded nowhere.",
-		"the converter parse/go is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
-		"the converter resolve/go is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.")
+		"the morphism import/go is used by ./b, and no package owns it, so its error is recorded nowhere.",
+		"the morphism parse/go is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.",
+		"the morphism resolve/go is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.")
 	if n := strings.Count(string(r.out), " is used by "); n != 3 {
-		t.Errorf("the root-package check fails %d times on used converters, and should fail 3 times: once for import, and once for each of parse and resolve", n)
+		t.Errorf("the root-package check fails %d times on used morphisms, and should fail 3 times: once for import, and once for each of parse and resolve", n)
 	}
 
 	// . registers export and owns import.
@@ -1467,7 +1467,7 @@ func TestChainRootCheckUsedUnowned(t *testing.T) {
 }
 
 // TestUpdateUnreadableUntested: ./b's tests are removed, and its registry,
-// edited by hand, gives its converters no paths, so it can't be read. A
+// edited by hand, gives its morphisms no paths, so it can't be read. A
 // normal run refuses it as a registry in a package with no _test.go file,
 // which it tells before it parses the registry, and says to delete it,
 // and the root package's corpus check reads no cases. An update fails on
@@ -1487,10 +1487,10 @@ func TestUpdateUnreadableUntested(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := range g.Converters {
-		g.Converters[i].Paths = nil
+	for i := range g.Morphisms {
+		g.Morphisms[i].Paths = nil
 	}
-	s.write("testdata/hypercase/go/b/registry.json", g.Marshal(), "drop the paths of b's converters, by hand")
+	s.write("testdata/hypercase/go/b/registry.json", g.Marshal(), "drop the paths of b's morphisms, by hand")
 	refused, check := untestedRefusal("testdata/hypercase/go/b/registry.json"), refusedCheck("paths")
 	r := s.normal("ladder-a-paths")
 	s.fails(r, refused, check)
@@ -1529,11 +1529,11 @@ func TestUpdateMalformedPaths(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		l := &g.Converters[slices.IndexFunc(g.Converters, func(l registry.Converter) bool { return l.Name == "parse" })]
+		l := &g.Morphisms[slices.IndexFunc(g.Morphisms, func(l registry.Morphism) bool { return l.Name == "parse" })]
 		l.Paths = slices.DeleteFunc(l.Paths, func(p registry.Path) bool { return p.Corpus == "export" })
 		s.write(reg, g.Marshal(), "drop parse's path from export, by hand")
 	}
-	const why = "the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order"
+	const why = "the morphism parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order"
 	s.remove("testdata/.hypercase.lock", "the lock, which the update takes to write the files of an archive's cases")
 	before := s.snapshot()
 	s.link("testdata/export", "")
@@ -1554,23 +1554,23 @@ func TestUpdateMalformedPaths(t *testing.T) {
 }
 
 // TestChainRootCheck: in a package's harness directory, a product,
-// via/<converter>/, of no file converter the package owns over the corpus
+// via/<morphism>/, of no file morphism the package owns over the corpus
 // is a stale entry, which the package's run reports by its path from the
 // top, as it does a variant's.
 func TestChainRootCheck(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
-	s.edit(prices, "products no file converter makes", func(a *archive.Archive) {
+	s.edit(prices, "products no file morphism makes", func(a *archive.Archive) {
 		insert("via/nobody/go/quote/A1", "3\n", "out/")(a)
 		insert("via/parse/go/quote/A1", "3\n", "out/")(a)
 		insert("variant/doubled/via/nobody/go/quote/A1", "3\n", "variant/doubled/out/")(a)
 	})
 	r := s.normal("chain")
 	s.fails(r,
-		"testdata/hypercase/go/_top/export/prices.hypercase/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.",
-		"testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.",
-		"testdata/hypercase/go/_top/export/prices.hypercase/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.")
+		"testdata/hypercase/go/_top/export/prices.hypercase/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.",
+		"testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism nobody over testdata/export/.",
+		"testdata/hypercase/go/_top/export/prices.hypercase/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism parse over testdata/export/.")
 	s.contains(r, "--- PASS: TestCorpus/export/prices/import")
 	s.done()
 }
@@ -1600,7 +1600,7 @@ func TestSameViewUnownedPerturbation(t *testing.T) {
 
 // TestChainShared: across packages. The root package owns import, parse
 // and resolve; ./b uses them, and owns evaluate, list and the perturbation
-// louder. A package that only uses a file converter reads its committed
+// louder. A package that only uses a file morphism reads its committed
 // product in a normal run, and doesn't run it; its update runs it, and
 // writes only its own sections. import's owner writes its product in
 // louder's variant, and louder's owner the variant's inputs.
@@ -1638,10 +1638,10 @@ func TestChainShared(t *testing.T) {
 
 	// b doesn't run import in a normal run, so it can't tell whether import
 	// makes a product of prices now, and its advice keeps the files of its
-	// cases before which converting stops at import's missing outcome.
+	// cases before which the input stops at import's missing outcome.
 	s.edit(prices, "import's case has no committed outcome", drop("out/import/go/outcome"))
 	b = s.run("b", "chain-b", false)
-	s.fails(b, "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.\nOnly the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.")
+	s.fails(b, "out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.\nOnly the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run.")
 	s.lacks(b, "import ran")
 	s.restore(prices, clean, "restore it")
 
@@ -1662,15 +1662,15 @@ func TestChainShared(t *testing.T) {
 }
 
 // TestChainSharedProjects: in an update, a package that only uses a file
-// converter keeps from writing the cases past it only on what keeps the
-// converter's case unwritten under any Project: its own Project doesn't
-// judge the converter's case, and the owner's may differ. So what the
-// owner's Project alone does to the converter's case, the using package's
-// update can't follow. TestChainUsedConverterReads: a package that uses a
-// file converter another package owns needn't register the flaws the
-// converter reads: the owner checks them, and the user's cases past the
-// converter run.
-func TestChainUsedConverterReads(t *testing.T) {
+// morphism keeps from writing the cases past it only on what keeps the
+// morphism's case unwritten under any Project: its own Project doesn't
+// judge the morphism's case, and the owner's may differ. So what the
+// owner's Project alone does to the morphism's case, the using package's
+// update can't follow. TestChainUsedMorphismReads: a package that uses a
+// file morphism another package owns needn't register the flaws the
+// morphism reads: the owner checks them, and the user's cases past the
+// morphism run.
+func TestChainUsedMorphismReads(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain-shared")
 	// ./b's update runs first: the paths check of . reads ./b's registry,
@@ -1726,8 +1726,8 @@ func TestChainSharedProjects(t *testing.T) {
 		})
 		s.fails(s.update("chain-a-render"),
 			"The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this case.",
-			"The case of the converter import, on parse's path")
-		s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
+			"The case of the morphism import, on parse's path")
+		s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no product for it.")
 		s.hasSections(prices, map[string]string{
 			"out/import/go/outcome":   "passed\n",
 			"out/evaluate/go/outcome": "stopped import\n",
@@ -1774,7 +1774,7 @@ func TestChainSharedProjects(t *testing.T) {
 		s.write("testdata/hypercase/go/b/export/stray.hypercase/perturbation/louder/declined", []byte(declined), "louder declines it")
 		before := s.snapshot()
 		heldBack := func(name, about, test, desc string) string {
-			return "export/" + name + ": " + about + "\n" + test + ": " + desc + "\nThe case of the converter import, on " + test + "'s path, has a problem, which that case reports, in the package that owns it."
+			return "export/" + name + ": " + about + "\n" + test + ": " + desc + "\nThe case of the morphism import, on " + test + "'s path, has a problem, which that case reports, in the package that owns it."
 		}
 		const (
 			faultyAbout = "import errs on the export, which states nothing, so its test fails."
@@ -1785,24 +1785,24 @@ func TestChainSharedProjects(t *testing.T) {
 		s.fails(s.update("chain-a"),
 			"import failed:\n  an error, and the input states none of unterminated: import: the generator's error",
 			"via/import/stray/x is not declared.",
-			"The case of the converter import, on parse's path")
+			"The case of the morphism import, on parse's path")
 		s.unchanged(before)
 		s.done()
 	})
 }
 
-// TestChainConverterEntries: the registries disagree when those that own
-// or use a converter record it differently, which fails the normal run once
-// per converter, naming the packages and each field that differs. A package
-// that only uses a file converter tells by its own declaration whether an
-// update writes the converter's case, and so the cases past it, and one
-// that uses any converter stages the cases past it by its own declaration,
-// so it must declare the converter as the owner does. A registry in a
+// TestChainMorphismEntries: the registries disagree when those that own
+// or use a morphism record it differently, which fails the normal run once
+// per morphism, naming the packages and each field that differs. A package
+// that only uses a file morphism tells by its own declaration whether an
+// update writes the morphism's case, and so the cases past it, and one
+// that uses any morphism stages the cases past it by its own declaration,
+// so it must declare the morphism as the owner does. A registry in a
 // package with no _test.go file isn't compared.
-func TestChainConverterEntries(t *testing.T) {
+func TestChainMorphismEntries(t *testing.T) {
 	t.Parallel()
-	const breakage = "the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in "
-	const fix = "\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration." + staleRegistry
+	const breakage = "the registries of the module-root corpus disagree: the registries that own or use the morphism import/go differ in "
+	const fix = "\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it. Declare the morphism once, in a package the others import, and register that declaration." + staleRegistry
 
 	// ./b uses a copy of import that declares no outputs, so its update
 	// writes none of the cases past import, on an error.txt it doesn't
@@ -1816,7 +1816,7 @@ func TestChainConverterEntries(t *testing.T) {
 		// disagreement or not by whether ./b's update had rewritten ./b's
 		// registry when it read it.
 		s.passes(s.update("chain-a"))
-		s.fails(s.run("b", "chain-b-nooutputs", true), "The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it.")
+		s.fails(s.run("b", "chain-b-nooutputs", true), "The case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it.")
 		s.hasSections(quoted, map[string]string{"out/import/go/outcome": "passed\n"}, "out/list/go/", "out/evaluate/go/")
 		s.fails(s.normal("chain-a"), breakage+"outputs:\n  outputs:\n    .: error.txt \"Why the importer errs on the export.\" (inputs: positions)\n    ./b: none"+fix)
 		s.done()
@@ -1825,7 +1825,7 @@ func TestChainConverterEntries(t *testing.T) {
 	// Each field of b's entry, changed in its registry by hand, outputs and
 	// productFiles each by a declaration's description or presence and by
 	// what one states in Inputs, then two at once, and an ordinary
-	// converter's. The module's update rewrites the stale registry.
+	// morphism's. The module's update rewrites the stale registry.
 	t.Run("each field", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "chain-shared")
@@ -1841,17 +1841,17 @@ func TestChainConverterEntries(t *testing.T) {
 		s.passes(s.normal("chain-a"))
 		const reg = "testdata/hypercase/go/b/registry.json"
 		clean := s.read(reg)
-		edit := func(converter, why string, change func(l *registry.Converter)) result {
+		edit := func(morphism, why string, change func(l *registry.Morphism)) result {
 			g, err := registry.Parse(clean)
 			if err != nil {
 				t.Fatal(err)
 			}
-			i := slices.IndexFunc(g.Converters, func(l registry.Converter) bool { return l.Name == converter })
-			change(&g.Converters[i])
+			i := slices.IndexFunc(g.Morphisms, func(l registry.Morphism) bool { return l.Name == morphism })
+			change(&g.Morphisms[i])
 			s.write(reg, g.Marshal(), why)
 			return s.normal("chain-a")
 		}
-		description := func(l *registry.Converter) { l.Description = "Imports the export." }
+		description := func(l *registry.Morphism) { l.Description = "Imports the export." }
 		// products shows import's product declarations, the first, evaluate/*,
 		// stating first.
 		products := func(first string) string {
@@ -1859,21 +1859,21 @@ func TestChainConverterEntries(t *testing.T) {
 		}
 		for _, tt := range []struct {
 			field  string
-			change func(l *registry.Converter)
+			change func(l *registry.Morphism)
 			want   string
 		}{
 			{"description", description, "description:\n  .: \"Imports the export as a script, as its import/ tree says.\"\n  ./b: \"Imports the export.\""},
-			{"input", func(l *registry.Converter) {
+			{"input", func(l *registry.Morphism) {
 				l.Input = registry.TypeName{Spelling: "hypercase_test.Grid", Path: "github.com/sdboyer/hypercase_test.Grid"}
 			}, "input:\n  .: hypercase_test.Export (github.com/sdboyer/hypercase_test.Export)\n  ./b: hypercase_test.Grid (github.com/sdboyer/hypercase_test.Grid)"},
-			{"product", func(l *registry.Converter) {
+			{"product", func(l *registry.Morphism) {
 				l.Product = registry.TypeName{Spelling: "*hypercase_test.Parsed", Path: "*github.com/sdboyer/hypercase_test.Parsed"}
 			}, "product:\n  .: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script)\n  ./b: *hypercase_test.Parsed (*github.com/sdboyer/hypercase_test.Parsed)"},
-			{"file", func(l *registry.Converter) { l.File = false }, "file:\n  .: true\n  ./b: false"},
-			{"outputs", func(l *registry.Converter) { l.Outputs[0].Description = "Why." }, "outputs:\n  .: error.txt \"Why the importer errs on the export.\" (inputs: positions)\n  ./b: error.txt \"Why.\" (inputs: positions)"},
-			{"outputs", func(l *registry.Converter) { l.Outputs[0].Inputs = registry.InputsAll }, "outputs:\n  .: error.txt \"Why the importer errs on the export.\" (inputs: positions)\n  ./b: error.txt \"Why the importer errs on the export.\" (inputs: all)"},
-			{"productFiles", func(l *registry.Converter) { l.ProductFiles = l.ProductFiles[:1] }, "productFiles:\n  .: " + products("func") + "\n  ./b: evaluate/* \"What evaluate does, as a script's evaluate/ tree says.\" (inputs: func)"},
-			{"productFiles", func(l *registry.Converter) { l.ProductFiles[0].Inputs = registry.InputsAll }, "productFiles:\n  .: " + products("func") + "\n  ./b: " + products("all")},
+			{"file", func(l *registry.Morphism) { l.File = false }, "file:\n  .: true\n  ./b: false"},
+			{"outputs", func(l *registry.Morphism) { l.Outputs[0].Description = "Why." }, "outputs:\n  .: error.txt \"Why the importer errs on the export.\" (inputs: positions)\n  ./b: error.txt \"Why.\" (inputs: positions)"},
+			{"outputs", func(l *registry.Morphism) { l.Outputs[0].Inputs = registry.InputsAll }, "outputs:\n  .: error.txt \"Why the importer errs on the export.\" (inputs: positions)\n  ./b: error.txt \"Why the importer errs on the export.\" (inputs: all)"},
+			{"productFiles", func(l *registry.Morphism) { l.ProductFiles = l.ProductFiles[:1] }, "productFiles:\n  .: " + products("func") + "\n  ./b: evaluate/* \"What evaluate does, as a script's evaluate/ tree says.\" (inputs: func)"},
+			{"productFiles", func(l *registry.Morphism) { l.ProductFiles[0].Inputs = registry.InputsAll }, "productFiles:\n  .: " + products("func") + "\n  ./b: " + products("all")},
 		} {
 			r := edit("import", "b's registry records another "+tt.field+" for import", tt.change)
 			s.fails(r, breakage+tt.field+":\n"+tt.want+fix)
@@ -1883,7 +1883,7 @@ func TestChainConverterEntries(t *testing.T) {
 		}
 
 		// Two fields that differ give one error, which names both.
-		r := edit("import", "b's registry records another description and other outputs for import", func(l *registry.Converter) {
+		r := edit("import", "b's registry records another description and other outputs for import", func(l *registry.Morphism) {
 			description(l)
 			l.Outputs[0].Description = "Why."
 		})
@@ -1892,12 +1892,12 @@ func TestChainConverterEntries(t *testing.T) {
 			t.Errorf("two fields: the check reports import %d times, want once:\n%s", n, r.out)
 		}
 
-		// parse is an ordinary converter: ./b stages the cases past it by
+		// parse is an ordinary morphism: ./b stages the cases past it by
 		// its own declaration.
-		s.fails(edit("parse", "b's registry records another description for parse", func(l *registry.Converter) { l.Description = "Parses." }),
-			"the registries of the module-root corpus disagree: the registries that own or use the converter parse/go differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration."+staleRegistry)
+		s.fails(edit("parse", "b's registry records another description for parse", func(l *registry.Morphism) { l.Description = "Parses." }),
+			"the registries of the module-root corpus disagree: the registries that own or use the morphism parse/go differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a morphism runs its own declaration of it to stage the cases past it, and the morphism's case, which the package that owns it writes, records what the owner's declaration does. Declare the morphism once, in a package the others import, and register that declaration."+staleRegistry)
 
-		// The packages register one declaration of each converter, so the
+		// The packages register one declaration of each morphism, so the
 		// registry is stale, and the module's update rewrites it.
 		update()
 		s.same(reg, clean)
@@ -1919,23 +1919,23 @@ func TestChainConverterEntries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		i := slices.IndexFunc(g.Converters, func(l registry.Converter) bool { return l.Name == "import" })
-		g.Converters[i].Description = "Imports the export."
+		i := slices.IndexFunc(g.Morphisms, func(l registry.Morphism) bool { return l.Name == "import" })
+		g.Morphisms[i].Description = "Imports the export."
 		s.write(reg, g.Marshal(), "b's registry records another description for import")
 		s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 		r := s.normal("chain-a")
 		s.fails(r, untestedRefusal("testdata/hypercase/go/b/registry.json"))
-		s.lacks(r, "the registries that own or use the converter")
+		s.lacks(r, "the registries that own or use the morphism")
 		s.done()
 	})
 }
 
-// TestFileConverterUncalled: a file converter whose Run returns its product
+// TestFileMorphismUncalled: a file morphism whose Run returns its product
 // with no call of its jenny pipeline recorded, as one that calls Generate
 // rather than GenerateWith(t.Calls, in) does, fails its case, which jenny's
 // own checks then can't watch, and so does one whose product is empty. The
 // update writes nothing for the case.
-func TestFileConverterUncalled(t *testing.T) {
+func TestFileMorphismUncalled(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
@@ -1961,25 +1961,25 @@ func TestFileConverterUncalled(t *testing.T) {
 	s.done()
 }
 
-// TestFileConverterRefusals: a file converter has a Run, and declares its
-// product's files, each in a tree other than params. A value converter's
+// TestFileMorphismRefusals: a file morphism has a Run, and declares its
+// product's files, each in a tree other than params. A value morphism's
 // product isn't shaped as a corpus type.
-func TestFileConverterRefusals(t *testing.T) {
+func TestFileMorphismRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	for _, tt := range []struct{ reg, want string }{
-		{"file-value-converter", "panic: hypercase: the converter import is a hypercase.Converter, and its product, hypercase_test.Script, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
-		{"file-no-run", "panic: hypercase: the file converter import has no Run. Give it the function that makes its product's files."},
-		{"file-no-product", "panic: hypercase: the file converter import declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs."},
-		{"file-product-flat", `panic: hypercase: the converter import declares a product file with the pattern "*", which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.`},
-		{"file-product-params", `panic: hypercase: the converter import declares a product file with the pattern "params/*", in the tree params, which every input view reserves. Fix the pattern.`},
-		{"file-product-pattern", `panic: hypercase: the converter import declares a product file with the pattern "parse/[", which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.`},
+		{"file-value-morphism", "panic: hypercase: the morphism import is a hypercase.Morphism, and its product, hypercase_test.Script, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
+		{"file-no-run", "panic: hypercase: the file morphism import has no Run. Give it the function that makes its product's files."},
+		{"file-no-product", "panic: hypercase: the file morphism import declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs."},
+		{"file-product-flat", `panic: hypercase: the morphism import declares a product file with the pattern "*", which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.`},
+		{"file-product-params", `panic: hypercase: the morphism import declares a product file with the pattern "params/*", in the tree params, which every input view reserves. Fix the pattern.`},
+		{"file-product-pattern", `panic: hypercase: the morphism import declares a product file with the pattern "parse/[", which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.`},
 	} {
 		r := s.normal(tt.reg)
 		s.fails(r, tt.want)
 		s.lacks(r, "--- ")
 	}
-	s.fails(s.normal("file-unregistered"), "the file converter import's product, hypercase_test.Script, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the converter's product is.")
-	s.fails(s.normal("file-product-nodesc"), "the converter import declares the product file parse/* with no description.\nAdd one: it says what the files hold, in prose.")
+	s.fails(s.normal("file-unregistered"), "the file morphism import's product, hypercase_test.Script, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the morphism's product is.")
+	s.fails(s.normal("file-product-nodesc"), "the morphism import declares the product file parse/* with no description.\nAdd one: it says what the files hold, in prose.")
 	s.done()
 }

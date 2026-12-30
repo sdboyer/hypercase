@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use hypercase::archive::{InputId, TestId};
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
-    Converter, INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, Output, Path, Registry,
+    INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, Morphism, Output, Path, Registry,
     Suite, TypeName,
 };
 use hypercase::internal::revmap::{self, File};
@@ -67,7 +67,7 @@ fn sheet_suite(name: &str, description: &str, consumes: &TypeName, outputs: Vec<
 /// Go: TestPageStatements. The descriptions show what each output
 /// declaration states its ranges come from, and for one that takes them
 /// from Positions, whether its test's registry records that the project
-/// supplies it. A file converter's product declarations show theirs too.
+/// supplies it. A file morphism's product declarations show theirs too.
 ///
 /// The declarations are generated: each statement a registry records for an
 /// output, each one it records for a product file, and each in a registry
@@ -102,7 +102,7 @@ fn test_page_statements() {
             &sheet.r#type,
             Vec::new(),
         );
-        let mut converter = Converter {
+        let mut morphism = Morphism {
             name: format!("import-{suffix}"),
             description: "Imports the CSV as a sheet.".to_owned(),
             input: csv.r#type.clone(),
@@ -114,7 +114,7 @@ fn test_page_statements() {
                 corpus: "csv".to_owned(),
                 ..Path::default()
             }],
-            ..Converter::default()
+            ..Morphism::default()
         };
         for s in [INPUTS_FUNC, INPUTS_POSITIONS, INPUTS_ALL, INPUTS_NONE] {
             let mut pattern = format!("{s}.txt");
@@ -132,13 +132,13 @@ fn test_page_statements() {
                 continue; // a product file never takes its ranges from Positions
             }
             let product = format!("sheet/{s}-*");
-            converter
+            morphism
                 .product_files
                 .push(output(&product, "A product file.", s));
             wants.push(Want {
                 corpus: "csv",
-                test: converter.name.clone(),
-                pattern: revmap::product(&InputId::BASE, &converter.name, &product),
+                test: morphism.name.clone(),
+                pattern: revmap::product(&InputId::BASE, &morphism.name, &product),
                 sentence: statement_sentence(s, supplied),
             });
         }
@@ -147,7 +147,7 @@ fn test_page_statements() {
             root_package: supplied,
             positions: supplied,
             types: vec![csv.clone(), sheet.clone()],
-            converters: vec![converter],
+            morphisms: vec![morphism],
             suites: vec![suite],
             ..Registry::default()
         };
@@ -239,7 +239,7 @@ fn test_page_statements() {
 /// of a declaration that states no source of ranges, or one that takes its
 /// ranges from Positions where the project doesn't supply it. The note is
 /// shown with the map's statement, all inputs or no ranges among them, and
-/// where the map's ranges show no lines. A file converter's product file is
+/// where the map's ranges show no lines. A file morphism's product file is
 /// a file of its case. A case with neither, an error.txt whose project
 /// supplies Positions, and a file two declarations match, carry none.
 #[test]
@@ -262,12 +262,12 @@ fn test_input_lines_kept() {
         out("error.txt", INPUTS_POSITIONS),
         out("stdout.txt", INPUTS_FUNC),
     ];
-    // A file converter whose product files state no source of ranges.
-    let mut converter = product_registry();
-    converter.root_package = false;
-    converter.codes = false;
-    converter.suites = Vec::new();
-    converter.converters[0].product_files[0].inputs = INPUTS_NONE.to_owned();
+    // A file morphism whose product files state no source of ranges.
+    let mut morphism = product_registry();
+    morphism.root_package = false;
+    morphism.codes = false;
+    morphism.suites = Vec::new();
+    morphism.morphisms[0].product_files[0].inputs = INPUTS_NONE.to_owned();
 
     const A1: &str = "-- in/sheet/A1 --\n1\n";
     let whole = || lines("in/sheet/A1", 0, 0);
@@ -384,7 +384,7 @@ fn test_input_lines_kept() {
                 reg_path("p"),
                 reg_in(".", &consuming(unsupplied.clone(), &m_sheet())),
             ),
-            (reg_path("q"), reg_in(".", &converter)),
+            (reg_path("q"), reg_in(".", &morphism)),
             (
                 "testdata/csv/product.txtar".to_owned(),
                 format!(

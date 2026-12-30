@@ -1,22 +1,22 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # inputs-none-product-a
-    the converter import declares the product file parse/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file resolve/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file evaluate/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file evaluate/out/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file quote/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file names/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file inputs/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file list/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file parse/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file resolve/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file evaluate/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file evaluate/out/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file quote/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file names/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file inputs/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file list/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
     The update fails on none of the disagreements of the registries of the module-root corpus:
-          the registries that own or use the converter import/go differ in productFiles:
+          the registries that own or use the morphism import/go differ in productFiles:
             productFiles:
               .: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: none), evaluate/out/* "An output evaluate returns." (inputs: none), inputs/* "A tree named as a case's inputs file is." (inputs: none), list/* "What list does, as a script's list/ tree says." (inputs: none), names/* "Files named as a case's own files are." (inputs: none), parse/* "What parse does, as a script's parse/ tree says." (inputs: none), quote/* "What a renderer of errors quotes." (inputs: none), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: none)
               ./b: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a case's inputs file is." (inputs: func), list/* "What list does, as a script's list/ tree says." (inputs: func), names/* "Files named as a case's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
@@ -43,22 +43,22 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # inputs-none-product-a
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # inputs-none-product-b
-    the converter import declares the product file parse/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file resolve/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file evaluate/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file evaluate/out/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file quote/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file names/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file inputs/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file list/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file parse/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file resolve/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file evaluate/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file evaluate/out/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file quote/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file names/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file inputs/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file list/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
     what ran, in order:
         import ran
         parse ran on prices
@@ -82,22 +82,22 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # inputs-none-product-b
 FAIL
 [exit 1]
 $ go test  # inputs-none-product-a
-    the converter import declares the product file parse/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file resolve/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file evaluate/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file evaluate/out/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file quote/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file names/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file inputs/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file list/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file parse/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file resolve/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file evaluate/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file evaluate/out/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file quote/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file names/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file inputs/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file list/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
     what ran, in order:
         import ran
         parse ran on prices
@@ -119,22 +119,22 @@ $ go test  # inputs-none-product-a
 FAIL
 [exit 1]
 $ go test ./b  # inputs-none-product-b
-    the converter import declares the product file parse/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file resolve/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file evaluate/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file evaluate/out/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file quote/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file names/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file inputs/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
-    the converter import declares the product file list/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file parse/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file resolve/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file evaluate/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file evaluate/out/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file quote/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file names/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file inputs/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
+    the morphism import declares the product file list/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.
     what ran, in order:
         parse ran on prices
         resolve ran on prices

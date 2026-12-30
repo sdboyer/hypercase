@@ -58,9 +58,9 @@ module/testdata/hypercase/go/format/registry.json
 == perturbation/in-testdata/in/module/testdata/format/format_test.go 20 ==
 package format_test
 
-== perturbation/in-testdata/in/module/testdata/hypercase/go/testdata~format/registry.json 374 ==
+== perturbation/in-testdata/in/module/testdata/hypercase/go/testdata~format/registry.json 373 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "testdata/sub/corp",
   "testFiles": [
     "[^._]*_test.go"
@@ -76,7 +76,7 @@ package format_test
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }
@@ -160,9 +160,9 @@ gitdir: ../.git/modules/sub
 == perturbation/nested-module/in/module/inner/sub/corp/README 35 ==
 The corpus root of format's tests.
 
-== perturbation/nested-module/in/module/testdata/hypercase/go/inner~format/registry.json 371 ==
+== perturbation/nested-module/in/module/testdata/hypercase/go/inner~format/registry.json 370 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "inner/sub/corp",
   "testFiles": [
     "[^._]*_test.go"
@@ -178,7 +178,7 @@ The corpus root of format's tests.
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }
@@ -252,9 +252,9 @@ gitdir: ../.git/modules/sub
 == perturbation/underscored/in/module/_x/sub/corp/README 35 ==
 The corpus root of format's tests.
 
-== perturbation/underscored/in/module/testdata/hypercase/go/_x~format/registry.json 368 ==
+== perturbation/underscored/in/module/testdata/hypercase/go/_x~format/registry.json 367 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "_x/sub/corp",
   "testFiles": [
     "[^._]*_test.go"
@@ -270,7 +270,7 @@ The corpus root of format's tests.
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }

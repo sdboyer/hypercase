@@ -8,10 +8,10 @@ use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
-use hypercase::{FileConverter, T};
+use hypercase::{FileMorphism, T};
 use jenny::Files;
 
-// Wrapping the input view in distinct types lets hypercase wire converters
+// Wrapping the input view in distinct types lets hypercase wire morphisms
 // to tests.
 pub struct Sheet(CorpusView);
 pub struct Cells(CorpusView);
@@ -52,12 +52,12 @@ pub fn cells_type() -> Type<Cells> {
     }
 }
 
-pub fn parse() -> FileConverter<Sheet, Cells> {
+pub fn parse() -> FileMorphism<Sheet, Cells> {
     let parser =
         jenny::r#for::<Sheet>([]).new("parse", |input: &Sheet| -> Result<Files, jenny::Error> {
             tutorial::files(sheet::parse_table_fs(input.view()))
         });
-    FileConverter {
+    FileMorphism {
         name: Name::new("parse"),
         description: "Parses the ASCII table into one file per non-empty cell.".to_owned(),
         outputs: vec![Output {
@@ -65,7 +65,7 @@ pub fn parse() -> FileConverter<Sheet, Cells> {
             description: "Why the sheet can't be parsed.".to_owned(),
             inputs: Some(Inputs::All),
         }],
-        // Product declares the files this converter passes to downstream
+        // Product declares the files this morphism passes to downstream
         // tests.
         product: vec![Output {
             pattern: "cells/*".to_owned(),

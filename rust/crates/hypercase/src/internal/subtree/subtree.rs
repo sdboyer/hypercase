@@ -244,7 +244,7 @@ pub fn merge(a: &Archive, files: &[Vec<Section>]) -> Result<Archive, jenny::Erro
 /// registries `d` say each package's update writes, read from `fsys`,
 /// rooted at the top of the repository: of each test, those of the harness
 /// directory of the package that owns it, its via/ only a file
-/// converter's, and of each perturbation's variants' inputs, those of the
+/// morphism's, and of each perturbation's variants' inputs, those of the
 /// package that owns the perturbation, in every language. It returns too
 /// the members it leaves out of the archive's packed file in each
 /// registry's harness directory, each by its packed file's slash path from
@@ -363,7 +363,7 @@ impl DeclaredWrites<'_> {
             && !self
                 .d
                 .test(m.test())
-                .and_then(|t| t.converter())
+                .and_then(|t| t.morphism())
                 .is_some_and(|l| l.file)
         {
             return false;

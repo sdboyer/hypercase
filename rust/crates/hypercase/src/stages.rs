@@ -14,17 +14,15 @@ use crate::hypotheses::RegisteredHypothesis;
 use crate::inputs::{Origin, via_origin};
 use crate::internal::registry;
 use crate::run::{
-    AnInput, ConverterVerdict, ERROR_FILE, Hooks, Runner, and_list, call, indent, run_t,
+    AnInput, ERROR_FILE, Hooks, MorphismVerdict, Runner, and_list, call, indent, run_t,
 };
-use crate::suite::{
-    RegisteredConverter, RegisteredType, Test, Ty, converter_test, fs_type, test_id,
-};
+use crate::suite::{RegisteredMorphism, RegisteredType, Test, Ty, fs_type, morphism_test, test_id};
 
-/// The plan of a corpus: its corpus type, the converter that produces each
+/// The plan of a corpus: its corpus type, the morphism that produces each
 /// type its tests reach, and those tests. Go: plan.
 pub(crate) struct CorpusPlan {
     pub(crate) root: Arc<RegisteredType>,
-    pub(crate) producer: HashMap<Ty, Arc<RegisteredConverter>>,
+    pub(crate) producer: HashMap<Ty, Arc<RegisteredMorphism>>,
     /// The tests over the corpus type, by name.
     pub(crate) tests: Vec<Arc<Test>>,
     /// The hypotheses whose predicates the corpus type reaches, by name.
@@ -32,16 +30,16 @@ pub(crate) struct CorpusPlan {
 }
 
 impl Runner {
-    /// Plans each corpus type's tests: the one path of converters from the
+    /// Plans each corpus type's tests: the one path of morphisms from the
     /// type to each type a test consumes. It fails the run where a type
     /// is reached by more than one path, or by none, and records each
-    /// converter's and suite's corpora and paths. Go: planPaths.
+    /// morphism's and suite's corpora and paths. Go: planPaths.
     pub(crate) fn plan_paths(&mut self, t: &mut NodeRun<'_>) -> bool {
         let mut ok = true;
         let mut types = self.types.clone();
         types.sort_by(|a, b| a.dir.cmp(&b.dir));
-        let mut converters = self.converters.clone();
-        converters.sort_by(|a, b| a.name.cmp(&b.name));
+        let mut morphisms = self.morphisms.clone();
+        morphisms.sort_by(|a, b| a.name.cmp(&b.name));
 
         let mut consumers: HashMap<Ty, Vec<String>> = HashMap::new();
         let mut consumed: Vec<Ty> = Vec::new();
@@ -56,9 +54,9 @@ impl Runner {
                 add_consumer(c.consumes, format!("the {} {}", c.kind(), c.name));
             }
         }
-        for l in &converters {
+        for l in &morphisms {
             if !l.owned {
-                add_consumer(l.input, format!("the converter {}", l.name));
+                add_consumer(l.input, format!("the morphism {}", l.name));
             }
         }
         let mut hypotheses: Vec<Arc<RegisteredHypothesis>> = Vec::new();
@@ -83,7 +81,7 @@ impl Runner {
 
         let mut reached: HashMap<Ty, bool> = HashMap::new();
         for ct in &types {
-            let (paths, cyclic) = walk_paths(ct.go_type, &converters);
+            let (paths, cyclic) = walk_paths(ct.go_type, &morphisms);
             let mut p = CorpusPlan {
                 root: ct.clone(),
                 producer: HashMap::new(),
@@ -108,7 +106,7 @@ impl Runner {
                         how = format!("through the cycle {cycle}, so by more than one path");
                     }
                     t.error(format_args!(
-                        "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}:\n{}\nThere must be exactly one path to each type a test consumes. Remove a converter, or give the paths distinct product types.",
+                        "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}:\n{}\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.",
                         ct.go_type,
                         ct.dir,
                         typ,
@@ -129,7 +127,7 @@ impl Runner {
                     p.tests.push(c.clone());
                 }
             }
-            for l in &converters {
+            for l in &morphisms {
                 if one(&l.input) {
                     self.corpora
                         .entry(l.name.clone())
@@ -142,7 +140,7 @@ impl Runner {
                 }
             }
             for c in &p.tests {
-                if c.converter.is_none() {
+                if c.morphism.is_none() {
                     self.corpora
                         .entry(c.name.clone())
                         .or_default()
@@ -178,13 +176,13 @@ impl Runner {
             ok = false;
             if *typ == fs_type() {
                 t.error(format_args!(
-                    "{} fs.FS, which no corpus type is. A converter consumes a corpus type, for the raw trees, or a stage another converter reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it.",
+                    "{} fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it.",
                     consume(typ)
                 ));
                 continue;
             }
             t.error(format_args!(
-                "{} {}, which no registered corpus type reaches.\nRegister the converter that produces it, or the corpus type.",
+                "{} {}, which no registered corpus type reaches.\nRegister the morphism that produces it, or the corpus type.",
                 consume(typ),
                 typ
             ));
@@ -234,37 +232,37 @@ impl Runner {
 
 /// A path as the registry records it: from the corpus directory, nearest
 /// the test first.
-fn path_from(dir: &str, path: &[Arc<RegisteredConverter>]) -> registry::Path {
+fn path_from(dir: &str, path: &[Arc<RegisteredMorphism>]) -> registry::Path {
     registry::Path {
         corpus: dir.to_owned(),
-        converters: path.iter().rev().map(|l| l.name.clone()).collect(),
+        morphisms: path.iter().rev().map(|l| l.name.clone()).collect(),
     }
 }
 
-/// The paths of converters from `root` to each type the converters reach,
-/// and, for each type a cycle reaches, the cycle's converters. Go:
+/// The paths of morphisms from `root` to each type the morphisms reach,
+/// and, for each type a cycle reaches, the cycle's morphisms. Go:
 /// walkPaths.
 #[allow(clippy::type_complexity)]
 fn walk_paths(
     root: Ty,
-    converters: &[Arc<RegisteredConverter>],
+    morphisms: &[Arc<RegisteredMorphism>],
 ) -> (
-    HashMap<Ty, Vec<Vec<Arc<RegisteredConverter>>>>,
+    HashMap<Ty, Vec<Vec<Arc<RegisteredMorphism>>>>,
     HashMap<Ty, String>,
 ) {
     struct Walk<'a> {
-        converters: &'a [Arc<RegisteredConverter>],
-        paths: HashMap<Ty, Vec<Vec<Arc<RegisteredConverter>>>>,
+        morphisms: &'a [Arc<RegisteredMorphism>],
+        paths: HashMap<Ty, Vec<Vec<Arc<RegisteredMorphism>>>>,
         cycles: Vec<String>,
         cycle_at: Vec<Ty>,
         on_path: HashMap<Ty, bool>,
     }
-    // STACK: recurses once per converter on the path, and a path holds each
-    // type once, so at most once per converter.
-    fn walk(w: &mut Walk<'_>, typ: Ty, path: &mut Vec<Arc<RegisteredConverter>>) {
+    // STACK: recurses once per morphism on the path, and a path holds each
+    // type once, so at most once per morphism.
+    fn walk(w: &mut Walk<'_>, typ: Ty, path: &mut Vec<Arc<RegisteredMorphism>>) {
         w.paths.entry(typ).or_default().push(path.clone());
         w.on_path.insert(typ, true);
-        for l in w.converters {
+        for l in w.morphisms {
             if l.input != typ {
                 continue;
             }
@@ -290,7 +288,7 @@ fn walk_paths(
         w.on_path.insert(typ, false);
     }
     let mut w = Walk {
-        converters,
+        morphisms,
         paths: HashMap::new(),
         cycles: Vec::new(),
         cycle_at: Vec::new(),
@@ -306,7 +304,7 @@ fn walk_paths(
                 continue;
             }
             cyclic.insert(typ, w.cycles[i].clone());
-            for l in converters {
+            for l in morphisms {
                 if l.input == typ {
                     queue.push_back(l.output);
                 }
@@ -316,8 +314,8 @@ fn walk_paths(
     (w.paths, cyclic)
 }
 
-/// A path of converters from a corpus type, in a message.
-fn path_string(ct: &RegisteredType, path: &[Arc<RegisteredConverter>]) -> String {
+/// A path of morphisms from a corpus type, in a message.
+fn path_string(ct: &RegisteredType, path: &[Arc<RegisteredMorphism>]) -> String {
     let mut s = ct.go_type.to_string();
     for l in path {
         s += &format!(" → {} → {}", l.name, l.output);
@@ -325,29 +323,29 @@ fn path_string(ct: &RegisteredType, path: &[Arc<RegisteredConverter>]) -> String
     s
 }
 
-/// A converter, as the key of an input's runs and reads: the address of the
+/// A morphism, as the key of an input's runs and reads: the address of the
 /// registration's one value of it, which the runner keeps for the run.
-pub(crate) type ConverterKey = usize;
+pub(crate) type MorphismKey = usize;
 
-pub(crate) fn key(l: &Arc<RegisteredConverter>) -> ConverterKey {
+pub(crate) fn key(l: &Arc<RegisteredMorphism>) -> MorphismKey {
     Arc::as_ptr(l) as usize
 }
 
-/// The runs of the converters on an input's paths, by converter.
-pub(crate) type ConverterRuns = Rc<RefCell<HashMap<ConverterKey, Rc<RefCell<ConverterRun>>>>>;
+/// The runs of the morphisms on an input's paths, by morphism.
+pub(crate) type MorphismRuns = Rc<RefCell<HashMap<MorphismKey, Rc<RefCell<MorphismRun>>>>>;
 
 /// What an input's cases read: its view, as the corpus type's value,
-/// and the products of the converters on their paths, each made once. Go:
+/// and the products of the morphisms on their paths, each made once. Go:
 /// inputState, whose r and c are the arguments of its methods here.
 pub(crate) struct InputState {
     pub(crate) plan: Arc<CorpusPlan>,
     pub(crate) root: Rc<dyn Any>,
     /// The input's view, and where the archive commits its files.
     pub(crate) origin: Rc<Origin>,
-    pub(crate) runs: ConverterRuns,
-    pub(crate) reads: RefCell<HashMap<ConverterKey, Rc<ConverterRead>>>,
-    /// The staging runs every converter, as an update does, and reads no
-    /// bytes converter's committed product.
+    pub(crate) runs: MorphismRuns,
+    pub(crate) reads: RefCell<HashMap<MorphismKey, Rc<MorphismRead>>>,
+    /// The staging runs every morphism, as an update does, and reads no
+    /// bytes morphism's committed product.
     pub(crate) update: bool,
     /// The input view a perturbation makes, where a normal run stages its
     /// variant on the committed inputs, which differ from it.
@@ -355,67 +353,67 @@ pub(crate) struct InputState {
     /// The input staged as its update stages it, for a normal run's closings.
     pub(crate) as_update: RefCell<Option<Rc<InputState>>>,
     /// The runs of the normal staging that the update's shares, on its
-    /// paths before any file converter, where both stage the same values.
+    /// paths before any file morphism, where both stage the same values.
     /// Go: normal, the normal staging itself.
-    pub(crate) normal: Option<ConverterRuns>,
+    pub(crate) normal: Option<MorphismRuns>,
 }
 
-/// A converter's run on an input: what one call of its function left. A
-/// file converter's also holds its product's files, and the faults of its
+/// A morphism's run on an input: what one call of its function left. A
+/// file morphism's also holds its product's files, and the faults of its
 /// Run, if any: files with no call of its pipeline recorded, files jenny
 /// refuses, or a product no update can write. Only a product with no
-/// fault has a view and a value. Go: converterRun.
+/// fault has a view and a value. Go: morphismRun.
 #[derive(Default)]
-pub(crate) struct ConverterRun {
+pub(crate) struct MorphismRun {
     pub(crate) value: Option<Rc<dyn Any>>,
     pub(crate) out: Rc<crate::run::Called>,
-    /// A file converter's product, by path in its view: empty when it made
+    /// A file morphism's product, by path in its view: empty when it made
     /// none. Go: nil when it made none, which no reader tells from empty.
     pub(crate) product: BTreeMap<String, Vec<u8>>,
     pub(crate) origin: Option<Rc<Origin>>,
     pub(crate) problems: Notes,
-    /// A file converter's case's verdict, once judged.
-    pub(crate) verdict: Option<Rc<ConverterVerdict>>,
-    /// A file converter's case's verdict under a bare Project, once judged.
-    pub(crate) bare: Option<Rc<ConverterVerdict>>,
+    /// A file morphism's case's verdict, once judged.
+    pub(crate) verdict: Option<Rc<MorphismVerdict>>,
+    /// A file morphism's case's verdict under a bare Project, once judged.
+    pub(crate) bare: Option<Rc<MorphismVerdict>>,
 }
 
-/// A file converter's committed product and outcome, as a normal run reads
-/// them. Go: converterRead.
+/// A file morphism's committed product and outcome, as a normal run reads
+/// them. Go: morphismRead.
 #[derive(Default)]
-pub(crate) struct ConverterRead {
+pub(crate) struct MorphismRead {
     pub(crate) value: Option<Rc<dyn Any>>,
     pub(crate) origin: Option<Rc<Origin>>,
     pub(crate) stop: Option<Rc<Stoppage>>,
 }
 
-/// Where converting stopped on an input's path. Go: stoppage.
+/// Where the input stopped on an input's path. Go: stoppage.
 pub(crate) struct Stoppage {
-    pub(crate) converter: Arc<RegisteredConverter>,
-    /// The converter that failed: the converter itself, or the one a
+    pub(crate) morphism: Arc<RegisteredMorphism>,
+    /// The morphism that failed: the morphism itself, or the one a
     /// committed stopped outcome names.
     pub(crate) failed: String,
-    /// The section of the converter's committed outcome, which a normal run
-    /// read, or "" where the converter ran.
+    /// The section of the morphism's committed outcome, which a normal run
+    /// read, or "" where the morphism ran.
     pub(crate) outcome: String,
     /// The committed outcome, as its file holds it less its newline.
     pub(crate) committed: Vec<u8>,
-    /// The archive commits no outcome for the converter.
+    /// The archive commits no outcome for the morphism.
     pub(crate) missing: bool,
-    /// The section of the converter's committed error.txt, where the
-    /// archive commits one, which stops converting at the converter in a
+    /// The section of the morphism's committed error.txt, where the
+    /// archive commits one, which stops the input at the morphism in a
     /// normal run.
     pub(crate) erred: String,
-    /// A problem of the file converter's case keeps it from being written,
-    /// so converting stops there in an update.
+    /// A problem of the file morphism's case keeps it from being written,
+    /// so the input stops there in an update.
     pub(crate) broken: bool,
 }
 
 impl Stoppage {
-    /// Converting stopped where the converter `l` failed.
-    pub(crate) fn at(l: &Arc<RegisteredConverter>) -> Stoppage {
+    /// The input stopped where the morphism `l` failed.
+    pub(crate) fn at(l: &Arc<RegisteredMorphism>) -> Stoppage {
         Stoppage {
-            converter: l.clone(),
+            morphism: l.clone(),
             failed: l.name.clone(),
             outcome: String::new(),
             committed: Vec::new(),
@@ -426,15 +424,15 @@ impl Stoppage {
     }
 }
 
-/// A value staged for an input, and its origin, or where converting
+/// A value staged for an input, and its origin, or where the input
 /// stopped.
 pub(crate) type Staged = Result<(Rc<dyn Any>, Rc<Origin>), Rc<Stoppage>>;
 
 impl InputState {
     /// The value of `typ` for the input, and its origin: the root's, or the
-    /// product of the converters on the path to it, each run once; or where
-    /// converting stopped. Go: inputState.stage.
-    // STACK: recurses once per converter on the plan's path to typ.
+    /// product of the morphisms on the path to it, each run once; or where
+    /// the input stopped. Go: inputState.stage.
+    // STACK: recurses once per morphism on the plan's path to typ.
     pub(crate) fn stage(&self, r: &Runner, c: &AnInput, typ: Ty) -> Staged {
         if typ == self.plan.root.go_type {
             return Ok((self.root.clone(), self.origin.clone()));
@@ -451,7 +449,7 @@ impl InputState {
             ));
         }
         let (input, from) = self.stage(r, c, l.input)?;
-        let lr = self.run_converter(r, c, &l, &input);
+        let lr = self.run_morphism(r, c, &l, &input);
         if l.file && self.held_back(r, c, &l, &lr, &input, &from) {
             return Err(Rc::new(Stoppage {
                 broken: true,
@@ -462,35 +460,35 @@ impl InputState {
         if lr.out.none() {
             return Err(Rc::new(Stoppage::at(&l)));
         }
-        let value = lr.value.clone().expect("a converter's product");
+        let value = lr.value.clone().expect("a morphism's product");
         if !l.file {
             return Ok((value, from));
         }
         Ok((value, lr.origin.clone().expect("a product's origin")))
     }
 
-    /// Whether a file converter's run is held back: its case has a problem
-    /// that keeps an update from writing it, so converting stops there in
-    /// an update. A package that doesn't own the converter judges the case
-    /// under a bare Project, as the converter's owner's Project is not its
+    /// Whether a file morphism's run is held back: its case has a problem
+    /// that keeps an update from writing it, so the input stops there in
+    /// an update. A package that doesn't own the morphism judges the case
+    /// under a bare Project, as the morphism's owner's Project is not its
     /// own.
     fn held_back(
         &self,
         r: &Runner,
         c: &AnInput,
-        l: &Arc<RegisteredConverter>,
-        lr: &Rc<RefCell<ConverterRun>>,
+        l: &Arc<RegisteredMorphism>,
+        lr: &Rc<RefCell<MorphismRun>>,
         input: &Rc<dyn Any>,
         from: &Origin,
     ) -> bool {
         if l.owned {
-            return !self.converter_verdict(r, c, l, lr, input, from).writable;
+            return !self.morphism_verdict(r, c, l, lr, input, from).writable;
         }
         let bare = lr.borrow().bare.clone();
         let bare = match bare {
             Some(v) => v,
             None => {
-                let v = self.judge_converter(r, &Hooks::bare(), c, l, lr, input, from);
+                let v = self.judge_morphism(r, &Hooks::bare(), c, l, lr, input, from);
                 lr.borrow_mut().bare = Some(v.clone());
                 v
             }
@@ -498,46 +496,46 @@ impl InputState {
         !bare.writable
     }
 
-    /// A file converter's case's verdict on the input, judged once.
-    pub(crate) fn converter_verdict(
+    /// A file morphism's case's verdict on the input, judged once.
+    pub(crate) fn morphism_verdict(
         &self,
         r: &Runner,
         c: &AnInput,
-        l: &Arc<RegisteredConverter>,
-        lr: &Rc<RefCell<ConverterRun>>,
+        l: &Arc<RegisteredMorphism>,
+        lr: &Rc<RefCell<MorphismRun>>,
         input: &Rc<dyn Any>,
         from: &Origin,
-    ) -> Rc<ConverterVerdict> {
+    ) -> Rc<MorphismVerdict> {
         let verdict = lr.borrow().verdict.clone();
         if let Some(v) = verdict {
             return v;
         }
-        let v = self.judge_converter(r, &r.hooks, c, l, lr, input, from);
+        let v = self.judge_morphism(r, &r.hooks, c, l, lr, input, from);
         lr.borrow_mut().verdict = Some(v.clone());
         v
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn judge_converter(
+    fn judge_morphism(
         &self,
         r: &Runner,
         hooks: &Hooks,
         c: &AnInput,
-        l: &Arc<RegisteredConverter>,
-        lr: &Rc<RefCell<ConverterRun>>,
+        l: &Arc<RegisteredMorphism>,
+        lr: &Rc<RefCell<MorphismRun>>,
         input: &Rc<dyn Any>,
         from: &Origin,
-    ) -> Rc<ConverterVerdict> {
+    ) -> Rc<MorphismVerdict> {
         let lr = lr.borrow();
         let mut notes = Notes::default();
-        let test = converter_test(l);
+        let test = morphism_test(l);
         let (files, unjudged, mut writable) =
             r.verdict(hooks, &mut notes, c, &test, input, from, &lr.out, Some(&lr));
         if !lr.problems.is_empty() {
             notes.append(&lr.problems);
             writable = false;
         }
-        Rc::new(ConverterVerdict {
+        Rc::new(MorphismVerdict {
             files,
             unjudged,
             writable,
@@ -584,13 +582,13 @@ impl InputState {
 
     /// The input staged as its update stages it: on what a perturbation makes,
     /// where this staging has it, and otherwise sharing this staging's runs
-    /// before any file converter.
+    /// before any file morphism.
     fn as_update_state(&self) -> InputState {
         let mut au = InputState {
             plan: self.plan.clone(),
             root: self.root.clone(),
             origin: self.origin.clone(),
-            runs: ConverterRuns::default(),
+            runs: MorphismRuns::default(),
             reads: RefCell::new(HashMap::new()),
             update: true,
             made: None,
@@ -607,11 +605,11 @@ impl InputState {
 
     /// Whether the update stages a test's case on another value than this
     /// run, where it reaches the case: on what a perturbation makes, or on
-    /// another product of the last file converter on its path than the one
+    /// another product of the last file morphism on its path than the one
     /// the archive commits. update_fate has staged the update. Go:
     /// inputState.restages.
     pub(crate) fn restages(&self, c: &AnInput, test: &Test) -> bool {
-        let (last, _) = self.plan.file_converters_on_path(test.consumes);
+        let (last, _) = self.plan.file_morphisms_on_path(test.consumes);
         let Some(last) = last else {
             return self.made.is_some();
         };
@@ -632,12 +630,12 @@ impl InputState {
         }
     }
 
-    /// A file converter's committed product and outcome, read once.
-    fn read(&self, r: &Runner, c: &AnInput, l: &Arc<RegisteredConverter>) -> Rc<ConverterRead> {
+    /// A file morphism's committed product and outcome, read once.
+    fn read(&self, r: &Runner, c: &AnInput, l: &Arc<RegisteredMorphism>) -> Rc<MorphismRead> {
         if let Some(rd) = self.reads.borrow().get(&key(l)) {
             return rd.clone();
         }
-        let mut rd = ConverterRead::default();
+        let mut rd = MorphismRead::default();
         let section = c.out(&l.name, archive::OUTCOME_FILE);
         match c
             .a
@@ -672,8 +670,8 @@ impl InputState {
                         rd.value = Some((r.products[&key(l)].new)(origin.view.clone()));
                         rd.origin = Some(origin);
                     }
-                    Ok(Outcome::Stopped { converter }) => {
-                        b.failed = converter.as_str().to_owned();
+                    Ok(Outcome::Stopped { morphism }) => {
+                        b.failed = morphism.as_str().to_owned();
                         rd.stop = Some(Rc::new(b));
                     }
                     _ => rd.stop = Some(Rc::new(b)),
@@ -685,72 +683,72 @@ impl InputState {
         rd
     }
 
-    /// A converter's run on the input, run once. An update's staging shares
-    /// the normal staging's run of a converter with no file converter
-    /// before it, whose input both stage alike. A file converter's Run
+    /// A morphism's run on the input, run once. An update's staging shares
+    /// the normal staging's run of a morphism with no file morphism
+    /// before it, whose input both stage alike. A file morphism's Run
     /// returns its product's files, made by the jenny pipeline it calls
     /// with [`T::calls`], which records each call: one that returns files
     /// with no call recorded fails the case, and so do files jenny refuses,
-    /// and a product no update can write. Go: inputState.runConverter.
-    pub(crate) fn run_converter(
+    /// and a product no update can write. Go: inputState.runMorphism.
+    pub(crate) fn run_morphism(
         &self,
         r: &Runner,
         c: &AnInput,
-        l: &Arc<RegisteredConverter>,
+        l: &Arc<RegisteredMorphism>,
         input: &Rc<dyn Any>,
-    ) -> Rc<RefCell<ConverterRun>> {
+    ) -> Rc<RefCell<MorphismRun>> {
         if let Some(normal) = &self.normal
-            && self.plan.file_converters_on_path(l.input).0.is_none()
+            && self.plan.file_morphisms_on_path(l.input).0.is_none()
         {
-            return run_converter_in(normal, r.update, r, c, l, input);
+            return run_morphism_in(normal, r.update, r, c, l, input);
         }
-        run_converter_in(&self.runs, self.update, r, c, l, input)
+        run_morphism_in(&self.runs, self.update, r, c, l, input)
     }
 }
 
-/// Runs a converter on the input into `runs`, once, for a staging that
+/// Runs a morphism on the input into `runs`, once, for a staging that
 /// stages as an update does when `update` is set.
-fn run_converter_in(
-    runs: &ConverterRuns,
+fn run_morphism_in(
+    runs: &MorphismRuns,
     update: bool,
     r: &Runner,
     c: &AnInput,
-    l: &Arc<RegisteredConverter>,
+    l: &Arc<RegisteredMorphism>,
     input: &Rc<dyn Any>,
-) -> Rc<RefCell<ConverterRun>> {
+) -> Rc<RefCell<MorphismRun>> {
     if let Some(lr) = runs.borrow().get(&key(l)) {
         return lr.clone();
     }
-    let lr = Rc::new(RefCell::new(ConverterRun::default()));
+    let lr = Rc::new(RefCell::new(MorphismRun::default()));
     runs.borrow_mut().insert(key(l), lr.clone());
-    let hook = observing().converter.clone();
+    let hook = observing().morphism.clone();
     if let Some(hook) = hook {
         hook(r, c, update, l);
     }
-    // The owner's run checks the flaws the converter reads against its
+    // The owner's run checks the flaws the morphism reads against its
     // registrations, which needn't be this package's.
     let t = Rc::new(c.new_t(r, &l.name, true, l.owned));
     if !l.file {
-        let run = l.run.clone().expect("a converter's run");
+        let run = l.run.clone().expect("a morphism's run");
         let mut value = None;
         let out = run_t(&t, |t, o| match run(t, &**input) {
             Ok(v) => value = Some(v),
             Err(e) => o.err = Some(e.into()),
         });
-        c.add_converter_cleanups(&t);
+        c.add_morphism_cleanups(&t);
         let mut lr_ = lr.borrow_mut();
         lr_.value = value;
         lr_.out = Rc::new(out);
         drop(lr_);
         return lr;
     }
-    let files_of = l.files.clone().expect("a file converter's run");
+    let files_of = l.files.clone().expect("a file morphism's run");
     let mut files = None;
     let out = run_t(&t, |t, o| match files_of(t, &**input) {
         Ok(fs) => files = Some(fs),
         Err(e) => o.err = Some(e.into()),
     });
-    c.add_converter_cleanups(&t);
+    c.add_morphism_cleanups(&t);
     let mut lr_ = lr.borrow_mut();
     let none = out.none();
     lr_.out = Rc::new(out);
@@ -775,7 +773,7 @@ fn run_converter_in(
         );
     }
     let mut made = jenny::new_fs();
-    if let Err(err) = made.add(&files.expect("a file converter's files").0) {
+    if let Err(err) = made.add(&files.expect("a file morphism's files").0) {
         lr_.problems.add(
             NoteKind::Fault,
             format!(
@@ -800,12 +798,12 @@ fn run_converter_in(
     lr
 }
 
-/// A file converter's product, by path in its view, from what its jenny
+/// A file morphism's product, by path in its view, from what its jenny
 /// made for the input `input`, and why no update writes it, if none does: a
 /// file outside any tree, or in the tree params; a file that is also a
 /// directory; and a file no declaration matches, or two do. Go: productOf.
 fn product_of(
-    l: &RegisteredConverter,
+    l: &RegisteredMorphism,
     input: &InputId,
     made: &jenny::FS,
 ) -> (BTreeMap<String, Vec<u8>>, Notes) {
@@ -894,14 +892,14 @@ pub(crate) fn nothing() -> Claims {
 }
 
 impl CorpusPlan {
-    /// The last file converter on the path to `typ`, and the last there
-    /// that the package doesn't own. Go: fileConvertersOnPath.
-    pub(crate) fn file_converters_on_path(
+    /// The last file morphism on the path to `typ`, and the last there
+    /// that the package doesn't own. Go: fileMorphismsOnPath.
+    pub(crate) fn file_morphisms_on_path(
         &self,
         mut typ: Ty,
     ) -> (
-        Option<Arc<RegisteredConverter>>,
-        Option<Arc<RegisteredConverter>>,
+        Option<Arc<RegisteredMorphism>>,
+        Option<Arc<RegisteredMorphism>>,
     ) {
         let (mut last, mut unowned) = (None, None);
         while typ != self.root.go_type {
@@ -917,14 +915,14 @@ impl CorpusPlan {
         (last, unowned)
     }
 
-    /// The last file converter on the path to `typ` that an update of fate
-    /// `f` reaches: before the converter where converting stops, if it
+    /// The last file morphism on the path to `typ` that an update of fate
+    /// `f` reaches: before the morphism where the input stops, if it
     /// stops.
-    pub(crate) fn reran(&self, mut typ: Ty, f: &UpdateFate) -> Option<Arc<RegisteredConverter>> {
+    pub(crate) fn reran(&self, mut typ: Ty, f: &UpdateFate) -> Option<Arc<RegisteredMorphism>> {
         let mut reached = f.stop().is_none();
         while typ != self.root.go_type {
             let l = &self.producer[&typ];
-            reached = reached || f.stop().is_some_and(|b| Arc::ptr_eq(l, &b.converter));
+            reached = reached || f.stop().is_some_and(|b| Arc::ptr_eq(l, &b.morphism));
             if reached && l.file {
                 return Some(l.clone());
             }
@@ -934,7 +932,7 @@ impl CorpusPlan {
     }
 }
 
-/// What the update does with a case: converting stops before it, its probe
+/// What the update does with a case: the input stops before it, its probe
 /// says the input isn't for it, its probe has a fault there, or it runs. Go:
 /// updateFate, a struct of a stoppage and flags, whose words fateWords
 /// refuses, by panicking, for a fate whose fields no one kind gives; here
@@ -944,9 +942,9 @@ pub(crate) enum UpdateFate {
     /// The update runs the case.
     #[default]
     Runs,
-    /// Converting stops before the case, where a converter on its path
+    /// The input stops before the case, where a morphism on its path
     /// failed, or, for a broken stoppage, where a problem of a file
-    /// converter's case keeps the update from writing it. Go: stop,
+    /// morphism's case keeps the update from writing it. Go: stop,
     /// compared by identity.
     Stopped(Rc<Stoppage>),
     /// The probe says the input isn't for the test, for this reason. Go:
@@ -963,7 +961,7 @@ impl UpdateFate {
         matches!(self, UpdateFate::Runs)
     }
 
-    /// Where converting stops before the case, if it does. Go: stop.
+    /// Where the input stops before the case, if it does. Go: stop.
     pub(crate) fn stop(&self) -> Option<&Rc<Stoppage>> {
         match self {
             UpdateFate::Stopped(b) => Some(b),
@@ -994,7 +992,7 @@ impl UpdateFate {
     }
 
     /// Whether two fates are one as a closing tells them: Go's same, which
-    /// compares two stoppages by the converter that failed, and the rest by
+    /// compares two stoppages by the morphism that failed, and the rest by
     /// the probe's reason and fault, not by whether the fault is a panic.
     pub(crate) fn same(&self, g: &UpdateFate) -> bool {
         match (self.stop(), g.stop()) {

@@ -68,9 +68,9 @@ module example.com/sheets/cli
 == perturbation/in-testdata/in/module/testdata/format/format_test.go 20 ==
 package format_test
 
-== perturbation/in-testdata/in/module/testdata/hypercase/go/testdata~format/registry.json 376 ==
+== perturbation/in-testdata/in/module/testdata/hypercase/go/testdata~format/registry.json 375 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "testdata/cli/corpus",
   "testFiles": [
     "[^._]*_test.go"
@@ -86,7 +86,7 @@ package format_test
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }
@@ -166,9 +166,9 @@ package format_test
 == perturbation/nested-module/in/module/inner/go.mod 32 ==
 module example.com/sheets/inner
 
-== perturbation/nested-module/in/module/testdata/hypercase/go/inner~format/registry.json 373 ==
+== perturbation/nested-module/in/module/testdata/hypercase/go/inner~format/registry.json 372 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "inner/cli/corpus",
   "testFiles": [
     "[^._]*_test.go"
@@ -184,7 +184,7 @@ module example.com/sheets/inner
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }
@@ -262,9 +262,9 @@ module example.com/sheets/cli
 == perturbation/underscored/in/module/_x/format/format_test.go 20 ==
 package format_test
 
-== perturbation/underscored/in/module/testdata/hypercase/go/_x~format/registry.json 370 ==
+== perturbation/underscored/in/module/testdata/hypercase/go/_x~format/registry.json 369 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "_x/cli/corpus",
   "testFiles": [
     "[^._]*_test.go"
@@ -280,7 +280,7 @@ package format_test
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }

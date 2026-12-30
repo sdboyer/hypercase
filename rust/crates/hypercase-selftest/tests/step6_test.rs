@@ -1,8 +1,8 @@
 // Ported from github.com/sdboyer/hypercase/step6_test.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! Step 6: corpus types and converters, over the ladder of the fixtures'
-//! converters.
+//! Step 6: corpus types and morphisms, over the ladder of the fixtures'
+//! morphisms.
 
 mod common;
 
@@ -22,7 +22,7 @@ fn test_ladder() {
         for a in ["fine", "stray", "loop", "both", "noisy"] {
             s.cat_input(&format!("testdata/script/{a}.txtar"));
         }
-        // A converter's case records its function's error once, and its
+        // A morphism's case records its function's error once, and its
         // stderr.
         s.has_sections(
             "testdata/script/stray.txtar",
@@ -70,7 +70,7 @@ fn test_ladder() {
             &[("out/parse/rust/stderr.txt", "parse: a warning\n")],
             &["out/parse/rust/error.txt"],
         );
-        // A converter and a suite's run receive the archive's name.
+        // A morphism and a suite's run receive the archive's name.
         s.has_sections(
             "testdata/script/fine.txtar",
             &[
@@ -89,18 +89,18 @@ fn test_ladder() {
         s.contains(
             &r,
             &[
-                "script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
-                "script/stray: converting stopped at parse, on format's path, where the converter returned an error",
-                "script/stray: converting stopped at parse, on resolve's path, where the converter returned an error",
-                "script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
-                // Converting stopped before it, so resolve's case isn't
+                "script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
+                "script/stray: the input stopped at parse, on format's path, where the morphism returned an error",
+                "script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error",
+                "script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
+                // The input stopped before it, so resolve's case isn't
                 // checked for the error both states.
-                "script/both: converting stopped at parse, on resolve's path, where the converter returned an error",
+                "script/both: the input stopped at parse, on resolve's path, where the morphism returned an error",
             ],
         );
         s.result(&r, "script/loop/format", Status::Pass);
         s.result(&r, "script/loop/resolve", Status::Pass);
-        // The probe of a suite before which converting stopped isn't
+        // The probe of a suite before which the input stopped isn't
         // called.
         s.lacks(&r, &["evaluate's probe says no"]);
         s.done();
@@ -134,7 +134,7 @@ fn ran_in_order(s: &mut Sandbox, r: &Run, tests: &[&str]) {
 }
 
 /// An input's cases run in test-name order, whatever order they were
-/// registered in, and each converter's function runs once per input, when
+/// registered in, and each morphism's function runs once per input, when
 /// the first case that needs its product runs.
 #[test]
 fn test_case_order() {
@@ -180,7 +180,7 @@ fn test_two_orders() {
         let mut errors = Vec::new();
         for (fixture, reg) in [
             ("ladder", "ladder"),
-            ("converter-errors", "ladder"),
+            ("morphism-errors", "ladder"),
             ("render", "ladder-render"),
             ("chain", "chain"),
             ("chain-past", "chain-past"),
@@ -228,13 +228,13 @@ fn test_two_orders() {
     });
 }
 
-/// A converter's test judges its case as a suite's does, and a case before
-/// which converting stopped runs no test. The update writes no case whose
+/// A morphism's test judges its case as a suite's does, and a case before
+/// which the input stopped runs no test. The update writes no case whose
 /// test fails or panics, but one a gap marks.
 #[test]
-fn test_converter_errors() {
-    run("TestConverterErrors", || {
-        let mut s = sandbox("TestConverterErrors", "converter-errors");
+fn test_morphism_errors() {
+    run("TestMorphismErrors", || {
+        let mut s = sandbox("TestMorphismErrors", "morphism-errors");
         let gapped = s.read("testdata/script/gapped.txtar");
         let gapped_files = s.files_of("testdata/script/gapped.txtar");
         let panics_gapped = s.files_of("testdata/script/panics-gapped.txtar");
@@ -243,8 +243,8 @@ fn test_converter_errors() {
         let panics_files = s.files_of("testdata/script/panics.txtar");
         let unstated = "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this case.";
         let quiet = "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this case.";
-        let stopped_gap = "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\nRemove the line, or fix the converter or the input.";
-        let stopped_orphan = "out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+        let stopped_gap = "gaps, line 1, marks the case, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it, so the case runs nothing.\nRemove the line, or fix the morphism or the input.";
+        let stopped_orphan = "out/evaluate/values.txt is recorded, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
         let panics =
             "parse panicked: parse: boom\nFix the code. An update writes nothing for this case.";
         for update in [false, true] {
@@ -257,7 +257,7 @@ fn test_converter_errors() {
                     stopped_gap,
                     stopped_orphan,
                     panics,
-                    "script/panics: converting stopped at parse, on evaluate's path, where the converter panicked on the input.",
+                    "script/panics: the input stopped at parse, on evaluate's path, where the morphism panicked on the input.",
                 ],
             );
             s.result(&r, "script/gapped/parse", Status::Pass);
@@ -267,7 +267,7 @@ fn test_converter_errors() {
         }
         // The update writes nothing of the cases that fail or panic, keeps the
         // known gaps' files, and leaves the orphan of the case before which
-        // converting stopped in place.
+        // the input stopped in place.
         s.same_files("testdata/script/unstated.txtar", &unstated_files);
         s.same_files("testdata/script/panics.txtar", &panics_files);
         s.same_files("testdata/script/gapped.txtar", &gapped_files);
@@ -355,7 +355,7 @@ fn test_render_error() {
 fn test_paths() {
     run("TestPaths", || {
         let mut s = sandbox("TestPaths", "ladder");
-        let two_paths = "from the corpus type hypercase_selftest::fixtures::Script, of testdata/script/, hypercase_selftest::fixtures::converters::Graph, which the suite evaluate consumes, is reached by 2 paths:\n  hypercase_selftest::fixtures::Script → direct → hypercase_selftest::fixtures::converters::Graph\n  hypercase_selftest::fixtures::Script → parse → hypercase_selftest::fixtures::converters::Parsed → resolve → hypercase_selftest::fixtures::converters::Graph\nThere must be exactly one path to each type a test consumes. Remove a converter, or give the paths distinct product types.";
+        let two_paths = "from the corpus type hypercase_selftest::fixtures::Script, of testdata/script/, hypercase_selftest::fixtures::morphisms::Graph, which the suite evaluate consumes, is reached by 2 paths:\n  hypercase_selftest::fixtures::Script → direct → hypercase_selftest::fixtures::morphisms::Graph\n  hypercase_selftest::fixtures::Script → parse → hypercase_selftest::fixtures::morphisms::Parsed → resolve → hypercase_selftest::fixtures::morphisms::Graph\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.";
         for reg in ["two-paths", "split"] {
             let r = s.normal(reg, &[]);
             s.fails(
@@ -369,13 +369,13 @@ fn test_paths() {
         }
         let r = s.update("split-second", &[]);
         s.passes(&r);
-        // Under ladder, converting stops before the cases of evaluate that
+        // Under ladder, the input stops before the cases of evaluate that
         // direct let run, so their inputs files are orphans, for a person
         // to delete.
         for a in ["both", "loop"] {
             s.edit(
                 &format!("testdata/script/{a}.txtar"),
-                "delete the inputs of evaluate's case, before which converting stops under ladder",
+                "delete the inputs of evaluate's case, before which the input stops under ladder",
                 drop_sections("out/evaluate/rust/inputs"),
             );
         }
@@ -384,18 +384,18 @@ fn test_paths() {
         let r = s.normal("cycle", &[]);
         s.fails(
             &r,
-            &["hypercase_selftest::fixtures::converters::Graph, which the converter back and the suite evaluate consume, is reached through the cycle resolve, back, so by more than one path:\n  hypercase_selftest::fixtures::Script → parse → hypercase_selftest::fixtures::converters::Parsed → resolve → hypercase_selftest::fixtures::converters::Graph"],
+            &["hypercase_selftest::fixtures::morphisms::Graph, which the morphism back and the suite evaluate consume, is reached through the cycle resolve, back, so by more than one path:\n  hypercase_selftest::fixtures::Script → parse → hypercase_selftest::fixtures::morphisms::Parsed → resolve → hypercase_selftest::fixtures::morphisms::Graph"],
         );
         s.none_below(&r, "", Status::Pass);
         let r = s.normal("unreached", &[]);
         s.fails(
             &r,
-            &["the suite evaluate consumes hypercase_selftest::fixtures::converters::Graph, which no registered corpus type reaches.\nRegister the converter that produces it, or the corpus type."],
+            &["the suite evaluate consumes hypercase_selftest::fixtures::morphisms::Graph, which no registered corpus type reaches.\nRegister the morphism that produces it, or the corpus type."],
         );
-        let r = s.normal("fs-converter", &[]);
+        let r = s.normal("fs-morphism", &[]);
         s.fails(
             &r,
-            &["the converter parse-raw consumes fs.FS, which no corpus type is. A converter consumes a corpus type, for the raw trees, or a stage another converter reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it."],
+            &["the morphism parse-raw consumes fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it."],
         );
         s.done();
     });
@@ -429,22 +429,22 @@ fn test_two_corpus_types() {
     });
 }
 
-/// A converter that returns no product and no error fails at its own case,
-/// and converting stops there, before the tests over its product, whose
-/// type is an interface: a suite with a probe, and a converter. Its case
+/// A morphism that returns no product and no error fails at its own case,
+/// and the input stops there, before the tests over its product, whose
+/// type is an interface: a suite with a probe, and a morphism. Its case
 /// fails whether or not a gap marks it: it has no outcome, so no
 /// verdict to mark.
 ///
-/// A converter's run here returns its product or an error, so it can't
+/// A morphism's run here returns its product or an error, so it can't
 /// return neither, and pick returns its product: pending.txt lists the
 /// test, by the reason form.
 #[test]
-fn test_converter_no_product() {
-    run("TestConverterNoProduct", || {
-        let mut s = sandbox("TestConverterNoProduct", "no-product");
+fn test_morphism_no_product() {
+    run("TestMorphismNoProduct", || {
+        let mut s = sandbox("TestMorphismNoProduct", "no-product");
         let none = s.files_of("testdata/script/none.txtar");
         let marked = s.files_of("testdata/script/marked.txtar");
-        let no_product = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.";
+        let no_product = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.";
         let none_msg = format!("script/none: pick returns no product.\n{no_product}");
         let marked_msg = format!(
             "script/marked: pick returns no product, and a gap marks its case.\n{no_product}"
@@ -452,9 +452,9 @@ fn test_converter_no_product() {
         let want = [
             none_msg.as_str(),
             marked_msg.as_str(),
-            "script/none: converting stopped at pick, on walk's path, where the converter has no product for the input: it returned no product and no error.",
-            "script/none: converting stopped at pick, on unpick's path, where the converter has no product for the input: it returned no product and no error.",
-            "script/none: converting stopped at pick, on format's path, where the converter has no product for the input: it returned no product and no error.",
+            "script/none: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.",
+            "script/none: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.",
+            "script/none: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.",
         ];
         let cases = |s: &mut Sandbox, r: &Run| {
             s.result(r, "script/marked/pick", Status::Fail);
@@ -492,14 +492,14 @@ fn test_converter_no_product() {
     });
 }
 
-/// A value converter writes files with t.write_file, a rendering of its product
+/// A value morphism writes files with t.write_file, a rendering of its product
 /// among them, as a suite's test does: they are its case's, under
-/// out/<converter>/<lang>/, its outputs declare them, and a normal run compares
+/// out/<morphism>/<lang>/, its outputs declare them, and a normal run compares
 /// each with its golden, apart from the product the tests past it read.
 #[test]
-fn test_converter_write_file() {
-    run("TestConverterWriteFile", || {
-        let mut s = sandbox("TestConverterWriteFile", "ladder");
+fn test_morphism_write_file() {
+    run("TestMorphismWriteFile", || {
+        let mut s = sandbox("TestMorphismWriteFile", "ladder");
         let fine = "testdata/script/fine.txtar";
         let r = s.update("ladder", &[]);
         s.passes(&r);
@@ -546,19 +546,19 @@ fn test_converter_write_file() {
     });
 }
 
-/// A converter whose run ends through t.fatal returns no product and no
-/// error, a fault of its case, whose message quotes what the converter
-/// said. An update writes nothing for the case, and converting stops at the
-/// converter for the cases past it. t.fatal ends the run whether or not the
+/// A morphism whose run ends through t.fatal returns no product and no
+/// error, a fault of its case, whose message quotes what the morphism
+/// said. An update writes nothing for the case, and the input stops at the
+/// morphism for the cases past it. t.fatal ends the run whether or not the
 /// code under test catches its unwind.
 ///
 /// Go's step that calls a runtime.Goexit T didn't make has no counterpart:
 /// hypercase's T models no Go testing package, so the rewrite table drops
 /// it.
 #[test]
-fn test_converter_fatal() {
-    run("TestConverterFatal", || {
-        let mut s = sandbox("TestConverterFatal", "ladder");
+fn test_morphism_fatal() {
+    run("TestMorphismFatal", || {
+        let mut s = sandbox("TestMorphismFatal", "ladder");
         let fine = "testdata/script/fine.txtar";
         let r = s.update("ladder", &[]);
         s.passes(&r);
@@ -567,7 +567,7 @@ fn test_converter_fatal() {
             "parse ends its run through t.Fatal",
             insert("in/parse/fatal", "can't read the script\n", "out/"),
         );
-        let fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.";
+        let fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.";
         let r = s.update("ladder", &[]);
         s.fails(&r, &[fault]);
         s.result(&r, "script/fine/parse", Status::Fail);
@@ -599,7 +599,7 @@ fn test_converter_fatal() {
         let r = s.normal("ladder", &[]);
         s.fails(
             &r,
-            &["parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case."],
+            &["parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case."],
         );
         s.result(&r, "script/fine/parse", Status::Fail);
         s.lacks(&r, &["parse failed too"]);
@@ -607,18 +607,18 @@ fn test_converter_fatal() {
     });
 }
 
-/// A converter's cleanups run when its input's run ends, once every case
-/// past the converter has read its product. They come after the converter's
+/// A morphism's cleanups run when its input's run ends, once every case
+/// past the morphism has read its product. They come after the morphism's
 /// verdict, so a failure from one panics, and says so. The panic fails the
 /// input's archive, which reports it, and the other inputs run on.
 ///
-/// Go's cleanup also logs whether the converter's Context is canceled, in
+/// Go's cleanup also logs whether the morphism's Context is canceled, in
 /// its run and in the cleanup: hypercase's T has no Context, so the fixture
 /// logs neither, as rules of the rewrite table say.
 #[test]
-fn test_converter_cleanup() {
-    run("TestConverterCleanup", || {
-        let mut s = sandbox("TestConverterCleanup", "ladder");
+fn test_morphism_cleanup() {
+    run("TestMorphismCleanup", || {
+        let mut s = sandbox("TestMorphismCleanup", "ladder");
         let fine = "testdata/script/fine.txtar";
         s.edit(
             fine,
@@ -628,7 +628,7 @@ fn test_converter_cleanup() {
         let r = s.update("ladder", &[]);
         s.fails(
             &r,
-            &["A cleanup of the converter parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A converter's cleanups run when its input's run ends, after the converter's verdict, so they call nothing of T's that writes."],
+            &["A cleanup of the morphism parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A morphism's cleanups run when its input's run ends, after the morphism's verdict, so they call nothing of T's that writes."],
         );
         s.result(&r, "script/fine", Status::Fail);
         s.result(&r, "script/fine/format", Status::Pass);
@@ -642,12 +642,12 @@ fn test_converter_cleanup() {
 }
 
 /// A base input's run ends after its archive's variants, so the cleanups of
-/// its converters run once the variants' cases have run too. Not in Go's
+/// its morphisms run once the variants' cases have run too. Not in Go's
 /// tests: Go's variants are subtests of the archive's Go test, whose end
-/// runs the base input's converters' cleanups.
+/// runs the base input's morphisms' cleanups.
 #[test]
-fn test_converter_cleanup_after_variants() {
-    let mut s = sandbox("TestConverterCleanupAfterVariants", "ladder");
+fn test_morphism_cleanup_after_variants() {
+    let mut s = sandbox("TestMorphismCleanupAfterVariants", "ladder");
     let fine = "testdata/script/fine.txtar";
     s.edit(
         fine,
@@ -664,7 +664,7 @@ fn test_converter_cleanup_after_variants() {
     let r = s.update("ladder", &[]);
     s.fails(
         &r,
-        &["A cleanup of the converter parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned."],
+        &["A cleanup of the morphism parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned."],
     );
     s.result(&r, "script/fine", Status::Fail);
     s.result(&r, "script/fine/variant/plain/format", Status::Pass);
@@ -675,31 +675,31 @@ fn test_converter_cleanup_after_variants() {
     s.finish();
 }
 
-/// A converter's error is the one its run returns, and a converter writes
-/// no stdout.txt, so a converter that calls t.write_error or t.stdout
+/// A morphism's error is the one its run returns, and a morphism writes
+/// no stdout.txt, so a morphism that calls t.write_error or t.stdout
 /// misuses T, a fault of its case. The update writes nothing for the case,
-/// and converting stops at the converter for the cases past it.
+/// and the input stops at the morphism for the cases past it.
 #[test]
-fn test_converter_t_misuse() {
-    run("TestConverterTMisuse", || {
-        let mut s = sandbox("TestConverterTMisuse", "ladder");
+fn test_morphism_t_misuse() {
+    run("TestMorphismTMisuse", || {
+        let mut s = sandbox("TestMorphismTMisuse", "ladder");
         let misuses = [
             (
                 "write-error",
                 "-- in/parse/write-error --\nA1: unexpected \"-\"\n",
-                "The converter parse called WriteError, and a converter's error is the one its Run returns.\nFix the converter. An update writes nothing for this case.",
+                "The morphism parse called WriteError, and a morphism's error is the one its Run returns.\nFix the morphism. An update writes nothing for this case.",
             ),
             (
                 "stdout",
                 "-- in/parse/stdout --\nparsed\n",
-                "The converter parse called Stdout, and a converter writes no stdout.txt.\nFix the converter: what it writes to Stderr is its stderr.txt. An update writes nothing for this case.",
+                "The morphism parse called Stdout, and a morphism writes no stdout.txt.\nFix the morphism: what it writes to Stderr is its stderr.txt. An update writes nothing for this case.",
             ),
         ];
         for (name, instruction, _) in misuses {
             s.write(
                 &format!("testdata/script/{name}.txtar"),
-                format!("A converter that misuses T: {name}.\n{instruction}").as_bytes(),
-                "a case whose converter misuses T",
+                format!("A morphism that misuses T: {name}.\n{instruction}").as_bytes(),
+                "a case whose morphism misuses T",
             );
         }
         let want: Vec<&str> = misuses.iter().map(|m| m.2).collect();
@@ -716,7 +716,7 @@ fn test_converter_t_misuse() {
             s.has_sections(&rel, &[], &["out/parse/rust/"]);
             if s.merged(&rel).section("out/parse/rust/outcome").is_some() {
                 s.error(format!(
-                    "the update wrote parse's outcome for {name}, whose converter misuses T"
+                    "the update wrote parse's outcome for {name}, whose morphism misuses T"
                 ));
             }
         }
@@ -727,29 +727,29 @@ fn test_converter_t_misuse() {
     });
 }
 
-/// Go's converter-no-run, bare-converter, use-suite and own-other are
+/// Go's morphism-no-run, bare-morphism, use-suite and own-other are
 /// refusals of misuses that don't compile here, as hypercase's compile_fail
 /// doctests show, and rules of the rewrite table drop their runs from the
 /// transcript.
 #[test]
-fn test_converter_refusals() {
-    run("TestConverterRefusals", || {
-        let mut s = sandbox("TestConverterRefusals", "ladder");
+fn test_morphism_refusals() {
+    run("TestMorphismRefusals", || {
+        let mut s = sandbox("TestMorphismRefusals", "ladder");
         for (reg, want) in [
             (
                 "fs-product",
-                "hypercase: the converter copy is a hypercase.Converter, and its product, hypercase_selftest::fixtures::Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
+                "hypercase: the morphism copy is a hypercase.Morphism, and its product, hypercase_selftest::fixtures::Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
             ),
             (
-                "converter-stdout",
-                "hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
+                "morphism-stdout",
+                "hypercase: the morphism parse declares the output stdout.txt, which a morphism never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
             ),
             (
-                "converter-via",
-                r#"hypercase: the converter import declares an output with the pattern "via/import/parse/*", under via/, where an inputs file names a file converter's product. Declare the output outside via/."#,
+                "morphism-via",
+                r#"hypercase: the morphism import declares an output with the pattern "via/import/parse/*", under via/, where an inputs file names a file morphism's product. Declare the output outside via/."#,
             ),
             (
-                "converter-bad-name",
+                "morphism-bad-name",
                 "hypercase: the name breaks the naming rule",
             ),
             (
@@ -770,31 +770,31 @@ fn test_converter_refusals() {
             ),
             (
                 "dir-twice",
-                "hypercase: two corpus types declare the directory script: hypercase_selftest::fixtures::Script and hypercase_selftest::fixtures::converters::Grid. An archive's directory gives its type; declare another directory for one of them.",
+                "hypercase: two corpus types declare the directory script: hypercase_selftest::fixtures::Script and hypercase_selftest::fixtures::morphisms::Grid. An archive's directory gives its type; declare another directory for one of them.",
             ),
             (
                 "dir-twice-calls",
-                "hypercase: two corpus types declare the directory script: hypercase_selftest::fixtures::Script and hypercase_selftest::fixtures::converters::Grid.",
+                "hypercase: two corpus types declare the directory script: hypercase_selftest::fixtures::Script and hypercase_selftest::fixtures::morphisms::Grid.",
             ),
             (
-                "converter-suite-name",
-                "hypercase: two tests are named parse: the converter parse, from hypercase_selftest::fixtures::Script to hypercase_selftest::fixtures::converters::Parsed, and the suite parse, over hypercase_selftest::fixtures::Script. Test names are unique; rename one.",
+                "morphism-suite-name",
+                "hypercase: two tests are named parse: the morphism parse, from hypercase_selftest::fixtures::Script to hypercase_selftest::fixtures::morphisms::Parsed, and the suite parse, over hypercase_selftest::fixtures::Script. Test names are unique; rename one.",
             ),
             (
-                "converter-suite-name-calls",
-                "hypercase: two tests are named parse: the suite parse, over hypercase_selftest::fixtures::Script, and the converter parse, from hypercase_selftest::fixtures::Script to hypercase_selftest::fixtures::converters::Parsed. Test names are unique; rename one.",
+                "morphism-suite-name-calls",
+                "hypercase: two tests are named parse: the suite parse, over hypercase_selftest::fixtures::Script, and the morphism parse, from hypercase_selftest::fixtures::Script to hypercase_selftest::fixtures::morphisms::Parsed. Test names are unique; rename one.",
             ),
             (
-                "two-converters-name",
-                "hypercase: two tests are named parse: the converter parse, from hypercase_selftest::fixtures::Script to hypercase_selftest::fixtures::converters::Parsed, and the converter parse, from hypercase_selftest::fixtures::converters::Grid to hypercase_selftest::fixtures::converters::Parsed. Test names are unique; rename one.",
+                "two-morphisms-name",
+                "hypercase: two tests are named parse: the morphism parse, from hypercase_selftest::fixtures::Script to hypercase_selftest::fixtures::morphisms::Parsed, and the morphism parse, from hypercase_selftest::fixtures::morphisms::Grid to hypercase_selftest::fixtures::morphisms::Parsed. Test names are unique; rename one.",
             ),
             (
                 "own-and-use",
-                "hypercase: the converter parse is given to both hypercase.Own and hypercase.Use. A package owns a converter, or only uses it: pass it to one.",
+                "hypercase: the morphism parse is given to both hypercase.Own and hypercase.Use. A package owns a morphism, or only uses it: pass it to one.",
             ),
             (
                 "own-and-use-calls",
-                "hypercase: the converter parse is given to both hypercase.Own and hypercase.Use.",
+                "hypercase: the morphism parse is given to both hypercase.Own and hypercase.Use.",
             ),
         ] {
             let r = s.normal(reg, &[]);
@@ -802,26 +802,26 @@ fn test_converter_refusals() {
             s.no_results(&r);
         }
         // A pattern that matches stdout.txt among others, as one for the
-        // converter's renderings does, is accepted.
-        let r = s.normal("converter-txt", &[]);
+        // morphism's renderings does, is accepted.
+        let r = s.normal("morphism-txt", &[]);
         if let Some(refusal) = &r.records.refusal {
             s.error(format!(
-                "converter-txt is refused, and shouldn't be: {refusal}"
+                "morphism-txt is refused, and shouldn't be: {refusal}"
             ));
         }
         s.done();
     });
 }
 
-/// A converter's test that no archive reaches is no failure; a suite's is.
-/// A converter's test that asks has of a flaw the package doesn't register
+/// A morphism's test that no archive reaches is no failure; a suite's is.
+/// A morphism's test that asks has of a flaw the package doesn't register
 /// fails each case it runs on, and one registered in a later register call
 /// is found.
 #[test]
-fn test_converter_relations() {
-    run("TestConverterRelations", || {
-        let mut s = sandbox("TestConverterRelations", "no-archive");
-        let r = s.normal("converter-only", &[]);
+fn test_morphism_relations() {
+    run("TestMorphismRelations", || {
+        let mut s = sandbox("TestMorphismRelations", "no-archive");
+        let r = s.normal("morphism-only", &[]);
         s.passes(&r);
         let r = s.update("calc-only", &[]);
         s.fails(
@@ -834,33 +834,33 @@ fn test_converter_relations() {
             b"A script parse reads.\n",
             "an archive parse runs on",
         );
-        let r = s.update("converter-only", &[]);
+        let r = s.update("morphism-only", &[]);
         s.passes(&r);
-        let r = s.normal("converter-reads-unregistered", &[]);
+        let r = s.normal("morphism-reads-unregistered", &[]);
         s.fails(
             &r,
             &["The test called Has with the flaw malformed, and the package registers no flaw of that name.\nRegister the flaw, or fix the test."],
         );
         s.result(&r, "script/fine/parse", Status::Fail);
-        let r = s.normal("converter-reads-later", &[]);
+        let r = s.normal("morphism-reads-later", &[]);
         s.passes(&r);
         s.done();
     });
 }
 
 #[test]
-fn test_converter_descriptions() {
-    run("TestConverterDescriptions", || {
-        let mut s = sandbox("TestConverterDescriptions", "ladder");
+fn test_morphism_descriptions() {
+    run("TestMorphismDescriptions", || {
+        let mut s = sandbox("TestMorphismDescriptions", "ladder");
         let want = [
             "the corpus type hypercase_selftest::fixtures::Script, of testdata/script/, has no description.\nAdd one: it says what the type's inputs are, in prose.",
-            "the converter parse has no description.\nAdd one: it says what the converter does, in prose.",
-            "the converter parse declares the output error.txt with no description.\nAdd one: it says what the files hold, in prose.",
+            "the morphism parse has no description.\nAdd one: it says what the morphism does, in prose.",
+            "the morphism parse declares the output error.txt with no description.\nAdd one: it says what the files hold, in prose.",
         ];
-        let r = s.normal("converter-nodesc", &[]);
+        let r = s.normal("morphism-nodesc", &[]);
         s.fails(&r, &want);
         // An update fails too, and still writes the outputs.
-        let r = s.update("converter-nodesc", &[]);
+        let r = s.update("morphism-nodesc", &[]);
         s.fails(&r, &want);
         s.has_sections(
             "testdata/script/stray.txtar",

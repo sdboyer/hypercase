@@ -20,8 +20,8 @@
 //! a section's marker line starts with, and isn't `all inputs`.
 //!
 //! The file names a section without the language of the hypercase that
-//! wrote it, as [`written`] writes it: a file of a file converter's product
-//! without the language of the converter's case, `via/parse/cells/A1` for
+//! wrote it, as [`written`] writes it: a file of a file morphism's product
+//! without the language of the morphism's case, `via/parse/cells/A1` for
 //! the section `via/parse/go/cells/A1` in Go's inputs file, and for
 //! `via/parse/rust/cells/A1` in Rust's; and a section of a perturbation's
 //! variant without the variant's language, `perturbation/looped/in/sheet/A1`

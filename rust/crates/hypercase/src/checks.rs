@@ -27,7 +27,7 @@ use crate::run::{Called, Runner, and_list, call, problem_list};
 use crate::toolchain::{LANG, LATER_UPDATES, ROOT_POSSESSIVE, UPDATE_ORDER, UPDATE_RUNS};
 
 /// A corpus check: an assertion about a group of cases, read from their
-/// committed files. It never runs a suite, a converter or a perturbation.
+/// committed files. It never runs a suite, a morphism or a perturbation.
 /// The package that registers it owns it, and [`main`](crate::main) runs it
 /// as the case `checks/<name>`, once the package's cases have run.
 ///
@@ -132,15 +132,15 @@ pub struct Case {
     pub outcome: Option<Outcome>,
     /// The case's test, as its package's registry records it.
     pub entry: Entry,
-    /// The converters the test's input passes through from the input's
+    /// The morphisms the test's input passes through from the input's
     /// corpus type, nearest the test first, as the registry of the test's
     /// package records them: resolve, then parse, for evaluate's case of a
-    /// sheet, and past a file converter, resolve, parse, then import, for
+    /// sheet, and past a file morphism, resolve, parse, then import, for
     /// its case of a CSV that import makes a sheet of. Each is a
-    /// converter's test, in the test's language. Where the root-package
-    /// check passes, each converter's case of the input is the one the case
-    /// is built through: a package that uses a converter reaches it from
-    /// each corpus by the path the converter's owner records. It is empty
+    /// morphism's test, in the test's language. Where the root-package
+    /// check passes, each morphism's case of the input is the one the case
+    /// is built through: a package that uses a morphism reaches it from
+    /// each corpus by the path the morphism's owner records. It is empty
     /// for a test that consumes its corpus type, and for a suite that runs
     /// over its corpus's raw input views.
     pub path: Vec<TestId>,
@@ -151,7 +151,7 @@ pub struct Case {
     /// The case's committed files, the outcome among them, by their paths
     /// under `out/<test>/<lang>/`.
     pub files: BTreeMap<String, Vec<u8>>,
-    /// A file converter's committed product, by its files' paths under
+    /// A file morphism's committed product, by its files' paths under
     /// `via/<test>/<lang>/`, and empty when the input commits none. It is
     /// `None` for every other test.
     pub product: Option<BTreeMap<String, Vec<u8>>>,
@@ -203,11 +203,11 @@ pub struct Entry {
     pub classifier: Option<String>,
 }
 
-/// What a test is. Go: the strings "suite" and "converter".
+/// What a test is. Go: the strings "suite" and "morphism".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TestKind {
     Suite,
-    Converter,
+    Morphism,
 }
 
 impl Registrations {
@@ -593,7 +593,7 @@ impl Runner {
                     &s.description,
                     s.classifier.as_ref().map(|cl| cl.name.clone()),
                 ),
-                registry::TestEntry::Converter(l) => (TestKind::Converter, &l.description, None),
+                registry::TestEntry::Morphism(l) => (TestKind::Morphism, &l.description, None),
             };
             let e = Entry {
                 kind,
@@ -607,7 +607,7 @@ impl Runner {
             let paths = test.paths();
             for (i, corpus) in test.corpora().into_iter().enumerate() {
                 let path = paths[i]
-                    .converters
+                    .morphisms
                     .iter()
                     .map(|l| TestId::new(l, test.id.lang()))
                     .collect();
@@ -739,7 +739,7 @@ impl Runner {
                         let files = casemarks::committed(a.archive(), &c.id.out_dir(&test.id));
                         let product = d
                             .test(&test.id)
-                            .and_then(|l| l.converter())
+                            .and_then(|l| l.morphism())
                             .is_some_and(|l| l.file)
                             .then(|| casemarks::committed(a.archive(), &c.id.via_dir(&test.id)));
                         let outcome = match files.get(OUTCOME_FILE) {

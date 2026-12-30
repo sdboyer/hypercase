@@ -52,8 +52,8 @@ package ab_test
 == perturbation/in-testdata/in/module/testdata/sheets_test.go 20 ==
 package sheets_test
 
-== perturbation/in-testdata/in/module/testdata/testdata/hypercase/go/~/registry.json 308 ==
-{"format": 23, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+== perturbation/in-testdata/in/module/testdata/testdata/hypercase/go/~/registry.json 307 ==
+{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
 
 == perturbation/in-testdata/out/corpus-roots/inputs 28 ==
 registries.txt
@@ -116,8 +116,8 @@ module example.com/sheets/inner
 == perturbation/nested-module/in/module/inner/sheets_test.go 20 ==
 package sheets_test
 
-== perturbation/nested-module/in/module/inner/testdata/hypercase/go/~/registry.json 308 ==
-{"format": 23, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+== perturbation/nested-module/in/module/inner/testdata/hypercase/go/~/registry.json 307 ==
+{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
 
 == perturbation/nested-module/out/corpus-roots/inputs 28 ==
 registries.txt
@@ -174,8 +174,8 @@ package ab_test
 == perturbation/underscored/in/module/_x/sheets_test.go 20 ==
 package sheets_test
 
-== perturbation/underscored/in/module/_x/testdata/hypercase/go/~/registry.json 308 ==
-{"format": 23, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+== perturbation/underscored/in/module/_x/testdata/hypercase/go/~/registry.json 307 ==
+{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
 
 == perturbation/underscored/out/corpus-roots/inputs 28 ==
 registries.txt

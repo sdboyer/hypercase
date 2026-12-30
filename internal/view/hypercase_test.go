@@ -41,11 +41,11 @@ func goNames(names ...string) []string {
 
 // goTest is a test a test writes by hand, by its name, as the loader builds
 // it from the Go registries: by its Name and ID, and with its paths'
-// converters by theirs.
+// morphisms by theirs.
 func goTest(c Test) Test {
 	c.Name, c.ID = goName(c.Name), goID(c.Name)
 	for i := range c.Paths {
-		c.Paths[i].Converters = goNames(c.Paths[i].Converters...)
+		c.Paths[i].Morphisms = goNames(c.Paths[i].Morphisms...)
 	}
 	return c
 }
@@ -66,7 +66,7 @@ const (
 	wideA   = "testdata/grid/wide.txtar"
 )
 
-// sheets is a model of a small sheets project. Its converters go from CSV
+// sheets is a model of a small sheets project. Its morphisms go from CSV
 // to Sheet (import), Sheet to Parsed (parse), Parsed to Graph (resolve),
 // and Grid to Graph (gridparse); calc consumes Sheet, format Parsed,
 // evaluate Graph, and count the raw input view of the grid corpus. The csv
@@ -76,7 +76,7 @@ const (
 // has a hand-written variant, broken, and looped's variant; renamed
 // declined it, as its declined section says, and spill's variant is
 // missing: neither it nor a declined section is there. loop has only its
-// base, and looped declined it. empty's base is malformed, so converting
+// base, and looped declined it. empty's base is malformed, so the input
 // stops at parse, and looped and renamed declined it for one reason. The
 // grid corpus's wide has a gap on an evaluate case that doesn't exist. One
 // package, sheets, owns the perturbations.
@@ -91,8 +91,8 @@ func sheets() *Model {
 	fails := func(c Case) Case { c.Fails = true; return c }
 	known := func(c Case, gap string) Case { c.KnownGap, c.Gap = true, Text{{Text: gap}}; return c }
 	withFiles := func(c Case, files ...string) Case { c.Files = files; return c }
-	path := func(corpus string, converters ...string) Path {
-		return Path{Corpus: corpus, Converters: append([]string{}, converters...)}
+	path := func(corpus string, morphisms ...string) Path {
+		return Path{Corpus: corpus, Morphisms: append([]string{}, morphisms...)}
 	}
 	return &Model{
 		Format:   12,
@@ -106,10 +106,10 @@ func sheets() *Model {
 			goTest(Test{Name: "count", Kind: Suite, Consumes: "raw:grid", Corpora: []string{"grid"}, Paths: []Path{path("grid")}}),
 			goTest(Test{Name: "evaluate", Kind: Suite, Consumes: "Graph", Corpora: []string{"grid", "sheet"}, Paths: []Path{path("grid", "gridparse"), path("sheet", "resolve", "parse")}}),
 			goTest(Test{Name: "format", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: []Path{path("sheet", "parse")}}),
-			goTest(Test{Name: "gridparse", Kind: Converter, From: "Grid", To: "Graph", Corpora: []string{"grid"}, Paths: []Path{path("grid")}}),
-			goTest(Test{Name: "import", Kind: Converter, From: "CSV", To: "Sheet", Corpora: []string{"csv"}, Paths: []Path{path("csv")}}),
-			goTest(Test{Name: "parse", Kind: Converter, From: "Sheet", To: "Parsed", Corpora: []string{"csv", "sheet"}, Paths: []Path{path("csv", "import"), path("sheet")}}),
-			goTest(Test{Name: "resolve", Kind: Converter, From: "Parsed", To: "Graph", Corpora: []string{"sheet"}, Paths: []Path{path("sheet", "parse")}}),
+			goTest(Test{Name: "gridparse", Kind: Morphism, From: "Grid", To: "Graph", Corpora: []string{"grid"}, Paths: []Path{path("grid")}}),
+			goTest(Test{Name: "import", Kind: Morphism, From: "CSV", To: "Sheet", Corpora: []string{"csv"}, Paths: []Path{path("csv")}}),
+			goTest(Test{Name: "parse", Kind: Morphism, From: "Sheet", To: "Parsed", Corpora: []string{"csv", "sheet"}, Paths: []Path{path("csv", "import"), path("sheet")}}),
+			goTest(Test{Name: "resolve", Kind: Morphism, From: "Parsed", To: "Graph", Corpora: []string{"sheet"}, Paths: []Path{path("sheet", "parse")}}),
 		},
 		Corpora: []Corpus{
 			{
@@ -211,15 +211,15 @@ func hypercase(t *testing.T, m *Matrix, archive, test string) Hypercase {
 }
 
 // TestNewMatrixOrder: rows grouped by corpus type and tests by the type
-// each test consumes, both in converter order, a staircase: depth first
-// from each type no converter reaches, by ID, so the chain CSV, Sheet,
+// each test consumes, both in morphism order, a staircase: depth first
+// from each type no morphism reaches, by ID, so the chain CSV, Sheet,
 // Parsed stays together, the grid corpus's raw input view comes just before
 // its type, and Graph, which both chains reach, comes after both; in a test
-// group, suites, then converters; each test with one variant, itself.
+// group, suites, then morphisms; each test with one variant, itself.
 func TestNewMatrixOrder(t *testing.T) {
 	m := NewMatrix(sheets())
 	if want := []string{"CSV", "Sheet", "Parsed", "raw:grid", "Grid", "Graph"}; !reflect.DeepEqual(m.Order, want) {
-		t.Errorf("converter order %v, want %v", m.Order, want)
+		t.Errorf("morphism order %v, want %v", m.Order, want)
 	}
 	var groups [][]string
 	for _, cg := range m.TestGroups {
@@ -254,20 +254,20 @@ func TestNewMatrixOrder(t *testing.T) {
 	}
 }
 
-// TestNewMatrixOrderCycle: on a cycle of converters, which a run refuses
+// TestNewMatrixOrderCycle: on a cycle of morphisms, which a run refuses
 // but a registry can record, the types no walk from a root reaches come
 // after the rest, and every type is in the order once.
 func TestNewMatrixOrderCycle(t *testing.T) {
 	m := &Model{
 		Types: []Type{{ID: "A"}, {ID: "B"}, {ID: "R"}, {ID: "S"}},
 		Tests: []Test{
-			goTest(Test{Name: "ab", Kind: Converter, From: "A", To: "B"}),
-			goTest(Test{Name: "ba", Kind: Converter, From: "B", To: "A"}),
-			goTest(Test{Name: "rs", Kind: Converter, From: "R", To: "S"}),
+			goTest(Test{Name: "ab", Kind: Morphism, From: "A", To: "B"}),
+			goTest(Test{Name: "ba", Kind: Morphism, From: "B", To: "A"}),
+			goTest(Test{Name: "rs", Kind: Morphism, From: "R", To: "S"}),
 		},
 	}
 	if got, want := NewMatrix(m).Order, []string{"R", "S", "B", "A"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("converter order %v, want %v", got, want)
+		t.Errorf("morphism order %v, want %v", got, want)
 	}
 }
 
@@ -295,7 +295,7 @@ func TestNewMatrixReach(t *testing.T) {
 
 // inRust gives a model a Rust test of each name, as the loader builds it
 // from the Rust registries: Go's test of the name, over the corpus sheet
-// alone, its path from there through the Rust converters of the names Go's
+// alone, its path from there through the Rust morphisms of the names Go's
 // goes through, with a case of each of the corpus's inputs, Go's case of
 // it, but those of the variants a Go perturbation makes, as a Rust test
 // runs none.
@@ -315,11 +315,11 @@ func inRust(m *Model, names ...string) {
 			if p.Corpus != "sheet" {
 				continue
 			}
-			converters := []string{}
-			for _, l := range p.Converters {
-				converters = append(converters, rustID(byName[l]).String())
+			morphisms := []string{}
+			for _, l := range p.Morphisms {
+				morphisms = append(morphisms, rustID(byName[l]).String())
 			}
-			c.Paths = append(c.Paths, Path{Corpus: "sheet", Converters: converters})
+			c.Paths = append(c.Paths, Path{Corpus: "sheet", Morphisms: morphisms})
 		}
 		m.Tests = append(m.Tests, c)
 		cp := &m.Corpora[sheet]
@@ -409,7 +409,7 @@ func rawViews(m *Model, languages ...string) {
 	for _, l := range languages {
 		id := archive.NewTestID("count", l)
 		m.Tests = append(m.Tests, Test{Name: id.String(), ID: id, Kind: Suite, Consumes: registry.RawID("grid"), Corpora: []string{"grid"},
-			Paths: []Path{{Corpus: "grid", Converters: []string{}}}})
+			Paths: []Path{{Corpus: "grid", Morphisms: []string{}}}})
 		cp := &m.Corpora[slices.IndexFunc(m.Corpora, func(c Corpus) bool { return c.Name == "grid" })]
 		cp.Tests = append(cp.Tests, id.String())
 		for ri := range cp.Rows {
@@ -489,8 +489,8 @@ func TestNewMatrixRawViews(t *testing.T) {
 // language, are one test of the matrix, which names its test in each, by
 // language; the matrix's Tests are each language's, those of one test of
 // the matrix next to each other, and each input has a hypercase of each.
-// The paths of a test's languages through converters of the same names are
-// one path, each converter by its name, as Rust's format goes from sheet
+// The paths of a test's languages through morphisms of the same names are
+// one path, each morphism by its name, as Rust's format goes from sheet
 // through parse/rust and Go's through parse/go.
 func TestNewMatrixLanguages(t *testing.T) {
 	m := sheets()
@@ -552,7 +552,7 @@ func TestNewMatrixOwnVariants(t *testing.T) {
 	m.Corpora[2].Rows[0].Cases[3] = goCase(Case{Test: "format", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse", Files: []string{}, Product: []string{}})
 	inRust(m, "format", "parse")
 	mx := NewMatrix(m)
-	path := []Path{{Corpus: "sheet", Converters: []string{"parse/rust"}}}
+	path := []Path{{Corpus: "sheet", Morphisms: []string{"parse/rust"}}}
 	stopped := func(archive string) *Member {
 		return &Member{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", archive)}
 	}
@@ -576,7 +576,7 @@ func TestNewMatrixOwnVariants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"test":"format/rust","paths":[{"corpus":"sheet","converters":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"cases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}`; string(data) != want {
+	if want := `{"test":"format/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"cases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}`; string(data) != want {
 		t.Errorf("empty × format/rust's JSON\n got %s\nwant %s", data, want)
 	}
 	m.Matrix = mx
@@ -610,7 +610,7 @@ func TestNewMatrixOwnVariants(t *testing.T) {
 // builds, rather than show it otherwise: one with a case of a Rust test on
 // Go's looped's variant, whose sections and gap line the archive's grammar
 // refuses (archive's TestVariantProblems and TestBaseGapsWithPerturbations),
-// one whose test's path names a converter that is no test of the model,
+// one whose test's path names a morphism that is no test of the model,
 // which a registry's check refuses (registry's TestParse), and one whose
 // tests of one name consume two types, as Go's count over the raw input view
 // of grid and Rust's over those of grid and sheet, which the registries'
@@ -627,14 +627,14 @@ func TestNewMatrixRefuses(t *testing.T) {
 			looped.Cases = append(looped.Cases, Case{Test: "format/rust", TestID: archive.NewTestID("format", "rust"), Present: true, Outcome: "passed", State: "passed"})
 		}, "view: sheet/divide/perturbation/looped/go has a case of format/rust, a test of another language"},
 		{"a path through no test", func(m *Model) {
-			m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("format") })].Paths[0].Converters = []string{"reparse/go"}
+			m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("format") })].Paths[0].Morphisms = []string{"reparse/go"}
 		}, "view: format/go's path from sheet names reparse/go, which is no test of the model"},
 		{"tests of one name of two types", func(m *Model) {
 			rawViews(m, "rust")
 			m.Types = append(m.Types, Type{ID: registry.RawInput})
 			c := &m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == archive.NewTestID("count", "rust") })]
 			c.Consumes, c.Corpora = registry.RawInput, []string{"grid", "sheet"}
-			c.Paths = append(c.Paths, Path{Corpus: "sheet", Converters: []string{}})
+			c.Paths = append(c.Paths, Path{Corpus: "sheet", Morphisms: []string{}})
 		}, "view: count/go consumes raw:grid and count/rust raw, though a test of one name consumes one type"},
 	} {
 		func() {
@@ -656,10 +656,10 @@ func TestNewMatrixRefuses(t *testing.T) {
 func TestNewMatrixTwoPaths(t *testing.T) {
 	model := sheets()
 	model.Corpora = append(model.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: goNames("format"), Rows: []Row{}})
-	model.Tests = append(model.Tests, goTest(Test{Name: "reparse", Kind: Converter, From: "Sheet", To: "Parsed", Corpora: []string{"sheet2"}, Paths: []Path{{Corpus: "sheet2", Converters: []string{}}}}))
+	model.Tests = append(model.Tests, goTest(Test{Name: "reparse", Kind: Morphism, From: "Sheet", To: "Parsed", Corpora: []string{"sheet2"}, Paths: []Path{{Corpus: "sheet2", Morphisms: []string{}}}}))
 	for i := range model.Tests {
 		if c := &model.Tests[i]; c.ID == goID("format") {
-			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Converters: goNames("reparse")})
+			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Morphisms: goNames("reparse")})
 		}
 	}
 	m := NewMatrix(model)
@@ -708,10 +708,10 @@ func TestNewMatrixExpands(t *testing.T) {
 	v, vp, none := []string{AxisVariants}, []string{AxisVariants, AxisPaths}, []string{}
 	two := sheets()
 	two.Corpora = append(two.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: goNames("format"), Rows: []Row{}})
-	two.Tests = append(two.Tests, goTest(Test{Name: "reparse", Kind: Converter, From: "Sheet", To: "Parsed", Corpora: []string{"sheet2"}, Paths: []Path{{Corpus: "sheet2", Converters: []string{}}}}))
+	two.Tests = append(two.Tests, goTest(Test{Name: "reparse", Kind: Morphism, From: "Sheet", To: "Parsed", Corpora: []string{"sheet2"}, Paths: []Path{{Corpus: "sheet2", Morphisms: []string{}}}}))
 	for i := range two.Tests {
 		if c := &two.Tests[i]; c.ID == goID("format") {
-			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Converters: goNames("reparse")})
+			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Morphisms: goNames("reparse")})
 		}
 	}
 	bases := sheets()
@@ -809,7 +809,7 @@ func TestNewMatrixReadsIDs(t *testing.T) {
 	calc := goCase(Case{Test: "calc", Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
 	m := &Model{
 		Types: []Type{{ID: "Sheet", Corpus: "Sheet"}},
-		Tests: []Test{goTest(Test{Name: "calc", Kind: Suite, Consumes: "Sheet", Corpora: []string{"Sheet"}, Paths: []Path{{Corpus: "Sheet", Converters: []string{}}}})},
+		Tests: []Test{goTest(Test{Name: "calc", Kind: Suite, Consumes: "Sheet", Corpora: []string{"Sheet"}, Paths: []Path{{Corpus: "Sheet", Morphisms: []string{}}}})},
 		Corpora: []Corpus{{
 			Name: "Sheet", Type: "Sheet", Perturbations: []Perturbation{{Name: "looped", Gives: []string{}, Keeps: []string{}, Owner: "sheets", Lang: lang.Go}}, Tests: goNames("calc"),
 			Rows: []Row{
@@ -875,7 +875,7 @@ func TestNewMatrixVariants(t *testing.T) {
 }
 
 // TestNewMatrixHypercases: each hypercase holds a member for each variant
-// of its input: a case, or why it is none, stopped at a converter, skipped
+// of its input: a case, or why it is none, stopped at a morphism, skipped
 // by the probe, declined, with no outcome, or unreached, by type or because
 // the test doesn't run over the corpus; with the cases counted and marked,
 // and the n/a counted apart; a variant with no outcome with the text of the
@@ -900,8 +900,8 @@ func TestNewMatrixHypercases(t *testing.T) {
 		return ms
 	}
 	vs := []string{AxisVariants} // the axes a sheet input's hypercases expand: its variants
-	sheetPath := func(converters ...string) []Path {
-		return []Path{{Corpus: "sheet", Converters: append([]string{}, converters...)}}
+	sheetPath := func(morphisms ...string) []Path {
+		return []Path{{Corpus: "sheet", Morphisms: append([]string{}, morphisms...)}}
 	}
 	for _, tt := range []struct {
 		archive, test string
@@ -937,7 +937,7 @@ func TestNewMatrixHypercases(t *testing.T) {
 			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)}},
 		{pricesA, "format/go", Hypercase{Test: "format/go", Expands: []string{}, Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		{pricesA, "count/go", Hypercase{Test: "count/go", Expands: []string{}, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
-		{wideA, "evaluate/go", Hypercase{Test: "evaluate/go", Expands: []string{}, Paths: []Path{{Corpus: "grid", Converters: []string{"gridparse/go"}}},
+		{wideA, "evaluate/go", Hypercase{Test: "evaluate/go", Expands: []string{}, Paths: []Path{{Corpus: "grid", Morphisms: []string{"gridparse/go"}}},
 			Members:  []*Member{{Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)", Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
 			Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)",
 			Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
@@ -959,7 +959,7 @@ func ranked(rank, c string, tests ...string) []CaseChange {
 }
 
 // TestCompare: a variant that appears, a perturbation that no longer
-// declines the base, a case where converting now stops, whose known gap
+// declines the base, a case where the input now stops, whose known gap
 // goes, an outcome, an expectation and an inputs file that change are each
 // a member change of their hypercase, of the kinds the report ranks its
 // case on, and those it doesn't, and a hypercase with none isn't listed; a
@@ -988,7 +988,7 @@ func TestCompare(t *testing.T) {
 	bsheet.Rows = slices.Delete(bsheet.Rows, 2, 3)
 	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "perturbation/looped/go/declined", Data: "A1 already refers to itself\n"})
 	// At the base, resolve ran on divide's base, with a known gap; at the
-	// head, converting stops at parse.
+	// head, the input stops at parse.
 	base.Corpora[2].Rows[0].Cases[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
 	sheet.Rows[0].Cases[1] = goCase(Case{Test: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"})
 	all := []string{"parse", "resolve", "calc", "format", "evaluate"}
@@ -1163,7 +1163,7 @@ func TestCompareDeclinedReason(t *testing.T) {
 func TestNewMatrixRawInputSuite(t *testing.T) {
 	model := sheets()
 	model.Types = append(model.Types, Type{ID: registry.RawInput})
-	model.Tests = append(model.Tests, goTest(Test{Name: "lint", Kind: Suite, Consumes: registry.RawInput, Corpora: []string{"csv", "sheet"}, Paths: []Path{{Corpus: "csv", Converters: []string{}}, {Corpus: "sheet", Converters: []string{}}}}))
+	model.Tests = append(model.Tests, goTest(Test{Name: "lint", Kind: Suite, Consumes: registry.RawInput, Corpora: []string{"csv", "sheet"}, Paths: []Path{{Corpus: "csv", Morphisms: []string{}}, {Corpus: "sheet", Morphisms: []string{}}}}))
 	model.Corpora[0].Tests = append(model.Corpora[0].Tests, goName("lint"))
 	model.Corpora[2].Tests = append(model.Corpora[2].Tests, goName("lint"))
 	m := NewMatrix(model)
@@ -1376,19 +1376,19 @@ func TestNewMatrixDeclinedNotUTF8(t *testing.T) {
 }
 
 // TestNewMatrixOrderRaw: a corpus's raw input view comes just before its
-// corpus type, even where a type no converter reaches sorts after the view
-// and reaches the corpus type through converters.
+// corpus type, even where a type no morphism reaches sorts after the view
+// and reaches the corpus type through morphisms.
 func TestNewMatrixOrderRaw(t *testing.T) {
 	m := &Model{
 		Types: []Type{{ID: "x.CSV", Corpus: "csv"}, {ID: "x.Sheet", Corpus: "sheet"}, {ID: "raw:sheet", Corpus: "sheet", Raw: true}},
 		Tests: []Test{
-			goTest(Test{Name: "import", Kind: Converter, From: "x.CSV", To: "x.Sheet"}),
+			goTest(Test{Name: "import", Kind: Morphism, From: "x.CSV", To: "x.Sheet"}),
 			goTest(Test{Name: "lint", Kind: Suite, Consumes: "raw:sheet"}),
 		},
 		Corpora: []Corpus{{Name: "csv", Type: "x.CSV"}, {Name: "sheet", Type: "x.Sheet"}},
 	}
 	if got, want := NewMatrix(m).Order, []string{"x.CSV", "raw:sheet", "x.Sheet"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("converter order %v, want %v", got, want)
+		t.Errorf("morphism order %v, want %v", got, want)
 	}
 	// The view leaves its corpus type a root, which sorts by its own ID
 	// among the roots, before raw: and after it.
@@ -1398,11 +1398,11 @@ func TestNewMatrixOrderRaw(t *testing.T) {
 		Corpora: []Corpus{{Name: "a", Type: "example.com/a.A"}, {Name: "m", Type: "m.M"}, {Name: "z", Type: "zz.Z"}},
 	}
 	if got, want := NewMatrix(m).Order, []string{"raw:a", "example.com/a.A", "m.M", "zz.Z"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("converter order %v, want %v", got, want)
+		t.Errorf("morphism order %v, want %v", got, want)
 	}
 }
 
-// TestNewMatrixEmpty: a model with no types has an empty converter order, a
+// TestNewMatrixEmpty: a model with no types has an empty morphism order, a
 // list in its JSON as every list of the model is.
 func TestNewMatrixEmpty(t *testing.T) {
 	data, err := json.Marshal(NewMatrix(&Model{}))
@@ -1530,7 +1530,7 @@ func TestCompareMissingDeclined(t *testing.T) {
 	}
 }
 
-// TestNoProbe: a test a registry declares with no probe is a converter, or
+// TestNoProbe: a test a registry declares with no probe is a morphism, or
 // a suite of a registry that records it has none; one with a probe, one of
 // a registry that doesn't say, and one no registry lists aren't.
 func TestNoProbe(t *testing.T) {
@@ -1539,7 +1539,7 @@ func TestNoProbe(t *testing.T) {
 		test Test
 		want bool
 	}{
-		{Test{Kind: Converter}, true},
+		{Test{Kind: Morphism}, true},
 		{Test{Kind: Suite, Probe: &no}, true},
 		{Test{Kind: Suite, Probe: &yes}, false},
 		{Test{Kind: Suite}, false},
@@ -1563,7 +1563,7 @@ func TestNewMatrixNoProbeSkipped(t *testing.T) {
 	}
 	h := hypercase(t, NewMatrix(model), divideA, "parse/go")
 	if m := h.Members[0]; m.Standing != StandCase || !m.Opens || h.NA != 0 || h.Failed != 1 || h.Mark != MarkFailed {
-		t.Errorf("divide × parse, its base skipped under a converter: %+v, want a case the run fails", h)
+		t.Errorf("divide × parse, its base skipped under a morphism: %+v, want a case the run fails", h)
 	}
 	model = sheets()
 	for i, c := range model.Corpora[2].Rows[0].Cases {
@@ -1737,7 +1737,7 @@ func TestNewMatrixPartialPaths(t *testing.T) {
 	for i, c := range model.Tests {
 		if c.ID == goID("resolve") {
 			model.Tests[i].Corpora = []string{"csv", "sheet"}
-			model.Tests[i].Paths = []Path{{Corpus: "csv", Converters: goNames("parse", "import")}}
+			model.Tests[i].Paths = []Path{{Corpus: "csv", Morphisms: goNames("parse", "import")}}
 		}
 	}
 	model.Corpora[0].Tests = append(model.Corpora[0].Tests, goName("resolve"))
