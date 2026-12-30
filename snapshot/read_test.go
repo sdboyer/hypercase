@@ -16,11 +16,13 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/conflict"
+	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/subtree"
+	"github.com/sdboyer/hypercase/internal/tempwrite"
 	"github.com/sdboyer/hypercase/root"
 )
 
@@ -322,6 +324,80 @@ func TestReadMergedLock(t *testing.T) {
 	}
 }
 
+// TestReadMergedWriteInFlight: before it takes the corpus root's lock,
+// ReadMerged passes over a temp file in the archive's corpus directory, as
+// snapshot's write of an archive leaves while it has the lock
+// exclusively, and waits for the lock, rather than refuse the file as one
+// a write cut short left: while the test has the lock exclusively, with a
+// temp file in the directory, ReadMerged is still running a second later,
+// and returns the merged archive once the test removes the file and
+// releases the lock.
+func TestReadMergedWriteInFlight(t *testing.T) {
+	c, path := mergedCorpus(t)
+	release, err := rootlock.Exclusive(introot.LockIn(c.Dir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmp := filepath.Join(filepath.Dir(path), tempwrite.Prefix+"loop.txtar-1")
+	writeFile(t, tmp, []byte(loopArchive))
+	type read struct {
+		a   *archive.Archive
+		err error
+	}
+	done := make(chan read, 1)
+	go func() {
+		a, err := ReadMerged(c, path)
+		done <- read{a, err}
+	}()
+	select {
+	case r := <-done:
+		release()
+		t.Fatalf("ReadMerged returned while the test had the lock exclusively, with a write's temp file in the corpus's directory: %v", r.err)
+	case <-time.After(time.Second):
+	}
+	if err := os.Remove(tmp); err != nil {
+		release()
+		t.Fatal(err)
+	}
+	release()
+	r := <-done
+	if r.err != nil {
+		t.Fatalf("ReadMerged failed once the test removed the temp file and released the lock: %v", r.err)
+	}
+	if got, want := sectionLines(r.a.Sections), sectionLines(loopMerged); got != want {
+		t.Errorf("once the test released the lock, the merged sections are:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestReadMergedLinkedTestdata: a corpus root whose testdata/ is a
+// symbolic link fails ReadMerged with the run's message before it takes
+// the corpus root's lock, whose file is in testdata/: no lock file is left
+// where the link links to, outside the repository; and where the link
+// links to nothing, it fails with the same message, not on the lock.
+func TestReadMergedLinkedTestdata(t *testing.T) {
+	c, path := mergedCorpus(t)
+	td := filepath.Join(c.Dir(), "testdata")
+	target := filepath.Join(t.TempDir(), "testdata")
+	if err := os.Rename(td, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, td); err != nil {
+		t.Fatal(err)
+	}
+	const want = "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything."
+	_, err := ReadMerged(c, path)
+	is(t, err, want)
+	lock := filepath.Join(target, filepath.Base(introot.LockIn(c.Dir())))
+	if _, err := os.Lstat(lock); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("ReadMerged leaves a lock file where the corpus root's testdata/ links to, %s: %v", lock, err)
+	}
+	if err := os.RemoveAll(target); err != nil {
+		t.Fatal(err)
+	}
+	_, err = ReadMerged(c, path)
+	is(t, err, want)
+}
+
 // TestReadMergedRegistriesLock: ReadMerged reads the registries under the
 // corpus root's lock too, after the update that has it exclusively
 // releases it: a registry the run refuses, written while the test has the
@@ -379,8 +455,10 @@ func TestReadMergedMidUpdate(t *testing.T) {
 // the archive's files: a registry the run refuses, as stale or for git's
 // conflict markers; registries that disagree; a language none of whose
 // registries records the root-package check; a symbolic link in place of
-// the archive, of its corpus's directory or of testdata/; an entry of the
-// corpus's directory that is no archive; a packed file that can't be
+// the archive, of its corpus's directory or of testdata/, dangling or not;
+// an entry of the corpus's directory that is no archive, as a directory in
+// the archive's place, or a temp file, which no write the lock lets run
+// can be making; a packed file that can't be
 // read, or that has git's conflict markers; a symbolic link in a harness
 // directory; a member of a packed file no update writes, by the
 // registries, a perturbation's declined member that isn't UTF-8 among
@@ -522,6 +600,54 @@ func TestReadMergedRefuses(t *testing.T) {
 			want: "corp/testdata/sheet/extra.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.",
 		},
 		{
+			name: "an archive that is a dangling symbolic link",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink("loop.gone", path); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+			want: "testdata/ holds no symbolic links: " + archivePath + " is one.\nRemove it, or replace it with a copy of what it names, if it names anything.",
+		},
+		{
+			name: "a testdata/ that is a dangling symbolic link",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				td := filepath.Join(c.Dir(), "testdata")
+				if err := os.RemoveAll(td); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink("testdata.gone", td); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+			want: "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.",
+		},
+		{
+			name: "a directory in the archive's place",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Mkdir(path, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+			want: archivePath + " is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.",
+		},
+		{
+			name: "a temp file in the corpus's directory",
+			change: func(t *testing.T, c root.Corpus, path string) string {
+				writeFile(t, filepath.Join(filepath.Dir(path), tempwrite.Prefix+"loop.txtar-1"), []byte(loopArchive))
+				return path
+			},
+			want: "corp/testdata/sheet/" + tempwrite.Prefix + "loop.txtar-1 is a temp file left by a write that was cut short.\nDelete it.",
+		},
+		{
 			name: "a member no update writes",
 			change: func(t *testing.T, c root.Corpus, path string) string {
 				writePacked(t, c.Module(), goDir, with(loopGo, "out/format/outcome", "passed\n"))
@@ -607,6 +733,7 @@ func TestReadMergedNoRegistry(t *testing.T) {
 	if err := os.Remove(filepath.Join(mod, ".git")); err != nil {
 		t.Fatal(err)
 	}
+	gittest.InNoRepo(t, mod)
 	_, err = ReadMerged(c, path)
 	fails(t, err, "the corpus root corp has no registry: no directory, from ", "so it is in no git repository, and a repository's registries are at its top, so no update writes the files of corp/testdata/sheet/loop.txtar.")
 	if _, err := ReadMerged(root.Corpus{}, path); err == nil || !strings.HasPrefix(err.Error(), "ReadMerged was given no corpus root.") {

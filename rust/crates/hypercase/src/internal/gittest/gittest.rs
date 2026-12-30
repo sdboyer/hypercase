@@ -152,3 +152,37 @@ pub fn env() -> Vec<String> {
     ]);
     env
 }
+
+/// Panics, failing the test, unless `dir` is in no git repository, by the
+/// rule hypercase finds a repository with: no directory, from `dir` upward,
+/// has a `.git`. A test of a directory in no repository depends on what is
+/// above the temp dir, which a `.git` there breaks, as of a home directory
+/// kept in git that has the temp dir in it, so it checks that first. Go:
+/// InNoRepo.
+pub fn in_no_repo(dir: &str) {
+    if let Some(why) = in_repo(dir) {
+        panic!("{why}");
+    }
+}
+
+/// Why `dir` is in a git repository, or can't be told to be in none, for
+/// [`in_no_repo`]; or None, where it is in none.
+fn in_repo(dir: &str) -> Option<String> {
+    let mut d = dir.to_owned();
+    loop {
+        match osfs::lstat(&jenny::fs::join(&[&d, ".git"])) {
+            Ok(_) => {
+                return Some(format!(
+                    "{d} has a .git, so {dir} is in a git repository, and this test needs a directory in none.\nRun the tests with the temp dir, $TMPDIR, outside every git repository."
+                ));
+            }
+            Err(err) if err.is_not_exist() => {}
+            Err(err) => return Some(err.to_string()),
+        }
+        let up = jenny::fs::dir(&d);
+        if up == d {
+            return None;
+        }
+        d = up;
+    }
+}

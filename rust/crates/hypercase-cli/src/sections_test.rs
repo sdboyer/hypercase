@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use hypercase::archive::Section;
 use hypercase::internal::conflict;
-use hypercase::internal::gittest::Repo;
+use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{
     self, Flaw, INPUTS_NONE, Output as Declared, Path, Perturbation, Registry, Suite, Type,
     TypeName, Update,
@@ -466,7 +466,7 @@ fn test_sections_refuses() {
             no_git: true,
             dir: "testdata/sheet",
             code: 1,
-            want: "hypercase sections: the corpus root $DIR has no registry: no directory, from $REAL upward, has a .git, so it is in no git repository, and a repository's registries are at its top, so no update writes the files of loop.txtar.\nRead the archive in a git checkout of its repository.\n".to_owned(),
+            want: "hypercase sections: the corpus root $DIR has no registry: no directory, from $DIR upward, has a .git, so it is in no git repository, and a repository's registries are at its top, so no update writes the files of loop.txtar.\nRead the archive in a git checkout of its repository.\n".to_owned(),
             ..usage("a corpus root in no git repository", &["sections", "loop.txtar"], "")
         },
     ];
@@ -483,16 +483,13 @@ fn test_sections_refuses() {
             if tt.no_git {
                 std::fs::remove_dir_all(fs::join(&[g.dir.as_str(), ".git"]))
                     .unwrap_or_else(|err| panic!("{err}"));
+                gittest::in_no_repo(&g.dir);
             }
             if let Some(setup) = tt.setup {
                 setup(&g.dir);
             }
             let r = hypercase(&g, tt.dir, tt.args);
-            let real = std::fs::canonicalize(&g.dir).unwrap_or_else(|err| panic!("{err}"));
-            let want = tt
-                .want
-                .replace("$DIR", &g.dir)
-                .replace("$REAL", &real.to_string_lossy());
+            let want = tt.want.replace("$DIR", &g.dir);
             assert!(
                 r.code == tt.code && r.stdout.is_empty() && r.stderr == want,
                 "hypercase {}: exit {}, stdout {:?}, stderr (-want +got):\n{}",

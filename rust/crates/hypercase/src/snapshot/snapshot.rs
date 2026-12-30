@@ -881,18 +881,20 @@ pub fn rewrite_inputs(
 /// `c` is as [`root::find`](crate::root::find) finds it, and `path` is an
 /// archive in a corpus's directory under it,
 /// `testdata/<corpus>/<name>.txtar`. read_merged reads the registries from
-/// the top of `c`'s git repository, then the archive and its packed files,
-/// all under the corpus root's lock, `testdata/.hypercase.lock` under `c`,
-/// shared, as a run takes it to read them, so that it reads the packed
-/// files as one update left them; it reads the registries once before it
+/// the top of `c`'s git repository, then the archive's corpus directory,
+/// the archive and its packed files, all under the corpus root's lock,
+/// `testdata/.hypercase.lock` under `c`, shared, as a run takes it to read
+/// them, so that it reads the packed files as one update left them; it
+/// reads the registries, and checks the corpus directory, once before it
 /// takes the lock too, so that a corpus root the registries refuse, or
-/// don't name, gets no lock file. An update writes its package's registry
-/// outside the lock, by a temp file it then renames, before it takes the
-/// lock to rewrite the packed files, so a read while an update runs can
-/// fail on that temp file, or on members that update is about to remove. A
-/// caller that has the corpus root's lock, as the function
-/// [`archive::modify`](crate::archive::modify) calls with that lock has it,
-/// waits forever in read_merged, which waits for the lock to be released.
+/// don't name, or whose `testdata/` is a symbolic link, gets no lock file.
+/// An update writes its package's registry outside the lock, by a temp file
+/// it then renames, before it takes the lock to rewrite the packed files,
+/// so a read while an update runs can fail on that temp file, or on members
+/// that update is about to remove. A caller that has the corpus root's
+/// lock, as the function [`archive::modify`](crate::archive::modify) calls
+/// with that lock has it, waits forever in read_merged, which waits for the
+/// lock to be released.
 ///
 /// It returns no archive where a run would fail, and fails with the run's
 /// message: on a registry the run refuses; on registries that disagree; on
@@ -918,10 +920,11 @@ pub fn read_merged(c: &Corpus, path: &str) -> Result<CheckedArchive, jenny::Erro
     if *c == Corpus::default() {
         return Err(no_corpus("ReadMerged"));
     }
-    check_under(c, path)?;
-    let abs = osfs::abs(path).map_err(|err| {
-        jenny::Error::new(format!("finding {path}: {err}.\nName the input's archive."))
-    })?;
+    // By lstat, which follows no link in place of c's testdata/: that link,
+    // dangling or not, and whatever is at path, a link, an entry that isn't
+    // a regular file or nothing, are read_archive's to refuse, in the run's
+    // words where a run refuses them.
+    let abs = check_in(c, path, osfs::lstat_id)?;
     let corpus_dir = jenny::fs::dir(&abs);
     let file = jenny::fs::base(&abs);
     let name = introot::archive_name(file).unwrap_or(file);
@@ -957,16 +960,7 @@ pub fn marks(a: &CheckedArchive) -> BTreeMap<Case, Mark> {
 /// `c`, `testdata/<corpus>/` under it, since `c`'s lock covers no other,
 /// and a path where no archive can be read.
 fn check_under(c: &Corpus, path: &str) -> Result<(), jenny::Error> {
-    let abs = check_path(path)?;
-    if !same_file(
-        &under(c, &c.corpus_root().testdata()),
-        &jenny::fs::dir(&jenny::fs::dir(&abs)),
-    ) {
-        return Err(jenny::Error::new(format!(
-            "{path} isn't in a corpus's directory under {}, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.",
-            c.dir()
-        )));
-    }
+    let abs = check_in(c, path, osfs::stat_id)?;
     match osfs::stat(&abs) {
         Err(err) => Err(jenny::Error::new(format!(
             "reading {path}: {err}.\nName an archive that exists, and that can be read."
@@ -978,12 +972,35 @@ fn check_under(c: &Corpus, path: &str) -> Result<(), jenny::Error> {
     }
 }
 
-/// Whether `a` and `b` name one file, which each can be stated.
-fn same_file(a: &str, b: &str) -> bool {
-    let Ok((_, fa)) = osfs::stat_id(a) else {
+/// A description of a file and its identity, as [`osfs::stat_id`] and
+/// [`osfs::lstat_id`] give them.
+type StatId = fn(&str) -> Result<(jenny::fs::FileInfo, osfs::FileId), jenny::Error>;
+
+/// `path`, absolute, refusing it where [`check_path`] does, and where it
+/// isn't in a corpus directory of the corpus root `c`, `testdata/<corpus>/`
+/// under it, since `c`'s lock covers no other: where `c`'s `testdata/` and
+/// the directory two up from `path` aren't one file, by `stat`. Go: checkIn.
+fn check_in(c: &Corpus, path: &str, stat: StatId) -> Result<String, jenny::Error> {
+    let abs = check_path(path)?;
+    if !same_file(
+        stat,
+        &under(c, &c.corpus_root().testdata()),
+        &jenny::fs::dir(&jenny::fs::dir(&abs)),
+    ) {
+        return Err(jenny::Error::new(format!(
+            "{path} isn't in a corpus's directory under {}, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.",
+            c.dir()
+        )));
+    }
+    Ok(abs)
+}
+
+/// Whether `a` and `b` name one file, which `stat` can describe each of.
+fn same_file(stat: StatId, a: &str, b: &str) -> bool {
+    let Ok((_, fa)) = stat(a) else {
         return false;
     };
-    osfs::stat_id(b).is_ok_and(|(_, fb)| osfs::same_file(&fa, &fb))
+    stat(b).is_ok_and(|(_, fb)| osfs::same_file(&fa, &fb))
 }
 
 #[cfg(test)]

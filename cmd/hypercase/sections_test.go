@@ -323,7 +323,7 @@ func TestSectionsRefuses(t *testing.T) {
 			dir:   "testdata/sheet",
 			args:  []string{"sections", "loop.txtar"},
 			code:  1,
-			want:  "hypercase sections: the corpus root $DIR has no registry: no directory, from $REAL upward, has a .git, so it is in no git repository, and a repository's registries are at its top, so no update writes the files of loop.txtar.\nRead the archive in a git checkout of its repository.\n",
+			want:  "hypercase sections: the corpus root $DIR has no registry: no directory, from $DIR upward, has a .git, so it is in no git repository, and a repository's registries are at its top, so no update writes the files of loop.txtar.\nRead the archive in a git checkout of its repository.\n",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -343,16 +343,13 @@ func TestSectionsRefuses(t *testing.T) {
 				if err := os.RemoveAll(filepath.Join(g.Dir, ".git")); err != nil {
 					t.Fatal(err)
 				}
+				gittest.InNoRepo(t, g.Dir)
 			}
 			if tt.setup != nil {
 				tt.setup(t, g.Dir)
 			}
 			r := hypercase(t, g, tt.dir, tt.args...)
-			real, err := filepath.EvalSymlinks(g.Dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			want := strings.NewReplacer("$DIR", g.Dir, "$REAL", real).Replace(tt.want)
+			want := strings.ReplaceAll(tt.want, "$DIR", g.Dir)
 			if r.code != tt.code || r.stdout != "" || r.stderr != want {
 				t.Errorf("hypercase %s: exit %d, stdout %q, stderr (-want +got):\n%s", strings.Join(tt.args, " "), r.code, r.stdout, diff.Lines([]byte(want), []byte(r.stderr)))
 			}

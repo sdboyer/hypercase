@@ -18,7 +18,7 @@ use crate::archive::{self, CheckedArchive, InputId, Section, TestId};
 use crate::internal::conflict;
 use crate::internal::registry::{self, Registry};
 use crate::internal::root as introot;
-use crate::internal::{cases, osfs, rootlock, subtree};
+use crate::internal::{cases, gittest, osfs, rootlock, subtree, tempwrite};
 use crate::root::Corpus;
 use crate::toolchain::LANG;
 
@@ -529,6 +529,81 @@ fn test_read_merged_lock() {
     );
 }
 
+/// Before it takes the corpus root's lock, read_merged passes over a temp
+/// file in the archive's corpus directory, as snapshot's write of an
+/// archive leaves while it has the lock exclusively, and waits for the
+/// lock, rather than refuse the file as one a write cut short left: while
+/// the test has the lock exclusively, with a temp file in the directory,
+/// read_merged is still running a second later, and returns the merged
+/// archive once the test removes the file and releases the lock. Go:
+/// TestReadMergedWriteInFlight.
+#[test]
+fn test_read_merged_write_in_flight() {
+    let t = Temps::default();
+    let (c, path) = merged_corpus(&t);
+    let taken =
+        rootlock::exclusive(&introot::lock_in(&c.dir())).unwrap_or_else(|err| panic!("{err}"));
+    let tmp = join(
+        &jenny::fs::dir(&path),
+        &format!("{}loop.txtar-1", tempwrite::PREFIX),
+    );
+    write_file(&tmp, loop_archive().as_bytes());
+    let read = std::thread::scope(|s| {
+        let (done, finished) = mpsc::channel();
+        let (c, path) = (&c, &path);
+        s.spawn(move || {
+            let _ = done.send(read_merged(c, path));
+        });
+        if let Ok(r) = finished.recv_timeout(Duration::from_secs(1)) {
+            drop(taken);
+            panic!(
+                "read_merged returned while the test had the lock exclusively, with a write's temp file in the corpus's directory: {:?}",
+                r.map(|_| "an archive")
+            );
+        }
+        std::fs::remove_file(&tmp).unwrap_or_else(|err| panic!("{err}"));
+        drop(taken);
+        finished.recv().expect("read_merged's result")
+    });
+    let a = read.unwrap_or_else(|err| {
+        panic!(
+            "read_merged failed once the test removed the temp file and released the lock: {err}"
+        )
+    });
+    let (got, want) = (
+        section_lines(&a.archive().sections),
+        section_lines(&loop_merged()),
+    );
+    assert!(
+        got == want,
+        "once the test released the lock, the merged sections are:\n{got}\nwant:\n{want}"
+    );
+}
+
+/// A corpus root whose `testdata/` is a symbolic link fails read_merged
+/// with the run's message before it takes the corpus root's lock, whose
+/// file is in `testdata/`: no lock file is left where the link links to,
+/// outside the repository; and where the link links to nothing, it fails
+/// with the same message, not on the lock. Go: TestReadMergedLinkedTestdata.
+#[test]
+fn test_read_merged_linked_testdata() {
+    const WANT: &str = "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.";
+    let t = Temps::default();
+    let (c, path) = merged_corpus(&t);
+    let td = join(&c.dir(), "testdata");
+    let target = join(&t.dir(), "testdata");
+    std::fs::rename(&td, &target).unwrap_or_else(|err| panic!("{err}"));
+    std::os::unix::fs::symlink(&target, &td).unwrap_or_else(|err| panic!("{err}"));
+    is(&read_merged(&c, &path), WANT);
+    let lock = join(&target, jenny::fs::base(&introot::lock_in(&c.dir())));
+    assert!(
+        osfs::lstat(&lock).is_err_and(|err| err.is_not_exist()),
+        "read_merged leaves a lock file where the corpus root's testdata/ links to, {lock}"
+    );
+    std::fs::remove_dir_all(&target).unwrap_or_else(|err| panic!("{err}"));
+    is(&read_merged(&c, &path), WANT);
+}
+
 /// read_merged reads the registries under the corpus root's lock too,
 /// after the update that has it exclusively releases it: a registry the run
 /// refuses, written while the test has the lock and read_merged waits for
@@ -620,8 +695,10 @@ type Change = fn(&Corpus, &str) -> String;
 /// registry the run refuses, as stale or for git's conflict markers;
 /// registries that disagree; a language none of whose registries records
 /// the root-package check; a symbolic link in place of the archive, of its
-/// corpus's directory or of `testdata/`; an entry of the corpus's directory
-/// that is no archive; a packed file that can't be read, or that has git's
+/// corpus's directory or of `testdata/`, dangling or not; an entry of the
+/// corpus's directory that is no archive, as a directory in the archive's
+/// place, or a temp file, which no write the lock lets run can be making; a
+/// packed file that can't be read, or that has git's
 /// conflict markers; a symbolic link in a harness directory; a member of a
 /// packed file no update writes, by the registries, a perturbation's
 /// declined member that isn't UTF-8 among them; an archive outside a
@@ -766,6 +843,42 @@ fn test_read_merged_refuses() {
             "corp/testdata/sheet/extra.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.".to_owned(),
         ),
         (
+            "an archive that is a dangling symbolic link",
+            |_, path| {
+                std::fs::remove_file(path).unwrap_or_else(|err| panic!("{err}"));
+                std::os::unix::fs::symlink("loop.gone", path).unwrap_or_else(|err| panic!("{err}"));
+                path.to_owned()
+            },
+            format!("testdata/ holds no symbolic links: {ARCHIVE_PATH} is one.\nRemove it, or replace it with a copy of what it names, if it names anything."),
+        ),
+        (
+            "a testdata/ that is a dangling symbolic link",
+            |c, path| {
+                let td = join(&c.dir(), "testdata");
+                std::fs::remove_dir_all(&td).unwrap_or_else(|err| panic!("{err}"));
+                std::os::unix::fs::symlink("testdata.gone", &td).unwrap_or_else(|err| panic!("{err}"));
+                path.to_owned()
+            },
+            "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.".to_owned(),
+        ),
+        (
+            "a directory in the archive's place",
+            |_, path| {
+                std::fs::remove_file(path).unwrap_or_else(|err| panic!("{err}"));
+                std::fs::create_dir(path).unwrap_or_else(|err| panic!("{err}"));
+                path.to_owned()
+            },
+            format!("{ARCHIVE_PATH} is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it."),
+        ),
+        (
+            "a temp file in the corpus's directory",
+            |_, path| {
+                write_file(&join(&jenny::fs::dir(path), &format!("{}loop.txtar-1", tempwrite::PREFIX)), loop_archive().as_bytes());
+                path.to_owned()
+            },
+            format!("corp/testdata/sheet/{}loop.txtar-1 is a temp file left by a write that was cut short.\nDelete it.", tempwrite::PREFIX),
+        ),
+        (
             "a member no update writes",
             |c, path| {
                 let dir = registry::dir_of(LANG.rust, &introot::top_dir());
@@ -862,6 +975,7 @@ fn test_read_merged_no_registry() {
     );
 
     std::fs::remove_dir(join(&module, ".git")).unwrap_or_else(|err| panic!("{err}"));
+    gittest::in_no_repo(&module);
     fails(
         read_merged(&c, &path),
         &[
