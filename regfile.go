@@ -245,7 +245,10 @@ func goSignature(t reflect.Type) string {
 // first update makes its harness directory with the registry in it, as
 // tempwrite.UnsyncedWithDir writes it, so another package's update, which
 // reads the registries as it runs, never finds the harness directory
-// without its registry, which every reader refuses.
+// without its registry, which every reader refuses. In an update, the temp
+// directory of its own harness directory, beside it, left by a first
+// update that was cut short, fails the run as its registry's temp file
+// does.
 func (r *runner) checkRegistry(t *testing.T) {
 	t.Helper()
 	p := filepath.Join(r.top, filepath.FromSlash(registry.PathOf(lang.Go, r.pkgAt)))
@@ -258,6 +261,16 @@ func (r *runner) checkRegistry(t *testing.T) {
 		for _, e := range entries {
 			if archive.IsTempOf(e.Name(), filepath.Base(p)) {
 				t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(filepath.Join(dir, e.Name())))
+			}
+		}
+		langDir := filepath.Dir(dir)
+		entries, err = os.ReadDir(langDir)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("reading %s: %v", r.rel(langDir), err)
+		}
+		for _, e := range entries {
+			if archive.IsTempOf(e.Name(), filepath.Base(dir)) {
+				t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(filepath.Join(langDir, e.Name())))
 			}
 		}
 	}

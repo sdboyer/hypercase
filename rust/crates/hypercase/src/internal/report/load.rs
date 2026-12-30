@@ -1114,7 +1114,10 @@ impl Snapshot {
         // A file that isn't a directory where a corpus's directory would
         // be, in a harness directory, has no members of the archive, and
         // read_harness_dirs lists it as a file the layout has no place for.
+        // Of the members read has no place for, a perturbation's declined
+        // member is one whose bytes aren't UTF-8.
         let fsys = tree.fs();
+        let mut not_text = BTreeSet::new();
         let read = subtree::read_declared_with(
             &mut |dir, lang| match subtree::read(fsys, dir, lang, corpus, name) {
                 Err(err)
@@ -1123,6 +1126,17 @@ impl Snapshot {
                         .is_some_and(|ne| ne.corpus) =>
                 {
                     Ok(subtree::Files::default())
+                }
+                Ok(f) => {
+                    for u in &f.unknown {
+                        if archive::parse_harness_path(lang, u).is_ok_and(|m| m.top() == DECLINED) {
+                            not_text.insert(format!(
+                                "{}/{u}",
+                                jenny::fs::join(&[dir, &subtree::packed_file(corpus, name)])
+                            ));
+                        }
+                    }
+                    Ok(f)
                 }
                 got => got,
             },
@@ -1149,8 +1163,13 @@ impl Snapshot {
                 self.left_out.insert(k);
                 also = self.also(", and doesn't compare its case's product");
             }
+            let why = if not_text.contains(&f) {
+                "its bytes aren't UTF-8, and a perturbation's declined member says, in text, why the perturbation declines the base"
+            } else {
+                "no update writes the member, by what the registries say"
+            };
             let msg = format!(
-                "no update writes the member, by what the registries say, so the {} leaves it out{also}. {HARNESS_FIX}",
+                "{why}, so the {} leaves it out{also}. {HARNESS_FIX}",
                 self.cmd
             );
             self.problem(&f, msg);

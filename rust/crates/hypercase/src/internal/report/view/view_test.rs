@@ -3105,3 +3105,67 @@ fn test_load_corpus_file() {
         "the problems"
     );
 }
+
+/// A perturbation's declined member whose bytes aren't UTF-8, in the
+/// packed file of the package that owns the perturbation, is a member the
+/// view leaves out, and it says why: a declined member says in text why the
+/// perturbation declines the base. Go: TestLoadDeclinedNotUTF8.
+#[test]
+fn test_load_declined_not_utf8() {
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            r#type: named("a.Sheet"),
+            perturbations: vec![registry::Perturbation {
+                name: "looped".to_owned(),
+                description: "Makes A1 refer to itself.".to_owned(),
+                owned: true,
+                ..registry::Perturbation::default()
+            }],
+            ..sheet_type()
+        }],
+        ..Registry::default()
+    };
+    let d = declare_regs(vec![reg_at(LANG.go, ".", reg)]);
+    let file = format!(
+        "{}/{}",
+        registry::dir_of(LANG.go, &top_dir()),
+        subtree::packed_file("sheet", "x")
+    );
+    let members = BTreeMap::from([(
+        "perturbation/looped/declined".to_owned(),
+        b"\xff\n".to_vec(),
+    )]);
+    let packed = subtree::pack(&members).unwrap_or_else(|err| panic!("{err}"));
+    let top = crate::internal::testutil::TempDir::new();
+    crate::internal::testutil::write(
+        &top.join("testdata/sheet/x.txtar"),
+        b"A sheet.\n-- in/sheet/A1 --\n1\n",
+    );
+    crate::internal::testutil::write(&top.join(&file), &packed);
+    let rev = Rev {
+        name: "a".to_owned(),
+        ..Rev::default()
+    };
+    let s = super::super::load::load(
+        VIEW_COMMAND,
+        false,
+        &rev,
+        &crate::internal::gitfs::work_tree(top.path()),
+        &Located::at_workspace_root(),
+        d,
+    )
+    .unwrap_or_else(|err| panic!("{err}"));
+    let problems: Vec<String> = s
+        .problems
+        .iter()
+        .map(|p| format!("{}: {}", p.r#where, p.msg))
+        .collect();
+    assert_eq!(
+        problems,
+        [format!(
+            "{file}/perturbation/looped/declined: its bytes aren't UTF-8, and a perturbation's declined member says, in text, why the perturbation declines the base, so the view leaves it out. Delete it, or run hypercase strip, which removes it."
+        )],
+        "the problems"
+    );
+}

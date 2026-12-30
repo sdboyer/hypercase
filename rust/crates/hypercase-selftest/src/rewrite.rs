@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        2033,
+        2038,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        755,
+        756,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1721,7 +1721,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 5014,
+        fires: 5019,
     },
     Rule {
         scope: "testdata/transcripts/",

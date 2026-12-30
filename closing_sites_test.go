@@ -696,6 +696,8 @@ var messageSites = map[string][]messageSite{
 	"runner.checkRegistry": {
 		{"Errorf", "reading %s: %v", "the directory of the package's registry, which an update can't read"},
 		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file of the package's registry a write left, in an update"},
+		{"Errorf", "reading %s: %v", "the directory of the language's harness directories, which an update can't read"},
+		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "the temp directory of the package's harness directory a first update left, in an update"},
 		{"Errorf", "reading %s: %v", "the registry, which can't be read"},
 		{"Errorf", "writing %s: %v", "the registry, which an update can't write"},
 		{"Errorf", "%s is missing. It records what the package registers, for tools and for the root-package check. Run %s to write it.", "a missing registry"},

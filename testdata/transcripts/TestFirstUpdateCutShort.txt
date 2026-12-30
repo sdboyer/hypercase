@@ -1,0 +1,31 @@
+$ rm -r testdata/hypercase/go/_top/  # the package's harness directory, before its first update
+$ edit testdata/hypercase/go/.hypercase-tmp-_top-99/registry.json  # the temp directory of a first update that was cut short
+$ go test  # echo
+    testdata/hypercase/go/_top/registry.json is missing. It records what the package registers, for tools and for the root-package check.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    testdata/hypercase/go/.hypercase-tmp-_top-99 is a temp file left by a write that was cut short.
+        Delete it.
+    script/twice: A1 is twice B1.
+        echo: Does what the input's do/ tree says.
+        out/echo/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/values.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/twice
+            --- FAIL: TestCorpus/script/twice/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    testdata/hypercase/go/.hypercase-tmp-_top-99 is a temp file left by a write that was cut short.
+        Delete it.
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]

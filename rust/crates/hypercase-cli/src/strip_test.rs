@@ -2375,13 +2375,15 @@ fn test_strip_failed_removal() {
 /// one: a file beside the registry, a directory whose name is no corpus's,
 /// a file in a corpus's directory, a directory there, a packed file whose
 /// name is no archive's, and a member of a packed file that is no member
-/// of a case or a perturbation's variant. With --test, it leaves them.
+/// of a case or a perturbation's variant. With --test, it leaves them. No
+/// two entries' names differ only in case, so the test runs the same on a
+/// disk that doesn't tell case apart.
 #[test]
 fn test_strip_unknown_entries() {
     let entries: Vec<(String, &str)> = vec![
         (format!("{FORMAT_HD}notes.md"), "Notes.\n"),
         (
-            format!("{FORMAT_HD}Sheet/twice.hypercase/out/resolve/outcome"),
+            format!("{FORMAT_HD}Old/twice.hypercase/out/resolve/outcome"),
             "passed\n",
         ),
         (format!("{FORMAT_HD}sheet/notes.md"), "Notes.\n"),
@@ -2390,7 +2392,7 @@ fn test_strip_unknown_entries() {
             "passed\n",
         ),
         (
-            format!("{FORMAT_HD}sheet/Twice.hypercase"),
+            format!("{FORMAT_HD}sheet/Old.hypercase"),
             "== out/resolve/outcome 7 ==\npassed\n\n",
         ),
         (format!("{FORMAT_HD}sheet/twice.hypercase/notes.md"), "Notes.\n"),

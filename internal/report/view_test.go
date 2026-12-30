@@ -1557,3 +1557,46 @@ func TestLoadCorpusFile(t *testing.T) {
 		t.Errorf("the problems are\n%s\nwant\n%s", strings.Join(problems, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// TestLoadDeclinedNotUTF8: a perturbation's declined member whose bytes
+// aren't UTF-8, in the packed file of the package that owns the
+// perturbation, is a member the view leaves out, and it says why: a
+// declined member says in text why the perturbation declines the base.
+func TestLoadDeclinedNotUTF8(t *testing.T) {
+	reg := &registry.Registry{
+		Format: registry.Format,
+		Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: []registry.Perturbation{
+			{Name: "looped", Description: "Makes A1 refer to itself.", Owned: true},
+		}}},
+	}
+	regs := declare(t, map[string]*registry.Registry{".": reg})
+	file := registry.DirOf(lang.Go, introot.TopDir()) + "/" + subtree.PackedFile("sheet", "x")
+	packed, err := subtree.Pack(map[string][]byte{"perturbation/looped/declined": []byte("\xff\n")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := t.TempDir()
+	for p, data := range map[string]string{
+		"testdata/sheet/x.txtar": "A sheet.\n-- in/sheet/A1 --\n1\n",
+		file:                     string(packed),
+	} {
+		p = filepath.Join(top, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, gitfs.WorkTree(top), atModuleRoot, regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var problems []string
+	for _, p := range s.problems {
+		problems = append(problems, p.Where+": "+p.Msg)
+	}
+	if want := []string{file + "/perturbation/looped/declined: its bytes aren't UTF-8, and a perturbation's declined member says, in text, why the perturbation declines the base, so the view leaves it out. Delete it, or run hypercase strip, which removes it."}; !slices.Equal(problems, want) {
+		t.Errorf("the problems are\n%s\nwant\n%s", strings.Join(problems, "\n"), strings.Join(want, "\n"))
+	}
+}

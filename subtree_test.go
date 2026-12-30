@@ -582,6 +582,27 @@ func TestStaleCorpusNoReader(t *testing.T) {
 	s.done()
 }
 
+// TestFirstUpdateCutShort: a package's first update writes its registry in
+// a temp directory beside the harness directory, and renames it into
+// place, so one cut short leaves the temp directory. The package's runs,
+// normal and update, fail on it, as on a temp file of its registry, and
+// the update makes the harness directory all the same.
+func TestFirstUpdateCutShort(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	hd := harnessDir(".")
+	s.removeAll(hd, "the package's harness directory, before its first update")
+	temp := "testdata/hypercase/go/.hypercase-tmp-" + topHarness + "-99"
+	s.write(temp+"/registry.json", []byte("{\n"), "the temp directory of a first update that was cut short")
+	want := temp + " is a temp file left by a write that was cut short.\nDelete it."
+	s.fails(s.normal("echo"), want)
+	s.fails(s.update("echo"), want)
+	if !s.exists(hd + "registry.json") {
+		t.Errorf("the update made no %sregistry.json", hd)
+	}
+	s.done()
+}
+
 // TestHarnessTouchesOnlyItsDirectory: removing a package that registers
 // with hypercase, or adding one, changes only its test file and its
 // harness directory. In the fixture shared, ./b runs shout over the root

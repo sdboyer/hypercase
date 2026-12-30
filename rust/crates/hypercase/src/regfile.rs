@@ -256,7 +256,9 @@ impl Runner {
     /// registry in it, as [`tempwrite::unsynced_with_dir`] writes it, so
     /// another package's update, which reads the registries as it runs,
     /// never finds the harness directory without its registry, which every
-    /// reader refuses. Go: checkRegistry.
+    /// reader refuses. In an update, the temp directory of its own harness
+    /// directory, beside it, left by a first update that was cut short,
+    /// fails the run as its registry's temp file does. Go: checkRegistry.
     pub(crate) fn check_registry(&self, t: &mut NodeRun<'_>) {
         let p = jenny::fs::join(&[
             self.top.as_str(),
@@ -278,6 +280,24 @@ impl Runner {
                     t.error(format_args!(
                         "{} is a temp file left by a write that was cut short.\nDelete it.",
                         self.rel(&jenny::fs::join(&[dir.as_str(), e.name()]))
+                    ));
+                }
+            }
+            let lang_dir = jenny::fs::dir(&dir);
+            let entries = match osfs::read_dir(&lang_dir) {
+                Ok(entries) => entries,
+                Err(err) => {
+                    if !err.is_not_exist() {
+                        t.error(format_args!("reading {}: {}", self.rel(&lang_dir), err));
+                    }
+                    Vec::new()
+                }
+            };
+            for e in &entries {
+                if archive::is_temp_of(e.name(), &jenny::fs::base(&dir)) {
+                    t.error(format_args!(
+                        "{} is a temp file left by a write that was cut short.\nDelete it.",
+                        self.rel(&jenny::fs::join(&[lang_dir.as_str(), e.name()]))
                     ));
                 }
             }

@@ -1402,16 +1402,18 @@ func TestStripFailedRemoval(t *testing.T) {
 // a file beside the registry, a directory whose name is no corpus's, a
 // file in a corpus's directory, a directory there, a packed file whose
 // name is no archive's, and a member of a packed file that is no member
-// of a case or a perturbation's variant. With --test, it leaves them.
+// of a case or a perturbation's variant. With --test, it leaves them. No
+// two entries' names differ only in case, so the test runs the same on a
+// disk that doesn't tell case apart.
 func TestStripUnknownEntries(t *testing.T) {
 	t.Parallel()
 	entries := map[string]string{
-		formatHD + "notes.md": "Notes.\n",
-		formatHD + "Sheet/twice.hypercase/out/resolve/outcome": "passed\n",
-		formatHD + "sheet/notes.md":                            "Notes.\n",
-		formatHD + "sheet/twice/out/resolve/outcome":           "passed\n",
-		formatHD + "sheet/Twice.hypercase":                     "== out/resolve/outcome 7 ==\npassed\n\n",
-		formatHD + "sheet/twice.hypercase/notes.md":            "Notes.\n",
+		formatHD + "notes.md":                                "Notes.\n",
+		formatHD + "Old/twice.hypercase/out/resolve/outcome": "passed\n",
+		formatHD + "sheet/notes.md":                          "Notes.\n",
+		formatHD + "sheet/twice/out/resolve/outcome":         "passed\n",
+		formatHD + "sheet/Old.hypercase":                     "== out/resolve/outcome 7 ==\npassed\n\n",
+		formatHD + "sheet/twice.hypercase/notes.md":          "Notes.\n",
 	}
 	files := with(stripModule(t), entries)
 	top := writeTree(t, files)

@@ -704,11 +704,21 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 	}
 	// A file that isn't a directory where a corpus's directory would be,
 	// in a harness directory, has no members of the archive, and
-	// readHarnessDirs lists it as a file the layout has no place for.
+	// readHarnessDirs lists it as a file the layout has no place for. Of
+	// the members Read has no place for, a perturbation's declined member
+	// is one whose bytes aren't UTF-8.
+	notText := map[string]bool{}
 	a, unread, err := subtree.ReadDeclaredWith(func(dir, lng string) (*subtree.Files, error) {
 		f, err := subtree.Read(tree, dir, lng, corpus, name)
 		if ne := (*subtree.NotDirError)(nil); errors.As(err, &ne) && ne.Corpus {
 			return &subtree.Files{}, nil
+		}
+		if err == nil {
+			for _, u := range f.Unknown {
+				if m, err := archive.ParseHarnessPath(lng, u); err == nil && m.Top() == archive.Declined {
+					notText[path.Join(dir, subtree.PackedFile(corpus, name))+"/"+u] = true
+				}
+			}
 		}
 		return f, err
 	}, s.declared, corpus, name, hand)
@@ -727,7 +737,11 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 			s.leftOut[k] = true
 			also = s.also(", and doesn't compare its case's product")
 		}
-		s.problem(f, "no update writes the member, by what the registries say, so the "+s.cmd+" leaves it out"+also+". "+harnessFix)
+		why := "no update writes the member, by what the registries say"
+		if notText[f] {
+			why = "its bytes aren't UTF-8, and a perturbation's declined member says, in text, why the perturbation declines the base"
+		}
+		s.problem(f, why+", so the "+s.cmd+" leaves it out"+also+". "+harnessFix)
 	}
 	baseKey := inputKey{corpus: corpus, archive: name}
 	s.inputs[baseKey] = &inputAt{path: p, description: strings.TrimSpace(string(a.Comment))}

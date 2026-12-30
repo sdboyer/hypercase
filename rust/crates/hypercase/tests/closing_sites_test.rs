@@ -2514,6 +2514,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "reading {}: {}",
+                "the directory of the language's harness directories, which an update can't read",
+            ),
+            (
+                "error",
+                "{} is a temp file left by a write that was cut short. Delete it.",
+                "the temp directory of the package's harness directory a first update left, in an update",
+            ),
+            (
+                "error",
+                "reading {}: {}",
                 "the registry, which can't be read",
             ),
             (

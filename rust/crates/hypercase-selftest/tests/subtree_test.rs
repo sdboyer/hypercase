@@ -715,6 +715,43 @@ fn test_stale_corpus_no_reader() {
     });
 }
 
+/// A package's first update writes its registry in a temp directory beside
+/// the harness directory, and renames it into place, so one cut short
+/// leaves the temp directory. The package's runs, normal and update, fail
+/// on it, as on a temp file of its registry, and the update makes the
+/// harness directory all the same. Go: TestFirstUpdateCutShort.
+#[test]
+fn test_first_update_cut_short() {
+    run("TestFirstUpdateCutShort", || {
+        let mut s = sandbox("TestFirstUpdateCutShort", "basic");
+        let hd = rust_harness(".");
+        s.remove_all(
+            &hd,
+            "the package's harness directory, before its first update",
+        );
+        let (lang_dir, name) = hd
+            .trim_end_matches('/')
+            .rsplit_once('/')
+            .expect("a harness directory's path");
+        let temp = format!("{lang_dir}/.hypercase-tmp-{name}-99");
+        s.write(
+            &format!("{temp}/registry.json"),
+            b"{\n",
+            "the temp directory of a first update that was cut short",
+        );
+        let want = format!("{temp} is a temp file left by a write that was cut short.\nDelete it.");
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &[&want]);
+        let r = s.update("echo", &[]);
+        s.fails(&r, &[&want]);
+        assert!(
+            s.exists(&format!("{hd}registry.json")),
+            "the update made no {hd}registry.json"
+        );
+        s.done();
+    });
+}
+
 /// Removing a package that registers with hypercase, or adding one,
 /// changes only its test file and its harness directory. In the fixture
 /// shared, ./b runs shout over the root package's corpus.
