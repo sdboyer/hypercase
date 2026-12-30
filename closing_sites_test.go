@@ -557,32 +557,32 @@ type messageSite struct{ what, msg, reports string }
 // messageSites are the sites of each function but report, each by what it
 // is and its message, with what it reports. Their order is free.
 var messageSites = map[string][]messageSite{
-	"FileConverter.converter": {
-		{"pass", "run", "the file converter's Run, given the converter's T, which records what Run reports through it: runConverter follows that with the converter's run, whose case's note gives it"},
+	"FileMorphism.morphism": {
+		{"pass", "run", "the file morphism's Run, given the morphism's T, which records what Run reports through it: runMorphism follows that with the morphism's run, whose case's note gives it"},
 	},
-	"Converter.converter": {
-		{"pass", "run", "the value converter's Run, given the converter's T, which records what Run reports through it: runConverter follows that with the converter's run, whose case's note gives it"},
+	"Morphism.morphism": {
+		{"pass", "run", "the value morphism's Run, given the morphism's T, which records what Run reports through it: runMorphism follows that with the morphism's run, whose case's note gives it"},
 	},
 	"anInput.mark": {
 		{"use", "out.t == nil", "whether the case's run, which has a T, ran its test, whose failure a variant/* line of the base's compares with the base's: no message"},
 	},
 	"anInput.setView": {
-		{"compose", "inputState{ r: r, c: c, tb: tb, plan: p, root: p.root.new(from.view), origin: from, runs: map[*converter]*converterRun{}, reads: map[*converter]*converterRead{}, update: r.update, }", "the input's Go test, which the input's state keeps to make each converter's T: no message"},
+		{"compose", "inputState{ r: r, c: c, tb: tb, plan: p, root: p.root.new(from.view), origin: from, runs: map[*morphism]*morphismRun{}, reads: map[*morphism]*morphismRead{}, update: r.update, }", "the input's Go test, which the input's state keeps to make each morphism's T: no message"},
 	},
 	"inputState.newT": {
-		{"return", "return newT(tb, s.c.archive, test, isConverter, s.c.flaws, s.r.flaw)", "a test's or a converter's T on the input, which records what it reports: no message"},
+		{"return", "return newT(tb, s.c.archive, test, isMorphism, s.c.flaws, s.r.flaw)", "a test's or a morphism's T on the input, which records what it reports: no message"},
 	},
-	"inputState.runConverter": {
-		{"assign", "t := s.newT(s.tb, l.name, true)", "the converter's T on the input, which records what its Run reports: no message"},
-		{"pass", "l.run", "the value converter's Run, given its T: the converter's run records what it reports, and its case's note gives it"},
-		{"pass", "l.files", "the file converter's Run, given its T: the converter's run records what it reports, and its case's note gives it"},
+	"inputState.runMorphism": {
+		{"assign", "t := s.newT(s.tb, l.name, true)", "the morphism's T on the input, which records what its Run reports: no message"},
+		{"pass", "l.run", "the value morphism's Run, given its T: the morphism's run records what it reports, and its case's note gives it"},
+		{"pass", "l.files", "the file morphism's Run, given its T: the morphism's run records what it reports, and its case's note gives it"},
 	},
 	"inputState.updateFate": {
-		{"assign", "s.asUpdate.tb = s.tb", "the input's Go test, which the state an update would run keeps to make each converter's T: no message"},
+		{"assign", "s.asUpdate.tb = s.tb", "the input's Go test, which the state an update would run keeps to make each morphism's T: no message"},
 	},
 	"newT": {
-		{"compose", "T{TB: tb, archive: archive, test: test, isConverter: isConverter, stated: stated, flaw: flaw, reads: map[string]bool{}}", "the Go test a T embeds, whose failure methods T overrides to record: no message"},
-		{"assign", "t := &T{TB: tb, archive: archive, test: test, isConverter: isConverter, stated: stated, flaw: flaw, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
+		{"compose", "T{TB: tb, archive: archive, test: test, isMorphism: isMorphism, stated: stated, flaw: flaw, reads: map[string]bool{}}", "the Go test a T embeds, whose failure methods T overrides to record: no message"},
+		{"assign", "t := &T{TB: tb, archive: archive, test: test, isMorphism: isMorphism, stated: stated, flaw: flaw, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
 		{"return", "return t", "the T, with a suite's Context: no message"},
 	},
 	"runT": {
@@ -597,7 +597,7 @@ var messageSites = map[string][]messageSite{
 		{"Logf", "%s wrote to stderr: %s", "what the test wrote to stderr, on that path, where no case writes stderr.txt"},
 	},
 	"T.Cleanup": {
-		{"Errorf", "A cleanup of the converter %s on %s panicked: %v", "a converter's cleanup's panic, on the input's Go test, past every case of the input"},
+		{"Errorf", "A cleanup of the morphism %s on %s panicked: %v", "a morphism's cleanup's panic, on the input's Go test, past every case of the input"},
 		{"Logf", "stack of the panic: %s", "the stack of that panic"},
 	},
 	"T.Stdout": {
@@ -609,8 +609,8 @@ var messageSites = map[string][]messageSite{
 	"runner.outcome": {
 		{"use", "out.t == nil", "whether a case with no outcome had a test's run, which has a T, whose failure a note then reports: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
-		{"use", "out.t != nil", "whether the converter's run, which has a T, failed with a text, which its fault quotes: no message"},
-		{"use", "out.t != nil", "whether the converter's run, which has a T, failed with no text, which its fault says: no message"},
+		{"use", "out.t != nil", "whether the morphism's run, which has a T, failed with a text, which its fault quotes: no message"},
+		{"use", "out.t != nil", "whether the morphism's run, which has a T, failed with no text, which its fault says: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
 	"runner.outputs": {
@@ -618,7 +618,7 @@ var messageSites = map[string][]messageSite{
 		{"use", "t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
 	"runner.runArchive": {
-		{"pass", "base.setView", "the archive's Go test, which the base's state keeps to make each converter's T: no message"},
+		{"pass", "base.setView", "the archive's Go test, which the base's state keeps to make each morphism's T: no message"},
 	},
 	"Suite.test": {
 		{"pass", "run", "the suite's Run, which may fail the case's test through it: runCase follows that with failedTest's note"},
@@ -673,7 +673,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the property %s has no description. Add one: it says what the fact about an input is, in prose.", "a property with no description"},
 		{"Errorf", "the corpus type %s, of testdata/%s/, has no description. Add one: it says what the type's inputs are, in prose.", "a corpus type with no description"},
 		{"Errorf", "the perturbation %s, of the corpus type %s, has no description. Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", "a perturbation with no description"},
-		{"Errorf", "the converter %s declares the product file %s with no description. Add one: it says what the files hold, in prose.", "a converter's product file declared with no description"},
+		{"Errorf", "the morphism %s declares the product file %s with no description. Add one: it says what the files hold, in prose.", "a morphism's product file declared with no description"},
 		{"Errorf", "the suite %s's classifier %s has no description. Add one: it says what the classifier's details mean, in prose.", "a classifier with no description"},
 		{"Errorf", "the corpus check %s has no description. Add one: it says what the check asserts, in prose.", "a corpus check with no description"},
 		{"Errorf", "the hypothesis %s has no description. Add one: it says what the hypothesis claims, in prose.", "a hypothesis with no description"},
@@ -704,14 +704,14 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s differs from what the package registers (-committed +registered): %s Run %s to write it, and read the diff before committing.", "a registry that differs from what the package registers"},
 	},
 	"runner.checkRelations": {
-		{"Errorf", "the file converter %s's product, %s, is a corpus type the package doesn't register. Register the corpus type, whose input view the converter's product is.", "a file converter's product, a corpus type the package doesn't register"},
+		{"Errorf", "the file morphism %s's product, %s, is a corpus type the package doesn't register. Register the corpus type, whose input view the morphism's product is.", "a file morphism's product, a corpus type the package doesn't register"},
 		{"Log", "No case runs until the registrations agree.", "that no case runs until the registrations agree"},
 	},
 	"runner.checkStatements": {
 		{"Errorf", "the %s %s declares the output %s with no Inputs. State where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.", "an error.txt declared with no Inputs"},
 		{"Errorf", "the %s %s declares the output %s with no Inputs, and the pattern matches %s. State decl.AllInputs, or change the pattern so it doesn't match %s and declare %s on its own, with decl.FromPositions or decl.AllInputs, and the rest with a decl.InputsFunc or decl.AllInputs.", "an output declared with no Inputs whose pattern matches error.txt"},
 		{"Errorf", "the %s %s declares the output %s with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.", "an output declared with no Inputs"},
-		{"Errorf", "the converter %s declares the product file %s with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.", "a converter's product file declared with no Inputs"},
+		{"Errorf", "the morphism %s declares the product file %s with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.", "a morphism's product file declared with no Inputs"},
 		{"Errorf", "the project has no Positions, and %s %s decl.FromPositions, which takes error.txt's ranges from it. Give the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions.", "declarations that state FromPositions in a project with no Positions"},
 	},
 	"runner.checkHypothesisRelations": {
@@ -741,9 +741,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "reading %s: %v", "an archive that can't be read"},
 	},
 	"runner.planPaths": {
-		{"Errorf", "from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a test consumes. Remove a converter, or give the paths distinct product types.", "a type reached by more than one path, before any case runs"},
-		{"Errorf", "%s fs.FS, which no corpus type is. A converter consumes a corpus type, for the raw trees, or a stage another converter reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.", "a test that consumes fs.FS, before any case runs"},
-		{"Errorf", "%s %s, which no registered corpus type reaches. Register the converter that produces it, or the corpus type.", "a type no corpus type reaches, before any case runs"},
+		{"Errorf", "from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.", "a type reached by more than one path, before any case runs"},
+		{"Errorf", "%s fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.", "a test that consumes fs.FS, before any case runs"},
+		{"Errorf", "%s %s, which no registered corpus type reaches. Register the morphism that produces it, or the corpus type.", "a type no corpus type reaches, before any case runs"},
 		{"Log", "No case runs until each type a test consumes is reached by one path.", "that no case runs until each type has one path"},
 	},
 	"runner.refuseLinks": {
@@ -772,7 +772,7 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.rootCheck": {
 		{"Errorf", "%s, each in a %s registry, register the root-package check for %s. It runs once per corpus root in each language. Register it in one package of the language.", "a root-package check registered twice in one language"},
-		{"Errorf", "the converter %s is used by %s, and no package owns it, so its error is recorded nowhere. Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.", "a converter packages use and no package owns, in the root-package check"},
+		{"Errorf", "the morphism %s is used by %s, and no package owns it, so its error is recorded nowhere. Own the morphism in one of them: give it to hypercase.Own in place of hypercase.Use.", "a morphism packages use and no package owns, in the root-package check"},
 		{"Errorf", "%s, each in a %s registry, classify inputs by a predicate for the property %s. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each. Give the predicate to one hypothesis, and let the others classify by statements.", "a property two packages' hypotheses of one language each give a predicate, in the root-package check"},
 		{"Errorf", "%s is a temp file left by a write that was cut short. %s.", "a temp file a write left in a corpus's directory, as walk.Inputs refuses it, in the root-package check"},
 		{"Errorf", "%s is no archive a run reads: %s. %s.", "an entry of a corpus's directory that is no input, as walk.Inputs refuses it, in the root-package check"},
@@ -816,25 +816,25 @@ var messageSites = map[string][]messageSite{
 		{"Skipf", "the cross-check %s can't be checked yet: %v The module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.", "a cross-check whose every fault rests on a test another package registers, in an update, which it skips: that package may write the files it compares later in the update"},
 	},
 	"runner.runVariant": {
-		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},
-		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},
-		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},
-		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each morphism's T: no message"},
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each morphism's T: no message"},
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each morphism's T: no message"},
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each morphism's T: no message"},
 		{"Skipf", "%s: the perturbation %s failed on the base, and the package that owns it reports why.", "a variant whose perturbation failed on the base, which the perturbation's owner reports: it fails nothing"},
 	},
 	"runner.skipped": {
 		{"Skipf", "%s: %s's probe says the input isn't for it: %s", "a case whose probe says the input isn't for it, with no note, which it skips: it fails nothing"},
 	},
 	"runner.stopped": {
-		{"Skipf", "%s: converting stopped at %s, on %s's path, where %s holds no %s, the converter's outcome, which the cases past it read in a normal run.", "a case before which converting stopped at a converter with no committed outcome, which it skips: it fails nothing"},
-		{"Skipf", "%s: the converter %s, on %s's path, has the committed outcome %q, in %s, %s, which records that converting stopped at %s.", "a case past a file converter whose committed outcome records that converting stopped at another converter, which it skips: it fails nothing"},
-		{"Skipf", "%s: converting stopped at %s, on %s's path, where %s, %s, records the converter's outcome as %q.", "a case before which converting stopped at a file converter by its committed outcome, which it skips: it fails nothing"},
-		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter has no product for the input: it returned no product and no error.", "a case before which converting stopped at a converter with no product and no error, which it skips: it fails nothing"},
-		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter returned an error, so it has no product for the input, and %s, %s, records the error.", "a case before which converting stopped at a converter whose committed error matches, which it skips: it fails nothing"},
-		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter returned an error, so it has no product for the input.", "a case before which converting stopped at a converter that returned an error no section records yet, as in an update, which it skips: it fails nothing"},
-		{"Skipf", "%s: converting stopped at %s, on %s's path, where %s, %s, records the converter's error.", "a case before which converting stopped at a file converter by its committed error, which it skips: it fails nothing"},
-		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter has no product for the input: its run ended before it returned.", "a case before which converting stopped at a converter whose run ended through FailNow, which the converter's own case reports, and which it skips: it fails nothing"},
-		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter panicked on the input.", "a case before which converting stopped at a converter that panicked, which the converter's own case reports, and which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s holds no %s, the morphism's outcome, which the cases past it read in a normal run.", "a case before which the input stopped at a morphism with no committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: the morphism %s, on %s's path, has the committed outcome %q, in %s, %s, which records that the input stopped at %s.", "a case past a file morphism whose committed outcome records that the input stopped at another morphism, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s, %s, records the morphism's outcome as %q.", "a case before which the input stopped at a file morphism by its committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism has no product for it: it returned no product and no error.", "a case before which the input stopped at a morphism with no product and no error, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism returned an error, so it has no product for the input, and %s, %s, records the error.", "a case before which the input stopped at a morphism whose committed error matches, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism returned an error, so it has no product for the input.", "a case before which the input stopped at a morphism that returned an error no section records yet, as in an update, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s, %s, records the morphism's error.", "a case before which the input stopped at a file morphism by its committed error, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism has no product for it: its run ended before it returned.", "a case before which the input stopped at a morphism whose run ended through FailNow, which the morphism's own case reports, and which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism panicked on the input.", "a case before which the input stopped at a morphism that panicked, which the morphism's own case reports, and which it skips: it fails nothing"},
 	},
 	"runner.staleFiles": {
 		{"Errorf", "reading %s: %v", "the package's harness directory, which can't be read, before any case runs"},
@@ -851,8 +851,8 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "deleting the directories it emptied in %s: %v", "the directories of the package's harness directory that the update emptied, which it can't delete"},
 	},
 	"runner.usedPaths": {
-		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s", "a converter used from a corpus its owner doesn't run it over, in the root-package check"},
-		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s", "a converter used by a path other than its owner's, in the root-package check"},
+		{"Errorf", "the morphism %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s", "a morphism used from a corpus its owner doesn't run it over, in the root-package check"},
+		{"Errorf", "the morphism %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s", "a morphism used by a path other than its owner's, in the root-package check"},
 	},
 	"runner.write": {
 		{"Errorf", "taking the lock of %s to write the files of %s: %v", "the corpus root's lock, which the update can't take to write the files of an archive's cases"},

@@ -1229,7 +1229,7 @@ impl Sandbox {
             };
             let owns = if by_test {
                 g.suites.iter().any(|su| su.name == m.test().name())
-                    || g.converters
+                    || g.morphisms
                         .iter()
                         .any(|c| c.owned && c.name == m.test().name())
             } else {
@@ -1608,11 +1608,11 @@ impl Sandbox {
     }
 
     /// The paths a registry records for its test of the given kind, suite
-    /// or converter, and name. Go: step8_test.go's testPaths.
+    /// or morphism, and name. Go: step8_test.go's testPaths.
     pub fn test_paths(&self, reg: &str, kind: &str, name: &str) -> Vec<registry::Path> {
         let g = registry::parse(&self.read(reg)).unwrap_or_else(|e| panic!("{reg}: {e}"));
-        let found = if kind == "converter" {
-            g.converters
+        let found = if kind == "morphism" {
+            g.morphisms
                 .iter()
                 .find(|l| l.name == name)
                 .map(|l| l.paths.clone())

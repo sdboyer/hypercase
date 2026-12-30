@@ -603,7 +603,7 @@ func (s *snapshot) pkgDirs(regs []registry.Reg) []string {
 	return out
 }
 
-// viewTests returns every test the registries list, a converter that
+// viewTests returns every test the registries list, a morphism that
 // packages only use among them, and every test a case or a gap
 // names that none lists, by name and language, with whether the project
 // of the registry that declares each supplies Codes.
@@ -630,13 +630,13 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 		}
 		return out
 	}
-	// A path's converters are in the language of its test.
+	// A path's morphisms are in the language of its test.
 	paths := func(ps []registry.Path, lang string) []view.Path {
 		out := []view.Path{}
 		for _, p := range ps {
-			vp := view.Path{Corpus: p.Corpus, Converters: []string{}}
-			for _, l := range p.Converters {
-				vp.Converters = append(vp.Converters, archive.NewTestID(l, lang).String())
+			vp := view.Path{Corpus: p.Corpus, Morphisms: []string{}}
+			for _, l := range p.Morphisms {
+				vp.Morphisms = append(vp.Morphisms, archive.NewTestID(l, lang).String())
 			}
 			out = append(out, vp)
 		}
@@ -667,7 +667,7 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 			c.Registries = []string{t.Owner.Path()}
 			codes[t.ID] = t.Owner.Registry.Codes
 		} else {
-			// A converter that packages only use: the first user's entry,
+			// A morphism that packages only use: the first user's entry,
 			// with every user's corpora and paths.
 			codes[t.ID] = t.Uses[0].Registry.Codes
 		}
@@ -682,8 +682,8 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 			}
 			continue
 		}
-		l := t.Converter
-		c.Kind = view.Converter
+		l := t.Morphism
+		c.Kind = view.Morphism
 		c.Description = text(l.Description)
 		c.From, c.To = d.InputType(t).ID, d.ProductType(t).ID
 		c.File = l.File
@@ -705,7 +705,7 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 
 // viewTypes returns the type graph's nodes, by ID: each node of the types
 // the registries name, as the registries relate them, each with its type in
-// each language and its depth through the converters.
+// each language and its depth through the morphisms.
 func viewTypes(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view.Test, text func(string) view.Text) map[string]view.Type {
 	types := map[string]*view.Type{}
 	for _, n := range d.Types {
@@ -733,15 +733,15 @@ func viewTypes(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view
 			}
 		}
 	}
-	into := map[string][]string{} // a type → the types converters reach it from
+	into := map[string][]string{} // a type → the types morphisms reach it from
 	for _, id := range slices.SortedFunc(maps.Keys(tests), archive.TestID.Compare) {
-		if c := tests[id]; c.Kind == view.Converter {
+		if c := tests[id]; c.Kind == view.Morphism {
 			into[c.To] = append(into[c.To], c.From)
 		}
 	}
-	// A type's depth is the most converters any chain takes to reach it. A
+	// A type's depth is the most morphisms any chain takes to reach it. A
 	// chain that comes back to a type it passed through stops there, so on
-	// a cycle of converters, which fails a run but can be committed, depths
+	// a cycle of morphisms, which fails a run but can be committed, depths
 	// depend on where the walk starts: at each type in turn, by ID.
 	depth := map[string]int{}
 	visiting := map[string]bool{}
@@ -794,12 +794,12 @@ func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*vi
 			typeOf[t.Corpus] = id
 		}
 	}
-	// at is where a test sits in a matrix: converters, then suites, then
+	// at is where a test sits in a matrix: morphisms, then suites, then
 	// the tests no registry lists; then the depth of the type it consumes.
 	at := func(id archive.TestID) (int, int) {
 		c := tests[id]
 		switch c.Kind {
-		case view.Converter:
+		case view.Morphism:
 			return 0, types[c.From].Depth
 		case view.Suite:
 			return 1, types[c.Consumes].Depth
@@ -854,7 +854,7 @@ func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*vi
 
 // misplacedGaps returns a problem for each case that a gap marks and that
 // ran nothing, which the run refuses (verdict.misplaced): one the probe
-// skipped, or where converting stopped. They come by where the gap is, then
+// skipped, or where the input stopped. They come by where the gap is, then
 // by the case's address, since a variant/* gap marks the cases of several
 // variants. The report and the view each list them with the snapshot's
 // problems.
@@ -865,7 +865,7 @@ func misplacedGaps(s *snapshot) []Problem {
 			continue
 		}
 		c := s.cases[ck]
-		why := fmt.Sprintf("converting stopped at %s", c.outcome.Detail)
+		why := fmt.Sprintf("the input stopped at %s", c.outcome.Detail)
 		if c.outcome.State == archive.Skipped {
 			why = fmt.Sprintf("the test's probe skipped it: %s", c.outcome.Detail)
 		}
@@ -974,12 +974,12 @@ const errorFile = "error.txt"
 // What a test can reach is what its registry says: passed, failed and
 // panicked, by any case; with each set of codes some case's error has,
 // where it declares error.txt, since no registry lists the codes; stopped
-// at each converter on its paths; and, for a suite, skipped where its
+// at each morphism on its paths; and, for a suite, skipped where its
 // registry records a probe. A state a case reaches that the registry says
 // none can is unpredicted. A test that no registry declares predicts
 // nothing, and each state a case of it reaches is reached.
 func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
-	// stoppedAt names the converter a stopped case stopped at, which its
+	// stoppedAt names the morphism a stopped case stopped at, which its
 	// outcome names, as the model names a test: in the case's language.
 	stoppedAt := func(kase view.Case) string {
 		return archive.NewTestID(kase.Detail, kase.TestID.Lang()).String()
@@ -1029,16 +1029,16 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 				add(view.EndState{State: state, Codes: strings.Split(set, " "), Basis: basis}, with(state, set))
 			}
 		}
-		var converters []string
+		var morphisms []string
 		for _, p := range c.Paths {
-			for _, l := range slices.Backward(p.Converters) {
-				if !slices.Contains(converters, l) {
-					converters = append(converters, l)
+			for _, l := range slices.Backward(p.Morphisms) {
+				if !slices.Contains(morphisms, l) {
+					morphisms = append(morphisms, l)
 				}
 			}
 		}
-		for _, l := range converters {
-			add(view.EndState{State: archive.Stopped, Converter: l, Basis: view.Possible}, func(kase view.Case) bool {
+		for _, l := range morphisms {
+			add(view.EndState{State: archive.Stopped, Morphism: l, Basis: view.Possible}, func(kase view.Case) bool {
 				return kase.State == archive.Stopped && stoppedAt(kase) == l
 			})
 		}
@@ -1050,7 +1050,7 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 	// What cases reach that the declaration doesn't predict, or every
 	// state, for a test with no declaration.
 	type left struct {
-		state, set, converter string
+		state, set, morphism string
 	}
 	var rest []left
 	for i, kase := range cases {
@@ -1059,17 +1059,17 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 		}
 		l := left{state: kase.State, set: strings.Join(kase.Codes, " ")}
 		if kase.State == archive.Stopped {
-			l.converter = stoppedAt(kase)
+			l.morphism = stoppedAt(kase)
 		}
 		if !slices.Contains(rest, l) {
 			rest = append(rest, l)
 		}
 	}
 	slices.SortFunc(rest, func(a, b left) int {
-		return cmp.Or(cmp.Compare(a.state, b.state), cmp.Compare(a.set, b.set), cmp.Compare(a.converter, b.converter))
+		return cmp.Or(cmp.Compare(a.state, b.state), cmp.Compare(a.set, b.set), cmp.Compare(a.morphism, b.morphism))
 	})
 	for _, l := range rest {
-		es := view.EndState{State: l.state, Converter: l.converter, Basis: view.Reached}
+		es := view.EndState{State: l.state, Morphism: l.morphism, Basis: view.Reached}
 		if l.set != "" {
 			es.Codes = strings.Split(l.set, " ")
 		}
@@ -1077,7 +1077,7 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 			es.Basis = view.Unpredicted
 		}
 		add(es, func(kase view.Case) bool {
-			return kase.State == l.state && strings.Join(kase.Codes, " ") == l.set && (l.state != archive.Stopped || stoppedAt(kase) == l.converter)
+			return kase.State == l.state && strings.Join(kase.Codes, " ") == l.set && (l.state != archive.Stopped || stoppedAt(kase) == l.morphism)
 		})
 	}
 	// Each state's place, as archive.States orders them.

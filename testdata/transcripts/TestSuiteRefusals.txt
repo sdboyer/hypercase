@@ -7,11 +7,11 @@ panic: hypercase: the suite echo declares an output with the pattern "../values.
 [stack]
 [exit 2]
 $ go test  # via-pattern
-panic: hypercase: the suite echo declares an output with the pattern "via/echo/values.txt", under via/, where an inputs file names a file converter's product. Declare the output outside via/.
+panic: hypercase: the suite echo declares an output with the pattern "via/echo/values.txt", under via/, where an inputs file names a file morphism's product. Declare the output outside via/.
 [stack]
 [exit 2]
 $ go test  # via-class
-panic: hypercase: the suite echo declares an output with the pattern "[v]ia/echo/*", under via/, where an inputs file names a file converter's product. Declare the output outside via/.
+panic: hypercase: the suite echo declares an output with the pattern "[v]ia/echo/*", under via/, where an inputs file names a file morphism's product. Declare the output outside via/.
 [stack]
 [exit 2]
 $ go test  # corpus-set

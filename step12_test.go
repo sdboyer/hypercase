@@ -108,8 +108,8 @@ polarity cells/loop/perturbation/looped/go: P, by the predicate through parse
 polarity cells/loop: P, stated and by the predicate through parse
 polarity cells/missing/perturbation/looped/go: P, by the predicate through parse
 polarity cells/missing: neither, by the predicate through parse
-polarity cells/negative/perturbation/looped/go: unclassified; converting stopped at parse before the predicate (known gap: cells/negative/perturbation/looped/go parse)
-polarity cells/negative: anti-P, stated; converting stopped at parse before the predicate (known gap: cells/negative parse)
+polarity cells/negative/perturbation/looped/go: unclassified; the input stopped at parse before the predicate (known gap: cells/negative/perturbation/looped/go parse)
+polarity cells/negative: anti-P, stated; the input stopped at parse before the predicate (known gap: cells/negative parse)
 polarity cells/twice/perturbation/looped/go: P, by the predicate through parse
 polarity cells/twice/variant/cycle: P, stated and by the predicate through parse
 polarity cells/twice: anti-P, stated and by the predicate through parse
@@ -135,7 +135,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
 	reg := string(s.read("testdata/hypercase/go/_top/registry.json"))
 	for _, want := range []string{
 		"\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],",
-		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {\n            \"spelling\": \"*hypercase_test.hypParsed\",\n            \"path\": \"*github.com/sdboyer/hypercase_test.hypParsed\"\n          },\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
+		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {\n            \"spelling\": \"*hypercase_test.hypParsed\",\n            \"path\": \"*github.com/sdboyer/hypercase_test.hypParsed\"\n          },\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"morphisms\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
 		"{\n            \"test\": \"resolve\",\n            \"p\": \"passed; codes S201\",\n            \"antiP\": \"passed\",\n            \"sameOutcome\": false\n          }",
 		"{\n            \"test\": \"format\",\n            \"p\": \"\",\n            \"antiP\": \"\",\n            \"sameOutcome\": true\n          }",
 		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": null,",
@@ -255,7 +255,7 @@ func TestHypothesisVariantGap(t *testing.T) {
 // so it follows the bug: interest is anti-P to it, and resolve's outcome is
 // what circular predicts of an anti-P input, so no violation moves. The
 // polarity line moves, naming parse, which is where the diff between the
-// two commits shows the bug. circular-stated, which reads no converter,
+// two commits shows the bug. circular-stated, which reads no morphism,
 // doesn't move. Where interest states circular, the statement and the
 // predicate disagree, and the hypothesis fails every run, naming parse.
 func TestHypothesisProvenance(t *testing.T) {
@@ -365,8 +365,8 @@ func TestHypothesisRelations(t *testing.T) {
 // TestHypothesisFailures: a hypothesis that can't be evaluated fails every
 // run, updates included, and an update then writes no findings for it: a
 // predicate that errs, panics or gives no polarity, naming each input and
-// the converters it followed; a hypothesis that classifies no input P or
-// anti-P; a predicted stopped converter on none of the predicted test's
+// the morphisms it followed; a hypothesis that classifies no input P or
+// anti-P; a predicted stopped morphism on none of the predicted test's
 // paths, where the package registers the test. So does a statement the
 // predicate's neither disagrees with, and an input whose subtest ran and
 // ended before the predicate. A prediction of a test no case under the
@@ -375,7 +375,7 @@ func TestHypothesisRelations(t *testing.T) {
 // findings of a hypothesis the package no longer registers are a stale
 // entry, which a normal run fails on, and an update deletes. A predicate
 // over a type nothing reaches fails the run before any case runs. A
-// predicate over the corpus type follows no converter, and its polarities
+// predicate over the corpus type follows no morphism, and its polarities
 // say so.
 func TestHypothesisFailures(t *testing.T) {
 	t.Parallel()
@@ -536,7 +536,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 		old, new string
 		n        int
 	}{
-		{"\"converters\": [\n            \"parse\"\n          ]", "\"converters\": []", 1}, // show's path
+		{"\"morphisms\": [\n            \"parse\"\n          ]", "\"morphisms\": []", 1}, // show's path
 		{"\"rows\"", "\"cells\"", 2}, // count's corpus, and its path's
 		{"\"spelling\": \"" + registry.RawInput + "\"", "\"spelling\": \"hypercase_test.Cells\"", 1}, // count's input
 		{"\"path\": \"io/fs.FS\"", "\"path\": \"github.com/sdboyer/hypercase_test.Cells\"", 1},
@@ -692,7 +692,7 @@ func (s *sandbox) otherHypothesisHarness(types []registry.Type, suite registry.S
 		s.t.Fatal(err)
 	}
 	g.TestFiles, g.RootPackage = otherTestFiles, true
-	g.Properties, g.Types, g.Converters, g.Suites, g.Checks = []registry.Property{}, types, []registry.Converter{}, []registry.Suite{suite}, []registry.Check{}
+	g.Properties, g.Types, g.Morphisms, g.Suites, g.Checks = []registry.Property{}, types, []registry.Morphism{}, []registry.Suite{suite}, []registry.Check{}
 	s.write("r/"+otherTestFile, []byte("// The other language's harness.\n"), "the test file of the other language's harness")
 	s.write(s.registryOf(otherLang, "r"), g.Marshal(), why)
 }
@@ -717,7 +717,7 @@ func TestHypothesisOtherLanguageVariants(t *testing.T) {
 	typ := g.Types[0]
 	s.otherHypothesisHarness([]registry.Type{typ}, registry.Suite{
 		Name: "list", Description: "Lists the sheet's values.", Consumes: typ.Type,
-		Corpora: []string{"cells"}, Paths: []registry.Path{{Corpus: "cells", Converters: []string{}}},
+		Corpora: []string{"cells"}, Paths: []registry.Path{{Corpus: "cells", Morphisms: []string{}}},
 		Probe: new(false), Outputs: []registry.Output{},
 	}, "the registry the other language's update writes for its harness: its looped, over testdata/cells/, and list, which runs over it")
 	list, looped := archive.NewTestID("list", otherLang), archive.PerturbationID("looped", otherLang)
@@ -777,7 +777,7 @@ func TestHypothesisOtherLanguageCorpus(t *testing.T) {
 	// raw input type.
 	s.otherHypothesisHarness([]registry.Type{}, registry.Suite{
 		Name: "tally", Description: "Tallies an input of testdata/grid/.", Consumes: registry.TypeName{Spelling: registry.RawInput, Path: "hypercase::archive::fs::View"},
-		Corpora: []string{"grid"}, Paths: []registry.Path{{Corpus: "grid", Converters: []string{}}},
+		Corpora: []string{"grid"}, Paths: []registry.Path{{Corpus: "grid", Morphisms: []string{}}},
 		Probe: new(false), Outputs: []registry.Output{},
 	}, "the registry the other language's update writes for its harness: tally, over testdata/grid/")
 	s.writeMerged(one, []byte(fmt.Sprintf("An input of a corpus only the other language's tests run over.\n-- in/do/a --\nx\n-- %s --\npassed\n", archive.InputID{}.Out(tally, archive.OutcomeFile))), "a corpus only the other language's tally runs over")
@@ -816,7 +816,7 @@ func TestHypothesisOtherLanguageTest(t *testing.T) {
 	typ.Perturbations = []registry.Perturbation{}
 	s.otherHypothesisHarness([]registry.Type{typ}, registry.Suite{
 		Name: "calc", Description: "Calculates the sheet's values.", Consumes: typ.Type,
-		Corpora: []string{"cells"}, Paths: []registry.Path{{Corpus: "cells", Converters: []string{}}},
+		Corpora: []string{"cells"}, Paths: []registry.Path{{Corpus: "cells", Morphisms: []string{}}},
 		Probe: new(false), Outputs: []registry.Output{},
 	}, "the registry the other language's update writes for its harness: calc, over testdata/cells/")
 	refused := "it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name"

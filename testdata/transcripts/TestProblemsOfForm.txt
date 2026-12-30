@@ -7,7 +7,7 @@ $ go test  # echo
           in//x: the name is not a valid slash path
         Fix the archive by hand.
     testdata/script/products.txtar has problems of form, so none of its cases run, and no update writes its files:
-          via/A1: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>
+          via/A1: a product belongs under its morphism and the language of the hypercase that ran it, as via/<morphism>/<lang>/<tree>/<file>
           via/import/go/A1: a product's file belongs in a tree, as via/import/go/<tree>/<file>
           via/import/go/params/x: the tree name params is reserved in every input view, a product's included
         Fix the archive by hand.

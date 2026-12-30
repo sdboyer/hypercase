@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::internal::json;
 use crate::internal::registry::{
-    Check, Classifier, Converter, CrossCheck, Flaw, Hypothesis, IssueLink, Output, Path,
+    Check, Classifier, CrossCheck, Flaw, Hypothesis, IssueLink, Morphism, Output, Path,
     Perturbation, Predicate, Prediction, Property, Registry, Suite, Type, TypeName, Update,
 };
 use crate::internal::root::parse_repo_dir;
@@ -82,7 +82,7 @@ impl Populated for Registry {
             flaws: vec![Flaw::populated()],
             properties: vec![Property::populated()],
             types: vec![Type::populated()],
-            converters: vec![Converter::populated()],
+            morphisms: vec![Morphism::populated()],
             suites: vec![Suite::populated()],
             checks: Some(vec![Check::populated()]),
         }
@@ -149,9 +149,9 @@ impl Populated for Perturbation {
     }
 }
 
-impl Populated for Converter {
-    fn populated() -> Converter {
-        Converter {
+impl Populated for Morphism {
+    fn populated() -> Morphism {
+        Morphism {
             name: "x".to_owned(),
             description: "x".to_owned(),
             input: TypeName::populated(),
@@ -194,7 +194,7 @@ impl Populated for Path {
     fn populated() -> Path {
         Path {
             corpus: "x".to_owned(),
-            converters: vec!["x".to_owned()],
+            morphisms: vec!["x".to_owned()],
         }
     }
 }

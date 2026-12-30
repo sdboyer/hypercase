@@ -127,7 +127,7 @@ does, so a change to it fails. The protobuf list also stores the start of
 the failure's message, which is the nearest thing to a gap's `failure`
 file.
 
-### Converters (step 6)
+### Morphisms (step 6)
 
 None collected.
 

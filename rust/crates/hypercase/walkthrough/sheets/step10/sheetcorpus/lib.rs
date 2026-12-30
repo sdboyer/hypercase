@@ -3,8 +3,8 @@
 //! The sheets toy's declarations at step 10, which the step's three
 //! packages share: its project, with the codes of its errors and its issue
 //! links, its flaws, its corpus types, the sheet with its perturbations and
-//! the CSV export, the file converter from an export to a sheet, the
-//! converters from a sheet, and the maps of a case's outputs to the files
+//! the CSV export, the file morphism from an export to a sheet, the
+//! morphisms from a sheet, and the maps of a case's outputs to the files
 //! they come from. Go: the package step10/sheetcorpus.
 
 mod inputs;

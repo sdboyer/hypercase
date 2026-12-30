@@ -18,35 +18,35 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{CONVERTER_FIELDS, type_entry};
+use super::{MORPHISM_FIELDS, type_entry};
 use crate::internal::json;
-use crate::internal::registry::{Converter, Output, Path, Perturbation, Type, TypeName};
+use crate::internal::registry::{Morphism, Output, Path, Perturbation, Type, TypeName};
 use crate::internal::registrytest::{self, Populated};
 
-/// TestConverterFields: declare compares each key of a converter's
+/// TestMorphismFields: declare compares each key of a morphism's
 /// registry entry across the registries that hold it, but for those that
-/// may differ between them: CONVERTER_FIELDS has an entry for each other
+/// may differ between them: MORPHISM_FIELDS has an entry for each other
 /// key, by its name, and an entry's value moves when any key under its key
 /// does, and with no other key. The keys are those encoding/json writes for
 /// an entry with every field set, and each holds a leaf, which moves it.
 #[test]
-fn test_converter_fields() {
-    // The entries are grouped by name. A package owns the converter or only
+fn test_morphism_fields() {
+    // The entries are grouped by name. A package owns the morphism or only
     // uses it, and the corpora that reach it, and the paths from them, are
     // each package's own.
     let exempt = ["name", "owned", "corpora", "paths"];
-    let Value::Object(full) = registrytest::full::<Converter>() else {
-        panic!("encoding/json writes a converter's registry entry as no object");
+    let Value::Object(full) = registrytest::full::<Morphism>() else {
+        panic!("encoding/json writes a morphism's registry entry as no object");
     };
     let keys: Vec<&str> = full.keys().map(String::as_str).collect();
-    let (ls, mut errs) = leaves::<Converter>();
-    errs.extend(unleaved::<Converter>(&ls));
+    let (ls, mut errs) = leaves::<Morphism>();
+    errs.extend(unleaved::<Morphism>(&ls));
     for l in &ls {
-        for e in CONVERTER_FIELDS {
+        for e in MORPHISM_FIELDS {
             let moved = (e.value)(&l.set) != (e.value)(&l.base);
             if moved != (e.name == l.top) {
                 errs.push(format!(
-                    "CONVERTER_FIELDS' {} entry moves with {}: {moved}, want {}",
+                    "MORPHISM_FIELDS' {} entry moves with {}: {moved}, want {}",
                     e.name,
                     l.path,
                     e.name == l.top
@@ -55,21 +55,21 @@ fn test_converter_fields() {
         }
     }
     for key in &keys {
-        let compared = CONVERTER_FIELDS.iter().any(|e| e.name == *key);
+        let compared = MORPHISM_FIELDS.iter().any(|e| e.name == *key);
         if compared && exempt.contains(key) {
             errs.push(format!(
-                "a converter's {key} is compared, and exempt from comparison"
+                "a morphism's {key} is compared, and exempt from comparison"
             ));
         } else if !compared && !exempt.contains(key) {
             errs.push(format!(
-                "a converter's {key} is neither compared nor exempt from comparison.\nGive CONVERTER_FIELDS an entry for it, or exempt it here, saying why its entries may differ."
+                "a morphism's {key} is neither compared nor exempt from comparison.\nGive MORPHISM_FIELDS an entry for it, or exempt it here, saying why its entries may differ."
             ));
         }
     }
-    for e in CONVERTER_FIELDS {
+    for e in MORPHISM_FIELDS {
         if !keys.contains(&e.name) {
             errs.push(format!(
-                "CONVERTER_FIELDS has an entry for {}, which no key of a converter's registry entry is",
+                "MORPHISM_FIELDS has an entry for {}, which no key of a morphism's registry entry is",
                 e.name
             ));
         }
@@ -77,7 +77,7 @@ fn test_converter_fields() {
     for key in exempt {
         if !keys.contains(&key) {
             errs.push(format!(
-                "{key} is exempt, and no key of a converter's registry entry"
+                "{key} is exempt, and no key of a morphism's registry entry"
             ));
         }
     }
@@ -405,7 +405,7 @@ macro_rules! leaves {
     };
 }
 
-leaves!(Converter {
+leaves!(Morphism {
     name,
     description,
     input,
@@ -436,7 +436,7 @@ leaves!(Perturbation {
     owned,
 });
 
-leaves!(Path { corpus, converters });
+leaves!(Path { corpus, morphisms });
 
 leaves!(Output {
     pattern,

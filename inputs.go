@@ -81,24 +81,24 @@ func checkInputs(kind, name string, outputs []decl.Output) {
 	}
 }
 
-// checkProductInputs refuses what a file converter's product declarations
+// checkProductInputs refuses what a file morphism's product declarations
 // state in Inputs that none may: a value that is none of an InputsFunc,
 // AllInputs and FromPositions, and FromPositions, since no product file is
 // an error.txt.
-func checkProductInputs(l *converter) {
+func checkProductInputs(l *morphism) {
 	for _, o := range l.product {
 		switch stated(o.Inputs) {
 		case statesOther:
-			refuse(fmt.Sprintf("the converter %s declares the product file %q with an Inputs that is none of decl.InputsFunc, decl.AllInputs and decl.FromPositions. State a decl.InputsFunc or decl.AllInputs.", l.name, o.Pattern))
+			refuse(fmt.Sprintf("the morphism %s declares the product file %q with an Inputs that is none of decl.InputsFunc, decl.AllInputs and decl.FromPositions. State a decl.InputsFunc or decl.AllInputs.", l.name, o.Pattern))
 		case statesPositions:
-			refuse(fmt.Sprintf("the converter %s declares the product file %q with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.", l.name, o.Pattern))
+			refuse(fmt.Sprintf("the morphism %s declares the product file %q with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.", l.name, o.Pattern))
 		}
 	}
 }
 
 // checkStatements fails the run on each output declaration that states
-// nothing in Inputs, a suite's, a converter's, owned or used, and a file
-// converter's product file's, each with the statements it may make; and,
+// nothing in Inputs, a suite's, a morphism's, owned or used, and a file
+// morphism's product file's, each with the statements it may make; and,
 // when the project has no Positions, on the declarations that state
 // FromPositions, at once. Cases still run, and an update still writes their
 // outputs, as after a missing description: so one run names every
@@ -124,13 +124,13 @@ func (r *runner) checkStatements(t *testing.T) {
 			}
 		}
 	}
-	for _, l := range r.converters {
+	for _, l := range r.morphisms {
 		if !l.owned {
-			check("converter", l.name, l.outputs)
+			check("morphism", l.name, l.outputs)
 		}
 		for _, o := range l.product {
 			if stated(o.Inputs) == statesNone {
-				t.Errorf("the converter %s declares the product file %s with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.", l.name, o.Pattern)
+				t.Errorf("the morphism %s declares the product file %s with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.", l.name, o.Pattern)
 			}
 		}
 	}
@@ -151,18 +151,18 @@ func (r *runner) checkStatements(t *testing.T) {
 // where a normal run reads it from, or, for a view an update stages, where
 // the update writes it: a base's files under in/; a variant's own files,
 // those its in/ sections hold, under the variant's in/, and the files it
-// keeps of the base's under in/; and, past a file converter, every file of
-// the product the cases read under the converter's via/. A range names
+// keeps of the base's under in/; and, past a file morphism, every file of
+// the product the cases read under the morphism's via/. A range names
 // each section as revmap.Written writes it, without the language of a
-// perturbation's variant or of a converter's case.
+// perturbation's variant or of a morphism's case.
 type origin struct {
 	view fs.FS
 	// files is the input whose sections commit the view's files but a
-	// variant's own: the base, under its in/, or, past a file converter,
-	// the input whose via/<converter>/<lang>/ commits the product, converter
-	// naming the converter.
-	files     archive.InputID
-	converter string
+	// variant's own: the base, under its in/, or, past a file morphism,
+	// the input whose via/<morphism>/<lang>/ commits the product, morphism
+	// naming the morphism.
+	files    archive.InputID
+	morphism string
 	// over is the variant whose own in/ sections commit its own files, and
 	// own the paths of those files.
 	over archive.InputID
@@ -175,8 +175,8 @@ func (o *origin) section(p string) string {
 	switch {
 	case o.own[p]:
 		return revmap.Written(o.over.In(p))
-	case o.converter != "":
-		return revmap.Product(o.files, o.converter, p)
+	case o.morphism != "":
+		return revmap.Product(o.files, o.morphism, p)
 	}
 	return revmap.Written(o.files.In(p))
 }
@@ -214,10 +214,10 @@ func madeOrigin(v *plannedVariant) *origin {
 	return &origin{view: archive.NewFS(v.made), over: v.id, own: own}
 }
 
-// viaOrigin is the origin of a file converter's product, in the input in:
+// viaOrigin is the origin of a file morphism's product, in the input in:
 // every file is under its via/.
-func viaOrigin(l *converter, in archive.InputID, product map[string][]byte) *origin {
-	return &origin{view: archive.NewFS(product), files: in, converter: l.name}
+func viaOrigin(l *morphism, in archive.InputID, product map[string][]byte) *origin {
+	return &origin{view: archive.NewFS(product), files: in, morphism: l.name}
 }
 
 // A rangeFault is what keeps a range from naming lines of the input view.
@@ -322,9 +322,9 @@ func lineCount(data []byte) int {
 }
 
 // A mapped is one file a case's inputs file maps: rel, its path under
-// out/<test>/<lang>/, or a file converter's product file's under via/<converter>/<lang>/;
+// out/<test>/<lang>/, or a file morphism's product file's under via/<morphism>/<lang>/;
 // section, the section that commits it; and the declaration it matches,
-// in a test's Outputs, or in the converter's Product.
+// in a test's Outputs, or in the morphism's Product.
 type mapped struct {
 	rel, section string
 	product      bool
@@ -332,10 +332,10 @@ type mapped struct {
 }
 
 // mapInputs computes a case's inputs file: for each of the case's files but
-// its outcome and its failure, and each file of a file converter's product,
+// its outcome and its failure, and each file of a file morphism's product,
 // the ranges of the case's input view, from, it comes from, as its
-// declaration's Inputs states. from is the input view a converter's case
-// runs its converter on. lr is the run of a file converter's case, and nil
+// declaration's Inputs states. from is the input view a morphism's case
+// runs its morphism on. lr is the run of a file morphism's case, and nil
 // for any other test.
 //
 // It returns the file's bytes, with ok, or leaves it unjudged: where a
@@ -346,7 +346,7 @@ type mapped struct {
 // Positions fails, which it reports in a note, and in fault, which keeps
 // an update from writing the case. A panic's error.txt, under
 // FromPositions, maps to no range: there is no error to find positions of.
-func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, files map[string][]byte, unjudged map[string]bool, out *called, lr *converterRun) (data []byte, ok, fault bool) {
+func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, files map[string][]byte, unjudged map[string]bool, out *called, lr *morphismRun) (data []byte, ok, fault bool) {
 	if len(unjudged) > 0 || lr != nil && len(lr.problems) > 0 {
 		return nil, false, false
 	}
@@ -358,7 +358,7 @@ func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, fil
 		each = append(each, mapped{rel: p, section: c.out(test.name, p), decl: declaration(test.outputs, p)})
 	}
 	if lr != nil {
-		l := test.converter
+		l := test.morphism
 		for _, p := range slices.Sorted(maps.Keys(lr.product)) {
 			each = append(each, mapped{rel: p, section: c.via(l, p), product: true, decl: declaration(l.product, p)})
 		}
@@ -377,7 +377,7 @@ func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, fil
 	for _, f := range each {
 		m := revmap.File{Path: f.rel}
 		if f.product {
-			m.Path = revmap.Product(archive.InputID{}, test.converter.name, f.rel)
+			m.Path = revmap.Product(archive.InputID{}, test.morphism.name, f.rel)
 		}
 		var ranges []decl.Range
 		// says names the declaration whose Inputs gave the ranges, and fix

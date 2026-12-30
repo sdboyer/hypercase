@@ -35,21 +35,21 @@ import (
 
 // TestClosings: every closing a run gives says what the update then does.
 // Each grid takes a fixture whose archive one update has written, and runs
-// scenarios on it: an edit of what a converter or the case makes now (the
+// scenarios on it: an edit of what a morphism or the case makes now (the
 // code's side, F) crossed with an edit of what the archive commits for a
-// file converter, a perturbation's variant or a case (the committed side,
+// file morphism, a perturbation's variant or a case (the committed side,
 // C). The hand-picked grids, closingGrids, each take one fixture's chain of
-// converters and its packages. The topology grids, topologyGrids, take
-// every chain of up to maxChain converters, file converters or stages, with
-// each assignment of its converters and its suite to two packages that
-// topologies keeps, and every way the hand-picked grids make one converter
+// morphisms and its packages. The topology grids, topologyGrids, take
+// every chain of up to maxChain morphisms, file morphisms or stages, with
+// each assignment of its morphisms and its suite to two packages that
+// topologies keeps, and every way the hand-picked grids make one morphism
 // on the chain fail, crossed with each edit of what the archive commits
 // that they make; and, in perturbationGrid, one chain with a perturbation's
 // variant, on which the perturbation makes the stage before the file
-// converter fail. Each scenario runs a normal run, then an update, of each
+// morphism fail. Each scenario runs a normal run, then an update, of each
 // of the grid's packages, as go test ./... runs them, in children that
 // record each case's fate and files and whether its test failed, each run
-// of a converter's function, and each note's closing and what it claims, in
+// of a morphism's function, and each note's closing and what it claims, in
 // both runs. A packed grid's scenarios, every topology grid's but
 // perturbationGrid's, are variants of one archive, which each run reads at
 // once. Where a note is of a known gap with cases past it, or its closing
@@ -63,17 +63,17 @@ import (
 //   - In a normal run, a staged closing, which says what the update does,
 //     only where the update does otherwise, with the fate the update then
 //     has, in words that name it: it runs the case, on another value than
-//     the normal run's or not, stops converting before it at the converter
-//     that fails, writes nothing for it past a converter whose case it
+//     the normal run's or not, stops the input before it at the morphism
+//     that fails, writes nothing for it past a morphism whose case it
 //     writes nothing for, skips it for the probe's reason, or fails it with
 //     the probe's fault.
 //   - In a normal run, a closing that says the package can't tell only in a
-//     package that doesn't own a file converter on the case's path, where
+//     package that doesn't own a file morphism on the case's path, where
 //     every closing of such a case says so.
 //   - Each of its claims, which give every sentence it says of the update,
 //     holds of what the update did (claimChecks): the outcome it writes, a
 //     file it writes, removes or leaves in place, nothing for the case, the
-//     converter it reruns, the cases past a known gap's converter that then
+//     morphism it reruns, the cases past a known gap's morphism that then
 //     fail, a variant's inputs it writes, rewrites or removes. An update's
 //     own notes close on their defaults, and each claim one of them makes
 //     is checked as a normal run's is.
@@ -92,8 +92,8 @@ import (
 // closing that a note can give (closingPairs), every field of a closing's
 // claims, set in some note and unset in another, and a closing in which the
 // update stages a perturbation's variant on what the perturbation makes and
-// converting stops at a converter before every file converter on the case's
-// path, where the closing names no file converter.
+// the input stops at a morphism before every file morphism on the case's
+// path, where the closing names no file morphism.
 func TestClosings(t *testing.T) {
 	t.Parallel()
 	kinds := hypercase.NoteKinds(t)
@@ -185,9 +185,9 @@ func TestClosings(t *testing.T) {
 		}
 	}
 	if restaged == "" {
-		t.Errorf("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and converting stops at a converter before every file converter on the case's path.\nAdd a scenario that does to perturbationGrid.")
+		t.Errorf("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and the input stops at a morphism before every file morphism on the case's path.\nAdd a scenario that does to perturbationGrid.")
 	} else {
-		t.Logf("the update stages a perturbation's variant, and converting stops at a converter before every file converter on a case's path, first in %s", restaged)
+		t.Logf("the update stages a perturbation's variant, and the input stops at a morphism before every file morphism on a case's path, first in %s", restaged)
 	}
 }
 
@@ -236,7 +236,7 @@ func closingPairs(t *testing.T, kinds map[int]string) []closingPair {
 		{"closed", []string{"runs"}, "a closed gap's note is of a case whose test ran on a value and passed, which the update doesn't run as a case that ran nothing"},
 		{"gap", []string{"runs-another"}, "a gap's note is of a case that ran nothing, which the update never runs on another value"},
 		{"probeFault", []string{"runs-another"}, "a probe's fault is of a case that ran nothing, which the update never runs on another value"},
-		{"productOrphan", []string{"skipped", "panicked", "fault"}, "a file converter's product is a converter's, which has no probe to skip it or fail it"},
+		{"productOrphan", []string{"skipped", "panicked", "fault"}, "a file morphism's product is a morphism's, which has no probe to skip it or fail it"},
 		{"inputs", staged, "a note of a variant's inputs is about no one case, so it closes on its default"},
 		{"variantsGap", staged, "a variant/* line that marks no case is about no one case, so it closes on its default"},
 	}
@@ -352,7 +352,7 @@ type closingGrid struct {
 	prep          func(s *sandbox)  // what is done before the first update
 	archive       string            // the archive the scenarios edit
 	pkgs          []childRun        // the packages, as go test ./... runs them
-	unowned       map[string]string // in a package that doesn't own a file converter: each test past it, "<pkg> <test>", and the converter
+	unowned       map[string]string // in a package that doesn't own a file morphism: each test past it, "<pkg> <test>", and the morphism
 	scenarios     []gridScenario
 	packed        bool
 }
@@ -401,9 +401,9 @@ func (g closingGrid) runAll(s *sandbox, update bool, observe string) []rawResult
 // What a scenario's notes reach: the pairs of a normal run's notes, and the
 // fields of the claims some note sets, and some note leaves unset, and
 // whether a normal run's closing says the update stages a perturbation's
-// variant on what the perturbation makes and converting stops at a
-// converter before every file converter on the case's path, where it names
-// no file converter: restaged.
+// variant on what the perturbation makes and the input stops at a
+// morphism before every file morphism on the case's path, where it names
+// no file morphism: restaged.
 type reach struct {
 	pairs      []closingPair
 	set, unset map[string]bool
@@ -435,7 +435,7 @@ func (g closingGrid) run(t *testing.T, clean map[string][]byte, sc gridScenario,
 	j := &judge{g: g, t: t, kinds: kinds, before: before}
 	j.normal = runs("normal", false)
 	j.update = runs("update", true)
-	j.u = &updated{after: index(s.merged(g.archive)), cases: cases(j.update), converters: converterRuns(j.update, false), owners: g.owners(t, s), normal: cases(j.normal), normalConverters: converterRuns(j.normal, true)}
+	j.u = &updated{after: index(s.merged(g.archive)), cases: cases(j.update), morphisms: morphismRuns(j.update, false), owners: g.owners(t, s), normal: cases(j.normal), normalMorphisms: morphismRuns(j.normal, true)}
 	if j.needsPost() {
 		j.u.post = cases(runs("post", false))
 	}
@@ -550,8 +550,8 @@ func (g closingGrid) runPacked(t *testing.T, s *sandbox, kinds map[int]string) m
 	for i, c := range inputNames {
 		j := &judge{g: g, kinds: kinds, before: before, normal: normal[c], update: update[c]}
 		ju := u
-		ju.cases, ju.converters = cases(j.update), converterRuns(j.update, false)
-		ju.normal, ju.normalConverters = cases(j.normal), converterRuns(j.normal, true)
+		ju.cases, ju.morphisms = cases(j.update), morphismRuns(j.update, false)
+		ju.normal, ju.normalMorphisms = cases(j.normal), morphismRuns(j.normal, true)
 		j.u = &ju
 		post = post || j.needsPost()
 		judges[i] = j
@@ -685,20 +685,20 @@ type judge struct {
 
 // updated is what the runs did, which a claim's check observes: every
 // case's record in the update, and the note's case's, the archive after it,
-// the converters whose functions it ran, the perturbations the registries
+// the morphisms whose functions it ran, the perturbations the registries
 // it wrote record a package owns, and each case's record in the normal run
 // after it, where the scenario runs one; and of the normal run before it,
-// each case's record and the converters whose functions it ran, in its
+// each case's record and the morphisms whose functions it ran, in its
 // staging of an input as its update stages it too.
 type updated struct {
-	kase             hypercase.Observed
-	cases            map[caseKey]hypercase.Observed
-	after            *indexed
-	converters       map[converterKey]bool
-	owners           map[string]bool
-	post             map[caseKey]hypercase.Observed
-	normal           map[caseKey]hypercase.Observed
-	normalConverters map[converterKey]bool
+	kase            hypercase.Observed
+	cases           map[caseKey]hypercase.Observed
+	after           *indexed
+	morphisms       map[morphismKey]bool
+	owners          map[string]bool
+	post            map[caseKey]hypercase.Observed
+	normal          map[caseKey]hypercase.Observed
+	normalMorphisms map[morphismKey]bool
 }
 
 type caseKey struct{ pkg, c, prefix, test string }
@@ -713,18 +713,18 @@ func cases(obs []hypercase.Observed) map[caseKey]hypercase.Observed {
 	return m
 }
 
-// A converterKey is a converter whose function ran on an input, in a
+// A morphismKey is a morphism whose function ran on an input, in a
 // package.
-type converterKey struct{ pkg, c, converter string }
+type morphismKey struct{ pkg, c, morphism string }
 
-// converterRuns are the converters whose functions a run ran, on each
+// morphismRuns are the morphisms whose functions a run ran, on each
 // input, in each package, but, where asUpdate is false, in a normal run's
 // staging of an input as its update stages it.
-func converterRuns(obs []hypercase.Observed, asUpdate bool) map[converterKey]bool {
-	m := map[converterKey]bool{}
+func morphismRuns(obs []hypercase.Observed, asUpdate bool) map[morphismKey]bool {
+	m := map[morphismKey]bool{}
 	for _, o := range obs {
-		if o.Record == "converter" && (asUpdate || !o.AsUpdate) {
-			m[converterKey{o.Pkg, o.Input, o.Converter}] = true
+		if o.Record == "morphism" && (asUpdate || !o.AsUpdate) {
+			m[morphismKey{o.Pkg, o.Input, o.Morphism}] = true
 		}
 	}
 	return m
@@ -905,7 +905,7 @@ func runName(update bool) string {
 // run's record of the case: the normal run's, or, for an update's note, the
 // update's.
 // What the runs did, the update and the normal run's records of the cases
-// and converters, is the check's other argument, so a check that observes
+// and morphisms, is the check's other argument, so a check that observes
 // nothing of them names no such argument.
 type noteCheck struct {
 	g      closingGrid
@@ -1020,53 +1020,53 @@ var claimChecks = map[string]claimCheck{
 		}
 		return ""
 	}},
-	// The converter a closing says the update reruns is the last file
-	// converter on the case's path whose function the package's update ran
-	// on the input, as its records of each run of a converter show, and
+	// The morphism a closing says the update reruns is the last file
+	// morphism on the case's path whose function the package's update ran
+	// on the input, as its records of each run of a morphism show, and
 	// none where the closing says nothing of what the update does with the
 	// case: in its default, and where the package can't tell.
 	"Reruns": {check: func(c *noteCheck, u *updated) string {
 		var want string
 		if c.cl.Does != "" {
 			for _, l := range u.kase.Path {
-				if u.converters[converterKey{c.n.Pkg, c.n.Input, l}] {
+				if u.morphisms[morphismKey{c.n.Pkg, c.n.Input, l}] {
 					want = l
 					break
 				}
 			}
 		}
 		if c.cl.Reruns != want {
-			return fmt.Sprintf("the closing says the update reruns %q, and the last file converter on the case's path, %v, whose function the update ran on the input is %q", c.cl.Reruns, u.kase.Path, want)
+			return fmt.Sprintf("the closing says the update reruns %q, and the last file morphism on the case's path, %v, whose function the update ran on the input is %q", c.cl.Reruns, u.kase.Path, want)
 		}
 		return ""
 	}},
 	// Where the closing says what the update does with the case, and the
-	// update stages no variant and runs no file converter on the case's
-	// path, as its records of each run of a converter show, the closing
+	// update stages no variant and runs no file morphism on the case's
+	// path, as its records of each run of a morphism show, the closing
 	// names the last of them, and this run's case took what the archive
 	// commits for it. At an outcome other than passed or failed, or beside
-	// a committed error.txt, converting stops before the case, at the
-	// converter a stopped outcome names, or at the converter itself. A
+	// a committed error.txt, the input stops before the case, at the
+	// morphism a stopped outcome names, or at the morphism itself. A
 	// passed or failed one gives its product, which is the case's input
-	// view, or which a converter past it fails on: one that isn't a file
-	// converter, and isn't the converter the update fails before them.
+	// view, or which a morphism past it fails on: one that isn't a file
+	// morphism, and isn't the morphism the update fails before them.
 	"Reads": {check: func(c *noteCheck, u *updated) string {
 		var want string
-		reached := slices.ContainsFunc(u.kase.Path, func(l string) bool { return u.converters[converterKey{c.n.Pkg, c.n.Input, l}] })
+		reached := slices.ContainsFunc(u.kase.Path, func(l string) bool { return u.morphisms[morphismKey{c.n.Pkg, c.n.Input, l}] })
 		if c.cl.Does != "" && c.cl.Variant == "" && len(u.kase.Path) > 0 && !reached {
 			want = u.kase.Path[0]
 		}
 		switch {
 		case c.cl.Reads != want:
-			return fmt.Sprintf("the closing says a normal run reads %q's outcome and product, where the update reaches no file converter on the case's path, and the last of %v, which the update reaches none of: %v, is %q", c.cl.Reads, u.kase.Path, !reached, want)
+			return fmt.Sprintf("the closing says a normal run reads %q's outcome and product, where the update reaches no file morphism on the case's path, and the last of %v, which the update reaches none of: %v, is %q", c.cl.Reads, u.kase.Path, !reached, want)
 		case want == "":
 			return ""
 		}
 		return readsCommitted(c.before, c.n.Prefix, want, c.this, u.kase.Path, c.cl.Does)
 	}},
-	// Where the update writes nothing for a case past a file converter
+	// Where the update writes nothing for a case past a file morphism
 	// whose case it writes nothing for, its fate there, a closing that says
-	// what the update does with the case names the converter, as does the
+	// what the update does with the case names the morphism, as does the
 	// update's own note of the case. The update wrote neither case, as each
 	// of its records of them, in every package, says, and the archive holds
 	// both as they were.
@@ -1077,7 +1077,7 @@ var claimChecks = map[string]claimCheck{
 		}
 		switch {
 		case c.cl.Unwritten != want:
-			return fmt.Sprintf("the closing says the update writes nothing for the case of the converter %q, and the converter whose case the update's fate of the case, %q, says it writes nothing for is %q", c.cl.Unwritten, u.kase.Fate, want)
+			return fmt.Sprintf("the closing says the update writes nothing for the case of the morphism %q, and the morphism whose case the update's fate of the case, %q, says it writes nothing for is %q", c.cl.Unwritten, u.kase.Fate, want)
 		case want == "":
 			return ""
 		}
@@ -1087,30 +1087,30 @@ var claimChecks = map[string]claimCheck{
 				recs = append(recs, k)
 			}
 		}
-		var converter bool
+		var morphism bool
 		for _, k := range recs {
-			converter = converter || k.test == want
+			morphism = morphism || k.test == want
 			if o := u.cases[k]; o.Ran && o.Writable {
-				return fmt.Sprintf("the closing says the update writes nothing for the case of the converter %s, nor for %s, and the update of %s wrote %s's", want, c.n.Test, k.pkg, k.test)
+				return fmt.Sprintf("the closing says the update writes nothing for the case of the morphism %s, nor for %s, and the update of %s wrote %s's", want, c.n.Test, k.pkg, k.test)
 			}
 		}
 		for _, test := range []string{want, c.n.Test} {
 			if !maps.Equal(caseSections(c.before, c.n.Prefix, test), caseSections(u.after, c.n.Prefix, test)) {
-				return fmt.Sprintf("the closing says the update writes nothing for the case of the converter %s, nor for %s, and %s's changed", want, c.n.Test, test)
+				return fmt.Sprintf("the closing says the update writes nothing for the case of the morphism %s, nor for %s, and %s's changed", want, c.n.Test, test)
 			}
 		}
-		if !converter {
-			return fmt.Sprintf("the closing says the update writes nothing for the case of the converter %s, and no package's update records the case", want)
+		if !morphism {
+			return fmt.Sprintf("the closing says the update writes nothing for the case of the morphism %s, and no package's update records the case", want)
 		}
 		return ""
 	}},
-	// The file converter a closing says the package can't tell past is the
+	// The file morphism a closing says the package can't tell past is the
 	// last on the case's path that the package doesn't own, as the grid's
 	// registrations say. Only its owner runs it in a normal run: this
 	// package's normal run ran its function on the input nowhere, in its
 	// staging as the update stages it neither, and took what the archive
-	// commits for it, as its record of the case past the converter, the
-	// next file converter on the path or the case itself, shows.
+	// commits for it, as its record of the case past the morphism, the
+	// next file morphism on the path or the case itself, shows.
 	"CantTell": {check: func(c *noteCheck, u *updated) string {
 		var want string
 		if c.kase && !c.n.Update {
@@ -1118,15 +1118,15 @@ var claimChecks = map[string]claimCheck{
 		}
 		switch {
 		case c.cl.CantTell != want:
-			return fmt.Sprintf("the closing says the package can't tell, as it doesn't own %q, and the file converter on the case's path it doesn't own is %q", c.cl.CantTell, want)
+			return fmt.Sprintf("the closing says the package can't tell, as it doesn't own %q, and the file morphism on the case's path it doesn't own is %q", c.cl.CantTell, want)
 		case want == "":
 			return ""
-		case u.normalConverters[converterKey{c.n.Pkg, c.n.Input, want}]:
+		case u.normalMorphisms[morphismKey{c.n.Pkg, c.n.Input, want}]:
 			return fmt.Sprintf("the closing says only the package that owns %s runs it in a normal run, and this package's normal run ran it on the input", want)
 		}
 		i := slices.Index(u.kase.Path, want)
 		if i < 0 {
-			return fmt.Sprintf("the closing names %s, which no file converter on the case's path, %v, is", want, u.kase.Path)
+			return fmt.Sprintf("the closing names %s, which no file morphism on the case's path, %v, is", want, u.kase.Path)
 		}
 		test := c.n.Test
 		if i > 0 {
@@ -1138,8 +1138,8 @@ var claimChecks = map[string]claimCheck{
 		}
 		return readsCommitted(c.before, c.n.Prefix, want, r, u.kase.Path, "")
 	}},
-	// The cases past a converter whose case is a known gap fail in normal
-	// runs when the update writes them from what the converter makes now,
+	// The cases past a morphism whose case is a known gap fail in normal
+	// runs when the update writes them from what the morphism makes now,
 	// and a normal run reads the known gap's committed outcome and product,
 	// which the update leaves in place: a normal run after the update fails
 	// such a case, and gives it another fate, other files or another
@@ -1299,7 +1299,7 @@ var claimChecks = map[string]claimCheck{
 			}
 			return ""
 		}
-		// A file of the case's, or of its file converter's product.
+		// A file of the case's, or of its file morphism's product.
 		want, made := "", false
 		if rel, ok := strings.CutPrefix(c.cl.Writes, inputAt(c.n.Prefix).OutDir(goTest(c.n.Test))); ok {
 			want, made = u.kase.Files[rel]
@@ -1444,12 +1444,12 @@ func inputsMade(c *noteCheck, u *updated, tr string) string {
 }
 
 // readsCommitted checks that r, a normal run's record of a case with no
-// file converter between it and the file converter l on its path, took what
+// file morphism between it and the file morphism l on its path, took what
 // the archive before the runs commits for l. At an outcome other than
-// passed or failed, or one with an error.txt, converting stops before the
-// case, at the converter a stopped one names, or at l itself. Any other
-// gives its product, which is the case's input view, or which a converter
-// past l fails on: one that isn't a file converter on path, and whose stop
+// passed or failed, or one with an error.txt, the input stops before the
+// case, at the morphism a stopped one names, or at l itself. Any other
+// gives its product, which is the case's input view, or which a morphism
+// past l fails on: one that isn't a file morphism on path, and whose stop
 // isn't the fate notFate. It returns what is wrong, or "".
 func readsCommitted(before *indexed, prefix, l string, r hypercase.Observed, path []string, notFate string) string {
 	data, _ := section(before, inputAt(prefix).Out(goTest(l), archive.OutcomeFile).String())
@@ -1468,7 +1468,7 @@ func readsCommitted(before *indexed, prefix, l string, r hypercase.Observed, pat
 	case !stopped && !maps.Equal(r.View, product(before, prefix, l)):
 		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and the normal run's input view of %s isn't the committed product: %v", l, r.Test, r.View)
 	case stopped && (slices.Contains(path, stoppedAt) || r.Fate == notFate):
-		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and converting stops before %s in the normal run at %s, a file converter on its path or the converter the update fails", l, r.Test, stoppedAt)
+		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and the input stops before %s in the normal run at %s, a file morphism on its path or the morphism the update fails", l, r.Test, stoppedAt)
 	}
 	return ""
 }
@@ -2076,7 +2076,7 @@ func caseSections(x *indexed, prefix, test string) map[string]string {
 	return maps.Clone(x.cases[caseAt{prefix, test}])
 }
 
-// product returns a file converter's case's product in an archive, by its
+// product returns a file morphism's case's product in an archive, by its
 // files' paths below via/<test>/<lang>/.
 func product(x *indexed, prefix, test string) map[string]string {
 	return maps.Clone(x.products[caseAt{prefix, test}])
@@ -2089,7 +2089,7 @@ func inputs(x *indexed, tr string) map[string]string {
 }
 
 // written checks each case the update records against the archive after it:
-// a case it wrote holds its files, and a file converter's its product, and
+// a case it wrote holds its files, and a file morphism's its product, and
 // a case it didn't write is as it was. Each range of an inputs file it
 // wrote names a section of the case's view's directories, which holds the
 // bytes the view had at the range's path, and lines of them (inputsHeld).
@@ -2125,11 +2125,11 @@ func (j *judge) unowned(ur hypercase.Observed) bool {
 	return id.Kind() == archive.Perturbation && !j.u.owners[id.Name()]
 }
 
-// gapOnPath reports whether the last file converter on a case's path, the
+// gapOnPath reports whether the last file morphism on a case's path, the
 // one whose product the case's ranges name, has a case that a gap marks and
 // that has committed files in the update, in any package: the archive then
-// keeps the converter's committed product, and the case's view is what the
-// converter made.
+// keeps the morphism's committed product, and the case's view is what the
+// morphism made.
 func (j *judge) gapOnPath(ur hypercase.Observed) bool {
 	if len(ur.Path) == 0 {
 		return false
@@ -2145,11 +2145,11 @@ func (j *judge) gapOnPath(ur hypercase.Observed) bool {
 // inputsHeld says how the inputs file an update wrote for a case doesn't
 // map it into the case's view, or "". Each range names, as revmap's
 // File.Resolve resolves it in the case's language, a section under the
-// directory that commits the view's files: past a file converter, the last
-// one's product's, <prefix>via/<converter>/<lang>/; otherwise in/, or the input's
+// directory that commits the view's files: past a file morphism, the last
+// one's product's, <prefix>via/<morphism>/<lang>/; otherwise in/, or the input's
 // own <prefix>in/. The section holds the bytes the view had at its path,
 // and the range's lines are lines of them, unless the update left the
-// section as it was: past a file converter whose case a gap marks while it
+// section as it was: past a file morphism whose case a gap marks while it
 // has committed files, gapPast, or in the own in/ of a perturbation's
 // variant no package owns, unowned.
 func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string {
@@ -2197,7 +2197,7 @@ func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string
 }
 
 // caseWritten says how an archive doesn't hold what an update records it
-// wrote for a case: its files, and a file converter's product, or "".
+// wrote for a case: its files, and a file morphism's product, or "".
 func caseWritten(x *indexed, ur hypercase.Observed) string {
 	out := inputAt(ur.Prefix).OutDir(goTest(ur.Test))
 	for _, p := range slices.Sorted(maps.Keys(ur.Files)) {
@@ -2321,7 +2321,7 @@ var (
 )
 
 // The perturbations fixture's edits of twice's base, and of what upper's
-// variant commits, on a path with no file converter.
+// variant commits, on a path with no file morphism.
 var (
 	perturbationsF = []gridEdit{
 		{"B0 none", func(*archive.Archive) {}},
@@ -2362,7 +2362,7 @@ func closingGrids() []closingGrid {
 		g.name, g.scenarios = name, scs
 		gs = append(gs, g)
 	}
-	// chain: one package owns import, a file converter, and the ladder and
+	// chain: one package owns import, a file morphism, and the ladder and
 	// suites past it.
 	add("chain", chain, cross(chainF, chainC))
 	// louder: the perturbation's variant past import, which it declines where
@@ -2404,7 +2404,7 @@ func closingGrids() []closingGrid {
 		{"R0 none", func(*archive.Archive) {}},
 		{"R1 import errs, and the renderer panics", seq(set("flaws", "circular\nunterminated\n"), insert("in/import/error", "line 1: unclosed quote\n", "in/quote/"), insert("in/render/panic", "the renderer panicked\n", "via/"))},
 	}))
-	// chain-twice: export, then import, two file converters in sequence.
+	// chain-twice: export, then import, two file morphisms in sequence.
 	add("chain-twice", twice, cross(twiceF, twiceC))
 	// chain-twice-gap-<test>: a gap marks a case of export,
 	// or past it, whose test fails on the grid's A1, which T7 changes.
@@ -2444,7 +2444,7 @@ func closingGrids() []closingGrid {
 	csGap := cs
 	csGap.prep = gap{"evaluate", "in/import/out/evaluate/fail-on", "a1 3", "in/import/out/evaluate/out/"}.prep(prices, nil)
 	add("chain-shared-gap-evaluate", csGap, cross(csF, csC))
-	// perturbations: upper's variant, with no file converter on any path.
+	// perturbations: upper's variant, with no file morphism on any path.
 	tr := closingGrid{
 		fixture: "perturbations", archive: "testdata/script/twice.txtar",
 		remove: []string{"testdata/script/errs.txtar", "testdata/script/garbled.txtar"},

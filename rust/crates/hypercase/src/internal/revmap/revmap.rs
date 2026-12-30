@@ -22,7 +22,7 @@ pub(crate) const ALL_LINE: &str = "all inputs";
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct File {
     /// The output file: its path under its test's directory, or, for a
-    /// file converter's product file, `via/<converter>/<path>`, as
+    /// file morphism's product file, `via/<morphism>/<path>`, as
     /// [`product`] writes it of the base.
     pub path: Vec<u8>,
     /// The file depends on all of the case's inputs, as its declaration's
@@ -36,7 +36,7 @@ pub struct File {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Range {
     /// The section's whole name, as `in/sheet/A1`, or, for a file of a
-    /// file converter's product, its name as [`product`] writes it, as
+    /// file morphism's product, its name as [`product`] writes it, as
     /// `via/parse/cells/A1`.
     pub section: Vec<u8>,
     /// The first line, counted from 1; 0 with `end` 0 is the whole
@@ -82,10 +82,10 @@ impl File {
     /// The reverse map, of a file of a case of `test`, with each name the
     /// inputs file writes as [`written`] does resolved to the name of the
     /// section it names, in `test`'s language: its path, where `product`
-    /// says that `test` is a file converter and the path is a file of its
+    /// says that `test` is a file morphism and the path is a file of its
     /// product, `via/<test>/<p>`; and each range's section, the language of
     /// a perturbation's variant after `perturbation/<name>/`, and that of a
-    /// file converter's case after `via/<converter>/` in an input. Any
+    /// file morphism's case after `via/<morphism>/` in an input. Any
     /// other name is left as it is, and so is one that isn't UTF-8, as no
     /// section's name is. A name of a section the archive doesn't commit in
     /// that language resolves to a section the archive doesn't have. A name
@@ -119,17 +119,17 @@ impl File {
 }
 
 /// How an inputs file names the file at `p`, a path in the product of the
-/// file converter named `converter`, in the input `input`:
-/// `via/<converter>/<p>`, after the input's prefix as [`written`] writes
+/// file morphism named `morphism`, in the input `input`:
+/// `via/<morphism>/<p>`, after the input's prefix as [`written`] writes
 /// it. It is the name of the section that commits the file, less the
 /// languages [`written`] leaves out. Go: Product.
-pub fn product(input: &InputId, converter: &str, p: &str) -> String {
-    format!("{}{VIA}/{converter}/{p}", prefix(input))
+pub fn product(input: &InputId, morphism: &str, p: &str) -> String {
+    format!("{}{VIA}/{morphism}/{p}", prefix(input))
 }
 
 /// How an inputs file names the section `m`: `m`'s name, less the language
-/// of a file converter's case, `via/<converter>/<p>` for
-/// `via/<converter>/<lang>/<p>`, and less the language of a perturbation's
+/// of a file morphism's case, `via/<morphism>/<p>` for
+/// `via/<morphism>/<lang>/<p>`, and less the language of a perturbation's
 /// variant, `perturbation/<name>/` for the prefix
 /// `perturbation/<name>/<lang>/`. Each is the language of a case that reads
 /// the section. Go: Written.
@@ -154,7 +154,7 @@ fn prefix(input: &InputId) -> String {
 /// The name of the section that a range's section, as an inputs file of a
 /// case of the language `lang` writes it, names: `lang` after
 /// `perturbation/<name>/`, and, after the input's prefix, `lang` after
-/// `via/<converter>/` where a path follows. Any other name is the section
+/// `via/<morphism>/` where a path follows. Any other name is the section
 /// of that name. Go: section.
 fn section(name: &[u8], lang: &str) -> Vec<u8> {
     let Ok(s) = std::str::from_utf8(name) else {
@@ -176,9 +176,9 @@ fn section(name: &[u8], lang: &str) -> Vec<u8> {
         .strip_prefix(VIA)
         .and_then(|r| r.strip_prefix('/'))
         .and_then(|below| below.split_once('/'))
-        .filter(|(converter, p)| !converter.is_empty() && !p.is_empty())
+        .filter(|(morphism, p)| !morphism.is_empty() && !p.is_empty())
     {
-        Some((converter, p)) => format!("{VIA}/{converter}/{lang}/{p}"),
+        Some((morphism, p)) => format!("{VIA}/{morphism}/{lang}/{p}"),
         None => rest.to_owned(),
     };
     format!("{pre}{rest}").into_bytes()

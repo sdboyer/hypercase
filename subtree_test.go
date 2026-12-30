@@ -58,14 +58,14 @@ var subtreeRegistrations = map[string]func(){
 	// changed.
 	"strip-b-nolist":  func() { stripB(exportType, own(evaluate, louder, exportCheck)) },
 	"strip-b-nocheck": func() { stripB(exportType, own(evaluate, list, louder)) },
-	"strip-a-list":    func() { chain(project, exportType, own(importConverter, parse, resolve, casesCheck, list)) },
+	"strip-a-list":    func() { chain(project, exportType, own(importMorphism, parse, resolve, casesCheck, list)) },
 
 	// The fixture strip's packages, each running its inputs at once.
 	"strip-a-concurrent": func() {
-		chain(project, hypercase.ConcurrentInputs(), exportType, own(importConverter, parse, resolve, casesCheck))
+		chain(project, hypercase.ConcurrentInputs(), exportType, own(importMorphism, parse, resolve, casesCheck))
 	},
 	"strip-b-concurrent": func() {
-		hypercase.Register(append([]any{project, hypercase.ConcurrentInputs(), scriptType, exportType, hypercase.Use(importConverter, parse, resolve), own(evaluate, list, louder, exportCheck)}, chainFlaws...)...)
+		hypercase.Register(append([]any{project, hypercase.ConcurrentInputs(), scriptType, exportType, hypercase.Use(importMorphism, parse, resolve), own(evaluate, list, louder, exportCheck)}, chainFlaws...)...)
 	},
 }
 
@@ -372,7 +372,7 @@ func TestUpdateWritesOnlyItsDirectory(t *testing.T) {
 // TestOutputsByteForByte: what an update writes is stored as the code made
 // it, byte for byte: a file with no final newline, one with a line shaped
 // like an archive's section marker, and one with CRLF line ends. That goes
-// for a case's outputs, a file converter's product, and the inputs a
+// for a case's outputs, a file morphism's product, and the inputs a
 // perturbation makes.
 func TestOutputsByteForByte(t *testing.T) {
 	t.Parallel()
@@ -669,7 +669,7 @@ func TestStaleVariantOfOwner(t *testing.T) {
 
 // TestStaleEntries: an update deletes what it wrote that nothing it
 // registers or reads would write again: the files of an input whose
-// archive is gone, of a test or file converter or perturbation the
+// archive is gone, of a test or file morphism or perturbation the
 // package no longer registers, of a hand-written variant the archive no
 // longer lists, of a corpus check the package no longer registers, and of
 // a corpus the package registers no type of. A normal run fails on each,
@@ -744,9 +744,9 @@ func TestStaleEntries(t *testing.T) {
 			kept: []string{"go/" + topHarness + "/checks/cases.txt"},
 		},
 		{
-			name: "left", why: "files a converter, a test, a perturbation and a corpus no longer registered left",
+			name: "left", why: "files a morphism, a test, a perturbation and a corpus no longer registered left",
 			change: func(s *sandbox) []childRun {
-				s.write(a+"export/prices.hypercase/via/gone/quote/A1", []byte("3\n"), "a dropped file converter's product")
+				s.write(a+"export/prices.hypercase/via/gone/quote/A1", []byte("3\n"), "a dropped file morphism's product")
 				s.write(b+"export/prices.hypercase/out/nutrition/outcome", []byte("passed\n"), "a dropped test's outcome")
 				s.write(b+"export/prices.hypercase/variant/doubled/out/nutrition/outcome", []byte("passed\n"), "a dropped test's outcome in a variant")
 				s.write(b+"export/prices.hypercase/perturbation/gone/in/import/out/quote/A1", []byte("3\n"), "a dropped perturbation's input")

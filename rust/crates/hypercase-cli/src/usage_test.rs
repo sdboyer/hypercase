@@ -829,7 +829,7 @@ fn test_archive_form() {
         (
             "stopped at nothing",
             "-- out/calc/go/outcome --\nstopped\n",
-            "out/calc/go/outcome: stopped is followed by the converter where converting stopped",
+            "out/calc/go/outcome: stopped is followed by the morphism where the input stopped",
         ),
         (
             "skipped for no reason",

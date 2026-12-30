@@ -109,7 +109,7 @@ $ cat testdata/hypercase/go/_top/script/garbled.hypercase/perturbation/upper/dec
 the base states malformed, which upper neither gives nor keeps
 $ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -170,7 +170,7 @@ $ cat testdata/hypercase/go/_top/registry.json
       ]
     }
   ],
-  "converters": [],
+  "morphisms": [],
   "suites": [
     {
       "name": "echo",
@@ -185,7 +185,7 @@ $ cat testdata/hypercase/go/_top/registry.json
       "paths": [
         {
           "corpus": "script",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,

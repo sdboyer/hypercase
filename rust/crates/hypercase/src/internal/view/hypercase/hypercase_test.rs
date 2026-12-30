@@ -6,11 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::super::changes::changes_test::member_of;
 use super::super::changes::rows_by_input;
 use super::super::{
-    AXIS_PATHS, AXIS_TEST_VARIANTS, AXIS_VARIANTS, Archive, BASE, BY_TYPE, CONVERTER, Case,
-    CaseChange, Changes, Corpus, Declined, FileChange, GoneInput, GoneTest, GoneVariant,
-    HAND_VARIANT, Hypercase, Input, InputFile, KIND_APPEARED, KIND_BYTES, KIND_DISAPPEARED,
-    KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, LINE_ADD, LINE_DEL, Line, MARK_FAILED,
-    MARK_GAP, MARK_PASSED, Matrix, Member, MemberChange, Model, NOT_RUN, PERTURBATION_VARIANT,
+    AXIS_PATHS, AXIS_TEST_VARIANTS, AXIS_VARIANTS, Archive, BASE, BY_TYPE, Case, CaseChange,
+    Changes, Corpus, Declined, FileChange, GoneInput, GoneTest, GoneVariant, HAND_VARIANT,
+    Hypercase, Input, InputFile, KIND_APPEARED, KIND_BYTES, KIND_DISAPPEARED, KIND_GAP,
+    KIND_OUTCOME, KIND_RANGES, KIND_STANDING, LINE_ADD, LINE_DEL, Line, MARK_FAILED, MARK_GAP,
+    MARK_PASSED, MORPHISM, Matrix, Member, MemberChange, Model, NOT_RUN, PERTURBATION_VARIANT,
     Package, Path, Perturbation, Reach, Row, STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NA,
     STAND_NO_OUTCOME, STAND_NONE, STAND_STOPPED, STAND_UNREACHED, STAND_UNRECORDED, SUITE, Section,
     Segment, Stated, TODO_NO_OUTCOME, Test, TestLang, Text, Type, Variant, compare, new_matrix,
@@ -58,12 +58,12 @@ pub(crate) fn go_names(names: &[&str]) -> Vec<String> {
 
 /// A test a test writes by hand, by its name, as the loader builds it
 /// from the Go registries: by its name and id, and with its paths'
-/// converters by theirs. Go: goTest.
+/// morphisms by theirs. Go: goTest.
 pub(crate) fn go_test(mut c: Test) -> Test {
     c.id = go_id(&c.name);
     c.name = go_name(&c.name);
     for p in c.paths.iter_mut().flatten() {
-        p.converters = p.converters.iter().map(|c| go_name(c)).collect();
+        p.morphisms = p.morphisms.iter().map(|c| go_name(c)).collect();
     }
     c
 }
@@ -84,11 +84,11 @@ pub(crate) fn text(s: &str) -> Text {
     }])
 }
 
-/// A path from a corpus through converters.
-pub(crate) fn path(corpus: &str, converters: &[&str]) -> Path {
+/// A path from a corpus through morphisms.
+pub(crate) fn path(corpus: &str, morphisms: &[&str]) -> Path {
     Path {
         corpus: corpus.to_owned(),
-        converters: strs(converters),
+        morphisms: strs(morphisms),
     }
 }
 
@@ -131,7 +131,7 @@ fn with_files(mut c: Case, files: &[&str]) -> Case {
 
 /// A test of the Go registries' name, of a kind, over corpora, with paths,
 /// as the loader builds it: by its name and id, and with its paths'
-/// converters by theirs. Go: goTest.
+/// morphisms by theirs. Go: goTest.
 fn test(name: &str, kind: &str, corpora: &[&str], paths: Vec<Path>) -> Test {
     go_test(Test {
         name: name.to_owned(),
@@ -150,12 +150,12 @@ pub(crate) fn suite(name: &str, consumes: &str, corpora: &[&str], paths: Vec<Pat
     }
 }
 
-/// A converter between two types.
-fn converter(name: &str, from: &str, to: &str, corpora: &[&str], paths: Vec<Path>) -> Test {
+/// A morphism between two types.
+fn morphism(name: &str, from: &str, to: &str, corpora: &[&str], paths: Vec<Path>) -> Test {
     Test {
         from: from.to_owned(),
         to: to.to_owned(),
-        ..test(name, CONVERTER, corpora, paths)
+        ..test(name, MORPHISM, corpora, paths)
     }
 }
 
@@ -240,7 +240,7 @@ pub(crate) fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -
     }
 }
 
-/// A model of a small sheets project. Its converters go from CSV to Sheet
+/// A model of a small sheets project. Its morphisms go from CSV to Sheet
 /// (import), Sheet to Parsed (parse), Parsed to Graph (resolve), and Grid
 /// to Graph (gridparse); calc consumes Sheet, format Parsed, evaluate Graph,
 /// and count the raw input view of the grid corpus. The csv corpus runs
@@ -250,7 +250,7 @@ pub(crate) fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -
 /// hand-written variant, broken, and looped's variant; renamed declined it,
 /// as its declined section says, and spill's variant is missing: neither it
 /// nor a declined section is there. loop has only its base, and looped
-/// declined it. empty's base is malformed, so converting stops at parse, and
+/// declined it. empty's base is malformed, so the input stops at parse, and
 /// looped and renamed declined it for one reason. The grid corpus's wide
 /// has a gap on an evaluate case that doesn't exist. One package,
 /// sheets, owns the perturbations. Go: sheets.
@@ -293,22 +293,22 @@ pub(crate) fn sheets() -> Model {
                 &["sheet"],
                 vec![path("sheet", &["parse"])],
             ),
-            converter(
+            morphism(
                 "gridparse",
                 "Grid",
                 "Graph",
                 &["grid"],
                 vec![path("grid", &[])],
             ),
-            converter("import", "CSV", "Sheet", &["csv"], vec![path("csv", &[])]),
-            converter(
+            morphism("import", "CSV", "Sheet", &["csv"], vec![path("csv", &[])]),
+            morphism(
                 "parse",
                 "Sheet",
                 "Parsed",
                 &["csv", "sheet"],
                 vec![path("csv", &["import"]), path("sheet", &[])],
             ),
-            converter(
+            morphism(
                 "resolve",
                 "Parsed",
                 "Graph",
@@ -551,11 +551,11 @@ fn section_of<'a>(a: &'a mut Archive, name: &str) -> &'a mut Section {
 }
 
 /// Go: TestNewMatrixOrder. Rows grouped by corpus type and tests by the
-/// type each test consumes, both in converter order, a staircase: depth
-/// first from each type no converter reaches, by ID, so the chain CSV,
+/// type each test consumes, both in morphism order, a staircase: depth
+/// first from each type no morphism reaches, by ID, so the chain CSV,
 /// Sheet, Parsed stays together, the grid corpus's raw input view comes
 /// just before its type, and Graph, which both chains reach, comes after
-/// both; in a test group, suites, then converters; each test with one
+/// both; in a test group, suites, then morphisms; each test with one
 /// variant, itself.
 #[test]
 fn test_new_matrix_order() {
@@ -563,7 +563,7 @@ fn test_new_matrix_order() {
     assert_eq!(
         m.order,
         strs(&["CSV", "Sheet", "Parsed", "raw:grid", "Grid", "Graph"]),
-        "converter order"
+        "morphism order"
     );
     let mut groups = Vec::new();
     for cg in &m.test_groups {
@@ -627,7 +627,7 @@ fn test_new_matrix_order() {
     );
 }
 
-/// Go: TestNewMatrixOrderCycle. On a cycle of converters, which a run
+/// Go: TestNewMatrixOrderCycle. On a cycle of morphisms, which a run
 /// refuses but a registry can record, the types no walk from a root reaches
 /// come after the rest, and every type is in the order once.
 #[test]
@@ -642,21 +642,21 @@ fn test_new_matrix_order_cycle() {
         tests: vec![
             go_test(Test {
                 name: "ab".to_owned(),
-                kind: CONVERTER.to_owned(),
+                kind: MORPHISM.to_owned(),
                 from: "A".to_owned(),
                 to: "B".to_owned(),
                 ..Test::default()
             }),
             go_test(Test {
                 name: "ba".to_owned(),
-                kind: CONVERTER.to_owned(),
+                kind: MORPHISM.to_owned(),
                 from: "B".to_owned(),
                 to: "A".to_owned(),
                 ..Test::default()
             }),
             go_test(Test {
                 name: "rs".to_owned(),
-                kind: CONVERTER.to_owned(),
+                kind: MORPHISM.to_owned(),
                 from: "R".to_owned(),
                 to: "S".to_owned(),
                 ..Test::default()
@@ -667,7 +667,7 @@ fn test_new_matrix_order_cycle() {
     assert_eq!(
         new_matrix(&m).order,
         strs(&["R", "S", "B", "A"]),
-        "converter order"
+        "morphism order"
     );
 }
 
@@ -728,7 +728,7 @@ fn test_new_matrix_reach() {
 
 /// Gives a model a Rust test of each name, as the loader builds it from the
 /// Rust registries: Go's test of the name, over the corpus sheet alone, its
-/// path from there through the Rust converters of the names Go's goes
+/// path from there through the Rust morphisms of the names Go's goes
 /// through, with a case of each of the corpus's inputs, Go's case of it,
 /// but those of the variants a Go perturbation makes, as a Rust test runs
 /// none. Go: inRust.
@@ -761,8 +761,8 @@ pub(crate) fn in_rust(m: &mut Model, names: &[&str]) {
                 .filter(|p| p.corpus == "sheet")
                 .map(|p| Path {
                     corpus: "sheet".to_owned(),
-                    converters: p
-                        .converters
+                    morphisms: p
+                        .morphisms
                         .iter()
                         .map(|l| rust_id(&by_name[l]).to_string())
                         .collect(),
@@ -915,8 +915,8 @@ fn test_new_matrix_raw_views() {
 /// each language, are one test of the matrix, which names its test in each,
 /// by language; the matrix's tests are each language's, those of one test
 /// of the matrix next to each other, and each input has a hypercase of
-/// each. The paths of a test's languages through converters of the same
-/// names are one path, each converter by its name, as Rust's format goes
+/// each. The paths of a test's languages through morphisms of the same
+/// names are one path, each morphism by its name, as Rust's format goes
 /// from sheet through parse/rust and Go's through parse/go.
 /// A test no registry lists, whose type the model doesn't know, is the
 /// language of the test of its name a registry lists in another language,
@@ -1144,7 +1144,7 @@ fn test_new_matrix_own_variants() {
     let data = json::marshal(&hypercase(&mx, EMPTY_A, "format/rust")).expect("a hypercase encodes");
     assert_eq!(
         String::from_utf8(data).expect("JSON is UTF-8"),
-        r#"{"test":"format/rust","paths":[{"corpus":"sheet","converters":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"cases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}"#,
+        r#"{"test":"format/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"cases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}"#,
         "empty × format/rust's JSON"
     );
     m.matrix = Some(mx);
@@ -1216,7 +1216,7 @@ fn test_new_matrix_refuses_case_of_another_language() {
     new_matrix(&m);
 }
 
-/// Go: TestNewMatrixRefuses, of a model whose test's path names a converter
+/// Go: TestNewMatrixRefuses, of a model whose test's path names a morphism
 /// that is no test of the model, which a registry's check refuses
 /// (registry's test_parse).
 #[test]
@@ -1225,7 +1225,7 @@ fn test_new_matrix_refuses_case_of_another_language() {
 )]
 fn test_new_matrix_refuses_path_through_no_test() {
     let mut m = sheets();
-    test_of(&mut m, "format").paths.as_mut().expect("its paths")[0].converters =
+    test_of(&mut m, "format").paths.as_mut().expect("its paths")[0].morphisms =
         strs(&["reparse/go"]);
     new_matrix(&m);
 }
@@ -1257,13 +1257,13 @@ fn test_new_matrix_refuses_two_types() {
 }
 
 /// sheets, with a second corpus of Sheet, sheet2, whose path to format
-/// goes through reparse, a converter from Sheet to Parsed over sheet2.
+/// goes through reparse, a morphism from Sheet to Parsed over sheet2.
 fn two_paths() -> Model {
     let mut model = sheets();
     model
         .corpora
         .push(corpus("sheet2", "Sheet", &["format"], vec![]));
-    model.tests.push(converter(
+    model.tests.push(morphism(
         "reparse",
         "Sheet",
         "Parsed",
@@ -1276,7 +1276,7 @@ fn two_paths() -> Model {
         .expect("format's paths")
         .push(Path {
             corpus: "sheet2".to_owned(),
-            converters: go_names(&["reparse"]),
+            morphisms: go_names(&["reparse"]),
         });
     model
 }
@@ -1695,7 +1695,7 @@ fn nth_member(h: &Hypercase, i: usize) -> &Member {
 }
 
 /// Go: TestNewMatrixHypercases. Each hypercase has a member for each
-/// variant of its input: a case, or why it is none, stopped at a converter,
+/// variant of its input: a case, or why it is none, stopped at a morphism,
 /// skipped by the probe, declined, with no outcome, or unreached, by type or
 /// because the test doesn't run over the corpus; with the cases counted and
 /// marked, and the n/a counted apart; a variant with no outcome with the
@@ -1729,7 +1729,7 @@ fn test_new_matrix_hypercases() {
         ]
     };
     let vs = strs(&[AXIS_VARIANTS]); // the axes a sheet input's hypercases expand: its variants
-    let sheet_path = |converters: &[&str]| Some(vec![path("sheet", converters)]);
+    let sheet_path = |morphisms: &[&str]| Some(vec![path("sheet", morphisms)]);
     let h = |test: &str| Hypercase {
         test: test.to_owned(),
         expands: vs.clone(),
@@ -1963,7 +1963,7 @@ fn gone_test(name: &str, r#type: &str) -> GoneTest {
 }
 
 /// Go: TestCompare. A variant that appears, a perturbation that no longer
-/// declines the base, a case where converting now stops, whose known gap
+/// declines the base, a case where the input now stops, whose known gap
 /// goes, an outcome, an expectation and an inputs file that change are each
 /// a member change of their hypercase, of the kinds the report ranks its
 /// case on, and those it doesn't, and a hypercase with none isn't listed; a
@@ -2003,7 +2003,7 @@ fn test_compare() {
         "A1 already refers to itself\n",
     ));
     // At the base, resolve ran on divide's base, with a known gap; at the
-    // head, converting stops at parse.
+    // head, the input stops at parse.
     base.corpora[2].rows[0].cases[1].gap = text("resolve is slow on divide (#3)");
     head.corpora[1].rows[0].cases[1] = kase("resolve", "stopped", "parse");
     let changes = [
@@ -2513,7 +2513,7 @@ fn test_compare_gone_no_variant() {
 /// `raw::Sheet`, isn't reached by type from a corpus named `:Sheet`, whose
 /// raw input view's ID, [`raw_id`](crate::internal::registry::raw_id), the
 /// path follows: the type's node is `rust:raw::Sheet`, by its language. The
-/// sheet corpus reaches it through a converter.
+/// sheet corpus reaches it through a morphism.
 #[test]
 fn test_new_matrix_raw_path() {
     let model = Model {
@@ -2523,7 +2523,7 @@ fn test_new_matrix_raw_path() {
             type_node("rust:raw::Sheet", "", false),
         ],
         tests: vec![
-            converter(
+            morphism(
                 "parse",
                 "rust:x::Sheet",
                 "rust:raw::Sheet",
@@ -2700,8 +2700,8 @@ fn test_new_matrix_declined_not_utf8() {
 }
 
 /// Go: TestNewMatrixOrderRaw. A corpus's raw input view comes just before
-/// its corpus type, even where a type no converter reaches sorts after the
-/// view and reaches the corpus type through converters.
+/// its corpus type, even where a type no morphism reaches sorts after the
+/// view and reaches the corpus type through morphisms.
 #[test]
 fn test_new_matrix_order_raw() {
     let m = Model {
@@ -2713,7 +2713,7 @@ fn test_new_matrix_order_raw() {
         tests: vec![
             go_test(Test {
                 name: "import".to_owned(),
-                kind: CONVERTER.to_owned(),
+                kind: MORPHISM.to_owned(),
                 from: "x.CSV".to_owned(),
                 to: "x.Sheet".to_owned(),
                 ..Test::default()
@@ -2734,7 +2734,7 @@ fn test_new_matrix_order_raw() {
     assert_eq!(
         new_matrix(&m).order,
         strs(&["x.CSV", "raw:sheet", "x.Sheet"]),
-        "converter order"
+        "morphism order"
     );
     // The view leaves its corpus type a root, which sorts by its own ID
     // among the roots, before raw: and after it.
@@ -2761,11 +2761,11 @@ fn test_new_matrix_order_raw() {
     assert_eq!(
         new_matrix(&m).order,
         strs(&["raw:a", "example.com/a.A", "m.M", "zz.Z"]),
-        "converter order"
+        "morphism order"
     );
 }
 
-/// Go: TestNewMatrixEmpty. A model with no types has an empty converter
+/// Go: TestNewMatrixEmpty. A model with no types has an empty morphism
 /// order, a list in its JSON as every list of the model is.
 #[test]
 fn test_new_matrix_empty() {
@@ -2952,7 +2952,7 @@ fn test_compare_missing_declined() {
 }
 
 /// Go: TestNoProbe. A test a registry declares with no probe is a
-/// converter, or a suite of a registry that records it has none; one with a
+/// morphism, or a suite of a registry that records it has none; one with a
 /// probe, one of a registry that doesn't say, and one no registry lists
 /// aren't.
 #[test]
@@ -2963,7 +2963,7 @@ fn test_no_probe() {
         ..Test::default()
     };
     for (test, want) in [
-        (t(CONVERTER, None), true),
+        (t(MORPHISM, None), true),
         (t(SUITE, Some(false)), true),
         (t(SUITE, Some(true)), false),
         (t(SUITE, None), false),
@@ -2985,7 +2985,7 @@ fn test_new_matrix_no_probe_skipped() {
     let m = nth_member(&h, 0);
     assert!(
         m.standing == STAND_CASE && m.opens && h.na == 0 && h.failed == 1 && h.mark == MARK_FAILED,
-        "divide × parse, its base skipped under a converter: {h:?}, want a case the run fails"
+        "divide × parse, its base skipped under a morphism: {h:?}, want a case the run fails"
     );
     let mut model = sheets();
     let c = case_of(&mut model.corpora[2].rows[0], "calc");

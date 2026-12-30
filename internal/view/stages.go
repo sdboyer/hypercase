@@ -19,30 +19,30 @@ const (
 	// StageVariant is a variant's input view: the base's with the
 	// variant's own in/ sections laid over it, less what it deletes.
 	StageVariant = "variant"
-	// StageConverter is a converter's case: a file converter's product,
-	// under via/<converter>/, which is the input view of the tests past
-	// it, then what its case wrote under out/<converter>/, its
-	// declared outputs, a value converter's rendering of its product and
+	// StageMorphism is a morphism's case: a file morphism's product,
+	// under via/<morphism>/, which is the input view of the tests past
+	// it, then what its case wrote under out/<morphism>/, its
+	// declared outputs, a value morphism's rendering of its product and
 	// its error among them. One run writes both, so they are one stage.
-	StageConverter = "converter"
+	StageMorphism = "morphism"
 	// StageTest is a suite's outputs, under out/<suite>/.
 	StageTest = "test"
 )
 
 // A Stage is one place a case's input passes through on its way to its
-// test's outputs: the archive's input, the variant's, each converter's on
+// test's outputs: the archive's input, the variant's, each morphism's on
 // the test's path, and the test's outputs. A row's stages are those of its
 // cases' paths, each once, in the order the first path that passes each
-// reaches it: a converter's stage is the same on every path through it.
+// reaches it: a morphism's stage is the same on every path through it.
 type Stage struct {
 	// ID names the stage among its row's: in for the input, the variant's
 	// prefix less its slash (variant/<name> or perturbation/<name>/<lang>),
-	// and out/<test>/<lang> for a converter's or a suite's case.
+	// and out/<test>/<lang> for a morphism's or a suite's case.
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
 	// Name is the variant's name, or the test's, or "" for the input.
 	Name string `json:"name,omitempty"`
-	// Test is the converter or the suite whose case the stage shows, or ""
+	// Test is the morphism or the suite whose case the stage shows, or ""
 	// for the input and the variant.
 	Test string `json:"test,omitempty"`
 	// Files are the stage's files, by path.
@@ -54,21 +54,21 @@ type Stage struct {
 	// Error is the section of the test's error.txt, where its case
 	// wrote one, or "".
 	Error string `json:"error,omitempty"`
-	// Opaque records a value converter's stage whose case wrote no file of
+	// Opaque records a value morphism's stage whose case wrote no file of
 	// its own: none but its error.txt, its stderr.txt or its failure. A
-	// value converter's product is a Go value no archive commits, so its
+	// value morphism's product is a Go value no archive commits, so its
 	// stage shows what its case wrote with WriteFile, or, where it wrote
-	// nothing, the converter alone. A file converter's product is its
+	// nothing, the morphism alone. A file morphism's product is its
 	// stage's, so its stage is never opaque.
 	Opaque bool `json:"opaque,omitempty"`
 	// Layout is what a stage's files are laid out as: "input" for an
 	// input view, the archive's or a variant's, which share the corpus's
 	// layout; and otherwise "files:", then a line for each file of its
 	// product's, where it has a product's, each as "via " and its path,
-	// as the tests past the converter read them, or else for each of its
+	// as the tests past the morphism read them, or else for each of its
 	// files, by its path, so no other stage's is an input view's. Stages
 	// with one Layout can be diffed file by file, each file of either: a
-	// file converter's case's own files then differ as they may, as one
+	// file morphism's case's own files then differ as they may, as one
 	// that only one stage has is added or removed.
 	Layout string `json:"layout"`
 	// Same are, for each stage before this one on some path of the row
@@ -80,9 +80,9 @@ type Stage struct {
 
 // A StageFile is one file of a stage: its path in the stage, and the
 // archive section that commits it. Product records a file of a file
-// converter's product, by its path under via/<converter>/, which the
-// tests past the converter read; any other file of a converter's stage is
-// its case's own, by its path under out/<converter>/. A file is
+// morphism's product, by its path under via/<morphism>/, which the
+// tests past the morphism read; any other file of a morphism's stage is
+// its case's own, by its path under out/<morphism>/. A file is
 // one stage's by its path and whether it is a product's, so a product's
 // file and a case's own file of one path are two.
 type StageFile struct {
@@ -90,7 +90,7 @@ type StageFile struct {
 	Section string `json:"section"`
 	Product bool   `json:"product,omitempty"`
 	// Description is the description of the output declaration of the
-	// file's test that its path matches, a converter's product declaration
+	// file's test that its path matches, a morphism's product declaration
 	// for a file of its product, or nil where the file is an input view's,
 	// or where no declaration, or more than one, matches it, as
 	// registry.OneMatch decides.
@@ -98,7 +98,7 @@ type StageFile struct {
 	// From is, for each stage before this one on a path of the row, by its
 	// ID, the files of it that this file comes from, as its inputs map
 	// says, composed through the stages between: a file that comes from
-	// lines of a file converter's product comes from the lines of the input
+	// lines of a file morphism's product comes from the lines of the input
 	// that the product's file comes from. An inputs map is a file's, not a
 	// line's, so through a stage, a file comes from the whole of the lines
 	// its source there comes from. A stage none of whose files this one
@@ -117,8 +117,8 @@ type Source struct {
 	// Lines are its lines the file comes from, as runs [first, last] from
 	// 1, in order, or none where it comes from the whole file.
 	Lines [][2]int `json:"lines,omitempty"`
-	// At is, for a file of a value converter's stage, which no later file's
-	// inputs map names, the stage at which the two meet: the converter's
+	// At is, for a file of a value morphism's stage, which no later file's
+	// inputs map names, the stage at which the two meet: the morphism's
 	// input view, some of whose lines both come from. The file is then a
 	// source as a whole. It is "" for a source an inputs map names.
 	At string `json:"at,omitempty"`
@@ -186,7 +186,7 @@ func NewLineDiff(a, b []byte) LineDiff {
 	return d
 }
 
-// Files a converter's case can hold though it wrote none itself: inputs is
+// Files a morphism's case can hold though it wrote none itself: inputs is
 // among a case's files where the run doesn't run it, as one committed
 // beside it is a file the run fails.
 var framework = map[string]bool{"error.txt": true, "stderr.txt": true, "failure": true, "inputs": true}
@@ -215,8 +215,8 @@ func (m *Model) AddStages() {
 				kase := &r.Cases[k]
 				kase.Address = archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), kase.TestID).String()
 				kase.Paths = [][]string{}
-				for _, converters := range pathsOf(decls[kase.Test], c.Name) {
-					p := b.path(converters, kase.Test)
+				for _, morphisms := range pathsOf(decls[kase.Test], c.Name) {
+					p := b.path(morphisms, kase.Test)
 					kase.Paths = append(kase.Paths, p)
 					b.compose(p)
 				}
@@ -275,7 +275,7 @@ func (m *Model) AddSince(base *Model) {
 }
 
 // A fileKey is what makes a file one stage's: its path, and whether it is
-// a file converter's product's.
+// a file morphism's product's.
 type fileKey struct {
 	path    string
 	product bool
@@ -317,14 +317,14 @@ func diffFile(k fileKey, a Section, inA bool, c Section, inC bool) (FileDiff, bo
 	return fd, true
 }
 
-// pathsOf returns the converters of a test's paths from a corpus, nearest
-// the test first: one with no converters where the test records none from
+// pathsOf returns the morphisms of a test's paths from a corpus, nearest
+// the test first: one with no morphisms where the test records none from
 // it, as a test no registry lists doesn't.
 func pathsOf(decl Test, corpus string) [][]string {
 	var out [][]string
 	for _, p := range decl.Paths {
 		if p.Corpus == corpus {
-			out = append(out, p.Converters)
+			out = append(out, p.Morphisms)
 		}
 	}
 	if len(out) == 0 {
@@ -345,15 +345,15 @@ type stager struct {
 	at     map[string]int // a stage's index in stages, by ID
 }
 
-// path returns the stages of a path of converters to a test, by ID, making
+// path returns the stages of a path of morphisms to a test, by ID, making
 // each the row doesn't have yet.
-func (b *stager) path(converters []string, test string) []string {
+func (b *stager) path(morphisms []string, test string) []string {
 	ids := []string{b.input()}
 	if !b.in.IsBase() {
 		ids = append(ids, b.variant())
 	}
-	for i := len(converters) - 1; i >= 0; i-- {
-		ids = append(ids, b.own(converters[i]))
+	for i := len(morphisms) - 1; i >= 0; i-- {
+		ids = append(ids, b.own(morphisms[i]))
 	}
 	return append(ids, b.own(test))
 }
@@ -407,14 +407,14 @@ func ownStage(test archive.TestID) string {
 	return strings.TrimSuffix(archive.InputID{}.OutDir(test), "/")
 }
 
-// own is a test's case's stage: a converter's or a suite's, a file
-// converter's product's files first.
+// own is a test's case's stage: a morphism's or a suite's, a file
+// morphism's product's files first.
 func (b *stager) own(test string) string {
 	id := b.decls[test].ID
 	return b.add(ownStage(id), func() Stage {
 		s := Stage{Kind: StageTest, Name: test, Test: test}
-		if b.decls[test].Kind == Converter {
-			s.Kind, s.Opaque = StageConverter, !b.decls[test].File
+		if b.decls[test].Kind == Morphism {
+			s.Kind, s.Opaque = StageMorphism, !b.decls[test].File
 		}
 		kase, _ := caseAt(*b.row, test)
 		if b.decls[test].File {
@@ -459,18 +459,18 @@ func viewFiles(in []InputFile) []StageFile {
 }
 
 // onDisk reports whether a stage has an input view a test reads: an
-// input's, a variant's or a file converter's, its product.
+// input's, a variant's or a file morphism's, its product.
 func (b *stager) onDisk(s *Stage) bool {
-	return s.Kind == StageInput || s.Kind == StageVariant || s.Kind == StageConverter && b.decls[s.Test].File
+	return s.Kind == StageInput || s.Kind == StageVariant || s.Kind == StageMorphism && b.decls[s.Test].File
 }
 
 // view returns the indexes of a stage's files of the input view a test
 // past it reads: each of an input's or a variant's, and a file
-// converter's product's.
+// morphism's product's.
 func view(s *Stage) []int {
 	var out []int
 	for i, f := range s.Files {
-		if s.Kind != StageConverter || f.Product {
+		if s.Kind != StageMorphism || f.Product {
 			out = append(out, i)
 		}
 	}
@@ -503,11 +503,11 @@ func (b *stager) compose(p []string) {
 			ranges, all := b.mapOf(s, f)
 			for e := range k {
 				src := b.sources(p, e, k, in, ranges, all)
-				// A file pairs with a converter's own files by meeting
+				// A file pairs with a morphism's own files by meeting
 				// them, where it comes from none of them, whichever of
-				// the converter's product's files it comes from.
+				// the morphism's product's files it comes from.
 				E := b.stage(p[e])
-				if E.Kind == StageConverter && !slices.ContainsFunc(src, func(s Source) bool { return !E.Files[s.File].Product }) {
+				if E.Kind == StageMorphism && !slices.ContainsFunc(src, func(s Source) bool { return !E.Files[s.File].Product }) {
 					src = append(src, b.meet(p, e, f)...)
 				}
 				if len(src) > 0 {
@@ -539,7 +539,7 @@ func (b *stager) mapOf(s *Stage, f *StageFile) ([]Range, bool) {
 	kase, _ := caseAt(*b.row, s.Test)
 	key := f.Path
 	if f.Product {
-		// An inputs file maps a product's files under via/<converter>/.
+		// An inputs file maps a product's files under via/<morphism>/.
 		key = archive.Via + "/" + b.decls[s.Test].ID.Name() + "/" + f.Path
 	}
 	for _, m := range kase.Inputs {
@@ -588,10 +588,10 @@ func (b *stager) sources(p []string, e, k, in int, ranges []Range, all bool) []S
 	return out
 }
 
-// meet returns the files of the converter's stage at e on a path that a
-// later file meets, but its product's: whose sources at the converter's
+// meet returns the files of the morphism's stage at e on a path that a
+// later file meets, but its product's: whose sources at the morphism's
 // input view overlap the later file's there. No inputs map names a
-// converter's own files, so this is how a later file pairs with them.
+// morphism's own files, so this is how a later file pairs with them.
 func (b *stager) meet(p []string, e int, f *StageFile) []Source {
 	in := b.inputOf(p, e)
 	if in < 0 {

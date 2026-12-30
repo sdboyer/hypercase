@@ -9,7 +9,7 @@ import (
 
 var Project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
 
-// Files converts an fs.FS into jenny.Files for file converters and
+// Files converts an fs.FS into jenny.Files for file morphisms and
 // perturbations.
 func Files(fsys fs.FS, err error) (jenny.Files, error) {
 	if err != nil {

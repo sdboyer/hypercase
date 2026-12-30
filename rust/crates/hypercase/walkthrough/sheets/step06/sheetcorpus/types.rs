@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
-use hypercase::{Converter, T};
+use hypercase::{Morphism, T};
 
 use crate::project::{circular, dangling, malformed};
 
@@ -34,8 +34,8 @@ pub fn sheet_type() -> Type<Sheet> {
     }
 }
 
-pub fn parse() -> Converter<Sheet, sheet::Parsed> {
-    Converter {
+pub fn parse() -> Morphism<Sheet, sheet::Parsed> {
+    Morphism {
         name: Name::new("parse"),
         description: "Parses every cell.".to_owned(),
         outputs: vec![Output {
@@ -57,8 +57,8 @@ pub fn parse() -> Converter<Sheet, sheet::Parsed> {
     }
 }
 
-pub fn resolve() -> Converter<sheet::Parsed, sheet::Graph> {
-    Converter {
+pub fn resolve() -> Morphism<sheet::Parsed, sheet::Graph> {
+    Morphism {
         name: Name::new("resolve"),
         description: "Orders the cells so that each comes after the cells it refers to.".to_owned(),
         outputs: vec![Output {

@@ -25,7 +25,7 @@ $ go test ./r  # raw-pkg-b
 PASS
 $ edit testdata/hypercase/rust/r/registry.json  # a registry of the other language's harness in r, from a later hypercase
 $ go test ./r  # raw-pkg-b
-    testdata/hypercase/rust/r/registry.json can't be read: it holds format 24, and this hypercase reads format 23.
+    testdata/hypercase/rust/r/registry.json can't be read: it holds format 25, and this hypercase reads format 24.
         Run the update of the rust package in r to write it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

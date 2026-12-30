@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Perturbation, Type};
-use hypercase::{Converter, T};
+use hypercase::{Morphism, T};
 use jenny::Files;
 use jenny::fs::{Fs, Step, walk_dir};
 
@@ -120,8 +120,8 @@ impl std::error::Error for SheetError {
     }
 }
 
-pub fn parse() -> Converter<Sheet, sheet::Parsed> {
-    Converter {
+pub fn parse() -> Morphism<Sheet, sheet::Parsed> {
+    Morphism {
         name: Name::new("parse"),
         description: "Parses every cell.".to_owned(),
         outputs: vec![Output {
@@ -143,8 +143,8 @@ pub fn parse() -> Converter<Sheet, sheet::Parsed> {
     }
 }
 
-pub fn resolve() -> Converter<sheet::Parsed, sheet::Graph> {
-    Converter {
+pub fn resolve() -> Morphism<sheet::Parsed, sheet::Graph> {
+    Morphism {
         name: Name::new("resolve"),
         description: "Orders the cells so that each comes after the cells it refers to.".to_owned(),
         outputs: vec![Output {

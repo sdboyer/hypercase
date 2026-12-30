@@ -14,15 +14,15 @@ use crate::internal::erase;
 use crate::internal::root::{CorpusRoot, parse_corpus_root};
 use crate::perturbations::{self, check_perturbations};
 use crate::run::STDOUT_FILE;
-use crate::suite::{RegisteredConverter, RegisteredType, Test, Ty, converter_test, fs_type};
+use crate::suite::{RegisteredMorphism, RegisteredType, Test, Ty, fs_type, morphism_test};
 use crate::toolchain::ROOT;
-use crate::{Check, Converter, CrossCheck, FileConverter, Hypothesis, RawSuite, Suite};
+use crate::{Check, CrossCheck, FileMorphism, Hypothesis, Morphism, RawSuite, Suite};
 
 /// What a package declares to hypercase, which its corpus test target
 /// builds in the function it passes to [`main`](crate::main): its project,
 /// its flaws, its properties, its corpus types, its suites, its corpus
 /// checks, its hypotheses, its cross-checks and its options, among them the
-/// tests it owns and the converters it uses. A suite
+/// tests it owns and the morphisms it uses. A suite
 /// registered directly is one the package owns, as one given to [`own`] is.
 ///
 /// A refusal, such as two tests with one name, panics with the message
@@ -32,15 +32,15 @@ use crate::{Check, Converter, CrossCheck, FileConverter, Hypothesis, RawSuite, S
 /// the registration is complete, and fails the run before any case runs.
 ///
 /// Only what hypercase registers converts into an [`Item`], so registering
-/// a converter or a perturbation directly, or anything else, doesn't
+/// a morphism or a perturbation directly, or anything else, doesn't
 /// compile. Go's Register takes `...any` and refuses those when the package
 /// initializes:
 ///
 /// ```compile_fail,E0277
 /// # use std::sync::Arc;
 /// # use hypercase::archive::Name;
-/// # use hypercase::{Converter, Registration};
-/// let parse: Converter<String, Vec<String>> = Converter {
+/// # use hypercase::{Morphism, Registration};
+/// let parse: Morphism<String, Vec<String>> = Morphism {
 ///     name: Name::new("parse"),
 ///     description: "Splits.".to_owned(),
 ///     outputs: Vec::new(),
@@ -166,14 +166,14 @@ impl From<RegisterOption> for Item {
 }
 
 /// A registration that isn't a declaration: the tests the package owns,
-/// the converters it uses, where its corpus root is, that it runs the
+/// the morphisms it uses, where its corpus root is, that it runs the
 /// root-package check, or that it runs its inputs at once. Go: Option.
 pub struct RegisterOption {
     apply: Box<dyn FnOnce(&mut Registrations)>,
 }
 
-/// One thing [`own`] takes: a [`Suite`] or [`RawSuite`], a converter,
-/// [`Converter`] or [`FileConverter`], a [`Perturbation`], a [`Check`], a
+/// One thing [`own`] takes: a [`Suite`] or [`RawSuite`], a morphism,
+/// [`Morphism`] or [`FileMorphism`], a [`Perturbation`], a [`Check`], a
 /// [`Hypothesis`], or a [`CrossCheck`]. Go's Own takes `...any`, and
 /// refuses anything else when the package initializes; here it doesn't
 /// compile.
@@ -181,7 +181,7 @@ pub struct Owned(OwnedKind);
 
 enum OwnedKind {
     Suite(Test),
-    Converter(RegisteredConverter),
+    Morphism(RegisteredMorphism),
     Perturbation(erase::Perturbation),
     Check(Check),
     Hypothesis(Hypothesis),
@@ -200,15 +200,15 @@ impl From<RawSuite> for Owned {
     }
 }
 
-impl<In: 'static, Out: 'static> From<Converter<In, Out>> for Owned {
-    fn from(l: Converter<In, Out>) -> Owned {
-        Owned(OwnedKind::Converter(l.converter()))
+impl<In: 'static, Out: 'static> From<Morphism<In, Out>> for Owned {
+    fn from(l: Morphism<In, Out>) -> Owned {
+        Owned(OwnedKind::Morphism(l.morphism()))
     }
 }
 
-impl<In: 'static, Out: CorpusType> From<FileConverter<In, Out>> for Owned {
-    fn from(l: FileConverter<In, Out>) -> Owned {
-        Owned(OwnedKind::Converter(l.converter()))
+impl<In: 'static, Out: CorpusType> From<FileMorphism<In, Out>> for Owned {
+    fn from(l: FileMorphism<In, Out>) -> Owned {
+        Owned(OwnedKind::Morphism(l.morphism()))
     }
 }
 
@@ -236,8 +236,8 @@ impl From<CrossCheck> for Owned {
     }
 }
 
-/// One thing `r#use` takes: a converter, [`Converter`] or
-/// [`FileConverter`]. Go's Use takes `...any`, and refuses a perturbation,
+/// One thing `r#use` takes: a morphism, [`Morphism`] or
+/// [`FileMorphism`]. Go's Use takes `...any`, and refuses a perturbation,
 /// a suite or anything else when the package initializes; here it doesn't
 /// compile:
 ///
@@ -255,22 +255,22 @@ impl From<CrossCheck> for Owned {
 /// };
 /// r#use([echo.into()]);
 /// ```
-pub struct Used(RegisteredConverter);
+pub struct Used(RegisteredMorphism);
 
-impl<In: 'static, Out: 'static> From<Converter<In, Out>> for Used {
-    fn from(l: Converter<In, Out>) -> Used {
-        Used(l.converter())
+impl<In: 'static, Out: 'static> From<Morphism<In, Out>> for Used {
+    fn from(l: Morphism<In, Out>) -> Used {
+        Used(l.morphism())
     }
 }
 
-impl<In: 'static, Out: CorpusType> From<FileConverter<In, Out>> for Used {
-    fn from(l: FileConverter<In, Out>) -> Used {
-        Used(l.converter())
+impl<In: 'static, Out: CorpusType> From<FileMorphism<In, Out>> for Used {
+    fn from(l: FileMorphism<In, Out>) -> Used {
+        Used(l.morphism())
     }
 }
 
 /// The option that registers the tests the package owns: suites, and
-/// converters, [`Converter`] and [`FileConverter`] values. The package runs
+/// morphisms, [`Morphism`] and [`FileMorphism`] values. The package runs
 /// their cases, and writes and judges their sections. One package owns each
 /// test, by its name and language.
 ///
@@ -299,9 +299,9 @@ pub fn own(tests: impl IntoIterator<Item = Owned>) -> RegisterOption {
                     OwnedKind::Check(c) => r.add_check(c),
                     OwnedKind::Hypothesis(h) => r.add_hypothesis(h),
                     OwnedKind::CrossCheck(c) => r.add_cross_check(c),
-                    OwnedKind::Converter(mut l) => {
+                    OwnedKind::Morphism(mut l) => {
                         l.owned = true;
-                        r.add_converter(l)
+                        r.add_morphism(l)
                     }
                     OwnedKind::Perturbation(e) => {
                         r.own_perturbation(Arc::new(perturbations::Perturbation::new(e)))
@@ -312,22 +312,22 @@ pub fn own(tests: impl IntoIterator<Item = Owned>) -> RegisterOption {
     }
 }
 
-/// The option that registers converters, [`Converter`] and
-/// [`FileConverter`] values, whose products the package's tests read, and
+/// The option that registers morphisms, [`Morphism`] and
+/// [`FileMorphism`] values, whose products the package's tests read, and
 /// whose tests another package owns. The package computes their products,
-/// and neither writes nor judges their sections. Converting still stops at
-/// a converter that has no product, before the package's cases past it, and
-/// what the converter writes, to stderr and with
-/// [`T::write_file`](crate::T::write_file), is dropped. A file converter's
+/// and neither writes nor judges their sections. The input still stops at
+/// a morphism that has no product, before the package's cases past it, and
+/// what the morphism writes, to stderr and with
+/// [`T::write_file`](crate::T::write_file), is dropped. A file morphism's
 /// product is the exception in a normal run: the package's cases past it
 /// read the product and the outcome the archive commits, as every package's
-/// do, and the converter doesn't run. Go: Use.
-pub fn r#use(converters: impl IntoIterator<Item = Used>) -> RegisterOption {
-    let converters: Vec<Used> = converters.into_iter().collect();
+/// do, and the morphism doesn't run. Go: Use.
+pub fn r#use(morphisms: impl IntoIterator<Item = Used>) -> RegisterOption {
+    let morphisms: Vec<Used> = morphisms.into_iter().collect();
     RegisterOption {
         apply: Box::new(move |r: &mut Registrations| {
-            for l in converters {
-                r.add_converter(l.0);
+            for l in morphisms {
+                r.add_morphism(l.0);
             }
         }),
     }
@@ -421,7 +421,7 @@ pub fn root_package() -> RegisterOption {
 /// fail the run, saying why, unless it only lists its tests. An archive's own
 /// inputs run in order on its thread, as without the option: its base's cases,
 /// then each variant's, then, in an update, the write of what they made. An
-/// input's tests run in order too, since they share its converters' products.
+/// input's tests run in order too, since they share its morphisms' products.
 /// The corpora run one after another, and what runs before them, such as the
 /// root-package check, and after them, such as the corpus checks, runs as
 /// without the option.
@@ -444,9 +444,9 @@ pub fn root_package() -> RegisterOption {
 /// where one of hypercase's own steps panics right after a case that panicked,
 /// a run one at a time doesn't run the archive's next case, and the archive's
 /// thread runs it, before the archive's write. The package's suites,
-/// converters, probes, predicates and project hooks then run on several threads
+/// morphisms, probes, predicates and project hooks then run on several threads
 /// at once, which is why each function a package registers is `Send + Sync`;
-/// the values of an archive's inputs, and what its converters make of them, are
+/// the values of an archive's inputs, and what its morphisms make of them, are
 /// made and read on its thread alone. Registering it panics with hypercase's
 /// refusal when the registration already has it. Go: ConcurrentInputs.
 pub fn concurrent_inputs() -> RegisterOption {
@@ -470,9 +470,9 @@ pub(crate) struct Registrations {
     pub(crate) flaws: Vec<Flaw>,
     pub(crate) properties: Vec<Property>,
     pub(crate) types: Vec<Arc<RegisteredType>>,
-    /// The converters, owned and used.
-    pub(crate) converters: Vec<Arc<RegisteredConverter>>,
-    /// The owned suites and converters.
+    /// The morphisms, owned and used.
+    pub(crate) morphisms: Vec<Arc<RegisteredMorphism>>,
+    /// The owned suites and morphisms.
     pub(crate) tests: Vec<Arc<Test>>,
     /// The perturbations given to [`own`].
     pub(crate) owned_perturbations: Vec<Arc<perturbations::Perturbation>>,
@@ -492,7 +492,7 @@ impl Default for Registrations {
             flaws: Vec::new(),
             properties: Vec::new(),
             types: Vec::new(),
-            converters: Vec::new(),
+            morphisms: Vec::new(),
             tests: Vec::new(),
             owned_perturbations: Vec::new(),
             checks: Vec::new(),
@@ -561,15 +561,15 @@ impl Registrations {
         self.tests.push(Arc::new(c));
     }
 
-    /// Go: addConverter. A converter's name is a Name, and its run a
+    /// Go: addMorphism. A morphism's name is a Name, and its run a
     /// required field, so of Go's refusals of the two kinds only a file
-    /// converter's empty Product arises, and a value converter's product
+    /// morphism's empty Product arises, and a value morphism's product
     /// that is a corpus type, which only a registered corpus type tells.
-    pub(crate) fn add_converter(&mut self, l: RegisteredConverter) {
+    pub(crate) fn add_morphism(&mut self, l: RegisteredMorphism) {
         if l.file {
             if l.product.is_empty() {
                 refuse(&format!(
-                    "the file converter {} declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.",
+                    "the file morphism {} declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.",
                     l.name
                 ));
             }
@@ -578,42 +578,42 @@ impl Registrations {
         } else if self.types.iter().any(|t| t.go_type == l.output) {
             refuse_value_of_type(&l);
         }
-        check_patterns("converter", &l.name, &l.outputs);
-        check_inputs("converter", &l.name, &l.outputs);
+        check_patterns("morphism", &l.name, &l.outputs);
+        check_inputs("morphism", &l.name, &l.outputs);
         for o in &l.outputs {
             if o.pattern == STDOUT_FILE {
                 refuse(&format!(
-                    "the converter {} declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
+                    "the morphism {} declares the output stdout.txt, which a morphism never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
                     l.name
                 ));
             }
         }
-        for o in &self.converters {
+        for o in &self.morphisms {
             if o.name != l.name || o.input != l.input || o.output != l.output {
                 continue;
             }
             if o.owned && l.owned {
                 refuse(&format!(
-                    "the converter {} is given to hypercase.Own twice. Own it once.",
+                    "the morphism {} is given to hypercase.Own twice. Own it once.",
                     l.name
                 ));
             } else if !o.owned && !l.owned {
                 refuse(&format!(
-                    "the converter {} is given to hypercase.Use twice. Use it once.",
+                    "the morphism {} is given to hypercase.Use twice. Use it once.",
                     l.name
                 ));
             } else {
                 refuse(&format!(
-                    "the converter {} is given to both hypercase.Own and hypercase.Use. A package owns a converter, or only uses it: pass it to one.",
+                    "the morphism {} is given to both hypercase.Own and hypercase.Use. A package owns a morphism, or only uses it: pass it to one.",
                     l.name
                 ));
             }
         }
-        self.check_test_name("converter", &l.name, &l.describe());
+        self.check_test_name("morphism", &l.name, &l.describe());
         let l = Arc::new(l);
-        self.converters.push(l.clone());
+        self.morphisms.push(l.clone());
         if l.owned {
-            self.tests.push(Arc::new(converter_test(&l)));
+            self.tests.push(Arc::new(morphism_test(&l)));
         }
     }
 
@@ -633,7 +633,7 @@ impl Registrations {
                 ));
             }
         }
-        for l in &self.converters {
+        for l in &self.morphisms {
             if l.name == name {
                 refuse(&format!(
                     "two tests are named {name}: {}, and {what}. Test names are unique; rename one.",
@@ -660,12 +660,12 @@ impl Registrations {
                 .map(|tr| Arc::new(perturbations::Perturbation::new(tr)))
                 .collect(),
         };
-        // Go refuses a value converter whose product is a corpus type as
-        // the converter is registered, by the product's shape; here only
-        // the corpus type's registration tells, so a converter registered
-        // before its product's type is refused here, with the converter's
+        // Go refuses a value morphism whose product is a corpus type as
+        // the morphism is registered, by the product's shape; here only
+        // the corpus type's registration tells, so a morphism registered
+        // before its product's type is refused here, with the morphism's
         // message.
-        for l in &self.converters {
+        for l in &self.morphisms {
             if !l.file && l.output == t.go_type {
                 refuse_value_of_type(l);
             }
@@ -708,12 +708,12 @@ impl Registrations {
     }
 }
 
-/// Refuses a value converter whose product is a corpus type: Go's
-/// addConverter, for a hypercase.Converter whose product is shaped as a
+/// Refuses a value morphism whose product is a corpus type: Go's
+/// addMorphism, for a hypercase.Morphism whose product is shaped as a
 /// corpus type.
-fn refuse_value_of_type(l: &RegisteredConverter) -> ! {
+fn refuse_value_of_type(l: &RegisteredMorphism) -> ! {
     refuse(&format!(
-        "the converter {} is a hypercase.Converter, and its product, {}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
+        "the morphism {} is a hypercase.Morphism, and its product, {}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
         l.name, l.output
     ))
 }
@@ -751,7 +751,7 @@ fn check_patterns(kind: &str, name: &str, outputs: &[Output]) {
             .is_some_and(|(first, _)| matches_only(first, VIA))
         {
             refuse(&format!(
-                "the {kind} {name} declares an output with the pattern {}, under via/, where an inputs file names a file converter's product. Declare the output outside via/.",
+                "the {kind} {name} declares an output with the pattern {}, under via/, where an inputs file names a file morphism's product. Declare the output outside via/.",
                 quote(&o.pattern)
             ));
         }
@@ -817,7 +817,7 @@ fn pattern_char(pattern: &str) -> Option<(char, &str)> {
     Some((c, &pattern[c.len_utf8()..]))
 }
 
-fn check_product_patterns(l: &RegisteredConverter) {
+fn check_product_patterns(l: &RegisteredMorphism) {
     for o in &l.product {
         let tree = o
             .pattern
@@ -825,19 +825,19 @@ fn check_product_patterns(l: &RegisteredConverter) {
             .map_or(o.pattern.as_str(), |(t, _)| t);
         if !valid_pattern(&o.pattern) {
             refuse(&format!(
-                "the converter {} declares a product file with the pattern {}, which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.",
+                "the morphism {} declares a product file with the pattern {}, which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.",
                 l.name,
                 quote(&o.pattern)
             ));
         } else if !o.pattern.contains('/') {
             refuse(&format!(
-                "the converter {} declares a product file with the pattern {}, which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.",
+                "the morphism {} declares a product file with the pattern {}, which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.",
                 l.name,
                 quote(&o.pattern)
             ));
         } else if tree == PARAMS_TREE {
             refuse(&format!(
-                "the converter {} declares a product file with the pattern {}, in the tree params, which every input view reserves. Fix the pattern.",
+                "the morphism {} declares a product file with the pattern {}, in the tree params, which every input view reserves. Fix the pattern.",
                 l.name,
                 quote(&o.pattern)
             ));

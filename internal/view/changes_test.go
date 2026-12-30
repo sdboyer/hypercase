@@ -166,7 +166,7 @@ func TestCompareOrder(t *testing.T) {
 func TestCompareSummary(t *testing.T) {
 	base, head := sheets(), sheets()
 	// divide's broken goes, and wide comes, in its place; at the head,
-	// converting stops at parse on divide's base; looped declined divide at
+	// the input stops at parse on divide's base; looped declined divide at
 	// the base, and runs on it at the head.
 	head.Corpora[2].Rows[1] = Row{Input: "sheet/divide/variant/wide", ID: address("sheet/divide/variant/wide"), Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
 		goCase(Case{Test: "resolve", Present: true, Outcome: "passed", State: "passed"}),
@@ -497,7 +497,7 @@ func quiet() *Model {
 	m := sheets()
 	m.Types = append(m.Types, Type{ID: "Notes", Corpus: "notes"}, Type{ID: "Drafts", Corpus: "drafts"})
 	at := slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("parse") })
-	m.Tests = slices.Insert(m.Tests, at, goTest(Test{Name: "lint", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Converters: []string{}}}}))
+	m.Tests = slices.Insert(m.Tests, at, goTest(Test{Name: "lint", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Morphisms: []string{}}}}))
 	m.Corpora = append(m.Corpora,
 		Corpus{Name: "notes", Type: "Notes", Perturbations: []Perturbation{}, Tests: []string{}, Rows: []Row{
 			{Input: "notes/todo", ID: address("notes/todo"), Archive: todoA, Kind: Base, Flaws: []Stated{}, Cases: []Case{}},
@@ -599,7 +599,7 @@ func TestCompareNewQuiet(t *testing.T) {
 func TestCompareTestsByName(t *testing.T) {
 	lints := quiet()
 	at := slices.IndexFunc(lints.Tests, func(c Test) bool { return c.ID == goID("lint") })
-	lints.Tests = slices.Insert(lints.Tests, at+1, goTest(Test{Name: "lint-x", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Converters: []string{}}}}))
+	lints.Tests = slices.Insert(lints.Tests, at+1, goTest(Test{Name: "lint-x", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Morphisms: []string{}}}}))
 	lints.Corpora[len(lints.Corpora)-1].Tests = goNames("lint", "lint-x")
 	want := goNames("lint", "lint-x")
 	var gone []string
@@ -637,9 +637,9 @@ func TestCompareReportOnly(t *testing.T) {
 
 // TestCompareMarkNotRun: a case that ran nothing is never failed, as a
 // hypercase's mark counts its cases alone. A gap added to a case
-// where converting stopped is misplaced, a problem with the archive and no
+// where the input stopped is misplaced, a problem with the archive and no
 // known gap, so it is neither failed nor gap, but passed, and the
-// change says it is misplaced; and a case whose converting now stops, with
+// change says it is misplaced; and a case whose the input now stops, with
 // a file left beside it, which the run fails, is passed.
 func TestCompareMarkNotRun(t *testing.T) {
 	head := sheets()
@@ -1020,7 +1020,7 @@ func TestCompareOtherLanguagesVariants(t *testing.T) {
 		calc := m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("calc") })]
 		audit := calc
 		audit.ID = archive.NewTestID("audit", "rust")
-		audit.Name, audit.Corpora, audit.Paths = audit.ID.String(), []string{"sheet"}, []Path{{Corpus: "sheet", Converters: []string{}}}
+		audit.Name, audit.Corpora, audit.Paths = audit.ID.String(), []string{"sheet"}, []Path{{Corpus: "sheet", Morphisms: []string{}}}
 		m.Tests = append(m.Tests, audit)
 		cp := &m.Corpora[slices.IndexFunc(m.Corpora, func(c Corpus) bool { return c.Name == "sheet" })]
 		cp.Tests = append(cp.Tests, audit.Name)

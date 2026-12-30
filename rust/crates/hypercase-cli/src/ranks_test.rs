@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
-    Converter, INPUTS_ALL, INPUTS_FUNC, Output, Path, Registry, Suite,
+    INPUTS_ALL, INPUTS_FUNC, Morphism, Output, Path, Registry, Suite,
 };
 use hypercase::toolchain::MANIFEST;
 
@@ -272,7 +272,7 @@ pub(crate) fn product_module(archives: &[(&str, &str)]) -> BTreeMap<String, Stri
     files
 }
 
-/// Declares the file converter import, which makes a sheet of a CSV, and
+/// Declares the file morphism import, which makes a sheet of a CSV, and
 /// the suite calc, which runs on sheets, the CSVs' among them. Go:
 /// productRegistry.
 pub(crate) fn product_registry() -> Registry {
@@ -288,15 +288,15 @@ pub(crate) fn product_registry() -> Registry {
         description: description.to_owned(),
         inputs: inputs.to_owned(),
     };
-    let path = |corpus: &str, converters: &[&str]| Path {
+    let path = |corpus: &str, morphisms: &[&str]| Path {
         corpus: corpus.to_owned(),
-        converters: strings(converters),
+        morphisms: strings(morphisms),
     };
     Registry {
         update: m_update(),
         root_package: true,
         codes: true,
-        converters: vec![Converter {
+        morphisms: vec![Morphism {
             name: "import".to_owned(),
             description: "Imports the CSV as a sheet.".to_owned(),
             input: csv.r#type.clone(),
@@ -346,10 +346,10 @@ pub(crate) fn problems_text(c: &[String], text: &[String; 2]) -> String {
     format!("problems\n{s}")
 }
 
-/// Go: TestProducts. A file converter's product is files of the
-/// converter's case, each shown as via/<converter>/<path>, after the case's
-/// own files. A change to the product alone ranks the converter's case
-/// bytes changed, and each case past the converter ranks on its own files.
+/// Go: TestProducts. A file morphism's product is files of the
+/// morphism's case, each shown as via/<morphism>/<path>, after the case's
+/// own files. A change to the product alone ranks the morphism's case
+/// bytes changed, and each case past the morphism ranks on its own files.
 /// An inputs file names a product's file without the language, and the
 /// report shows each such name, of a file or of a range's section, as the
 /// inputs file names it, in a change and in a problem alike.
@@ -385,7 +385,7 @@ fn test_products() {
             text: none(),
         },
         Case {
-            name: "the product and a case past the converter, each its own case's",
+            name: "the product and a case past the morphism, each its own case's",
             a: passed("4") + calc4,
             b: passed("5") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n5\n",
             want: "bytes changed\n  csv/x calc/go: passed\n    stdout.txt changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n",
@@ -434,14 +434,14 @@ fn test_products() {
             text: none(),
         },
         Case {
-            name: "a converter's case appears with its product",
+            name: "a morphism's case appears with its product",
             a: HEAD.to_owned(),
             b: passed("4"),
             want: "appeared\n  csv/x import/go: passed\n    via/import/sheet/A1 added\n",
             problem: "",
             text: none(),
         },
-        // A product's file is mapped as via/<converter>/<path>.
+        // A product's file is mapped as via/<morphism>/<path>.
         Case {
             name: "a product file's ranges alone",
             a: passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
@@ -538,20 +538,20 @@ fn test_products() {
     }));
 }
 
-/// Go: TestProductsOwnerMoved. A file under via/<converter>/ in the
-/// harness directory of a package that owned a file converter before
+/// Go: TestProductsOwnerMoved. A file under via/<morphism>/ in the
+/// harness directory of a package that owned a file morphism before
 /// another took it, which no update writes, takes nothing from the
-/// converter's case, where a registry declares the file converter over the
+/// morphism's case, where a registry declares the file morphism over the
 /// corpus: the report compares the product its owner's harness directory
 /// has, and says it leaves the other file out, with no word of the product.
 #[test]
 fn test_products_owner_moved() {
     const X: &str = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n";
-    // b registers csv's corpus type and owns no converter: it owned import
+    // b registers csv's corpus type and owns no morphism: it owned import
     // before the root package took it.
     let mut other = product_registry();
     other.root_package = false;
-    other.converters = Vec::new();
+    other.morphisms = Vec::new();
     other.suites = Vec::new();
     const LEFT: &str = "testdata/hypercase/go/b/csv/x.hypercase/via/import/sheet/A1";
     let g = Repo::new();
@@ -575,19 +575,19 @@ fn test_products_owner_moved() {
 }
 
 /// Go: TestProductsLeftOut. At a revision whose registries declare a
-/// converter as no file converter, no update writes the converter's
+/// morphism as no file morphism, no update writes the morphism's
 /// product, so the report leaves out each file of it in a harness
 /// directory, and compares no product of its case with the other
 /// revision's, either way round, nor the maps of its inputs file under
-/// via/<converter>/: a product only one revision places is no change of its
+/// via/<morphism>/: a product only one revision places is no change of its
 /// case. The report says so, as a problem at that revision, on the page and
 /// in the plain text.
 #[test]
 fn test_products_left_out() {
     const X: &str = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n";
     let mut plain = product_registry();
-    plain.converters[0].file = false;
-    plain.converters[0].product_files = Vec::new();
+    plain.morphisms[0].file = false;
+    plain.morphisms[0].product_files = Vec::new();
     // The revision that leaves the product out.
     let table: &[(&str, usize)] = &[("at a", 0), ("at b", 1)];
     cases(table.iter().map(|&(name, at)| {

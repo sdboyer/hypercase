@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -34,7 +34,7 @@
       "perturbations": []
     }
   ],
-  "converters": [],
+  "morphisms": [],
   "suites": [
     {
       "name": "echo",
@@ -49,7 +49,7 @@
       "paths": [
         {
           "corpus": "script",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,
@@ -105,7 +105,7 @@
       "paths": [
         {
           "corpus": "other",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,

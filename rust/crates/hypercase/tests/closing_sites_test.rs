@@ -2281,8 +2281,8 @@ const STARTS: &[(&str, &[&str])] = &[
 /// testing.TB, or a T, which embeds one, and runT's report of a cleanup's
 /// panic past a Goexit through that embedded testing.TB: a T here holds no
 /// handle, so none of these is a site. And Go's runner.stopped skips a case
-/// past a converter that returned no product and no error, which a Rust
-/// converter can't: its run returns one or the other. The rows of a corpus
+/// past a morphism that returned no product and no error, which a Rust
+/// morphism can't: its run returns one or the other. The rows of a corpus
 /// type's from_view that panics, and of the archive it stops, have no row
 /// in Go, whose corpus type's constructor is hypercase's own and can't
 /// panic.
@@ -2307,12 +2307,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         )],
     ),
     (
-        "AnInput::run_converter_cleanups",
+        "AnInput::run_morphism_cleanups",
         &[
             (
                 "error",
-                "A cleanup of the converter {} on {} panicked: {}",
-                "a converter's cleanup's panic, on the input's Go test, past every case of the input",
+                "A cleanup of the morphism {} on {} panicked: {}",
+                "a morphism's cleanup's panic, on the input's Go test, past every case of the input",
             ),
             ("log", "stack of the panic: {}", "the stack of that panic"),
         ],
@@ -2407,8 +2407,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the converter {} declares the product file {} with no description. Add one: it says what the files hold, in prose.",
-                "a converter's product file declared with no description",
+                "the morphism {} declares the product file {} with no description. Add one: it says what the files hold, in prose.",
+                "a morphism's product file declared with no description",
             ),
             (
                 "error",
@@ -2548,8 +2548,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the file converter {}'s product, {}, is a corpus type the package doesn't register. Register the corpus type, whose input view the converter's product is.",
-                "a file converter's product, a corpus type the package doesn't register",
+                "the file morphism {}'s product, {}, is a corpus type the package doesn't register. Register the corpus type, whose input view the morphism's product is.",
+                "a file morphism's product, a corpus type the package doesn't register",
             ),
             (
                 "log",
@@ -2578,8 +2578,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the converter {} declares the product file {} with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.",
-                "a converter's product file declared with no Inputs",
+                "the morphism {} declares the product file {} with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.",
+                "a morphism's product file declared with no Inputs",
             ),
             (
                 "error",
@@ -2705,17 +2705,17 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}: {} There must be exactly one path to each type a test consumes. Remove a converter, or give the paths distinct product types.",
+                "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}: {} There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.",
                 "a type reached by more than one path, before any case runs",
             ),
             (
                 "error",
-                "{} fs.FS, which no corpus type is. A converter consumes a corpus type, for the raw trees, or a stage another converter reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.",
+                "{} fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.",
                 "a test that consumes fs.FS, before any case runs",
             ),
             (
                 "error",
-                "{} {}, which no registered corpus type reaches. Register the converter that produces it, or the corpus type.",
+                "{} {}, which no registered corpus type reaches. Register the morphism that produces it, or the corpus type.",
                 "a type no corpus type reaches, before any case runs",
             ),
             (
@@ -2838,8 +2838,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the converter {} is used by {}, and no package owns it, so its error is recorded nowhere. Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.",
-                "a converter packages use and no package owns, in the root-package check",
+                "the morphism {} is used by {}, and no package owns it, so its error is recorded nowhere. Own the morphism in one of them: give it to hypercase.Own in place of hypercase.Use.",
+                "a morphism packages use and no package owns, in the root-package check",
             ),
             (
                 "error",
@@ -2989,43 +2989,43 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "skip",
-                "{}: converting stopped at {}, on {}'s path, where {} holds no {}, the converter's outcome, which the cases past it read in a normal run.",
-                "a case before which converting stopped at a converter with no committed outcome, which it skips: it fails nothing",
+                "{}: the input stopped at {}, on {}'s path, where {} holds no {}, the morphism's outcome, which the cases past it read in a normal run.",
+                "a case before which the input stopped at a morphism with no committed outcome, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: the converter {}, on {}'s path, has the committed outcome {}, in {}, {}, which records that converting stopped at {}.",
-                "a case past a file converter whose committed outcome records that converting stopped at another converter, which it skips: it fails nothing",
+                "{}: the morphism {}, on {}'s path, has the committed outcome {}, in {}, {}, which records that the input stopped at {}.",
+                "a case past a file morphism whose committed outcome records that the input stopped at another morphism, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: converting stopped at {}, on {}'s path, where {}, {}, records the converter's outcome as {}.",
-                "a case before which converting stopped at a file converter by its committed outcome, which it skips: it fails nothing",
+                "{}: the input stopped at {}, on {}'s path, where {}, {}, records the morphism's outcome as {}.",
+                "a case before which the input stopped at a file morphism by its committed outcome, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: converting stopped at {}, on {}'s path, where the converter returned an error, so it has no product for the input, and {}, {}, records the error.",
-                "a case before which converting stopped at a converter whose committed error matches, which it skips: it fails nothing",
+                "{}: the input stopped at {}, on {}'s path, where the morphism returned an error, so it has no product for the input, and {}, {}, records the error.",
+                "a case before which the input stopped at a morphism whose committed error matches, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: converting stopped at {}, on {}'s path, where the converter returned an error, so it has no product for the input.",
-                "a case before which converting stopped at a converter that returned an error no section records yet, as in an update, which it skips: it fails nothing",
+                "{}: the input stopped at {}, on {}'s path, where the morphism returned an error, so it has no product for the input.",
+                "a case before which the input stopped at a morphism that returned an error no section records yet, as in an update, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: converting stopped at {}, on {}'s path, where {}, {}, records the converter's error.",
-                "a case before which converting stopped at a file converter by its committed error, which it skips: it fails nothing",
+                "{}: the input stopped at {}, on {}'s path, where {}, {}, records the morphism's error.",
+                "a case before which the input stopped at a file morphism by its committed error, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: converting stopped at {}, on {}'s path, where the converter has no product for the input: its run ended before it returned.",
-                "a case before which converting stopped at a converter whose run ended through FailNow, which the converter's own case reports, and which it skips: it fails nothing",
+                "{}: the input stopped at {}, on {}'s path, where the morphism has no product for it: its run ended before it returned.",
+                "a case before which the input stopped at a morphism whose run ended through FailNow, which the morphism's own case reports, and which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: converting stopped at {}, on {}'s path, where the converter panicked on the input.",
-                "a case before which converting stopped at a converter that panicked, which the converter's own case reports, and which it skips: it fails nothing",
+                "{}: the input stopped at {}, on {}'s path, where the morphism panicked on the input.",
+                "a case before which the input stopped at a morphism that panicked, which the morphism's own case reports, and which it skips: it fails nothing",
             ),
         ],
     ),
@@ -3099,13 +3099,13 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the converter {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. {}",
-                "a converter used from a corpus its owner doesn't run it over, in the root-package check",
+                "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. {}",
+                "a morphism used from a corpus its owner doesn't run it over, in the root-package check",
             ),
             (
                 "error",
-                "the converter {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. {}",
-                "a converter used by a path other than its owner's, in the root-package check",
+                "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. {}",
+                "a morphism used by a path other than its owner's, in the root-package check",
             ),
         ],
     ),

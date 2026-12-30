@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step09",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -67,7 +67,7 @@
       ]
     }
   ],
-  "converters": [
+  "morphisms": [
     {
       "name": "parse",
       "description": "Parses every cell.",
@@ -87,7 +87,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
@@ -118,7 +118,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "parse"
           ]
         }
@@ -147,7 +147,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "resolve",
             "parse"
           ]

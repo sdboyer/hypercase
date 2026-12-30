@@ -31,10 +31,10 @@ use crate::internal::{cases, conflict, diff, osfs, registry, rootlock, subtree, 
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
 use crate::register::Registrations;
 use crate::stages::{
-    ConverterKey, ConverterRun, CorpusPlan, InputState, Stoppage, UpdateFate, key, nothing,
+    CorpusPlan, InputState, MorphismKey, MorphismRun, Stoppage, UpdateFate, key, nothing,
     probe_fault, probe_panics,
 };
-use crate::suite::{RegisteredConverter, RegisteredType, Test, own_gaps, test_id};
+use crate::suite::{RegisteredMorphism, RegisteredType, Test, own_gaps, test_id};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
     DOWNLOAD, LANG, LATER_UPDATES, MANIFEST, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER,
@@ -289,26 +289,26 @@ pub(crate) struct Runner {
     pub(crate) flaws: Vec<Flaw>,
     pub(crate) properties: Vec<Property>,
     pub(crate) types: Vec<Arc<RegisteredType>>,
-    /// The converters, owned and used.
-    pub(crate) converters: Vec<Arc<RegisteredConverter>>,
-    /// The packages that own the file converters and the perturbations the
+    /// The morphisms, owned and used.
+    pub(crate) morphisms: Vec<Arc<RegisteredMorphism>>,
+    /// The packages that own the file morphisms and the perturbations the
     /// package uses, as the corpus root's registries record them, whose
     /// harness directories a run reads those files from.
     pub(crate) owners: crate::subtree::Owners,
-    /// The owned suites and converters, sorted by name.
+    /// The owned suites and morphisms, sorted by name.
     pub(crate) tests: Vec<Arc<Test>>,
     /// One per corpus type and per suite's Corpus, by directory.
     pub(crate) plans: Vec<Arc<CorpusPlan>>,
-    /// Each converter's and suite's corpus directories, sorted.
+    /// Each morphism's and suite's corpus directories, sorted.
     pub(crate) corpora: HashMap<String, Vec<String>>,
-    /// Each converter's and suite's path from each of its corpora, in their
+    /// Each morphism's and suite's path from each of its corpora, in their
     /// order.
     pub(crate) paths: HashMap<String, Vec<registry::Path>>,
     pub(crate) stats: Mutex<HashMap<String, TestStats>>,
     /// The types' perturbations the package owns.
     pub(crate) owned: Vec<Arc<Perturbation>>,
-    /// Each file converter's product's corpus type.
-    pub(crate) products: HashMap<ConverterKey, Arc<RegisteredType>>,
+    /// Each file morphism's product's corpus type.
+    pub(crate) products: HashMap<MorphismKey, Arc<RegisteredType>>,
     /// The corpus checks, the hypotheses and the cross-checks, sorted by
     /// name.
     pub(crate) checks: Vec<RegisteredCheck>,
@@ -562,7 +562,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         flaws,
         properties,
         types,
-        converters,
+        morphisms,
         tests,
         owned_perturbations,
         checks,
@@ -593,7 +593,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         flaws,
         properties,
         types,
-        converters,
+        morphisms,
         tests,
         checks,
         ..Runner::default()
@@ -773,7 +773,7 @@ impl Runner {
     /// Checks what relates two registrations, once the registration is
     /// complete: each flaw a perturbation gives or keeps is registered,
     /// each perturbation the package owns is one a corpus type it registers
-    /// lists, and each file converter's product is a corpus type it
+    /// lists, and each file morphism's product is a corpus type it
     /// registers. Go: checkRelations.
     fn check_relations(
         &mut self,
@@ -782,14 +782,14 @@ impl Runner {
     ) -> bool {
         let mut ok = self.check_perturbation_relations(t, owned_perturbations);
         self.products.clear();
-        for l in &self.converters {
+        for l in &self.morphisms {
             if !l.file {
                 continue;
             }
             match self.types.iter().find(|ct| ct.go_type == l.output) {
                 None => {
                     t.error(format_args!(
-                        "the file converter {}'s product, {}, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the converter's product is.",
+                        "the file morphism {}'s product, {}, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the morphism's product is.",
                         l.name, l.output
                     ));
                     ok = false;
@@ -1068,14 +1068,14 @@ impl Runner {
                 }
             }
         }
-        for l in &self.converters {
+        for l in &self.morphisms {
             if !l.owned {
-                check_test_descriptions(t, "converter", &l.name, &l.description, &l.outputs);
+                check_test_descriptions(t, "morphism", &l.name, &l.description, &l.outputs);
             }
             for o in &l.product {
                 if o.description.trim().is_empty() {
                     t.error(format_args!(
-                        "the converter {} declares the product file {} with no description.\nAdd one: it says what the files hold, in prose.",
+                        "the morphism {} declares the product file {} with no description.\nAdd one: it says what the files hold, in prose.",
                         l.name, o.pattern
                     ));
                 }
@@ -1331,7 +1331,7 @@ pub(crate) struct PlannedArchive {
     pub(crate) path: String,
     pub(crate) data: Vec<u8>,
     /// The archive merged with the files of the package's harness
-    /// directory, and of those of the packages that own the file converters
+    /// directory, and of those of the packages that own the file morphisms
     /// and perturbations it uses, as [`Runner::read_input`] merges them.
     pub(crate) a: Arc<CheckedArchive>,
     /// The files of the package's own harness directory, by their members'
@@ -1482,7 +1482,7 @@ impl Runner {
             let mut msgs = Vec::new();
             let archives = self.plan_corpus(&mut msgs, p, &read[&p.root.dir]);
             for test in &p.tests {
-                if test.converter.is_none() {
+                if test.morphism.is_none() {
                     for pc in &archives {
                         self.stat(&test.name, |st| st.total += pc.inputs());
                     }
@@ -1563,7 +1563,7 @@ impl Runner {
             // The archive's check passed, and each file merged is a member
             // a harness directory's layout has a place for, whose path a
             // checkout can keep, as subtree::read reads none other, of a
-            // test, file converter or perturbation the archive's sections
+            // test, file morphism or perturbation the archive's sections
             // don't name,
             // and of no hand-written variant the archive doesn't list, with
             // a declined file's reason UTF-8, so the merge has no problem of
@@ -1627,11 +1627,11 @@ pub(crate) struct AnInput {
     pub(crate) state: RefCell<Option<Rc<InputState>>>,
     /// The perturbation whose variant the input is, if any.
     pub(crate) tr: Option<Arc<Perturbation>>,
-    /// The cleanups the converters' runs on the input registered, with each
-    /// converter's T, in the order the converters ran, which run when the
+    /// The cleanups the morphisms' runs on the input registered, with each
+    /// morphism's T, in the order the morphisms ran, which run when the
     /// input's run ends. Go: the cleanups of the input's Go test, which a
-    /// converter's T registers its own with.
-    pub(crate) converter_cleanups: RefCell<Vec<(Rc<T>, Vec<Cleanup>)>>,
+    /// morphism's T registers its own with.
+    pub(crate) morphism_cleanups: RefCell<Vec<(Rc<T>, Vec<Cleanup>)>>,
 }
 
 /// An input of an archive, with no view yet. Go: runner.newInput.
@@ -1659,7 +1659,7 @@ pub(crate) fn new_input(
         seen: RefCell::new(CasesSeen::default()),
         state: RefCell::new(None),
         tr: None,
-        converter_cleanups: RefCell::new(Vec::new()),
+        morphism_cleanups: RefCell::new(Vec::new()),
     }
 }
 
@@ -1700,40 +1700,40 @@ impl AnInput {
         "the input".to_owned()
     }
 
-    /// The T of a test's run on the input: a suite's, or a converter's.
+    /// The T of a test's run on the input: a suite's, or a morphism's.
     /// `own` says whether the package owns the test, whose Has it then
     /// checks against the flaws the package registers. Go: inputState.newT,
     /// whose testing.TB has no counterpart.
-    pub(crate) fn new_t(&self, r: &Runner, test: &str, is_converter: bool, own: bool) -> T {
+    pub(crate) fn new_t(&self, r: &Runner, test: &str, is_morphism: bool, own: bool) -> T {
         T::new(
             &self.archive,
             test,
-            is_converter,
+            is_morphism,
             self.flaws.clone(),
             own.then(|| r.flaws.clone()),
         )
     }
 
-    /// Takes the cleanups a converter's run registered with its T, to run
+    /// Takes the cleanups a morphism's run registered with its T, to run
     /// when the input's run ends.
-    pub(crate) fn add_converter_cleanups(&self, t: &Rc<T>) {
+    pub(crate) fn add_morphism_cleanups(&self, t: &Rc<T>) {
         let fs = t.take_cleanups();
         if !fs.is_empty() {
-            self.converter_cleanups.borrow_mut().push((t.clone(), fs));
+            self.morphism_cleanups.borrow_mut().push((t.clone(), fs));
         }
     }
 
-    /// Runs the cleanups the converters' runs on the input registered, last
+    /// Runs the cleanups the morphisms' runs on the input registered, last
     /// registered first, as the input's run ends: a base input's after its
     /// archive's variants and, in an update, the archive's writes. They
-    /// come after the converters' verdicts, so a call of T's that writes
+    /// come after the morphisms' verdicts, so a call of T's that writes
     /// panics. A panic in one fails `t`, the input's node, which reports
     /// it, and the rest run. Go: the input's Go test's cleanups, each of
     /// which T.Cleanup wraps in a recover.
-    pub(crate) fn run_converter_cleanups(&self, t: &mut NodeRun<'_>) {
-        let converters = std::mem::take(&mut *self.converter_cleanups.borrow_mut());
+    pub(crate) fn run_morphism_cleanups(&self, t: &mut NodeRun<'_>) {
+        let morphisms = std::mem::take(&mut *self.morphism_cleanups.borrow_mut());
         let mut all: Vec<(Rc<T>, Cleanup)> = Vec::new();
-        for (lt, fs) in converters {
+        for (lt, fs) in morphisms {
             for f in fs {
                 all.push((lt.clone(), f));
             }
@@ -1742,7 +1742,7 @@ impl AnInput {
             let e = go_run(|| f(&lt));
             if e.panicked {
                 t.error(format_args!(
-                    "A cleanup of the converter {} on {} panicked: {}",
+                    "A cleanup of the morphism {} on {} panicked: {}",
                     lt.test(),
                     self.archive,
                     e.value
@@ -1837,7 +1837,7 @@ impl AnInput {
     /// own gaps don't mark the case, the base's `variant/*` line for the
     /// test, where the case's test failed with the base's failure, byte
     /// for byte, and didn't panic. Where the case's test didn't run, `out`
-    /// being none or having no T, as where converting stopped before it or
+    /// being none or having no T, as where the input stopped before it or
     /// its probe skipped it, failed or panicked, the case's committed files
     /// and the base's say how they failed, as [`cases::marks`] reads them,
     /// so that the run, like everything that reads the archive, takes the
@@ -1881,7 +1881,7 @@ impl AnInput {
     /// The input's failure on a test, if it has one: what the test said
     /// where the input's case's test ran in this run and failed, or the
     /// failure file the input commits for the case where its test didn't
-    /// run, as under a filter that leaves the case out, or where converting
+    /// run, as under a filter that leaves the case out, or where the input
     /// stopped before it or its probe said no or panicked. A case whose
     /// committed files are its run's commits its run's failure. Go:
     /// failure.
@@ -1964,15 +1964,15 @@ impl AnInput {
         self.id.out(&test_id(test), p).to_string()
     }
 
-    /// The directory of a file converter's product in the input, in a
+    /// The directory of a file morphism's product in the input, in a
     /// message, as [`AnInput::out_dir`] names a test's. Go: viaDir.
-    pub(crate) fn via_dir(&self, converter: &str) -> String {
-        format!("{}{}/{}/", self.id.harness_prefix(), VIA, converter)
+    pub(crate) fn via_dir(&self, morphism: &str) -> String {
+        format!("{}{}/{}/", self.id.harness_prefix(), VIA, morphism)
     }
 
-    /// One of a file converter's product's files in the input, in a
+    /// One of a file morphism's product's files in the input, in a
     /// message, as [`AnInput::out`] names a test's. Go: via.
-    pub(crate) fn via(&self, l: &RegisteredConverter, p: &str) -> String {
+    pub(crate) fn via(&self, l: &RegisteredMorphism, p: &str) -> String {
         self.via_dir(&l.name) + p
     }
 
@@ -1993,15 +1993,15 @@ impl AnInput {
     pub(crate) fn committed(&self, test: &Test) -> CaseFiles {
         CaseFiles {
             goldens: self.goldens(&test.name),
-            product: match &test.converter {
+            product: match &test.morphism {
                 Some(l) if l.file => self.product(l),
                 _ => BTreeMap::new(),
             },
         }
     }
 
-    /// A file converter's committed product in the input, by path in it.
-    pub(crate) fn product(&self, l: &RegisteredConverter) -> BTreeMap<String, Vec<u8>> {
+    /// A file morphism's committed product in the input, by path in it.
+    pub(crate) fn product(&self, l: &RegisteredMorphism) -> BTreeMap<String, Vec<u8>> {
         cases::committed(self.a.archive(), &self.id.via_dir(&test_id(&l.name)))
     }
 }
@@ -2015,7 +2015,7 @@ pub(crate) fn base_gaps() -> String {
 /// node named for the variant, and, in an update, the archive's writes, at
 /// once. In a plan of concurrent inputs, the thread that runs the archive
 /// adds its steps again, so what they share, the inputs, their views and
-/// what their converters make, is made and kept there. Go: runArchive, as
+/// what their morphisms make, is made and kept there. Go: runArchive, as
 /// the archive's subtest runs it.
 fn emit_archive(plan: &mut Plan<Runner>, p: &Arc<CorpusPlan>, pc: &Arc<PlannedArchive>) {
     let (p, pc) = (p.clone(), pc.clone());
@@ -2067,14 +2067,14 @@ fn archive_steps(plan: &mut Steps<Runner>, p: &Arc<CorpusPlan>, pc: &Arc<Planned
                 r.write(t, &pc, &w.borrow());
             }
         }
-        base.run_converter_cleanups(t);
+        base.run_morphism_cleanups(t);
     });
 }
 
 /// Why the rest of an archive doesn't run, once it doesn't: the corpus
 /// type's from_view panicked on one of the archive's inputs, which got no
 /// view. Each later step of the archive runs nothing but its inputs'
-/// converters' cleanups, and each later case skips, saying why. Go has
+/// morphisms' cleanups, and each later case skips, saying why. Go has
 /// none: its corpus type's constructor is hypercase's own, and can't panic.
 #[derive(Default)]
 pub(crate) struct Stop(RefCell<Option<String>>);
@@ -2251,7 +2251,7 @@ fn collect_cases(
                 w.verdicts.push(c.out_name(&test.name, FAILURE_FILE));
             }
             if res.via {
-                let l = test.converter.as_ref().expect("a converter's test");
+                let l = test.morphism.as_ref().expect("a morphism's test");
                 w.replace_product(&c.id, &test_id(&l.name), &res.product);
             }
         }
@@ -2259,7 +2259,7 @@ fn collect_cases(
 }
 
 /// What an update writes to one archive: the sections it sets, the
-/// perturbations whose inputs it replaces whole, the file converters'
+/// perturbations whose inputs it replaces whole, the file morphisms'
 /// products it replaces whole, and the failure files of the cases it writes
 /// with none, which it removes. Go: archiveWrites.
 #[derive(Default)]
@@ -2273,12 +2273,12 @@ pub(crate) struct ArchiveWrites {
     verdicts: Vec<String>,
 }
 
-/// A file converter's product in one input: the sections of the input's
-/// `via/<converter>/<lang>/`. Go: product.
+/// A file morphism's product in one input: the sections of the input's
+/// `via/<morphism>/<lang>/`. Go: product.
 #[derive(PartialEq, Eq)]
 struct Product {
     input: InputId,
-    converter: TestId,
+    morphism: TestId,
 }
 
 impl ArchiveWrites {
@@ -2294,23 +2294,23 @@ impl ArchiveWrites {
         }
     }
 
-    /// Replaces a file converter's product in one input, the sections of
-    /// its `via/<converter>/<lang>/`, with the given files, by their paths
+    /// Replaces a file morphism's product in one input, the sections of
+    /// its `via/<morphism>/<lang>/`, with the given files, by their paths
     /// in the product: a file it no longer makes is removed, and so is every
-    /// file, for a converter with no product.
+    /// file, for a morphism with no product.
     pub(crate) fn replace_product(
         &mut self,
         input: &InputId,
-        converter: &TestId,
+        morphism: &TestId,
         files: &BTreeMap<String, Vec<u8>>,
     ) {
         self.products.push(Product {
             input: input.clone(),
-            converter: converter.clone(),
+            morphism: morphism.clone(),
         });
         for (p, data) in files {
             self.set
-                .insert(input.via(converter, p).to_string(), data.clone());
+                .insert(input.via(morphism, p).to_string(), data.clone());
         }
     }
 
@@ -2327,7 +2327,7 @@ impl ArchiveWrites {
             && self
                 .products
                 .iter()
-                .any(|pr| pr.input == *m.input() && pr.converter == *m.test())
+                .any(|pr| pr.input == *m.input() && pr.morphism == *m.test())
         {
             return true;
         }
@@ -2450,14 +2450,14 @@ pub(crate) struct CaseResult {
     pub(crate) writable: bool,
     /// The case's outputs, by path under out/<test>/<lang>/.
     pub(crate) files: BTreeMap<String, Vec<u8>>,
-    /// The case ran on a value: its run, or its converter's, past its
+    /// The case ran on a value: its run, or its morphism's, past its
     /// probe, if it has one. `origin` is the input view the value comes
-    /// from, or none where converting stops on the case's path.
+    /// from, or none where the input stops on the case's path.
     pub(crate) on_value: bool,
     pub(crate) origin: Option<Rc<Origin>>,
-    /// An update that writes the case replaces its file converter's
+    /// An update that writes the case replaces its file morphism's
     /// product, under via/<test>/<lang>/, with `product`: the files of the
-    /// product, by path in it, or none, for a converter with no product.
+    /// product, by path in it, or none, for a morphism with no product.
     pub(crate) via: bool,
     pub(crate) product: BTreeMap<String, Vec<u8>>,
     /// The files are only the framework's files a known gap lacks, which
@@ -2472,14 +2472,14 @@ pub(crate) struct CaseResult {
 pub(crate) type SharedError = Rc<dyn std::error::Error + Send + Sync>;
 
 /// What one call of a test's function left: a test's run, a probe's or a
-/// classifier's. Go: called, whose noProduct, a converter that returned
-/// neither a product nor an error, has no counterpart: a converter returns
+/// classifier's. Go: called, whose noProduct, a morphism that returned
+/// neither a product nor an error, has no counterpart: a morphism returns
 /// one or the other.
 #[derive(Default)]
 pub(crate) struct Called {
     /// The T of a test's run, `None` for any other call.
     pub(crate) t: Option<Rc<T>>,
-    /// The error the test wrote, or a converter returned.
+    /// The error the test wrote, or a morphism returned.
     pub(crate) err: Option<SharedError>,
     pub(crate) panicked: bool,
     /// The panic's value, as Go's %v gives it: a string payload's text, an
@@ -2497,7 +2497,7 @@ pub(crate) struct Called {
 }
 
 impl Called {
-    /// Whether a converter's run left no product: it panicked, returned an
+    /// Whether a morphism's run left no product: it panicked, returned an
     /// error, or ended through fail_now. Go: none.
     pub(crate) fn none(&self) -> bool {
         self.panicked || self.err.is_some() || self.fatal
@@ -2557,7 +2557,7 @@ pub(crate) fn call(f: impl FnOnce(&mut Called)) -> Called {
 /// if the code under test catches the unwind, as no recover stops Go's
 /// runtime.Goexit. A panic is caught as [`call`] catches one. Once
 /// the run has ended, however it ended, run_t runs a suite's cleanups, last
-/// registered first, each caught as the run is. A converter's it leaves
+/// registered first, each caught as the run is. A morphism's it leaves
 /// registered, for the runner to run when the input's run ends.
 /// The first panic, the run's or a cleanup's, is the case's; a later one, a
 /// fault. Go: runT, which runs the run and each cleanup on a goroutine of
@@ -2575,7 +2575,7 @@ pub(crate) fn run_t(t: &Rc<T>, f: impl FnOnce(&T, &mut Called)) -> Called {
         let st = t.st();
         (st.ended, st.ended_run)
     };
-    if t.is_converter() {
+    if t.is_morphism() {
         t.set_returned();
     } else {
         while let Some(f) = t.pop_cleanup() {
@@ -2671,19 +2671,19 @@ impl Runner {
                 self.stat(&test.name, |st| st.applied += 1);
                 res.fate = UpdateFate::Stopped(by.clone());
                 if by.broken {
-                    // Only an update runs a file converter past which it
+                    // Only an update runs a file morphism past which it
                     // finds this.
                     let mut ns = Notes::default();
                     ns.add(
                         NoteKind::Fault,
                         format!(
-                            "The case of the converter {}, on {}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of {}, so this case runs nothing.",
-                            by.converter.name, test.name, by.converter.name
+                            "The case of the morphism {}, on {}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of {}, so this case runs nothing.",
+                            by.morphism.name, test.name, by.morphism.name
                         ),
                         Closing::new(
-                            format!("Fix what {}'s case reports.", by.converter.name),
+                            format!("Fix what {}'s case reports.", by.morphism.name),
                             Claims {
-                                unwritten: by.converter.name.clone(),
+                                unwritten: by.morphism.name.clone(),
                                 ..Claims::default()
                             },
                         ),
@@ -2707,10 +2707,10 @@ impl Runner {
 
         let mut out = None;
         let mut lr = None;
-        if let Some(l) = &test.converter {
-            // A converter's case records its function's one run on the
+        if let Some(l) = &test.morphism {
+            // A morphism's case records its function's one run on the
             // input, which an earlier case may have made.
-            let run = state.run_converter(self, c, l, &input);
+            let run = state.run_morphism(self, c, l, &input);
             out = Some(run.borrow().out.clone());
             lr = Some(run);
         } else if let Some(probe) = &test.probe {
@@ -2763,22 +2763,22 @@ impl Runner {
         let mut stg = self.staging(c, test, res.fate.clone(), true, marked_with_files, None);
 
         let mut ns = Notes::default();
-        let converter = test.converter.as_ref().filter(|l| l.file);
-        let (mut files, unjudged, mut writable) = match (converter, &lr) {
+        let morphism = test.morphism.as_ref().filter(|l| l.file);
+        let (mut files, unjudged, mut writable) = match (morphism, &lr) {
             (Some(l), Some(lr)) => {
-                // In an update, the cases past the converter may have asked
+                // In an update, the cases past the morphism may have asked
                 // for the verdict first, to learn whether the update writes
                 // this case.
-                let v = state.converter_verdict(self, c, l, lr, &input, &from);
+                let v = state.morphism_verdict(self, c, l, lr, &input, &from);
                 ns.append(&v.notes);
                 (v.files.clone(), v.unjudged.clone(), v.writable)
             }
             _ => self.verdict(&self.hooks, &mut ns, c, test, &input, &from, &out, None),
         };
-        // A file converter's case includes its product. A fault of its
+        // A file morphism's case includes its product. A fault of its
         // jenny leaves the product uncompared: the fault comes first.
         let (product, held) = match &lr {
-            Some(lr) if converter.is_some() => {
+            Some(lr) if morphism.is_some() => {
                 let lr = lr.borrow();
                 (lr.product.clone(), lr.problems.is_empty())
             }
@@ -2801,7 +2801,7 @@ impl Runner {
             let missing = lacking(goldens);
             let mut diffs = gap_diffs(&|p: &str| c.out(&test.name, p), goldens, &files, &unjudged);
             let mut product_diffs = Vec::new();
-            if let Some(l) = converter
+            if let Some(l) = morphism
                 && held
             {
                 product_diffs = gap_diffs(
@@ -2822,7 +2822,7 @@ impl Runner {
                 let mut cl = Closing::advice(
                     "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.",
                 );
-                if let Some(l) = converter {
+                if let Some(l) = morphism {
                     cl.advice = format!(
                         "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under {} and {}.",
                         c.out_dir(&test.name),
@@ -2839,13 +2839,13 @@ impl Runner {
                         },
                     );
                 }
-                // A normal run gives the cases past a file converter what
+                // A normal run gives the cases past a file morphism what
                 // its case commits, and an update, which writes them unless
-                // it writes nothing for the converter's case, what the
-                // converter makes now. They part when one outcome accepts
+                // it writes nothing for the morphism's case, what the
+                // morphism makes now. They part when one outcome accepts
                 // and the other doesn't, or when both accept and the
                 // products differ.
-                if converter.is_some() && could_write {
+                if morphism.is_some() && could_write {
                     let (was, is) = (gives_product(goldens), gives_product(&files));
                     cl.claims.past_fresh = was != is || is && !product_diffs.is_empty();
                 }
@@ -2889,7 +2889,7 @@ impl Runner {
             }
         } else {
             self.compare(&mut ns, c, test, &files, &cf.goldens, &unjudged, writable);
-            if let Some(l) = converter
+            if let Some(l) = morphism
                 && held
             {
                 self.compare_product(&mut ns, c, l, &out, &product, &cf.product, writable);
@@ -2906,7 +2906,7 @@ impl Runner {
         res.files = files;
         // An update writes a known gap only to add the framework's files
         // it lacks.
-        res.via = converter.is_some() && !marked_with_files;
+        res.via = morphism.is_some() && !marked_with_files;
         res.product = product;
     }
 
@@ -2914,7 +2914,7 @@ impl Runner {
     /// with its outcome and its inputs file, the files left unjudged, and
     /// whether an update may write the case, its gap aside. It adds what
     /// is wrong to `ns`. `from` is the case's input view, `lr` the run of a
-    /// file converter's case, none for any other test, and `hooks` the
+    /// file morphism's case, none for any other test, and `hooks` the
     /// project's, or a bare Project's. Go: verdict, of the runner or of its
     /// bare copy.
     #[allow(clippy::too_many_arguments)]
@@ -2927,7 +2927,7 @@ impl Runner {
         input: &Rc<dyn Any>,
         from: &Origin,
         out: &Called,
-        lr: Option<&ConverterRun>,
+        lr: Option<&MorphismRun>,
     ) -> (BTreeMap<String, Vec<u8>>, BTreeSet<String>, bool) {
         let (mut files, mut unjudged, mut writable) =
             self.outputs(hooks, ns, c, test, &from.view, out);
@@ -3069,9 +3069,9 @@ impl Runner {
     }
 }
 
-/// A file converter's case's verdict on an input, and what the case reports
-/// of it. Go: converterVerdict.
-pub(crate) struct ConverterVerdict {
+/// A file morphism's case's verdict on an input, and what the case reports
+/// of it. Go: morphismVerdict.
+pub(crate) struct MorphismVerdict {
     pub(crate) files: BTreeMap<String, Vec<u8>>,
     pub(crate) unjudged: BTreeSet<String>,
     pub(crate) writable: bool,
@@ -3079,7 +3079,7 @@ pub(crate) struct ConverterVerdict {
 }
 
 /// What a case commits for a test's case: its files, by path under
-/// out/<test>/<lang>/, and a file converter's product, by path under
+/// out/<test>/<lang>/, and a file morphism's product, by path under
 /// via/<test>/<lang>/, which is empty for any other test. Go: caseFiles.
 pub(crate) struct CaseFiles {
     pub(crate) goldens: BTreeMap<String, Vec<u8>>,
@@ -3088,7 +3088,7 @@ pub(crate) struct CaseFiles {
 
 impl CaseFiles {
     /// Whether a gap marks the case: `marked` says whether one marks
-    /// it, and the case has committed files, a file converter's product
+    /// it, and the case has committed files, a file morphism's product
     /// included.
     pub(crate) fn marked_with_files(&self, marked: bool) -> bool {
         marked && (!self.goldens.is_empty() || !self.product.is_empty())
@@ -3102,7 +3102,7 @@ pub(crate) fn outcome_state(files: &BTreeMap<String, Vec<u8>>) -> Option<&'stati
     Some(o.state())
 }
 
-/// Whether a file converter's case's files give the cases past it its
+/// Whether a file morphism's case's files give the cases past it its
 /// product: its test ran and returned, passed or failed, with no error. No
 /// outcome, or data that isn't one, gives none. Go: givesProduct.
 pub(crate) fn gives_product(files: &BTreeMap<String, Vec<u8>>) -> bool {
@@ -3133,8 +3133,8 @@ fn lacks(sections: &[String]) -> String {
 
 /// How the files a known gap's run made, `got`, differ from its committed
 /// ones, each named by `section` of its path: its files under
-/// out/<test>/<lang>/, or a file converter's product under
-/// via/<converter>/<lang>/. A path that `unjudged` holds is left out, and
+/// out/<test>/<lang>/, or a file morphism's product under
+/// via/<morphism>/<lang>/. A path that `unjudged` holds is left out, and
 /// so is a framework file every case that ran has, which the upgrade adds
 /// when the case lacks it. No product file is one: each is in a tree.
 fn gap_diffs(
@@ -3256,7 +3256,7 @@ impl Runner {
     /// Finishes a case whose probe said the input isn't for its test with
     /// no reason, or with one an outcome can't hold. The case has no
     /// outcome, and an update writes nothing for it. When the update does
-    /// otherwise with the case, as it may past a file converter, or on a
+    /// otherwise with the case, as it may past a file morphism, or on a
     /// perturbation's variant whose committed inputs give another input view
     /// than the one the perturbation makes, where the probe reads another
     /// value, a normal run says so of the case's committed files too. Go:
@@ -3323,14 +3323,14 @@ impl Runner {
         t.fail(report(header, ns, &mut stg));
     }
 
-    /// Finishes a case before which converting stopped, at a converter on
+    /// Finishes a case before which the input stopped, at a morphism on
     /// its path that has no product for the input, in this run or as the
     /// archive commits it. The case runs nothing: its outcome is its one
     /// file, and its other committed files are orphans, which an update
     /// leaves in place, but for a failure file, which an update that writes
-    /// the outcome removes. A file converter before which converting
+    /// the outcome removes. A file morphism before which the input
     /// stopped has no product, so its owner's update removes the committed
-    /// one, which other cases read. Go: stopped, whose cases of a converter
+    /// one, which other cases read. Go: stopped, whose cases of a morphism
     /// that returned neither a product nor an error, skipped, misused T or
     /// ended through a runtime.Goexit that T didn't make have no
     /// counterpart.
@@ -3358,7 +3358,7 @@ impl Runner {
                     c.gap_at(g)
                 ),
                 Closing::advice(format!(
-                    "Remove the line, or fix the converter or {}.",
+                    "Remove the line, or fix the morphism or {}.",
                     c.inputs_at()
                 )),
             );
@@ -3388,7 +3388,7 @@ impl Runner {
                     format!("{out} is recorded, and {why}."),
                     Closing::new(
                         format!(
-                            "If the case should run, fix the converter or {}. If not, delete the file by hand;",
+                            "If the case should run, fix the morphism or {}. If not, delete the file by hand;",
                             c.inputs_at()
                         ),
                         Claims {
@@ -3399,7 +3399,7 @@ impl Runner {
                 );
             }
         }
-        if let Some(l) = test.converter.as_ref().filter(|l| l.file)
+        if let Some(l) = test.morphism.as_ref().filter(|l| l.file)
             && !marked_with_files
         {
             res.via = true;
@@ -3435,18 +3435,18 @@ impl Runner {
         }
         if b.missing {
             t.skip(format_args!(
-                "{}: converting stopped at {}, on {}'s path, where {} holds no {}, the converter's outcome, which the cases past it read in a normal run.",
+                "{}: the input stopped at {}, on {}'s path, where {} holds no {}, the morphism's outcome, which the cases past it read in a normal run.",
                 c.name,
-                b.converter.name,
+                b.morphism.name,
                 test.name,
                 self.rel(&c.path),
                 b.outcome
             ));
-        } else if !b.outcome.is_empty() && b.failed != b.converter.name {
+        } else if !b.outcome.is_empty() && b.failed != b.morphism.name {
             t.skip(format_args!(
-                "{}: the converter {}, on {}'s path, has the committed outcome {}, in {}, {}, which records that converting stopped at {}.",
+                "{}: the morphism {}, on {}'s path, has the committed outcome {}, in {}, {}, which records that the input stopped at {}.",
                 c.name,
-                b.converter.name,
+                b.morphism.name,
                 test.name,
                 quote_bytes(&b.committed),
                 self.rel(&c.path),
@@ -3455,18 +3455,18 @@ impl Runner {
             ));
         } else if !b.erred.is_empty() {
             t.skip(format_args!(
-                "{}: converting stopped at {}, on {}'s path, where {}, {}, records the converter's error.",
+                "{}: the input stopped at {}, on {}'s path, where {}, {}, records the morphism's error.",
                 c.name,
-                b.converter.name,
+                b.morphism.name,
                 test.name,
                 self.rel(&c.path),
                 b.erred
             ));
         } else if !b.outcome.is_empty() {
             t.skip(format_args!(
-                "{}: converting stopped at {}, on {}'s path, where {}, {}, records the converter's outcome as {}.",
+                "{}: the input stopped at {}, on {}'s path, where {}, {}, records the morphism's outcome as {}.",
                 c.name,
-                b.converter.name,
+                b.morphism.name,
                 test.name,
                 self.rel(&c.path),
                 b.outcome,
@@ -3476,14 +3476,14 @@ impl Runner {
             && out.fatal
         {
             t.skip(format_args!(
-                "{}: converting stopped at {}, on {}'s path, where the converter has no product for the input: its run ended before it returned.",
+                "{}: the input stopped at {}, on {}'s path, where the morphism has no product for it: its run ended before it returned.",
                 c.name, b.failed, test.name
             ));
         } else if let Some(out) = self.stopped_run(c, b)
             && out.panicked
         {
             t.skip(format_args!(
-                "{}: converting stopped at {}, on {}'s path, where the converter panicked on the input.",
+                "{}: the input stopped at {}, on {}'s path, where the morphism panicked on the input.",
                 c.name, b.failed, test.name
             ));
         } else if !self.update
@@ -3496,7 +3496,7 @@ impl Runner {
             // own update, which the workspace's test command runs at once:
             // only a normal run reads what it commits.
             t.skip(format_args!(
-                "{}: converting stopped at {}, on {}'s path, where the converter returned an error, so it has no product for the input, and {}, {}, records the error.",
+                "{}: the input stopped at {}, on {}'s path, where the morphism returned an error, so it has no product for the input, and {}, {}, records the error.",
                 c.name,
                 b.failed,
                 test.name,
@@ -3505,39 +3505,39 @@ impl Runner {
             ));
         } else {
             t.skip(format_args!(
-                "{}: converting stopped at {}, on {}'s path, where the converter returned an error, so it has no product for the input.",
+                "{}: the input stopped at {}, on {}'s path, where the morphism returned an error, so it has no product for the input.",
                 c.name, b.failed, test.name
             ));
         }
     }
 
-    /// The run of the converter where converting stopped before a case, in
-    /// the case's staging. Go: c.state.runs[b.converter].out.
+    /// The run of the morphism where the input stopped before a case, in
+    /// the case's staging. Go: c.state.runs[b.morphism].out.
     fn stopped_run(&self, c: &AnInput, b: &Stoppage) -> Option<Rc<Called>> {
         let state = c.state();
         let runs = state.runs.borrow();
-        let out = runs.get(&key(&b.converter))?.borrow().out.clone();
+        let out = runs.get(&key(&b.morphism))?.borrow().out.clone();
         Some(out)
     }
 }
 
 impl Stoppage {
-    /// Says, in a message about a case, where converting stopped before it,
-    /// and why. Where a file converter's committed outcome says converting
-    /// stopped at another converter, it says that the outcome records so,
-    /// naming the converter the case's outcome names, which nothing checks
+    /// Says, in a message about a case, where the input stopped before it,
+    /// and why. Where a file morphism's committed outcome says the input
+    /// stopped at another morphism, it says that the outcome records so,
+    /// naming the morphism the case's outcome names, which nothing checks
     /// against the path (#100).
     pub(crate) fn why(&self, test: &Test) -> String {
         if self.missing {
             return format!(
-                "converting stopped at {}, on {}'s path, where the converter has no committed outcome, {}, which a normal run reads",
-                self.converter.name, test.name, self.outcome
+                "the input stopped at {}, on {}'s path, where the morphism has no committed outcome, {}, which a normal run reads",
+                self.morphism.name, test.name, self.outcome
             );
         }
-        if !self.outcome.is_empty() && self.failed != self.converter.name {
+        if !self.outcome.is_empty() && self.failed != self.morphism.name {
             return format!(
-                "the converter {}, on {}'s path, has the committed outcome {}, in {}, which records that converting stopped at {}",
-                self.converter.name,
+                "the morphism {}, on {}'s path, has the committed outcome {}, in {}, which records that the input stopped at {}",
+                self.morphism.name,
                 test.name,
                 quote_bytes(&self.committed),
                 self.outcome,
@@ -3546,21 +3546,21 @@ impl Stoppage {
         }
         if !self.erred.is_empty() {
             return format!(
-                "converting stopped at {}, on {}'s path, where the converter has a committed error, {}, which a normal run reads",
-                self.converter.name, test.name, self.erred
+                "the input stopped at {}, on {}'s path, where the morphism has a committed error, {}, which a normal run reads",
+                self.morphism.name, test.name, self.erred
             );
         }
         if !self.outcome.is_empty() {
             return format!(
-                "converting stopped at {}, on {}'s path, where the converter has the committed outcome {}, in {}",
-                self.converter.name,
+                "the input stopped at {}, on {}'s path, where the morphism has the committed outcome {}, in {}",
+                self.morphism.name,
                 test.name,
                 quote_bytes(&self.committed),
                 self.outcome
             );
         }
         format!(
-            "converting stopped at {}, on {}'s path, where the converter has no product for the input",
+            "the input stopped at {}, on {}'s path, where the morphism has no product for it",
             self.failed, test.name
         )
     }
@@ -3627,12 +3627,12 @@ impl Runner {
     /// classifier, if any, refines: panicked, or the test's verdict, passed
     /// or failed, with the codes of the error it wrote and the flaws its
     /// input states that it read. It reports a misuse of T, a code, a classifier or a detail
-    /// that fails, and a converter whose run ended through fail_now; the
+    /// that fails, and a morphism whose run ended through fail_now; the
     /// case then has no outcome, and an update writes nothing for it. Each
     /// fails the case whether or not a gap marks it: the gap marks
     /// the test's verdict, and such a case has none. The test's panic and
     /// its failure, if it panicked or failed, are then reported too, which
-    /// no other note shows. Go: outcome, whose report of a converter that
+    /// no other note shows. Go: outcome, whose report of a morphism that
     /// returned neither a product nor an error, and of a runtime.Goexit
     /// that T didn't make, have no counterpart.
     fn outcome(
@@ -3714,9 +3714,9 @@ impl Runner {
             return Some(Outcome::Panicked { reads });
         }
         if out.fatal {
-            // Only a converter's: a suite's test that ends through fail_now
+            // Only a morphism's: a suite's test that ends through fail_now
             // failed.
-            if test.converter.is_some() {
+            if test.morphism.is_some() {
                 let mut msg = format!(
                     "{} ended its run through FailNow, as t.Fatal does, so it returned no product and no error.",
                     test.name
@@ -3735,7 +3735,7 @@ impl Runner {
                     NoteKind::Fault,
                     msg,
                     Closing::new(
-                        "Fix the converter: it returns its product, or an error that says why the input has none.",
+                        "Fix the morphism: it returns its product, or an error that says why the input has none.",
                         nothing(),
                     ),
                 );
@@ -3906,7 +3906,7 @@ impl Runner {
                     ns.add(
                         NoteKind::Fault,
                         format!(
-                            "The test wrote a file at {}, under via/, where an inputs file names a file converter's product.",
+                            "The test wrote a file at {}, under via/, where an inputs file names a file morphism's product.",
                             f.path
                         ),
                         Closing::new("Write the file outside via/.", nothing()),
@@ -4203,18 +4203,18 @@ impl Runner {
         }
     }
 
-    /// Compares a file converter's product with the one the input commits,
-    /// under via/<converter>/<lang>/, in a normal run, as compare does a
-    /// case's files with its goldens. An update that writes the converter's
+    /// Compares a file morphism's product with the one the input commits,
+    /// under via/<morphism>/<lang>/, in a normal run, as compare does a
+    /// case's files with its goldens. An update that writes the morphism's
     /// case replaces the committed product whole, so a committed file the
-    /// converter doesn't make is no orphan: the update removes it. Go:
+    /// morphism doesn't make is no orphan: the update removes it. Go:
     /// compareProduct.
     #[allow(clippy::too_many_arguments)]
     fn compare_product(
         &self,
         ns: &mut Notes,
         c: &AnInput,
-        l: &RegisteredConverter,
+        l: &RegisteredMorphism,
         out: &Called,
         product: &BTreeMap<String, Vec<u8>>,
         committed: &BTreeMap<String, Vec<u8>>,
@@ -4287,13 +4287,13 @@ impl Runner {
     /// Fails each suite that applies to no input: one whose corpora hold no
     /// archive whose cases run, or whose probe said no to every input. The
     /// verdict needs every one of the suite's cases to have run, so under a
-    /// filter that leaves some out, it isn't given. A converter's test that
-    /// no archive reaches is no failure: a converter is declared with its
+    /// filter that leaves some out, it isn't given. A morphism's test that
+    /// no archive reaches is no failure: a morphism is declared with its
     /// type, often before the type's first archive. Go: appliesToNoInput.
     fn applies_to_no_input(&self, t: &mut NodeRun<'_>) {
         let stats = self.stats.lock().expect("the counts");
         for c in &self.tests {
-            if c.converter.is_some() {
+            if c.morphism.is_some() {
                 continue;
             }
             let st = stats[&c.name];

@@ -5,7 +5,7 @@ sections.txt
 == out/names/outcome 7 ==
 passed
 
-== out/names/sections.txt 3372 ==
+== out/names/sections.txt 3368 ==
 "variant/cycle/about"
   input: the variant cycle
   top: about
@@ -74,9 +74,9 @@ passed
 "variant/cycle/out/calc/go"
   refused: an output belongs under its test and the language of the hypercase that ran it, as variant/cycle/out/<test>/<lang>/<file>
 "variant/cycle/via/parse"
-  refused: a product belongs under its converter and the language of the hypercase that ran it, as variant/cycle/via/<converter>/<lang>/<tree>/<file>
+  refused: a product belongs under its morphism and the language of the hypercase that ran it, as variant/cycle/via/<morphism>/<lang>/<tree>/<file>
 "variant/cycle/via/parse/go"
-  refused: a product belongs under its converter and the language of the hypercase that ran it, as variant/cycle/via/<converter>/<lang>/<tree>/<file>
+  refused: a product belongs under its morphism and the language of the hypercase that ran it, as variant/cycle/via/<morphism>/<lang>/<tree>/<file>
 "variant/cycle/via/parse/go/B1"
   refused: a product's file belongs in a tree, as variant/cycle/via/parse/go/<tree>/<file>
 "variant/cycle/in"

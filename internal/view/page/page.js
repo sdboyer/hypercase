@@ -57,8 +57,8 @@
   const prose = h => h ? `<span class="prose">${h}</span>` : '';
   // count is a number of a framework noun.
   const count = (n, one, many) => `${n} ${fw(n === 1 ? one : (many || one + 's'))}`;
-  const pathPlain = converters => converters.length ? 'via ' + [...converters].reverse().join(' → ') : 'direct';
-  const pathText = converters => converters.length ? fw('via') + ' ' + [...converters].reverse().map(nm).join(' → ') : fw('direct');
+  const pathPlain = morphisms => morphisms.length ? 'via ' + [...morphisms].reverse().join(' → ') : 'direct';
+  const pathText = morphisms => morphisms.length ? fw('via') + ' ' + [...morphisms].reverse().map(nm).join(' → ') : fw('direct');
 
   // ---- indexes ----
   const decls = new Map(M.tests.map(c => [c.name, c]));
@@ -77,7 +77,7 @@
   // laneOf gives each language's test its lane: the language, and the
   // name and the key of its test of the matrix, given a base those only
   // the base has among them. testIn names a test of the matrix in one
-  // language, as a test's Name does, which a converter's name on a path
+  // language, as a test's Name does, which a morphism's name on a path
   // takes in the language of the path's test.
   const mkey = (type, name) => type + '\u0000' + name;
   const testIn = (name, lang) => `${name}/${lang}`;
@@ -132,7 +132,7 @@
   // inputsOf names the inputs of an input's relation: the one input of its
   // tests' cases, or each language's variant, which a built-in cross-check
   // relates across rows. filesOf names the files that differ, the files of a
-  // file converter's product among them.
+  // file morphism's product among them.
   const inputsOf = x => andList([...new Set(x.inputs)]);
   const filesOf = x => [...x.detail, ...x.product.map(p => `the product's ${p}`)];
   // markedOf is the tests whose case a gap marks, which a built-in
@@ -411,7 +411,7 @@
   // any test group has from it, the number of path rows under each
   // variant; 0 where no registry records paths, before format 7.
   const pathExtent = g => Math.max(0, ...X.rows[g].reach.map(r => (r.paths || []).length));
-  const sameConverters = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const sameMorphisms = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   const reached = (g, ci) => X.rows[g].reach[ci];
 
   // ---- state, kept in the location's hash ----
@@ -938,20 +938,20 @@
       const reach = reached(row.g, dtest.g);
       const n = (reach.paths || []).length;
       const q = Math.min(row.p, Math.max(n, 1) - 1);
-      const converters = n ? reach.paths[q] : null;
+      const morphisms = n ? reach.paths[q] : null;
       // takes reports whether a hypercase takes the path: a reach names its
-      // converters by name, and a hypercase in the language of its test.
-      const takes = (hc, lang) => (hc.paths || []).some(p => sameConverters(p.converters, converters.map(x => testIn(x, lang))));
+      // morphisms by name, and a hypercase in the language of its test.
+      const takes = (hc, lang) => (hc.paths || []).some(p => sameMorphisms(p.morphisms, morphisms.map(x => testIn(x, lang))));
       let c;
       // A hypercase with no path known from its corpus, as one a case of a
       // test that doesn't run over the corpus reaches, holds its cases in
       // each path row.
-      if (converters && h.paths && h.paths.length && !takes(h, dtest.lang)) {
+      if (morphisms && h.paths && h.paths.length && !takes(h, dtest.lang)) {
         // other: another test of the group takes the path from this input;
         // lang: the test does, in another language.
         const takers = X.testGroups[dtest.g].tests.flatMap(t => t.langs.filter(l => takes(input.hypercases[testAt.get(l.test)], l.lang)).map(() => t.name));
         const other = takers.some(x => x !== dtest.name), lang = takers.includes(dtest.name);
-        c = { kind: 'nottaken', h, converters, other, lang, key: ['nottaken', input.archive, row.v, q, dtest.g, other, lang].join('\u0000') };
+        c = { kind: 'nottaken', h, morphisms, other, lang, key: ['nottaken', input.archive, row.v, q, dtest.g, other, lang].join('\u0000') };
       } else c = held(row, dtest, h);
       // An entry with a key of its own merges by it, with the rows above
       // too; one without, a case's or a total's, merges only with its own
@@ -1009,7 +1009,7 @@
   }
   // unreachedWhy says, as plain text, why a hypercase is unreached.
   function unreachedWhy(c, span) {
-    if (c.h.unreached === 'type') return `no chain of converters goes from ${shortType(X.rows[span.row.g].type)} to ${[...new Set(span.dtests.map(dtest => shortType(X.testGroups[dtest.g].type)))].join(', ')}`;
+    if (c.h.unreached === 'type') return `no chain of morphisms goes from ${shortType(X.rows[span.row.g].type)} to ${[...new Set(span.dtests.map(dtest => shortType(X.testGroups[dtest.g].type)))].join(', ')}`;
     return `${new Set(span.dtests.map(dtest => dtest.name)).size === 1 ? 'this test doesn’t' : 'these tests don’t'} run over ${span.row.input.corpus}`;
   }
   function firstMember(c) {
@@ -1032,7 +1032,7 @@
     else if (kase.knownGap) mark = 'gap';
     else if (kase.fails) mark = 'failed';
     const codes = (kase.codes || []).join(' ');
-    // The detail of an outcome that says stopped is a converter's name; any
+    // The detail of an outcome that says stopped is a morphism's name; any
     // other's is the project's prose, which a matrix entry shortens.
     let detail = '';
     if (kase.detail && kase.state === 'stopped') detail = ' ' + nm(kase.detail);
@@ -1043,7 +1043,7 @@
   // tests, each with the languages whose lines its entry shows in any row it
   // spans, which span.langs gives, by display test, and, of one input and one
   // test, the paths of its row group's reach that its lane's hypercase, ld's,
-  // takes, each converter by its name, where the reach records any.
+  // takes, each morphism by its name, where the reach records any.
   function entryTitle(span, c, ld) {
     const list = (xs, one) => xs.length === 1 ? xs[0] : `${plural(xs.length, one)} (${xs.join(', ')})`;
     const ins = [...new Map(span.rows.map(r => [r.input.archive, inputLabel(r.input)])).values()];
@@ -1052,7 +1052,7 @@
     const ts = [...new Set(span.dtests.map((dtest, b) => dtest.name + ranIn(b)))];
     let t = `${list(ins, 'input')}${vs.length ? ' · ' + list(vs, 'variant') : ''} × ${list(ts, 'test')}`;
     if (ins.length === 1 && ts.length === 1 && ld && c.h && c.h.paths && c.h.paths.length) {
-      const ps = (reached(span.row.g, ld.g).paths || []).filter(q => c.h.paths.some(p => sameConverters(p.converters, q.map(x => testIn(x, ld.lang)))));
+      const ps = (reached(span.row.g, ld.g).paths || []).filter(q => c.h.paths.some(p => sameMorphisms(p.morphisms, q.map(x => testIn(x, ld.lang)))));
       if (ps.length) t += ` (${ps.map(pathPlain).join('; ')})`;
     }
     return t;
@@ -1078,8 +1078,8 @@
         // another language, or both.
         const by = [c.other && ['another test’s', 'another test of the group takes this path from the input'], c.lang && ['another language’s', 'the test takes this path from the input in another language']].filter(Boolean);
         return quiet(by.length
-          ? { cls: 'abs st-nottaken', body: `${pathText(c.converters)} ${by.map(x => fw(x[0])).join(', ')}`, title: `${title}: ${by.map(x => x[1]).join(', and ')}` }
-          : { cls: 'abs st-nottaken', body: `${pathText(c.converters)} ${fw('not a path of')} ${nm(row.input.corpus)}`, title: title + ': no test of the group takes this path from the input; a test takes it from another corpus of the type' });
+          ? { cls: 'abs st-nottaken', body: `${pathText(c.morphisms)} ${by.map(x => fw(x[0])).join(', ')}`, title: `${title}: ${by.map(x => x[1]).join(', and ')}` }
+          : { cls: 'abs st-nottaken', body: `${pathText(c.morphisms)} ${fw('not a path of')} ${nm(row.input.corpus)}`, title: title + ': no test of the group takes this path from the input; a test takes it from another corpus of the type' });
       }
       case 'blank': return { cls: 'blank', body: '', title: title + ': no change' };
       case 'lost': {
@@ -1190,7 +1190,7 @@
     return `${MARKS[ch.mark]}: ${ch.kinds.map(k => `${k.n} ${k.kind}`).join(', ')}${t ? ` (cases: ${t})` : ''}`;
   }
   // outcomeHTML is an outcome as an entry shows it, from its file on one
-  // line: the verdict as a chip, and its detail, a stopped one's converter
+  // line: the verdict as a chip, and its detail, a stopped one's morphism
   // as a name; then the codes of the error it wrote, as names. It leaves
   // out the reads, which a case's reads entry gives.
   function outcomeHTML(o) {
@@ -1322,7 +1322,7 @@
       // The test's kind is that of its first language a registry lists it in.
       const c = head.map(l => decls.get(l.test)).find(x => x && x.kind) || {};
       const open = S.to.has(dtest.k), shown = open;
-      const tag = c.kind === 'converter' ? ' ' + fw('converter') : '';
+      const tag = c.kind === 'morphism' ? ' ' + fw('morphism') : '';
       // A test's variants have a handle where they have more than one
       // member.
       const toggle = expandable('t', dtest.k) ? `<div><button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', dtest.k)} title="the test’s variants">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button></div>` : '';
@@ -1789,16 +1789,16 @@
     if (!m) return '';
     const cs = m.t.langs.map(l => decls.get(l.test));
     const c = cs.find(x => x.kind) || cs[0];
-    return `<h3>${nm(m.t.name)} ${c.kind === 'converter' ? fw('converter', '', 'makes the input of later tests') : c.kind ? fw('test') : fw('no registry lists it')}</h3>` +
+    return `<h3>${nm(m.t.name)} ${c.kind === 'morphism' ? fw('morphism', '', 'makes the input of later tests') : c.kind ? fw('test') : fw('no registry lists it')}</h3>` +
       (cs.length === 1 ? testDecl(c) : dl([['languages', cs.map(x => fw(x.lang, 'lang')).join(' ')]]) + cs.map(x => `<h4>${fw(x.lang, 'lang')}</h4>${testDecl(x)}`).join(''));
   }
   // testDecl says what a language's test's registry declares of it.
   function testDecl(c) {
     const name = c.name;
     const declared = !!c.kind;
-    const consumers = M.tests.filter(x => (x.paths || []).some(p => p.converters.includes(name))).map(x => x.name);
+    const consumers = M.tests.filter(x => (x.paths || []).some(p => p.morphisms.includes(name))).map(x => x.name);
     let probe = '';
-    if (c.kind === 'converter') probe = fw('none', '', 'a converter has none');
+    if (c.kind === 'morphism') probe = fw('none', '', 'a morphism has none');
     else probe = c.probe ? fw('yes', '', 'a case it says isn’t for the test is n/a') : fw('none');
     // The reasons the probe gave, each with how many cases it skipped for
     // it.
@@ -1812,11 +1812,11 @@
     return (plain(c.description) ? `<p>${prose(text(c.description))}</p>` : '') +
       dl([
         declared && ['owner', c.owner ? nm(c.owner) : fw('none')],
-        declared && c.kind === 'converter' && c.users.length && ['used by', c.users.map(nm).join(', ')],
-        declared && ['consumes', c.kind === 'converter' ? `${typeHTML(c.from)} ${fw('making')} ${typeHTML(c.to)}` : typeHTML(c.consumes)],
+        declared && c.kind === 'morphism' && c.users.length && ['used by', c.users.map(nm).join(', ')],
+        declared && ['consumes', c.kind === 'morphism' ? `${typeHTML(c.from)} ${fw('making')} ${typeHTML(c.to)}` : typeHTML(c.consumes)],
         declared && ['paths', c.corpora.length ? c.corpora.map(cp => {
           const ps = (c.paths || []).filter(p => p.corpus === cp);
-          return `<div>${nm(cp)} ${ps.map(p => pathText(p.converters)).join('; ')}</div>`;
+          return `<div>${nm(cp)} ${ps.map(p => pathText(p.morphisms)).join('; ')}</div>`;
         }).join('') : fw('none', '', 'it runs over no corpus')],
         declared && ['probe', probe],
         c.classifier && ['classifier', `${nm(c.classifier.name)} ${prose(text(c.classifier.description))}`],
@@ -1912,7 +1912,7 @@
         cl.builtIn ? null : ['owner', nm(cl.package)],
         ...(cl.given[0].includes('*') ? [['patterns', cl.given.map(nm).join(', ')]] : []),
         ['tests', cl.tests.map(nm).join(', ')],
-        ['compares', cl.files.length ? cl.files.map(nm).join(', ') : fw('every file', '', cl.builtIn ? 'each file a case commits, its outcome, its inputs file and a file converter’s product among them' : 'each file a case commits, its outcome and its inputs file among them')],
+        ['compares', cl.files.length ? cl.files.map(nm).join(', ') : fw('every file', '', cl.builtIn ? 'each file a case commits, its outcome, its inputs file and a file morphism’s product among them' : 'each file a case commits, its outcome and its inputs file among them')],
         ['inputs', counts],
       ]) +
       list('differs', x => `<li>${linkMark('differs')} ${nm(inputsOf(x))} ${fw('in')} ${filesOf(x).map(nm).join(', ')}${x.unwritten.length ? ` ${fw('no case under')} ${x.unwritten.map(nm).join(', ')}` : ''}${marks(x)}<div class="since">${cases(x)}</div></li>`) +
@@ -2070,16 +2070,16 @@
     return { l, r };
   }
   // stageWord names a stage's kind: its framework word. A file
-  // converter's stage is its case's, its product and its own files.
+  // morphism's stage is its case's, its product and its own files.
   function stageWord(row, s) {
     switch (s.kind) {
       case 'input': return fw('input');
       case 'variant': return fw(KIND_SHORT[row.kind] || row.kind);
-      case 'converter': return fw(decls.get(s.test).file ? 'file converter' : 'value converter');
+      case 'morphism': return fw(decls.get(s.test).file ? 'file morphism' : 'value morphism');
       default: return fw('test');
     }
   }
-  // stageState is the verdict of a converter's or a test's stage's case.
+  // stageState is the verdict of a morphism's or a test's stage's case.
   function stageState(row, s) {
     if (!s.test) return '';
     const c = caseOf(row.input, s.test);
@@ -2141,7 +2141,7 @@
       if (sideName === 'l' && pairs) {
         const m = pairs.lMarks[i];
         for (const n of m.lines) markLine(marks, n, 'pl');
-        if (m.whole || m.at) chips += ' ' + fw(m.at ? 'same input' : 'whole file', 'pair', m.at ? 'a file on the right comes from lines of the converter’s input that this file comes from too' : 'a file on the right comes from the whole file');
+        if (m.whole || m.at) chips += ' ' + fw(m.at ? 'same input' : 'whole file', 'pair', m.at ? 'a file on the right comes from lines of the morphism’s input that this file comes from too' : 'a file on the right comes from the whole file');
         else if (m.lines.size) chips += ' ' + fw(plural(m.lines.size, 'line'), 'pair', 'lines files on the right come from');
         attrs = ` data-lf="${i}"${m.whole || m.at ? ' data-whole="1"' : ''}`;
       } else if (pairs) {
@@ -2165,7 +2165,7 @@
     // each group's files the stage has, then those it lacks.
     const items = [...files, ...gone, ...lost];
     const ordered = both ? [...items.filter(x => x.product), ...items.filter(x => !x.product)] : items;
-    const group = (x, i) => !both || (i && ordered[i - 1].product === x.product) ? '' : `<div class="sgroup">${x.product ? fw('product', '', `the converter’s product, under ${decls.get(s.test).productDir}, which the tests past it read`) : fw('outputs', '', 'what the converter’s case wrote of its own')}</div>`;
+    const group = (x, i) => !both || (i && ordered[i - 1].product === x.product) ? '' : `<div class="sgroup">${x.product ? fw('product', '', `the morphism’s product, under ${decls.get(s.test).productDir}, which the tests past it read`) : fw('outputs', '', 'what the morphism’s case wrote of its own')}</div>`;
     return head + (ordered.map((x, i) => group(x, i) + x.html).join('') || `<p class="hint">${fw('no files')}</p>`);
   }
   // shownFiles are the files the pane of a stage s on the side sideName
@@ -2173,7 +2173,7 @@
   // under left → right, those only the left stage has, and lost, under
   // since, those it had before and lacks now. both says whether the pane
   // names each group before its first file, as it does where s is a file
-  // converter's stage that has both its product's files and its case's
+  // morphism's stage that has both its product's files and its case's
   // own, counting those it shows besides its own.
   function shownFiles(s, sideName, { mode, lr }) {
     const removed = sideName === 'r' && lr ? lr.files.filter(fd => fd.how === 'removed') : [];
@@ -2217,11 +2217,11 @@
   function outcomeWords(kase, ran, test) {
     if (!kase.present) return fw('no outcome', '', 'the archive commits no outcome for it');
     const st = fw(kase.state, 's-' + kase.state);
-    let words = kase.state === 'stopped' ? `${st} converting stopped at ${nm(kase.detail)}, so it ran nothing`
+    let words = kase.state === 'stopped' ? `${st} the input stopped at ${nm(kase.detail)}, so it ran nothing`
       : kase.state === 'skipped' && !ran ? `${st} by ${nm(test)}’s probe${kase.detail ? `: ${prose(esc(kase.detail))}` : ''}, so it ran nothing`
       : `${st}${kase.detail ? ' ' + prose(esc(kase.detail)) : ''}`;
     if (kase.codes.length) words += ` · ${fw('codes')} ${kase.codes.map(nm).join(' ')}`;
-    if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'converter' ? 'converter' : 'suite'} has no probe, so the run runs it and fails the outcome`;
+    if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'morphism' ? 'morphism' : 'suite'} has no probe, so the run runs it and fails the outcome`;
     else if (kase.closed) words += ' · its test passed, so its gap is closed, and the run fails it until the gap is removed';
     else if (kase.fails) words += ' · the run fails it';
     else if (kase.knownGap) words += ` · ${fw('a known gap', 'gap')}`;
@@ -2245,7 +2245,7 @@
         ? ['misplaced gap', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gap belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
         : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
       ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">none of the flaws the input states</span>'],
-      h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.converters)).join('; ')} <span class="what">the rail shows the first</span>`],
+      h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.morphisms)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);
   }
@@ -2655,17 +2655,17 @@
     }
     return null;
   }
-  // flashStopped marks the converter's entries in the rows a stopped entry
-  // spans. A case's outcome names the converter it stopped at by its name,
-  // and the converter is the one of that name in the language of the
+  // flashStopped marks the morphism's entries in the rows a stopped entry
+  // spans. A case's outcome names the morphism it stopped at by its name,
+  // and the morphism is the one of that name in the language of the
   // case's test: the test of that name with a lane in one of the entry's
   // languages.
-  function flashStopped(td, converter) {
+  function flashStopped(td, morphism) {
     const [i, j] = td.dataset.rc.split(',').map(Number);
     const sp = layout.span[i][j];
     document.querySelectorAll('td.flash').forEach(x => x.classList.remove('flash'));
     const langs = new Set(sp.dtests.filter(d => !d.fold).flatMap(d => d.lanes.map(l => l.lang)));
-    const at = layout.dtests.filter(c => c.test === converter && c.tv === null && !c.fold && !c.gone && c.lanes.some(l => langs.has(l.lang)));
+    const at = layout.dtests.filter(c => c.test === morphism && c.tv === null && !c.fold && !c.gone && c.lanes.some(l => langs.has(l.lang)));
     let first = null;
     sp.rows.forEach(r => at.forEach(dtest => {
       const el = entryElement(r, dtest);

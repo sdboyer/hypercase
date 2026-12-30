@@ -44,7 +44,7 @@ type Outcome struct {
 	// State is one of [States].
 	State string
 	// Detail is what follows the state: a classifier's detail, for a passed
-	// or a failed case; the converter where converting stopped, for a
+	// or a failed case; the morphism where the input stopped, for a
 	// stopped one; the probe's reason, for a skipped one. A panicked case
 	// has none.
 	Detail string
@@ -68,7 +68,7 @@ type Outcome struct {
 //	failed
 //	failed <detail>
 //	panicked
-//	stopped <converter>
+//	stopped <morphism>
 //	skipped <reason>
 //	codes <code> <code>
 //	reads <flaw> <flaw>
@@ -136,9 +136,9 @@ func (o Outcome) Check() error {
 	case o.State == Panicked && o.Detail != "":
 		return errors.New("panicked has no detail")
 	case o.State == Stopped && o.Detail == "":
-		return errors.New("stopped is followed by the converter where converting stopped")
+		return errors.New("stopped is followed by the morphism where the input stopped")
 	case o.State == Stopped && !ValidName(o.Detail):
-		return fmt.Errorf("stopped is followed by the converter where converting stopped, and %q is no converter's name", o.Detail)
+		return fmt.Errorf("stopped is followed by the morphism where the input stopped, and %q is no morphism's name", o.Detail)
 	case o.State == Skipped && o.Detail == "":
 		return errors.New("skipped is followed by the probe's reason")
 	}

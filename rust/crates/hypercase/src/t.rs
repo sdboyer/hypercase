@@ -30,11 +30,11 @@ use crate::decl::{Error, Flaw};
 /// elsewhere, each ends only its own thread. On the run's thread, code
 /// under test that catches the unwind doesn't stop the end, as Go's
 /// recover doesn't stop runtime.Goexit: the run ended through `fail_now`,
-/// so a converter's run has no product, whatever it returns.
+/// so a morphism's run has no product, whatever it returns.
 ///
 /// Go's T embeds the case's testing.TB, and so has its methods: hypercase
 /// models no Go testing package, so this one has T's own, and none of the
-/// TB's. A probe decides which inputs are for a suite, and a converter has
+/// TB's. A probe decides which inputs are for a suite, and a morphism has
 /// no probe, so a test has no way to skip its case, which Go's T refuses at
 /// run time, "The test skipped its case":
 ///
@@ -92,19 +92,19 @@ use crate::decl::{Error, Flaw};
 ///
 /// T is borrowed for the run, so no thread of the test's outlives it, as
 /// Go's goroutine may, whose call then panics, "came on the T of … after
-/// its run returned". A suite's cleanups run inside the run; a converter's
-/// run when its input's run ends, after the converter's verdict, and a call
+/// its run returned". A suite's cleanups run inside the run; a morphism's
+/// run when its input's run ends, after the morphism's verdict, and a call
 /// of theirs that writes panics so.
 pub struct T {
     archive: String,
     /// The test's name.
     test: String,
-    /// A converter's test.
-    is_converter: bool,
+    /// A morphism's test.
+    is_morphism: bool,
     stated: Vec<String>,
     /// The flaws the package registers, which [`T::has`] looks a
-    /// flaw up in by name; `None` for a converter another package owns. Go:
-    /// flaw, a func that is nil for such a converter.
+    /// flaw up in by name; `None` for a morphism another package owns. Go:
+    /// flaw, a func that is nil for such a morphism.
     flaws: Option<Vec<Flaw>>,
     st: Mutex<TState>,
 }
@@ -164,19 +164,19 @@ pub(crate) struct Goexit;
 impl T {
     /// The T of one run of a test on a case: `stated` is the flaws the
     /// input states, and `flaws` those the package registers, or `None` for
-    /// a converter another package owns. Go: newT, whose testing.TB has no
+    /// a morphism another package owns. Go: newT, whose testing.TB has no
     /// counterpart.
     pub(crate) fn new(
         archive: &str,
         test: &str,
-        is_converter: bool,
+        is_morphism: bool,
         stated: Vec<String>,
         flaws: Option<Vec<Flaw>>,
     ) -> T {
         T {
             archive: archive.to_owned(),
             test: test.to_owned(),
-            is_converter,
+            is_morphism,
             stated,
             flaws,
             st: Mutex::new(TState::default()),
@@ -194,8 +194,8 @@ impl T {
                 "hypercase: {what} came on the T of {} on {} after its run returned. Wait for the goroutines the run starts before it returns.",
                 self.test, self.archive
             );
-            if self.is_converter {
-                msg.push_str(" A converter's cleanups run when its input's run ends, after the converter's verdict, so they call nothing of T's that writes.");
+            if self.is_morphism {
+                msg.push_str(" A morphism's cleanups run when its input's run ends, after the morphism's verdict, so they call nothing of T's that writes.");
             }
             panic!("{msg}");
         }
@@ -211,7 +211,7 @@ impl T {
     /// Writes a file of the case, at a slash path under the test's
     /// directory, `out/<test>/` in the archive's packed file in the
     /// package's harness directory. The test's outputs declare it, and an
-    /// update writes it as the case's golden. A converter writes its files
+    /// update writes it as the case's golden. A morphism writes its files
     /// as a suite's test does, a rendering of its product among them: they
     /// are its own case's, and never part of its product, which is what its
     /// run returns. Go: WriteFile.
@@ -229,17 +229,17 @@ impl T {
     /// declaration states [`Inputs::FromPositions`](crate::decl::Inputs),
     /// and the codes of its outcome from the project's codes. Writing an
     /// error doesn't fail the test. A test writes at most one error. A
-    /// converter's error is the one its run returns, so a converter calls
+    /// morphism's error is the one its run returns, so a morphism calls
     /// none. Go: WriteError.
     pub fn write_error(&self, err: impl Into<Error>) {
         let mut st = self.lock("a call of WriteError");
-        if self.is_converter {
+        if self.is_morphism {
             st.fault(
                 format!(
-                    "The converter {} called WriteError, and a converter's error is the one its Run returns.",
+                    "The morphism {} called WriteError, and a morphism's error is the one its Run returns.",
                     self.test
                 ),
-                "Fix the converter.",
+                "Fix the morphism.",
             );
         } else if st.wrote_err {
             st.fault(
@@ -252,17 +252,17 @@ impl T {
         }
     }
 
-    /// The writer of the case's stdout.txt. A converter writes no
+    /// The writer of the case's stdout.txt. A morphism writes no
     /// stdout.txt. Go: Stdout.
     pub fn stdout(&self) -> impl io::Write + '_ {
         let mut st = self.lock("a call of Stdout");
-        if self.is_converter {
+        if self.is_morphism {
             st.fault(
                 format!(
-                    "The converter {} called Stdout, and a converter writes no stdout.txt.",
+                    "The morphism {} called Stdout, and a morphism writes no stdout.txt.",
                     self.test
                 ),
-                "Fix the converter: what it writes to Stderr is its stderr.txt.",
+                "Fix the morphism: what it writes to Stderr is its stderr.txt.",
             );
             return TWriter {
                 t: self,
@@ -291,8 +291,8 @@ impl T {
     /// Whether the input states any of the flaws given, and records that
     /// the test read each: the case's outcome lists those of the flaws its
     /// test read that the input states. Each is a flaw the package
-    /// registers, as it registers it. A package that uses a converter
-    /// another package owns needn't register what the converter reads: the
+    /// registers, as it registers it. A package that uses a morphism
+    /// another package owns needn't register what the morphism reads: the
     /// owner's run checks it. Registration can't see what a test reads, so
     /// a call of has is checked as it runs: one that no input's run reaches
     /// is never checked. Go: Has.
@@ -354,7 +354,7 @@ impl T {
 
     /// Records one call a jenny made, as
     /// [`Jenny::generate_with`](jenny::Jenny::generate_with) reports it: a
-    /// file converter's run passes it to generate_with, as the observer of
+    /// file morphism's run passes it to generate_with, as the observer of
     /// the pipeline that makes its product. A call of kind
     /// [`Kind::Check`](jenny::Kind::Check), a check of jenny's own that
     /// failed, fails the case whether or not a gap marks it. A test
@@ -433,10 +433,10 @@ impl T {
     /// runs before the case's files and verdict are made, so it may fail
     /// the case. Its `fail_now` ends only that cleanup, and the rest run.
     ///
-    /// A converter's cleanups run when its input's run ends, after every
-    /// case of the input, since the cases past the converter read its
+    /// A morphism's cleanups run when its input's run ends, after every
+    /// case of the input, since the cases past the morphism read its
     /// product. A base input's run ends after its archive's variants. They
-    /// come after the converter's verdict, so they call nothing of T's that
+    /// come after the morphism's verdict, so they call nothing of T's that
     /// writes: such a call panics. A panic in one, that one or any other,
     /// fails the input's archive, which reports it, and the rest run. Go:
     /// Cleanup, whose functions take no T.
@@ -454,9 +454,9 @@ impl T {
         &self.test
     }
 
-    /// Whether the T is a converter's.
-    pub(crate) fn is_converter(&self) -> bool {
-        self.is_converter
+    /// Whether the T is a morphism's.
+    pub(crate) fn is_morphism(&self) -> bool {
+        self.is_morphism
     }
 
     /// Takes the cleanups registered so far, last registered last.
@@ -487,7 +487,7 @@ impl T {
     }
 
     /// The flaw the package registers of p's name; p itself, for a
-    /// converter another package owns. Go: lookup.
+    /// morphism another package owns. Go: lookup.
     fn lookup(&self, p: &Flaw) -> Option<Flaw> {
         match &self.flaws {
             None => Some(p.clone()),
@@ -532,7 +532,7 @@ impl TState {
 enum Stream {
     Stdout,
     Stderr,
-    /// Neither: a converter's stdout, which it has none of. Go: io.Discard.
+    /// Neither: a morphism's stdout, which it has none of. Go: io.Discard.
     Discard,
 }
 

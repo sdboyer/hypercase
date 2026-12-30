@@ -61,7 +61,7 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 		for _, u := range c.Uses {
 			users = append(users, r.pkgName(r.underRoot(u.Package.Dir())))
 		}
-		t.Errorf("the converter %s is used by %s, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use.", c.ID, andList(users))
+		t.Errorf("the morphism %s is used by %s, and no package owns it, so its error is recorded nowhere.\nOwn the morphism in one of them: give it to hypercase.Own in place of hypercase.Use.", c.ID, andList(users))
 	}
 	for _, k := range slices.SortedFunc(maps.Keys(predicates), func(a, b named) int { return cmp.Or(strings.Compare(a.name, b.name), strings.Compare(a.lang, b.lang)) }) {
 		if hs := predicates[k]; len(hs) > 1 {
@@ -144,43 +144,43 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 	}
 }
 
-// usedPaths fails where a package that uses a converter reaches it from a
-// corpus otherwise than the converter's owner does, so that the converter's
+// usedPaths fails where a package that uses a morphism reaches it from a
+// corpus otherwise than the morphism's owner does, so that the morphism's
 // cases the owner writes are the ones the user's cases past it are built
-// through, as a corpus check reads them on a case's Path. A converter with
+// through, as a corpus check reads them on a case's Path. A morphism with
 // no owner has no path to compare with, and rootCheck fails on it
 // otherwise.
 //
-// It fails once for each user, converter and corpus the user reaches the
-// converter from otherwise than its owner: each failure is one conflict,
+// It fails once for each user, morphism and corpus the user reaches the
+// morphism from otherwise than its owner: each failure is one conflict,
 // whatever others share its cause. It states the conflict, and what must
 // become true to end it, either way, and not the registrations that make it
-// so: those depend on the converters and corpus types each package
+// so: those depend on the morphisms and corpus types each package
 // registers beside, and on the other packages that use them, and the
 // maintainers choose the way.
 func (r *runner) usedPaths(t *testing.T, d *registry.Declared) {
 	t.Helper()
 	for _, c := range d.Tests {
-		if c.Owner == nil || c.Converter == nil {
+		if c.Owner == nil || c.Morphism == nil {
 			continue
 		}
 		name, owner := c.ID.Name(), r.pkgName(r.underRoot(c.Owner.Package.Dir()))
-		owned := map[string][]string{} // corpus → the owner's converters from it, from the corpus
-		for _, p := range c.Converter.Paths {
-			owned[p.Corpus] = reversed(p.Converters)
+		owned := map[string][]string{} // corpus → the owner's morphisms from it, from the corpus
+		for _, p := range c.Morphism.Paths {
+			owned[p.Corpus] = reversed(p.Morphisms)
 		}
 		for _, u := range c.Uses {
 			user := r.pkgName(r.underRoot(u.Package.Dir()))
-			for _, p := range u.Converter.Paths {
-				mine := reversed(p.Converters)
+			for _, p := range u.Morphism.Paths {
+				mine := reversed(p.Morphisms)
 				theirs, ok := owned[p.Corpus]
 				switch {
 				case !ok:
-					t.Errorf("the converter %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s",
+					t.Errorf("the morphism %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s",
 						c.ID, user, route(p.Corpus, mine, name), owner, p.Corpus, user,
 						owner, name, p.Corpus, user, name, p.Corpus, registry.Rewrite([]registry.Reg{*c.Owner, u.Reg}))
 				case !slices.Equal(mine, theirs):
-					t.Errorf("the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s",
+					t.Errorf("the morphism %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s",
 						c.ID, user, route(p.Corpus, mine, name), owner, route(p.Corpus, theirs, name), name, user,
 						user, name, p.Corpus, owner, owner, user, registry.Rewrite([]registry.Reg{*c.Owner, u.Reg}))
 				}
@@ -189,15 +189,15 @@ func (r *runner) usedPaths(t *testing.T, d *registry.Declared) {
 	}
 }
 
-// route shows a converter's path from a corpus, from the corpus to the
-// converter: testdata/export/ → import → parse. converters run from the
+// route shows a morphism's path from a corpus, from the corpus to the
+// morphism: testdata/export/ → import → parse. morphisms run from the
 // corpus.
-func route(corpus string, converters []string, converter string) string {
+func route(corpus string, morphisms []string, morphism string) string {
 	s := "testdata/" + corpus + "/"
-	for _, l := range converters {
+	for _, l := range morphisms {
 		s += " → " + l
 	}
-	return s + " → " + converter
+	return s + " → " + morphism
 }
 
 // reversed returns a reversed copy of s.

@@ -1,19 +1,19 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/loop/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/missing/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
-    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/interest: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/missing: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/interest
@@ -77,20 +77,20 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
 PASS
 $ edit testdata/cells/twice.txtar  # a gap marks twice's looped variant
 $ go test  # hyp
-    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
-    cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/loop.txtar, out/resolve/error.txt, records the error.
-    cells/loop/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/loop.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/missing.txtar, out/resolve/error.txt, records the error.
-    cells/missing/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/missing.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.
-    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.
-    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/interest: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
+    cells/interest/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/loop.txtar, out/resolve/error.txt, records the error.
+    cells/loop/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/loop.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/missing: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/missing.txtar, out/resolve/error.txt, records the error.
+    cells/missing/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/missing.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/negative: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.
+    cells/negative: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.
+    cells/negative: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.
+    cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/interest
@@ -157,38 +157,38 @@ $ git add -A
 $ git commit -q -m the corpus, with a gap that marks twice's looped variant
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-format-skips
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/interest: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/interest/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
         perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         perturbation/looped/out/format/inputs is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/loop/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/loop/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
         perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         perturbation/looped/out/format/inputs is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/missing/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/missing/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
         perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         perturbation/looped/out/format/inputs is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
-    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
         perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
@@ -271,23 +271,23 @@ $ rm testdata/hypercase/go/_top/cells/twice.hypercase/perturbation/looped/out/fo
 $ rm testdata/hypercase/go/_top/cells/twice.hypercase/perturbation/looped/out/format/outcome  # delete what format no longer writes
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-format-skips
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/interest/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/interest: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/interest/perturbation/looped/go: format's probe says the input isn't for it: a cell refers to itself
-    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/loop/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/loop/perturbation/looped/go: format's probe says the input isn't for it: a cell refers to itself
-    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/missing/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/missing/perturbation/looped/go: format's probe says the input isn't for it: a cell refers to itself
-    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
-    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped/go: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/perturbation/looped/go: format's probe says the input isn't for it: a cell refers to itself
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
@@ -354,7 +354,7 @@ $ git add -A
 $ git commit -q -m format skips a sheet whose first formula refers to itself
 $ git diff HEAD~1 HEAD -- testdata/hypercase/go/_top/checks
 diff --git a/testdata/hypercase/go/_top/checks/circular.txt b/testdata/hypercase/go/_top/checks/circular.txt
-index 53c8188..d48879c 100644
+index 38028a9..5e7240b 100644
 --- a/testdata/hypercase/go/_top/checks/circular.txt
 +++ b/testdata/hypercase/go/_top/checks/circular.txt
 @@ -10,3 +10,4 @@ polarity cells/twice/perturbation/looped/go: P, by the predicate through parse

@@ -618,7 +618,7 @@ func TestPointing(t *testing.T) {
 		t.Errorf("a second click on the line leaves %+v marked, want nothing", got)
 	}
 
-	// With the converter's product on the left, the right's file comes from
+	// With the morphism's product on the left, the right's file comes from
 	// its files whole.
 	do(t, ctx, load(link(page, c.Address, "", "")))
 	pointAt(t, ctx, right)
@@ -1088,7 +1088,7 @@ func TestTodoOpens(t *testing.T) {
 
 // TestTodoApproveHandles: given a base, a case to approve opens with its
 // left pane on what its test received and its right on its output, as
-// the model gives them: a file converter whose product changed opens on
+// the model gives them: a file morphism whose product changed opens on
 // its input and on its one stage, which has its product.
 func TestTodoApproveHandles(t *testing.T) {
 	t.Parallel()
@@ -1106,7 +1106,7 @@ func TestTodoApproveHandles(t *testing.T) {
 	c := todoCase(t, m, view.TodoApprove, address("csv/prices", "import"))
 	stages := stagesOf(t, caseOf(t, rowOf(t, m, "csv/prices"), "import"))
 	if c.L != stages[0] || c.R != outStage("import") {
-		t.Fatalf("the model opens csv/prices × import at %s and %s, of %v; the test needs its input and its converter's stage", c.L, c.R, stages)
+		t.Fatalf("the model opens csv/prices × import at %s and %s, of %v; the test needs its input and its morphism's stage", c.L, c.R, stages)
 	}
 	ctx := tab(t)
 	do(t, ctx, load(todo(page)), chromedp.Click(chromedp.CSS(todoLine(c.Address))))
@@ -2619,7 +2619,7 @@ func TestUntil(t *testing.T) {
 	})
 }
 
-// TestStageKinds: a file converter's stage tells its product's files from
+// TestStageKinds: a file morphism's stage tells its product's files from
 // its outputs where it has both: a file it lost since the base is drawn in
 // its group, and a later file's sources are named as the product's or an
 // output. Here csv/prices × import wrote error.txt, an output import
@@ -2646,7 +2646,7 @@ func TestStageKinds(t *testing.T) {
 	do(t, ctx, load(link(page, caseOf(t, rowOf(t, m, "csv/prices"), "import").Address, "", "")))
 	const pane = `[...document.querySelectorAll('#case [data-pane="r"] .sgroup, #case [data-pane="r"] details.sf > summary > code')].map(e => e.textContent)`
 	if got, want := eval[[]string](t, ctx, pane), []string{"product", "sheet/A1", "sheet/B1", "sheet/C1", "sheet/D1", "outputs", "error.txt"}; !slices.Equal(got, want) {
-		t.Errorf("%s's converter's stage lists %q, since before, want %q", address("csv/prices", "import"), got, want)
+		t.Errorf("%s's morphism's stage lists %q, since before, want %q", address("csv/prices", "import"), got, want)
 	}
 	// format's formulas.txt comes from import's sheet/C1, and meets its
 	// error.txt at the input.
@@ -2658,7 +2658,7 @@ func TestStageKinds(t *testing.T) {
 }
 
 // TestStageKindsLost: a later file's sources are named as the pane of
-// their stage names its files: where a file converter's stage has only its
+// their stage names its files: where a file morphism's stage has only its
 // product's files, but its pane groups them apart from an output it lost
 // since the base, a source of its product is named as the product's. Here
 // csv/prices × import wrote error.txt, an output import declares, at the
@@ -2693,10 +2693,10 @@ func TestStageKindsLost(t *testing.T) {
 }
 
 // TestStageWords: the rail names each stage's kind with the code's
-// words: a file converter's, one stage with its product and its case's
-// outputs, a value converter's, and a test's. The pane of a file
-// converter's stage names its product's files and its outputs, each group
-// above its first file. A stopped case says where converting stopped.
+// words: a file morphism's, one stage with its product and its case's
+// outputs, a value morphism's, and a test's. The pane of a file
+// morphism's stage names its product's files and its outputs, each group
+// above its first file. A stopped case says where the input stopped.
 func TestStageWords(t *testing.T) {
 	t.Parallel()
 	const rail = `[...document.querySelectorAll('#case .rail button.node')].map(b => [b.title, b.querySelector('.fw').textContent])`
@@ -2714,19 +2714,19 @@ func TestStageWords(t *testing.T) {
 		input, test string
 		want        [][2]string
 	}{
-		{"csv/prices", "evaluate", [][2]string{{"in", "input"}, {outStage("import"), "file converter"}, {outStage("parse"), "value converter"}, {outStage("resolve"), "value converter"}, {outStage("evaluate"), "test"}}},
-		{"csv/prices", "import", [][2]string{{"in", "input"}, {outStage("import"), "file converter"}}},
+		{"csv/prices", "evaluate", [][2]string{{"in", "input"}, {outStage("import"), "file morphism"}, {outStage("parse"), "value morphism"}, {outStage("resolve"), "value morphism"}, {outStage("evaluate"), "test"}}},
+		{"csv/prices", "import", [][2]string{{"in", "input"}, {outStage("import"), "file morphism"}}},
 	} {
 		open(ctx, page, m, tt.input, tt.test)
 		if got := eval[[][2]string](t, ctx, rail); !slices.Equal(got, tt.want) {
 			t.Errorf("%s's rail names its stages %q, want %q", address(tt.input, tt.test), got, tt.want)
 		}
 	}
-	// csv/prices × import opens at its input and its converter's stage,
+	// csv/prices × import opens at its input and its morphism's stage,
 	// whose files are all its product's, so it names no group.
 	const pane = `[...document.querySelectorAll('#case [data-pane="r"] .sgroup, #case [data-pane="r"] details.sf > summary > code')].map(e => e.textContent)`
 	if got, want := eval[[]string](t, ctx, pane), []string{"sheet/A1", "sheet/B1", "sheet/C1"}; !slices.Equal(got, want) {
-		t.Errorf("%s's converter's stage lists %q, want %q", address("csv/prices", "import"), got, want)
+		t.Errorf("%s's morphism's stage lists %q, want %q", address("csv/prices", "import"), got, want)
 	}
 	// Here csv/prices × import also wrote error.txt, an output import
 	// declares.
@@ -2744,7 +2744,7 @@ func TestStageWords(t *testing.T) {
 	}
 	open(ctx, page, m, "csv/prices", "import")
 	if got, want := eval[[]string](t, ctx, pane), []string{"product", "sheet/A1", "sheet/B1", "sheet/C1", "outputs", "error.txt"}; !slices.Equal(got, want) {
-		t.Errorf("%s's converter's stage lists %q, want %q", address("csv/prices", "import"), got, want)
+		t.Errorf("%s's morphism's stage lists %q, want %q", address("csv/prices", "import"), got, want)
 	}
 
 	// Here a gap marks csv/wrapped#evaluate/go, a stopped case, so that the
@@ -2763,7 +2763,7 @@ func TestStageWords(t *testing.T) {
 	page, m = serve(t, g, "")
 	open(ctx, page, m, "csv/wrapped", "evaluate")
 	outcome := eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'outcome'); return d ? d.querySelector('.val').textContent : ''; })()`)
-	if want := "stopped converting stopped at parse, so it ran nothing"; !strings.HasPrefix(outcome, want) {
+	if want := "stopped the input stopped at parse, so it ran nothing"; !strings.HasPrefix(outcome, want) {
 		t.Errorf("%s's outcome reads %q, want it to start %q", address("csv/wrapped", "evaluate"), outcome, want)
 	}
 }
@@ -2978,7 +2978,7 @@ func rustLoopWorded(t *testing.T, g *gittest.Repo) {
 // entry shows once, with one sign for the cross-checks of one name that
 // agree, and none for the built-in one. Here rustLoopWorded makes evaluate
 // and evaluate-iterative differ on prices's looped variants. parse, a file
-// converter, agrees on every input a gap doesn't exempt, in every file, its
+// morphism, agrees on every input a gap doesn't exempt, in every file, its
 // inputs file among them, which names each file of its product without the
 // language: its entries show once, with no sign. A gap marks negative's
 // base under parse in each language, which exempts it from parse's
@@ -3316,8 +3316,8 @@ func TestBuiltInCrossCheckSince(t *testing.T) {
 	}
 }
 
-// TestStoppedFlash: a stopped entry's "stopped at" names the converter its
-// cases stopped at, and a click on it marks the converter's entries in the
+// TestStoppedFlash: a stopped entry's "stopped at" names the morphism its
+// cases stopped at, and a click on it marks the morphism's entries in the
 // entry's rows: those of the test of that name that has a language of the
 // entry's. In the Go toy, csv/wrapped's evaluate stopped at parse, so its
 // click marks parse's entry; in both languages, negative's base stopped at
@@ -3919,24 +3919,24 @@ func TestTestLanguagesSplitApart(t *testing.T) {
 // kind of test it is by the first of its languages a registry lists it in.
 // Here Go's registry lists none of langsToy's tests, whose Go sections
 // stay, so each is a test no registry lists in Go, beside Rust's of its
-// name, and parse is still Rust's converter.
+// name, and parse is still Rust's morphism.
 func TestTestLanguagesUnlistedKind(t *testing.T) {
 	t.Parallel()
 	g := langsToy(t)
 	rewriteToy(t, g, func(l string, r *registry.Registry) {
 		if l == lang.Go {
-			r.Converters, r.Suites, r.Checks = nil, nil, nil
+			r.Morphisms, r.Suites, r.Checks = nil, nil, nil
 		}
 	}, func(string, *archive.Archive) {}, func(string) bool { return true })
 	page, _ := serveAt(t, g, langsAt, "")
 	ctx := tab(t)
 	x := grid{t, ctx}
 	x.load(page)
-	if got, want := eval[string](t, ctx, `(`+headerJS("parse")+`).textContent.trim().replace(/\s+/g, ' ')`), "parse converter go rust"; got != want {
+	if got, want := eval[string](t, ctx, `(`+headerJS("parse")+`).textContent.trim().replace(/\s+/g, ' ')`), "parse morphism go rust"; got != want {
 		t.Errorf("parse's header reads %q, want %q", got, want)
 	}
 	eval[bool](t, ctx, `(`+headerJS("parse")+`.querySelector('button.name').click(), true)`)
-	if got, want := eval[string](t, ctx, `document.querySelector('#pop h3').textContent`), "parse converter"; got != want {
+	if got, want := eval[string](t, ctx, `document.querySelector('#pop h3').textContent`), "parse morphism"; got != want {
 		t.Errorf("parse's popover is headed %q, want %q", got, want)
 	}
 }
@@ -3958,7 +3958,7 @@ func TestTestLanguagesPathRows(t *testing.T) {
 	_, m := serveAt(t, g, langsAt, "")
 	for i := range m.Tests {
 		if c := &m.Tests[i]; c.ID.Name() == "evaluate" {
-			c.Paths = append([]view.Path{{Corpus: "sheet", Converters: []string{}}}, c.Paths...)
+			c.Paths = append([]view.Path{{Corpus: "sheet", Morphisms: []string{}}}, c.Paths...)
 		}
 	}
 	m.Matrix = view.NewMatrix(m)
@@ -4042,7 +4042,7 @@ func TestTestLanguagesAway(t *testing.T) {
 	_, m := serveAt(t, g, langsAt, "HEAD")
 	for i := range m.Tests {
 		if c := &m.Tests[i]; c.ID.Name() == "audit" {
-			c.Paths = append([]view.Path{{Corpus: "sheet", Converters: []string{}}}, c.Paths...)
+			c.Paths = append([]view.Path{{Corpus: "sheet", Morphisms: []string{}}}, c.Paths...)
 		}
 	}
 	m.Matrix = view.NewMatrix(m)
@@ -4173,7 +4173,7 @@ func TestTestLanguagesNotTakenWords(t *testing.T) {
 	_, m := serveAt(t, g, langsAt, "")
 	for i := range m.Tests {
 		if c := &m.Tests[i]; c.ID == archive.NewTestID("evaluate", rust) || c.ID == archive.NewTestID("evaluate-iterative", lang.Go) {
-			c.Paths = append([]view.Path{{Corpus: "sheet", Converters: []string{}}}, c.Paths...)
+			c.Paths = append([]view.Path{{Corpus: "sheet", Morphisms: []string{}}}, c.Paths...)
 		}
 	}
 	m.Matrix = view.NewMatrix(m)
@@ -4549,7 +4549,7 @@ func TestTestLanguagesNotTakenGap(t *testing.T) {
 	_, m := serveAt(t, g, langsAt, "")
 	for i := range m.Tests {
 		if c := &m.Tests[i]; c.ID == archive.NewTestID("evaluate", rust) || c.ID == archive.NewTestID("evaluate-iterative", lang.Go) {
-			c.Paths = append([]view.Path{{Corpus: "sheet", Converters: []string{}}}, c.Paths...)
+			c.Paths = append([]view.Path{{Corpus: "sheet", Morphisms: []string{}}}, c.Paths...)
 		}
 	}
 	m.Matrix = view.NewMatrix(m)
@@ -4995,7 +4995,7 @@ func TestPerturbationRowPaths(t *testing.T) {
 	_, m := serveAt(t, g, langsAt, "")
 	for i := range m.Tests {
 		if c := &m.Tests[i]; c.ID.Name() == "evaluate" {
-			c.Paths = append([]view.Path{{Corpus: "sheet", Converters: []string{}}}, c.Paths...)
+			c.Paths = append([]view.Path{{Corpus: "sheet", Morphisms: []string{}}}, c.Paths...)
 		}
 	}
 	m.Matrix = view.NewMatrix(m)

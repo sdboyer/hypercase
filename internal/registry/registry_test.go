@@ -36,7 +36,7 @@ const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "root
 // TestParse: a registry of this hypercase's format reads back as what was
 // marshaled; one of another format, older or newer, is a FormatError that
 // names it; and what is no registry is refused as none. Marshal sorts a
-// test's paths by corpus, and keeps each path's converters in their order,
+// test's paths by corpus, and keeps each path's morphisms in their order,
 // the nearest to the test first, writing none as [], sorts the corpus
 // checks by name, keeps a cross-check's tests, by name or by pattern, in
 // their order and sorts its files, and records whether each suite has a
@@ -86,12 +86,12 @@ func TestParse(t *testing.T) {
 	if p, q := got.Suites[0].Probe, got.Suites[1].Probe; p == nil || !*p || q == nil || *q || !bytes.Contains(now.Marshal(), []byte(`"probe": true,`)) || !bytes.Contains(now.Marshal(), []byte(`"probe": false,`)) {
 		t.Errorf("the suites' probes are written as %v and %v, and the registry as\n%s", p, q, now.Marshal())
 	}
-	wantPaths := []Path{{Corpus: "csv", Converters: []string{"resolve", "parse", "import"}}, {Corpus: "sheet", Converters: []string{"resolve", "parse"}}}
+	wantPaths := []Path{{Corpus: "csv", Morphisms: []string{"resolve", "parse", "import"}}, {Corpus: "sheet", Morphisms: []string{"resolve", "parse"}}}
 	if ps := got.Suites[1].Paths; !reflect.DeepEqual(ps, wantPaths) {
 		t.Errorf("evaluate's paths are written as %+v, want %+v", ps, wantPaths)
 	}
-	if ps := got.Converters[1].Paths; len(ps) != 1 || ps[0].Converters == nil || !bytes.Contains(now.Marshal(), []byte(`"corpus": "sheet",
-          "converters": []`)) {
+	if ps := got.Morphisms[1].Paths; len(ps) != 1 || ps[0].Morphisms == nil || !bytes.Contains(now.Marshal(), []byte(`"corpus": "sheet",
+          "morphisms": []`)) {
 		t.Errorf("parse's path is written as %+v, and the registry as\n%s", ps, now.Marshal())
 	}
 
@@ -289,16 +289,16 @@ func parseNow() Registry {
 			},
 		}, {
 			Name: "evaluate", Description: "Evaluates.", Consumes: TypeName{"*m.Graph", "*example.com/m.Graph"}, Corpora: []string{"sheet", "csv"},
-			Paths: []Path{{Corpus: "sheet", Converters: []string{"resolve", "parse"}}, {Corpus: "csv", Converters: []string{"resolve", "parse", "import"}}}, Probe: new(false),
+			Paths: []Path{{Corpus: "sheet", Morphisms: []string{"resolve", "parse"}}, {Corpus: "csv", Morphisms: []string{"resolve", "parse", "import"}}}, Probe: new(false),
 			Outputs: []Output{
 				{Pattern: "values.txt", Description: "The values.", Inputs: InputsNone},
 				{Pattern: "e*", Description: "Its e files.", Inputs: InputsAll},
 			},
 		}},
-		Converters: []Converter{
+		Morphisms: []Morphism{
 			{Name: "parse", Input: TypeName{"m.Sheet", "example.com/m.Sheet"}, Product: TypeName{"*m.Parsed", "*example.com/m.Parsed"}, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet"}},
 				Outputs: []Output{{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsAll}}},
-			{Name: "resolve", Input: TypeName{"*m.Parsed", "*example.com/m.Parsed"}, Product: TypeName{"*m.Graph", "*example.com/m.Graph"}, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{"parse"}}}},
+			{Name: "resolve", Input: TypeName{"*m.Parsed", "*example.com/m.Parsed"}, Product: TypeName{"*m.Graph", "*example.com/m.Graph"}, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Morphisms: []string{"parse"}}}},
 			// A product file's pattern may match error.txt: no product file
 			// is a case's error.txt.
 			{Name: "import", Input: TypeName{"m.CSV", "example.com/m.CSV"}, Product: TypeName{"m.Sheet", "example.com/m.Sheet"}, Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}, File: true,
@@ -308,7 +308,7 @@ func parseNow() Registry {
 		Checks: []Check{{Name: "failed", Description: "Lists the failed cases."}, {Name: "codes", Description: "Lists the codes."}, {Name: "circular", Description: "Cycles stop evaluate.", Hypothesis: &Hypothesis{
 			Property: "circular",
 			Predicate: &Predicate{Description: "Finds a cycle.", Consumes: TypeName{"*m.Parsed", "*example.com/m.Parsed"}, Corpora: []string{"sheet", "csv"},
-				Paths: []Path{{Corpus: "sheet", Converters: []string{"parse"}}, {Corpus: "csv", Converters: []string{"parse", "import"}}}},
+				Paths: []Path{{Corpus: "sheet", Morphisms: []string{"parse"}}, {Corpus: "csv", Morphisms: []string{"parse", "import"}}}},
 			Predictions: []Prediction{{Test: "resolve", P: "passed; codes S201", AntiP: "passed"}, {Test: "evaluate", P: "stopped resolve"}},
 		}}, {Name: "same", Description: "evaluate and calc give the same files.", CrossCheck: &CrossCheck{Tests: []string{"evaluate", "calc"}, Files: []string{"values.txt", "error.txt"}}}},
 	}
@@ -336,14 +336,14 @@ var byHand = []struct {
 	{func(r *Registry) { r.Types[0].Dir = "Sheet" }, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the repository's registries`},
 	{func(r *Registry) { r.Types[0].Dir = "checks" }, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "checks", where a corpus's directory has a name that follows the naming rule,`},
 	{func(r *Registry) { r.Types[0].Dir = "hypercase" }, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,`},
-	{func(r *Registry) { r.Converters[1].Product.Path = "" }, `the registry records the product of the converter parse with the spelling "*m.Parsed" and the path "", where a registry records each type by its spelling and its path`},
-	{func(r *Registry) { r.Converters[0].Input.Spelling = RawInput }, "the registry records the input of the converter import as raw, where only a suite consumes the raw input view"},
+	{func(r *Registry) { r.Morphisms[1].Product.Path = "" }, `the registry records the product of the morphism parse with the spelling "*m.Parsed" and the path "", where a registry records each type by its spelling and its path`},
+	{func(r *Registry) { r.Morphisms[0].Input.Spelling = RawInput }, "the registry records the input of the morphism import as raw, where only a suite consumes the raw input view"},
 	{func(r *Registry) {
 		r.Suites[0].Corpora[0], r.Suites[0].Paths[0].Corpus = "sheet/x", "sheet/x"
 	}, `the suite calc runs over the corpus "sheet/x", where a corpus's directory has a name that follows the naming rule,`},
 	{func(r *Registry) {
-		r.Converters[0].Corpora[0], r.Converters[0].Paths[0].Corpus = "checks", "checks"
-	}, `the converter import runs over the corpus "checks", where`},
+		r.Morphisms[0].Corpora[0], r.Morphisms[0].Paths[0].Corpus = "checks", "checks"
+	}, `the morphism import runs over the corpus "checks", where`},
 	{func(r *Registry) {
 		p := r.Checks[0].Hypothesis.Predicate
 		p.Corpora[0], p.Paths[0].Corpus = "", ""
@@ -352,26 +352,26 @@ var byHand = []struct {
 	{func(r *Registry) { slices.Reverse(r.Suites[1].Paths) }, "the suite evaluate runs over testdata/csv/ and testdata/sheet/, and has paths from testdata/sheet/ and testdata/csv/,"},
 	{func(r *Registry) { r.Suites[1].Paths = append(r.Suites[1].Paths, r.Suites[1].Paths[1]) }, "has paths from testdata/csv/, testdata/sheet/ and testdata/sheet/,"},
 	{func(r *Registry) { r.Suites[0].Paths = nil }, "the suite calc runs over testdata/sheet/, and has paths from none,"},
-	{func(r *Registry) { r.Converters[2].Paths = nil }, "the converter resolve runs over testdata/sheet/, and has paths from none,"},
-	{func(r *Registry) { r.Suites[1].Paths[0].Converters[2] = "nosuch" }, "the suite evaluate's path from testdata/csv/ names nosuch, and the registry lists no converter of that name, where every converter on a test's path is one its package registers"},
-	{func(r *Registry) { r.Converters[2].Paths[0].Converters = []string{"resolve"} }, "the converter resolve's path from testdata/sheet/ names the converter itself, where a test's path names the converters before it"},
+	{func(r *Registry) { r.Morphisms[2].Paths = nil }, "the morphism resolve runs over testdata/sheet/, and has paths from none,"},
+	{func(r *Registry) { r.Suites[1].Paths[0].Morphisms[2] = "nosuch" }, "the suite evaluate's path from testdata/csv/ names nosuch, and the registry lists no morphism of that name, where every morphism on a test's path is one its package registers"},
+	{func(r *Registry) { r.Morphisms[2].Paths[0].Morphisms = []string{"resolve"} }, "the morphism resolve's path from testdata/sheet/ names the morphism itself, where a test's path names the morphisms before it"},
 	{func(r *Registry) {
-		r.Converters[2].Corpora = []string{"sheet", "sheet"}
-		r.Converters[2].Paths = append(r.Converters[2].Paths, r.Converters[2].Paths[0])
-	}, "the converter resolve runs over testdata/sheet/ twice, where a registry lists each corpus a test runs over once"},
-	{func(r *Registry) { r.Suites[0].Paths[0].Converters = []string{"parse"} }, "the suite calc consumes the raw input view, and its path from testdata/sheet/ names parse, where a suite over the raw input view passes through no converter"},
-	{func(r *Registry) { r.Suites[1].Paths[1].Converters = []string{"resolve", "parse", "parse"} }, "the suite evaluate's path from testdata/sheet/ names parse twice, where a test's path names each converter before it once"},
-	{func(r *Registry) { r.Converters = append(r.Converters, r.Converters[2]) }, "the registry lists the converter resolve twice, where each suite and converter a package registers, owned or used, has a name of its own"},
-	{func(r *Registry) { r.Suites = append(r.Suites, r.Suites[0]) }, "the registry lists the suite calc twice, where each suite and converter a package registers, owned or used, has a name of its own"},
-	{func(r *Registry) { r.Suites[0].Name = "parse" }, "the registry lists a suite and a converter named parse, where each suite and converter a package registers, owned or used, has a name of its own"},
+		r.Morphisms[2].Corpora = []string{"sheet", "sheet"}
+		r.Morphisms[2].Paths = append(r.Morphisms[2].Paths, r.Morphisms[2].Paths[0])
+	}, "the morphism resolve runs over testdata/sheet/ twice, where a registry lists each corpus a test runs over once"},
+	{func(r *Registry) { r.Suites[0].Paths[0].Morphisms = []string{"parse"} }, "the suite calc consumes the raw input view, and its path from testdata/sheet/ names parse, where a suite over the raw input view passes through no morphism"},
+	{func(r *Registry) { r.Suites[1].Paths[1].Morphisms = []string{"resolve", "parse", "parse"} }, "the suite evaluate's path from testdata/sheet/ names parse twice, where a test's path names each morphism before it once"},
+	{func(r *Registry) { r.Morphisms = append(r.Morphisms, r.Morphisms[2]) }, "the registry lists the morphism resolve twice, where each suite and morphism a package registers, owned or used, has a name of its own"},
+	{func(r *Registry) { r.Suites = append(r.Suites, r.Suites[0]) }, "the registry lists the suite calc twice, where each suite and morphism a package registers, owned or used, has a name of its own"},
+	{func(r *Registry) { r.Suites[0].Name = "parse" }, "the registry lists a suite and a morphism named parse, where each suite and morphism a package registers, owned or used, has a name of its own"},
 	{func(r *Registry) { r.Suites[0].Outputs[1].Inputs = "" }, `the suite calc declares the output stdout.txt with inputs "", where a registry records "func", "positions", "all" or "none"`},
-	{func(r *Registry) { r.Converters[0].ProductFiles[0].Inputs = "lines" }, `the converter import declares the product file * with inputs "lines", where a registry records "func", "positions", "all" or "none"`},
+	{func(r *Registry) { r.Morphisms[0].ProductFiles[0].Inputs = "lines" }, `the morphism import declares the product file * with inputs "lines", where a registry records "func", "positions", "all" or "none"`},
 	{func(r *Registry) { r.Suites[1].Outputs[1].Inputs = InputsPositions }, `the suite evaluate declares the output values.txt with inputs "positions", where only an output whose pattern is error.txt takes its ranges from Positions`},
 	{func(r *Registry) {
-		r.Converters[0].ProductFiles[0] = Output{Pattern: "error.txt", Inputs: InputsPositions}
-	}, `the converter import declares the product file error.txt with inputs "positions", where only an output whose pattern is error.txt takes its ranges from Positions`},
+		r.Morphisms[0].ProductFiles[0] = Output{Pattern: "error.txt", Inputs: InputsPositions}
+	}, `the morphism import declares the product file error.txt with inputs "positions", where only an output whose pattern is error.txt takes its ranges from Positions`},
 	{func(r *Registry) { r.Suites[1].Outputs[0].Inputs = InputsFunc }, `the suite evaluate declares the output e* with inputs "func", and the pattern matches error.txt, where error.txt's ranges come from Positions or the whole input view, never from a function`},
-	{func(r *Registry) { r.Converters[1].Outputs[0].Inputs = InputsFunc }, `the converter parse declares the output error.txt with inputs "func", and the pattern matches error.txt,`},
+	{func(r *Registry) { r.Morphisms[1].Outputs[0].Inputs = InputsFunc }, `the morphism parse declares the output error.txt with inputs "func", and the pattern matches error.txt,`},
 	{func(r *Registry) { r.Checks = nil }, "the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none"},
 	{func(r *Registry) { r.Checks = append(r.Checks, Check{Name: "codes", Description: "Lists them again."}) }, "the registry lists the corpus check codes twice, where each corpus check a package registers has a name of its own"},
 	{func(r *Registry) { r.Suites[1].Probe = nil }, "the registry doesn't say whether the suite evaluate has a probe, where a registry records it for each suite"},
@@ -391,8 +391,8 @@ var byHand = []struct {
 		p.Paths = append(p.Paths, p.Paths[1])
 	}, "the predicate of the hypothesis circular runs over testdata/sheet/ twice, where a registry lists each corpus a predicate runs over once"},
 	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths = nil }, "the predicate of the hypothesis circular runs over testdata/csv/ and testdata/sheet/, and has paths from none, where a registry gives each predicate one path from each corpus it runs over, in the same order"},
-	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths[1].Converters = []string{"nosuch"} }, "the predicate of the hypothesis circular's path from testdata/sheet/ names nosuch, and the registry lists no converter of that name, where every converter on a predicate's path is one its package registers"},
-	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths[1].Converters = []string{"parse", "parse"} }, "the predicate of the hypothesis circular's path from testdata/sheet/ names parse twice, where a predicate's path names each converter before it once"},
+	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths[1].Morphisms = []string{"nosuch"} }, "the predicate of the hypothesis circular's path from testdata/sheet/ names nosuch, and the registry lists no morphism of that name, where every morphism on a predicate's path is one its package registers"},
+	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths[1].Morphisms = []string{"parse", "parse"} }, "the predicate of the hypothesis circular's path from testdata/sheet/ names parse twice, where a predicate's path names each morphism before it once"},
 	{func(r *Registry) { r.Checks[0].CrossCheck = r.Checks[3].CrossCheck }, "the check circular is both a hypothesis and a cross-check, where a check is one or the other, or neither"},
 	{func(r *Registry) { r.Checks[3].CrossCheck.Tests = r.Checks[3].CrossCheck.Tests[:1] }, "the cross-check same names fewer than two tests, where a cross-check relates two tests or more"},
 	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "" }, `the cross-check same gives the test "", which is neither a test's name nor a pattern, where a cross-check gives each of its tests by one or the other`},
@@ -458,7 +458,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // it, by hand: once a commit of main holds today's format, a change to its
 // keys is a new format, which only the person changing them knows, so no
 // update rewrites the sum.
-const keysSum = "394ee01a18cbe599c1f0ed7eb98a20f548f4f7372e777b233befa64974731342"
+const keysSum = "22d3f1656df7fe3774f08a55dc210c9b1e008af5d447b0fe9add12e7646f3375"
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
 // of today's format, N, as encoding/json writes them, recorded by its sum
@@ -484,18 +484,18 @@ func TestFormatKeys(t *testing.T) {
 	}
 
 	// A registry that holds every key, and that the update could have
-	// written, so that Parse's checks of what it holds pass: its converter
+	// written, so that Parse's checks of what it holds pass: its morphism
 	// is named apart from its suite, the suite's path and the hypothesis's
-	// predicate's pass through the converter, each output declaration
+	// predicate's pass through the morphism, each output declaration
 	// records one of the statements of Inputs, and the cross-check is a
 	// check of its own, of two tests, since no check is both a hypothesis
 	// and a cross-check.
 	g := registrytest.Populated(t, reflect.TypeFor[Registry]()).Interface().(Registry)
-	g.Converters[0].Name = "y"
-	g.Converters[0].Paths[0].Converters = []string{}
-	g.Suites[0].Paths[0].Converters = []string{"y"}
-	g.Checks[0].Hypothesis.Predicate.Paths[0].Converters = []string{"y"}
-	for _, o := range []*Output{&g.Suites[0].Outputs[0], &g.Converters[0].Outputs[0], &g.Converters[0].ProductFiles[0]} {
+	g.Morphisms[0].Name = "y"
+	g.Morphisms[0].Paths[0].Morphisms = []string{}
+	g.Suites[0].Paths[0].Morphisms = []string{"y"}
+	g.Checks[0].Hypothesis.Predicate.Paths[0].Morphisms = []string{"y"}
+	for _, o := range []*Output{&g.Suites[0].Outputs[0], &g.Morphisms[0].Outputs[0], &g.Morphisms[0].ProductFiles[0]} {
 		o.Inputs = InputsAll
 	}
 	g.Checks[0].CrossCheck = nil

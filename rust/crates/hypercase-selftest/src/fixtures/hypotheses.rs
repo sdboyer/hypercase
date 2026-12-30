@@ -19,13 +19,13 @@ use hypercase::decl::{
     CorpusType, CorpusView, Inputs, Output, Perturbation, Project, Property, Type, UpdateVar,
 };
 use hypercase::{
-    Converter, Hypothesis, Item, Polarity, Predicate, Prediction, RawSuite, Registration, Suite,
+    Hypothesis, Item, Morphism, Polarity, Predicate, Prediction, RawSuite, Registration, Suite,
     root_package, r#use,
 };
 use jenny::Files;
 use jenny::fs::Fs;
 
-use super::converters::grid_type;
+use super::morphisms::grid_type;
 use super::outcomes::steered_check;
 use super::{FIXTURE_UPDATE, Registered, with_name};
 use crate::{own, register};
@@ -171,8 +171,8 @@ fn cell_names(input: &View) -> Result<Vec<String>, jenny::Error> {
 }
 
 /// Go: hypParse.
-pub fn hyp_parse(b: HypBreaks) -> Converter<Cells, HypParsed> {
-    Converter {
+pub fn hyp_parse(b: HypBreaks) -> Morphism<Cells, HypParsed> {
+    Morphism {
         name: Name::new("parse"),
         description: "Reads each cell of the sheet, and the cells each formula refers to."
             .to_owned(),
@@ -212,8 +212,8 @@ pub fn hyp_parse(b: HypBreaks) -> Converter<Cells, HypParsed> {
 }
 
 /// Go: hypResolve.
-pub fn hyp_resolve(b: HypBreaks) -> Converter<HypParsed, HypResolved> {
-    Converter {
+pub fn hyp_resolve(b: HypBreaks) -> Morphism<HypParsed, HypResolved> {
+    Morphism {
         name: Name::new("resolve"),
         description: "Refuses a sheet with a cycle, or with a reference to a missing cell."
             .to_owned(),
@@ -680,7 +680,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         };
         hypotheses(HypBreaks::default(), vec![h.into()])
     }),
-    // A predicate over the corpus type follows no converter.
+    // A predicate over the corpus type follows no morphism.
     ("hyp-predicate-cells", || {
         let p = Predicate {
             description: "As circular's predicate, from the references in the cells' text."

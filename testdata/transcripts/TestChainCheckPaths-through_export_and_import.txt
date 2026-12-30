@@ -30,6 +30,6 @@ $ go test  # chain-twice-paths
         --- PASS: TestCorpus/checks/paths
 PASS
 $ cat testdata/hypercase/go/_top/checks/paths.txt
-grid export/go: through no converter
+grid export/go: through no morphism
 grid import/go: through export/go
 grid list/go: through import/go, export/go

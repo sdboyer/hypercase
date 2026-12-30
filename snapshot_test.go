@@ -255,7 +255,7 @@ func TestSnapshotFailedCreate(t *testing.T) {
 }
 
 // TestSnapshotUntestedRegistry: a package, b, that registers a corpus type
-// and a converter over it, and no suite, passes its first update with no
+// and a morphism over it, and no suite, passes its first update with no
 // input yet, and the update writes its registry, so Create then writes an
 // input into the type's directory, testdata/grid/. Once b holds no _test.go
 // file, Create refuses b's registry, and writes nothing, and so does the
@@ -267,7 +267,7 @@ func TestSnapshotUntestedRegistry(t *testing.T) {
 	s := newSandbox(t, "empty")
 	s.registers("ladder")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "give b its tests")
-	s.passes(s.run("b", "grid-converter", true))
+	s.passes(s.run("b", "grid-morphism", true))
 	if !s.exists("testdata/hypercase/go/b/registry.json") {
 		t.Fatal("b's first update wrote no registry")
 	}

@@ -69,7 +69,7 @@ func TestChangeNoClosedGap(t *testing.T) {
 		{"the line gone, the case failing", failedA, head + "-- out/parse/go/error.txt --\nA1: no\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n"},
 		{"the line gone, the case panicking", failedA, head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npanicked\n"},
 		{"the case gone", failedA, "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n"},
-		{"a line on a case where converting stopped", head + "-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/outcome --\nstopped import\n", head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"},
+		{"a line on a case where the input stopped", head + "-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/outcome --\nstopped import\n", head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"},
 		{"a line on a case whose test passed", head + "-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n", head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\ncodes S1\n"},
 		{"a line on no case", head + "-- gaps --\nparse/go Waits on sheets#3.\n", head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"},
 	} {
