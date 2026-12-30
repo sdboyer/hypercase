@@ -819,9 +819,8 @@ impl Sandbox {
     }
 
     /// Every file of the sandbox's work tree, by slash path: every file in
-    /// the sandbox but those in its .git directory. What git writes there,
-    /// as its background maintenance does after a commit, can change while
-    /// a test runs, and is no file of the work tree. Go: snapshot.
+    /// the sandbox but those in its .git directory, which are git's, and no
+    /// files of the work tree. Go: snapshot.
     pub fn snapshot(&self) -> BTreeMap<String, Vec<u8>> {
         let mut files = Vec::new();
         walk(&self.dir, "", Some(GIT_ENTRY), &mut files);
@@ -2080,9 +2079,11 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&out), "one\ntwo\nthree\n");
     }
 
-    /// A snapshot is of the sandbox's work tree, so what git writes in the
-    /// sandbox's .git, as the lock its background maintenance makes after
-    /// a commit, changes none. Go: TestSnapshotLeavesOutGit.
+    /// A snapshot is of the sandbox's work tree, so a file written in the
+    /// sandbox's .git changes none. The file is the lock of git's
+    /// maintenance, which on CI's runners a walk of .git listed after a
+    /// commit, and found gone when it read it. Go:
+    /// TestSnapshotLeavesOutGit.
     #[test]
     fn snapshot_leaves_out_git() {
         let mut s = Sandbox::new("", "TestSnapshotLeavesOutGit", "");
@@ -2098,7 +2099,7 @@ mod tests {
         s.write(
             ".git/objects/maintenance.lock",
             b"",
-            "the lock git's maintenance makes, as after a commit",
+            "the lock of git's maintenance, in .git",
         );
         s.unchanged(&before);
         s.finish();

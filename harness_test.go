@@ -737,9 +737,8 @@ func (s *sandbox) ownerOf(corpus string, m archive.Member) sandboxHarness {
 }
 
 // snapshot returns every file of the sandbox's work tree, by slash path:
-// every file in the sandbox but those in its .git directory. What git
-// writes there, as its background maintenance does after a commit, can
-// change while a test runs, and is no file of the work tree.
+// every file in the sandbox but those in its .git directory, which are
+// git's, and no files of the work tree.
 func (s *sandbox) snapshot() map[string][]byte {
 	s.t.Helper()
 	files := map[string][]byte{}
@@ -789,8 +788,9 @@ func (s *sandbox) unchanged(before map[string][]byte) {
 }
 
 // TestSnapshotLeavesOutGit: a snapshot is of the sandbox's work tree, so
-// what git writes in the sandbox's .git, as the lock its background
-// maintenance makes after a commit, changes none.
+// a file written in the sandbox's .git changes none. The file is the lock
+// of git's maintenance, which on CI's runners a walk of .git listed after
+// a commit, and found gone when it read it.
 func TestSnapshotLeavesOutGit(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "")
@@ -799,7 +799,7 @@ func TestSnapshotLeavesOutGit(t *testing.T) {
 	if got := before["a.txt"]; !bytes.Equal(got, []byte("a\n")) {
 		t.Errorf("the snapshot has a.txt as %q, want %q", got, "a\n")
 	}
-	s.write(".git/objects/maintenance.lock", nil, "the lock git's maintenance makes, as after a commit")
+	s.write(".git/objects/maintenance.lock", nil, "the lock of git's maintenance, in .git")
 	s.unchanged(before)
 }
 

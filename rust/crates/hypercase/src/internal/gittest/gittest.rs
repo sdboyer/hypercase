@@ -131,8 +131,10 @@ fn temp_dir() -> String {
 
 /// The environment every git command of a test runs with: this process's,
 /// less every `GIT_` variable and the locale, with git's configuration
-/// files switched off, the author, committer and dates fixed, messages in
-/// English, and no repository found above the temp dir.
+/// files switched off, its automatic maintenance off, the author,
+/// committer and dates fixed, messages in English, and no repository found
+/// above the temp dir. Git otherwise starts maintenance after a commit, in
+/// a process detached from the commit's.
 pub fn env() -> Vec<String> {
     let mut env: Vec<String> = osfs::environ()
         .into_iter()
@@ -143,6 +145,11 @@ pub fn env() -> Vec<String> {
         format!("GIT_CEILING_DIRECTORIES={}", osfs::temp_dir()),
         format!("GIT_CONFIG_GLOBAL={}", osfs::DEV_NULL),
         "GIT_CONFIG_NOSYSTEM=1".to_owned(),
+        "GIT_CONFIG_COUNT=2".to_owned(),
+        "GIT_CONFIG_KEY_0=maintenance.auto".to_owned(),
+        "GIT_CONFIG_VALUE_0=false".to_owned(),
+        "GIT_CONFIG_KEY_1=gc.auto".to_owned(),
+        "GIT_CONFIG_VALUE_1=0".to_owned(),
         "GIT_AUTHOR_NAME=Test".to_owned(),
         "GIT_AUTHOR_EMAIL=test@example.com".to_owned(),
         "GIT_AUTHOR_DATE=2026-01-01T00:00:00Z".to_owned(),

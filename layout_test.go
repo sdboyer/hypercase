@@ -129,6 +129,9 @@ func TestRunNoRepository(t *testing.T) {
 	before := s.snapshot()
 	s.fails(s.update("echo"), refusal)
 	s.unchanged(before)
+	if s.exists(".git") {
+		t.Error("the refused update wrote .git, which no snapshot has")
+	}
 	s.fails(s.normal("echo"), refusal)
 	s.write(".git/HEAD", []byte("ref: refs/heads/main\n"), "the sandbox is a repository again")
 	s.passes(s.update("echo"))
