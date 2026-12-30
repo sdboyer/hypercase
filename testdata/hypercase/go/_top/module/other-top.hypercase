@@ -78,12 +78,12 @@ module/testdata/hypercase/go/~/registry.json
 == perturbation/in-testdata/in/module/testdata/fx/pkg/pkg_test.go 17 ==
 package pkg_test
 
-== perturbation/in-testdata/in/module/testdata/fx/testdata/hypercase/go/~/registry.json 308 ==
-{"format": 23, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+== perturbation/in-testdata/in/module/testdata/fx/testdata/hypercase/go/~/registry.json 307 ==
+{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
 
-== perturbation/in-testdata/in/module/testdata/hypercase/go/testdata~fx~pkg/registry.json 365 ==
+== perturbation/in-testdata/in/module/testdata/hypercase/go/testdata~fx~pkg/registry.json 364 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "testdata",
   "testFiles": [
     "[^._]*_test.go"
@@ -99,7 +99,7 @@ package pkg_test
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }
@@ -107,8 +107,8 @@ package pkg_test
 == perturbation/in-testdata/in/module/testdata/sheets_test.go 20 ==
 package sheets_test
 
-== perturbation/in-testdata/in/module/testdata/testdata/hypercase/go/~/registry.json 308 ==
-{"format": 23, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+== perturbation/in-testdata/in/module/testdata/testdata/hypercase/go/~/registry.json 307 ==
+{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
 
 == perturbation/in-testdata/out/corpus-roots/inputs 28 ==
 registries.txt
@@ -216,8 +216,8 @@ module/testdata/hypercase/go/~/registry.json
 == perturbation/nested-module/in/module/inner/fx/pkg/pkg_test.go 17 ==
 package pkg_test
 
-== perturbation/nested-module/in/module/inner/fx/testdata/hypercase/go/~/registry.json 308 ==
-{"format": 23, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+== perturbation/nested-module/in/module/inner/fx/testdata/hypercase/go/~/registry.json 307 ==
+{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
 
 == perturbation/nested-module/in/module/inner/go.mod 32 ==
 module example.com/sheets/inner
@@ -225,12 +225,12 @@ module example.com/sheets/inner
 == perturbation/nested-module/in/module/inner/sheets_test.go 20 ==
 package sheets_test
 
-== perturbation/nested-module/in/module/inner/testdata/hypercase/go/~/registry.json 308 ==
-{"format": 23, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+== perturbation/nested-module/in/module/inner/testdata/hypercase/go/~/registry.json 307 ==
+{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
 
-== perturbation/nested-module/in/module/testdata/hypercase/go/inner~fx~pkg/registry.json 362 ==
+== perturbation/nested-module/in/module/testdata/hypercase/go/inner~fx~pkg/registry.json 361 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "inner",
   "testFiles": [
     "[^._]*_test.go"
@@ -246,7 +246,7 @@ package sheets_test
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }
@@ -343,18 +343,18 @@ module/testdata/hypercase/go/~/registry.json
 == perturbation/underscored/in/module/_x/fx/pkg/pkg_test.go 17 ==
 package pkg_test
 
-== perturbation/underscored/in/module/_x/fx/testdata/hypercase/go/~/registry.json 308 ==
-{"format": 23, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+== perturbation/underscored/in/module/_x/fx/testdata/hypercase/go/~/registry.json 307 ==
+{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
 
 == perturbation/underscored/in/module/_x/sheets_test.go 20 ==
 package sheets_test
 
-== perturbation/underscored/in/module/_x/testdata/hypercase/go/~/registry.json 308 ==
-{"format": 23, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "converters": [], "suites": [], "checks": []}
+== perturbation/underscored/in/module/_x/testdata/hypercase/go/~/registry.json 307 ==
+{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
 
-== perturbation/underscored/in/module/testdata/hypercase/go/_x~fx~pkg/registry.json 359 ==
+== perturbation/underscored/in/module/testdata/hypercase/go/_x~fx~pkg/registry.json 358 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "_x",
   "testFiles": [
     "[^._]*_test.go"
@@ -370,7 +370,7 @@ package sheets_test
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }

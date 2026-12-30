@@ -24,7 +24,7 @@ use crate::internal::registry::{Corpus, CorpusPerturbation, Declared, Reg, Test}
 
 /// One file a side commits, by its top and its path: a case's
 /// `out/<test>/<lang>/<path>`, or its `via/<test>/<lang>/<path>`, a file
-/// converter's product; or a variant's `in/<path>`, or its delete or
+/// morphism's product; or a variant's `in/<path>`, or its delete or
 /// declined section, whose path is "". Files order by their tops, then
 /// their paths: the fields' order, which the derived Ord compares in. Go:
 /// File, and File.Compare.
@@ -45,7 +45,7 @@ pub struct Side<'a> {
     pub reg: &'a Reg,
     /// What the side commits that the comparison compares: a case's files
     /// under `out/<test>/<lang>/`, its outcome, its inputs file and its
-    /// declared outputs, and a file converter's product; or a variant's in/
+    /// declared outputs, and a file morphism's product; or a variant's in/
     /// tree, and its delete or declined section.
     pub files: BTreeMap<File, Vec<u8>>,
     /// That the language's update has written the side: a case that commits
@@ -367,7 +367,7 @@ pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Compariso
                 for (p, data) in cases::committed(a, &input.out_dir(&t.id)) {
                     files.insert(File { top: OUT, path: p }, data);
                 }
-                if t.converter().is_some_and(|l| l.file) {
+                if t.morphism().is_some_and(|l| l.file) {
                     for (p, data) in cases::committed(a, &input.via_dir(&t.id)) {
                         files.insert(File { top: VIA, path: p }, data);
                     }

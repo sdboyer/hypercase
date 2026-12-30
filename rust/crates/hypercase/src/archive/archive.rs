@@ -290,16 +290,16 @@ pub(super) fn problem(section: &str, msg: String) -> Problem {
     }
 }
 
-/// The problems of form that the sections of a file converter's product
+/// The problems of form that the sections of a file morphism's product
 /// would have: the product's files are at paths in its input view, and its
-/// sections are `via/<converter>/<lang>/<path>`, in the input `id`. It
+/// sections are `via/<morphism>/<lang>/<path>`, in the input `id`. It
 /// reports a file outside any tree or in the tree params, one that is also
 /// the directory of another, and one [`unpackable`] reports. Go: CheckVia.
-pub fn check_via(id: &InputId, converter: &TestId, paths: &[String]) -> Vec<Problem> {
+pub fn check_via(id: &InputId, morphism: &TestId, paths: &[String]) -> Vec<Problem> {
     let mut ps = Vec::new();
     let mut names = Vec::new();
     for p in paths {
-        let name = id.via(converter, p).to_string();
+        let name = id.via(morphism, p).to_string();
         if let Err(err) = parse_member(&name) {
             ps.push(problem(&name, err.to_string()));
         }

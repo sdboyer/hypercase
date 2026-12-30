@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Perturbation, Type};
-use hypercase::{FileConverter, T, concurrent_inputs, root_package};
+use hypercase::{FileMorphism, T, concurrent_inputs, root_package};
 use jenny::fs::Fs;
 use jenny::quote::quote;
 use jenny::{Files, r#for, new_file};
@@ -105,12 +105,12 @@ fn view_panics_type() -> Type<ViewPanics> {
     }
 }
 
-/// A file converter from [`Export`] to [`ViewPanics`], which makes each
+/// A file morphism from [`Export`] to [`ViewPanics`], which makes each
 /// file import/out/<path> of the export as the product's <path>, as the
 /// chain's import does: so the product's from_view panics where the export
 /// has import/out/view/panics. Go has none: hypercase makes a Go product's
 /// value itself.
-fn import_view_panics() -> FileConverter<Export, ViewPanics> {
+fn import_view_panics() -> FileMorphism<Export, ViewPanics> {
     let j = r#for::<Export>([]).new("import", |input: &Export| -> Result<Files, jenny::Error> {
         let mut made = Vec::new();
         for p in archive::paths(input.view())? {
@@ -125,7 +125,7 @@ fn import_view_panics() -> FileConverter<Export, ViewPanics> {
         description: description.to_owned(),
         inputs: Some(Inputs::Func(imported_from("import"))),
     };
-    FileConverter {
+    FileMorphism {
         name: Name::new("import"),
         description: "Imports the export as trees whose view panics where view/panics says so."
             .to_owned(),

@@ -34,10 +34,10 @@ import (
 // hand-written variant more.
 
 var stripRegistrations = map[string]func(){
-	"strip-a": func() { chain(project, exportType, own(importConverter, parse, resolve, casesCheck)) },
+	"strip-a": func() { chain(project, exportType, own(importMorphism, parse, resolve, casesCheck)) },
 	"strip-b": func() { stripB(exportType, own(evaluate, list, louder, exportCheck)) },
 	// louder dropped from the export type, as both packages register it.
-	"strip-a-plain": func() { chain(project, plainExportType, own(importConverter, parse, resolve, casesCheck)) },
+	"strip-a-plain": func() { chain(project, plainExportType, own(importMorphism, parse, resolve, casesCheck)) },
 	"strip-b-plain": func() { stripB(plainExportType, own(evaluate, list, exportCheck)) },
 	// A corpus root inside the module-root corpus's testdata/, with its own
 	// root-package check.
@@ -47,7 +47,7 @@ var stripRegistrations = map[string]func(){
 }
 
 func stripB(export decl.Type[Export], owned hypercase.Option) {
-	hypercase.Register(append([]any{project, scriptType, export, hypercase.Use(importConverter, parse, resolve), owned}, chainFlaws...)...)
+	hypercase.Register(append([]any{project, scriptType, export, hypercase.Use(importMorphism, parse, resolve), owned}, chainFlaws...)...)
 }
 
 // stripModule is the update over the whole fixture strip, as go test ./...
@@ -133,7 +133,7 @@ func (s *sandbox) settle(runs ...childRun) []result {
 // staleFiles are files stale leaves that an update deletes, since they are
 // stale entries: a removed test's outcome, in the base and in a
 // hand-written variant, a dropped perturbation's input, a dropped file
-// converter's product and a corpus check's findings.
+// morphism's product and a corpus check's findings.
 var staleFiles = map[string]string{
 	"testdata/hypercase/go/b/export/prices.hypercase/out/nutrition/outcome":                    "passed\n",
 	"testdata/hypercase/go/b/export/prices.hypercase/variant/doubled/out/nutrition/outcome":    "passed\n",
@@ -258,9 +258,9 @@ func TestStripGaps(t *testing.T) {
 	s.done()
 }
 
-// TestStaleViaKnownGap: files under via/ no file converter makes in the
+// TestStaleViaKnownGap: files under via/ no file morphism makes in the
 // root package's harness directory: via/nobody/…, of no test, and
-// via/parse/…, of parse, a converter whose product is a stage, whose case
+// via/parse/…, of parse, a morphism whose product is a stage, whose case
 // a gap marks. Each is a stale entry, which a normal run fails on, naming
 // the update, and which the update deletes. The gap keeps parse's case's
 // files, its outcome among them, and not the via/, which is part of no
@@ -272,13 +272,13 @@ func TestStaleViaKnownGap(t *testing.T) {
 	s.settle(stripModule...)
 	const dir = "testdata/hypercase/go/_top/export/prices.hypercase/"
 	s.write(dir+"via/nobody/quote/A1", []byte("3\n"), "a product of no test")
-	s.write(dir+"via/parse/quote/A1", []byte("3\n"), "a product parse, which is no file converter, doesn't make")
+	s.write(dir+"via/parse/quote/A1", []byte("3\n"), "a product parse, which is no file morphism, doesn't make")
 	s.write(dir+"variant/doubled/via/nobody/quote/A1", []byte("3\n"), "a product of no test, in the variant doubled")
 	const update = " to delete it."
 	s.fails(s.normal("strip-a"),
-		dir+"via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..."+update,
-		dir+"via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..."+update,
-		dir+"variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..."+update)
+		dir+"via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..."+update,
+		dir+"via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism parse over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..."+update,
+		dir+"variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..."+update)
 	s.settle(stripModule...)
 	s.hasSections(prices, map[string]string{"gaps": viaGaps, "out/parse/go/outcome": "failed\n"}, "via/nobody/go/", "via/parse/go/", "variant/doubled/via/nobody/go/")
 	s.passes(s.normal("strip-a"))
@@ -290,7 +290,7 @@ func TestStaleViaKnownGap(t *testing.T) {
 // via/parse/… in the root package's harness directory, in parse's case,
 // which a gap marks, as in TestStaleViaKnownGap, and a registry at reg, a
 // copy of ./b's, the registry of the package its harness directory's name
-// gives, that records parse, which ./b uses, as a file converter, where the
+// gives, that records parse, which ./b uses, as a file morphism, where the
 // root package, its owner, records none.
 func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	s := newSandbox(t, "strip")
@@ -301,12 +301,12 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	if err != nil {
 		t.Fatal(err)
 	}
-	i := slices.IndexFunc(g.Converters, func(l registry.Converter) bool { return l.Name == "parse" })
-	if i < 0 || g.Converters[i].Owned || g.Converters[i].File {
-		t.Fatalf("%s records no parse that b uses and that is no file converter:\n%s", b, s.read(b))
+	i := slices.IndexFunc(g.Morphisms, func(l registry.Morphism) bool { return l.Name == "parse" })
+	if i < 0 || g.Morphisms[i].Owned || g.Morphisms[i].File {
+		t.Fatalf("%s records no parse that b uses and that is no file morphism:\n%s", b, s.read(b))
 	}
-	g.Converters[i].File = true
-	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a file converter")
+	g.Morphisms[i].File = true
+	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a file morphism")
 	s.write("testdata/hypercase/go/_top/export/prices.hypercase/via/parse/quote/A1", []byte("3\n"), "a product parse doesn't make, in parse's case, which a gap marks")
 	return s
 }
@@ -348,18 +348,18 @@ func (s *sandbox) printedStrip(r result, flag ...string) []string {
 	return nil
 }
 
-// TestStripDisagree: ./b's registry records parse as a file converter
+// TestStripDisagree: ./b's registry records parse as a file morphism
 // (viaDisputed), and the root package's records it as none. The
 // registries disagree, which fails the normal run, and the run says to run
 // the update. Strip, run then, refuses the registries too, and removes
 // nothing. The update ends the disagreement, and the root package's
 // update deletes the via/parse/…, a stale entry, since the package owns
-// no file converter parse, and leaves parse's known gap and its entry in
+// no file morphism parse, and leaves parse's known gap and its entry in
 // gaps; the normal runs then pass.
 func TestStripDisagree(t *testing.T) {
 	t.Parallel()
 	s := viaDisputed(t, "testdata/hypercase/go/b/registry.json", false)
-	const disagree = "disagree: the registries that own or use the converter parse/go differ in file:\n  file:\n    .: false\n    ./b: true\n"
+	const disagree = "disagree: the registries that own or use the morphism parse/go differ in file:\n  file:\n    .: false\n    ./b: true\n"
 	s.fails(s.normal("strip-a"), "the registries of the module-root corpus "+disagree)
 	before := s.snapshot()
 	r := s.strip("--test", archive.NewTestID("parse", lang.Go).String())
@@ -379,7 +379,7 @@ func TestStripDisagree(t *testing.T) {
 // TestUpdateDisagreeingRegistries: the root package's registry gives the
 // flaw circular another description than ./b's, so the registries
 // disagree, and ./b's run finds no package that owns import, the file
-// converter the root package owns, and reads its own harness directory
+// morphism the root package owns, and reads its own harness directory
 // alone. Its update passes, and says the disagreement, which another
 // package's update may yet end. It runs import itself, as every update
 // does, and writes no file of import's in its own directory, nor any
@@ -413,7 +413,7 @@ func TestUpdateDisagreeingRegistries(t *testing.T) {
 }
 
 // TestStripUntestedRegistry: c, a package with no tests, has a harness
-// directory whose registry records parse as a file converter
+// directory whose registry records parse as a file morphism
 // (viaDisputed), and the hand-written variant doubled has a via/parse/…
 // too, in its parse case, which its own gap marks. Every run refuses c's
 // registry, saying to delete it, and strip, which reads every registry,
@@ -524,7 +524,7 @@ func TestStripRefusedArchive(t *testing.T) {
 	s.done()
 }
 
-// TestStripFailingConverter: import's jenny now fails on prices, an error
+// TestStripFailingMorphism: import's jenny now fails on prices, an error
 // on an export that states no flaw import reads, so import's test fails the
 // case, and the case still has the files it wrote when its test passed.
 // No update writes a case whose test fails, so the update leaves them.
@@ -535,7 +535,7 @@ func TestStripRefusedArchive(t *testing.T) {
 // in ./b; a normal run finds no committed outcome of import's. This is
 // regeneration as it should be, a case, not a known gap: what an update
 // writes depends only on the inputs and the code, and the code fails.
-func TestStripFailingConverter(t *testing.T) {
+func TestStripFailingMorphism(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
@@ -553,13 +553,13 @@ func TestStripFailingConverter(t *testing.T) {
 		}
 	}
 	s.fails(rs[0], "import failed:\n  an error, and the input states none of unterminated: import: the generator's error\n",
-		"The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it.")
-	s.fails(rs[1], "The case of the converter import, on evaluate's path, has a problem", "The case of the converter import, on list's path, has a problem")
+		"The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it.")
+	s.fails(rs[1], "The case of the morphism import, on evaluate's path, has a problem", "The case of the morphism import, on list's path, has a problem")
 	s.fails(s.normal("strip-a"), "out/parse/outcome differs (-golden +got):\n- passed\n+ stopped import\n")
 	s.fails(s.run("b", "strip-b", false),
 		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
 		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
-		"converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.")
+		"the input stopped at import, on list's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.")
 	s.done()
 }
 

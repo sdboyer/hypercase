@@ -8,7 +8,7 @@ use std::sync::Arc;
 use jenny::Files;
 
 use super::{FATE_RUNS, FATE_VERBS, fate_words};
-use crate::FileConverter;
+use crate::FileMorphism;
 use crate::archive::Name;
 use crate::register::register_test::{Grid, Sheet};
 use crate::stages::{Stoppage, UpdateFate};
@@ -25,7 +25,7 @@ fn test_fate_words() {
         FATE_RUNS,
         "the default fate"
     );
-    let l: FileConverter<Sheet, Grid> = FileConverter {
+    let l: FileMorphism<Sheet, Grid> = FileMorphism {
         name: Name::new("l"),
         description: String::new(),
         outputs: Vec::new(),
@@ -33,7 +33,7 @@ fn test_fate_words() {
         run: Arc::new(|_, _| Ok(Files::default())),
         product_type: PhantomData,
     };
-    let mut l = l.converter();
+    let mut l = l.morphism();
     l.owned = true;
     let l = Arc::new(l);
     let fates = [

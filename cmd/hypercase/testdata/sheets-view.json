@@ -5,13 +5,13 @@
     "subject": ""
   },
   "root": "step11",
-  "format": 23,
+  "format": 24,
   "problems": [],
   "packages": [
     {
       "dir": "step11",
       "registry": "testdata/hypercase/go/step11/registry.json",
-      "format": 23,
+      "format": 24,
       "rootPackage": true,
       "codes": true,
       "positions": true,
@@ -38,7 +38,7 @@
     {
       "dir": "step11/cli",
       "registry": "testdata/hypercase/go/step11~cli/registry.json",
-      "format": 23,
+      "format": 24,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -47,7 +47,7 @@
     {
       "dir": "step11/format",
       "registry": "testdata/hypercase/go/step11~format/registry.json",
-      "format": 23,
+      "format": 24,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -230,13 +230,13 @@
       "paths": [
         {
           "corpus": "csv",
-          "converters": [
+          "morphisms": [
             "import/go"
           ]
         },
         {
           "corpus": "sheet",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,
@@ -321,7 +321,7 @@
         },
         {
           "state": "stopped",
-          "converter": "import/go",
+          "morphism": "import/go",
           "basis": "possible",
           "cases": 3
         }
@@ -350,7 +350,7 @@
       "paths": [
         {
           "corpus": "csv",
-          "converters": [
+          "morphisms": [
             "resolve/go",
             "parse/go",
             "import/go"
@@ -358,7 +358,7 @@
         },
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "resolve/go",
             "parse/go"
           ]
@@ -403,19 +403,19 @@
         },
         {
           "state": "stopped",
-          "converter": "import/go",
+          "morphism": "import/go",
           "basis": "possible",
           "cases": 3
         },
         {
           "state": "stopped",
-          "converter": "parse/go",
+          "morphism": "parse/go",
           "basis": "possible",
           "cases": 10
         },
         {
           "state": "stopped",
-          "converter": "resolve/go",
+          "morphism": "resolve/go",
           "basis": "possible",
           "cases": 14
         }
@@ -444,14 +444,14 @@
       "paths": [
         {
           "corpus": "csv",
-          "converters": [
+          "morphisms": [
             "parse/go",
             "import/go"
           ]
         },
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "parse/go"
           ]
         }
@@ -488,13 +488,13 @@
         },
         {
           "state": "stopped",
-          "converter": "import/go",
+          "morphism": "import/go",
           "basis": "possible",
           "cases": 3
         },
         {
           "state": "stopped",
-          "converter": "parse/go",
+          "morphism": "parse/go",
           "basis": "possible",
           "cases": 10
         },
@@ -508,7 +508,7 @@
     {
       "name": "import/go",
       "lang": "go",
-      "kind": "converter",
+      "kind": "morphism",
       "description": [
         {
           "text": "Turns each CSV field into a cell: row 1, field 2 is B1."
@@ -532,7 +532,7 @@
       "paths": [
         {
           "corpus": "csv",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": null,
@@ -604,7 +604,7 @@
     {
       "name": "parse/go",
       "lang": "go",
-      "kind": "converter",
+      "kind": "morphism",
       "description": [
         {
           "text": "Parses every cell."
@@ -627,13 +627,13 @@
       "paths": [
         {
           "corpus": "csv",
-          "converters": [
+          "morphisms": [
             "import/go"
           ]
         },
         {
           "corpus": "sheet",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": null,
@@ -693,7 +693,7 @@
         },
         {
           "state": "stopped",
-          "converter": "import/go",
+          "morphism": "import/go",
           "basis": "possible",
           "cases": 3
         }
@@ -702,7 +702,7 @@
     {
       "name": "resolve/go",
       "lang": "go",
-      "kind": "converter",
+      "kind": "morphism",
       "description": [
         {
           "text": "Orders the cells so that each comes after the cells it refers to."
@@ -723,14 +723,14 @@
       "paths": [
         {
           "corpus": "csv",
-          "converters": [
+          "morphisms": [
             "parse/go",
             "import/go"
           ]
         },
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "parse/go"
           ]
         }
@@ -792,13 +792,13 @@
         },
         {
           "state": "stopped",
-          "converter": "import/go",
+          "morphism": "import/go",
           "basis": "possible",
           "cases": 3
         },
         {
           "state": "stopped",
-          "converter": "parse/go",
+          "morphism": "parse/go",
           "basis": "possible",
           "cases": 10
         }
@@ -1140,7 +1140,7 @@
             },
             {
               "id": "out/import/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "import/go",
               "test": "import/go",
               "files": [
@@ -1196,7 +1196,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -1236,7 +1236,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -1607,7 +1607,7 @@
             },
             {
               "id": "out/import/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "import/go",
               "test": "import/go",
               "files": [
@@ -1640,7 +1640,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [],
@@ -1650,7 +1650,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -1890,7 +1890,7 @@
             },
             {
               "id": "out/import/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "import/go",
               "test": "import/go",
               "files": [
@@ -1923,7 +1923,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [],
@@ -1933,7 +1933,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -2308,7 +2308,7 @@
             },
             {
               "id": "out/import/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "import/go",
               "test": "import/go",
               "files": [
@@ -2387,7 +2387,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -2430,7 +2430,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -2823,7 +2823,7 @@
             },
             {
               "id": "out/import/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "import/go",
               "test": "import/go",
               "files": [
@@ -2856,7 +2856,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [],
@@ -2866,7 +2866,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -3160,7 +3160,7 @@
             },
             {
               "id": "out/import/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "import/go",
               "test": "import/go",
               "files": [
@@ -3216,7 +3216,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -3261,7 +3261,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -3588,7 +3588,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -3616,7 +3616,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -3889,7 +3889,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -3920,7 +3920,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -4261,7 +4261,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -4293,7 +4293,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -4789,7 +4789,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -4832,7 +4832,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -5363,7 +5363,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -5395,7 +5395,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -5799,7 +5799,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -5825,7 +5825,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -6175,7 +6175,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -6201,7 +6201,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -6576,7 +6576,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -6605,7 +6605,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -7052,7 +7052,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -7089,7 +7089,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -7571,7 +7571,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -7600,7 +7600,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -7971,7 +7971,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -7997,7 +7997,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -8399,7 +8399,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -8425,7 +8425,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -8753,7 +8753,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -8792,7 +8792,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -9124,7 +9124,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -9174,7 +9174,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -9535,7 +9535,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -9585,7 +9585,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -9948,7 +9948,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -9979,7 +9979,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -10373,7 +10373,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -10412,7 +10412,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -10681,7 +10681,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -10709,7 +10709,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -10967,7 +10967,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -10995,7 +10995,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -11327,7 +11327,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -11359,7 +11359,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -11838,7 +11838,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -11881,7 +11881,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -12412,7 +12412,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -12444,7 +12444,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -12803,7 +12803,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -12837,7 +12837,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [],
@@ -13155,7 +13155,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -13184,7 +13184,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -13646,7 +13646,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -13683,7 +13683,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -14143,7 +14143,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -14174,7 +14174,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -14622,7 +14622,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -14659,7 +14659,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -15130,7 +15130,7 @@
             },
             {
               "id": "out/parse/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "parse/go",
               "test": "parse/go",
               "files": [
@@ -15159,7 +15159,7 @@
             },
             {
               "id": "out/resolve/go",
-              "kind": "converter",
+              "kind": "morphism",
               "name": "resolve/go",
               "test": "resolve/go",
               "files": [
@@ -17699,7 +17699,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -17720,7 +17720,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -17743,7 +17743,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -17766,7 +17766,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -17790,7 +17790,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -17814,7 +17814,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go",
                       "import/go"
@@ -17865,7 +17865,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -17886,7 +17886,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -17913,7 +17913,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -17940,7 +17940,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -17968,7 +17968,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -17996,7 +17996,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go",
                       "import/go"
@@ -18047,7 +18047,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -18068,7 +18068,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -18095,7 +18095,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -18122,7 +18122,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -18150,7 +18150,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -18178,7 +18178,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go",
                       "import/go"
@@ -18229,7 +18229,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -18250,7 +18250,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -18273,7 +18273,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -18296,7 +18296,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -18320,7 +18320,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -18344,7 +18344,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go",
                       "import/go"
@@ -18391,7 +18391,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -18412,7 +18412,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -18439,7 +18439,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -18466,7 +18466,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -18494,7 +18494,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -18522,7 +18522,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go",
                       "import/go"
@@ -18573,7 +18573,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -18594,7 +18594,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -18617,7 +18617,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "import/go"
                     ]
                   }
@@ -18640,7 +18640,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -18668,7 +18668,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "parse/go",
                       "import/go"
                     ]
@@ -18696,7 +18696,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go",
                       "import/go"
@@ -18840,7 +18840,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -18873,7 +18873,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -18906,7 +18906,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -18945,7 +18945,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -18984,7 +18984,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -19108,7 +19108,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -19141,7 +19141,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -19174,7 +19174,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -19213,7 +19213,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -19252,7 +19252,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -19400,7 +19400,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -19431,7 +19431,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -19462,7 +19462,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -19495,7 +19495,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -19528,7 +19528,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -19639,7 +19639,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -19672,7 +19672,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -19705,7 +19705,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -19740,7 +19740,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -19775,7 +19775,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -19891,7 +19891,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -19924,7 +19924,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -19957,7 +19957,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -19992,7 +19992,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -20027,7 +20027,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -20162,7 +20162,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -20193,7 +20193,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -20224,7 +20224,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -20257,7 +20257,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -20290,7 +20290,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -20410,7 +20410,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -20442,7 +20442,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -20474,7 +20474,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -20508,7 +20508,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -20542,7 +20542,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -20710,7 +20710,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -20749,7 +20749,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -20788,7 +20788,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -20833,7 +20833,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -20878,7 +20878,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -21005,7 +21005,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -21038,7 +21038,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -21071,7 +21071,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -21110,7 +21110,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -21149,7 +21149,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -21269,7 +21269,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -21302,7 +21302,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -21335,7 +21335,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -21374,7 +21374,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -21413,7 +21413,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -21561,7 +21561,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -21592,7 +21592,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -21623,7 +21623,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -21656,7 +21656,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -21689,7 +21689,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -21812,7 +21812,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -21845,7 +21845,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -21878,7 +21878,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -21917,7 +21917,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -21956,7 +21956,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]
@@ -22131,7 +22131,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -22170,7 +22170,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
                 "members": [
@@ -22209,7 +22209,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -22250,7 +22250,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "parse/go"
                     ]
                   }
@@ -22291,7 +22291,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "converters": [
+                    "morphisms": [
                       "resolve/go",
                       "parse/go"
                     ]

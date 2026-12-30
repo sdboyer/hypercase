@@ -24,7 +24,7 @@ import (
 )
 
 // A Check is a corpus check: an assertion about a group of cases, read
-// from their committed files. It never runs a suite, a converter or a
+// from their committed files. It never runs a suite, a morphism or a
 // perturbation. The package that registers it, with [Register] or [Own],
 // owns it, and [Test] runs it as the subtest checks/<Name>, once the
 // package's cases have run.
@@ -91,15 +91,15 @@ type Case struct {
 	Outcome archive.Outcome
 	// Entry is the case's test, as its package's registry records it.
 	Entry Entry
-	// Path names the converters the test's input passes through from the
+	// Path names the morphisms the test's input passes through from the
 	// input's corpus type, nearest the test first, as the registry of the
 	// test's package records them: resolve, then parse, for evaluate's case
-	// of a sheet, and past a file converter, resolve, parse, then import,
+	// of a sheet, and past a file morphism, resolve, parse, then import,
 	// for its case of a CSV that import makes a sheet of. Each is a
-	// converter's test, in the test's language. Where the root-package check passes, each
-	// converter's case of the input is the one the case is built through: a
-	// package that uses a converter reaches it from each corpus by the path
-	// the converter's owner records. Path is empty for a test that consumes
+	// morphism's test, in the test's language. Where the root-package check passes, each
+	// morphism's case of the input is the one the case is built through: a
+	// package that uses a morphism reaches it from each corpus by the path
+	// the morphism's owner records. Path is empty for a test that consumes
 	// its corpus type, and for a suite that runs over its Corpus's raw
 	// input views.
 	Path []archive.TestID
@@ -110,7 +110,7 @@ type Case struct {
 	// Files are the case's committed files, the outcome among them, by
 	// their paths under out/<test>/<lang>/.
 	Files map[string][]byte
-	// Product is a file converter's committed product, by its files' paths
+	// Product is a file morphism's committed product, by its files' paths
 	// under via/<test>/<lang>/, and empty when the input commits none. It is
 	// nil for every other test.
 	Product map[string][]byte
@@ -148,7 +148,7 @@ func (c Case) inputName() string {
 
 // An Entry is a test as its package's registry records it.
 type Entry struct {
-	// Kind is "suite" or "converter".
+	// Kind is "suite" or "morphism".
 	Kind        string
 	Name        string
 	Description string
@@ -454,14 +454,14 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 				e.Classifier = cl.Name
 			}
 		default:
-			e.Description = test.Converter.Description
+			e.Description = test.Morphism.Description
 		}
 		// Parse refuses paths that aren't one from each corpus, so each
 		// corpus has its path at its index.
 		paths := test.Paths()
 		for i, corpus := range test.Corpora() {
-			path := make([]archive.TestID, len(paths[i].Converters))
-			for j, l := range paths[i].Converters {
+			path := make([]archive.TestID, len(paths[i].Morphisms))
+			for j, l := range paths[i].Morphisms {
 				path[j] = archive.NewTestID(l, test.ID.Lang())
 			}
 			byCorpus[corpus] = append(byCorpus[corpus], corpusTest{e, test.ID, path})
@@ -535,7 +535,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 					e := test.entry
 					kase := Case{Type: corpus, Archive: name, Input: c.id, Test: test.id, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[casemarks.Case{Input: c.id, Test: test.id}].Text, VariantGap: c.variantGap, stated: c.properties}
 					kase.Files = casemarks.Committed(a, c.id.OutDir(test.id))
-					if l := d.Test(test.id); l.Converter != nil && l.Converter.File {
+					if l := d.Test(test.id); l.Morphism != nil && l.Morphism.File {
 						kase.Product = casemarks.Committed(a, c.id.ViaDir(test.id))
 					}
 					if data, ok := kase.Files[archive.OutcomeFile]; ok {

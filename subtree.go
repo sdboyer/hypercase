@@ -119,29 +119,29 @@ func (h *harnessFS) forget() {
 	clear(h.kept)
 }
 
-// owners are the packages that own the file converters and the
+// owners are the packages that own the file morphisms and the
 // perturbations a package uses, by their directories from the top of the
 // repository: a run reads those files from their harness directories.
 type owners struct {
-	converters    map[string]introot.RepoDir            // by converter
+	morphisms     map[string]introot.RepoDir            // by morphism
 	perturbations map[string]map[string]introot.RepoDir // by corpus directory, then perturbation
 }
 
 // setOwners finds, in d, the corpus root's registries merged, the package
-// in this language that owns each file converter and each perturbation
+// in this language that owns each file morphism and each perturbation
 // the package uses. Where d is nil, as where the registries can't be
 // read, it finds none, and the run reads its own harness directory alone.
 func (r *runner) setOwners(d *registry.Declared) {
-	r.owners = owners{converters: map[string]introot.RepoDir{}, perturbations: map[string]map[string]introot.RepoDir{}}
+	r.owners = owners{morphisms: map[string]introot.RepoDir{}, perturbations: map[string]map[string]introot.RepoDir{}}
 	if d == nil {
 		return
 	}
-	for _, l := range r.converters {
+	for _, l := range r.morphisms {
 		if l.owned || !l.file {
 			continue
 		}
 		if t := d.Test(archive.NewTestID(l.name, lang.Go)); t != nil && t.Owner != nil {
-			r.owners.converters[l.name] = t.Owner.Dir
+			r.owners.morphisms[l.name] = t.Owner.Dir
 		}
 	}
 	for _, p := range r.plans {
@@ -167,7 +167,7 @@ func (r *runner) setOwners(d *registry.Declared) {
 
 // written is what the package's update writes in its harness directory
 // for one corpus: the tests whose files it writes under out/<test>/, the
-// file converters whose products it writes under via/<converter>/, the
+// file morphisms whose products it writes under via/<morphism>/, the
 // perturbations the corpus's type lists, under each of which it writes
 // its tests' files, and those it owns, whose variants' inputs it writes.
 type written struct {
@@ -184,7 +184,7 @@ func (r *runner) writtenFor(p *plan) written {
 	w := written{dir: p.root.dir, shown: r.root.Corpus(p.root.dir) + "/", tests: map[string]bool{}, files: map[string]bool{}, listed: map[string]bool{}, perturbs: map[string]bool{}}
 	for _, test := range p.tests {
 		w.tests[test.name] = true
-		if test.converter != nil && test.converter.file {
+		if test.morphism != nil && test.morphism.file {
 			w.files[test.name] = true
 		}
 	}
@@ -238,7 +238,7 @@ func (w written) stale(m archive.Member) (entry, why string) {
 	case m.Top() == archive.Out && !w.tests[name]:
 		return prefix + archive.Out + "/" + name + "/", fmt.Sprintf("the package owns no test %s over %s", name, w.shown)
 	case m.Top() == archive.Via && !w.files[name]:
-		return prefix + archive.Via + "/" + name + "/", fmt.Sprintf("the package owns no file converter %s over %s", name, w.shown)
+		return prefix + archive.Via + "/" + name + "/", fmt.Sprintf("the package owns no file morphism %s over %s", name, w.shown)
 	}
 	return "", ""
 }
@@ -246,7 +246,7 @@ func (w written) stale(m archive.Member) (entry, why string) {
 // readInput returns the archive a, of the given name in the corpus,
 // merged with the files the run reads of it: those of the package's
 // harness directory that its update still writes, and those of each
-// file converter and perturbation it uses, from the harness directory of
+// file morphism and perturbation it uses, from the harness directory of
 // the package that owns it, but for those of a hand-written variant the
 // archive no longer lists. It returns the package's own files too, by
 // their members' names. What else a harness directory has is the
@@ -324,7 +324,7 @@ func (r *runner) readMerged(d *registry.Declared, corpus, name string, a *archiv
 }
 
 // ownersOf returns the packages whose harness directories the run reads
-// the files of the corpus's file converters and perturbations from, each
+// the files of the corpus's file morphisms and perturbations from, each
 // once, in order.
 func (r *runner) ownersOf(corpus string) []introot.RepoDir {
 	var ds []introot.RepoDir
@@ -333,7 +333,7 @@ func (r *runner) ownersOf(corpus string) []introot.RepoDir {
 			ds = append(ds, d)
 		}
 	}
-	for _, d := range r.owners.converters {
+	for _, d := range r.owners.morphisms {
 		add(d)
 	}
 	for _, d := range r.owners.perturbations[corpus] {
@@ -345,12 +345,12 @@ func (r *runner) ownersOf(corpus string) []introot.RepoDir {
 
 // ownedBy reports whether the package in o owns what the member m, of the
 // corpus, is a file of, for the run to read: a case's file or a product's
-// of a file converter the package uses, or the inputs of the variant of a
+// of a file morphism the package uses, or the inputs of the variant of a
 // perturbation it uses.
 func (r *runner) ownedBy(corpus string, m archive.Member, o introot.RepoDir) bool {
 	switch m.Top() {
 	case archive.Out, archive.Via:
-		d, ok := r.owners.converters[m.Test().Name()]
+		d, ok := r.owners.morphisms[m.Test().Name()]
 		return ok && d == o
 	case archive.In, archive.Delete, archive.Declined:
 		in := m.Input()
@@ -376,7 +376,7 @@ type staleEntry struct{ path, why, file string }
 // none of its tests, hypotheses and perturbations reads it, a packed file
 // whose archive is gone, or that has no members, the members of a
 // hand-written variant the archive no longer lists, and of a test, file
-// converter or perturbation the package no longer registers or owns, and
+// morphism or perturbation the package no longer registers or owns, and
 // a corpus check it no longer registers. An update deletes each such
 // stale entry, and a normal run fails on each, naming the update. Both
 // fail on a file or a member the layout has no place for, and on a

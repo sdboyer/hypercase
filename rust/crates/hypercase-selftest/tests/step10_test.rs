@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Step 10: chaining, over the fixtures of fixtures/chain.rs. The file
-//! converter import makes a Script of each export, committed under
+//! morphism import makes a Script of each export, committed under
 //! via/import/rust/.
 
 mod common;
@@ -13,7 +13,7 @@ use hypercase::internal::{diff, registry};
 use hypercase::toolchain::LANG;
 use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::fixtures::chain::{EXPORT_SPELLING, EXPORT_TYPE};
-use hypercase_selftest::fixtures::converters::{
+use hypercase_selftest::fixtures::morphisms::{
     GRID_SPELLING, GRID_TYPE, PARSED_SPELLING, PARSED_TYPE,
 };
 use hypercase_selftest::fixtures::{SCRIPT_SPELLING, SCRIPT_TYPE};
@@ -22,12 +22,12 @@ use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, insert, rust
 const PRICES: &str = "testdata/export/prices.txtar";
 const NAMES: &str = "testdata/export/names.txtar";
 
-/// A file converter's product is committed under via/<converter>/<lang>/, which
-/// has nothing else, at every level of an input, and the converter's own files
-/// stay under out/<converter>/<lang>/. An input on which it errs has no
-/// via/<converter>/<lang>/. A product may use any names, a case's own files'
+/// A file morphism's product is committed under via/<morphism>/<lang>/, which
+/// has nothing else, at every level of an input, and the morphism's own files
+/// stay under out/<morphism>/<lang>/. An input on which it errs has no
+/// via/<morphism>/<lang>/. A product may use any names, a case's own files'
 /// included, and an empty one is committed as no section. The tests past the
-/// converter run on the exports, suites over Script and Graph alike, and those
+/// morphism run on the exports, suites over Script and Graph alike, and those
 /// over Script and Graph run on the scripts too.
 #[test]
 fn test_chain() {
@@ -47,7 +47,7 @@ fn test_chain() {
         }
         s.contains(
             &u,
-            &["export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input."],
+            &["export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input."],
         );
         s.cat_input(PRICES);
         s.cat_input(NAMES);
@@ -188,14 +188,14 @@ fn test_chain() {
     });
 }
 
-/// A file converter writes files with t.write_file as a value converter does,
-/// under out/<converter>/<lang>/, as its outputs declare them. They are its
-/// case's own files, never part of its product: via/<converter>/<lang>/ has
+/// A file morphism writes files with t.write_file as a value morphism does,
+/// under out/<morphism>/<lang>/, as its outputs declare them. They are its
+/// case's own files, never part of its product: via/<morphism>/<lang>/ has
 /// only what its run returns, and the tests past it read only that.
 #[test]
-fn test_file_converter_write_file() {
-    run("TestFileConverterWriteFile", || {
-        let mut s = sandbox("TestFileConverterWriteFile", "chain");
+fn test_file_morphism_write_file() {
+    run("TestFileMorphismWriteFile", || {
+        let mut s = sandbox("TestFileMorphismWriteFile", "chain");
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.edit(
@@ -245,15 +245,15 @@ fn test_file_converter_write_file() {
     });
 }
 
-/// A file converter that writes a file under via/, as a pattern that
+/// A file morphism that writes a file under via/, as a pattern that
 /// matches paths there and elsewhere lets it, at the name an inputs file
 /// gives a file of its product, via/import/quote/A1, fails its case on that
 /// file, before the case's inputs are mapped. The update writes nothing for
-/// the case. Go: TestFileConverterWriteUnderVia.
+/// the case. Go: TestFileMorphismWriteUnderVia.
 #[test]
-fn test_file_converter_write_under_via() {
-    run("TestFileConverterWriteUnderVia", || {
-        let mut s = sandbox("TestFileConverterWriteUnderVia", "chain");
+fn test_file_morphism_write_under_via() {
+    run("TestFileMorphismWriteUnderVia", || {
+        let mut s = sandbox("TestFileMorphismWriteUnderVia", "chain");
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.edit(
@@ -262,7 +262,7 @@ fn test_file_converter_write_under_via() {
             insert("in/import/write/via/import/quote/A1", "3\n", "via/"),
         );
         let before = s.files_of(PRICES);
-        const WROTE: &str = "The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file converter's product.";
+        const WROTE: &str = "The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file morphism's product.";
         let r = s.normal("chain-via-writes", &[]);
         s.fails(&r, &[WROTE]);
         let r = s.update("chain-via-writes", &[]);
@@ -272,11 +272,11 @@ fn test_file_converter_write_under_via() {
     });
 }
 
-/// A file converter's test judges the converter's error through its t, as a
+/// A file morphism's test judges the morphism's error through its t, as a
 /// suite's test judges its code's, and the tests an input reaches through
-/// the converter read its flaws, as any other test does. A converter whose
+/// the morphism read its flaws, as any other test does. A morphism whose
 /// run judges nothing passes whether it errs or not. A case before which
-/// converting stopped runs nothing, so it has no verdict.
+/// the input stopped runs nothing, so it has no verdict.
 #[test]
 fn test_chain_expected_errors() {
     run("TestChainExpectedErrors", || {
@@ -350,7 +350,7 @@ fn test_chain_expected_errors() {
             &["export/looped: import makes a script with a cycle, on which resolve errs, and the export states.\nresolve: Resolves the parsed script, as its resolve/ tree says.\nresolve failed:\n  an error, and the input states none of circular, dangling: A1 -> A1: cycle"],
         );
 
-        // Converting stops before unclosed's evaluate, so its case runs
+        // The input stops before unclosed's evaluate, so its case runs
         // nothing: a gap that marks it marks a case with no verdict.
         s.edit(
             PRICES,
@@ -364,16 +364,16 @@ fn test_chain_expected_errors() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &["variant/unclosed/gaps, line 1, marks the case, and converting stopped at import, on evaluate's path, where the converter has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the converter or the input."],
+            &["variant/unclosed/gaps, line 1, marks the case, and the input stopped at import, on evaluate's path, where the morphism has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the morphism or the input."],
         );
         s.done();
     });
 }
 
-/// In a normal run, the tests past a file converter read its committed
+/// In a normal run, the tests past a file morphism read its committed
 /// product, as its committed outcome and error decide, so a change in what
-/// the converter makes fails its own test alone. A case before which
-/// converting stops at the committed outcome or error, or at a converter
+/// the morphism makes fails its own test alone. A case before which
+/// the input stops at the committed outcome or error, or at a morphism
 /// that fails on the committed product, may run in the update, and its
 /// committed files are then no orphans.
 #[test]
@@ -399,7 +399,7 @@ fn test_chain_reads_committed() {
         s.result(&r, "export/prices/list", Status::Pass);
         s.restore(PRICES, &clean, "restore it");
 
-        // A committed error stops converting at the converter, as the error
+        // A committed error stops the input at the morphism, as the error
         // it records would, and so does a committed outcome that is neither
         // passed nor failed. import passes on prices now, so the update
         // runs the cases past it, and their committed files are no orphans:
@@ -420,7 +420,7 @@ fn test_chain_reads_committed() {
             &[
                 "out/import/error.txt records an error, but the run has none.",
                 "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-                &format!("out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, out/import/error.txt, which a normal run reads.{keep}"),
+                &format!("out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has a committed error, out/import/error.txt, which a normal run reads.{keep}"),
             ],
         );
         s.restore(PRICES, &clean, "restore it");
@@ -436,7 +436,7 @@ fn test_chain_reads_committed() {
                 &[
                     &format!("out/import/outcome differs (-golden +got):\n- {outcome}\n+ passed\nIf the change is intended"),
                     "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-                    &format!("out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome \"{outcome}\", in out/import/outcome.{keep}"),
+                    &format!("out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome \"{outcome}\", in out/import/outcome.{keep}"),
                 ],
             );
             s.restore(PRICES, &clean, "restore it");
@@ -452,7 +452,7 @@ fn test_chain_reads_committed() {
             &[
                 "out/import/outcome has no golden.",
                 "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-                &format!("out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.{keep}"),
+                &format!("out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.{keep}"),
             ],
         );
         let r = s.update("chain", &[]);
@@ -461,7 +461,7 @@ fn test_chain_reads_committed() {
 
         // parse errs on the committed product, which import no longer
         // makes, and the update runs evaluate on what import makes now: the
-        // committed files of evaluate's case, where converting stops at
+        // committed files of evaluate's case, where the input stops at
         // parse, are no orphans either.
         s.edit(
             PRICES,
@@ -478,7 +478,7 @@ fn test_chain_reads_committed() {
             &[
                 "via/import/parse/error is a file of import's committed product, which this run of import doesn't make.",
                 "parse failed:\n  an error, and the input states none of malformed: a stale error\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs parse on another value than this run: it reruns import, whose committed outcome and product a normal run reads. Run it, fix what it reports, and read the diff before committing.",
-                &format!("out/evaluate/values.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.{keep}"),
+                &format!("out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.{keep}"),
             ],
         );
         let r = s.update("chain", &[]);
@@ -488,13 +488,13 @@ fn test_chain_reads_committed() {
     });
 }
 
-/// Converting stops at a converter that errs, before a file converter past
-/// it and every case past the file converter, in an update and as the
+/// The input stops at a morphism that errs, before a file morphism past
+/// it and every case past the file morphism, in an update and as the
 /// archive commits it.
 #[test]
-fn test_chain_past_a_failing_converter() {
-    run("TestChainPastAFailingConverter", || {
-        let mut s = sandbox("TestChainPastAFailingConverter", "chain-past");
+fn test_chain_past_a_failing_morphism() {
+    run("TestChainPastAFailingMorphism", || {
+        let mut s = sandbox("TestChainPastAFailingMorphism", "chain-past");
         let r = s.update("chain-past", &[]);
         s.passes(&r);
         s.cat_input("testdata/export/stuck.txtar");
@@ -524,12 +524,12 @@ fn test_chain_past_a_failing_converter() {
         s.contains(
             &n,
             &[
-                "export/stuck: converting stopped at unpack, on repack's path, where the converter returned an error, so it has no product for the input, and testdata/export/stuck.txtar, out/unpack/error.txt, records the error.",
-                "export/stuck: the converter repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/outcome, which records that converting stopped at unpack.",
+                "export/stuck: the input stopped at unpack, on repack's path, where the morphism returned an error, so it has no product for the input, and testdata/export/stuck.txtar, out/unpack/error.txt, records the error.",
+                "export/stuck: the morphism repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/outcome, which records that the input stopped at unpack.",
             ],
         );
 
-        // A file converter before which converting newly stops has no
+        // A file morphism before which the input newly stops has no
         // product: its committed one fails its test, and the update removes
         // it.
         let packed = "testdata/export/packed.txtar";
@@ -537,13 +537,13 @@ fn test_chain_past_a_failing_converter() {
             insert("flaws", "unterminated\n", "in/")(a);
             insert("in/unpack/error", "line 1: unclosed quote\n", "via/")(a);
         });
-        let stopped = "via/repack/evaluate/out/values.txt is recorded, and converting stopped at unpack, on repack's path, where the converter has no product for the input, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.";
+        let stopped = "via/repack/evaluate/out/values.txt is recorded, and the input stopped at unpack, on repack's path, where the morphism has no product for it, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.";
         let r = s.normal("chain-past", &[]);
         s.fails(&r, &[stopped]);
         let r = s.update("chain-past", &[]);
         s.fails(
             &r,
-            &["out/evaluate/values.txt is recorded, and converting stopped at unpack, on evaluate's path, where the converter has no product for the input."],
+            &["out/evaluate/values.txt is recorded, and the input stopped at unpack, on evaluate's path, where the morphism has no product for it."],
         );
         s.has_sections(
             packed,
@@ -557,7 +557,7 @@ fn test_chain_past_a_failing_converter() {
     });
 }
 
-/// An update's cases past a file converter read the product it makes, so
+/// An update's cases past a file morphism read the product it makes, so
 /// one update moves the product and what is past it together, the normal
 /// run after it passes, and a second changes nothing.
 #[test]
@@ -609,14 +609,14 @@ fn export_makes_a_product(a: &mut Archive) {
     drop_sections("in/export/error")(a);
 }
 
-/// A grid reaches Script through two file converters, export then import,
+/// A grid reaches Script through two file morphisms, export then import,
 /// each with its product under its via/. In a normal run, a committed
-/// outcome or error of export or import that stops converting before a case
+/// outcome or error of export or import that stops the input before a case
 /// past it may not be what the update does: the normal run runs export and
 /// import as the update does, so when export makes a product of the grid,
 /// the committed files of import's case and list's are their own, which the
-/// update keeps, however many converters back the committed outcome stops
-/// converting before them; when export errs on it, the update removes
+/// update keeps, however many morphisms back the committed outcome stops
+/// the input before them; when export errs on it, the update removes
 /// import's product.
 #[test]
 fn test_chain_twice() {
@@ -651,7 +651,7 @@ fn test_chain_twice() {
                 "out/export/outcome has no golden.",
                 "out/import/outcome differs (-golden +got):\n- passed\n+ stopped export",
                 &format!(
-                    "via/import/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has no committed outcome, out/export/outcome, which a normal run reads, so import has no product in this run.{}",
+                    "via/import/quote/A1 is recorded, and the input stopped at export, on import's path, where the morphism has no committed outcome, out/export/outcome, which a normal run reads, so import has no product in this run.{}",
                     update_runs("import", "export")
                 ),
             ],
@@ -668,7 +668,7 @@ fn test_chain_twice() {
         let r = s.update("chain-twice", &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input."],
+            &["out/list/files.txt is recorded, and the input stopped at export, on list's path, where the morphism has no product for it."],
         );
         s.has_sections(
             SHEET,
@@ -688,14 +688,14 @@ fn test_chain_twice() {
             "import's product back by hand",
             insert("via/import/rust/quote/A1", "3\n", "out/"),
         );
-        let stops_import = "via/import/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has a committed error, out/export/error.txt, which a normal run reads, so import has no product in this run.";
+        let stops_import = "via/import/quote/A1 is recorded, and the input stopped at export, on import's path, where the morphism has a committed error, out/export/error.txt, which a normal run reads, so import has no product in this run.";
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
             &[&format!("{stops_import}\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.")],
         );
 
-        // export makes a product of the grid again. Converting stops before
+        // export makes a product of the grid again. The input stops before
         // import at export's committed error, and before list at import's
         // committed outcome, which records it stopped at export, and the
         // update runs both.
@@ -711,7 +711,7 @@ fn test_chain_twice() {
                 "out/export/error.txt records an error, but the run has none.",
                 &format!("{stops_import}{}", update_runs("import", "export")),
                 &format!(
-                    "out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that converting stopped at export.{}",
+                    "out/list/files.txt is recorded, and the morphism import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that the input stopped at export.{}",
                     update_runs("list", "import")
                 ),
             ],
@@ -726,13 +726,13 @@ fn test_chain_twice() {
         s.same_files(SHEET, &clean);
 
         // import's committed outcome is edited to name foo, which is no
-        // converter. Converting stops before list at import, whose
+        // morphism. The input stops before list at import, whose
         // committed outcome the run reads, and list's outcome and messages
-        // name foo, as that outcome records: nothing checks the converter
+        // name foo, as that outcome records: nothing checks the morphism
         // it names against the path (#100). The update reruns import.
         s.edit(
             SHEET,
-            "import's committed outcome names no converter, by hand",
+            "import's committed outcome names no morphism, by hand",
             set("out/import/rust/outcome", "stopped foo\n"),
         );
         let r = s.normal("chain-twice", &[]);
@@ -742,7 +742,7 @@ fn test_chain_twice() {
                 "out/import/outcome differs (-golden +got):\n- stopped foo\n+ passed\nIf the change is intended",
                 "out/list/outcome differs (-golden +got):\n- passed\n+ stopped foo",
                 &format!(
-                    "out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped foo\", in out/import/outcome, which records that converting stopped at foo.{}",
+                    "out/list/files.txt is recorded, and the morphism import, on list's path, has the committed outcome \"stopped foo\", in out/import/outcome, which records that the input stopped at foo.{}",
                     update_runs("list", "import")
                 ),
             ],
@@ -752,7 +752,7 @@ fn test_chain_twice() {
         s.same_files(SHEET, &clean);
 
         // import's committed outcome says blocked, which is no outcome's
-        // state. It doesn't parse, so converting stops before list at
+        // state. It doesn't parse, so the input stops before list at
         // import itself, as list's outcome says, and the message quotes the
         // committed outcome. The update reruns import.
         s.edit(
@@ -767,7 +767,7 @@ fn test_chain_twice() {
                 "out/import/outcome differs (-golden +got):\n- blocked export\n+ passed\nIf the change is intended",
                 "out/list/outcome differs (-golden +got):\n- passed\n+ stopped import",
                 &format!(
-                    "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"blocked export\", in out/import/outcome.{}",
+                    "out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome \"blocked export\", in out/import/outcome.{}",
                     update_runs("list", "import")
                 ),
             ],
@@ -780,11 +780,11 @@ fn test_chain_twice() {
 }
 
 /// The advice a normal run gives on the committed files of a case before
-/// which it finds converting stopped, past a file converter, when the
+/// which it finds the input stopped, past a file morphism, when the
 /// update runs it. Go: updateRuns.
-fn update_runs(test: &str, converter: &str) -> String {
+fn update_runs(test: &str, morphism: &str) -> String {
     format!(
-        "\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs {test}: it reruns {converter}, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run."
+        "\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs {test}: it reruns {morphism}, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run."
     )
 }
 
@@ -795,7 +795,7 @@ const CHAIN_TWICE_SHARED: [ChildRun<'static>; 2] =
 
 /// A package that owns import but only uses export doesn't run export in a
 /// normal run, so it can't tell whether the update runs the cases past
-/// import before which converting stops at a committed outcome, and says to
+/// import before which the input stops at a committed outcome, and says to
 /// run the update before deleting their files. The update runs them.
 #[test]
 fn test_chain_twice_shared() {
@@ -826,7 +826,7 @@ fn test_chain_twice_shared() {
         let r = s.run("b", "chain-twice-b", true, &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
+            &["out/list/files.txt is recorded, and the input stopped at export, on list's path, where the morphism has no product for it.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
         );
         s.has_sections(
             SHEET,
@@ -850,7 +850,7 @@ fn test_chain_twice_shared() {
         let b = s.run("b", "chain-twice-b", false, &[]);
         s.fails(
             &b,
-            &["out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that converting stopped at export.\nOnly the package that owns export runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace does with list: a normal run reads export's committed outcome and product. Delete nothing by hand before it has run."],
+            &["out/list/files.txt is recorded, and the morphism import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that the input stopped at export.\nOnly the package that owns export runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace does with list: a normal run reads export's committed outcome and product. Delete nothing by hand before it has run."],
         );
         s.lacks(&b, &["export ran"]);
         s.edit(
@@ -872,7 +872,7 @@ fn test_chain_twice_shared() {
 /// export's committed product lacks the import/out/quote/A1 that export
 /// makes, so import makes no quote/A1; or has an import/error export
 /// doesn't make, so import errs on the grid. Each time the update reruns
-/// export, runs import as before, and changes nothing. When converting
+/// export, runs import as before, and changes nothing. When the input
 /// stops before import in the update, where export now errs on the grid, it
 /// removes import's product; when it writes nothing for export's case,
 /// where export's test now fails, it writes nothing for import's either,
@@ -950,16 +950,16 @@ fn test_chain_twice_stale_product() {
         s.fails(
             &r,
             &[
-                &format!("import failed:\n  no error, and the input states one of unterminated\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and converting stopped at export, on import's path, where the converter has no product for the input. Run it, fix what it reports, and read the diff before committing."),
-                &format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and converting stopped at export, on import's path, where the converter has no product for the input. It removes the file: read the diff before committing."),
-                &format!("out/list/files.txt differs (-golden +got):\n- 1 files\n+ 2 files\n  quote/A1 \"3\\n\"\n+ quote/Z9 \"9\\n\"\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run list: {reruns}, and converting stopped at export, on list's path, where the converter has no product for the input. Run it, fix what it reports, and read the diff before committing."),
+                &format!("import failed:\n  no error, and the input states one of unterminated\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and the input stopped at export, on import's path, where the morphism has no product for it. Run it, fix what it reports, and read the diff before committing."),
+                &format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and the input stopped at export, on import's path, where the morphism has no product for it. It removes the file: read the diff before committing."),
+                &format!("out/list/files.txt differs (-golden +got):\n- 1 files\n+ 2 files\n  quote/A1 \"3\\n\"\n+ quote/Z9 \"9\\n\"\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run list: {reruns}, and the input stopped at export, on list's path, where the morphism has no product for it. Run it, fix what it reports, and read the diff before committing."),
             ],
         );
         s.lacks(&r, &["Fix the code or the test"]);
         let r = s.update("chain-twice", &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input."],
+            &["out/list/files.txt is recorded, and the input stopped at export, on list's path, where the morphism has no product for it."],
         );
         s.has_sections(
             SHEET,
@@ -983,25 +983,25 @@ fn test_chain_twice_stale_product() {
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
-            &[&format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for import: {reruns}, and it writes nothing for the case of the converter export, on import's path. Fix what export's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run.")],
+            &[&format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for import: {reruns}, and it writes nothing for the case of the morphism export, on import's path. Fix what export's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run.")],
         );
         s.lacks(&r, &["which removes it"]);
         let before = s.snapshot();
         let r = s.update("chain-twice", &[]);
-        s.fails(&r, &["The case of the converter export, on import's path"]);
+        s.fails(&r, &["The case of the morphism export, on import's path"]);
         s.unchanged(&before);
         s.done();
     });
 }
 
 /// A normal run tells whether the update runs a case before which it finds
-/// converting stopped, on a perturbation's variant, by staging the variant
+/// the input stopped, on a perturbation's variant, by staging the variant
 /// as the update does, on what the perturbation makes, where the normal run
 /// reads the committed inputs. Here louder's committed inputs differ from
 /// what it makes, each way: they have an import/error louder doesn't make,
-/// so the update runs list, before which converting stops at the committed
+/// so the update runs list, before which the input stops at the committed
 /// error; or a stale delete hides the import/error louder makes, so
-/// converting stops before list in the update too, which writes the
+/// the input stops before list in the update too, which writes the
 /// import/error.txt for which the normal run, on the committed inputs,
 /// finds no error.
 #[test]
@@ -1040,7 +1040,7 @@ fn test_chain_variant_as_update() {
                 &format!("import failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nThe variant states what louder gives, and each flaw it keeps that the base states. Here, that is nothing.\n{runs_import} Run it, fix what it reports, and read the diff before committing."),
                 &format!("perturbation/louder/via/import/quote/A1 is recorded, and import has no product for the input in this run.\n{runs_import} Its run may still make the file: delete nothing by hand before it has run."),
                 &format!("perturbation/louder/out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{runs} What it writes for the case, if anything, is its run's."),
-                &format!("perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.\n{runs} Delete nothing by hand before it has run."),
+                &format!("perturbation/louder/out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.\n{runs} Delete nothing by hand before it has run."),
             ],
         );
         s.edit(
@@ -1069,14 +1069,12 @@ fn test_chain_variant_as_update() {
                 )(a);
             },
         );
-        let orphan = "perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter ";
-        let delete_by_hand = "\nIf the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+        let orphan = "perturbation/louder/out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism ";
+        let delete_by_hand = "\nIf the case should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
         let r = s.update("chain", &[]);
         s.fails(
             &r,
-            &[&format!(
-                "{orphan}has no product for the input.{delete_by_hand}"
-            )],
+            &[&format!("{orphan}has no product for it.{delete_by_hand}")],
         );
         s.has_sections(
             PRICES,
@@ -1122,9 +1120,7 @@ fn test_chain_variant_as_update() {
         let r = s.update("chain", &[]);
         s.fails(
             &r,
-            &[&format!(
-                "{orphan}has no product for the input.{delete_by_hand}"
-            )],
+            &[&format!("{orphan}has no product for it.{delete_by_hand}")],
         );
         s.has_sections(
             PRICES,
@@ -1139,7 +1135,7 @@ fn test_chain_variant_as_update() {
 }
 
 /// A normal run tells what the update does with a case past a file
-/// converter, before which it finds converting stopped or which it skips,
+/// morphism, before which it finds the input stopped or which it skips,
 /// by the test's probe too, on the value the update stages, and says it of
 /// the case's outcome and its files. Here import's committed outcome or
 /// product is stale. import now makes evaluate/probe, so the update skips
@@ -1173,7 +1169,7 @@ fn test_chain_probe_as_update() {
                 )(a);
             },
         );
-        let stopped = "converting stopped at import, on evaluate's path, where the converter has the committed outcome \"panicked\", in out/import/outcome.";
+        let stopped = "the input stopped at import, on evaluate's path, where the morphism has the committed outcome \"panicked\", in out/import/outcome.";
         let skips = format!(
             "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace skips evaluate: {reruns}, and evaluate's probe says the input isn't for it: the script says evaluate is not for it"
         );
@@ -1184,7 +1180,7 @@ fn test_chain_probe_as_update() {
                 &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{skips}\nIt writes the outcome \"skipped the script says evaluate is not for it\", not this one."),
                 &format!("out/evaluate/values.txt is recorded, and {stopped}\n{skips}\nIf the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."),
                 &format!(
-                    "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/outcome.{}",
+                    "out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome \"panicked\", in out/import/outcome.{}",
                     update_runs("list", "import")
                 ),
             ],
@@ -1421,8 +1417,8 @@ fn test_chain_probe_as_update() {
     });
 }
 
-/// When a normal run finds converting stopped before a case past a file
-/// converter, and in the update it stops at another converter, the normal
+/// When a normal run finds the input stopped before a case past a file
+/// morphism, and in the update it stops at another morphism, the normal
 /// run says what outcome the update writes. When the update runs the case,
 /// it says that what the update writes is the run's, which may be nothing.
 /// Here import's committed outcome is stale, and import now makes a script
@@ -1453,7 +1449,7 @@ fn test_chain_outcome_as_update() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run evaluate: {reruns}, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input. It writes the outcome \"stopped resolve\", not this one.")],
+            &[&format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run evaluate: {reruns}, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it. It writes the outcome \"stopped resolve\", not this one.")],
         );
         s.lacks(&r, &["runs evaluate"]);
         let r = s.update("chain", &[]);
@@ -1477,14 +1473,14 @@ fn test_chain_outcome_as_update() {
             },
         );
         let nothing = format!(
-            "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for list: {reruns}, and it writes nothing for the case of the converter import, on list's path."
+            "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for list: {reruns}, and it writes nothing for the case of the morphism import, on list's path."
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
                 &format!("out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{nothing} Fix what import's case reports."),
-                &format!("out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/outcome.\n{nothing} Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run."),
+                &format!("out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome \"panicked\", in out/import/outcome.\n{nothing} Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run."),
             ],
         );
         s.lacks(&r, &["runs list"]);
@@ -1529,10 +1525,10 @@ fn test_chain_outcome_as_update() {
     });
 }
 
-/// A case past a file converter that runs on a stale committed product, and
+/// A case past a file morphism that runs on a stale committed product, and
 /// no longer produces a file it commits, may write it in the update, which
-/// runs the case on what the converter makes: the normal run says to delete
-/// nothing by hand. When the committed product is what the converter makes,
+/// runs the case on what the morphism makes: the normal run says to delete
+/// nothing by hand. When the committed product is what the morphism makes,
 /// the update's run is this run, and the file is an orphan.
 #[test]
 fn test_chain_orphan_as_update() {
@@ -1580,14 +1576,14 @@ fn test_chain_orphan_as_update() {
     });
 }
 
-/// An update removes the product of a converter that now errs, where
-/// converting stops before the cases past it, their committed files orphans
+/// An update removes the product of a morphism that now errs, where
+/// the input stops before the cases past it, their committed files orphans
 /// that it leaves. A committed product beside an error fails the
-/// converter's test.
+/// morphism's test.
 #[test]
-fn test_chain_converter_now_errs() {
-    run("TestChainConverterNowErrs", || {
-        let mut s = sandbox("TestChainConverterNowErrs", "chain");
+fn test_chain_morphism_now_errs() {
+    run("TestChainMorphismNowErrs", || {
+        let mut s = sandbox("TestChainMorphismNowErrs", "chain");
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.edit(NAMES, "import now errs on names, which says so", |a| {
@@ -1598,11 +1594,11 @@ fn test_chain_converter_now_errs() {
                 "in/import/out/",
             )(a);
         });
-        let orphan = "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter ";
+        let orphan = "out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism ";
         let u = s.update("chain", &[]);
         s.fails(
             &u,
-            &[&format!("{orphan}has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
+            &[&format!("{orphan}has no product for it.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
         );
         s.cat_input(NAMES);
         s.has_sections(
@@ -1622,7 +1618,7 @@ fn test_chain_converter_now_errs() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("{orphan}has a committed error, out/import/error.txt, which a normal run reads.\nIf the case should run, fix the converter or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
+            &[&format!("{orphan}has a committed error, out/import/error.txt, which a normal run reads.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
         );
 
         s.edit(
@@ -1684,7 +1680,7 @@ fn test_chain_declined() {
     });
 }
 
-/// A gap that marks a file converter's case marks its product with
+/// A gap that marks a file morphism's case marks its product with
 /// its files. No update writes either; one whose product changed writes the
 /// cases past it from the new product, which then fail in normal runs until
 /// the known gap is resolved. Here import's test fails on names, which has
@@ -1808,11 +1804,11 @@ fn import_errs_on_empty(a: &mut Archive) {
     )(a);
 }
 
-/// The cases past a file converter's known gap part from normal runs
-/// whenever the converter newly has a product or newly has none, as they do
-/// when its product changes: an update writes them from what the converter
+/// The cases past a file morphism's known gap part from normal runs
+/// whenever the morphism newly has a product or newly has none, as they do
+/// when its product changes: an update writes them from what the morphism
 /// does now, and a normal run reads what the case commits. empty's product
-/// is empty, so only the converter's error tells the two apart, in either
+/// is empty, so only the morphism's error tells the two apart, in either
 /// direction. import's test fails on empty either way, through its
 /// import/errorf. Go: TestChainKnownGapOutcome, its subtest a product to an
 /// error.
@@ -1934,7 +1930,7 @@ fn test_chain_known_gap_outcome_an_error_to_a_product() {
 
 const QUOTED: &str = "testdata/export/quoted.txtar";
 
-/// Past a file converter, RenderError receives the converter's product as
+/// Past a file morphism, RenderError receives the morphism's product as
 /// the view: the one it makes in an update, and the one committed in a
 /// normal run.
 #[test]
@@ -1967,8 +1963,8 @@ fn test_chain_render_error() {
     });
 }
 
-/// An update writes the cases past a file converter only when it writes the
-/// converter's case, since a normal run reads what that case commits. Here
+/// An update writes the cases past a file morphism only when it writes the
+/// morphism's case, since a normal run reads what that case commits. Here
 /// import now errs on quoted, and the renderer panics on its error, so no
 /// update writes import's case, and its committed product and outcome stay:
 /// the cases past it run nothing, and the update writes nothing for them.
@@ -1996,7 +1992,7 @@ fn test_chain_held_back() {
         for test in ["evaluate", "parse", "resolve"] {
             s.fails(
                 &u,
-                &[&format!("The case of the converter import, on {test}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.")],
+                &[&format!("The case of the morphism import, on {test}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.")],
             );
         }
         s.unchanged(&before);
@@ -2004,7 +2000,7 @@ fn test_chain_held_back() {
     });
 }
 
-/// A file converter's known gap whose run differs, and that an update
+/// A file morphism's known gap whose run differs, and that an update
 /// couldn't write even with no gap, keeps the update from writing the
 /// cases past it, so it doesn't say an update writes them.
 #[test]
@@ -2032,7 +2028,7 @@ fn test_chain_known_gap_unwritable() {
             &u,
             &[
                 "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.",
-                "The case of the converter import, on parse's path",
+                "The case of the morphism import, on parse's path",
             ],
         );
         s.lacks(&u, &["The cases past import fail in normal runs"]);
@@ -2041,7 +2037,7 @@ fn test_chain_known_gap_unwritable() {
     });
 }
 
-/// From a corpus type, a path through a file converter counts, so a second
+/// From a corpus type, a path through a file morphism counts, so a second
 /// path to a type a test consumes fails the run before any case runs.
 #[test]
 fn test_chain_two_paths() {
@@ -2061,9 +2057,9 @@ fn test_chain_two_paths() {
     });
 }
 
-/// A product no harness directory can keep fails the converter's case,
-/// naming the file. A normal run's cases past the converter read the
-/// committed product still; an update writes nothing for the converter, nor
+/// A product no harness directory can keep fails the morphism's case,
+/// naming the file. A normal run's cases past the morphism read the
+/// committed product still; an update writes nothing for the morphism, nor
 /// for the cases past it, which fail.
 #[test]
 fn test_chain_product_problems() {
@@ -2160,12 +2156,12 @@ Fix import's jenny"#,
 
 /// How an update fails names' list, which it holds back when it writes
 /// nothing for import's case. Go: listHeldBack.
-const LIST_HELD_BACK: &str = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.";
+const LIST_HELD_BACK: &str = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.";
 
-/// A file converter's jenny faults where its own check fails, as on two
+/// A file morphism's jenny faults where its own check fails, as on two
 /// files at one path, or at paths that differ only by case, and where the
 /// Run returns files jenny refuses, as a tree that fails to render. A fault
-/// fails the converter's case whatever its test decides, and an update
+/// fails the morphism's case whatever its test decides, and an update
 /// writes nothing for the case, nor for the cases past it. An error the
 /// generator returns is no fault: it means only that the input has no
 /// product, and the test judges it.
@@ -2230,7 +2226,7 @@ fn test_chain_jenny_faults() {
         let r = s.update("chain", &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
+            &["out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no product for it."],
         );
         s.has_sections(
             NAMES,
@@ -2247,7 +2243,7 @@ fn test_chain_jenny_faults() {
     });
 }
 
-/// A file converter's error is the one its generator returned, through the
+/// A file morphism's error is the one its generator returned, through the
 /// jenny's own wrapping, so the project's Codes finds it, as Go's errors.As
 /// does.
 #[test]
@@ -2304,8 +2300,8 @@ fn test_chain_codes_through_jenny() {
     });
 }
 
-/// A corpus check's Case holds a file converter's committed product, which
-/// it reads when the converter now makes another.
+/// A corpus check's Case holds a file morphism's committed product, which
+/// it reads when the morphism now makes another.
 #[test]
 fn test_chain_check() {
     run("TestChainCheck", || {
@@ -2336,7 +2332,7 @@ fn test_chain_check() {
             || text.contains(&format!(" {} ", rust_test("parse")))
         {
             s.error(format!(
-                "a test that isn't a file converter has a product:\n{text}"
+                "a test that isn't a file morphism has a product:\n{text}"
             ));
         }
         s.edit(
@@ -2353,20 +2349,20 @@ fn test_chain_check() {
     });
 }
 
-/// A path: the corpus it runs from, and the converters on it, nearest
+/// A path: the corpus it runs from, and the morphisms on it, nearest
 /// first.
-fn path(corpus: &str, converters: &[&str]) -> registry::Path {
+fn path(corpus: &str, morphisms: &[&str]) -> registry::Path {
     registry::Path {
         corpus: corpus.to_owned(),
-        converters: converters.iter().map(|l| l.to_string()).collect(),
+        morphisms: morphisms.iter().map(|l| l.to_string()).collect(),
     }
 }
 
-/// A case's path runs through a file converter whose product is another
+/// A case's path runs through a file morphism whose product is another
 /// corpus type, on to the case's own corpus type: an export's case of
 /// evaluate is built through resolve, parse and import, and a script's, of
 /// the type import makes, through resolve and parse. Past two file
-/// converters, the path runs through both. The registry records each path,
+/// morphisms, the path runs through both. The registry records each path,
 /// and a check reads it there. Go: TestChainCheckPaths, one subtest.
 fn chain_check_paths(
     name: &str,
@@ -2397,7 +2393,7 @@ fn test_chain_check_paths_through_import() {
             "through_import",
             "chain",
             "chain-paths",
-            "export evaluate/rust: through resolve/rust, parse/rust, import/rust\nexport import/rust: through no converter\nexport list/rust: through import/rust\nexport parse/rust: through import/rust\nexport resolve/rust: through parse/rust, import/rust\nscript evaluate/rust: through resolve/rust, parse/rust\nscript list/rust: through no converter\nscript parse/rust: through no converter\nscript resolve/rust: through parse/rust\n",
+            "export evaluate/rust: through resolve/rust, parse/rust, import/rust\nexport import/rust: through no morphism\nexport list/rust: through import/rust\nexport parse/rust: through import/rust\nexport resolve/rust: through parse/rust, import/rust\nscript evaluate/rust: through resolve/rust, parse/rust\nscript list/rust: through no morphism\nscript parse/rust: through no morphism\nscript resolve/rust: through parse/rust\n",
             &[
                 (
                     "suite evaluate",
@@ -2410,9 +2406,9 @@ fn test_chain_check_paths_through_import() {
                     "suite list",
                     vec![path("export", &["import"]), path("script", &[])],
                 ),
-                ("converter import", vec![path("export", &[])]),
+                ("morphism import", vec![path("export", &[])]),
                 (
-                    "converter resolve",
+                    "morphism resolve",
                     vec![
                         path("export", &["parse", "import"]),
                         path("script", &["parse"]),
@@ -2430,7 +2426,7 @@ fn test_chain_check_paths_through_export_and_import() {
             "through_export_and_import",
             "chain-twice",
             "chain-twice-paths",
-            "grid export/rust: through no converter\ngrid import/rust: through export/rust\ngrid list/rust: through import/rust, export/rust\n",
+            "grid export/rust: through no morphism\ngrid import/rust: through export/rust\ngrid list/rust: through import/rust, export/rust\n",
             &[
                 (
                     "suite list",
@@ -2441,7 +2437,7 @@ fn test_chain_check_paths_through_export_and_import() {
                     ],
                 ),
                 (
-                    "converter import",
+                    "morphism import",
                     vec![path("export", &[]), path("grid", &["export"])],
                 ),
             ],
@@ -2491,22 +2487,22 @@ fn evaluate_of(g: &mut registry::Registry) -> &mut registry::Suite {
         .expect("the registry records evaluate")
 }
 
-/// The converter of a registry by its name.
-fn converter_of<'g>(g: &'g mut registry::Registry, name: &str) -> &'g mut registry::Converter {
-    g.converters
+/// The morphism of a registry by its name.
+fn morphism_of<'g>(g: &'g mut registry::Registry, name: &str) -> &'g mut registry::Morphism {
+    g.morphisms
         .iter_mut()
         .find(|l| l.name == name)
-        .unwrap_or_else(|| panic!("the registry records no converter {name}"))
+        .unwrap_or_else(|| panic!("the registry records no morphism {name}"))
 }
 
 /// A check reads the path of each test over the corpus root from the
 /// registry of the package that owns it, so a case of a test that another
-/// package runs through converters it only uses carries the path that
+/// package runs through morphisms it only uses carries the path that
 /// package's registry records. A registry entry that doesn't give one path
 /// from each corpus its test runs over, in the order of its corpora, can't
-/// be read, and so can't one whose path names a converter the registry
+/// be read, and so can't one whose path names a morphism the registry
 /// doesn't list, or the test itself, whether the test is the package's or a
-/// converter it uses, and so can't one whose inputs, for an output, name no
+/// morphism it uses, and so can't one whose inputs, for an output, name no
 /// statement of Inputs, or one registration refuses there, or one that
 /// lists a corpus check twice, or gives no list of them: a normal run
 /// refuses the registry, so no check reads cases, and the root-package
@@ -2531,7 +2527,7 @@ fn test_chain_shared_check_paths() {
             "testdata/hypercase/rust/b/registry.json",
         );
         s.cat(findings);
-        let want = "export evaluate/rust: through resolve/rust, parse/rust, import/rust\nexport import/rust: through no converter\nexport list/rust: through import/rust\nexport parse/rust: through import/rust\nexport resolve/rust: through parse/rust, import/rust\n";
+        let want = "export evaluate/rust: through resolve/rust, parse/rust, import/rust\nexport import/rust: through no morphism\nexport list/rust: through import/rust\nexport parse/rust: through import/rust\nexport resolve/rust: through parse/rust, import/rust\n";
         let got = String::from_utf8_lossy(&s.read(findings)).into_owned();
         if got != want {
             s.error(format!("the cases' paths are\n{got}\nwant\n{want}"));
@@ -2547,7 +2543,7 @@ fn test_chain_shared_check_paths() {
                     ],
                 ),
                 (
-                    "converter resolve",
+                    "morphism resolve",
                     vec![
                         path("export", &["parse", "import"]),
                         path("script", &["parse"]),
@@ -2648,14 +2644,12 @@ fn test_chain_shared_check_paths() {
             &mut s,
             reg,
             &clean,
-            "name a converter b's registry doesn't list on evaluate's path from export, by hand",
-            |g| {
-                evaluate_of(g).paths[0].converters = vec!["resolve".to_owned(), "nosuch".to_owned()]
-            },
+            "name a morphism b's registry doesn't list on evaluate's path from export, by hand",
+            |g| evaluate_of(g).paths[0].morphisms = vec!["resolve".to_owned(), "nosuch".to_owned()],
         );
         refused(
             &mut s,
-            "the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no converter of that name, where every converter on a test's path is one its package registers",
+            "the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no morphism of that name, where every morphism on a test's path is one its package registers",
         );
         edit_by_hand(
             &mut s,
@@ -2708,14 +2702,14 @@ fn test_chain_shared_check_paths() {
             "the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none",
         );
 
-        // The converters b uses are held to the same rules as its tests.
+        // The morphisms b uses are held to the same rules as its tests.
         edit_by_hand(
             &mut s,
             reg,
             &clean,
-            "drop the paths from export of the converters b uses, parse and resolve, from b's registry, by hand",
+            "drop the paths from export of the morphisms b uses, parse and resolve, from b's registry, by hand",
             |g| {
-                for l in &mut g.converters {
+                for l in &mut g.morphisms {
                     if l.name == "parse" || l.name == "resolve" {
                         l.paths.retain(|p| p.corpus != "export");
                     }
@@ -2725,7 +2719,7 @@ fn test_chain_shared_check_paths() {
         refused(
             &mut s,
             &format!(
-                "the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/{rule}"
+                "the morphism parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/{rule}"
             ),
         );
         edit_by_hand(
@@ -2733,11 +2727,11 @@ fn test_chain_shared_check_paths() {
             reg,
             &clean,
             "name resolve on its own path from script in b's registry, by hand",
-            |g| converter_of(g, "resolve").paths[1].converters = vec!["resolve".to_owned()],
+            |g| morphism_of(g, "resolve").paths[1].morphisms = vec!["resolve".to_owned()],
         );
         refused(
             &mut s,
-            "the converter resolve's path from testdata/script/ names the converter itself, where a test's path names the converters before it",
+            "the morphism resolve's path from testdata/script/ names the morphism itself, where a test's path names the morphisms before it",
         );
         s.same(findings, want.as_bytes());
         s.write(reg, &clean, "restore it");
@@ -2747,13 +2741,13 @@ fn test_chain_shared_check_paths() {
     });
 }
 
-/// A package that uses a converter reaches it from each corpus by the path
-/// the converter's owner records. Here . owns parse and resolve over script
+/// A package that uses a morphism reaches it from each corpus by the path
+/// the morphism's owner records. Here . owns parse and resolve over script
 /// alone, and ./b, which uses them, reaches them from export too, through
 /// import, which it owns. No package writes the cases of parse and resolve
 /// that ./b's cases of export are built through, as the paths check finds,
-/// and the root-package check fails once for each converter. Applying the
-/// first way each failure states, . running the converter over export by
+/// and the root-package check fails once for each morphism. Applying the
+/// first way each failure states, . running the morphism over export by
 /// ./b's path, makes every run pass: . registers export's corpus type and
 /// uses import. A registry edited by hand back to the conflict brings the
 /// failures back, and the update, which they name where a registry is
@@ -2768,15 +2762,15 @@ fn test_chain_root_check_used_path() {
         s.passes(&r);
         s.cat("testdata/hypercase/rust/_top/checks/paths.txt");
         let failures = [
-            "the converter parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
-            "the converter resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
+            "the morphism parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
+            "the morphism resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
         ];
         let r = s.normal("used-fewer-a", &[]);
         s.fails(&r, &failures);
         let n = r.count(" is used by ");
         if n != failures.len() {
             s.error(format!(
-                "the root-package check fails {n} times on converters used otherwise than their owner reaches them, and should fail {} times",
+                "the root-package check fails {n} times on morphisms used otherwise than their owner reaches them, and should fail {} times",
                 failures.len()
             ));
         }
@@ -2798,7 +2792,7 @@ fn test_chain_root_check_used_path() {
         // export as ./b does: the failures are back, and the update ends them.
         let clean = s.read("testdata/hypercase/rust/_top/registry.json");
         let mut g = registry::parse(&clean).unwrap_or_else(|e| panic!("{e}"));
-        for l in &mut g.converters {
+        for l in &mut g.morphisms {
             if l.name == "parse" || l.name == "resolve" {
                 l.corpora.retain(|c| c != "export");
                 l.paths.retain(|p| p.corpus != "export");
@@ -2840,14 +2834,14 @@ fn test_chain_root_check_used_unowned() {
         s.fails(
             &r,
             &[
-                "the converter import/rust is used by ./b, and no package owns it, so its error is recorded nowhere.",
-                "the converter parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
-                "the converter resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
+                "the morphism import/rust is used by ./b, and no package owns it, so its error is recorded nowhere.",
+                "the morphism parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
+                "the morphism resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
             ],
         );
         let n = r.count(" is used by ");
         if n != 3 {
-            s.error(format!("the root-package check fails {n} times on used converters, and should fail 3 times: once for import, and once for each of parse and resolve"));
+            s.error(format!("the root-package check fails {n} times on used morphisms, and should fail 3 times: once for import, and once for each of parse and resolve"));
         }
 
         // . registers export and owns import.
@@ -2864,7 +2858,7 @@ fn test_chain_root_check_used_unowned() {
 }
 
 /// ./b's tests are removed, and its registry, edited by hand, gives its
-/// converters no paths, so it can't be read. A normal run refuses it as a
+/// morphisms no paths, so it can't be read. A normal run refuses it as a
 /// registry in a package with no tests/*.rs file, which it tells before it
 /// parses the registry, and says to delete it, and the root package's
 /// corpus check reads no cases. An update fails on it not at all, twice:
@@ -2889,13 +2883,13 @@ fn test_update_unreadable_untested() {
         );
         let mut g = registry::parse(&s.read("testdata/hypercase/rust/b/registry.json"))
             .unwrap_or_else(|e| panic!("{e}"));
-        for l in &mut g.converters {
+        for l in &mut g.morphisms {
             l.paths = Vec::new();
         }
         s.write(
             "testdata/hypercase/rust/b/registry.json",
             &g.marshal(),
-            "drop the paths of b's converters, by hand",
+            "drop the paths of b's morphisms, by hand",
         );
         let (refused, check) = (
             untested_refusal("testdata/hypercase/rust/b/registry.json"),
@@ -2958,12 +2952,12 @@ fn test_update_malformed_paths() {
         let (clean_a, clean_b) = (s.read(reg_a), s.read(reg_b));
         for reg in [reg_a, reg_b] {
             let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{e}"));
-            converter_of(&mut g, "parse")
+            morphism_of(&mut g, "parse")
                 .paths
                 .retain(|p| p.corpus != "export");
             s.write(reg, &g.marshal(), "drop parse's path from export, by hand");
         }
-        let why = "the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order";
+        let why = "the morphism parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order";
         s.remove(
             "testdata/.hypercase.lock",
             "the lock, which the update takes to write the files of an archive's cases",
@@ -3003,8 +2997,8 @@ fn test_update_malformed_paths() {
     });
 }
 
-/// In a package's harness directory, a product, via/<converter>/, of no
-/// file converter the package owns over the corpus is a stale entry, which
+/// In a package's harness directory, a product, via/<morphism>/, of no
+/// file morphism the package owns over the corpus is a stale entry, which
 /// the package's run reports by its path from the top, as it does a
 /// variant's.
 #[test]
@@ -3013,7 +3007,7 @@ fn test_chain_root_check() {
         let mut s = sandbox("TestChainRootCheck", "chain");
         let r = s.update("chain", &[]);
         s.passes(&r);
-        s.edit(PRICES, "products no file converter makes", |a| {
+        s.edit(PRICES, "products no file morphism makes", |a| {
             insert("via/nobody/rust/quote/A1", "3\n", "out/")(a);
             insert("via/parse/rust/quote/A1", "3\n", "out/")(a);
             insert(
@@ -3026,9 +3020,9 @@ fn test_chain_root_check() {
         s.fails(
             &r,
             &[
-                "testdata/hypercase/rust/_top/export/prices.hypercase/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
-                "testdata/hypercase/rust/_top/export/prices.hypercase/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.",
-                "testdata/hypercase/rust/_top/export/prices.hypercase/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.",
+                "testdata/hypercase/rust/_top/export/prices.hypercase/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism nobody over testdata/export/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
+                "testdata/hypercase/rust/_top/export/prices.hypercase/variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism nobody over testdata/export/.",
+                "testdata/hypercase/rust/_top/export/prices.hypercase/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism parse over testdata/export/.",
             ],
         );
         s.result(&r, "export/prices/import", Status::Pass);
@@ -3084,7 +3078,7 @@ const CHAIN_SHARED: [ChildRun<'static>; 2] = [child("", "chain-a"), child("b", "
 
 /// Across packages. The root package owns import, parse and resolve; ./b
 /// uses them, and owns evaluate, list and the perturbation louder. A
-/// package that only uses a file converter reads its committed product in a
+/// package that only uses a file morphism reads its committed product in a
 /// normal run, and doesn't run it; its update runs it, and writes only its
 /// own sections. import's owner writes its product in louder's variant, and
 /// louder's owner the variant's inputs.
@@ -3160,7 +3154,7 @@ fn test_chain_shared() {
 
         // b doesn't run import in a normal run, so it can't tell whether
         // import makes a product of prices now, and its advice keeps the
-        // files of its cases before which converting stops at import's
+        // files of its cases before which the input stops at import's
         // missing outcome.
         s.edit(
             PRICES,
@@ -3170,7 +3164,7 @@ fn test_chain_shared() {
         let b = s.run("b", "chain-b", false, &[]);
         s.fails(
             &b,
-            &["out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.\nOnly the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run."],
+            &["out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.\nOnly the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace does with list: a normal run reads import's committed outcome and product. Delete nothing by hand before it has run."],
         );
         s.lacks(&b, &["import ran"]);
         s.restore(PRICES, &clean, "restore it");
@@ -3210,13 +3204,13 @@ fn test_chain_shared() {
     });
 }
 
-/// A package that uses a file converter another package owns needn't
-/// register the flaws the converter reads: the owner checks them, and the
-/// user's cases past the converter run.
+/// A package that uses a file morphism another package owns needn't
+/// register the flaws the morphism reads: the owner checks them, and the
+/// user's cases past the morphism run.
 #[test]
-fn test_chain_used_converter_reads() {
-    run("TestChainUsedConverterReads", || {
-        let mut s = sandbox("TestChainUsedConverterReads", "chain-shared");
+fn test_chain_used_morphism_reads() {
+    run("TestChainUsedMorphismReads", || {
+        let mut s = sandbox("TestChainUsedMorphismReads", "chain-shared");
         // ./b's update runs first: the paths check of . reads ./b's registry,
         // which ./b's update rewrites.
         let r = s.run("b", "used-unregistered-b", true, &[]);
@@ -3233,10 +3227,10 @@ fn test_chain_used_converter_reads() {
 }
 
 // TestChainSharedProjects: in an update, a package that only uses a file
-// converter keeps from writing the cases past it only on what keeps the
-// converter's case unwritten under any Project: its own Project doesn't
-// judge the converter's case, and the owner's may differ. So what the
-// owner's Project alone does to the converter's case, the using package's
+// morphism keeps from writing the cases past it only on what keeps the
+// morphism's case unwritten under any Project: its own Project doesn't
+// judge the morphism's case, and the owner's may differ. So what the
+// owner's Project alone does to the morphism's case, the using package's
 // update can't follow.
 
 /// b's renderer panics on import's error, and import's owner's doesn't: the
@@ -3316,13 +3310,13 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
             &r,
             &[
                 "The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this case.",
-                "The case of the converter import, on parse's path",
+                "The case of the morphism import, on parse's path",
             ],
         );
             let r = s.run("b", "chain-b", true, &[]);
             s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
+            &["out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no product for it."],
         );
             s.has_sections(
                 PRICES,
@@ -3382,11 +3376,11 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
     );
 }
 
-/// How an update holds back a case past import, on a converter whose case
+/// How an update holds back a case past import, on a morphism whose case
 /// has a problem. Go: TestChainSharedProjects's heldBack.
 fn held_back(name: &str, about: &str, test: &str, desc: &str) -> String {
     format!(
-        "export/{name}: {about}\n{test}: {desc}\nThe case of the converter import, on {test}'s path, has a problem, which that case reports, in the package that owns it."
+        "export/{name}: {about}\n{test}: {desc}\nThe case of the morphism import, on {test}'s path, has a problem, which that case reports, in the package that owns it."
     )
 }
 
@@ -3448,7 +3442,7 @@ fn test_chain_shared_projects_a_failing_test_or_an_undeclared_product_file() {
             &[
                 "import failed:\n  an error, and the input states none of unterminated: import: the generator's error",
                 "via/import/stray/x is not declared.",
-                "The case of the converter import, on parse's path",
+                "The case of the morphism import, on parse's path",
             ],
         );
             s.unchanged(&before);
@@ -3461,34 +3455,34 @@ fn test_chain_shared_projects_a_failing_test_or_an_undeclared_product_file() {
 /// differ. Go: step5_rootcheck_test.go's staleRegistry.
 const STALE_REGISTRY: &str = " If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.";
 
-// TestChainConverterEntries: the registries disagree when those that own
-// or use a converter record it differently, which fails the normal run once
-// per converter, naming the packages and each field that differs. A package
-// that only uses a file converter tells by its own declaration whether an
-// update writes the converter's case, and so the cases past it, and one
-// that uses any converter stages the cases past it by its own declaration,
-// so it must declare the converter as the owner does. A registry in a
+// TestChainMorphismEntries: the registries disagree when those that own
+// or use a morphism record it differently, which fails the normal run once
+// per morphism, naming the packages and each field that differs. A package
+// that only uses a file morphism tells by its own declaration whether an
+// update writes the morphism's case, and so the cases past it, and one
+// that uses any morphism stages the cases past it by its own declaration,
+// so it must declare the morphism as the owner does. A registry in a
 // package with no tests/*.rs file isn't compared.
 
 /// How a normal run starts its failure over import's entries.
-const BREAKAGE: &str = "the registries of the workspace-root corpus disagree: the registries that own or use the converter import/rust differ in ";
+const BREAKAGE: &str = "the registries of the workspace-root corpus disagree: the registries that own or use the morphism import/rust differ in ";
 
-/// How a normal run ends its failure over a file converter's entries.
-fn converter_entries_fix() -> String {
+/// How a normal run ends its failure over a file morphism's entries.
+fn morphism_entries_fix() -> String {
     format!(
-        "\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
+        "\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it. Declare the morphism once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
     )
 }
 
 /// ./b uses a copy of import that declares no outputs, so its update writes
 /// none of the cases past import, on an error.txt it doesn't declare, where
-/// the owner's update writes import's case. Go: TestChainConverterEntries,
+/// the owner's update writes import's case. Go: TestChainMorphismEntries,
 /// its subtest a copy with no outputs.
 #[test]
-fn test_chain_converter_entries_a_copy_with_no_outputs() {
-    run("TestChainConverterEntries/a_copy_with_no_outputs", || {
+fn test_chain_morphism_entries_a_copy_with_no_outputs() {
+    run("TestChainMorphismEntries/a_copy_with_no_outputs", || {
         let mut s = sandbox(
-            "TestChainConverterEntries/a_copy_with_no_outputs",
+            "TestChainMorphismEntries/a_copy_with_no_outputs",
             "chain-shared",
         );
         s.write(
@@ -3504,7 +3498,7 @@ fn test_chain_converter_entries_a_copy_with_no_outputs() {
         let r = s.run("b", "chain-b-nooutputs", true, &[]);
         s.fails(
             &r,
-            &["The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it."],
+            &["The case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it."],
         );
         s.has_sections(
             QUOTED,
@@ -3516,7 +3510,7 @@ fn test_chain_converter_entries_a_copy_with_no_outputs() {
             &r,
             &[&format!(
                 "{BREAKAGE}outputs:\n  outputs:\n    .: error.txt \"Why the importer errs on the export.\" (inputs: positions)\n    ./b: none{}",
-                converter_entries_fix()
+                morphism_entries_fix()
             )],
         );
         s.done();
@@ -3524,36 +3518,36 @@ fn test_chain_converter_entries_a_copy_with_no_outputs() {
 }
 
 /// import's product declarations, the first, evaluate/*, stating `first`.
-/// Go: TestChainConverterEntries's products.
+/// Go: TestChainMorphismEntries's products.
 fn products(first: &str) -> String {
     format!(
         "evaluate/* \"What evaluate does, as a script's evaluate/ tree says.\" (inputs: {first}), evaluate/out/* \"An output evaluate returns.\" (inputs: func), inputs/* \"A tree named as a case's inputs file is.\" (inputs: func), list/* \"What list does, as a script's list/ tree says.\" (inputs: func), names/* \"Files named as a case's own files are.\" (inputs: func), parse/* \"What parse does, as a script's parse/ tree says.\" (inputs: func), quote/* \"What a renderer of errors quotes.\" (inputs: func), resolve/* \"What resolve does, as a script's resolve/ tree says.\" (inputs: func)"
     )
 }
 
-/// Writes b's registry, its clean bytes with the converter changed, and
-/// runs the root package. Go: TestChainConverterEntries's edit.
-fn edit_converter(
+/// Writes b's registry, its clean bytes with the morphism changed, and
+/// runs the root package. Go: TestChainMorphismEntries's edit.
+fn edit_morphism(
     s: &mut Sandbox,
     clean: &[u8],
-    converter: &str,
+    morphism: &str,
     why: &str,
-    change: impl FnOnce(&mut registry::Converter),
+    change: impl FnOnce(&mut registry::Morphism),
 ) -> Run {
     let reg = "testdata/hypercase/rust/b/registry.json";
     let mut g = registry::parse(clean).unwrap_or_else(|e| panic!("{e}"));
-    change(converter_of(&mut g, converter));
+    change(morphism_of(&mut g, morphism));
     s.write(reg, &g.marshal(), why);
     s.normal("chain-a", &[])
 }
 
-/// A change to a converter's registry entry.
-type ConverterChange = Box<dyn FnOnce(&mut registry::Converter)>;
+/// A change to a morphism's registry entry.
+type MorphismChange = Box<dyn FnOnce(&mut registry::Morphism)>;
 
 /// The workspace's update, one package after the other, ./b's first, so
 /// the owner's reads the registry ./b's rewrites. Run at once, the owner's
 /// update would log the disagreement or not by which of them reads or
-/// writes the registry first. Go: TestChainConverterEntries's update.
+/// writes the registry first. Go: TestChainMorphismEntries's update.
 fn update_b_first(s: &mut Sandbox) {
     let r = s.run("b", "chain-b", true, &[]);
     s.passes(&r);
@@ -3563,22 +3557,22 @@ fn update_b_first(s: &mut Sandbox) {
 
 /// Each field of b's entry, changed in its registry by hand, outputs and
 /// productFiles each by a declaration's description or presence and by what
-/// one states in Inputs, then two at once, and an ordinary converter's. The
+/// one states in Inputs, then two at once, and an ordinary morphism's. The
 /// workspace's update rewrites the stale registry. Go:
-/// TestChainConverterEntries, its subtest each field.
+/// TestChainMorphismEntries, its subtest each field.
 #[test]
-fn test_chain_converter_entries_each_field() {
-    run("TestChainConverterEntries/each_field", || {
-        let mut s = sandbox("TestChainConverterEntries/each_field", "chain-shared");
+fn test_chain_morphism_entries_each_field() {
+    run("TestChainMorphismEntries/each_field", || {
+        let mut s = sandbox("TestChainMorphismEntries/each_field", "chain-shared");
         update_b_first(&mut s);
         let r = s.normal("chain-a", &[]);
         s.passes(&r);
         let reg = "testdata/hypercase/rust/b/registry.json";
         let clean = s.read(reg);
-        let fix = converter_entries_fix();
+        let fix = morphism_entries_fix();
         let description =
-            |l: &mut registry::Converter| l.description = "Imports the export.".to_owned();
-        let cases: Vec<(&str, ConverterChange, String)> = vec![
+            |l: &mut registry::Morphism| l.description = "Imports the export.".to_owned();
+        let cases: Vec<(&str, MorphismChange, String)> = vec![
             (
                 "description",
                 Box::new(description),
@@ -3642,7 +3636,7 @@ fn test_chain_converter_entries_each_field() {
             ),
         ];
         for (field, change, want) in cases {
-            let r = edit_converter(
+            let r = edit_morphism(
                 &mut s,
                 &clean,
                 "import",
@@ -3660,7 +3654,7 @@ fn test_chain_converter_entries_each_field() {
         }
 
         // Two fields that differ give one error, which names both.
-        let r = edit_converter(
+        let r = edit_morphism(
             &mut s,
             &clean,
             "import",
@@ -3682,9 +3676,9 @@ fn test_chain_converter_entries_each_field() {
             ));
         }
 
-        // parse is an ordinary converter: ./b stages the cases past it by
+        // parse is an ordinary morphism: ./b stages the cases past it by
         // its own declaration.
-        let r = edit_converter(
+        let r = edit_morphism(
             &mut s,
             &clean,
             "parse",
@@ -3693,10 +3687,10 @@ fn test_chain_converter_entries_each_field() {
         );
         s.fails(
             &r,
-            &[&format!("the registries of the workspace-root corpus disagree: the registries that own or use the converter parse/rust differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
+            &[&format!("the registries of the workspace-root corpus disagree: the registries that own or use the morphism parse/rust differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a morphism runs its own declaration of it to stage the cases past it, and the morphism's case, which the package that owns it writes, records what the owner's declaration does. Declare the morphism once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
         );
 
-        // The packages register one declaration of each converter, so the
+        // The packages register one declaration of each morphism, so the
         // registry is stale, and the workspace's update rewrites it.
         update_b_first(&mut s);
         s.same(reg, &clean);
@@ -3708,19 +3702,19 @@ fn test_chain_converter_entries_each_field() {
 
 /// ./b has no tests/*.rs file, so no test runs what its registry records:
 /// the run refuses the registry, and doesn't compare its entry of import
-/// with the owner's. Go: TestChainConverterEntries, its subtest an untested
+/// with the owner's. Go: TestChainMorphismEntries, its subtest an untested
 /// package.
 #[test]
-fn test_chain_converter_entries_an_untested_package() {
-    run("TestChainConverterEntries/an_untested_package", || {
+fn test_chain_morphism_entries_an_untested_package() {
+    run("TestChainMorphismEntries/an_untested_package", || {
         let mut s = sandbox(
-            "TestChainConverterEntries/an_untested_package",
+            "TestChainMorphismEntries/an_untested_package",
             "chain-shared",
         );
         all_pass(&mut s, &CHAIN_SHARED);
         let reg = "testdata/hypercase/rust/b/registry.json";
         let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{e}"));
-        converter_of(&mut g, "import").description = "Imports the export.".to_owned();
+        morphism_of(&mut g, "import").description = "Imports the export.".to_owned();
         s.write(
             reg,
             &g.marshal(),
@@ -3732,7 +3726,7 @@ fn test_chain_converter_entries_an_untested_package() {
         );
         let r = s.normal("chain-a", &[]);
         s.fails(&r, &[&untested_refusal("testdata/hypercase/rust/b/registry.json")]);
-        s.lacks(&r, &["the registries that own or use the converter"]);
+        s.lacks(&r, &["the registries that own or use the morphism"]);
         s.done();
     });
 }
@@ -3747,15 +3741,15 @@ fn import_case(s: &Sandbox) -> std::collections::BTreeMap<String, Vec<u8>> {
         .collect()
 }
 
-/// A file converter whose Run returns its product with no call of its jenny
+/// A file morphism whose Run returns its product with no call of its jenny
 /// pipeline recorded, as one that calls generate rather than
 /// generate_with(|c| t.calls(c), ...) does, fails its case, which jenny's
 /// own checks then can't watch, and so does one whose product is empty.
 /// The update writes nothing for the case.
 #[test]
-fn test_file_converter_uncalled() {
-    run("TestFileConverterUncalled", || {
-        let mut s = sandbox("TestFileConverterUncalled", "chain");
+fn test_file_morphism_uncalled() {
+    run("TestFileMorphismUncalled", || {
+        let mut s = sandbox("TestFileMorphismUncalled", "chain");
         let r = s.update("chain", &[]);
         s.passes(&r);
         let before = import_case(&s);
@@ -3779,37 +3773,37 @@ fn test_file_converter_uncalled() {
     });
 }
 
-/// A file converter has a Run, and declares its product's files, each in a
-/// tree other than params. A value converter's product isn't shaped as a
+/// A file morphism has a Run, and declares its product's files, each in a
+/// tree other than params. A value morphism's product isn't shaped as a
 /// corpus type.
 ///
 /// Go's file-no-run is a refusal of a misuse that doesn't compile here, as
-/// hypercase's compile_fail doctest of FileConverter shows, and a rule of
+/// hypercase's compile_fail doctest of FileMorphism shows, and a rule of
 /// the rewrite table drops its run from the transcript.
 #[test]
-fn test_file_converter_refusals() {
-    run("TestFileConverterRefusals", || {
-        let mut s = sandbox("TestFileConverterRefusals", "chain");
+fn test_file_morphism_refusals() {
+    run("TestFileMorphismRefusals", || {
+        let mut s = sandbox("TestFileMorphismRefusals", "chain");
         for (reg, want) in [
             (
-                "file-value-converter",
-                format!("hypercase: the converter import is a hypercase.Converter, and its product, {SCRIPT_TYPE}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."),
+                "file-value-morphism",
+                format!("hypercase: the morphism import is a hypercase.Morphism, and its product, {SCRIPT_TYPE}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."),
             ),
             (
                 "file-no-product",
-                "hypercase: the file converter import declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.".to_owned(),
+                "hypercase: the file morphism import declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.".to_owned(),
             ),
             (
                 "file-product-flat",
-                "hypercase: the converter import declares a product file with the pattern \"*\", which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.".to_owned(),
+                "hypercase: the morphism import declares a product file with the pattern \"*\", which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.".to_owned(),
             ),
             (
                 "file-product-params",
-                "hypercase: the converter import declares a product file with the pattern \"params/*\", in the tree params, which every input view reserves. Fix the pattern.".to_owned(),
+                "hypercase: the morphism import declares a product file with the pattern \"params/*\", in the tree params, which every input view reserves. Fix the pattern.".to_owned(),
             ),
             (
                 "file-product-pattern",
-                "hypercase: the converter import declares a product file with the pattern \"parse/[\", which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.".to_owned(),
+                "hypercase: the morphism import declares a product file with the pattern \"parse/[\", which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.".to_owned(),
             ),
         ] {
             let r = s.normal(reg, &[]);
@@ -3819,12 +3813,12 @@ fn test_file_converter_refusals() {
         let r = s.normal("file-unregistered", &[]);
         s.fails(
             &r,
-            &[&format!("the file converter import's product, {SCRIPT_TYPE}, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the converter's product is.")],
+            &[&format!("the file morphism import's product, {SCRIPT_TYPE}, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the morphism's product is.")],
         );
         let r = s.normal("file-product-nodesc", &[]);
         s.fails(
             &r,
-            &["the converter import declares the product file parse/* with no description.\nAdd one: it says what the files hold, in prose."],
+            &["the morphism import declares the product file parse/* with no description.\nAdd one: it says what the files hold, in prose."],
         );
         s.done();
     });

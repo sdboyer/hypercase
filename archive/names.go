@@ -149,11 +149,11 @@ func (id InputID) InDir() string { return id.Prefix() + In + "/" }
 // with: out/<test>/<lang>/, after the input's prefix.
 func (id InputID) OutDir(test TestID) string { return id.Prefix() + Out + "/" + test.String() + "/" }
 
-// ViaDir is what the names of the sections of a file converter's product
-// in the input start with: via/<converter>/<lang>/, after the input's
+// ViaDir is what the names of the sections of a file morphism's product
+// in the input start with: via/<morphism>/<lang>/, after the input's
 // prefix.
-func (id InputID) ViaDir(converter TestID) string {
-	return id.Prefix() + Via + "/" + converter.String() + "/"
+func (id InputID) ViaDir(morphism TestID) string {
+	return id.Prefix() + Via + "/" + morphism.String() + "/"
 }
 
 // In is the member of the input's in/ that records the file at p, a path
@@ -167,10 +167,10 @@ func (id InputID) Out(test TestID, p string) Member {
 }
 
 // Via is the member of the input that records the file at p, a path in
-// the file converter's product, of the converter's case:
-// via/<converter>/<lang>/<tree>/<file>.
-func (id InputID) Via(converter TestID, p string) Member {
-	return Member{input: id, top: Via, test: converter, path: p}
+// the file morphism's product, of the morphism's case:
+// via/<morphism>/<lang>/<tree>/<file>.
+func (id InputID) Via(morphism TestID, p string) Member {
+	return Member{input: id, top: Via, test: morphism, path: p}
 }
 
 // Section is the one member of the input named top, with nothing below
@@ -181,12 +181,12 @@ func (id InputID) Section(top string) Member { return Member{input: id, top: top
 
 // A Member is a section's name, taken apart by the grammar of an archive's
 // names: the input whose section it is, its top-level name among the
-// input's sections, the test or converter whose case it is part of, with
+// input's sections, the test or morphism whose case it is part of, with
 // the language that ran it, and the path below that. Only [ParseMember]
 // and [InputID]'s methods make one.
 //
 // The grammar is in/<tree>/<file>, out/<test>/<lang>/<file>,
-// via/<converter>/<lang>/<tree>/<file>, flaws, properties, gaps and
+// via/<morphism>/<lang>/<tree>/<file>, flaws, properties, gaps and
 // differences, each optionally after variant/<name>/ or
 // perturbation/<name>/<lang>/. A hand-written variant has about and delete
 // too, and a perturbation's variant has delete and declined, but none of
@@ -196,8 +196,8 @@ func (id InputID) Section(top string) Member { return Member{input: id, top: top
 type Member struct {
 	input InputID
 	top   string // In, Out, Via, Flaws, Properties, Gaps, Differences, About, Delete or Declined
-	test  TestID // the test of an out/, or the converter of a via/
-	path  string // the path below in/, out/<test>/<lang>/ or via/<converter>/<lang>/
+	test  TestID // the test of an out/, or the morphism of a via/
+	path  string // the path below in/, out/<test>/<lang>/ or via/<morphism>/<lang>/
 }
 
 // ParseMember parses a section's name. It refuses a name that breaks the
@@ -305,26 +305,26 @@ func (m *Member) parseOut(name, rest string) error {
 	return nil
 }
 
-// parseVia takes via/'s part of a name, one file of a file converter's
+// parseVia takes via/'s part of a name, one file of a file morphism's
 // product: name is the whole name, and rest its part below via/, empty for
 // a name that ends at via. The product is an input view, laid out as an
 // archive's in/ is.
 func (m *Member) parseVia(name, rest string) error {
 	prefix := dirOf(name, rest)
-	converter, r, _ := strings.Cut(rest, "/")
+	morphism, r, _ := strings.Cut(rest, "/")
 	lang, file, _ := strings.Cut(r, "/")
 	tree, below, _ := strings.Cut(file, "/")
 	switch {
-	case converter == "" || lang == "" || file == "":
-		return fmt.Errorf("a product belongs under its converter and the language of the hypercase that ran it, as %s<converter>/<lang>/<tree>/<file>", prefix)
+	case morphism == "" || lang == "" || file == "":
+		return fmt.Errorf("a product belongs under its morphism and the language of the hypercase that ran it, as %s<morphism>/<lang>/<tree>/<file>", prefix)
 	case !ValidName(lang):
 		return fmt.Errorf("the language, %q, breaks the naming rule: %s", lang, NameRule)
 	case below == "":
-		return fmt.Errorf("a product's file belongs in a tree, as %s%s/%s/<tree>/<file>", prefix, converter, lang)
+		return fmt.Errorf("a product's file belongs in a tree, as %s%s/%s/<tree>/<file>", prefix, morphism, lang)
 	case tree == ParamsTree:
 		return errors.New("the tree name params is reserved in every input view, a product's included")
 	}
-	m.test, m.path = TestID{name: converter, lang: lang}, file
+	m.test, m.path = TestID{name: morphism, lang: lang}, file
 	return nil
 }
 
@@ -338,12 +338,12 @@ func (m Member) Input() InputID { return m.input }
 func (m Member) Top() string { return m.top }
 
 // Test is the test whose case an out/<test>/<lang>/… member is part of,
-// or the converter whose product a via/<converter>/<lang>/… member is a
+// or the morphism whose product a via/<morphism>/<lang>/… member is a
 // file of, and the zero TestID for any other member.
 func (m Member) Test() TestID { return m.test }
 
 // Path is the path of the file the member records, below in/,
-// out/<test>/<lang>/ or via/<converter>/<lang>/: a path in the input view
+// out/<test>/<lang>/ or via/<morphism>/<lang>/: a path in the input view
 // for in/ and in the product for via/. It is "" for a member that is one
 // section.
 func (m Member) Path() string { return m.path }
@@ -365,8 +365,8 @@ func (m Member) String() string {
 // packed file in a harness directory: its name less each language, since a
 // harness directory is one language's. The base's out/<test>/<lang>/<file> is
 // out/<test>/<file>, a hand-written variant's
-// variant/<name>/via/<converter>/<lang>/<tree>/<file> is
-// variant/<name>/via/<converter>/<tree>/<file>, and a perturbation's
+// variant/<name>/via/<morphism>/<lang>/<tree>/<file> is
+// variant/<name>/via/<morphism>/<tree>/<file>, and a perturbation's
 // perturbation/<name>/<lang>/out/<test>/<lang>/<file> is
 // perturbation/<name>/out/<test>/<file>. [ParseHarnessPath] takes it
 // back.
@@ -393,7 +393,7 @@ func (id InputID) HarnessPrefix() string {
 
 // NoPlace says which members an archive's packed file has, in a message
 // about one it has no place for.
-const NoPlace = "an archive's packed file has out/<test>/<file>, via/<converter>/<tree>/<file>, and perturbation/<name>/ with in/<tree>/<file>, delete, declined, out/ and via/ below it, and has out/ and via/ under variant/<name>/ too"
+const NoPlace = "an archive's packed file has out/<test>/<file>, via/<morphism>/<tree>/<file>, and perturbation/<name>/ with in/<tree>/<file>, delete, declined, out/ and via/ below it, and has out/ and via/ under variant/<name>/ too"
 
 // errNoPlace is [ParseHarnessPath]'s refusal of a name that is no
 // update-written member's.

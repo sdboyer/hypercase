@@ -190,8 +190,8 @@ func TestMerge(t *testing.T) {
 // TestReadDeclared: ReadDeclared merges the archive with the members of
 // the archive's packed files that each package's update writes, by the
 // registries: a case's files in the harness directory of the package that
-// owns its test, a suite, a file converter or a value converter, whose
-// via/ only a file converter's has, of the base and of each of the
+// owns its test, a suite, a file morphism or a value morphism, whose
+// via/ only a file morphism's has, of the base and of each of the
 // archive's hand-written variants; and a perturbation's variant's input in
 // the harness directory of the package that owns the perturbation, whose
 // cases' files are their tests' owners'. It leaves out, by their packed
@@ -206,11 +206,11 @@ func TestReadDeclared(t *testing.T) {
 	top := &registry.Registry{
 		Format: registry.Format,
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{{Name: "looped", Description: "Loops.", Owned: true}}}},
-		Converters: []registry.Converter{
+		Morphisms: []registry.Morphism{
 			{Name: "parse", Description: "Parses.", Input: sheet, Product: parsed, Owned: true, Corpora: over, Paths: []registry.Path{{Corpus: "sheet"}}},
 			{Name: "copy", Description: "Copies.", Input: sheet, Product: sheet, Owned: true, File: true, Corpora: over, Paths: []registry.Path{{Corpus: "sheet"}}},
 		},
-		Suites: []registry.Suite{{Name: "evaluate", Description: "Evaluates.", Consumes: parsed, Corpora: over, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(false)}},
+		Suites: []registry.Suite{{Name: "evaluate", Description: "Evaluates.", Consumes: parsed, Corpora: over, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{"parse"}}}, Probe: new(false)}},
 	}
 	b := &registry.Registry{
 		Format: registry.Format,

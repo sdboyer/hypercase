@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -60,7 +60,7 @@
       "perturbations": []
     }
   ],
-  "converters": [
+  "morphisms": [
     {
       "name": "export",
       "description": "Exports the grid, as its export/ tree says.",
@@ -80,7 +80,7 @@
       "paths": [
         {
           "corpus": "grid",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
@@ -128,11 +128,11 @@
       "paths": [
         {
           "corpus": "export",
-          "converters": []
+          "morphisms": []
         },
         {
           "corpus": "grid",
-          "converters": [
+          "morphisms": [
             "export"
           ]
         }
@@ -204,20 +204,20 @@
       "paths": [
         {
           "corpus": "export",
-          "converters": [
+          "morphisms": [
             "import"
           ]
         },
         {
           "corpus": "grid",
-          "converters": [
+          "morphisms": [
             "import",
             "export"
           ]
         },
         {
           "corpus": "script",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,

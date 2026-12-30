@@ -31,7 +31,7 @@ func ValidName(s string) bool {
 // ValidTestName reports whether s is a name a test may have: one the
 // naming rule accepts, other than variant and perturbation, the names an
 // input's subtests give its variants. Registration refuses any other
-// name of a suite or a converter.
+// name of a suite or a morphism.
 func ValidTestName(s string) bool { return ValidName(s) && s != Variant && s != Perturbation }
 
 // NameRule says the naming rule in words.

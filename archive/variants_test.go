@@ -254,9 +254,9 @@ func TestVariantProblems(t *testing.T) {
 		// none of it is checked against the base's.
 		{"via", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/go/sheet/x --\nx\n", nil},
 		{"perturbation via", "-- perturbation/looped/go/via/parse/go/sheet/x --\nx\n", nil},
-		{"via with no converter", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/x --\nx\n", []string{"variant/cycle/via/x: a product belongs under its converter and the language of the hypercase that ran it, as variant/cycle/via/<converter>/<lang>/<tree>/<file>"}},
-		{"bare via", "-- via --\nx\n", []string{"via: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>"}},
-		{"variant's bare via", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via --\nx\n", []string{"variant/cycle/via: a product belongs under its converter and the language of the hypercase that ran it, as variant/cycle/via/<converter>/<lang>/<tree>/<file>"}},
+		{"via with no morphism", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/x --\nx\n", []string{"variant/cycle/via/x: a product belongs under its morphism and the language of the hypercase that ran it, as variant/cycle/via/<morphism>/<lang>/<tree>/<file>"}},
+		{"bare via", "-- via --\nx\n", []string{"via: a product belongs under its morphism and the language of the hypercase that ran it, as via/<morphism>/<lang>/<tree>/<file>"}},
+		{"variant's bare via", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via --\nx\n", []string{"variant/cycle/via: a product belongs under its morphism and the language of the hypercase that ran it, as variant/cycle/via/<morphism>/<lang>/<tree>/<file>"}},
 		{"via with no tree", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/go/x --\nx\n", []string{"variant/cycle/via/parse/go/x: a product's file belongs in a tree, as variant/cycle/via/parse/go/<tree>/<file>"}},
 		{"perturbation via with no tree", "-- perturbation/looped/go/via/parse/go/x --\nx\n", []string{"perturbation/looped/go/via/parse/go/x: a product's file belongs in a tree, as perturbation/looped/go/via/parse/go/<tree>/<file>"}},
 		{"via params", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/go/params/x --\nx\n", []string{"variant/cycle/via/parse/go/params/x: the tree name params is reserved in every input view, a product's included"}},

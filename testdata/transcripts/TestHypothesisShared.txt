@@ -1,7 +1,7 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
@@ -36,8 +36,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-stated
         --- PASS: TestCorpus/checks/loops
 PASS
 $ go test  # hyp
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
@@ -100,8 +100,8 @@ PASS
 $ go test  # hyp
     the hypothesis circular in . and the hypothesis loops in ./b, each in a go registry, classify inputs by a predicate for the property circular. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each.
         Give the predicate to one hypothesis, and let the others classify by statements.
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
@@ -148,8 +148,8 @@ $ go test  # hyp
           . in go: "Some cell refers back to itself, directly or through other cells."
           ./b in go: "A loop."
         Declare the property once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
-    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
-    cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
     the hypothesis circular can't read its cases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
     the hypothesis circular-stated can't read its cases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus

@@ -7,10 +7,10 @@ use super::super::hypercase::hypercase_test::{
     address, go_case, go_id, go_name, go_names, go_test, ranked, sheets,
 };
 use super::super::{
-    Archive, BASE, CONVERTER, Case, Changes, Corpus, FileDiff, GoneVariant, HAND_VARIANT,
-    HypercaseChange, InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff,
-    Map, MemberChange, Model, Output, PERTURBATION_VARIANT, Package, Path, Range, Removed, Row,
-    RowOrder, STAGE_CONVERTER, STAGE_TEST, SUITE, Section, Segment, Source, Stage, StageDiff, Test,
+    Archive, BASE, Case, Changes, Corpus, FileDiff, GoneVariant, HAND_VARIANT, HypercaseChange,
+    InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff, MORPHISM, Map,
+    MemberChange, Model, Output, PERTURBATION_VARIANT, Package, Path, Range, Removed, Row,
+    RowOrder, STAGE_MORPHISM, STAGE_TEST, SUITE, Section, Segment, Source, Stage, StageDiff, Test,
     TestGroupOrder, TestLang, TestLangOrder, TestOrder, Text, Type, compare, new_line_diff,
     new_matrix, plain_text,
 };
@@ -78,21 +78,21 @@ fn passed(test: &str, files: &[&str], product: &[&str], maps: Vec<Map>) -> Case 
 }
 
 /// The one path of a test from the sheet corpus. Go: layouts' path.
-fn sheet_path(converters: &[&str]) -> Option<Vec<Path>> {
+fn sheet_path(morphisms: &[&str]) -> Option<Vec<Path>> {
     Some(vec![Path {
         corpus: "sheet".to_owned(),
-        converters: strs(converters),
+        morphisms: strs(morphisms),
     }])
 }
 
 /// A test of a kind over the sheet corpus, with its path from it, of the
 /// Go registries' names.
-fn sheet_test(name: &str, kind: &str, converters: &[&str]) -> Test {
+fn sheet_test(name: &str, kind: &str, morphisms: &[&str]) -> Test {
     go_test(Test {
         name: name.to_owned(),
         kind: kind.to_owned(),
         corpora: strs(&["sheet"]),
-        paths: sheet_path(converters),
+        paths: sheet_path(morphisms),
         ..Test::default()
     })
 }
@@ -112,8 +112,8 @@ fn row(input: &str, archive: &str, prefix: &str, kind: &str, name: &str, cases: 
 }
 
 /// A model of a sheets project whose paths pass each kind of stage. parse
-/// is a value converter from Sheet to Parsed, which writes a rendering of
-/// its product, parsed.txt; layout a file converter from Parsed to Grid,
+/// is a value morphism from Sheet to Parsed, which writes a rendering of
+/// its product, parsed.txt; layout a file morphism from Parsed to Grid,
 /// whose product is grid.txt; render a suite of Grid, through layout and
 /// parse, and format one of Parsed, through parse. divide has a
 /// hand-written variant, wide, which replaces B1 and adds D1. Go: layouts.
@@ -151,12 +151,12 @@ pub(crate) fn layouts() -> Model {
                 from: "Parsed".to_owned(),
                 to: "Grid".to_owned(),
                 file: true,
-                ..sheet_test("layout", CONVERTER, &["parse"])
+                ..sheet_test("layout", MORPHISM, &["parse"])
             },
             Test {
                 from: "Sheet".to_owned(),
                 to: "Parsed".to_owned(),
-                ..sheet_test("parse", CONVERTER, &[])
+                ..sheet_test("parse", MORPHISM, &[])
             },
             Test {
                 consumes: "Grid".to_owned(),
@@ -349,8 +349,8 @@ fn file_diff(path: &str, how: &str, diff: LineDiff) -> FileDiff {
 }
 
 /// Go: TestStagePaths. A case's path is its row's stages from the archive's
-/// input to its test's: the variant's, then each converter's on the test's
-/// path, farthest first, one stage to each converter, a file converter's
+/// input to its test's: the variant's, then each morphism's on the test's
+/// path, farthest first, one stage to each morphism, a file morphism's
 /// with its product and its case's own files alike, as one run writes them.
 #[test]
 fn test_stage_paths() {
@@ -409,16 +409,16 @@ fn test_stage_paths() {
         kinds,
         strs(&[
             "in input",
-            "out/parse/go converter",
-            "out/layout/go converter",
+            "out/parse/go morphism",
+            "out/layout/go morphism",
             "out/format/go test",
             "out/render/go test",
         ]),
         "divide's stages"
     );
-    // A value converter's stage whose case wrote nothing of its own is
+    // A value morphism's stage whose case wrote nothing of its own is
     // opaque, as is one that wrote only its error, which the stage names. A
-    // file converter's stage isn't, as its product is its files: those of
+    // file morphism's stage isn't, as its product is its files: those of
     // its product first, marked so, then those its case wrote, as an
     // error.txt.
     let mut m = layouts();
@@ -474,7 +474,7 @@ fn test_stage_paths() {
             .files
             .iter()
             .map(|f| {
-                if s.kind == STAGE_CONVERTER || s.kind == STAGE_TEST {
+                if s.kind == STAGE_MORPHISM || s.kind == STAGE_TEST {
                     f.section.as_str()
                 } else {
                     f.path.as_str()
@@ -493,8 +493,8 @@ fn test_stage_paths() {
 /// Go: TestStageSources. A file comes from the lines its inputs map names
 /// of each earlier stage's files, composed through the stages between, a
 /// whole file where its source there is one; a range the view shows no
-/// lines of is no source; a value converter's files, which no inputs map
-/// names, are sources where they meet a later file at the converter's
+/// lines of is no source; a value morphism's files, which no inputs map
+/// names, are sources where they meet a later file at the morphism's
 /// input; and a file that comes from all of its case's input comes from
 /// each file of the input view its test reads.
 #[test]
@@ -581,14 +581,14 @@ fn test_stage_sources() {
     }
 }
 
-/// Go: TestStageFileConverter. A file converter's stage has its product and
+/// Go: TestStageFileMorphism. A file morphism's stage has its product and
 /// its case's own files, a product's file and an own file of one path being
-/// two, each compared apart since the base. A test past the converter reads
+/// two, each compared apart since the base. A test past the morphism reads
 /// the product alone, so a file of its case that comes from all of its
 /// input comes from each of the product's files, and from none of the
-/// converter's case's own.
+/// morphism's case's own.
 #[test]
-fn test_stage_file_converter() {
+fn test_stage_file_morphism() {
     let model = |own: &str| {
         let mut m = layouts();
         let r = &mut m.corpora[0].rows[0];
@@ -636,15 +636,15 @@ fn test_stage_file_converter() {
     );
 }
 
-/// Go: TestStageFileConverterMeets. A later file that comes from a file
-/// converter's product also comes from each of the converter's case's own
-/// files whose sources at the converter's input view overlap its own
+/// Go: TestStageFileMorphismMeets. A later file that comes from a file
+/// morphism's product also comes from each of the morphism's case's own
+/// files whose sources at the morphism's input view overlap its own
 /// there. Here layout also wrote warnings.txt, from A1's line 1, and
 /// stderr.txt, from C1's; render's page.txt comes from grid.txt's line 2,
 /// so from A1's line 1 and B1, and meets warnings.txt there, but not
 /// stderr.txt.
 #[test]
-fn test_stage_file_converter_meets() {
+fn test_stage_file_morphism_meets() {
     let mut m = layouts();
     let layout = &mut m.corpora[0].rows[0].cases[1];
     layout.files = strs(&["stderr.txt", "warnings.txt"]);
@@ -680,11 +680,11 @@ fn test_stage_file_converter_meets() {
     );
 }
 
-/// Go: TestStageProductsSame. Of two file converters' stages on a path,
+/// Go: TestStageProductsSame. Of two file morphisms' stages on a path,
 /// each with its product, the later records how its files differ from the
 /// earlier's where their products' files have the same paths, whatever else
 /// each case wrote, and the diff has every file of either. Here relayout, a
-/// file converter from Grid to Grid on render's path past layout, makes
+/// file morphism from Grid to Grid on render's path past layout, makes
 /// grid.txt as layout does, a line of it otherwise, and writes stderr.txt
 /// besides, which layout's case doesn't.
 #[test]
@@ -694,14 +694,14 @@ fn test_stage_products_same() {
         from: "Grid".to_owned(),
         to: "Grid".to_owned(),
         file: true,
-        ..sheet_test("relayout", CONVERTER, &["layout", "parse"])
+        ..sheet_test("relayout", MORPHISM, &["layout", "parse"])
     });
     let render = m
         .tests
         .iter()
         .position(|c| c.name == go_name("render"))
         .unwrap();
-    m.tests[render].paths.as_mut().unwrap()[0].converters =
+    m.tests[render].paths.as_mut().unwrap()[0].morphisms =
         go_names(&["relayout", "layout", "parse"]);
     m.corpora[0].tests.push(go_name("relayout"));
     m.corpora[0].rows[0]
@@ -730,13 +730,13 @@ fn test_stage_products_same() {
     assert_eq!(*got, want, "relayout's diffs");
 }
 
-/// A file of a file converter's case's own that comes from all of its case's
-/// input view comes from the input view the converter reads: layout's
+/// A file of a file morphism's case's own that comes from all of its case's
+/// input view comes from the input view the morphism reads: layout's
 /// error.txt comes from the whole of each of divide's input files, and
 /// meets parse's parsed.txt there, but comes from none of layout's
 /// product's files, in its own stage. Not in Go's tests.
 #[test]
-fn test_stage_file_converter_own_sources() {
+fn test_stage_file_morphism_own_sources() {
     let mut m = layouts();
     let layout = &mut m.corpora[0].rows[0].cases[1];
     layout.files = strs(&["error.txt"]);
@@ -930,8 +930,8 @@ fn test_stage_layouts() {
 
 /// Go: TestStagesWithoutCases. A row with no cases has its input view's
 /// stages still, the input's and its variant's, as a page shows its input
-/// view. A value converter's stage whose case's only file is an inputs file
-/// the run doesn't run beside it is opaque, as the converter wrote none.
+/// view. A value morphism's stage whose case's only file is an inputs file
+/// the run doesn't run beside it is opaque, as the morphism wrote none.
 #[test]
 fn test_stages_without_cases() {
     let mut m = layouts();
@@ -1786,7 +1786,7 @@ fn output(pattern: &str, description: &str) -> Output {
 
 /// Go: TestStageDescriptions. Each file of a test's own stage has the
 /// description of the one output declaration of the test whose pattern
-/// matches its path, and each file of a file converter's product that of
+/// matches its path, and each file of a file morphism's product that of
 /// the one product declaration that matches it. A file no declaration
 /// matches, or more than one does, has none, and so does each file of an
 /// input view.

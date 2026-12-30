@@ -160,7 +160,7 @@ pub fn names() -> Suite<NameLists> {
         outputs: vec![
             Output {
                 pattern: "sections.txt".to_owned(),
-                description: "Each name of the sections list, with its input, its top-level name, its test or converter and that test's language, and its path, where it has them, and whether it is hand-written; or why the grammar refuses it.".to_owned(),
+                description: "Each name of the sections list, with its input, its top-level name, its test or morphism and that test's language, and its path, where it has them, and whether it is hand-written; or why the grammar refuses it.".to_owned(),
                 inputs: Some(Inputs::All),
             },
             Output {

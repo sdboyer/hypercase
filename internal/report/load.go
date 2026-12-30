@@ -53,18 +53,18 @@ type snapshot struct {
 	// perturbations holds each corpus's perturbations, by the variant
 	// each makes in the language of the registries that list it.
 	perturbations map[string]map[archive.InputID]registry.Perturbation // corpus → variant → its perturbation's declaration
-	// fileConverters is what the registries say of the tests over each
-	// corpus, as registry.Declared.FileConverters reads them, as hypercase
+	// fileMorphisms is what the registries say of the tests over each
+	// corpus, as registry.Declared.FileMorphisms reads them, as hypercase
 	// strip and the root-package check read them: whether each is a file
-	// converter, whose case commits a product under via/<converter>/<lang>/.
-	fileConverters map[string]map[archive.TestID]bool
-	inputs         map[inputKey]*inputAt
-	cases          map[caseKey]*caseAt
-	// usedConverters are the converters packages only use, which no
-	// package owns, which skip nothing, as every converter.
-	usedConverters map[archive.TestID]bool
-	gaps           map[caseKey]string // the text of the gap that marks a case
-	gapAt          map[caseKey]string // where that gap is, as a problem names it
+	// morphism, whose case commits a product under via/<morphism>/<lang>/.
+	fileMorphisms map[string]map[archive.TestID]bool
+	inputs        map[inputKey]*inputAt
+	cases         map[caseKey]*caseAt
+	// usedMorphisms are the morphisms packages only use, which no
+	// package owns, which skip nothing, as every morphism.
+	usedMorphisms map[archive.TestID]bool
+	gaps          map[caseKey]string // the text of the gap that marks a case
+	gapAt         map[caseKey]string // where that gap is, as a problem names it
 	// shared holds the hand-written variants' cases that a variant/* line
 	// of the base's marks.
 	shared map[caseKey]bool
@@ -78,9 +78,9 @@ type snapshot struct {
 	dropped  map[archiveKey]map[string]bool
 	problems []Problem
 	// leftOut records the cases whose product the report leaves out: those
-	// with a member under via/<converter>/ in a packed file that no
+	// with a member under via/<morphism>/ in a packed file that no
 	// update writes, as a revision whose registries declare no file
-	// converter of that name over the corpus has.
+	// morphism of that name over the corpus has.
 	leftOut map[caseKey]bool
 	// checks holds the description of each corpus check a registry lists,
 	// findings each check's findings, as its findings file holds them, and
@@ -97,18 +97,18 @@ type archiveKey struct {
 	corpus, archive string
 }
 
-// An aTest is a test a package owns: a suite, or a converter.
+// An aTest is a test a package owns: a suite, or a morphism.
 type aTest struct {
 	description string
-	// outputs are its output declarations, and a file converter's product
-	// declarations, each as via/<converter>/<lang>/<pattern>.
+	// outputs are its output declarations, and a file morphism's product
+	// declarations, each as via/<morphism>/<lang>/<pattern>.
 	outputs    []registry.Output
 	classifier *registry.Classifier
 	corpora    map[string]bool
 	// positions records that the registry of the package that owns the
 	// test records that the project supplies Positions.
 	positions bool
-	// noProbe records that the test has no probe: a converter, or a suite
+	// noProbe records that the test has no probe: a morphism, or a suite
 	// whose registry records that it has none.
 	noProbe bool
 }
@@ -187,7 +187,7 @@ const (
 )
 
 // A caseAt is a case's committed files: its outcome, its inputs file, the
-// rest of its files under out/<test>/<lang>/, and, for a file converter's
+// rest of its files under out/<test>/<lang>/, and, for a file morphism's
 // case, its product under via/<test>/<lang>/. A case exists at a revision
 // when its outcome file does.
 type caseAt struct {
@@ -238,13 +238,13 @@ func (c *caseAt) ran() bool {
 }
 
 // noProbe reports whether a test skips nothing, as view.Test.NoProbe
-// does: a package owns it, as a converter or as a suite whose registry
-// records no probe, or it is a converter that packages only use.
+// does: a package owns it, as a morphism or as a suite whose registry
+// records no probe, or it is a morphism that packages only use.
 func (s *snapshot) noProbe(id archive.TestID) bool {
 	if c, ok := s.tests[id]; ok {
 		return c.noProbe
 	}
-	return s.usedConverters[id]
+	return s.usedMorphisms[id]
 }
 
 // runs reports whether a run runs a case: one that ran, or one whose
@@ -271,7 +271,7 @@ type verdict struct {
 	// wrong.
 	knownGap bool
 	// misplaced records that a gap marks a case that ran nothing,
-	// which the run refuses: one the probe skipped, or where converting
+	// which the run refuses: one the probe skipped, or where the input
 	// stopped. Such a gap neither fails the case nor makes it a known gap.
 	misplaced bool
 }
@@ -479,32 +479,32 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 // walk.Inputs refuses is a *refusedEntry.
 func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *registry.Declared) (*snapshot, error) {
 	s := &snapshot{
-		cmd:            cmd,
-		compares:       compares,
-		rev:            rev,
-		root:           loc.dir.Dir(),
-		loc:            loc,
-		linkRegs:       map[string][]string{},
-		types:          map[string]string{},
-		dirs:           map[string]bool{},
-		tests:          map[archive.TestID]*aTest{},
-		flaws:          map[string]string{},
-		properties:     map[string]bool{},
-		perturbations:  map[string]map[archive.InputID]registry.Perturbation{},
-		fileConverters: map[string]map[archive.TestID]bool{},
-		usedConverters: map[archive.TestID]bool{},
-		inputs:         map[inputKey]*inputAt{},
-		cases:          map[caseKey]*caseAt{},
-		gaps:           map[caseKey]string{},
-		gapAt:          map[caseKey]string{},
-		shared:         map[caseKey]bool{},
-		sections:       map[archiveKey]map[string][]byte{},
-		archives:       map[archiveKey]*archive.Archive{},
-		dropped:        map[archiveKey]map[string]bool{},
-		leftOut:        map[caseKey]bool{},
-		checks:         map[checkKey]string{},
-		findings:       map[checkKey][]string{},
-		unread:         map[checkKey]bool{},
+		cmd:           cmd,
+		compares:      compares,
+		rev:           rev,
+		root:          loc.dir.Dir(),
+		loc:           loc,
+		linkRegs:      map[string][]string{},
+		types:         map[string]string{},
+		dirs:          map[string]bool{},
+		tests:         map[archive.TestID]*aTest{},
+		flaws:         map[string]string{},
+		properties:    map[string]bool{},
+		perturbations: map[string]map[archive.InputID]registry.Perturbation{},
+		fileMorphisms: map[string]map[archive.TestID]bool{},
+		usedMorphisms: map[archive.TestID]bool{},
+		inputs:        map[inputKey]*inputAt{},
+		cases:         map[caseKey]*caseAt{},
+		gaps:          map[caseKey]string{},
+		gapAt:         map[caseKey]string{},
+		shared:        map[caseKey]bool{},
+		sections:      map[archiveKey]map[string][]byte{},
+		archives:      map[archiveKey]*archive.Archive{},
+		dropped:       map[archiveKey]map[string]bool{},
+		leftOut:       map[caseKey]bool{},
+		checks:        map[checkKey]string{},
+		findings:      map[checkKey][]string{},
+		unread:        map[checkKey]bool{},
 	}
 	if d == nil {
 		d = &registry.Declared{}
@@ -533,11 +533,11 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 		for _, tr := range c.Perturbations {
 			s.perturbations[c.Dir][tr.ID] = tr.Entry
 		}
-		s.fileConverters[c.Dir] = d.FileConverters(c.Dir)
+		s.fileMorphisms[c.Dir] = d.FileMorphisms(c.Dir)
 	}
 	for _, t := range d.Tests {
 		if t.Owner == nil {
-			s.usedConverters[t.ID] = true
+			s.usedMorphisms[t.ID] = true
 			continue
 		}
 		c := &aTest{corpora: map[string]bool{}, positions: t.Owner.Registry.Positions, noProbe: true}
@@ -548,10 +548,10 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 			c.description, c.outputs, c.classifier = su.Description, su.Outputs, su.Classifier
 			c.noProbe = su.Probe != nil && !*su.Probe
 		} else {
-			// A file converter's product declarations are described with
-			// its outputs, each named via/<converter>/<pattern>, as its
+			// A file morphism's product declarations are described with
+			// its outputs, each named via/<morphism>/<pattern>, as its
 			// product's files are shown, and its map names them.
-			l := t.Converter
+			l := t.Morphism
 			c.description, c.outputs = l.Description, slices.Clone(l.Outputs)
 			for _, o := range l.ProductFiles {
 				c.outputs = append(c.outputs, registry.Output{Pattern: revmap.Product(archive.InputID{}, t.ID.Name(), o.Pattern), Description: o.Description, Inputs: o.Inputs})
@@ -640,7 +640,7 @@ const harnessFix = "Delete it, or run hypercase strip, which removes it."
 // productOf returns the case whose product the member f of a harness
 // directory, by its packed file's path from the top of the repository, a
 // slash and its name, would be a file of, if it is one: a member under
-// via/<converter>/ of the given archive's packed file.
+// via/<morphism>/ of the given archive's packed file.
 func (s *snapshot) productOf(corpus, name, f string) (caseKey, bool) {
 	for _, g := range s.declared.Regs {
 		rel, ok := strings.CutPrefix(f, path.Join(registry.DirOf(g.Lang, g.Dir), subtree.PackedFile(corpus, name))+"/")
@@ -671,8 +671,8 @@ func (s *snapshot) also(what string) string {
 // and so is each member of a packed file it leaves out. It places each
 // section by its name: an input's in/ sections and its other hand-written
 // sections, and a perturbation's in/ and delete, belong to the input, its
-// out/<test>/<lang>/ sections to its cases, and its via/<converter>/<lang>/
-// sections, a file converter's product, to the converter's case. A
+// out/<test>/<lang>/ sections to its cases, and its via/<morphism>/<lang>/
+// sections, a file morphism's product, to the morphism's case. A
 // perturbation's declined section says why the perturbation declines the
 // base, and it places it in no input: the report doesn't show it. A
 // section it can't place is a problem, and so is a case with no outcome
@@ -728,12 +728,12 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 	}
 	for _, f := range unread {
 		also := ""
-		// A file converter's product, where a registry declares one of the
+		// A file morphism's product, where a registry declares one of the
 		// name over the corpus, is the members of the packed file in the
 		// harness directory of the package that owns it, which ReadDeclared
 		// read: a member it leaves out, in another, takes nothing from the
 		// case.
-		if k, ok := s.productOf(corpus, name, f); ok && !s.fileConverters[corpus][k.test] {
+		if k, ok := s.productOf(corpus, name, f); ok && !s.fileMorphisms[corpus][k.test] {
 			s.leftOut[k] = true
 			also = s.also(", and doesn't compare its case's product")
 		}
@@ -802,7 +802,7 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 					continue
 				}
 				c.inputs.maps, c.inputs.written = map[string]revmap.File{}, map[string]revmap.File{}
-				product := cases.Product(m.Test(), s.fileConverters[corpus])
+				product := cases.Product(m.Test(), s.fileMorphisms[corpus])
 				for _, f := range parsed {
 					r := f.Resolve(m.Test(), product)
 					c.inputs.maps[r.Path], c.inputs.written[r.Path] = r, f
@@ -819,8 +819,8 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 			}
 			c.known, c.outcome, c.line = true, o, o.Line()
 		case archive.Via:
-			// A file of a file converter's product, which belongs to the
-			// converter's case.
+			// A file of a file morphism's product, which belongs to the
+			// morphism's case.
 			inputOf(k)
 			caseOf(caseKey{c: k, test: m.Test()}).product[m.Path()] = sec.Data
 		case archive.In, archive.Delete:
@@ -916,7 +916,7 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 			continue
 		}
 		// The case's files are under out/<test>/<lang>/, and a file
-		// converter's product under via/<test>/<lang>/.
+		// morphism's product under via/<test>/<lang>/.
 		var dirs []string
 		has := "files"
 		if len(c.files) > 0 || c.inputs != nil {

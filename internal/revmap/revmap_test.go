@@ -278,16 +278,16 @@ func TestPlainNames(t *testing.T) {
 	}
 }
 
-// TestProductResolve: an inputs file names a file of a file converter's
-// product as Product writes it, without the language of the converter's
+// TestProductResolve: an inputs file names a file of a file morphism's
+// product as Product writes it, without the language of the morphism's
 // case or of a perturbation's variant, so a case of every language writes
 // the same name, and Resolve gives back, in the case's language, the
 // section that commits the file: its path for a file of the case's own
-// product, where the case's test is a file converter, and each range's
-// section for a file of any converter's product, in any input. Generated
+// product, where the case's test is a file morphism, and each range's
+// section for a file of any morphism's product, in any input. Generated
 // over the base, a hand-written variant and a perturbation's variant, made
 // by the case's language, as every perturbation's variant a case reads is,
-// two converters and the case's test, nested paths and a path with a
+// two morphisms and the case's test, nested paths and a path with a
 // space, in two languages, and checked against archive's names of the
 // sections.
 func TestProductResolve(t *testing.T) {
@@ -295,18 +295,18 @@ func TestProductResolve(t *testing.T) {
 	for _, lang := range []string{"go", "rust"} {
 		test := archive.NewTestID("parse", lang)
 		for _, in := range []archive.InputID{{}, archive.VariantID("cycle"), archive.PerturbationID("looped", lang)} {
-			for _, converter := range []string{"parse", "import", "import-csv"} {
+			for _, morphism := range []string{"parse", "import", "import-csv"} {
 				for _, p := range []string{"cells/A1", "sheet/sub/B1", "tables/a b.csv"} {
 					n++
-					name := Product(in, converter, p)
+					name := Product(in, morphism, p)
 					pre := map[string]string{"": "", archive.Variant: "variant/cycle/", archive.Perturbation: "perturbation/looped/"}[in.Kind()]
-					if want := pre + "via/" + converter + "/" + p; name != want {
-						t.Errorf("Product(%q, %q, %q) = %q, want %q", in, converter, p, name, want)
+					if want := pre + "via/" + morphism + "/" + p; name != want {
+						t.Errorf("Product(%q, %q, %q) = %q, want %q", in, morphism, p, name, want)
 					}
 					if !plain(name) {
-						t.Errorf("Product(%q, %q, %q) = %q isn't plain", in, converter, p, name)
+						t.Errorf("Product(%q, %q, %q) = %q isn't plain", in, morphism, p, name)
 					}
-					section := in.Via(archive.NewTestID(converter, lang), p).String()
+					section := in.Via(archive.NewTestID(morphism, lang), p).String()
 					f := File{Path: "parsed.txt", Ranges: []Range{{Section: name, Start: 1, End: 2}, {Section: name}}}
 					want := File{Path: "parsed.txt", Ranges: []Range{{Section: section, Start: 1, End: 2}, {Section: section}}}
 					for _, product := range []bool{true, false} {
@@ -332,11 +332,11 @@ func TestProductResolve(t *testing.T) {
 
 // TestWritten: Written names each section of a case's input view, and of
 // a product, as an inputs file writes it: without the language of a file
-// converter's case or of a perturbation's variant. Resolve, in a case of
+// morphism's case or of a perturbation's variant. Resolve, in a case of
 // the language those name, gives back the section's name, and an origin's
 // name, as Written writes it, of a range is the same in every language.
 // Generated over the base, a hand-written variant and a perturbation's
-// variant, an in/ file, a file of two converters' products and the
+// variant, an in/ file, a file of two morphisms' products and the
 // variant's other sections, in two languages.
 func TestWritten(t *testing.T) {
 	n := 0
@@ -383,11 +383,11 @@ func TestWritten(t *testing.T) {
 }
 
 // TestResolveLeaves: Resolve leaves every other name as it is: a path that
-// is an output's, or a file of another converter's product, which no case
-// maps, or a converter's with no path below it, and every path where the
-// case's test is no file converter, whose outputs aren't its product; and
+// is an output's, or a file of another morphism's product, which no case
+// maps, or a morphism's with no path below it, and every path where the
+// case's test is no file morphism, whose outputs aren't its product; and
 // a range's section that is an input's, in the base or a hand-written
-// variant, or a via/ name with no converter or no path below it, which
+// variant, or a via/ name with no morphism or no path below it, which
 // names no section. A name that isn't UTF-8, as no section's name is,
 // stays as it is too.
 func TestResolveLeaves(t *testing.T) {
@@ -399,7 +399,7 @@ func TestResolveLeaves(t *testing.T) {
 	}
 	for _, p := range []string{"via/parse/cells/A1", "via/parse/x", "values.txt"} {
 		if got := (File{Path: p}).Resolve(test, false); got.Path != p {
-			t.Errorf("Resolve, in a case of no file converter, takes the path %q to %q, want it as it is", p, got.Path)
+			t.Errorf("Resolve, in a case of no file morphism, takes the path %q to %q, want it as it is", p, got.Path)
 		}
 	}
 	for _, s := range []string{"in/sheet/A1", "variant/cycle/in/sheet/A1", "via", "via/parse", "via/parse/", "via//cells/A1", "variant/cycle/via/parse", "variant/cycle", "perturbation/looped", "perturbation//in/sheet/A1", "in/via/parse/cells/A1", "via/parse/cells/\xff", "perturbation/looped/in/\xff"} {
@@ -411,9 +411,9 @@ func TestResolveLeaves(t *testing.T) {
 }
 
 // TestResolveOneToOne: Resolve takes no two paths of files to one, in a
-// case of a file converter or of any other test, in either language: over
+// case of a file morphism or of any other test, in either language: over
 // paths of its own product, written as Product writes them and with a
-// language in them, of another converter's, of the case's own files, and
+// language in them, of another morphism's, of the case's own files, and
 // ones Resolve leaves as they are. An inputs file maps no path twice, as
 // Parse refuses one, so a reader's map of an inputs file's files, by
 // their resolved paths, has one entry for each.

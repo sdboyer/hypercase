@@ -18,7 +18,7 @@ use std::time::Duration;
 use hypercase::archive::{self, Archive, InputId, LOCK_FILE, TestId};
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
-    self, Check, Converter, Flaw, INPUTS_ALL, Output as Declared, Path, Perturbation, Registry,
+    self, Check, Flaw, INPUTS_ALL, Morphism, Output as Declared, Path, Perturbation, Registry,
     Suite, Type, TypeName, Update,
 };
 use hypercase::internal::root::{self, REGISTRIES};
@@ -41,9 +41,9 @@ use crate::view_test::model;
 // The strip fixture: a workspace at the top of a repository, whose corpus
 // root is its root, with three packages over it, ., format and a/b/c, and
 // a second corpus root, step09, with a package of its own. Over the corpus
-// root ., the root package owns the suite evaluate, the file converter
+// root ., the root package owns the suite evaluate, the file morphism
 // import and the perturbations, looped and renamed of the sheets and
-// padded of the CSVs; format owns the converter resolve; and a/b/c owns
+// padded of the CSVs; format owns the morphism resolve; and a/b/c owns
 // nothing. step09's package owns evaluate, resolve, looped and renamed
 // over step09. The archives are the sheets': twice, a sheet with a
 // hand-written variant, cycle, and the variants of looped and renamed; and
@@ -177,7 +177,7 @@ pub(crate) fn sheets_update() -> Update {
     }
 }
 
-/// The types the strip fixture's converters go between: a sheet, which
+/// The types the strip fixture's morphisms go between: a sheet, which
 /// resolve resolves to a graph, and a CSV export, which import imports as a
 /// sheet. Go: stripSheet, stripGraph and stripCSV.
 fn strip_sheet() -> TypeName {
@@ -203,11 +203,11 @@ fn output(pattern: &str, description: &str) -> Declared {
     }
 }
 
-/// A path from the corpus, through the converters.
-fn path(corpus: &str, converters: &[&str]) -> Path {
+/// A path from the corpus, through the morphisms.
+fn path(corpus: &str, morphisms: &[&str]) -> Path {
     Path {
         corpus: corpus.to_owned(),
-        converters: strings(converters),
+        morphisms: strings(morphisms),
     }
 }
 
@@ -220,10 +220,10 @@ fn strip_flaws() -> Vec<Flaw> {
     }]
 }
 
-/// The file converter import, as the root package's registry records it.
+/// The file morphism import, as the root package's registry records it.
 /// Go: stripImport.
-fn strip_import() -> Converter {
-    Converter {
+fn strip_import() -> Morphism {
+    Morphism {
         name: "import".to_owned(),
         description: "Imports the CSV as a sheet.".to_owned(),
         input: strip_csv(),
@@ -233,14 +233,14 @@ fn strip_import() -> Converter {
         corpora: strings(&["csv"]),
         paths: vec![path("csv", &[])],
         product_files: vec![output("sheet/*", "The sheet, a file for each value.")],
-        ..Converter::default()
+        ..Morphism::default()
     }
 }
 
-/// The converter resolve, as format's registry records it. Go:
+/// The morphism resolve, as format's registry records it. Go:
 /// stripResolve.
-fn strip_resolve() -> Converter {
-    Converter {
+fn strip_resolve() -> Morphism {
+    Morphism {
         name: "resolve".to_owned(),
         description: "Resolves the sheet's references.".to_owned(),
         input: strip_sheet(),
@@ -249,7 +249,7 @@ fn strip_resolve() -> Converter {
         corpora: strings(&["sheet"]),
         paths: vec![path("sheet", &[])],
         outputs: vec![output("error.txt", "Why the sheet can't be resolved.")],
-        ..Converter::default()
+        ..Morphism::default()
     }
 }
 
@@ -305,7 +305,7 @@ fn solo_registry(c: &str) -> String {
             root_package: true,
             flaws: strip_flaws(),
             types: vec![strip_sheets(true)],
-            converters: vec![strip_resolve()],
+            morphisms: vec![strip_resolve()],
             suites: vec![evaluate],
             ..Registry::default()
         },
@@ -363,7 +363,7 @@ fn strip_files() -> BTreeMap<String, String> {
             root_package: true,
             flaws: strip_flaws(),
             types: vec![csv, strip_sheets(true)],
-            converters: vec![strip_import()],
+            morphisms: vec![strip_import()],
             suites: vec![strip_evaluate()],
             checks: Some(vec![check("located", "Names each case's input.")]),
             ..Registry::default()
@@ -374,7 +374,7 @@ fn strip_files() -> BTreeMap<String, String> {
         &Registry {
             update: sheets_update(),
             types: vec![strip_sheets(false)],
-            converters: vec![strip_resolve()],
+            morphisms: vec![strip_resolve()],
             checks: Some(vec![check("formulas", "Names each formula.")]),
             ..Registry::default()
         },
@@ -903,7 +903,7 @@ fn go_perturbation(name: &str) -> String {
 }
 
 /// Go: TestStripTest. --test limits strip to the test's files, at every
-/// level, a file converter's via/ among them, in the harness directory of
+/// level, a file morphism's via/ among them, in the harness directory of
 /// the package that owns it, and leaves the registries and findings.
 #[test]
 fn test_strip_test() {
@@ -1237,7 +1237,7 @@ fn kept(files: &BTreeMap<String, String>, paths: &[String]) -> BTreeMap<String, 
 const REGS_KEPT: &str = ": left in place, since this run left files in testdata/hypercase/go/_top/ and testdata/hypercase/go/format/, so that strip run again reads the registries as this run did.\n";
 
 /// Go: TestStripGaps. Strip leaves the files of a case a gap marks in
-/// place, a file converter's via/ among them, and lists the case, with the
+/// place, a file morphism's via/ among them, and lists the case, with the
 /// command that strips it, and keeps the registries while it leaves them;
 /// --gaps strips them too. Only the marked case's files are left: a
 /// perturbation's in/ files and the cases no gap marks are stripped. No
@@ -1424,12 +1424,12 @@ fn test_strip_gap_command() {
 }
 
 /// Go: TestStripGapsVia. A via/<test>/… goes with a marked case only for a
-/// file converter, as a reader reads a case. Where the registries say the
-/// test is a converter of no bytes, resolve here, no reader reads a
+/// file morphism, as a reader reads a case. Where the registries say the
+/// test is a morphism of no bytes, resolve here, no reader reads a
 /// via/resolve/… of its harness directory, which is part of no case, so
 /// --test resolve/go removes it while it leaves the marked case's
 /// out/resolve/…. Registries that disagree on whether it is a file
-/// converter fail strip, as they fail every reader, and nothing is removed.
+/// morphism fail strip, as they fail every reader, and nothing is removed.
 /// So does a registry that can't be read: one that isn't a registry, one of
 /// another format, and one whose paths don't follow its corpora.
 #[test]
@@ -1465,11 +1465,11 @@ fn test_strip_gaps_via() {
         ),
     );
 
-    // The root package uses resolve, as a file converter or not, where
+    // The root package uses resolve, as a file morphism or not, where
     // format, which owns it, says the other.
     let used = |file: bool| {
         move |g: &mut Registry| {
-            g.converters.push(Converter {
+            g.morphisms.push(Morphism {
                 owned: false,
                 file,
                 ..strip_resolve()
@@ -1479,18 +1479,18 @@ fn test_strip_gaps_via() {
     let resolve = go_test("resolve");
     let table: [(&str, String, String, &str); 2] = [
         (
-            "a file converter to the root package",
+            "a file morphism to the root package",
             edited(at(&files, &reg_path(".")), used(true)),
             at(&files, &reg_path("format")).to_owned(),
-            "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the converter resolve/go differ in file:\n  file:\n    .: true\n    ./format: false\n",
+            "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the morphism resolve/go differ in file:\n  file:\n    .: true\n    ./format: false\n",
         ),
         (
-            "a file converter to format",
+            "a file morphism to format",
             edited(at(&files, &reg_path(".")), used(false)),
             edited(at(&files, &reg_path("format")), |g| {
-                g.converters[0].file = true;
+                g.morphisms[0].file = true;
             }),
-            "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the converter resolve/go differ in file:\n  file:\n    .: false\n    ./format: true\n",
+            "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the morphism resolve/go differ in file:\n  file:\n    .: false\n    ./format: true\n",
         ),
     ];
     for (_, root_reg, format_reg, want) in &table {
@@ -1545,8 +1545,8 @@ fn test_strip_gaps_via() {
         ),
         (
             "no paths",
-            edited(&reg, |g| g.converters[0].paths = Vec::new()),
-            "hypercase strip: testdata/hypercase/go/_top/registry.json can't be read as a registry: the converter import runs over testdata/csv/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order.".to_owned(),
+            edited(&reg, |g| g.morphisms[0].paths = Vec::new()),
+            "hypercase strip: testdata/hypercase/go/_top/registry.json can't be read as a registry: the morphism import runs over testdata/csv/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order.".to_owned(),
         ),
     ];
     for (_, registry, want) in &table {

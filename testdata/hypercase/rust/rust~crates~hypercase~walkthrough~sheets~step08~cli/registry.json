@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step08",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -62,7 +62,7 @@
       ]
     }
   ],
-  "converters": [],
+  "morphisms": [],
   "suites": [
     {
       "name": "calc",
@@ -77,7 +77,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,

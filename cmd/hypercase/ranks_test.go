@@ -195,7 +195,7 @@ func productModule(archives map[string]string) map[string]string {
 	return files
 }
 
-// productRegistry declares the file converter import, which makes a sheet
+// productRegistry declares the file morphism import, which makes a sheet
 // of a CSV, and the suite calc, which runs on sheets, the CSVs' among them.
 func productRegistry() registry.Registry {
 	csv := registry.Type{Dir: "csv", Description: "A CSV export.", Type: registry.TypeName{Spelling: "m.CSV", Path: "example.com/m.CSV"}}
@@ -203,21 +203,21 @@ func productRegistry() registry.Registry {
 	return registry.Registry{
 		Update: mUpdate, RootPackage: true, Codes: true,
 		Types: []registry.Type{csv, sheet},
-		Converters: []registry.Converter{{
+		Morphisms: []registry.Morphism{{
 			Name: "import", Description: "Imports the CSV as a sheet.", Input: csv.Type, Product: sheet.Type,
 			Owned: true, File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
 			Outputs:      []registry.Output{{Pattern: "error.txt", Description: "Why the importer rejects the CSV.", Inputs: registry.InputsAll}},
 			ProductFiles: []registry.Output{{Pattern: "sheet/*", Description: "One file per cell, as a sheet's in/sheet/ holds them.", Inputs: registry.InputsFunc}},
 		}},
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: sheet.Type, Corpora: []string{"csv", "sheet"},
-			Paths: []registry.Path{{Corpus: "csv", Converters: []string{"import"}}, {Corpus: "sheet"}}, Probe: new(false)}},
+			Paths: []registry.Path{{Corpus: "csv", Morphisms: []string{"import"}}, {Corpus: "sheet"}}, Probe: new(false)}},
 	}
 }
 
-// TestProducts: a file converter's product, under via/<converter>/<lang>/, is
-// files of the converter's case, each shown as via/<converter>/<lang>/<path>,
+// TestProducts: a file morphism's product, under via/<morphism>/<lang>/, is
+// files of the morphism's case, each shown as via/<morphism>/<lang>/<path>,
 // after the case's own files. A change to the product alone ranks the
-// converter's case bytes changed, and each case past the converter ranks on
+// morphism's case bytes changed, and each case past the morphism ranks on
 // its own files. An inputs file names a product's file without the
 // language, and the report shows each such name, of a file or of a range's
 // section, as the archive names the section, in the case's language, in a
@@ -261,7 +261,7 @@ func TestProducts(t *testing.T) {
 			want: "bytes changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
-			name: "the product and a case past the converter, each its own case's",
+			name: "the product and a case past the morphism, each its own case's",
 			a:    passed("4") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
 			b:    passed("5") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n5\n",
 			want: "bytes changed\n  csv/x calc/go: passed\n    stdout.txt changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n",
@@ -295,13 +295,13 @@ func TestProducts(t *testing.T) {
 			want: "bytes changed\n  csv/x/variant/v import/go: passed\n    via/import/sheet/A1 changed\n  csv/x/perturbation/t/go import/go: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
-			name: "a converter's case appears with its product",
+			name: "a morphism's case appears with its product",
 			a:    head,
 			b:    passed("4"),
 			want: "appeared\n  csv/x import/go: passed\n    via/import/sheet/A1 added\n",
 		},
 		{
-			// A product's file is mapped as via/<converter>/<path>.
+			// A product's file is mapped as via/<morphism>/<path>.
 			name: "a product file's ranges alone",
 			a:    passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
 			b:    passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv:1-1\n",
@@ -373,19 +373,19 @@ func TestProducts(t *testing.T) {
 	}
 }
 
-// TestProductsOwnerMoved: a file under via/<converter>/ in the harness
-// directory of a package that owned a file converter before another took
-// it, which no update writes, takes nothing from the converter's case,
-// where a registry declares the file converter over the corpus: the report
+// TestProductsOwnerMoved: a file under via/<morphism>/ in the harness
+// directory of a package that owned a file morphism before another took
+// it, which no update writes, takes nothing from the morphism's case,
+// where a registry declares the file morphism over the corpus: the report
 // compares the product its owner's harness directory has, and says it
 // leaves the other file out, with no word of the product.
 func TestProductsOwnerMoved(t *testing.T) {
 	t.Parallel()
 	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n"
-	// b registers csv's corpus type and owns no converter: it owned import
+	// b registers csv's corpus type and owns no morphism: it owned import
 	// before the root package took it.
 	other := productRegistry()
-	other.RootPackage, other.Converters, other.Suites = false, nil, nil
+	other.RootPackage, other.Morphisms, other.Suites = false, nil, nil
 	const left = "testdata/hypercase/go/b/csv/x.hypercase/via/import/sheet/A1"
 	g := gittest.New(t)
 	var c []string
@@ -407,18 +407,18 @@ func TestProductsOwnerMoved(t *testing.T) {
 	}
 }
 
-// TestProductsLeftOut: at a revision whose registries declare a converter
-// as no file converter, no update writes the converter's product, so the
+// TestProductsLeftOut: at a revision whose registries declare a morphism
+// as no file morphism, no update writes the morphism's product, so the
 // report leaves out each file of it in a harness directory, and compares
 // no product of its case with the other revision's, either way round, nor
-// the maps of its inputs file under via/<converter>/: a product only one
+// the maps of its inputs file under via/<morphism>/: a product only one
 // revision places is no change of its case. The report says so, as a
 // problem at that revision, on the page and in the plain text.
 func TestProductsLeftOut(t *testing.T) {
 	t.Parallel()
 	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n"
 	plain := productRegistry()
-	plain.Converters[0].File, plain.Converters[0].ProductFiles = false, nil
+	plain.Morphisms[0].File, plain.Morphisms[0].ProductFiles = false, nil
 	for _, tt := range []struct {
 		name string
 		at   int // the revision that leaves the product out

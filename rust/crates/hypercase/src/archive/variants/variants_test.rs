@@ -399,24 +399,24 @@ fn test_variant_problems() {
             &[],
         ),
         (
-            "via with no converter",
+            "via with no morphism",
             "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/x --\nx\n",
             &[
-                "variant/cycle/via/x: a product belongs under its converter and the language of the hypercase that ran it, as variant/cycle/via/<converter>/<lang>/<tree>/<file>",
+                "variant/cycle/via/x: a product belongs under its morphism and the language of the hypercase that ran it, as variant/cycle/via/<morphism>/<lang>/<tree>/<file>",
             ],
         ),
         (
             "bare via",
             "-- via --\nx\n",
             &[
-                "via: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>",
+                "via: a product belongs under its morphism and the language of the hypercase that ran it, as via/<morphism>/<lang>/<tree>/<file>",
             ],
         ),
         (
             "variant's bare via",
             "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via --\nx\n",
             &[
-                "variant/cycle/via: a product belongs under its converter and the language of the hypercase that ran it, as variant/cycle/via/<converter>/<lang>/<tree>/<file>",
+                "variant/cycle/via: a product belongs under its morphism and the language of the hypercase that ran it, as variant/cycle/via/<morphism>/<lang>/<tree>/<file>",
             ],
         ),
         (

@@ -1,7 +1,7 @@
 // Ported from github.com/sdboyer/hypercase/step6_shared_test.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! Step 6: converters across packages, over the fixture shared-ladder. The
+//! Step 6: morphisms across packages, over the fixture shared-ladder. The
 //! root package, ., owns parse, resolve and evaluate, and ./b uses parse
 //! for its suite outline.
 //!
@@ -12,7 +12,7 @@
 mod common;
 
 use common::*;
-use hypercase_selftest::fixtures::converters::{GRID_SPELLING, GRID_TYPE};
+use hypercase_selftest::fixtures::morphisms::{GRID_SPELLING, GRID_TYPE};
 use hypercase_selftest::fixtures::{SCRIPT_SPELLING, SCRIPT_TYPE};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections};
 
@@ -38,7 +38,7 @@ fn test_use() {
 
         // parse errs where no flaw says it should, so its test fails. Its
         // owner fails; b neither judges nor writes parse's case, drops what
-        // parse writes to stderr, and converting stops at parse, before its
+        // parse writes to stderr, and the input stops at parse, before its
         // case past it.
         s.write(
             "testdata/script/bad.txtar",
@@ -49,7 +49,7 @@ fn test_use() {
         s.passes(&b);
         s.contains(
             &b,
-            &["script/bad: converting stopped at parse, on outline's path, where the converter returned an error, so it has no product for the input."],
+            &["script/bad: the input stopped at parse, on outline's path, where the morphism returned an error, so it has no product for the input."],
         );
         s.has_sections(
             "testdata/script/bad.txtar",
@@ -82,9 +82,9 @@ fn test_use() {
 }
 
 #[test]
-fn test_root_check_converters() {
-    run("TestRootCheckConverters", || {
-        let mut s = sandbox("TestRootCheckConverters", "shared-ladder");
+fn test_root_check_morphisms() {
+    run("TestRootCheckMorphisms", || {
+        let mut s = sandbox("TestRootCheckMorphisms", "shared-ladder");
         let r = s.update("ladder-a", &[]);
         s.passes(&r);
         let r = s.run("b", "ladder-b-owns", true, &[]);
@@ -93,8 +93,8 @@ fn test_root_check_converters() {
         s.fails(
             &r,
             &[&disagree(
-                "the test parse/rust is owned by . and ./b, each as a converter. Test names are unique per language per corpus root, and one package owns each test.",
-                "Rename one of the converters, or remove one. Of . and ./b, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.",
+                "the test parse/rust is owned by . and ./b, each as a morphism. Test names are unique per language per corpus root, and one package owns each test.",
+                "Rename one of the morphisms, or remove one. Of . and ./b, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own.",
             )],
         );
 
@@ -105,7 +105,7 @@ fn test_root_check_converters() {
         let r = s.normal("ladder-a-useonly", &[]);
         s.fails(
             &r,
-            &["the converter parse/rust is used by . and ./b, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use."],
+            &["the morphism parse/rust is used by . and ./b, and no package owns it, so its error is recorded nowhere.\nOwn the morphism in one of them: give it to hypercase.Own in place of hypercase.Use."],
         );
 
         // ., ./b and ./c own parse: one rename or removal leaves two owners.
@@ -120,16 +120,16 @@ fn test_root_check_converters() {
         s.fails(
             &r,
             &[&disagree(
-                "the test parse/rust is owned by ., ./b and ./c, each as a converter. Test names are unique per language per corpus root, and one package owns each test.",
-                "Rename or remove all but one of the converters. Of ., ./b and ./c, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.",
+                "the test parse/rust is owned by ., ./b and ./c, each as a morphism. Test names are unique per language per corpus root, and one package owns each test.",
+                "Rename or remove all but one of the morphisms. Of ., ./b and ./c, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own.",
             )],
         );
         s.done();
     });
 }
 
-/// A package that uses a converter reaches it from each corpus by the path
-/// the converter's owner records. Here . owns parse and resolve, and ./b
+/// A package that uses a morphism reaches it from each corpus by the path
+/// the morphism's owner records. Here . owns parse and resolve, and ./b
 /// uses resolve, and reaches it through parse2, a copy of parse it owns, so
 /// the cases of resolve that ./b's cases past it are built through are
 /// cases no package writes, and the root-package check fails. The paths
@@ -172,11 +172,11 @@ fn test_root_check_used_path() {
             let r = s.normal("ladder-a-paths", &[]);
             s.fails(
                 &r,
-                &["the converter resolve/rust is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the cases of resolve that ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top."],
+                &["the morphism resolve/rust is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the cases of resolve that ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top."],
             );
             let n = r.count(" is used by ");
             if n != 1 {
-                s.error(format!("the root-package check fails {n} times on converters used otherwise than their owner reaches them, and should fail once"));
+                s.error(format!("the root-package check fails {n} times on morphisms used otherwise than their owner reaches them, and should fail once"));
             }
             let r = s.run("b", "ladder-b-producer", false, &[]);
             s.passes(&r);
@@ -200,15 +200,15 @@ fn test_root_check_used_path() {
 }
 
 /// The run refuses a registry in a package with no tests/*.rs file, though
-/// the root package uses a converter that only that registry owns. So the
+/// the root package uses a morphism that only that registry owns. So the
 /// run says nothing of a test the registry and another package both own,
-/// and the root-package check, which would report the converter as owned by
+/// and the root-package check, which would report the morphism as owned by
 /// no package, doesn't run. With two such packages, the run refuses each
 /// registry. An update fails on neither: it logs each.
 #[test]
-fn test_root_check_converter_owner_untested() {
-    run("TestRootCheckConverterOwnerUntested", || {
-        let mut s = sandbox("TestRootCheckConverterOwnerUntested", "shared-ladder");
+fn test_root_check_morphism_owner_untested() {
+    run("TestRootCheckMorphismOwnerUntested", || {
+        let mut s = sandbox("TestRootCheckMorphismOwnerUntested", "shared-ladder");
         let r = s.update("ladder-a", &[]);
         s.passes(&r);
         let r = s.run("b", "ladder-b-owns", true, &[]);
@@ -216,7 +216,7 @@ fn test_root_check_converter_owner_untested() {
         let r = s.normal("ladder-a", &[]);
         s.fails(
             &r,
-            &["the registries of the workspace-root corpus disagree: the test parse/rust is owned by . and ./b, each as a converter."],
+            &["the registries of the workspace-root corpus disagree: the test parse/rust is owned by . and ./b, each as a morphism."],
         );
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
@@ -239,7 +239,7 @@ fn test_root_check_converter_owner_untested() {
         s.fails(&r, &[&refused_b]);
         s.lacks(
             &r,
-            &["the converter parse/rust is used by", "no registry claims"],
+            &["the morphism parse/rust is used by", "no registry claims"],
         );
 
         // A second package's registry owns parse too, and loses its tests.
@@ -256,20 +256,20 @@ fn test_root_check_converter_owner_untested() {
                 &untested_refusal("testdata/hypercase/rust/c/registry.json"),
             ],
         );
-        s.lacks(&r, &["the converter parse/rust is used by"]);
+        s.lacks(&r, &["the morphism parse/rust is used by"]);
         s.done();
     });
 }
 
-/// Of a converter that only packages with no tests/*.rs file use, the run
+/// Of a morphism that only packages with no tests/*.rs file use, the run
 /// refuses those packages' registries, and reports nothing beyond.
 #[test]
-fn test_root_check_converter_used_untested() {
-    run("TestRootCheckConverterUsedUntested", || {
-        let mut s = sandbox("TestRootCheckConverterUsedUntested", "shared-ladder");
+fn test_root_check_morphism_used_untested() {
+    run("TestRootCheckMorphismUsedUntested", || {
+        let mut s = sandbox("TestRootCheckMorphismUsedUntested", "shared-ladder");
         s.edit(
             "testdata/script/x.txtar",
-            "remove the outcomes of the root package's converters, which it owns no longer",
+            "remove the outcomes of the root package's morphisms, which it owns no longer",
             drop_sections("out/"),
         );
         // The root package registers no corpus type, and b uses parse, which
@@ -281,7 +281,7 @@ fn test_root_check_converter_used_untested() {
         let r = s.normal("root-only", &[]);
         s.fails(
             &r,
-            &["the converter parse/rust is used by ./b, and no package owns it, so its error is recorded nowhere."],
+            &["the morphism parse/rust is used by ./b, and no package owns it, so its error is recorded nowhere."],
         );
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
@@ -290,27 +290,27 @@ fn test_root_check_converter_used_untested() {
             &r,
             &[&untested_refusal("testdata/hypercase/rust/b/registry.json")],
         );
-        s.lacks(&r, &["the converter parse", "no registry claims"]);
+        s.lacks(&r, &["the morphism parse", "no registry claims"]);
         s.done();
     });
 }
 
-/// Converters share the suites' test names, so a suite named like a
-/// converter that another package uses collides with it, and is no owner of
-/// the converter, which no package then owns. The registries disagree: the
-/// disagreement names the converter's users in place of its owners, says
-/// that owning the converter would add a test of the name, and that
-/// removing the converter is dropping it from every user's hypercase.Use.
+/// Morphisms share the suites' test names, so a suite named like a
+/// morphism that another package uses collides with it, and is no owner of
+/// the morphism, which no package then owns. The registries disagree: the
+/// disagreement names the morphism's users in place of its owners, says
+/// that owning the morphism would add a test of the name, and that
+/// removing the morphism is dropping it from every user's hypercase.Use.
 /// The users together count as one test, so two of them leave the fix at
 /// one rename or removal. The root-package check, which would say no
-/// package owns the converter, doesn't run. A suite named like a converter
+/// package owns the morphism, doesn't run. A suite named like a morphism
 /// another package owns is that test owned twice: the disagreement says
 /// which package owns it as which, and offers hypercase.Use to no one,
-/// since the converter's one owner is the owner it needs.
+/// since the morphism's one owner is the owner it needs.
 #[test]
-fn test_root_check_converter_suite_name() {
-    run("TestRootCheckConverterSuiteName", || {
-        let mut s = sandbox("TestRootCheckConverterSuiteName", "shared-ladder");
+fn test_root_check_morphism_suite_name() {
+    run("TestRootCheckMorphismSuiteName", || {
+        let mut s = sandbox("TestRootCheckMorphismSuiteName", "shared-ladder");
         let r = s.update("ladder-a-useonly", &[]);
         s.passes(&r);
         let r = s.run("b", "ladder-b-suite", true, &[]);
@@ -319,19 +319,19 @@ fn test_root_check_converter_suite_name() {
         s.fails(
             &r,
             &[&disagree(
-                "the test parse/rust is owned by ./b as a suite, and used by . as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.",
-                "Rename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it.",
+                "the test parse/rust is owned by ./b as a suite, and used by . as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root. No package owns the morphism, and owning it would add a test of the name.",
+                "Rename the suite or the morphism, or remove one. To remove the morphism, drop it from hypercase.Use in every package that uses it.",
             )],
         );
         s.lacks(
             &r,
             &[
-                "the converter parse/rust is used by",
-                "Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
+                "the morphism parse/rust is used by",
+                "Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
             ],
         );
 
-        // ./c uses the converter too.
+        // ./c uses the morphism too.
         s.write_package_tests("c", "a package c over the corpus");
         let r = s.run("c", "ladder-b", true, &[]);
         s.passes(&r);
@@ -339,11 +339,11 @@ fn test_root_check_converter_suite_name() {
         s.fails(
             &r,
             &[&disagree(
-                "the test parse/rust is owned by ./b as a suite, and used by . and ./c, each as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.",
-                "Rename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it.",
+                "the test parse/rust is owned by ./b as a suite, and used by . and ./c, each as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root. No package owns the morphism, and owning it would add a test of the name.",
+                "Rename the suite or the morphism, or remove one. To remove the morphism, drop it from hypercase.Use in every package that uses it.",
             )],
         );
-        s.lacks(&r, &["all but one", "the converter parse/rust is used by"]);
+        s.lacks(&r, &["all but one", "the morphism parse/rust is used by"]);
 
         // The root package owns parse. Its update writes parse's case in its
         // own harness directory, and reads nothing of what b's suite of the
@@ -354,26 +354,23 @@ fn test_root_check_converter_suite_name() {
         s.fails(
             &r,
             &[&disagree(
-                "the test parse/rust is owned by ./b as a suite, and by . as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
-                "Rename the suite or the converter, or remove one.",
+                "the test parse/rust is owned by ./b as a suite, and by . as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
+                "Rename the suite or the morphism, or remove one.",
             )],
         );
-        s.lacks(
-            &r,
-            &["hypercase.Use", "the converter parse/rust is used by"],
-        );
+        s.lacks(&r, &["hypercase.Use", "the morphism parse/rust is used by"]);
         s.done();
     });
 }
 
-/// A suite named like a used converter, beside an owner of the converter
+/// A suite named like a used morphism, beside an owner of the morphism
 /// with no tests/*.rs file: the run refuses the owner's registry, and says
-/// nothing of the collision, or of the converter owned by no package. An
+/// nothing of the collision, or of the morphism owned by no package. An
 /// update fails on the registry not at all: it logs it.
 #[test]
-fn test_root_check_converter_suite_name_untested() {
-    run("TestRootCheckConverterSuiteNameUntested", || {
-        let mut s = sandbox("TestRootCheckConverterSuiteNameUntested", "shared-ladder");
+fn test_root_check_morphism_suite_name_untested() {
+    run("TestRootCheckMorphismSuiteNameUntested", || {
+        let mut s = sandbox("TestRootCheckMorphismSuiteNameUntested", "shared-ladder");
         let r = s.update("ladder-a-useonly", &[]);
         s.passes(&r);
         s.write_package_tests("c", "a package c over the corpus");
@@ -394,8 +391,8 @@ fn test_root_check_converter_suite_name_untested() {
         s.lacks(
             &r,
             &[
-                "Converters share the suites' test names",
-                "the converter parse/rust is used by",
+                "Morphisms share the suites' test names",
+                "the morphism parse/rust is used by",
             ],
         );
         s.done();
@@ -403,21 +400,21 @@ fn test_root_check_converter_suite_name_untested() {
 }
 
 /// A name that three or four tests hold fails once, naming each package's
-/// kind: a suite and two owners of the converter; two suites and one owner;
-/// two suites and a converter only used, whose user counts as one test; and
+/// kind: a suite and two owners of the morphism; two suites and one owner;
+/// two suites and a morphism only used, whose user counts as one test; and
 /// two suites and two owners. One rename or removal leaves two tests of the
 /// name or more, so the fix is to rename or remove all but one. When two or
-/// more packages own the converter, they are named, and told that one that
+/// more packages own the morphism, they are named, and told that one that
 /// only reads its product removes its test with hypercase.Use.
 #[test]
-fn test_root_check_converter_suite_name_many() {
-    run("TestRootCheckConverterSuiteNameMany", || {
-        let mut s = sandbox("TestRootCheckConverterSuiteNameMany", "shared-ladder");
+fn test_root_check_morphism_suite_name_many() {
+    run("TestRootCheckMorphismSuiteNameMany", || {
+        let mut s = sandbox("TestRootCheckMorphismSuiteNameMany", "shared-ladder");
         let r = s.update("ladder-a", &[]);
         s.passes(&r);
         s.write_package_tests("c", "a package c over the corpus");
 
-        // ./b owns a suite named parse, and . and ./c own the converter. Each
+        // ./b owns a suite named parse, and . and ./c own the morphism. Each
         // package's update writes only its own harness directory, so none
         // reads another's files of the name, and each passes.
         let r = s.run("b", "ladder-b-suite", true, &[]);
@@ -428,19 +425,19 @@ fn test_root_check_converter_suite_name_many() {
         s.fails(
             &r,
             &[&disagree(
-                "the test parse/rust is owned by ./b as a suite, and by . and ./c, each as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
-                "Rename or remove all but one of the tests. Of . and ./c, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.",
+                "the test parse/rust is owned by ./b as a suite, and by . and ./c, each as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
+                "Rename or remove all but one of the tests. Of . and ./c, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own.",
             )],
         );
 
-        // ./b and ./c own suites named parse, and . owns the converter.
+        // ./b and ./c own suites named parse, and . owns the morphism.
         let r = s.run("c", "ladder-b-suite", true, &[]);
         s.passes(&r);
         let r = s.normal("ladder-a", &[]);
         s.fails(
             &r,
             &[&disagree(
-                "the test parse/rust is owned by ./b and ./c, each as a suite, and by . as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
+                "the test parse/rust is owned by ./b and ./c, each as a suite, and by . as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
                 "Rename or remove all but one of the tests.",
             )],
         );
@@ -452,8 +449,8 @@ fn test_root_check_converter_suite_name_many() {
             ],
         );
 
-        // . uses the converter, which no package owns, and ./b and ./c own
-        // suites of its name: the same failure, with the converter's user
+        // . uses the morphism, which no package owns, and ./b and ./c own
+        // suites of its name: the same failure, with the morphism's user
         // in place of its owner.
         let r = s.update("ladder-a-useonly", &[]);
         s.passes(&r);
@@ -461,8 +458,8 @@ fn test_root_check_converter_suite_name_many() {
         s.fails(
             &r,
             &[&disagree(
-                "the test parse/rust is owned by ./b and ./c, each as a suite, and used by . as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.",
-                "Rename or remove all but one of the suites and the converter. To remove the converter, drop it from hypercase.Use in every package that uses it.",
+                "the test parse/rust is owned by ./b and ./c, each as a suite, and used by . as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root. No package owns the morphism, and owning it would add a test of the name.",
+                "Rename or remove all but one of the suites and the morphism. To remove the morphism, drop it from hypercase.Use in every package that uses it.",
             )],
         );
         s.lacks(
@@ -470,12 +467,12 @@ fn test_root_check_converter_suite_name_many() {
             &[
                 "Test names are unique per language per corpus root, and one package owns each test.",
                 "hypercase.Use in place of hypercase.Own",
-                "the converter parse/rust is used by",
+                "the morphism parse/rust is used by",
             ],
         );
 
         // ./b and ./c own suites named parse, and . and ./d own the
-        // converter.
+        // morphism.
         s.write_package_tests("d", "a package d over the corpus");
         let r = s.run("d", "ladder-b-owns", true, &[]);
         s.passes(&r);
@@ -485,8 +482,8 @@ fn test_root_check_converter_suite_name_many() {
         s.fails(
             &r,
             &[&disagree(
-                "the test parse/rust is owned by ./b and ./c, each as a suite, and by . and ./d, each as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
-                "Rename or remove all but one of the tests. Of . and ./d, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.",
+                "the test parse/rust is owned by ./b and ./c, each as a suite, and by . and ./d, each as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
+                "Rename or remove all but one of the tests. Of . and ./d, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own.",
             )],
         );
         s.done();

@@ -480,24 +480,25 @@ message, the test run passes. If the outputs or `failure` message change, or
 once the bug is fixed and `evaluate` passes, hypercase fails the run so you
 review the change or remove the gap.
 
-## 6. Converters
+## 6. Morphisms
 
 > [!NOTE]
 > New names to remember:
 >
-> - `parse`, a converter
+> - `parse`, a morphism
 > - `cells`, an input type
 
 Until now, `evaluate` has done two jobs at once: parsing the ASCII table and
 evaluating its formulas. Because both live in one test, an input that exposes
 a parse bug (`negative.txtar`) shows up as an `evaluate` failure. A
-**converter** splits that upstream step into its own test: it converts one
-input type into another and passes the result to downstream tests. Converters
-do not have to produce readable files, though writing them here lets you
-inspect the intermediate output.
+**morphism** splits that upstream step into its own test, and passes its
+result to downstream tests. A morphism turns an input of one type into a
+product of another, and morphisms chain. Morphisms do not have to produce
+readable files, though writing them here lets you inspect the intermediate
+output.
 
 To split parsing out of `evaluate`, we add `parse_test.go`. It defines typed
-inputs `Sheet` and `Cells` and adds a `parse` converter that turns a `Sheet`
+inputs `Sheet` and `Cells` and adds a `parse` morphism that turns a `Sheet`
 into one file per non-empty cell under `via/parse/cells/`.
 
 <!-- source: walkthrough/sheets/tutorial/step06/parse_test.go -->
@@ -514,7 +515,7 @@ import (
 	"github.com/sdboyer/jenny"
 )
 
-// Wrapping fs.FS in distinct types lets hypercase wire converters to tests.
+// Wrapping fs.FS in distinct types lets hypercase wire morphisms to tests.
 type Sheet struct{ fs.FS }
 type Cells struct{ fs.FS }
 
@@ -532,13 +533,13 @@ var parser = jenny.For[Sheet]().New("parse", func(in Sheet) (jenny.Files, error)
 	return tutorial.Files(sheet.ParseTableFS(in))
 })
 
-var parse = hypercase.FileConverter[Sheet, Cells]{
+var parse = hypercase.FileMorphism[Sheet, Cells]{
 	Name:        "parse",
 	Description: "Parses the ASCII table into one file per non-empty cell.",
 	Outputs: []decl.Output{
 		{Pattern: "error.txt", Description: "Why the sheet can't be parsed.", Inputs: decl.AllInputs},
 	},
-	// Product declares the files this converter passes to downstream tests.
+	// Product declares the files this morphism passes to downstream tests.
 	Product: []decl.Output{
 		{Pattern: "cells/*", Description: "One file per non-empty cell.", Inputs: decl.AllInputs},
 	},
@@ -648,7 +649,7 @@ cell, each a member of `sheet/twice.hypercase` under `via/parse/cells/`, and
 ```
 
 On `negative.txtar`, `parse` fails and produces no cell files, so `evaluate`
-never runs. Its outcome is `stopped parse`, which says that converting stopped
+never runs. Its outcome is `stopped parse`, which says that the input stopped
 at `parse`:
 
 <!-- source: testdata/hypercase/go/walkthrough~sheets~tutorial~step06/sheet/negative.hypercase#out/evaluate/outcome -->
@@ -831,7 +832,7 @@ hypercase report --format text "$(git merge-base main HEAD)" HEAD
 ```
 
 The text report (`report.txt`) shows the two outcomes that changed. Before the
-fix, `parse` failed on `negative`, so converting stopped at `parse` and
+fix, `parse` failed on `negative`, so the input stopped at `parse` and
 `evaluate` did not run. After the fix, both cases pass.
 
 <!-- source: walkthrough/sheets/tutorial/step09/testdata/report.txt -->

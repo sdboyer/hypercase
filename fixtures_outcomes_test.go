@@ -196,13 +196,13 @@ func inputOf(c hypercase.Case) string {
 
 // pathsCheck lists the path of each test from each corpus, as each of its
 // cases gives it, so a case whose path differs from its test's others' adds
-// a finding. So does each converter on a case's path that has no case of
-// the input, and a nearest converter whose case of the input is built
-// through other converters than the rest of the case's path, so it isn't
+// a finding. So does each morphism on a case's path that has no case of
+// the input, and a nearest morphism whose case of the input is built
+// through other morphisms than the rest of the case's path, so it isn't
 // the case the case is built through.
 var pathsCheck = hypercase.Check{
 	Name:        "paths",
-	Description: "Lists the converters each test's cases are built through, from each corpus, each converter on a case's path with no case of the input, and each nearest converter whose case is built otherwise.",
+	Description: "Lists the morphisms each test's cases are built through, from each corpus, each morphism on a case's path with no case of the input, and each nearest morphism whose case is built otherwise.",
 	Run: func(cases []hypercase.Case) ([]string, error) {
 		paths := map[string][]archive.TestID{} // "<input> <test>" → its case's path
 		for _, c := range cases {
@@ -210,7 +210,7 @@ var pathsCheck = hypercase.Check{
 		}
 		show := func(path []archive.TestID) string {
 			if len(path) == 0 {
-				return "no converter"
+				return "no morphism"
 			}
 			names := make([]string, len(path))
 			for i, l := range path {
@@ -251,8 +251,8 @@ var pathMutatingCheck = hypercase.Check{
 
 // pageCheck lists what a page made of evaluate's cases that ran shows. It
 // leaves out each case a gap marks, and each case built through a
-// converter's case a gap marks: the gap marks the converter's case, and the
-// converter's product still reaches the cases past it, which may be built
+// morphism's case a gap marks: the gap marks the morphism's case, and the
+// morphism's product still reaches the cases past it, which may be built
 // on what the gap says is wrong.
 var pageCheck = hypercase.Check{
 	Name:        "page",

@@ -49,7 +49,7 @@ const fn child(pkg: &'static str, registration: &'static str) -> ChildRun<'stati
 const STRIP_MODULE: [ChildRun<'static>; 2] = [child("", "strip-a"), child("b", "strip-b")];
 
 /// The sandbox's files that differ from a snapshot: added, removed or
-/// changed, sorted, outside .git/. Go: changedSince.
+/// changed, sorted. Go: changedSince.
 fn changed_since(s: &Sandbox, before: &BTreeMap<String, Vec<u8>>) -> Vec<String> {
     let after = s.snapshot();
     let mut changed: Vec<String> = before
@@ -57,7 +57,6 @@ fn changed_since(s: &Sandbox, before: &BTreeMap<String, Vec<u8>>) -> Vec<String>
         .filter(|(p, data)| after.get(*p) != Some(*data))
         .map(|(p, _)| p.clone())
         .chain(after.keys().filter(|p| !before.contains_key(*p)).cloned())
-        .filter(|p| !p.starts_with(".git/"))
         .collect();
     changed.sort();
     changed
@@ -411,7 +410,7 @@ fn test_outputs_byte_for_byte_outputs() {
     });
 }
 
-/// What an update writes is stored byte for byte: a file converter's
+/// What an update writes is stored byte for byte: a file morphism's
 /// product.
 #[test]
 fn test_outputs_byte_for_byte_product() {
@@ -903,7 +902,7 @@ fn stale_case(name: &str) -> StaleCase {
             kept: &["rust/_top/checks/cases.txt"],
         },
         "left" => StaleCase {
-            why: "files a converter, a test, a perturbation and a corpus no longer registered left",
+            why: "files a morphism, a test, a perturbation and a corpus no longer registered left",
             gone: &[
                 "/via/gone/",
                 "/out/nutrition/",
@@ -949,7 +948,7 @@ fn stale_change(s: &mut Sandbox, name: &str) -> [ChildRun<'static>; 2] {
             s.write(
                 &format!("{a}export/prices.hypercase/via/gone/quote/A1"),
                 b"3\n",
-                "a dropped file converter's product",
+                "a dropped file morphism's product",
             );
             s.write(
                 &format!("{b}export/prices.hypercase/out/nutrition/outcome"),
@@ -979,7 +978,7 @@ fn stale_change(s: &mut Sandbox, name: &str) -> [ChildRun<'static>; 2] {
 
 /// An update deletes what it wrote that nothing it registers or reads
 /// would write again: the files of an input whose archive is gone, of a
-/// test or file converter or perturbation the package no longer registers,
+/// test or file morphism or perturbation the package no longer registers,
 /// of a hand-written variant the archive no longer lists, of a corpus check
 /// the package no longer registers, and of a corpus the package registers
 /// no type of. A normal run fails on each, naming the update. What decides

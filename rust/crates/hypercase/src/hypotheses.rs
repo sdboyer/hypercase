@@ -90,10 +90,10 @@ impl fmt::Display for Polarity {
 }
 
 /// Classifies inputs for a hypothesis's property from their values of the
-/// type `In`: a corpus type, or a type a converter reaches, such as a
-/// parsed sheet. Its answer follows what the converters on its path made of
-/// the input, so each polarity it gives names those converters. Where
-/// converting stops before `In`, the predicate classifies nothing.
+/// type `In`: a corpus type, or a type a morphism reaches, such as a
+/// parsed sheet. Its answer follows what the morphisms on its path made of
+/// the input, so each polarity it gives names those morphisms. Where
+/// the input stops before `In`, the predicate classifies nothing.
 ///
 /// A predicate has its function. Go's Register refuses one with no
 /// Classify, "the hypothesis circular's predicate has no Classify"; here
@@ -356,14 +356,14 @@ impl Runner {
 }
 
 /// What one source said of an input: its polarity, or, from a predicate,
-/// where converting stopped before it, or how it failed. Go:
+/// where the input stopped before it, or how it failed. Go:
 /// classification, whose polarity is 0 for none.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Classification {
     /// The directory of the input's corpus, under testdata/.
     dir: String,
     polarity: Option<Polarity>,
-    /// The converter where converting stopped before the predicate.
+    /// The morphism where the input stopped before the predicate.
     stopped: String,
     /// How the predicate failed.
     failed: String,
@@ -428,7 +428,7 @@ struct HypothesisInput<'a> {
     /// What the predicate said, `None` where no predicate reaches the
     /// input.
     pred: Option<Classification>,
-    /// The predicate's converters, nearest it first.
+    /// The predicate's morphisms, nearest it first.
     path: Vec<String>,
     cases: HashMap<&'a TestId, &'a Case>,
     pol: Option<Polarity>,
@@ -488,7 +488,7 @@ impl Runner {
     /// its polarity and where it came from, and one for each violated
     /// prediction. An input whose node ended before the predicate, a
     /// predicate's failure, a disagreement between the sources, a
-    /// prediction of a test no case is of or of a stopped converter on none
+    /// prediction of a test no case is of or of a stopped morphism on none
     /// of the test's paths, and a hypothesis that classifies no input P or
     /// anti-P, are errors. The error is [`HypothesisError::Unsettled`] when
     /// a registry yet to be written may settle every fault it names: one of
@@ -546,7 +546,7 @@ impl Runner {
                     if h.predicate.is_some() {
                         for p in paths {
                             if p.corpus == c.r#type {
-                                input.path = p.converters.clone();
+                                input.path = p.morphisms.clone();
                                 match own_classified.and_then(|m| m.get(&name)) {
                                     Some(got) => input.pred = Some(got.clone()),
                                     None => ended.push(name.clone()),
@@ -644,12 +644,12 @@ impl Runner {
                 continue;
             };
             for o in [&p.p, &p.anti_p].into_iter().flatten() {
-                let Outcome::Stopped { converter } = o else {
+                let Outcome::Stopped { morphism } = o else {
                     continue;
                 };
                 if cs.iter().any(|c| {
                     c.path
-                        .contains(&TestId::new(converter.as_str(), c.test.lang()))
+                        .contains(&TestId::new(morphism.as_str(), c.test.lang()))
                 }) {
                     continue;
                 }
@@ -658,7 +658,7 @@ impl Runner {
                         "it predicts {} of {}, and {} is on none of {}'s paths",
                         quote_bytes(&predicted(o)),
                         p.test,
-                        converter,
+                        morphism,
                         p.test
                     ),
                     unsettled: !own,
@@ -929,7 +929,7 @@ fn polarity_text(input: &HypothesisInput<'_>) -> String {
     if let Some(p) = &input.pred
         && !p.stopped.is_empty()
     {
-        s += &format!("; converting stopped at {} before the predicate", p.stopped);
+        s += &format!("; the input stopped at {} before the predicate", p.stopped);
         match input.cases.get(&test_id(&p.stopped)) {
             Some(c) if !c.gap.is_empty() => {
                 s += &format!(" (known gap: {} {})", input.name, p.stopped);
@@ -953,15 +953,15 @@ fn stated_text(p: Polarity, property: &str) -> String {
     .to_string()
 }
 
-/// The converters a predicate's answer followed, nearest the predicate
-/// first as a registry records them, in the order converting runs them: "
+/// The morphisms a predicate's answer followed, nearest the predicate
+/// first as a registry records them, in the order the morphisms run: "
 /// through import, then parse". It is "" for a predicate over its corpus
 /// type. Go: through.
-fn through(converters: &[String]) -> String {
-    if converters.is_empty() {
+fn through(morphisms: &[String]) -> String {
+    if morphisms.is_empty() {
         return String::new();
     }
-    let order: Vec<&str> = converters.iter().rev().map(String::as_str).collect();
+    let order: Vec<&str> = morphisms.iter().rev().map(String::as_str).collect();
     format!(" through {}", order.join(", then "))
 }
 
@@ -990,7 +990,7 @@ fn committed(c: &Case) -> String {
 
 /// The known gap behind a case: its own gap; the gap that marks its input,
 /// a perturbation's variant, by the input's name; or, for a case where
-/// converting stopped, the line on the case of the converter where it
+/// the input stopped, the line on the case of the morphism where it
 /// stopped. Go: gapNote.
 fn gap_note(input: &HypothesisInput<'_>, c: &Case) -> String {
     if !c.gap.is_empty() {
@@ -999,10 +999,10 @@ fn gap_note(input: &HypothesisInput<'_>, c: &Case) -> String {
     if !c.variant_gap.is_empty() {
         return format!(" (known gap: {})", input.name);
     }
-    if let Some(Outcome::Stopped { converter }) = &c.outcome
+    if let Some(Outcome::Stopped { morphism }) = &c.outcome
         && let Some(l) = input
             .cases
-            .get(&TestId::new(converter.as_str(), c.test.lang()))
+            .get(&TestId::new(morphism.as_str(), c.test.lang()))
         && !l.gap.is_empty()
     {
         return format!(" (known gap: {} {})", input.name, l.test.name());

@@ -33,17 +33,17 @@ func TestStated(t *testing.T) {
 	}
 }
 
-// TestConverterInputsRoundTrip: a file converter's output and product
+// TestMorphismInputsRoundTrip: a file morphism's output and product
 // declarations reach the framework through its registered form, and each
-// keeps its Inputs: an InputsFunc that the framework calls as the converter
+// keeps its Inputs: an InputsFunc that the framework calls as the morphism
 // declared it, AllInputs, FromPositions, and none.
-func TestConverterInputsRoundTrip(t *testing.T) {
+func TestMorphismInputsRoundTrip(t *testing.T) {
 	type in struct{ fs.FS }
 	type out struct{ fs.FS }
 	mapped := decl.InputsFunc(func(_ fs.FS, p string) ([]decl.Range, error) {
 		return []decl.Range{{Path: "src/" + p, Start: 1, End: 2}}, nil
 	})
-	l := FileConverter[in, out]{
+	l := FileMorphism[in, out]{
 		Name: "l",
 		Outputs: []decl.Output{
 			{Pattern: "error.txt", Description: "Why.", Inputs: decl.FromPositions},
@@ -58,7 +58,7 @@ func TestConverterInputsRoundTrip(t *testing.T) {
 		Run: func(*T, in) (jenny.Files, error) { return nil, nil },
 	}
 	for _, owned := range []bool{true, false} {
-		got := l.converter(owned)
+		got := l.morphism(owned)
 		check := func(what string, got, want []decl.Output) {
 			if len(got) != len(want) {
 				t.Fatalf("owned %v: %s: %d declarations, want %d", owned, what, len(got), len(want))

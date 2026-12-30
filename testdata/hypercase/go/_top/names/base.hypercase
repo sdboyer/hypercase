@@ -5,7 +5,7 @@ sections.txt
 == out/names/outcome 7 ==
 passed
 
-== out/names/sections.txt 4045 ==
+== out/names/sections.txt 4039 ==
 "in/sheet/A1"
   input: the base
   top: in
@@ -111,11 +111,11 @@ passed
 "out//x"
   refused: the name is not a valid slash path
 "via"
-  refused: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>
+  refused: a product belongs under its morphism and the language of the hypercase that ran it, as via/<morphism>/<lang>/<tree>/<file>
 "via/parse"
-  refused: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>
+  refused: a product belongs under its morphism and the language of the hypercase that ran it, as via/<morphism>/<lang>/<tree>/<file>
 "via/parse/go"
-  refused: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>
+  refused: a product belongs under its morphism and the language of the hypercase that ran it, as via/<morphism>/<lang>/<tree>/<file>
 "via/parse/go/A1"
   refused: a product's file belongs in a tree, as via/parse/go/<tree>/<file>
 "via/parse/sheet/A1"

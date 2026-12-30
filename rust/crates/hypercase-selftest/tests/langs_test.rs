@@ -553,7 +553,7 @@ fn test_langs_apart() {
             0,
             Path {
                 corpus: "more".to_owned(),
-                converters: Vec::new(),
+                morphisms: Vec::new(),
             },
         );
         o.suites = vec![echo, shout];
@@ -988,7 +988,7 @@ fn test_langs_compared() {
     });
 }
 
-/// A file converter's product is a file of each of its cases, so the
+/// A file morphism's product is a file of each of its cases, so the
 /// root-package check compares it as it compares the case's outputs. With
 /// the other language's harness registering what the root package does,
 /// and each archive committing the other language's sections as a copy of

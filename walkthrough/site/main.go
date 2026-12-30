@@ -43,7 +43,7 @@
 //
 // A code span in a step's text that names a name to keep, one the step's
 // registry declares, is boxed: a corpus, by the directory of its archives
-// under testdata/; a test, which is a converter or a suite; or a
+// under testdata/; a test, which is a morphism or a suite; or a
 // hypothesis. A span that names one of the step's files is a reference to
 // the file instead, and one in a link's text is code alone. The intro and
 // the steps' titles, which no one step's registry covers, box no name. A
@@ -1639,9 +1639,9 @@ func (g *gen) registry(dir string) (*registry.Registry, error) {
 // nameKinds returns, by name, the kinds of each name to keep that the
 // registry r declares, or none where r is nil, each as the doc names a name
 // of its kind: "corpus", for the directory of a corpus type's archives or a
-// suite's raw input under testdata/; "test", for a suite; "value converter"
-// or "file converter", for a converter; "hypothesis"; and "cross-check". A
-// converter's corpora are corpus types', since only a suite runs on raw
+// suite's raw input under testdata/; "test", for a suite; "value morphism"
+// or "file morphism", for a morphism; "hypothesis"; and "cross-check". A
+// morphism's corpora are corpus types', since only a suite runs on raw
 // input. A corpus check, a flaw, a property and a perturbation are none.
 func nameKinds(r *registry.Registry) map[string][]string {
 	kinds := map[string][]string{}
@@ -1656,11 +1656,11 @@ func nameKinds(r *registry.Registry) map[string][]string {
 	for _, t := range r.Types {
 		add(t.Dir, "corpus")
 	}
-	for _, l := range r.Converters {
+	for _, l := range r.Morphisms {
 		if l.File {
-			add(l.Name, "file converter")
+			add(l.Name, "file morphism")
 		} else {
-			add(l.Name, "value converter")
+			add(l.Name, "value morphism")
 		}
 	}
 	for _, s := range r.Suites {
@@ -1700,7 +1700,7 @@ func (g *gen) renderView(s *step) (view, error) {
 	if r == nil {
 		return view{}, nil
 	}
-	v := view{pane: true, wide: len(r.Converters)+len(r.Suites) >= 3, page: "view/" + s.dir + ".html"}
+	v := view{pane: true, wide: len(r.Morphisms)+len(r.Suites) >= 3, page: "view/" + s.dir + ".html"}
 	var page []byte
 	if _, err := os.Stat(filepath.Join(dir, "report_test.go")); err == nil {
 		report, err := os.ReadFile(filepath.Join(dir, "testdata", "report.html"))

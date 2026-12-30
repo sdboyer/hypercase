@@ -127,7 +127,7 @@ func TestUnwritableCase(t *testing.T) {
 		{"framework", "The run returns an output at a name the framework owns.", "-- in/do/out/outcome --\nx\n", "The test wrote a file at outcome, a name the framework owns under out/echo/."},
 		{"doubled", "The run returns two outputs at one path.", "-- in/do/twice/b.txt --\nx\n", "The test wrote two files at b.txt."},
 		{"up", "The run returns an output outside its case's directory.", "-- in/do/up/b.txt --\nx\n", `The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/.`},
-		{"via", "The run returns an output under via/.", "-- in/do/out/via/echo/b.txt --\nx\n", "The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product."},
+		{"via", "The run returns an output under via/.", "-- in/do/out/via/echo/b.txt --\nx\n", "The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file morphism's product."},
 		{"render", "RenderError panics on the run's error.", "-- in/do/error --\nboom\n-- in/render/panic --\nrender boom\n", "The project's RenderError panicked on echo's error: render boom"},
 		{"render-nonl", "RenderError gives the run's error with no final newline.", "-- in/do/error --\nboom\n-- in/render/nonl --\n", `The project's RenderError returned "rendered: boom" for echo's error, which doesn't end with a newline.`},
 		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/c.txt can't be written: it is also the directory of out/echo/c.txt/d."},
@@ -305,7 +305,7 @@ func TestProblemsOfForm(t *testing.T) {
 	want := []string{
 		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:\n",
 		"ni/do/out/values.txt: ni is not one of the framework's top-level names",
-		"via/A1: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>",
+		"via/A1: a product belongs under its morphism and the language of the hypercase that ran it, as via/<morphism>/<lang>/<tree>/<file>",
 		"via/import/go/A1: a product's file belongs in a tree, as via/import/go/<tree>/<file>",
 		"via/import/go/params/x: the tree name params is reserved in every input view, a product's included",
 		"in/do/out/values.txt: the section appears twice",

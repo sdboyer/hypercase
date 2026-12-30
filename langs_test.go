@@ -321,7 +321,7 @@ func TestLangsApart(t *testing.T) {
 	shout, echo := o.Suites[0], o.Suites[0]
 	shout.Name, shout.Description = rawShout.Name, rawShout.Description
 	echo.Corpora = []string{"more", "script"}
-	echo.Paths = append([]registry.Path{{Corpus: "more", Converters: []string{}}}, echo.Paths...)
+	echo.Paths = append([]registry.Path{{Corpus: "more", Morphisms: []string{}}}, echo.Paths...)
 	o.Suites = []registry.Suite{echo, shout}
 	s.write(s.registryOf(otherLang, "rust"), o.Marshal(), "the other language's registry, whose harness runs echo too, over the raw input views of script and more, where Go's runs over script's alone")
 	s.fails(s.run("go", "apart-go", false), "the suite echo runs over the raw input views of different corpora in different languages:\n  ./go in go: testdata/script/\n  ./rust in rust: testdata/more/ and testdata/script/\n")
@@ -544,7 +544,7 @@ func TestLangsCompared(t *testing.T) {
 	s.done()
 }
 
-// TestLangsComparedProducts: a file converter's product is a file of each
+// TestLangsComparedProducts: a file morphism's product is a file of each
 // of its cases, so the root-package check compares it as it compares the
 // case's outputs. With the other language's harness registering what the
 // root package does, and each archive committing the other language's

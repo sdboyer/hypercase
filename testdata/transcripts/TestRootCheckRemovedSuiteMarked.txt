@@ -17,7 +17,7 @@ $ go test ./b  # pkg-b-gone
         -     }
         -   ],
         +   "types": [],
-            "converters": [],
+            "morphisms": [],
         -   "suites": [
         -     {
         -       "name": "shout",
@@ -32,7 +32,7 @@ $ go test ./b  # pkg-b-gone
         -       "paths": [
         -         {
         -           "corpus": "script",
-        -           "converters": []
+        -           "morphisms": []
         -         }
         -       ],
         -       "probe": false,

@@ -42,9 +42,9 @@ passed
 module/sheets_test.go
 module/testdata/hypercase/go/format/registry.json
 
-== perturbation/in-testdata/in/module/testdata/hypercase/go/testdata~format/registry.json 365 ==
+== perturbation/in-testdata/in/module/testdata/hypercase/go/testdata~format/registry.json 364 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "testdata",
   "testFiles": [
     "[^._]*_test.go"
@@ -60,7 +60,7 @@ module/testdata/hypercase/go/format/registry.json
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }
@@ -123,9 +123,9 @@ module example.com/sheets/inner
 == perturbation/nested-module/in/module/inner/sheets_test.go 20 ==
 package sheets_test
 
-== perturbation/nested-module/in/module/testdata/hypercase/go/inner~format/registry.json 362 ==
+== perturbation/nested-module/in/module/testdata/hypercase/go/inner~format/registry.json 361 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "inner",
   "testFiles": [
     "[^._]*_test.go"
@@ -141,7 +141,7 @@ package sheets_test
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }
@@ -196,9 +196,9 @@ module/testdata/hypercase/go/format/registry.json
 == perturbation/underscored/in/module/_x/sheets_test.go 20 ==
 package sheets_test
 
-== perturbation/underscored/in/module/testdata/hypercase/go/_x~format/registry.json 359 ==
+== perturbation/underscored/in/module/testdata/hypercase/go/_x~format/registry.json 358 ==
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "_x",
   "testFiles": [
     "[^._]*_test.go"
@@ -214,7 +214,7 @@ package sheets_test
   "flaws": [],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [],
   "checks": []
 }

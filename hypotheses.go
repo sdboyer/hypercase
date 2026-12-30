@@ -78,10 +78,10 @@ func (p Polarity) String() string {
 }
 
 // A Predicate classifies inputs for a hypothesis's property from their
-// values of the type In: a corpus type, or a type a converter reaches, such
-// as a parsed sheet. Its answer follows what the converters on its path
-// made of the input, so each polarity it gives names those converters.
-// Where converting stops before In, the predicate classifies nothing.
+// values of the type In: a corpus type, or a type a morphism reaches, such
+// as a parsed sheet. Its answer follows what the morphisms on its path
+// made of the input, so each polarity it gives names those morphisms.
+// Where the input stops before In, the predicate classifies nothing.
 type Predicate[In any] struct {
 	// Description says how the predicate classifies an input. It is
 	// required.
@@ -269,11 +269,11 @@ func (r *runner) checkHypothesisRelations(t *testing.T) bool {
 }
 
 // A classification is what one source said of an input: its polarity, or,
-// from a predicate, where converting stopped before it, or how it failed.
+// from a predicate, where the input stopped before it, or how it failed.
 type classification struct {
 	dir      string   // the directory of the input's corpus, under testdata/
 	polarity Polarity // 0 for none
-	stopped  string   // the converter where converting stopped before the predicate
+	stopped  string   // the morphism where the input stopped before the predicate
 	failed   string   // how the predicate failed
 }
 
@@ -321,7 +321,7 @@ type hypothesisInput struct {
 	base    string // the name of its base, for a variant; "" for a base
 	stated  Polarity
 	pred    *classification // nil where no predicate reaches the input
-	path    []string        // the predicate's converters, nearest it first
+	path    []string        // the predicate's morphisms, nearest it first
 	cases   map[archive.TestID]Case
 	pol     Polarity
 	sources string // where pol came from, as a finding says
@@ -332,7 +332,7 @@ type hypothesisInput struct {
 // its polarity and where it came from, and one for each violated prediction. An
 // input whose subtest ended before the predicate, a predicate's failure, a
 // disagreement between the sources, a prediction of a test no case is of or of
-// a stopped converter on none of the test's paths, and a hypothesis that
+// a stopped morphism on none of the test's paths, and a hypothesis that
 // classifies no input P or anti-P, are errors. The error is an *unsettledError
 // when a registry yet to be written may settle every fault it names: one of a
 // test the package doesn't register, or one that an input of no case may change
@@ -363,7 +363,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 			if h.predicate != nil {
 				for _, p := range r.predicatePaths[h.name] {
 					if p.Corpus == c.Type {
-						in.path = p.Converters
+						in.path = p.Morphisms
 						if got, ok := r.classified[h.name][name]; ok {
 							in.pred = &got
 						} else {
@@ -561,7 +561,7 @@ func polarityText(in *hypothesisInput) string {
 		s = in.pol.String() + ", " + in.sources
 	}
 	if in.pred != nil && in.pred.stopped != "" {
-		s += "; converting stopped at " + in.pred.stopped + " before the predicate"
+		s += "; the input stopped at " + in.pred.stopped + " before the predicate"
 		if c, ok := in.cases[testID(in.pred.stopped)]; ok {
 			switch {
 			case c.Gap != "":
@@ -580,15 +580,15 @@ func statedText(p Polarity, property string) string {
 	return archive.Statement{Property: property, Anti: p == AntiP}.String()
 }
 
-// through names the converters a predicate's answer followed, nearest the
-// predicate first as a registry records them, in the order converting runs
-// them: " through import, then parse". It is "" for a predicate over its
+// through names the morphisms a predicate's answer followed, nearest the
+// predicate first as a registry records them, in the order the morphisms
+// run: " through import, then parse". It is "" for a predicate over its
 // corpus type.
-func through(converters []string) string {
-	if len(converters) == 0 {
+func through(morphisms []string) string {
+	if len(morphisms) == 0 {
 		return ""
 	}
-	order := slices.Clone(converters)
+	order := slices.Clone(morphisms)
 	slices.Reverse(order)
 	return " through " + strings.Join(order, ", then ")
 }
@@ -615,7 +615,7 @@ func committed(c Case) string {
 
 // gapNote names the known gap behind a case: its own gap; the gap that
 // marks its input, a perturbation's variant, by the input's name; or, for
-// a case where converting stopped, the gap on the case of the converter
+// a case where the input stopped, the gap on the case of the morphism
 // where it stopped.
 func gapNote(in *hypothesisInput, c Case) string {
 	switch {

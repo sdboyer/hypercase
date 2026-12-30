@@ -144,11 +144,11 @@ type Change struct {
 	Before, After string
 	// Files are the case's other files that were added, changed or removed,
 	// or whose reverse maps alone changed, by path, then, for a file
-	// converter's case, its product's, by path. Its inputs file is none of
+	// morphism's case, its product's, by path. Its inputs file is none of
 	// them.
 	Files []FileChange
 	// Inputs is how its inputs file changed, as a file's How says: added,
-	// changed or removed, or "" where it didn't. Of a file converter's case
+	// changed or removed, or "" where it didn't. Of a file morphism's case
 	// whose product the report leaves out, its product's maps aren't
 	// compared.
 	Inputs string
@@ -240,8 +240,8 @@ func variantGapChanges(a, b *snapshot, links *linker) []VariantGapChange {
 }
 
 // A FileChange is one file of a case that changed, by its path under the
-// test's directory, or, for a file of a file converter's product, by its
-// path from the input's via/, as via/<converter>/<lang>/<path>: its bytes, with a
+// test's directory, or, for a file of a file morphism's product, by its
+// path from the input's via/, as via/<morphism>/<lang>/<path>: its bytes, with a
 // line diff from A to B, or its reverse map alone.
 type FileChange struct {
 	// Path is the file's path in its case's out/ directory, or, for a
@@ -588,17 +588,17 @@ func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
 	return append(changedFiles(snaps, cases, k, files, false), changedFiles(snaps, cases, k, product, true)...)
 }
 
-// productPrefix is what the path of a file of a file converter's product
+// productPrefix is what the path of a file of a file morphism's product
 // starts with, as the report names it and an inputs file maps it:
-// via/<converter>/, as in its archive's packed file in a harness
+// via/<morphism>/, as in its archive's packed file in a harness
 // directory.
-func productPrefix(converter archive.TestID) string {
-	return revmap.Product(archive.InputID{}, converter.Name(), "")
+func productPrefix(morphism archive.TestID) string {
+	return revmap.Product(archive.InputID{}, morphism.Name(), "")
 }
 
 // mapKey is the path a case's inputs file maps the changed file fc under,
 // in the case's reverse maps: its path, or for a file of its product, the
-// name of the base's via/<converter>/<lang>/ section that commits it.
+// name of the base's via/<morphism>/<lang>/ section that commits it.
 func mapKey(fc FileChange, test archive.TestID) string {
 	if !fc.Product {
 		return fc.Path

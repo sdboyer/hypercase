@@ -8,7 +8,7 @@ use jenny::Files;
 
 use super::{Statement, stated};
 use crate::archive::{Name, View};
-use crate::FileConverter;
+use crate::FileMorphism;
 use crate::decl::{Inputs, Output, Range};
 use crate::register::register_test::{Grid, Sheet};
 
@@ -46,12 +46,12 @@ fn output(pattern: &str, description: &str, inputs: Option<Inputs>) -> Output {
     }
 }
 
-/// TestConverterInputsRoundTrip: a file converter's output and product
+/// TestMorphismInputsRoundTrip: a file morphism's output and product
 /// declarations reach the framework through its registered form, and each
-/// keeps its Inputs: a function that the framework calls as the converter
+/// keeps its Inputs: a function that the framework calls as the morphism
 /// declared it, AllInputs, FromPositions, and none.
 #[test]
-fn test_converter_inputs_round_trip() {
+fn test_morphism_inputs_round_trip() {
     let mapped = Inputs::Func(Arc::new(|_: &View, p: &str| {
         Ok(vec![Range {
             path: format!("src/{p}"),
@@ -59,7 +59,7 @@ fn test_converter_inputs_round_trip() {
             end: 2,
         }])
     }));
-    let l: FileConverter<Sheet, Grid> = FileConverter {
+    let l: FileMorphism<Sheet, Grid> = FileMorphism {
         name: Name::new("l"),
         description: String::new(),
         outputs: vec![
@@ -76,9 +76,9 @@ fn test_converter_inputs_round_trip() {
         product_type: PhantomData,
     };
     for owned in [true, false] {
-        // Go: l.converter(owned), of the FileConverter value, which it
+        // Go: l.morphism(owned), of the FileMorphism value, which it
         // copies.
-        let mut got = FileConverter::<Sheet, Grid> {
+        let mut got = FileMorphism::<Sheet, Grid> {
             name: l.name.clone(),
             description: l.description.clone(),
             outputs: l.outputs.clone(),
@@ -86,7 +86,7 @@ fn test_converter_inputs_round_trip() {
             run: l.run.clone(),
             product_type: PhantomData,
         }
-        .converter();
+        .morphism();
         got.owned = owned;
         let check = |what: &str, got: &[Output], want: &[Output]| {
             assert_eq!(

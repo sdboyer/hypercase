@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "walkthrough/sheets/step05",
   "testFiles": [
     "[^._]*_test.go"
@@ -28,7 +28,7 @@
   ],
   "properties": [],
   "types": [],
-  "converters": [],
+  "morphisms": [],
   "suites": [
     {
       "name": "calc",
@@ -43,7 +43,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,

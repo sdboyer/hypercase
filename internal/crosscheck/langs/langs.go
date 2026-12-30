@@ -23,7 +23,7 @@ import (
 
 // A File is one file a side commits, by its top and its path: a case's
 // out/<test>/<lang>/<path>, or its via/<test>/<lang>/<path>, a file
-// converter's product; or a variant's in/<path>, or its delete or declined
+// morphism's product; or a variant's in/<path>, or its delete or declined
 // section, whose path is "".
 type File struct{ Top, Path string }
 
@@ -42,7 +42,7 @@ type Side struct {
 	Reg registry.Reg
 	// Files are what the side commits that the comparison compares: a
 	// case's files under out/<test>/<lang>/, its outcome, its inputs file
-	// and its declared outputs, and a file converter's product; or a
+	// and its declared outputs, and a file morphism's product; or a
 	// variant's in/ tree, and its delete or declined section.
 	Files map[File][]byte
 	// Written records that the language's update has written the side: a
@@ -352,7 +352,7 @@ func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Com
 				for p, data := range cases.Committed(a, in.OutDir(t.ID)) {
 					x.Files[File{archive.Out, p}] = data
 				}
-				if t.Converter != nil && t.Converter.File {
+				if t.Morphism != nil && t.Morphism.File {
 					for p, data := range cases.Committed(a, in.ViaDir(t.ID)) {
 						x.Files[File{archive.Via, p}] = data
 					}

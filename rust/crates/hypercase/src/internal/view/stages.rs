@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CONVERTER, Case, Input, InputFile, Model, Output, Range, Row, Section, Test, Text, case_at,
+    Case, Input, InputFile, MORPHISM, Model, Output, Range, Row, Section, Test, Text, case_at,
     new_variant, row_key, rows_by_input, sections_of, variant_of, variant_rows,
 };
 use crate::archive::{CaseId, IN, InputId, TestId, VIA};
@@ -21,35 +21,35 @@ pub const STAGE_INPUT: &str = "input";
 /// The kind of a variant's input view: the base's with the variant's own
 /// `in/` sections laid over it, less what it deletes. Go: StageVariant.
 pub const STAGE_VARIANT: &str = "variant";
-/// The kind of a converter's case: a file converter's product, under
-/// `via/<converter>/`, which is the input view of the tests past it, then
-/// what its case wrote under `out/<converter>/`, its declared
-/// outputs, a value converter's rendering of its product and its error
+/// The kind of a morphism's case: a file morphism's product, under
+/// `via/<morphism>/`, which is the input view of the tests past it, then
+/// what its case wrote under `out/<morphism>/`, its declared
+/// outputs, a value morphism's rendering of its product and its error
 /// among them. One run writes both, so they are one stage. Go:
-/// StageConverter.
-pub const STAGE_CONVERTER: &str = "converter";
+/// StageMorphism.
+pub const STAGE_MORPHISM: &str = "morphism";
 /// The kind of a suite's outputs, under `out/<suite>/`. Go:
 /// StageTest.
 pub const STAGE_TEST: &str = "test";
 
 /// One place a case's input passes through on its way to its test's
-/// outputs: the archive's input, the variant's, each converter's on the
+/// outputs: the archive's input, the variant's, each morphism's on the
 /// test's path, and the test's outputs. A row's stages are those of its
 /// cases' paths, each once, in the order the first path that passes each
-/// reaches it: a converter's stage is the same on every path through it.
+/// reaches it: a morphism's stage is the same on every path through it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Stage {
     /// Names the stage among its row's: `in` for the input, the variant's
     /// prefix less its slash (`variant/<name>` or
     /// `perturbation/<name>/<lang>`), and `out/<test>/<lang>` for a
-    /// converter's or a suite's case.
+    /// morphism's or a suite's case.
     pub id: String,
     pub kind: String,
     /// The variant's name, or the test's, or empty for the input.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub name: String,
-    /// The converter or the suite whose case the stage shows, or empty for
+    /// The morphism or the suite whose case the stage shows, or empty for
     /// the input and the variant.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub test: String,
@@ -64,11 +64,11 @@ pub struct Stage {
     /// empty.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub error: String,
-    /// A value converter's stage whose case wrote no file of its own: none
+    /// A value morphism's stage whose case wrote no file of its own: none
     /// but its error.txt, its stderr.txt or its failure. A value
-    /// converter's product is a value no archive commits, so its stage
+    /// morphism's product is a value no archive commits, so its stage
     /// shows what its case wrote with WriteFile, or, where it wrote
-    /// nothing, the converter alone. A file converter's product is its
+    /// nothing, the morphism alone. A file morphism's product is its
     /// stage's, so its stage is never opaque.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub opaque: bool,
@@ -76,9 +76,9 @@ pub struct Stage {
     /// archive's or a variant's, which share the corpus's layout; and
     /// otherwise `files:`, then a line for each file of its product's, where
     /// it has a product's, each as `via ` and its path, as the tests past
-    /// the converter read them, or else for each of its files, by its path,
+    /// the morphism read them, or else for each of its files, by its path,
     /// so no other stage's is an input view's. Stages with one layout can be
-    /// diffed file by file, each file of either: a file converter's case's
+    /// diffed file by file, each file of either: a file morphism's case's
     /// own files then differ as they may, as one that only one stage has is
     /// added or removed.
     pub layout: String,
@@ -90,10 +90,10 @@ pub struct Stage {
 }
 
 /// One file of a stage: its path in the stage, and the archive section that
-/// commits it. `product` records a file of a file converter's product, by
-/// its path under `via/<converter>/`, which the tests past the converter
-/// read; any other file of a converter's stage is its case's own, by its
-/// path under `out/<converter>/`. A file is one stage's by its
+/// commits it. `product` records a file of a file morphism's product, by
+/// its path under `via/<morphism>/`, which the tests past the morphism
+/// read; any other file of a morphism's stage is its case's own, by its
+/// path under `out/<morphism>/`. A file is one stage's by its
 /// path and whether it is a product's, so a product's file and a case's own
 /// file of one path are two.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,7 +104,7 @@ pub struct StageFile {
     #[serde(skip_serializing_if = "json::is_empty")]
     pub product: bool,
     /// The description of the output declaration of the file's test that
-    /// its path matches, a converter's product declaration for a file of
+    /// its path matches, a morphism's product declaration for a file of
     /// its product, or empty where the file is an input view's, or where no
     /// declaration, or more than one, matches it, as
     /// [`registry::one_match`](crate::internal::registry::one_match)
@@ -114,7 +114,7 @@ pub struct StageFile {
     /// For each stage before this one on a path of the row, by its ID, the
     /// files of it that this file comes from, as its inputs map says,
     /// composed through the stages between: a file that comes from lines of
-    /// a file converter's product comes from the lines of the input that
+    /// a file morphism's product comes from the lines of the input that
     /// the product's file comes from. An inputs map is a file's, not a
     /// line's, so through a stage, a file comes from the whole of the lines
     /// its source there comes from. A stage none of whose files this one
@@ -138,8 +138,8 @@ pub struct Source {
     /// order, or none where it comes from the whole file.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub lines: Vec<[usize; 2]>,
-    /// For a file of a value converter's stage, which no later file's
-    /// inputs map names, the stage at which the two meet: the converter's
+    /// For a file of a value morphism's stage, which no later file's
+    /// inputs map names, the stage at which the two meet: the morphism's
     /// input view, some of whose lines both come from. The file is then a
     /// source as a whole. It is empty for a source an inputs map names.
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -219,7 +219,7 @@ pub fn new_line_diff(a: &[u8], b: &[u8]) -> LineDiff {
     d
 }
 
-/// Files a converter's case can have though it wrote none itself: inputs is
+/// Files a morphism's case can have though it wrote none itself: inputs is
 /// among a case's files where the run doesn't run it, as one committed
 /// beside it is a file the run fails. Go: framework.
 const FRAMEWORK: [&str; 4] = ["error.txt", "stderr.txt", "failure", "inputs"];
@@ -388,7 +388,7 @@ fn since(s: &Stage, r: &Row, br: Option<&Row>, bsecs: &Sections, hsecs: &Section
 }
 
 /// What makes a file one stage's: its path, and whether it is a file
-/// converter's product's. Its order is by path, then a case's own file
+/// morphism's product's. Its order is by path, then a case's own file
 /// before a product's. Go: fileKey.
 type FileKey<'f> = (&'f str, bool);
 
@@ -428,8 +428,8 @@ fn diff_file(
     Some(fd)
 }
 
-/// The converters of a test's paths from a corpus, nearest the test first:
-/// one with no converters where the test records none from it, as a test no
+/// The morphisms of a test's paths from a corpus, nearest the test first:
+/// one with no morphisms where the test records none from it, as a test no
 /// registry lists doesn't. Go: pathsOf.
 fn paths_of<'t>(decl: &'t Test, corpus: &str) -> Vec<&'t [String]> {
     let mut out: Vec<&[String]> = decl
@@ -437,7 +437,7 @@ fn paths_of<'t>(decl: &'t Test, corpus: &str) -> Vec<&'t [String]> {
         .iter()
         .flatten()
         .filter(|p| p.corpus == corpus)
-        .map(|p| p.converters.as_slice())
+        .map(|p| p.morphisms.as_slice())
         .collect();
     if out.is_empty() {
         out.push(&[]);
@@ -488,8 +488,8 @@ impl<'a> Stager<'a> {
         let mut paths = Vec::new();
         for kase in &self.row.cases {
             let mut kp = Vec::new();
-            for converters in paths_of(self.decl(&kase.test), corpus) {
-                let p = self.path(converters, &kase.test);
+            for morphisms in paths_of(self.decl(&kase.test), corpus) {
+                let p = self.path(morphisms, &kase.test);
                 self.compose(&p);
                 kp.push(p);
             }
@@ -498,15 +498,15 @@ impl<'a> Stager<'a> {
         (self.stages, paths)
     }
 
-    /// The stages of a path of converters to a test, by ID, making each the
+    /// The stages of a path of morphisms to a test, by ID, making each the
     /// row doesn't have yet. Go: stager.path.
-    fn path(&mut self, converters: &[String], test: &str) -> Vec<String> {
+    fn path(&mut self, morphisms: &[String], test: &str) -> Vec<String> {
         let mut ids = vec![self.input()];
         if !self.input.is_base() {
             ids.push(self.variant());
         }
-        for converter in converters.iter().rev() {
-            ids.push(self.own(converter));
+        for morphism in morphisms.iter().rev() {
+            ids.push(self.own(morphism));
         }
         ids.push(self.own(test));
         ids
@@ -565,8 +565,8 @@ impl<'a> Stager<'a> {
         })
     }
 
-    /// A test's case's stage: a converter's or a suite's, a file
-    /// converter's product's files first. Go: stager.own.
+    /// A test's case's stage: a morphism's or a suite's, a file
+    /// morphism's product's files first. Go: stager.own.
     fn own(&mut self, test: &str) -> String {
         let id = self.decl(test).id.clone();
         self.add(own_stage(&id), |b| {
@@ -577,8 +577,8 @@ impl<'a> Stager<'a> {
                 ..Stage::default()
             };
             let decl = b.decl(test);
-            if decl.kind == CONVERTER {
-                s.kind = STAGE_CONVERTER.to_owned();
+            if decl.kind == MORPHISM {
+                s.kind = STAGE_MORPHISM.to_owned();
                 s.opaque = !decl.file;
             }
             let kase = case_at(b.row, test);
@@ -612,11 +612,11 @@ impl<'a> Stager<'a> {
     }
 
     /// Whether a stage has an input view a test reads: an input's, a
-    /// variant's or a file converter's, its product. Go: stager.onDisk.
+    /// variant's or a file morphism's, its product. Go: stager.onDisk.
     fn on_disk(&self, s: &Stage) -> bool {
         s.kind == STAGE_INPUT
             || s.kind == STAGE_VARIANT
-            || s.kind == STAGE_CONVERTER && self.decl(&s.test).file
+            || s.kind == STAGE_MORPHISM && self.decl(&s.test).file
     }
 
     /// The index on a path of the stage whose input view the test of the
@@ -640,11 +640,11 @@ impl<'a> Stager<'a> {
                 let (ranges, all) = self.map_of(&self.stages[sk], &self.stages[sk].files[fi]);
                 for e in 0..k {
                     let mut src = self.sources(p, e, k, input, &ranges, all);
-                    // A file pairs with a converter's own files by meeting
+                    // A file pairs with a morphism's own files by meeting
                     // them, where it comes from none of them, whichever of
-                    // the converter's product's files it comes from.
+                    // the morphism's product's files it comes from.
                     let es = self.stage(&p[e]);
-                    if es.kind == STAGE_CONVERTER && src.iter().all(|s| es.files[s.file].product) {
+                    if es.kind == STAGE_MORPHISM && src.iter().all(|s| es.files[s.file].product) {
                         src.extend(self.meet(p, e, &self.stages[sk].files[fi]));
                     }
                     if !src.is_empty() {
@@ -690,7 +690,7 @@ impl<'a> Stager<'a> {
         }
         let key = if f.product {
             // An inputs file maps a product's files under
-            // via/<converter>/.
+            // via/<morphism>/.
             format!("{VIA}/{}/{}", self.decl(&s.test).id.name(), f.path)
         } else {
             f.path.clone()
@@ -758,10 +758,10 @@ impl<'a> Stager<'a> {
         out
     }
 
-    /// The files of the converter's stage at `e` on a path that a later
-    /// file meets, but its product's: whose sources at the converter's input
+    /// The files of the morphism's stage at `e` on a path that a later
+    /// file meets, but its product's: whose sources at the morphism's input
     /// view overlap the later file's there. No inputs map names a
-    /// converter's own files, so this is how a later file pairs with them.
+    /// morphism's own files, so this is how a later file pairs with them.
     /// Go: stager.meet.
     fn meet(&self, p: &[String], e: usize, f: &StageFile) -> Vec<Source> {
         let Some(input) = self.input_of(p, e) else {
@@ -850,11 +850,11 @@ fn view_files(files: &[InputFile]) -> Vec<StageFile> {
 }
 
 /// The indexes of a stage's files of the input view a test past it reads:
-/// each of an input's or a variant's, and a file converter's product's. Go:
+/// each of an input's or a variant's, and a file morphism's product's. Go:
 /// view.
 fn view(s: &Stage) -> Vec<usize> {
     (0..s.files.len())
-        .filter(|&i| s.kind != STAGE_CONVERTER || s.files[i].product)
+        .filter(|&i| s.kind != STAGE_MORPHISM || s.files[i].product)
         .collect()
 }
 

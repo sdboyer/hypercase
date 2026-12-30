@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CONVERTER, Case, Corpus, Model, PERTURBATION_VARIANT, Path, Row, SUITE, Section, Test,
+    Case, Corpus, MORPHISM, Model, PERTURBATION_VARIANT, Path, Row, SUITE, Section, Test,
     plain_text, sections_of,
 };
 use crate::archive::{
@@ -20,9 +20,9 @@ pub(crate) mod hypercase_test;
 
 /// The revision's hypercases, laid out as a page shows them. Down its side
 /// are inputs, archives' bases, grouped by their corpus's type, in row
-/// groups; across its top are tests, every suite and converter, grouped by
+/// groups; across its top are tests, every suite and morphism, grouped by
 /// the type each consumes, in test groups. Both kinds of group are in
-/// converter order, so each chain of converters stays together. A test of
+/// morphism order, so each chain of morphisms stays together. A test of
 /// one name is one test, which each language that has it runs, so a test
 /// group's tests of one name are one test of the matrix.
 ///
@@ -33,23 +33,23 @@ pub(crate) mod hypercase_test;
 /// declined the base, down the side; the test's variants across the top;
 /// and the paths from the input's type to the test's, for each pair of a
 /// row group and a test group. A member that is no case of the hypercase
-/// stands in it with a reason: stopped, where converting stopped at a
-/// converter on the path, skipped by the test's probe, declined, missing,
+/// stands in it with a reason: stopped, where the input stopped at a
+/// morphism on the path, skipped by the test's probe, declined, missing,
 /// with no variant and no recorded decline, or with no outcome. Each
 /// language's part of a hypercase is a [`Hypercase`] of its own, of that
 /// language's test.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Matrix {
-    /// Every type node in converter order: a topological order of the
-    /// converter graph, depth first from each type no converter reaches, by
-    /// ID, so each chain of converters stays together. The raw input view
+    /// Every type node in morphism order: a topological order of the
+    /// morphism graph, depth first from each type no morphism reaches, by
+    /// ID, so each chain of morphisms stays together. The raw input view
     /// of a corpus comes just before its corpus type. On a cycle of
-    /// converters, which a run refuses but a registry can record, the types
+    /// morphisms, which a run refuses but a registry can record, the types
     /// no walk from such a type reaches come last, in the reverse of a
     /// postorder walk from each in turn, last ID first.
     pub order: Vec<String>,
-    /// The test groups: one for each type some test consumes, in converter
+    /// The test groups: one for each type some test consumes, in morphism
     /// order, then one whose type is empty for the tests whose type the
     /// model doesn't know: a test no registry lists, of a name no registry
     /// lists in any language.
@@ -58,7 +58,7 @@ pub struct Matrix {
     /// of the groups' tests, then of each one's languages: every test some
     /// corpus reaches, each once.
     pub tests: Vec<String>,
-    /// The row groups: one for each corpus type, in converter order, then
+    /// The row groups: one for each corpus type, in morphism order, then
     /// one whose type is empty for the corpora with no type.
     pub rows: Vec<RowGroup>,
     /// The axes some hypercase expands, in the order [`AXIS_VARIANTS`],
@@ -76,8 +76,8 @@ pub const AXIS_PATHS: &str = "paths";
 /// AxisTestVariants.
 pub const AXIS_TEST_VARIANTS: &str = "testVariants";
 
-/// The tests that consume one type: its suites, by name, then the converters
-/// from it, by where the type each makes is in converter order, then by name. A
+/// The tests that consume one type: its suites, by name, then the morphisms
+/// from it, by where the type each makes is in morphism order, then by name. A
 /// test's name relates the type it consumes in each of its languages, and
 /// registries that can't be related so are refused. A name relates no raw input
 /// views, but registries in which suites of one name run over the raw input
@@ -140,18 +140,18 @@ pub struct RowGroup {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Reach {
-    /// The row group's type is the test group's, or a chain of converters
+    /// The row group's type is the test group's, or a chain of morphisms
     /// goes from the one to the other, or the test group's is the raw input
     /// view of one of the row group's corpora.
     pub by_type: bool,
-    /// The distinct paths of converters that the test group's tests record
+    /// The distinct paths of morphisms that the test group's tests record
     /// from the row group's corpora, each nearest the tests first, each
-    /// converter by its name, which it has in every language, sorted: none
+    /// morphism by its name, which it has in every language, sorted: none
     /// where no test of the group runs over any of the corpora, and `None`
     /// where one that does records no path from one it runs over. A path
-    /// from a test's own type has no converters. A test's path in each
-    /// language goes through that language's converters, so the paths of a
-    /// test's languages that go through converters of the same names are
+    /// from a test's own type has no morphisms. A test's path in each
+    /// language goes through that language's morphisms, so the paths of a
+    /// test's languages that go through morphisms of the same names are
     /// one path.
     pub paths: Option<Vec<Vec<String>>>,
 }
@@ -274,7 +274,7 @@ pub struct InputFile {
 }
 
 /// Why a corpus doesn't reach a test: a test whose type no chain of
-/// converters reaches from the corpus's. Go: ByType.
+/// morphisms reaches from the corpus's. Go: ByType.
 pub const BY_TYPE: &str = "type";
 /// Why a corpus doesn't reach a test: a test whose type the corpus's
 /// reaches, or whose type the model doesn't know, as for a test no
@@ -303,7 +303,7 @@ pub const STAND_CASE: &str = "case";
 /// the test. One whose outcome says skipped under a test with no probe is a
 /// case the run fails, since the run runs it. Go: StandNA.
 pub const STAND_NA: &str = "na";
-/// The standing of a variant where converting stopped: a converter on the
+/// The standing of a variant where the input stopped: a morphism on the
 /// path had no product for it, so no input of its reaches the test. Go:
 /// StandStopped.
 pub const STAND_STOPPED: &str = "stopped";
@@ -339,7 +339,7 @@ pub struct Hypercase {
     /// [`NOT_RUN`], or empty where it does.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub unreached: String,
-    /// The converters the test's input passes through from the input's
+    /// The morphisms the test's input passes through from the input's
     /// corpus, as the test's paths give them, nearest the test first: none
     /// where the test doesn't run over the corpus, and `None` where it does
     /// and records no path from it.
@@ -391,7 +391,7 @@ pub struct Member {
     /// [`STAND_NO_OUTCOME`], [`STAND_DECLINED`], [`STAND_MISSING`],
     /// [`STAND_UNRECORDED`] and [`STAND_UNREACHED`].
     pub standing: String,
-    /// The converter converting stopped at, the reason the test's probe
+    /// The morphism the input stopped at, the reason the test's probe
     /// skipped it, the reason the perturbation declined the base, as its
     /// [`Variant::declined`] gives it, or, for a variant with no outcome,
     /// the text of the gap that marks the case, if one does.
@@ -593,26 +593,26 @@ fn in_order(set: &BTreeSet<&str>, some: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// Orders a test group's tests: suites, then converters, by where the type
-/// each makes is in converter order, then the tests no registry lists. Go:
+/// Orders a test group's tests: suites, then morphisms, by where the type
+/// each makes is in morphism order, then the tests no registry lists. Go:
 /// testRank.
 fn test_rank(c: &Test, at: &BTreeMap<&str, usize>) -> usize {
     match c.kind.as_str() {
         SUITE => 0,
-        CONVERTER => 1 + at.get(c.to.as_str()).copied().unwrap_or(0),
+        MORPHISM => 1 + at.get(c.to.as_str()).copied().unwrap_or(0),
         _ => 1 + at.len(),
     }
 }
 
-/// The converter graph of a model: its type nodes in converter order, the
+/// The morphism graph of a model: its type nodes in morphism order, the
 /// type each test consumes, and which types each reaches through
-/// converters. Go: graph.
+/// morphisms. Go: graph.
 struct Graph {
     order: Vec<String>,
-    /// Each test's type: a suite's, the type a converter goes from. A test
+    /// Each test's type: a suite's, the type a morphism goes from. A test
     /// no registry lists has none.
     consumes: BTreeMap<String, String>,
-    /// For each type, the types it reaches through converters, its own
+    /// For each type, the types it reaches through morphisms, its own
     /// among them.
     reaches: BTreeMap<String, BTreeSet<String>>,
 }
@@ -624,7 +624,7 @@ impl Graph {
         self.consumes.get(test).map_or("", String::as_str)
     }
 
-    /// Whether a corpus reaches a test's type through converters: its type
+    /// Whether a corpus reaches a test's type through morphisms: its type
     /// is the test's, or reaches it, or the test consumes the corpus's raw
     /// input view, or the raw input view of several corpora, which every
     /// corpus has. Go: graph.byType.
@@ -646,16 +646,16 @@ fn new_graph(m: &Model) -> Graph {
     };
     let known: BTreeSet<&str> = m.types.iter().map(|t| t.id.as_str()).collect();
     let ids: Vec<&str> = known.iter().copied().collect();
-    let mut converters: BTreeMap<&str, Vec<&str>> = BTreeMap::new(); // a type → the types converters from it make
+    let mut morphisms: BTreeMap<&str, Vec<&str>> = BTreeMap::new(); // a type → the types morphisms from it make
     for c in &m.tests {
         match c.kind.as_str() {
             SUITE => {
                 g.consumes.insert(c.name.clone(), c.consumes.clone());
             }
-            CONVERTER => {
+            MORPHISM => {
                 g.consumes.insert(c.name.clone(), c.from.clone());
                 if known.contains(c.from.as_str()) && known.contains(c.to.as_str()) {
-                    let tos = converters.entry(c.from.as_str()).or_default();
+                    let tos = morphisms.entry(c.from.as_str()).or_default();
                     if !tos.contains(&c.to.as_str()) {
                         tos.push(&c.to);
                     }
@@ -669,11 +669,11 @@ fn new_graph(m: &Model) -> Graph {
         .iter()
         .map(|c| (c.name.as_str(), c.r#type.as_str()))
         .collect();
-    // The order walks converters; no converter goes to a raw input view, so
+    // The order walks morphisms; no morphism goes to a raw input view, so
     // each is a root, and moves after to just before its corpus type.
     let mut next: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut into: BTreeSet<&str> = BTreeSet::new();
-    for (&from, tos) in &converters {
+    for (&from, tos) in &morphisms {
         let mut sorted = tos.clone();
         sorted.sort();
         next.insert(from, sorted);
@@ -713,7 +713,7 @@ fn new_graph(m: &Model) -> Graph {
 
     for &id in &ids {
         let mut r = BTreeSet::new();
-        visit(id, &converters, &mut r);
+        visit(id, &morphisms, &mut r);
         g.reaches.insert(id.to_owned(), r);
     }
     g
@@ -751,13 +751,13 @@ fn walk_from<'a>(
     post
 }
 
-/// Adds to `r` the type `id`, and each type converters reach from it. Go:
+/// Adds to `r` the type `id`, and each type morphisms reach from it. Go:
 /// newGraph's visit.
-fn visit<'a>(id: &'a str, converters: &BTreeMap<&'a str, Vec<&'a str>>, r: &mut BTreeSet<String>) {
+fn visit<'a>(id: &'a str, morphisms: &BTreeMap<&'a str, Vec<&'a str>>, r: &mut BTreeSet<String>) {
     r.insert(id.to_owned());
-    for &n in converters.get(id).into_iter().flatten() {
+    for &n in morphisms.get(id).into_iter().flatten() {
         if !r.contains(n) {
-            visit(n, converters, r);
+            visit(n, morphisms, r);
         }
     }
 }
@@ -805,11 +805,11 @@ fn reach(
             if !of(&p.corpus) {
                 continue;
             }
-            // A registry's path names only converters it lists, each a test
+            // A registry's path names only morphisms it lists, each a test
             // of the model, in the path's test's language: the registry's
             // check refuses any other.
-            let converters: Vec<String> = p
-                .converters
+            let morphisms: Vec<String> = p
+                .morphisms
                 .iter()
                 .map(|l| {
                     let c = decls.get(l.as_str()).unwrap_or_else(|| {
@@ -821,8 +821,8 @@ fn reach(
                     c.id.name().to_owned()
                 })
                 .collect();
-            if !paths.contains(&converters) {
-                paths.push(converters);
+            if !paths.contains(&morphisms) {
+                paths.push(morphisms);
             }
         }
     }

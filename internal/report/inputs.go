@@ -323,9 +323,9 @@ func excerptLines(data []byte, ranges [2][]revmap.Range, marks bool) []ExcerptLi
 
 // note says why lines of a section that a case's ranges point at may not be
 // the ones the case read, where the report can tell from the revision's
-// files, or is "": past a file converter whose case a gap marks while it
+// files, or is "": past a file morphism whose case a gap marks while it
 // has committed files, whose product stays as committed while the cases
-// past it run on what the converter makes now; and in the own inputs of a
+// past it run on what the morphism makes now; and in the own inputs of a
 // perturbation's variant that no registry lists, so that no package owns
 // it, and no update writes them. c is the case's input.
 func (s *snapshot) note(c inputKey, section string) string {
@@ -336,10 +336,10 @@ func (s *snapshot) note(c inputKey, section string) string {
 	in := m.Input()
 	switch {
 	case m.Top() == archive.Via:
-		converter := m.Test()
-		ck := caseKey{c: inputKey{corpus: c.corpus, archive: c.archive, in: in}, test: converter}
+		morphism := m.Test()
+		ck := caseKey{c: inputKey{corpus: c.corpus, archive: c.archive, in: in}, test: morphism}
 		if _, marked := s.gaps[ck]; marked && s.cases[ck] != nil {
-			return fmt.Sprintf("The case of %s that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what %s makes now, and they may not be the lines this case read.", converter, converter)
+			return fmt.Sprintf("The case of %s that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what %s makes now, and they may not be the lines this case read.", morphism, morphism)
 		}
 	}
 	return ""

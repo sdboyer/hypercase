@@ -24,11 +24,11 @@ use jenny::quote::quote;
 
 pub mod chain;
 pub mod concurrent;
-pub mod converters;
 pub mod crosschecks;
 pub mod hypotheses;
 pub mod inputs;
 pub mod layout;
+pub mod morphisms;
 pub mod outcomes;
 pub mod perturbations;
 pub mod raw;
@@ -674,7 +674,7 @@ fn replace_bytes(data: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     out
 }
 
-/// [`judge_err`] of the error a converter's code under test returned, if it
+/// [`judge_err`] of the error a morphism's code under test returned, if it
 /// returned one.
 pub fn judge_result<V>(t: &T, r: &Result<V, Error>, ps: &[Flaw]) {
     judge_err(t, r.as_ref().err().map(|e| e as &dyn std::fmt::Display), ps);
@@ -1002,7 +1002,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         outputs.push(do_output("a.txt", "The file a, which ?.txt matches too."));
         outputs.push(do_output("*/*", "A file one directory down."));
         register![
-            converters::project_render(),
+            morphisms::project_render(),
             root_package(),
             script_type(),
             own![with_outputs(echo(), outputs)],
@@ -1214,7 +1214,7 @@ pub fn registration(name: &str) -> Option<Box<dyn FnOnce() -> Registration>> {
     let table = [
         REGISTRATIONS,
         raw::REGISTRATIONS,
-        converters::REGISTRATIONS,
+        morphisms::REGISTRATIONS,
         strip::REGISTRATIONS,
         subtree::REGISTRATIONS,
         perturbations::REGISTRATIONS,
@@ -1288,7 +1288,7 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
     ("file-dir", &[pkg(".", "nested")]),
     ("shared", &[pkg(".", "pkg-a"), pkg("b", "pkg-b")]),
     ("ladder", &[pkg(".", "ladder")]),
-    ("converter-errors", &[pkg(".", "ladder")]),
+    ("morphism-errors", &[pkg(".", "ladder")]),
     ("render", &[pkg(".", "ladder-render")]),
     ("params", &[pkg(".", "calc-only")]),
     ("two-types", &[pkg(".", "two-types")]),
@@ -1296,7 +1296,7 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
         "shared-ladder",
         &[pkg(".", "ladder-a"), pkg("b", "ladder-b")],
     ),
-    ("no-archive", &[pkg(".", "converter-only")]),
+    ("no-archive", &[pkg(".", "morphism-only")]),
     ("no-product", &[pkg(".", "picked")]),
     ("variants", &[pkg(".", "variants")]),
     ("perturbations", &[pkg(".", "perturbations")]),
@@ -1350,7 +1350,7 @@ mod tests {
         for (n, _) in REGISTRATIONS
             .iter()
             .chain(raw::REGISTRATIONS)
-            .chain(converters::REGISTRATIONS)
+            .chain(morphisms::REGISTRATIONS)
             .chain(strip::REGISTRATIONS)
             .chain(perturbations::REGISTRATIONS)
             .chain(outcomes::REGISTRATIONS)

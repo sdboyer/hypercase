@@ -65,16 +65,16 @@ pub(super) struct Snapshot {
     /// its perturbation's declaration.
     pub(super) perturbations: BTreeMap<String, BTreeMap<InputId, registry::Perturbation>>,
     /// What the registries say of the tests over each corpus, as
-    /// [`registry::Declared::file_converters`] reads them, as `hypercase
+    /// [`registry::Declared::file_morphisms`] reads them, as `hypercase
     /// strip` and the root-package check read them: whether each is a file
-    /// converter, whose case commits a product under
-    /// `via/<converter>/<lang>/`.
-    pub(super) file_converters: BTreeMap<String, BTreeMap<TestId, bool>>,
+    /// morphism, whose case commits a product under
+    /// `via/<morphism>/<lang>/`.
+    pub(super) file_morphisms: BTreeMap<String, BTreeMap<TestId, bool>>,
     pub(super) inputs: BTreeMap<InputKey, InputAt>,
     pub(super) cases: BTreeMap<CaseKey, CaseAt>,
-    /// The converters packages only use, which no package owns, which skip
-    /// nothing, as every converter.
-    pub(super) used_converters: BTreeSet<TestId>,
+    /// The morphisms packages only use, which no package owns, which skip
+    /// nothing, as every morphism.
+    pub(super) used_morphisms: BTreeSet<TestId>,
     /// The text of the gap that marks a case.
     pub(super) gaps: BTreeMap<CaseKey, Vec<u8>>,
     /// Where that line is, as a problem names it.
@@ -93,8 +93,8 @@ pub(super) struct Snapshot {
     pub(super) dropped: BTreeMap<ArchiveKey, BTreeSet<String>>,
     pub(super) problems: Vec<Problem>,
     /// The cases whose product the report leaves out: those with a member
-    /// under `via/<converter>/` in a packed file that no update writes, as
-    /// a revision whose registries declare no file converter of that name
+    /// under `via/<morphism>/` in a packed file that no update writes, as
+    /// a revision whose registries declare no file morphism of that name
     /// over the corpus has.
     pub(super) left_out: BTreeSet<CaseKey>,
     /// The description of each corpus check a registry lists; `findings`
@@ -113,18 +113,18 @@ pub(super) struct ArchiveKey {
     pub(super) archive: String,
 }
 
-/// A test a package owns: a suite, or a converter. Go: aTest.
+/// A test a package owns: a suite, or a morphism. Go: aTest.
 pub(super) struct OwnedTest {
     pub(super) description: String,
-    /// Its output declarations, and a file converter's product
-    /// declarations, each as `via/<converter>/<pattern>`.
+    /// Its output declarations, and a file morphism's product
+    /// declarations, each as `via/<morphism>/<pattern>`.
     pub(super) outputs: Vec<registry::Output>,
     pub(super) classifier: Option<registry::Classifier>,
     pub(super) corpora: BTreeSet<String>,
     /// The registry of the package that owns the test records that the
     /// project supplies Positions.
     pub(super) positions: bool,
-    /// The test has no probe: a converter, or a suite whose registry
+    /// The test has no probe: a morphism, or a suite whose registry
     /// records that it has none.
     pub(super) no_probe: bool,
 }
@@ -220,7 +220,7 @@ pub const GIVEN: &str = "given";
 pub const KEPT: &str = "kept";
 
 /// A case's committed files: its outcome, its inputs file, the rest of its
-/// files under `out/<test>/<lang>/`, and, for a file converter's case, its
+/// files under `out/<test>/<lang>/`, and, for a file morphism's case, its
 /// product under `via/<test>/<lang>/`. A case exists at a revision when its
 /// outcome file does. Go: caseAt.
 pub(super) struct CaseAt {
@@ -324,13 +324,13 @@ pub(super) fn case_written_of<'a>(c: Option<&'a CaseAt>, path: &str) -> Option<&
 }
 
 impl Snapshot {
-    /// Whether a test skips nothing: a package owns it, as a converter or
-    /// as a suite whose registry records no probe, or it is a converter
+    /// Whether a test skips nothing: a package owns it, as a morphism or
+    /// as a suite whose registry records no probe, or it is a morphism
     /// that packages only use. Go: snapshot.noProbe.
     pub(super) fn no_probe(&self, id: &TestId) -> bool {
         match self.tests.get(id) {
             Some(c) => c.no_probe,
-            None => self.used_converters.contains(id),
+            None => self.used_morphisms.contains(id),
         }
     }
 
@@ -396,7 +396,7 @@ pub(super) struct Verdict {
     /// judges failed, its test's failure known to be wrong.
     pub(super) known_gap: bool,
     /// A gap marks a case that ran nothing, which the run refuses: one the
-    /// probe skipped, or where converting stopped. Such a gap neither fails
+    /// probe skipped, or where the input stopped. Such a gap neither fails
     /// the case nor makes it a known gap.
     pub(super) misplaced: bool,
 }
@@ -882,10 +882,10 @@ pub(super) fn load(
         flaws: BTreeMap::new(),
         properties: BTreeSet::new(),
         perturbations: BTreeMap::new(),
-        file_converters: BTreeMap::new(),
+        file_morphisms: BTreeMap::new(),
         inputs: BTreeMap::new(),
         cases: BTreeMap::new(),
-        used_converters: BTreeSet::new(),
+        used_morphisms: BTreeSet::new(),
         gaps: BTreeMap::new(),
         gap_at: BTreeMap::new(),
         shared: BTreeSet::new(),
@@ -927,12 +927,12 @@ pub(super) fn load(
                 .map(|tr| (tr.id.clone(), tr.entry.clone()))
                 .collect(),
         );
-        s.file_converters
-            .insert(c.dir.clone(), d.file_converters(&c.dir));
+        s.file_morphisms
+            .insert(c.dir.clone(), d.file_morphisms(&c.dir));
     }
     for t in &d.tests {
         let Some(owner) = &t.owner else {
-            s.used_converters.insert(t.id.clone());
+            s.used_morphisms.insert(t.id.clone());
             continue;
         };
         let mut c = OwnedTest {
@@ -950,9 +950,9 @@ pub(super) fn load(
                 c.classifier = su.classifier.clone();
                 c.no_probe = su.probe == Some(false);
             }
-            registry::TestEntry::Converter(l) => {
-                // A file converter's product declarations are described
-                // with its outputs, each named via/<converter>/<pattern>,
+            registry::TestEntry::Morphism(l) => {
+                // A file morphism's product declarations are described
+                // with its outputs, each named via/<morphism>/<pattern>,
                 // as its product's files are shown, and its map names them.
                 c.description = l.description.clone();
                 c.outputs = l.outputs.clone();
@@ -1062,8 +1062,8 @@ impl Snapshot {
     /// leaves out. It places each section by its name: an input's in/
     /// sections and its other hand-written sections, and a perturbation's
     /// in/ and delete, belong to the input, its `out/<test>/<lang>/`
-    /// sections to its cases, and its `via/<converter>/<lang>/` sections, a
-    /// file converter's product, to the converter's case. A perturbation's
+    /// sections to its cases, and its `via/<morphism>/<lang>/` sections, a
+    /// file morphism's product, to the morphism's case. A perturbation's
     /// declined section says why the perturbation declines the base, and it
     /// places it in no input: the report doesn't show it. A section it
     /// can't place is a problem, and so is a case with no outcome file,
@@ -1149,14 +1149,14 @@ impl Snapshot {
         let (a, unread) = read?;
         for f in unread {
             let mut also = "";
-            // A file converter's product, where a registry declares one of
+            // A file morphism's product, where a registry declares one of
             // the name over the corpus, is the members of the packed file in
             // the harness directory of the package that owns it, which
             // read_declared read: a member it leaves out, in another, takes
             // nothing from the case.
             if let Some(k) = self.product_of(d, corpus, name, &f).filter(|k| {
                 !self
-                    .file_converters
+                    .file_morphisms
                     .get(corpus)
                     .is_some_and(|fc| fc.get(&k.test).copied().unwrap_or(false))
             }) {
@@ -1224,7 +1224,7 @@ impl Snapshot {
                     let parsed = revmap::parse(&sec.data);
                     let none = BTreeMap::new();
                     let product =
-                        cases::product(m.test(), self.file_converters.get(corpus).unwrap_or(&none));
+                        cases::product(m.test(), self.file_morphisms.get(corpus).unwrap_or(&none));
                     let c = self.case_of(&mut st, &ck);
                     c.inputs = Some(InputsFile {
                         data: sec.data.clone(),
@@ -1264,8 +1264,8 @@ impl Snapshot {
                 c.line = o.line();
                 c.outcome = Some(o);
             } else if top == VIA {
-                // A file of a file converter's product, which belongs to
-                // the converter's case.
+                // A file of a file morphism's product, which belongs to
+                // the morphism's case.
                 let ck = CaseKey {
                     c: k.clone(),
                     test: m.test().clone(),
@@ -1423,7 +1423,7 @@ impl Snapshot {
                 continue;
             }
             // The case's files are under out/<test>/<lang>/, and a file
-            // converter's product under via/<test>/<lang>/.
+            // morphism's product under via/<test>/<lang>/.
             let mut dirs = Vec::new();
             let mut has = "files";
             if !c.files.is_empty() || c.inputs.is_some() {
@@ -1828,7 +1828,7 @@ impl Snapshot {
     /// The case whose product the member `f` of a harness directory, by its
     /// packed file's path from the top of the repository, a slash and its
     /// name, would be a file of, if it is one: a member under
-    /// `via/<converter>/` of the given archive's packed file, in a harness
+    /// `via/<morphism>/` of the given archive's packed file, in a harness
     /// directory of one of the registries `d`. Go: snapshot.productOf.
     fn product_of(
         &self,

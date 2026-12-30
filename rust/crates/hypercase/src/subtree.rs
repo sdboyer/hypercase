@@ -117,20 +117,20 @@ impl HarnessFs {
     }
 }
 
-/// The packages that own the file converters and the perturbations a
+/// The packages that own the file morphisms and the perturbations a
 /// package uses, by their directories from the top of the repository: a run
 /// reads those files from their harness directories. Go: owners.
 #[derive(Default)]
 pub(crate) struct Owners {
-    /// By converter.
-    converters: HashMap<String, RepoDir>,
+    /// By morphism.
+    morphisms: HashMap<String, RepoDir>,
     /// By corpus directory, then perturbation.
     perturbations: HashMap<String, HashMap<String, RepoDir>>,
 }
 
 /// What the package's update writes in its harness directory for one
 /// corpus: the tests whose files it writes under `out/<test>/`, the file
-/// converters whose products it writes under `via/<converter>/`, the
+/// morphisms whose products it writes under `via/<morphism>/`, the
 /// perturbations the corpus's type lists, under each of which it writes its
 /// tests' files, and those it owns, whose variants' inputs it writes. Go:
 /// written.
@@ -221,7 +221,7 @@ impl Written {
             return Some((
                 format!("{prefix}{VIA}/{name}/"),
                 format!(
-                    "the package owns no file converter {name} over {}",
+                    "the package owns no file morphism {name} over {}",
                     self.shown
                 ),
             ));
@@ -277,7 +277,7 @@ const NO_PLACE: &str = "a harness directory has registry.json, checks/<check>.tx
 
 impl Runner {
     /// Finds, in `d`, the corpus root's registries merged, the package in
-    /// this language that owns each file converter and each perturbation
+    /// this language that owns each file morphism and each perturbation
     /// the package uses. Where `d` is none, as where the registries can't be
     /// read, it finds none, and the run reads its own harness directory
     /// alone. Go: setOwners.
@@ -286,13 +286,13 @@ impl Runner {
         let Some(d) = d else {
             return;
         };
-        for l in &self.converters {
+        for l in &self.morphisms {
             if l.owned || !l.file {
                 continue;
             }
             if let Some(owner) = d.test(&test_id(&l.name)).and_then(|t| t.owner.as_ref()) {
                 self.owners
-                    .converters
+                    .morphisms
                     .insert(l.name.clone(), owner.dir.clone());
             }
         }
@@ -331,7 +331,7 @@ impl Runner {
         };
         for test in &p.tests {
             w.tests.insert(test.name.clone());
-            if test.converter.as_ref().is_some_and(|l| l.file) {
+            if test.morphism.as_ref().is_some_and(|l| l.file) {
                 w.files.insert(test.name.clone());
             }
         }
@@ -354,7 +354,7 @@ impl Runner {
 
     /// The archive `a`, of the given name in the corpus, merged with the
     /// files the run reads of it: those of the package's harness directory
-    /// that its update still writes, and those of each file converter and
+    /// that its update still writes, and those of each file morphism and
     /// perturbation it uses, from the harness directory of the package that
     /// owns it, but for those of a hand-written variant the archive no
     /// longer lists. It returns the package's own files too, by their
@@ -437,11 +437,11 @@ impl Runner {
     }
 
     /// The packages whose harness directories the run reads the files of
-    /// the corpus's file converters and perturbations from, each once, in
+    /// the corpus's file morphisms and perturbations from, each once, in
     /// order. Go: ownersOf.
     fn owners_of(&self, corpus: &str) -> Vec<RepoDir> {
         let mut ds: Vec<RepoDir> = Vec::new();
-        let others = self.owners.converters.values().chain(
+        let others = self.owners.morphisms.values().chain(
             self.owners
                 .perturbations
                 .get(corpus)
@@ -459,11 +459,11 @@ impl Runner {
 
     /// Whether the package in `o` owns what the member `m`, of the corpus,
     /// is a file of, for the run to read: a case's file or a product's of a
-    /// file converter the package uses, or the inputs of the variant of a
+    /// file morphism the package uses, or the inputs of the variant of a
     /// perturbation it uses. Go: ownedBy.
     fn owned_by(&self, corpus: &str, m: &Member, o: &RepoDir) -> bool {
         match m.top() {
-            OUT | VIA => self.owners.converters.get(m.test().name()) == Some(o),
+            OUT | VIA => self.owners.morphisms.get(m.test().name()) == Some(o),
             IN | DELETE | DECLINED => {
                 let input = m.input();
                 input.kind() == Some(InputKind::Perturbation)
@@ -485,7 +485,7 @@ impl Runner {
     /// none of its tests, hypotheses and perturbations reads it, a packed
     /// file whose archive is gone, or that has no members, the members of a
     /// hand-written variant the archive no longer lists, and of a test, file
-    /// converter or perturbation the package no longer registers or owns,
+    /// morphism or perturbation the package no longer registers or owns,
     /// and a corpus check it no longer registers. An update deletes each
     /// such stale entry, and a normal run fails on each, naming the update.
     /// Both fail on a file or a member the layout has no place for, and on a

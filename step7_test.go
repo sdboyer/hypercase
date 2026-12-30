@@ -937,11 +937,11 @@ func TestPerturbationVariantGap(t *testing.T) {
 	s.done()
 }
 
-// TestPerturbationConverters: a converter is a test on every variant too:
+// TestPerturbationMorphisms: a morphism is a test on every variant too:
 // resolve errs on each of looped's variants, which give circular, and
-// converting stops at parse, on a variant it errs on, before the cases past
+// the input stops at parse, on a variant it errs on, before the cases past
 // it.
-func TestPerturbationConverters(t *testing.T) {
+func TestPerturbationMorphisms(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	s.removeArchive("testdata/script/errs.txtar", "")
@@ -953,7 +953,7 @@ func TestPerturbationConverters(t *testing.T) {
 	})
 	r := s.update("tr-ladder")
 	s.passes(r)
-	s.contains(r, "script/twice/variant/bad: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.")
+	s.contains(r, "script/twice/variant/bad: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.")
 	s.hasSections(twice, map[string]string{
 		"variant/bad/out/parse/go/error.txt":              "A1: not a number\n",
 		"perturbation/looped/go/out/resolve/go/error.txt": "A1 -> A1: cycle\n",
@@ -1355,7 +1355,7 @@ func TestPerturbationOwnerUntested(t *testing.T) {
 // TestPerturbationListedUntested: of a perturbation that only packages
 // with no _test.go file list, in their corpus types, the run refuses those
 // packages' registries, as it does those of packages that only use a
-// converter, and reports nothing beyond.
+// morphism, and reports nothing beyond.
 func TestPerturbationListedUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -1471,7 +1471,7 @@ func TestPerturbationRefusals(t *testing.T) {
 	s := newSandbox(t, "perturbations")
 	for _, tt := range []struct{ reg, want string }{
 		{"tr-bare", "panic: hypercase: Register was given the perturbation looped. List it in its corpus type's Perturbations, and pass it to hypercase.Own in the package that owns it."},
-		{"tr-use", "panic: hypercase: hypercase.Use was given the perturbation looped. It takes converters only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it."},
+		{"tr-use", "panic: hypercase: hypercase.Use was given the perturbation looped. It takes morphisms only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it."},
 		{"tr-own-twice", "panic: hypercase: the perturbation looped is given to hypercase.Own twice. Own it once."},
 		{"tr-bad-name", `panic: hypercase: the corpus type hypercase_test.Script lists a perturbation named "Looped", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the perturbation.`},
 		{"tr-two-names", "panic: hypercase: the corpus type hypercase_test.Script lists two perturbations named looped. Perturbation names are unique per corpus type; rename one."},
@@ -1481,8 +1481,8 @@ func TestPerturbationRefusals(t *testing.T) {
 		{"tr-keeps-twice", "panic: hypercase: the perturbation upper keeps dangling twice. List each flaw once."},
 		{"suite-variant", "panic: hypercase: the suite name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the suite."},
 		{"suite-perturbation", "panic: hypercase: the suite name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the suite."},
-		{"converter-variant", "panic: hypercase: the converter name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the converter."},
-		{"converter-perturbation", "panic: hypercase: the converter name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the converter."},
+		{"morphism-variant", "panic: hypercase: the morphism name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the morphism."},
+		{"morphism-perturbation", "panic: hypercase: the morphism name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the morphism."},
 	} {
 		r := s.normal(tt.reg)
 		s.fails(r, tt.want)
@@ -1612,11 +1612,11 @@ b1 is twice a1
 	s.done()
 }
 
-// TestSharedGapsStopped: where converting stops before a hand-written
+// TestSharedGapsStopped: where the input stops before a hand-written
 // variant's case, the base's variant/* line marks it by its committed
 // failure, as everything that reads the archive does, so the update keeps
 // its files and the run fails it as a marked case that ran nothing; and so
-// it does where converting stops before the base's case too, with no
+// it does where the input stops before the base's case too, with no
 // committed failure of the base's lost, and where the base's case passes,
 // whose closed line keeps its committed failure, so that a second update
 // changes nothing.
@@ -1642,11 +1642,11 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	failure := "A1: unexpected \"-\"\n"
 	s.hasSections(neg, map[string]string{"out/evaluate/go/failure": failure, "variant/doubled/out/evaluate/go/failure": failure})
 
-	// Converting stops at parse on doubled alone.
+	// The input stops at parse on doubled alone.
 	s.edit(neg, "parse errs on doubled", seq(
 		insert("variant/doubled/flaws", "malformed\n", "variant/doubled/in/sheet/B1"),
 		insert("variant/doubled/in/parse/error", "B1: bad\n", "variant/doubled/out/")))
-	stopped := "script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.\n    evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n    gaps, line 2, marks the case, and converting stopped at parse, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\n    Remove the line, or fix the converter or the input."
+	stopped := "script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.\n    evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n    gaps, line 2, marks the case, and the input stopped at parse, on evaluate's path, where the morphism has no product for it, so the case runs nothing.\n    Remove the line, or fix the morphism or the input."
 	r := s.update("ladder", only)
 	s.fails(r, stopped)
 	s.lacks(r, "and it marks none")
@@ -1654,7 +1654,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	s.hasSections(neg, map[string]string{"variant/doubled/out/evaluate/go/failure": failure})
 	s.restoreMerged(neg, written, "put it back")
 
-	// Converting stops at parse on the base, and so on doubled, which keeps
+	// The input stops at parse on the base, and so on doubled, which keeps
 	// the base's input.
 	s.edit(neg, "parse errs on the base", seq(
 		insert("flaws", "malformed\n", "gaps"),
@@ -1667,7 +1667,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	s.hasSections(neg, map[string]string{"out/evaluate/go/failure": failure, "variant/doubled/out/evaluate/go/failure": failure})
 	s.restoreMerged(neg, written, "put it back")
 
-	// The base's case passes, while converting stops before doubled's. The
+	// The base's case passes, while the input stops before doubled's. The
 	// base's closed line keeps its case as committed, with its failure,
 	// so the variant/* line still marks doubled's case, and a second
 	// update changes nothing.

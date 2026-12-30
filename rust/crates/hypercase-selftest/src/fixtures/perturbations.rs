@@ -8,11 +8,11 @@ use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{CorpusType, Flaw, Perturbation, Type};
-use hypercase::{Converter, Item, Registration, Suite, root_package};
+use hypercase::{Item, Morphism, Registration, Suite, root_package};
 use jenny::Files;
 use jenny::fs::Fs;
 
-use super::converters::{evaluate, parse, resolve};
+use super::morphisms::{evaluate, parse, resolve};
 use super::{
     Other, Registered, Script, circular, dangling, do_output, echo, loop_, malformed, other_type,
     project, script_type, shout, steered, steered_outputs, steered_probe, upper_str, with_judge,
@@ -285,10 +285,10 @@ pub fn echo_judged() -> Suite<Script> {
     with_judge(echo(), vec![circular(), dangling()])
 }
 
-/// A converter named as Go's converter-variant and converter-perturbation
+/// A morphism named as Go's morphism-variant and morphism-perturbation
 /// rename parse.
-fn parse_named(name: &'static str) -> Converter<Script, super::converters::Parsed> {
-    Converter {
+fn parse_named(name: &'static str) -> Morphism<Script, super::morphisms::Parsed> {
+    Morphism {
         name: Name::new(name),
         ..parse()
     }
@@ -344,7 +344,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![parse(), resolve(), looped(), upper()].into(),
         ])
     }),
-    // Converting stops before evaluate's case of looped's variant: resolve
+    // The input stops before evaluate's case of looped's variant: resolve
     // errs on it.
     ("tr-ladder-eval", || {
         perturbations([
@@ -477,10 +477,10 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![with_name(echo(), "perturbation")].into(),
         ])
     }),
-    ("converter-variant", || {
+    ("morphism-variant", || {
         perturbations([script_type().into(), own![parse_named("variant")].into()])
     }),
-    ("converter-perturbation", || {
+    ("morphism-perturbation", || {
         perturbations([
             script_type().into(),
             own![parse_named("perturbation")].into(),

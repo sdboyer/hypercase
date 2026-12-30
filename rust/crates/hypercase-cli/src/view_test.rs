@@ -17,7 +17,7 @@ use hypercase::archive::{self, InputId, OUTCOME_FILE, TestId};
 use hypercase::internal::brand::ICON_LINK;
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{
-    self, Converter, INPUTS_ALL, Output, Path, Registry, Suite, TypeName,
+    self, INPUTS_ALL, Morphism, Output, Path, Registry, Suite, TypeName,
 };
 use hypercase::internal::view::{self, Model, Rev, page};
 use hypercase::internal::{base64, diff, osfs, revmap, root, rootlock};
@@ -476,7 +476,7 @@ fn test_view_base_no_module() {
 /// directory named via/ in its test's out/ directory is the case's output,
 /// not a file of a product, so its change's section is in out/, whatever
 /// its path: under via/ and the test's name too, as a product's is. A file
-/// of a converter's product is in via/.
+/// of a morphism's product is in via/.
 #[test]
 fn test_view_output_under_via() {
     let g = toy();
@@ -853,7 +853,7 @@ fn test_view_lock() {
 /// Go: TestViewDeterministic. One revision gives the same model and the
 /// same page, byte for byte, however often it is read. The odd module's is
 /// read ten times, since what map order would move there, the depths of a
-/// cycle of converters, could come out the same a few times by chance.
+/// cycle of morphisms, could come out the same a few times by chance.
 #[test]
 fn test_view_deterministic() {
     let (g, odd) = (toy(), odd_module());
@@ -872,7 +872,7 @@ fn test_view_deterministic() {
 }
 
 /// The types of the odd module: its corpus type, and the two stages a
-/// cycle of converters goes between. Go: oddSheet, oddA and oddB, Go types.
+/// cycle of morphisms goes between. Go: oddSheet, oddA and oddB, Go types.
 fn odd_sheet() -> TypeName {
     type_name("m.Sheet", "sheets.example.com/m.Sheet")
 }
@@ -907,7 +907,7 @@ fn write_bytes(g: &Repo, p: &str, data: &[u8]) {
 /// comment, if it weren't escaped; cases whose outcomes contradict what
 /// their cases state, both ways, and one a gap marks; an inputs file's
 /// range past its section's end; a case with no outcome file, and one its
-/// suite's probe skipped with an inputs file; and a cycle of converters, ab
+/// suite's probe skipped with an inputs file; and a cycle of morphisms, ab
 /// and ba, which a run refuses but a registry records. Its suites have
 /// probes, so a case whose outcome says skipped ran nothing. Go: oddModule.
 fn odd_module() -> Repo {
@@ -916,25 +916,25 @@ fn odd_module() -> Repo {
     reg = consuming(reg, &odd_sheet());
     reg.suites[0].probe = Some(true);
     reg.suites[1].probe = Some(true);
-    let converter = |name: &str, from: TypeName, to: TypeName, before: &[&str]| Converter {
+    let morphism = |name: &str, from: TypeName, to: TypeName, before: &[&str]| Morphism {
         name: name.to_owned(),
-        description: format!("Converters {}.", from.path),
+        description: format!("Morphisms {}.", from.path),
         input: from,
         product: to,
         owned: true,
         corpora: strings(&["sheet"]),
         paths: vec![Path {
             corpus: "sheet".to_owned(),
-            converters: strings(before),
+            morphisms: strings(before),
         }],
         outputs: Vec::new(),
         product_files: Vec::new(),
-        ..Converter::default()
+        ..Morphism::default()
     };
-    reg.converters = vec![
-        converter("parse", odd_sheet(), odd_a(), &[]),
-        converter("ab", odd_a(), odd_b(), &["parse"]),
-        converter("ba", odd_b(), odd_a(), &["ab", "parse"]),
+    reg.morphisms = vec![
+        morphism("parse", odd_sheet(), odd_a(), &[]),
+        morphism("ab", odd_a(), odd_b(), &["parse"]),
+        morphism("ba", odd_b(), odd_a(), &["ab", "parse"]),
     ];
     // binary's input is the bytes ff fe, which stand in for this text
     // until the archive is written.
@@ -1017,7 +1017,7 @@ fn problem_lines(m: &Model) -> Vec<String> {
 
 /// Go: TestViewOdd. The odd module's model has what its registries and
 /// archives have, as they have it. The corpus's type is its corpus type,
-/// not the raw input view calc consumes. On the cycle of converters, a
+/// not the raw input view calc consumes. On the cycle of morphisms, a
 /// type's depth is what the walk from each type in turn, by ID, gives it.
 /// The run fails a case whose test's verdict says failed, but where a gap
 /// marks it. A file of a test no registry declares is one no update
@@ -1154,7 +1154,7 @@ fn test_view_one_type_two_corpora() {
         corpora: strings(&["sheet2"]),
         paths: vec![Path {
             corpus: "sheet2".to_owned(),
-            converters: Vec::new(),
+            morphisms: Vec::new(),
         }],
         probe: Some(false),
         outputs: Vec::new(),
@@ -1227,9 +1227,9 @@ fn test_view_flaw_two_languages() {
 /// Go: TestViewReferences. Every case of the model is of a test the model
 /// has and its corpus shows, in the corpus's test order, and its outcome
 /// file, its files, its product's, its inputs file and the sections its
-/// ranges point into are sections of its archive; every converter goes
+/// ranges point into are sections of its archive; every morphism goes
 /// between types the model has, every suite consumes one, and every path
-/// names converters; every owner and user is a package; and each test's
+/// names morphisms; every owner and user is a package; and each test's
 /// end states count each of its cases once. It is true of the toy, the
 /// report's sheets fixture, and a corpus with what no registry accounts
 /// for.
@@ -1359,12 +1359,12 @@ fn check_references(m: &Model) {
             && (!types.contains(c.from.as_str()) || !types.contains(c.to.as_str()))
         {
             errs.push(format!(
-                "converter {} goes from {} to {}, which the model doesn't have both of",
+                "morphism {} goes from {} to {}, which the model doesn't have both of",
                 c.name, c.from, c.to
             ));
         }
-        if c.kind == view::CONVERTER && c.from.is_empty() {
-            errs.push(format!("converter {} goes from no type", c.name));
+        if c.kind == view::MORPHISM && c.from.is_empty() {
+            errs.push(format!("morphism {} goes from no type", c.name));
         }
         if c.kind == view::SUITE && !types.contains(c.consumes.as_str()) {
             errs.push(format!(
@@ -1385,13 +1385,13 @@ fn check_references(m: &Model) {
                     c.name, p.corpus
                 ));
             }
-            for l in &p.converters {
+            for l in &p.morphisms {
                 if decls
                     .get(l.as_str())
-                    .is_none_or(|d| d.kind != view::CONVERTER)
+                    .is_none_or(|d| d.kind != view::MORPHISM)
                 {
                     errs.push(format!(
-                        "test {}'s path from {} names {l}, which is no converter of the model",
+                        "test {}'s path from {} names {l}, which is no morphism of the model",
                         c.name, p.corpus
                     ));
                 }
@@ -1730,18 +1730,18 @@ fn plain_text(t: &view::Text) -> String {
     t.0.iter().map(|s| s.text.as_str()).collect()
 }
 
-/// Go: TestViewUsedConverter. A converter no registry owns, which two
+/// Go: TestViewUsedMorphism. A morphism no registry owns, which two
 /// packages use, each over its own corpus, runs over both, with both
 /// packages' paths, and its users, in their packages' order, list the rest
 /// of its declaration alike. A package runs, writes and judges only the
-/// tests it owns, so no update writes such a converter's cases: it has
+/// tests it owns, so no update writes such a morphism's cases: it has
 /// none, and the view predicts each end state it could reach with no case
-/// of it, stopped at the converter before it on one package's path among
+/// of it, stopped at the morphism before it on one package's path among
 /// them.
 #[test]
-fn test_view_used_converter() {
+fn test_view_used_morphism() {
     let sheet2 = type_name("m.Sheet2", "example.com/m.Sheet2");
-    let used = |corpus: &str, before: &[&str]| Converter {
+    let used = |corpus: &str, before: &[&str]| Morphism {
         name: "resolve".to_owned(),
         description: "Resolves a sheet.".to_owned(),
         input: odd_sheet(),
@@ -1749,15 +1749,15 @@ fn test_view_used_converter() {
         corpora: strings(&[corpus]),
         paths: vec![Path {
             corpus: corpus.to_owned(),
-            converters: strings(before),
+            morphisms: strings(before),
         }],
         outputs: Vec::new(),
         product_files: Vec::new(),
-        ..Converter::default()
+        ..Morphism::default()
     };
     let mut reg = module_registry();
     reg.types = vec![corpus_type("sheet", "A sheet.", odd_sheet(), Vec::new())];
-    reg.converters = vec![used("sheet", &[])];
+    reg.morphisms = vec![used("sheet", &[])];
     reg = consuming(reg, &odd_sheet());
     let mut other = module_registry();
     other.root_package = false;
@@ -1768,8 +1768,8 @@ fn test_view_used_converter() {
         Vec::new(),
     )];
     other.suites = Vec::new();
-    other.converters = vec![
-        Converter {
+    other.morphisms = vec![
+        Morphism {
             name: "convert".to_owned(),
             description: "Converts.".to_owned(),
             input: sheet2,
@@ -1778,7 +1778,7 @@ fn test_view_used_converter() {
             corpora: strings(&["sheet2"]),
             paths: vec![Path {
                 corpus: "sheet2".to_owned(),
-                converters: Vec::new(),
+                morphisms: Vec::new(),
             }],
             outputs: vec![Output {
                 pattern: "error.txt".to_owned(),
@@ -1786,7 +1786,7 @@ fn test_view_used_converter() {
                 inputs: INPUTS_ALL.to_owned(),
             }],
             product_files: Vec::new(),
-            ..Converter::default()
+            ..Morphism::default()
         },
         used("sheet2", &["convert"]),
     ];
@@ -1821,11 +1821,11 @@ fn test_view_used_converter() {
     let want = vec![
         view::Path {
             corpus: "sheet".to_owned(),
-            converters: Vec::new(),
+            morphisms: Vec::new(),
         },
         view::Path {
             corpus: "sheet2".to_owned(),
-            converters: vec![go_test("convert")],
+            morphisms: vec![go_test("convert")],
         },
     ];
     assert!(
@@ -1864,7 +1864,7 @@ fn test_view_used_converter() {
     let stopped = c
         .end_states
         .iter()
-        .find(|es| es.state == "stopped" && es.converter == go_test("convert"));
+        .find(|es| es.state == "stopped" && es.morphism == go_test("convert"));
     assert!(
         stopped.is_some_and(|es| es.basis == view::POSSIBLE && es.cases == 0),
         "resolve's end states are {:?}, want stopped convert possible, with no case",
@@ -1930,11 +1930,11 @@ fn test_view_stray_gap() {
     assert!(errs.is_empty(), "{}", errs.join("\n"));
 }
 
-/// Go: TestViewUnownedConverterNoCorpus. A converter no package owns,
+/// Go: TestViewUnownedMorphismNoCorpus. A morphism no package owns,
 /// which every registry that uses it lists over no corpus, is a test over a
 /// list of no corpora, not over none, as the page reads it.
 #[test]
-fn test_view_unowned_converter_no_corpus() {
+fn test_view_unowned_morphism_no_corpus() {
     let g = toy();
     let mut edits = BTreeMap::new();
     for p in [
@@ -1947,10 +1947,10 @@ fn test_view_unowned_converter_no_corpus() {
         let mut reg: serde_json::Value =
             serde_json::from_str(&data).unwrap_or_else(|err| panic!("{p}: {err}"));
         let mut found = false;
-        let converters = reg["converters"]
+        let morphisms = reg["morphisms"]
             .as_array_mut()
-            .expect("a registry's converters");
-        for l in converters.iter_mut() {
+            .expect("a registry's morphisms");
+        for l in morphisms.iter_mut() {
             if l["name"] == "import" {
                 l["owned"] = serde_json::Value::Bool(false);
                 l["corpora"] = serde_json::Value::Array(Vec::new());
@@ -1958,7 +1958,7 @@ fn test_view_unowned_converter_no_corpus() {
                 found = true;
             }
         }
-        assert!(found, "{p} lists no converter import");
+        assert!(found, "{p} lists no morphism import");
         edits.insert(p, serde_json::to_string(&reg).expect("JSON"));
     }
     write(&g, &edits);
@@ -2057,7 +2057,7 @@ fn test_view_no_probe_skipped_no_inputs() {
 }
 
 /// Go: TestViewNoProbeSkipped. An outcome that says skipped in a test with
-/// no probe, a converter or a suite whose registry records none, is one the
+/// no probe, a morphism or a suite whose registry records none, is one the
 /// run runs and fails: the case is one the run fails, its member a case,
 /// and its inputs file one the run reads, not a file it fails, whose maps
 /// the model has, and of which the loader records no problem.

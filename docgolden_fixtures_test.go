@@ -491,18 +491,18 @@ func TestDocUpdateMode(t *testing.T) {
 
 // docRegistry is the registry of the package walkthrough/s, over its own
 // directory as corpus root, which declares the corpus type sheet with the
-// perturbation looped, which it owns, the value converter parse, and the
+// perturbation looped, which it owns, the value morphism parse, and the
 // suite evaluate, which parse's product reaches.
-const docRegistry = `{"format": 23, "corpusRoot": "walkthrough/s", "testFiles": ["[^._]*_test.go"],
+const docRegistry = `{"format": 24, "corpusRoot": "walkthrough/s", "testFiles": ["[^._]*_test.go"],
   "update": {"dir": ".", "command": "UPDATE=1 go test ./..."},
   "rootPackage": true, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [],
   "types": [{"dir": "sheet", "description": "A sheet.", "type": {"spelling": "s.Sheet", "path": "example.com/s.Sheet"},
     "perturbations": [{"name": "looped", "description": "A1 refers to itself.", "gives": [], "keeps": [], "probe": false, "owned": true}]}],
-  "converters": [{"name": "parse", "description": "Parses the sheet.", "input": {"spelling": "s.Sheet", "path": "example.com/s.Sheet"},
+  "morphisms": [{"name": "parse", "description": "Parses the sheet.", "input": {"spelling": "s.Sheet", "path": "example.com/s.Sheet"},
     "product": {"spelling": "s.Parsed", "path": "example.com/s.Parsed"}, "owned": true, "file": false,
-    "corpora": ["sheet"], "paths": [{"corpus": "sheet", "converters": []}], "outputs": [], "productFiles": []}],
+    "corpora": ["sheet"], "paths": [{"corpus": "sheet", "morphisms": []}], "outputs": [], "productFiles": []}],
   "suites": [{"name": "evaluate", "description": "Evaluates the sheet.", "consumes": {"spelling": "s.Parsed", "path": "example.com/s.Parsed"},
-    "corpora": ["sheet"], "paths": [{"corpus": "sheet", "converters": ["parse"]}], "probe": false, "outputs": [], "classifier": null}],
+    "corpora": ["sheet"], "paths": [{"corpus": "sheet", "morphisms": ["parse"]}], "probe": false, "outputs": [], "classifier": null}],
   "checks": []}
 `
 
@@ -521,7 +521,7 @@ func docCorpusRootFiles(files map[string]string) map[string]string {
 // order: a name ending in a slash matches every section under it. The
 // archive is merged with the files of its cases in its corpus root's
 // harness directories, so a name may be that of an update-written
-// section, a value converter's among them. A block closes at a longer
+// section, a value morphism's among them. A block closes at a longer
 // fence indented less than four spaces, with a tab after it. A name that
 // matches no section, and an archive with an update-written section, are
 // each a problem.
@@ -587,7 +587,7 @@ func TestDocGoldenTree(t *testing.T) {
 
 // A matrix has a row per input and an entry per test, of each archive
 // merged with the files of its cases in its corpus root's harness
-// directories: a value converter's, as parse is, among them. A
+// directories: a value morphism's, as parse is, among them. A
 // perturbation's variant that the perturbation declines, one with a
 // declined file and no inputs, has an entry for each test, as every other
 // row does; one whose declined file sits beside its inputs is an input like

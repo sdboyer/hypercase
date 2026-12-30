@@ -377,7 +377,7 @@ const PRODUCT_PANICS: &[(&str, &str)] = &[
     ),
 ];
 
-/// A file converter's product type whose from_view panics fails the case
+/// A file morphism's product type whose from_view panics fails the case
 /// that asks for the product's value, as a case that panics fails, and
 /// nothing else: the input's other cases run, and an update writes the
 /// archive. In the update, echo asks first, so it fails, and import, whose
