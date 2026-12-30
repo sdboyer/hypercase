@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -39,7 +39,7 @@
       ]
     }
   ],
-  "converters": [
+  "morphisms": [
     {
       "name": "parse",
       "description": "Reads each cell of the sheet, and the cells each formula refers to.",
@@ -59,7 +59,7 @@
       "paths": [
         {
           "corpus": "cells",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
@@ -86,7 +86,7 @@
       "paths": [
         {
           "corpus": "cells",
-          "converters": [
+          "morphisms": [
             "parse"
           ]
         }

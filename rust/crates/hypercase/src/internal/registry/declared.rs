@@ -8,7 +8,7 @@ use jenny::fs::Fs;
 use jenny::quote::quote;
 
 use super::{
-    Converter, Flaw, Output, Path, Perturbation, Property, RAW_INPUT, Reg, Registry, Set,
+    Flaw, Morphism, Output, Path, Perturbation, Property, RAW_INPUT, Reg, Registry, Set,
     SetFailure, Suite, Type, TypeName, Update, read_set,
 };
 use crate::archive::{InputId, TestId};
@@ -43,11 +43,11 @@ pub struct Declared {
     /// [`Registry::declarations`](super::Registry::declarations) gives each
     /// registry's, by directory, each once.
     pub corpora: Vec<Corpus>,
-    /// The tests the registries list: each suite, and each converter a
+    /// The tests the registries list: each suite, and each morphism a
     /// package owns or only uses, by ID, each once.
     pub tests: Vec<Test>,
     /// The type graph's nodes, by ID: the types the registries name as a
-    /// corpus directory's type, a test's input or a converter's product,
+    /// corpus directory's type, a test's input or a morphism's product,
     /// each type of a language once, and the types of other languages that
     /// names the project gives relate to it, as [`declare`] relates them.
     pub types: Vec<TypeNode>,
@@ -102,38 +102,38 @@ pub struct CorpusPerturbation {
     pub owner: Reg,
 }
 
-/// A test the registries list: a suite, or a converter a package owns or
+/// A test the registries list: a suite, or a morphism a package owns or
 /// only uses. Go: Test.
 #[derive(Clone, Debug)]
 pub struct Test {
     pub id: TestId,
     /// The registry of the package that owns the test, or `None` for a
-    /// converter that packages only use.
+    /// morphism that packages only use.
     pub owner: Option<Reg>,
-    /// The test's entry: the owner's, or, for a converter that packages
+    /// The test's entry: the owner's, or, for a morphism that packages
     /// only use, the first user's. Every registry that owns or uses the
-    /// converter lists it alike, but for whether it owns it, its corpora
-    /// and its paths. Go: Suite and Converter, one of them nil.
+    /// morphism lists it alike, but for whether it owns it, its corpora
+    /// and its paths. Go: Suite and Morphism, one of them nil.
     pub entry: TestEntry,
-    /// The entries of the registries that use the converter without owning
+    /// The entries of the registries that use the morphism without owning
     /// it.
     pub uses: Vec<Use>,
 }
 
-/// A test's registry entry: a suite's, or a converter's. Go: Test's Suite
-/// and Converter.
+/// A test's registry entry: a suite's, or a morphism's. Go: Test's Suite
+/// and Morphism.
 #[derive(Clone, Debug)]
 pub enum TestEntry {
     Suite(Suite),
-    Converter(Converter),
+    Morphism(Morphism),
 }
 
-/// A registry's entry of a converter its package uses without owning it.
+/// A registry's entry of a morphism its package uses without owning it.
 /// Go: Use.
 #[derive(Clone, Debug)]
 pub struct Use {
     pub reg: Reg,
-    pub converter: Converter,
+    pub morphism: Morphism,
 }
 
 /// A type of one language, as its registries record it. Go: LangType.
@@ -227,26 +227,26 @@ fn input_key(t: &Test) -> (TypeKey, &TypeName) {
             (TypeKey::raw(dir), &s.consumes)
         }
         TestEntry::Suite(s) => (TypeKey::typed(t.id.lang(), &s.consumes.path), &s.consumes),
-        TestEntry::Converter(l) => (TypeKey::typed(t.id.lang(), &l.input.path), &l.input),
+        TestEntry::Morphism(l) => (TypeKey::typed(t.id.lang(), &l.input.path), &l.input),
     }
 }
 
-/// The key of a converter's product, or `None` for a suite.
+/// The key of a morphism's product, or `None` for a suite.
 fn product_key(t: &Test) -> Option<(TypeKey, &TypeName)> {
-    t.converter()
+    t.morphism()
         .map(|l| (TypeKey::typed(t.id.lang(), &l.product.path), &l.product))
 }
 
 impl Test {
-    /// "suite" for a suite, and "converter" for a converter. Go: Test.Kind.
+    /// "suite" for a suite, and "morphism" for a morphism. Go: Test.Kind.
     pub fn kind(&self) -> &'static str {
         match self.entry {
             TestEntry::Suite(_) => "suite",
-            TestEntry::Converter(_) => "converter",
+            TestEntry::Morphism(_) => "morphism",
         }
     }
 
-    /// The registries that list the test: its owner's, or, for a converter
+    /// The registries that list the test: its owner's, or, for a morphism
     /// that packages only use, every user's, in their order. Go: Test.Regs.
     pub fn regs(&self) -> Vec<&Reg> {
         match &self.owner {
@@ -255,68 +255,65 @@ impl Test {
         }
     }
 
-    /// The test's description: its suite's, or its converter's. Go:
+    /// The test's description: its suite's, or its morphism's. Go:
     /// Test.Description.
     pub fn description(&self) -> &str {
         match &self.entry {
             TestEntry::Suite(s) => &s.description,
-            TestEntry::Converter(l) => &l.description,
+            TestEntry::Morphism(l) => &l.description,
         }
     }
 
-    /// The suite's entry, or `None` for a converter.
+    /// The suite's entry, or `None` for a morphism.
     pub fn suite(&self) -> Option<&Suite> {
         match &self.entry {
             TestEntry::Suite(s) => Some(s),
-            TestEntry::Converter(_) => None,
+            TestEntry::Morphism(_) => None,
         }
     }
 
-    /// The converter's entry, or `None` for a suite.
-    pub fn converter(&self) -> Option<&Converter> {
+    /// The morphism's entry, or `None` for a suite.
+    pub fn morphism(&self) -> Option<&Morphism> {
         match &self.entry {
             TestEntry::Suite(_) => None,
-            TestEntry::Converter(l) => Some(l),
+            TestEntry::Morphism(l) => Some(l),
         }
     }
 
     /// The corpora the test runs over: its owner's entry's, or, for a
-    /// converter that packages only use, every user's, sorted, each once.
+    /// morphism that packages only use, every user's, sorted, each once.
     /// Go: Test.Corpora.
     pub fn corpora(&self) -> Vec<String> {
         match (&self.entry, &self.owner) {
             (TestEntry::Suite(s), _) => s.corpora.clone(),
-            (TestEntry::Converter(l), Some(_)) => l.corpora.clone(),
-            (TestEntry::Converter(_), None) => {
-                let out: BTreeSet<&String> = self
-                    .uses
-                    .iter()
-                    .flat_map(|u| &u.converter.corpora)
-                    .collect();
+            (TestEntry::Morphism(l), Some(_)) => l.corpora.clone(),
+            (TestEntry::Morphism(_), None) => {
+                let out: BTreeSet<&String> =
+                    self.uses.iter().flat_map(|u| &u.morphism.corpora).collect();
                 out.into_iter().cloned().collect()
             }
         }
     }
 
-    /// The paths of converters the test's input passes through, one from
-    /// each corpus: its owner's entry's, or, for a converter that packages
-    /// only use, each user's, sorted by corpus and then by converters, each
+    /// The paths of morphisms the test's input passes through, one from
+    /// each corpus: its owner's entry's, or, for a morphism that packages
+    /// only use, each user's, sorted by corpus and then by morphisms, each
     /// once. Go: Test.Paths.
     pub fn paths(&self) -> Vec<Path> {
         match (&self.entry, &self.owner) {
             (TestEntry::Suite(s), _) => s.paths.clone(),
-            (TestEntry::Converter(l), Some(_)) => l.paths.clone(),
-            (TestEntry::Converter(_), None) => {
+            (TestEntry::Morphism(l), Some(_)) => l.paths.clone(),
+            (TestEntry::Morphism(_), None) => {
                 let out: BTreeSet<(&String, &Vec<String>)> = self
                     .uses
                     .iter()
-                    .flat_map(|u| &u.converter.paths)
-                    .map(|p| (&p.corpus, &p.converters))
+                    .flat_map(|u| &u.morphism.paths)
+                    .map(|p| (&p.corpus, &p.morphisms))
                     .collect();
                 out.into_iter()
-                    .map(|(corpus, converters)| Path {
+                    .map(|(corpus, morphisms)| Path {
                         corpus: corpus.clone(),
-                        converters: converters.clone(),
+                        morphisms: morphisms.clone(),
                     })
                     .collect()
             }
@@ -338,12 +335,12 @@ impl Declared {
     }
 
     /// The node of the type a test consumes: a suite's input, or a
-    /// converter's. Go: Declared.InputType.
+    /// morphism's. Go: Declared.InputType.
     pub fn input_type(&self, t: &Test) -> &TypeNode {
         &self.types[self.type_index[&input_key(t).0]]
     }
 
-    /// The node of a converter's product, or `None` for a suite. Go:
+    /// The node of a morphism's product, or `None` for a suite. Go:
     /// Declared.ProductType.
     pub fn product_type(&self, t: &Test) -> Option<&TypeNode> {
         product_key(t).map(|(k, _)| &self.types[self.type_index[&k]])
@@ -378,7 +375,7 @@ impl Declared {
     }
 
     /// The tests a package owns over the corpus `dir`: each suite, and each
-    /// converter with an owner, whose owner's entry runs it over `dir`. Go:
+    /// morphism with an owner, whose owner's entry runs it over `dir`. Go:
     /// Declared.Owned.
     pub fn owned(&self, dir: &str) -> Vec<&Test> {
         self.tests
@@ -389,13 +386,13 @@ impl Declared {
 
     /// What the registries say of the tests over the corpus `dir`, in the
     /// language of the registry that records each: whether the test is a
-    /// file converter, whose `via/<test>/<lang>/…` is part of its case. It
+    /// file morphism, whose `via/<test>/<lang>/…` is part of its case. It
     /// names each test an entry runs over `dir`: a suite, which is none,
-    /// and a converter by any entry, owned or used, which is one where its
+    /// and a morphism by any entry, owned or used, which is one where its
     /// entry says so. `hypercase strip`, the root-package check and the
-    /// report read which tests are file converters through it. Go:
-    /// Declared.FileConverters.
-    pub fn file_converters(&self, dir: &str) -> BTreeMap<TestId, bool> {
+    /// report read which tests are file morphisms through it. Go:
+    /// Declared.FileMorphisms.
+    pub fn file_morphisms(&self, dir: &str) -> BTreeMap<TestId, bool> {
         let mut out = BTreeMap::new();
         for t in &self.tests {
             let l = match &t.entry {
@@ -405,12 +402,12 @@ impl Declared {
                     }
                     continue;
                 }
-                TestEntry::Converter(l) => l,
+                TestEntry::Morphism(l) => l,
             };
             let over = (t.owner.is_some() && l.corpora.iter().any(|c| c == dir))
                 || t.uses
                     .iter()
-                    .any(|u| u.converter.corpora.iter().any(|c| c == dir));
+                    .any(|u| u.morphism.corpora.iter().any(|c| c == dir));
             if over {
                 out.insert(t.id.clone(), l.file);
             }
@@ -535,21 +532,21 @@ pub fn read_declared(
 ///     they record two or more, those are the only disagreements it gives,
 ///     since the fix of every other says to run each registry's update;
 ///   - that each test, by its name and language, belongs to one package:
-///     as a suite or a converter it owns, or, to every package that uses it
-///     together, as a converter no package owns;
+///     as a suite or a morphism it owns, or, to every package that uses it
+///     together, as a morphism no package owns;
 ///   - that each corpus directory has one corpus type in each language, or
 ///     is the corpus of suites over the raw input view in every language,
 ///     and that its type has one description in every language;
 ///   - that each perturbation of a corpus type, in the language of each
 ///     registry that lists it, is owned by one package of that language;
 ///   - that each flaw, and each property, has one entry;
-///   - that every registry that owns or uses a converter lists it alike,
+///   - that every registry that owns or uses a morphism lists it alike,
 ///     but for whether it owns it, its corpora and its paths;
 ///   - that each type of a language, by its path, has one spelling;
 ///   - that a test of one name in more than one language is a suite in
-///     each or a converter in each;
+///     each or a morphism in each;
 ///   - that a test of one name in more than one language, a suite in each
-///     or a converter in each, is declared alike in every language: its
+///     or a morphism in each, is declared alike in every language: its
 ///     description and its output declarations;
 ///   - that a suite of one name in more than one language, over raw input
 ///     views in each, runs over the same corpora in every language: those
@@ -596,7 +593,7 @@ pub fn declare(s: Set) -> Result<Declared, Disagreements> {
             |p| &p.description,
         ));
     }
-    es.extend(d.converter_entries());
+    es.extend(d.morphism_entries());
     es.extend(d.declare_spellings());
     es.extend(d.test_kinds());
     es.extend(d.test_declarations());
@@ -695,11 +692,11 @@ impl Declared {
     /// as [`duplicate_test`] words it. Go: declareTests.
     fn declare_tests(&mut self) -> Vec<Disagreement> {
         /// The claims of one test: the packages that own it as a suite, as
-        /// a converter, and that use the converter, each with its entry.
+        /// a morphism, and that use the morphism, each with its entry.
         #[derive(Default)]
         struct Claims {
             suites: Vec<(Reg, Suite)>,
-            owners: Vec<(Reg, Converter)>,
+            owners: Vec<(Reg, Morphism)>,
             users: Vec<Use>,
         }
         let mut by_id: BTreeMap<TestId, Claims> = BTreeMap::new();
@@ -712,14 +709,14 @@ impl Declared {
                     .suites
                     .push((g.clone(), s.clone()));
             }
-            for l in &r.converters {
+            for l in &r.morphisms {
                 let h = by_id.entry(TestId::new(&l.name, &g.lang)).or_default();
                 if l.owned {
                     h.owners.push((g.clone(), l.clone()));
                 } else {
                     h.users.push(Use {
                         reg: g.clone(),
-                        converter: l.clone(),
+                        morphism: l.clone(),
                     });
                 }
             }
@@ -736,14 +733,14 @@ impl Declared {
                 });
                 continue;
             }
-            // One claim is left: a suite, a converter its package owns, or
-            // the converter its users use.
+            // One claim is left: a suite, a morphism its package owns, or
+            // the morphism its users use.
             let (owner, entry) = if let Some((g, s)) = h.suites.pop() {
                 (Some(g), TestEntry::Suite(s))
             } else if let Some((g, l)) = h.owners.pop() {
-                (Some(g), TestEntry::Converter(l))
+                (Some(g), TestEntry::Morphism(l))
             } else {
-                (None, TestEntry::Converter(h.users[0].converter.clone()))
+                (None, TestEntry::Morphism(h.users[0].morphism.clone()))
             };
             self.test_index.insert(id.clone(), self.tests.len());
             self.tests.push(Test {
@@ -760,41 +757,41 @@ impl Declared {
 /// Words the disagreement of a test, by its name and language, that two or
 /// more packages claim: which claim it, and how, why that fails, and the
 /// fix, or `None` when fewer claim it. `suites` are the packages that own
-/// the test as a suite, `converters` those that own it as a converter, and
-/// `users` those that use the converter. Each suite's owner claims it once,
-/// and each converter's owner once. When no package owns the converter, its
+/// the test as a suite, `morphisms` those that own it as a morphism, and
+/// `users` those that use the morphism. Each suite's owner claims it once,
+/// and each morphism's owner once. When no package owns the morphism, its
 /// users together claim it once, as the package that owned it would; when
 /// one does, their uses claim nothing. The fix leaves one claim. Only a
-/// converter's owners are offered hypercase.Use, and only when more than
-/// one owns the converter, since a converter that one package owns has an
+/// morphism's owners are offered hypercase.Use, and only when more than
+/// one owns the morphism, since a morphism that one package owns has an
 /// owner it needs. Go: duplicateTest, returning `(by, why, fix)`, each ""
 /// when fewer claim the test.
 fn duplicate_test(
     suites: &[String],
-    converters: &[String],
+    morphisms: &[String],
     mut users: &[String],
 ) -> Option<(String, &'static str, String)> {
-    if !converters.is_empty() {
+    if !morphisms.is_empty() {
         users = &[];
     }
-    let mut n = suites.len() + converters.len();
+    let mut n = suites.len() + morphisms.len();
     if !users.is_empty() {
         n += 1;
     }
     if n < 2 {
         return None;
     }
-    // A converter owner that only reads the converter's product stops
+    // A morphism owner that only reads the morphism's product stops
     // owning it with hypercase.Use, so that is how the fix says to remove
     // one.
     let mut use_hint = String::new();
-    if converters.len() > 1 {
+    if morphisms.len() > 1 {
         use_hint = format!(
-            " Of {}, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.",
-            and_list(converters)
+            " Of {}, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own.",
+            and_list(morphisms)
         );
     }
-    Some(if converters.is_empty() && users.is_empty() {
+    Some(if morphisms.is_empty() && users.is_empty() {
         (
             format!("owned by {}", pkgs_as(suites, "suite")),
             "Test names are unique per language per corpus root, and one package owns each test.",
@@ -802,33 +799,33 @@ fn duplicate_test(
         )
     } else if suites.is_empty() {
         (
-            format!("owned by {}", pkgs_as(converters, "converter")),
+            format!("owned by {}", pkgs_as(morphisms, "morphism")),
             "Test names are unique per language per corpus root, and one package owns each test.",
-            leave_one(n, "one of the converters", "the converters") + &use_hint,
+            leave_one(n, "one of the morphisms", "the morphisms") + &use_hint,
         )
-    } else if !converters.is_empty() {
+    } else if !morphisms.is_empty() {
         (
             format!(
                 "owned by {}, and by {}",
                 pkgs_as(suites, "suite"),
-                pkgs_as(converters, "converter")
+                pkgs_as(morphisms, "morphism")
             ),
-            "Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
-            leave_one(n, "the suite or the converter", "the tests") + &use_hint,
+            "Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
+            leave_one(n, "the suite or the morphism", "the tests") + &use_hint,
         )
     } else {
         (
             format!(
                 "owned by {}, and used by {}",
                 pkgs_as(suites, "suite"),
-                pkgs_as(users, "converter")
+                pkgs_as(users, "morphism")
             ),
-            "Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.",
+            "Morphisms share the suites' test names, which are unique per language per corpus root. No package owns the morphism, and owning it would add a test of the name.",
             leave_one(
                 n,
-                "the suite or the converter",
-                "the suites and the converter",
-            ) + " To remove the converter, drop it from hypercase.Use in every package that uses it.",
+                "the suite or the morphism",
+                "the suites and the morphism",
+            ) + " To remove the morphism, drop it from hypercase.Use in every package that uses it.",
         )
     })
 }
@@ -844,7 +841,7 @@ fn leave_one(n: usize, two: &str, many: &str) -> String {
 }
 
 /// Names packages, and what each claims a test as: "./b as a suite", ".
-/// and ./b, each as a converter". Go: pkgsAs.
+/// and ./b, each as a morphism". Go: pkgsAs.
 fn pkgs_as(pkgs: &[String], kind: &str) -> String {
     if let [pkg] = pkgs {
         return format!("{pkg} as a {kind}");
@@ -1174,15 +1171,15 @@ fn entries_differ<T>(
 }
 
 impl Declared {
-    /// Refuses each converter, by its name and language, that the
+    /// Refuses each morphism, by its name and language, that the
     /// registries that own or use it list otherwise, in one of
-    /// [`CONVERTER_FIELDS`]. Go: converterEntries.
-    fn converter_entries(&self) -> Vec<Disagreement> {
+    /// [`MORPHISM_FIELDS`]. Go: morphismEntries.
+    fn morphism_entries(&self) -> Vec<Disagreement> {
         // test → each registry's entry, and its registry, in the packages'
         // order
-        let mut by_id: BTreeMap<TestId, Vec<(&Reg, &Converter)>> = BTreeMap::new();
+        let mut by_id: BTreeMap<TestId, Vec<(&Reg, &Morphism)>> = BTreeMap::new();
         for g in &self.regs {
-            for l in &g.registry.converters {
+            for l in &g.registry.morphisms {
                 by_id
                     .entry(TestId::new(&l.name, &g.lang))
                     .or_default()
@@ -1194,7 +1191,7 @@ impl Declared {
             let mut differ = Vec::new();
             let mut blocks = Vec::new();
             let file = entries.iter().any(|(_, l)| l.file);
-            for f in CONVERTER_FIELDS {
+            for f in MORPHISM_FIELDS {
                 // each value, in the order the packages first give it, with
                 // the packages that give it
                 let mut values: Vec<(String, Vec<String>)> = Vec::new();
@@ -1218,18 +1215,18 @@ impl Declared {
                 continue;
             }
             let why = if file {
-                "a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it"
+                "a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it"
             } else {
-                "a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does"
+                "a package that only uses a morphism runs its own declaration of it to stage the cases past it, and the morphism's case, which the package that owns it writes, records what the owner's declaration does"
             };
             es.push(Disagreement {
                 fact: format!(
-                    "the registries that own or use the converter {id} differ in {}:\n{}",
+                    "the registries that own or use the morphism {id} differ in {}:\n{}",
                     and_list(&differ),
                     blocks.join("\n")
                 ),
                 fix: format!(
-                    "Every package that owns or uses a converter registers one declaration of it: {why}. Declare the converter once, in a package the others import, and register that declaration. {}",
+                    "Every package that owns or uses a morphism registers one declaration of it: {why}. Declare the morphism once, in a package the others import, and register that declaration. {}",
                     stale(
                         &entries
                             .iter()
@@ -1243,43 +1240,43 @@ impl Declared {
     }
 }
 
-/// One field of a converter's registry entry that [`CONVERTER_FIELDS`]
+/// One field of a morphism's registry entry that [`MORPHISM_FIELDS`]
 /// compares: its key in the registry, and its value as a disagreement shows
 /// it.
-struct ConverterField {
+struct MorphismField {
     name: &'static str,
-    value: fn(&Converter) -> String,
+    value: fn(&Morphism) -> String,
 }
 
-/// The fields of a converter's registry entry that every registry that owns
-/// or uses the converter records alike, each by its key in the registry and
-/// as a disagreement shows it. Whether a package owns the converter differs
+/// The fields of a morphism's registry entry that every registry that owns
+/// or uses the morphism records alike, each by its key in the registry and
+/// as a disagreement shows it. Whether a package owns the morphism differs
 /// between them, and so may the corpora that reach it, and the paths from
-/// them, where the owner runs the converter over each corpus a user reaches
+/// them, where the owner runs the morphism over each corpus a user reaches
 /// it from, by the user's path, which the root-package check compares. Go:
-/// converterFields.
-const CONVERTER_FIELDS: &[ConverterField] = &[
-    ConverterField {
+/// morphismFields.
+const MORPHISM_FIELDS: &[MorphismField] = &[
+    MorphismField {
         name: "description",
         value: |l| quote(&l.description),
     },
-    ConverterField {
+    MorphismField {
         name: "input",
         value: |l| l.input.to_string(),
     },
-    ConverterField {
+    MorphismField {
         name: "product",
         value: |l| l.product.to_string(),
     },
-    ConverterField {
+    MorphismField {
         name: "file",
         value: |l| l.file.to_string(),
     },
-    ConverterField {
+    MorphismField {
         name: "outputs",
         value: |l| outputs_entry(&l.outputs),
     },
-    ConverterField {
+    MorphismField {
         name: "productFiles",
         value: |l| outputs_entry(&l.product_files),
     },
@@ -1314,7 +1311,7 @@ struct TestField {
 /// The fields of a test's registry entry that every language declares alike
 /// for a test of one name, each by its key in the registry and as a
 /// disagreement shows it: its description, and its output declarations, a
-/// file converter's product files among them. Go: testFields.
+/// file morphism's product files among them. Go: testFields.
 const TEST_FIELDS: &[TestField] = &[
     TestField {
         name: "description",
@@ -1324,14 +1321,14 @@ const TEST_FIELDS: &[TestField] = &[
         name: "outputs",
         value: |t| match &t.entry {
             TestEntry::Suite(s) => outputs_entry(&s.outputs),
-            TestEntry::Converter(l) => outputs_entry(&l.outputs),
+            TestEntry::Morphism(l) => outputs_entry(&l.outputs),
         },
     },
     TestField {
         name: "productFiles",
         value: |t| match &t.entry {
             TestEntry::Suite(_) => outputs_entry(&[]),
-            TestEntry::Converter(l) => outputs_entry(&l.product_files),
+            TestEntry::Morphism(l) => outputs_entry(&l.product_files),
         },
     },
 ];
@@ -1462,7 +1459,7 @@ impl Declared {
     }
 
     /// Refuses each test of one name in more than one language that is a
-    /// suite in some and a converter in others: a test of one name is one
+    /// suite in some and a morphism in others: a test of one name is one
     /// test, which each language runs. A disagreement lists the languages in
     /// the order of the registries of the tests' owners, or of their first
     /// users. Go: testKinds.
@@ -1481,11 +1478,11 @@ impl Declared {
                 .collect();
             es.push(Disagreement {
                 fact: format!(
-                    "the test {name} is a suite in some languages and a converter in others:\n{}\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.",
+                    "the test {name} is a suite in some languages and a morphism in others:\n{}\nA test of one name is one test, which each language runs, so it is a suite in every language or a morphism in every one.",
                     lines.join("\n")
                 ),
                 fix: format!(
-                    "Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. {}",
+                    "Make the test a suite in every language, or a morphism in every one, or rename it in some. If the code does one of these already, a registry is stale. {}",
                     rewrite(
                         &ts.iter()
                             .flat_map(|t| t.regs().into_iter().cloned())
@@ -1501,8 +1498,8 @@ impl Declared {
     /// languages declare otherwise, in one of [`TEST_FIELDS`]: a test of one
     /// name is one test, which each language runs, so it has one
     /// description, as a corpus type does, and one declaration of each
-    /// output, as a converter has in every package that owns or uses it. A
-    /// test that is a suite in some languages and a converter in others,
+    /// output, as a morphism has in every package that owns or uses it. A
+    /// test that is a suite in some languages and a morphism in others,
     /// which [`Declared::test_kinds`] refuses, isn't compared. A disagreement
     /// lists the languages in the order of the registries of the tests'
     /// owners, or of their first users. Go: testDeclarations.
@@ -1551,9 +1548,9 @@ impl Declared {
     /// views in every one, that runs over different corpora in different
     /// languages. A test of one name is one test, which each language runs, so
     /// it has one input. A typed suite's input is its type, and the corpora it
-    /// runs over may differ by language only through the converters by which
+    /// runs over may differ by language only through the morphisms by which
     /// each language reaches its type from them. A suite over raw input views
-    /// has no converters, and its input is the corpora it reads, so the same
+    /// has no morphisms, and its input is the corpora it reads, so the same
     /// corpora in every language are, for it, what the same type in every
     /// language is for a typed suite. The type graph's node of the raw input
     /// views of more than one corpus, [`RAW_INPUT`], is one for any of them, so
@@ -1561,7 +1558,7 @@ impl Declared {
     /// views, as [`Declared::relate_types`] says: nothing else refuses them. A
     /// name some of whose tests aren't suites over raw input views isn't
     /// compared here: [`Declared::test_kinds`] refuses a suite beside a
-    /// converter, and [`Declared::relate_types`] a raw input view beside a
+    /// morphism, and [`Declared::relate_types`] a raw input view beside a
     /// type. A disagreement lists the languages in the order of the registries
     /// of the suites' owners, each with its corpora, sorted. Go: rawCorpora.
     fn raw_corpora(&self) -> Vec<Disagreement> {
@@ -1684,16 +1681,16 @@ impl Declared {
     }
 
     /// Lists the type graph's nodes: each type the registries name as a corpus
-    /// directory's type, a test's input or a converter's product, as one node
+    /// directory's type, a test's input or a morphism's product, as one node
     /// with the types of other languages that names the project gives relate to
     /// it. A corpus directory relates its type in each language that declares
-    /// it; a test's name relates its input in each language, and a converter's
+    /// it; a test's name relates its input in each language, and a morphism's
     /// its product too; and the raw input view of a directory is one in every
     /// language, by its directory alone, so a test's name whose inputs are all
     /// raw input views relates none of them, and [`Declared::raw_corpora`]
     /// refuses those over different corpora. Relations chain: the types related
     /// to one type are one node. A test that is a suite in one language and a
-    /// converter in another relates nothing, as [`Declared::test_kinds`]
+    /// morphism in another relates nothing, as [`Declared::test_kinds`]
     /// refuses it. It refuses each node that would have two types of one
     /// language, the raw input view being a type of every language. The fix
     /// of a node it refuses names the updates of the registries whose
@@ -1814,7 +1811,7 @@ impl Declared {
             }
             relate(
                 &mut parent,
-                format!("the converter {name}'s product"),
+                format!("the morphism {name}'s product"),
                 outs,
                 regs,
             );
@@ -1888,7 +1885,7 @@ impl Declared {
                     .collect();
                 es.push(Disagreement {
                     fact: format!(
-                        "names the project gives relate more than one type of one language: {}.\n{}\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.",
+                        "names the project gives relate more than one type of one language: {}.\n{}\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a morphism's name its product too, and the types related to one type are one type, so they relate at most one type of each language.",
                         two.join("; "),
                         lines.join("\n")
                     ),

@@ -35,7 +35,7 @@ use super::declared::and_list;
 /// The version of what a registry records and of what an update writes,
 /// in its harness directory, and where. It changes on any change to
 /// either. Go: Format.
-pub const FORMAT: i64 = 23;
+pub const FORMAT: i64 = 24;
 
 /// The harness directory of the package in `pkg`, of the language `lang`,
 /// where its update writes everything it writes, a slash path from the
@@ -112,8 +112,8 @@ pub struct Registry {
     pub properties: Vec<Property>,
     /// JSON: `types`.
     pub types: Vec<Type>,
-    /// JSON: `converters`.
-    pub converters: Vec<Converter>,
+    /// JSON: `morphisms`.
+    pub morphisms: Vec<Morphism>,
     /// JSON: `suites`.
     pub suites: Vec<Suite>,
     /// The corpus checks, hypotheses and cross-checks the package
@@ -238,34 +238,34 @@ pub struct Perturbation {
     pub owned: bool,
 }
 
-/// A registered converter, which the package owns or only uses.
+/// A registered morphism, which the package owns or only uses.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
-pub struct Converter {
+pub struct Morphism {
     /// JSON: `name`.
     pub name: String,
     /// JSON: `description`.
     pub description: String,
-    /// The type the converter goes from. JSON: `input`.
+    /// The type the morphism goes from. JSON: `input`.
     pub input: TypeName,
-    /// The type the converter goes to. JSON: `product`.
+    /// The type the morphism goes to. JSON: `product`.
     pub product: TypeName,
-    /// The package owns the converter's test. JSON: `owned`.
+    /// The package owns the morphism's test. JSON: `owned`.
     pub owned: bool,
-    /// A file converter: its product is a corpus type's input view, which each
-    /// case commits under `via/<name>/<lang>/`, beside the converter's case's
+    /// A file morphism: its product is a corpus type's input view, which each
+    /// case commits under `via/<name>/<lang>/`, beside the morphism's case's
     /// files under `out/<name>/<lang>/`. JSON: `file`.
     pub file: bool,
-    /// The directories of the corpus types that reach the converter's
+    /// The directories of the corpus types that reach the morphism's
     /// input, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
-    /// The paths of converters the converter's input passes through, one
+    /// The paths of morphisms the morphism's input passes through, one
     /// from each of `corpora`. JSON: `paths`.
     pub paths: Vec<Path>,
     /// JSON: `outputs`.
     pub outputs: Vec<Output>,
-    /// A file converter's product's files, by their paths under
-    /// `via/<name>/<lang>/`. Any other converter's is empty. JSON:
+    /// A file morphism's product's files, by their paths under
+    /// `via/<name>/<lang>/`. Any other morphism's is empty. JSON:
     /// `productFiles`.
     pub product_files: Vec<Output>,
 }
@@ -285,7 +285,7 @@ pub struct Suite {
     /// The directories of the corpus types that reach the type the suite
     /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
-    /// The paths of converters the suite's input passes through, one from
+    /// The paths of morphisms the suite's input passes through, one from
     /// each of `corpora`. JSON: `paths`.
     pub paths: Vec<Path>,
     /// Whether the suite has a probe. It is an `Option` so that [`parse`]
@@ -298,7 +298,7 @@ pub struct Suite {
     pub classifier: Option<Classifier>,
 }
 
-/// The path of converters a test's input passes through from one corpus
+/// The path of morphisms a test's input passes through from one corpus
 /// type, the one path the package plans from it, or from a suite's Corpus.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
@@ -306,11 +306,11 @@ pub struct Path {
     /// The corpus type's directory, or the suite's Corpus, under the corpus
     /// root's `testdata/`. JSON: `corpus`.
     pub corpus: String,
-    /// The path's converters, the nearest to the test first: from a sheet
+    /// The path's morphisms, the nearest to the test first: from a sheet
     /// to a graph, resolve, then parse. It is empty for a test that
     /// consumes the corpus type, and for a suite over its Corpus's raw
-    /// input views. JSON: `converters`.
-    pub converters: Vec<String>,
+    /// input views. JSON: `morphisms`.
+    pub morphisms: Vec<String>,
 }
 
 /// A corpus check, a hypothesis or a cross-check the package registers.
@@ -371,8 +371,8 @@ pub struct Predicate {
     /// The directories of the corpus types that reach the type it
     /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
-    /// The paths of converters the predicate's input passes through, one
-    /// from each of `corpora`: the converters each polarity it gives
+    /// The paths of morphisms the predicate's input passes through, one
+    /// from each of `corpora`: the morphisms each polarity it gives
     /// followed. JSON: `paths`.
     pub paths: Vec<Path>,
 }
@@ -487,14 +487,14 @@ impl Registry {
             t.perturbations = trs;
         }
         r.types = types;
-        let mut converters = sorted(&r.converters, |l| l.name.clone());
-        for l in &mut converters {
+        let mut morphisms = sorted(&r.morphisms, |l| l.name.clone());
+        for l in &mut morphisms {
             l.corpora = sorted(&l.corpora, String::clone);
             l.paths = sorted(&l.paths, |p| p.corpus.clone());
             l.outputs = sorted(&l.outputs, |o| o.pattern.clone());
             l.product_files = sorted(&l.product_files, |o| o.pattern.clone());
         }
-        r.converters = converters;
+        r.morphisms = morphisms;
         let mut suites = sorted(&r.suites, |s| s.name.clone());
         for s in &mut suites {
             s.corpora = sorted(&s.corpora, String::clone);
@@ -570,7 +570,7 @@ impl Registry {
 /// A sorted copy of `s`, by `key`, keeping the order of elements of one
 /// key. Go: sorted, which returns a non-nil slice, so that an empty list
 /// is written as `[]`, and sortedPaths, which sorts paths by their corpus
-/// and keeps each path's converters in their order, non-nil too.
+/// and keeps each path's morphisms in their order, non-nil too.
 fn sorted<T: Clone>(s: &[T], key: impl Fn(&T) -> String) -> Vec<T> {
     let mut out = s.to_vec();
     out.sort_by_key(|a| key(a));
@@ -628,10 +628,10 @@ fn no_registry(err: jenny::Error) -> jenny::Error {
 /// corpus root and the patterns of its test files, as [`peek`] reads them; it
 /// records its update, with a directory and a command of one line; it
 /// records each type by a spelling and a path, and spells only a suite's input
-/// [`RAW_INPUT`]; it lists each suite and converter under a name of its own,
+/// [`RAW_INPUT`]; it lists each suite and morphism under a name of its own,
 /// each corpus's directory it names is one registration admits, and a test runs
 /// over each of its corpora once, and its paths are one from each, in their
-/// order, and name only converters the registry lists, each once, never the
+/// order, and name only morphisms the registry lists, each once, never the
 /// test itself, and none for a suite over the raw input view; each output
 /// declaration records one of the statements of inputs, in a place registration
 /// admits it; it lists its corpus checks, an empty list for none, each under a
@@ -736,7 +736,7 @@ pub fn one_match<S: AsRef<str>>(patterns: &[S], p: &str) -> Option<usize> {
 /// The output file that holds a test's error. Go: errorFile.
 const ERROR_FILE: &str = "error.txt";
 
-/// The first output declaration, a suite's, a converter's or a product
+/// The first output declaration, a suite's, a morphism's or a product
 /// file's, whose inputs the update couldn't have written: one that records
 /// none of the four statements, [`INPUTS_POSITIONS`] on a pattern that
 /// isn't error.txt or on a product file, or [`INPUTS_FUNC`] on an output
@@ -785,9 +785,9 @@ fn check_inputs(r: &Registry) -> Result<(), jenny::Error> {
     for s in &r.suites {
         check("suite", &s.name, "output", &s.outputs)?;
     }
-    for l in &r.converters {
-        check("converter", &l.name, "output", &l.outputs)?;
-        check("converter", &l.name, "product file", &l.product_files)?;
+    for l in &r.morphisms {
+        check("morphism", &l.name, "output", &l.outputs)?;
+        check("morphism", &l.name, "product file", &l.product_files)?;
     }
     Ok(())
 }
@@ -830,7 +830,7 @@ fn valid_test_files(p: &str) -> bool {
 }
 
 /// A type a registry names, and what names it, as a refusal says: "the
-/// input of the converter parse". `suite` records a suite's input, the one
+/// input of the morphism parse". `suite` records a suite's input, the one
 /// type that may be the raw input view. Go: namedType.
 pub(super) struct NamedType<'r> {
     pub(super) what: String,
@@ -840,7 +840,7 @@ pub(super) struct NamedType<'r> {
 
 impl Registry {
     /// Each type the registry names, as often as it names it: each corpus
-    /// type, each suite's input, each converter's input and product, and
+    /// type, each suite's input, each morphism's input and product, and
     /// each predicate's input, in that order. Go: Registry.namedTypes.
     pub(super) fn named_types(&self) -> Vec<NamedType<'_>> {
         let mut out = Vec::new();
@@ -858,14 +858,14 @@ impl Registry {
                 suite: true,
             });
         }
-        for l in &self.converters {
+        for l in &self.morphisms {
             out.push(NamedType {
-                what: format!("the input of the converter {}", l.name),
+                what: format!("the input of the morphism {}", l.name),
                 r#type: &l.input,
                 suite: false,
             });
             out.push(NamedType {
-                what: format!("the product of the converter {}", l.name),
+                what: format!("the product of the morphism {}", l.name),
                 r#type: &l.product,
                 suite: false,
             });
@@ -935,26 +935,26 @@ fn check_type_names(r: &Registry) -> Result<(), jenny::Error> {
     Ok(())
 }
 
-/// The first name the registry lists twice among its suites and converters,
-/// owned or used: registration refuses a second test, or converter, of one
+/// The first name the registry lists twice among its suites and morphisms,
+/// owned or used: registration refuses a second test, or morphism, of one
 /// name. Go: checkNames.
 fn check_names(r: &Registry) -> Result<(), jenny::Error> {
-    let mut kinds: BTreeMap<&str, &str> = BTreeMap::new(); // name → "suite" or "converter"
+    let mut kinds: BTreeMap<&str, &str> = BTreeMap::new(); // name → "suite" or "morphism"
     let suites = r.suites.iter().map(|s| ("suite", s.name.as_str()));
-    let converters = r.converters.iter().map(|l| ("converter", l.name.as_str()));
-    for (kind, name) in suites.chain(converters) {
+    let morphisms = r.morphisms.iter().map(|l| ("morphism", l.name.as_str()));
+    for (kind, name) in suites.chain(morphisms) {
         match kinds.get(name) {
             None => {
                 kinds.insert(name, kind);
             }
             Some(&was) if was == kind => {
                 return Err(jenny::Error::new(format!(
-                    "the registry lists the {kind} {name} twice, where each suite and converter a package registers, owned or used, has a name of its own"
+                    "the registry lists the {kind} {name} twice, where each suite and morphism a package registers, owned or used, has a name of its own"
                 )));
             }
             Some(_) => {
                 return Err(jenny::Error::new(format!(
-                    "the registry lists a suite and a converter named {name}, where each suite and converter a package registers, owned or used, has a name of its own"
+                    "the registry lists a suite and a morphism named {name}, where each suite and morphism a package registers, owned or used, has a name of its own"
                 )));
             }
         }
@@ -995,8 +995,8 @@ fn check_corpus_dirs(r: &Registry) -> Result<(), jenny::Error> {
     for s in &r.suites {
         check("suite", &s.name, &s.corpora)?;
     }
-    for l in &r.converters {
-        check("converter", &l.name, &l.corpora)?;
+    for l in &r.morphisms {
+        check("morphism", &l.name, &l.corpora)?;
     }
     for c in r.checks.as_deref().unwrap_or_default() {
         if let Some(p) = c.hypothesis.as_ref().and_then(|h| h.predicate.as_ref()) {
@@ -1006,7 +1006,7 @@ fn check_corpus_dirs(r: &Registry) -> Result<(), jenny::Error> {
     Ok(())
 }
 
-/// The first test, suite or converter, owned or used, that the registry
+/// The first test, suite or morphism, owned or used, that the registry
 /// lists as running over one corpus twice. Go: checkCorpora.
 fn check_corpora(r: &Registry) -> Result<(), jenny::Error> {
     let check = |kind: &str, name: &str, corpora: &[String]| -> Result<(), jenny::Error> {
@@ -1022,8 +1022,8 @@ fn check_corpora(r: &Registry) -> Result<(), jenny::Error> {
     for s in &r.suites {
         check("suite", &s.name, &s.corpora)?;
     }
-    for l in &r.converters {
-        check("converter", &l.name, &l.corpora)?;
+    for l in &r.morphisms {
+        check("morphism", &l.name, &l.corpora)?;
     }
     Ok(())
 }
@@ -1086,11 +1086,11 @@ fn check_property_names(r: &Registry) -> Result<(), jenny::Error> {
 /// property the registry doesn't list, one with no predictions, or with a
 /// prediction whose test is empty, or named twice, or that predicts
 /// nothing, and one whose predicate runs over a corpus twice, or whose
-/// paths are not one from each corpus, naming only converters the registry
+/// paths are not one from each corpus, naming only morphisms the registry
 /// lists, each once. It also refuses two hypotheses whose predicates
 /// classify one property. Go: checkHypotheses.
 fn check_hypotheses(r: &Registry) -> Result<(), jenny::Error> {
-    let converters: Vec<&str> = r.converters.iter().map(|l| l.name.as_str()).collect();
+    let morphisms: Vec<&str> = r.morphisms.iter().map(|l| l.name.as_str()).collect();
     // property → the hypothesis whose predicate classifies it
     let mut predicated: BTreeMap<&str, &str> = BTreeMap::new();
     for c in r.checks.as_deref().unwrap_or_default() {
@@ -1148,45 +1148,31 @@ fn check_hypotheses(r: &Registry) -> Result<(), jenny::Error> {
                 )));
             }
         }
-        check_paths_of(
-            &converters,
-            what,
-            &c.name,
-            false,
-            &pred.corpora,
-            &pred.paths,
-        )?;
+        check_paths_of(&morphisms, what, &c.name, false, &pred.corpora, &pred.paths)?;
     }
     Ok(())
 }
 
-/// The first test, suite or converter, owned or used, whose paths the
+/// The first test, suite or morphism, owned or used, whose paths the
 /// update couldn't have written. Go: checkPaths.
 fn check_paths(r: &Registry) -> Result<(), jenny::Error> {
-    let converters: Vec<&str> = r.converters.iter().map(|l| l.name.as_str()).collect();
+    let morphisms: Vec<&str> = r.morphisms.iter().map(|l| l.name.as_str()).collect();
     for s in &r.suites {
-        check_paths_of(&converters, "suite", &s.name, s.raw(), &s.corpora, &s.paths)?;
+        check_paths_of(&morphisms, "suite", &s.name, s.raw(), &s.corpora, &s.paths)?;
     }
-    for l in &r.converters {
-        check_paths_of(
-            &converters,
-            "converter",
-            &l.name,
-            false,
-            &l.corpora,
-            &l.paths,
-        )?;
+    for l in &r.morphisms {
+        check_paths_of(&morphisms, "morphism", &l.name, false, &l.corpora, &l.paths)?;
     }
     Ok(())
 }
 
 /// Paths the update couldn't have written, of what is named `kind` and
 /// `name`: paths not one from each of its corpora, in their order, or one
-/// that names a converter not in `converters`, or one converter twice, or,
-/// for a test, the test itself, or that names a converter where `raw` says
+/// that names a morphism not in `morphisms`, or one morphism twice, or,
+/// for a test, the test itself, or that names a morphism where `raw` says
 /// it runs over the raw input view. Go: checkPathsOf.
 fn check_paths_of(
-    converters: &[&str],
+    morphisms: &[&str],
     kind: &str,
     name: &str,
     raw: bool,
@@ -1194,7 +1180,7 @@ fn check_paths_of(
     paths: &[Path],
 ) -> Result<(), jenny::Error> {
     let from: Vec<String> = paths.iter().map(|p| p.corpus.clone()).collect();
-    let test = kind == "suite" || kind == "converter";
+    let test = kind == "suite" || kind == "morphism";
     let noun = if test { "test" } else { "predicate" };
     if from != corpora {
         return Err(jenny::Error::new(format!(
@@ -1204,29 +1190,29 @@ fn check_paths_of(
         )));
     }
     for p in paths {
-        if raw && !p.converters.is_empty() {
+        if raw && !p.morphisms.is_empty() {
             return Err(jenny::Error::new(format!(
-                "the {kind} {name} consumes the raw input view, and its path from testdata/{}/ names {}, where a suite over the raw input view passes through no converter",
+                "the {kind} {name} consumes the raw input view, and its path from testdata/{}/ names {}, where a suite over the raw input view passes through no morphism",
                 p.corpus,
-                p.converters.join(", ")
+                p.morphisms.join(", ")
             )));
         }
-        for (i, l) in p.converters.iter().enumerate() {
+        for (i, l) in p.morphisms.iter().enumerate() {
             if test && l == name {
                 return Err(jenny::Error::new(format!(
-                    "the {kind} {name}'s path from testdata/{}/ names the {kind} itself, where a test's path names the converters before it",
+                    "the {kind} {name}'s path from testdata/{}/ names the {kind} itself, where a test's path names the morphisms before it",
                     p.corpus
                 )));
             }
-            if !converters.contains(&l.as_str()) {
+            if !morphisms.contains(&l.as_str()) {
                 return Err(jenny::Error::new(format!(
-                    "the {kind} {name}'s path from testdata/{}/ names {l}, and the registry lists no converter of that name, where every converter on a {noun}'s path is one its package registers",
+                    "the {kind} {name}'s path from testdata/{}/ names {l}, and the registry lists no morphism of that name, where every morphism on a {noun}'s path is one its package registers",
                     p.corpus
                 )));
             }
-            if p.converters[..i].contains(l) {
+            if p.morphisms[..i].contains(l) {
                 return Err(jenny::Error::new(format!(
-                    "the {kind} {name}'s path from testdata/{}/ names {l} twice, where a {noun}'s path names each converter before it once",
+                    "the {kind} {name}'s path from testdata/{}/ names {l} twice, where a {noun}'s path names each morphism before it once",
                     p.corpus
                 )));
             }

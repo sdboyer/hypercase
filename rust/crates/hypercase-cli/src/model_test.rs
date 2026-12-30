@@ -586,8 +586,8 @@ fn test_page_large_diff() {
 /// commits, which the page shows whole and in short, and the Markdown in
 /// short.
 pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "2b65a7a710e84a5fc1f87cbbc6a155e91f8c2370";
-    const GO_B: &str = "b11985d8253efb58d0619bccf92abbbc7eda5231";
+    const GO_A: &str = "9b9df8765255489abb31c857ed316bf05d22c43c";
+    const GO_B: &str = "aafaba084566b33327255c2dcb85f95566cb5b33";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])
@@ -821,14 +821,14 @@ fn test_page_descriptions() {
     );
 }
 
-/// Go: TestPageProducts. The page shows a change to a file converter's
-/// product in the converter's case, with its line diff, and describes the
-/// converter's product declarations with its outputs, each as
-/// via/<converter>/<pattern>. A product's file of a test the registries
-/// declare over its corpus as no file converter, a suite, is a file no
-/// update writes, as is one of a file converter over another corpus: each
+/// Go: TestPageProducts. The page shows a change to a file morphism's
+/// product in the morphism's case, with its line diff, and describes the
+/// morphism's product declarations with its outputs, each as
+/// via/<morphism>/<pattern>. A product's file of a test the registries
+/// declare over its corpus as no file morphism, a suite, is a file no
+/// update writes, as is one of a file morphism over another corpus: each
 /// is a problem, which the report leaves out, and compares no product of
-/// its case. A file converter's case with its product and no outcome file
+/// its case. A file morphism's case with its product and no outcome file
 /// is a problem too.
 #[test]
 fn test_page_products() {
@@ -837,7 +837,7 @@ fn test_page_products() {
         "-- out/calc/go/outcome --\npassed\n-- out/import/go/outcome --\npassed\n",
     );
     let mut ra = product_registry();
-    ra.converters[0]
+    ra.morphisms[0]
         .product_files
         .push(output("notes/*", "A note, only at a.", INPUTS_FUNC));
     let mut a = product_module(&[("x", &X.replace('V', "4"))]);

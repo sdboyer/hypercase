@@ -6,7 +6,7 @@ repository: no test waits on code not yet ported. Every line of
 `pending.txt` and `unreplayed.txt` gives `form` as its reason, for a Go
 case that Rust's types make impossible to write, or that they write
 differently (see "Tests that can't pass"). Rust's registries are format
-23, as Go's are. Where the two read the same corpus, they are meant to
+24, as Go's are. Where the two read the same corpus, they are meant to
 write the same bytes: the same registries, records, outputs, transcripts
 and reports.
 

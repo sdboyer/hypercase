@@ -118,9 +118,9 @@ func TestOutcomeRefused(t *testing.T) {
 		{"panicked now\n", "panicked has no detail"},
 		{"panicked\ncodes S1\n", "only a passed or a failed outcome has codes"},
 		{"stopped parse\nreads circular\n", "only a passed, a failed or a panicked outcome has reads"},
-		{"stopped\n", "stopped is followed by the converter where converting stopped"},
-		{"stopped Resolve\n", `"Resolve" is no converter's name`},
-		{"stopped resolve parse\n", `"resolve parse" is no converter's name`},
+		{"stopped\n", "stopped is followed by the morphism where the input stopped"},
+		{"stopped Resolve\n", `"Resolve" is no morphism's name`},
+		{"stopped resolve parse\n", `"resolve parse" is no morphism's name`},
 		{"blocked resolve\n", `not "blocked"`},
 		{"skipped\n", "skipped is followed by the probe's reason"},
 	} {

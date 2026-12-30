@@ -56,7 +56,7 @@ fn test_ranges_rank() {
             "{X}: the case is {state}, and has no inputs file, which every case that ran has. So the report shows no ranges for its files."
         )
     };
-    // A product of calc, which no registry declares a file converter, in
+    // A product of calc, which no registry declares a file morphism, in
     // the harness directory, where no update writes it.
     const PRODUCT: &str = "-- via/calc/go/sheet/A1 --\n4\n";
     const LEFT_OUT: &str = "testdata/hypercase/go/_top/sheet/x.hypercase/via/calc/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.";

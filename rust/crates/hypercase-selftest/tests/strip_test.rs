@@ -42,7 +42,7 @@ const DELETE_IT: &str = "\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to
 
 /// Files [`stale`] leaves that an update deletes, since they are stale
 /// entries: a removed test's outcome, in the base and in a hand-written
-/// variant, a dropped perturbation's input, a dropped file converter's
+/// variant, a dropped perturbation's input, a dropped file morphism's
 /// product and a corpus check's findings, in their paths' order. Go:
 /// staleFiles.
 const STALE_FILES: &[(&str, &str)] = &[
@@ -244,9 +244,9 @@ fn test_strip_gaps() {
     });
 }
 
-/// Files under via/ no file converter makes in the root package's harness
+/// Files under via/ no file morphism makes in the root package's harness
 /// directory: via/nobody/…, of no test, and via/parse/…, of parse, a
-/// converter whose product is a stage, whose case a gap marks. Each is a
+/// morphism whose product is a stage, whose case a gap marks. Each is a
 /// stale entry, which a normal run fails on, naming the update, and which
 /// the update deletes. The gap keeps parse's case's files, its outcome
 /// among them, and not the via/, which is part of no case. Go:
@@ -270,7 +270,7 @@ fn test_stale_via_known_gap() {
         s.write(
             &format!("{dir}via/parse/quote/A1"),
             b"3\n",
-            "a product parse, which is no file converter, doesn't make",
+            "a product parse, which is no file morphism, doesn't make",
         );
         s.write(
             &format!("{dir}variant/doubled/via/nobody/quote/A1"),
@@ -281,9 +281,9 @@ fn test_stale_via_known_gap() {
         s.fails(
             &r,
             &[
-                &format!("{dir}via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.{DELETE_IT}"),
-                &format!("{dir}via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file converter parse over testdata/export/.{DELETE_IT}"),
-                &format!("{dir}variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file converter nobody over testdata/export/.{DELETE_IT}"),
+                &format!("{dir}via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism nobody over testdata/export/.{DELETE_IT}"),
+                &format!("{dir}via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism parse over testdata/export/.{DELETE_IT}"),
+                &format!("{dir}variant/doubled/via/nobody/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism nobody over testdata/export/.{DELETE_IT}"),
             ],
         );
         s.settle(&STRIP_MODULE);
@@ -309,7 +309,7 @@ fn test_stale_via_known_gap() {
 /// in the root package's harness directory, in parse's case, which a gap
 /// marks, as in TestStaleViaKnownGap, and a registry at `reg`, a copy of
 /// ./b's, the registry of the package its harness directory's name gives,
-/// that records parse, which ./b uses, as a file converter, where the root
+/// that records parse, which ./b uses, as a file morphism, where the root
 /// package, its owner, records none. Go: viaDisputed.
 fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     let mut s = sandbox(test, "strip");
@@ -321,18 +321,18 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     s.settle(&STRIP_MODULE);
     let b = rust_registry("b");
     let mut g = registry::parse(&s.read(&b)).unwrap_or_else(|e| panic!("{e}"));
-    let i = g.converters.iter().position(|l| l.name == "parse");
-    let Some(i) = i.filter(|&i| !g.converters[i].owned && !g.converters[i].file) else {
+    let i = g.morphisms.iter().position(|l| l.name == "parse");
+    let Some(i) = i.filter(|&i| !g.morphisms[i].owned && !g.morphisms[i].file) else {
         panic!(
-            "{b} records no parse that b uses and that is no file converter:\n{}",
+            "{b} records no parse that b uses and that is no file morphism:\n{}",
             String::from_utf8_lossy(&s.read(&b))
         );
     };
-    g.converters[i].file = true;
+    g.morphisms[i].file = true;
     s.write(
         reg,
         &g.marshal(),
-        "a copy of b's registry, recording parse as a file converter",
+        "a copy of b's registry, recording parse as a file morphism",
     );
     s.write(
         &format!("{}export/prices.hypercase/via/parse/quote/A1", rust_harness(".")),
@@ -377,19 +377,19 @@ fn via_gaps() -> String {
     )
 }
 
-/// ./b's registry records parse as a file converter ([`via_disputed`]), and
+/// ./b's registry records parse as a file morphism ([`via_disputed`]), and
 /// the root package's records it as none. The registries disagree, which
 /// fails the normal run, and the run says to run the update. Strip, run
 /// then, refuses the registries too, and removes nothing. The update ends
 /// the disagreement, and the root package's update deletes the
-/// via/parse/…, a stale entry, since the package owns no file converter
+/// via/parse/…, a stale entry, since the package owns no file morphism
 /// parse, and leaves parse's known gap and its entry in gaps; the normal
 /// runs then pass. Go: TestStripDisagree.
 #[test]
 fn test_strip_disagree() {
     run("TestStripDisagree", || {
         let mut s = via_disputed("TestStripDisagree", &rust_registry("b"), false);
-        let disagree = "disagree: the registries that own or use the converter parse/rust differ in file:\n  file:\n    .: false\n    ./b: true\n";
+        let disagree = "disagree: the registries that own or use the morphism parse/rust differ in file:\n  file:\n    .: false\n    ./b: true\n";
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
@@ -428,7 +428,7 @@ fn test_strip_disagree() {
 
 /// The root package's registry gives the flaw circular another description
 /// than ./b's, so the registries disagree, and ./b's run finds no package
-/// that owns import, the file converter the root package owns, and reads
+/// that owns import, the file morphism the root package owns, and reads
 /// its own harness directory alone. Its update passes, and says the
 /// disagreement, which another package's update may yet end. It runs import
 /// itself, as every update does, and writes no file of import's in its own
@@ -486,7 +486,7 @@ fn test_update_disagreeing_registries() {
 }
 
 /// c, a package with no tests, has a harness directory whose registry
-/// records parse as a file converter ([`via_disputed`]), and the
+/// records parse as a file morphism ([`via_disputed`]), and the
 /// hand-written variant doubled has a via/parse/… too, in its parse case,
 /// which its own gap marks. Every run refuses c's registry, saying to
 /// delete it, and strip, which reads every registry, refuses it too, and
@@ -678,9 +678,9 @@ fn test_strip_refused_archive() {
 /// as it should be, a case, not a known gap: what an update writes depends
 /// only on the inputs and the code, and the code fails.
 #[test]
-fn test_strip_failing_converter() {
-    run("TestStripFailingConverter", || {
-        let mut s = sandbox("TestStripFailingConverter", "strip");
+fn test_strip_failing_morphism() {
+    run("TestStripFailingMorphism", || {
+        let mut s = sandbox("TestStripFailingMorphism", "strip");
         s.settle(&STRIP_MODULE);
         s.edit(
             PRICES,
@@ -710,14 +710,14 @@ fn test_strip_failing_converter() {
             &rs[0],
             &[
                 "import failed:\n  an error, and the input states none of unterminated: import: the generator's error\n",
-                "The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it.",
+                "The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it.",
             ],
         );
         s.fails(
             &rs[1],
             &[
-                "The case of the converter import, on evaluate's path, has a problem",
-                "The case of the converter import, on list's path, has a problem",
+                "The case of the morphism import, on evaluate's path, has a problem",
+                "The case of the morphism import, on list's path, has a problem",
             ],
         );
         let r = s.normal("strip-a", &[]);
@@ -731,7 +731,7 @@ fn test_strip_failing_converter() {
             &[
                 "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
                 "out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
-                "converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.",
+                "the input stopped at import, on list's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.",
             ],
         );
         s.done();

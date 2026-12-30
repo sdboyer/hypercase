@@ -87,7 +87,7 @@ $ go test ./b  # chain-b
 PASS
 $ cat testdata/hypercase/go/_top/checks/paths.txt
 export evaluate/go: through resolve/go, parse/go, import/go
-export import/go: through no converter
+export import/go: through no morphism
 export list/go: through import/go
 export parse/go: through import/go
 export resolve/go: through parse/go, import/go
@@ -254,9 +254,9 @@ $ go test  # chain-a-paths
         --- FAIL: TestCorpus/checks/paths
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/b/registry.json  # name a converter b's registry doesn't list on evaluate's path from export, by hand
+$ edit testdata/hypercase/go/b/registry.json  # name a morphism b's registry doesn't list on evaluate's path from export, by hand
 $ go test  # chain-a-paths
-    testdata/hypercase/go/b/registry.json can't be read: the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no converter of that name, where every converter on a test's path is one its package registers.
+    testdata/hypercase/go/b/registry.json can't be read: the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no morphism of that name, where every morphism on a test's path is one its package registers.
         Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
@@ -362,9 +362,9 @@ $ go test  # chain-a-paths
         --- FAIL: TestCorpus/checks/paths
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/b/registry.json  # drop the paths from export of the converters b uses, parse and resolve, from b's registry, by hand
+$ edit testdata/hypercase/go/b/registry.json  # drop the paths from export of the morphisms b uses, parse and resolve, from b's registry, by hand
 $ go test  # chain-a-paths
-    testdata/hypercase/go/b/registry.json can't be read: the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
+    testdata/hypercase/go/b/registry.json can't be read: the morphism parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
@@ -391,7 +391,7 @@ FAIL
 [exit 1]
 $ edit testdata/hypercase/go/b/registry.json  # name resolve on its own path from script in b's registry, by hand
 $ go test  # chain-a-paths
-    testdata/hypercase/go/b/registry.json can't be read: the converter resolve's path from testdata/script/ names the converter itself, where a test's path names the converters before it.
+    testdata/hypercase/go/b/registry.json can't be read: the morphism resolve's path from testdata/script/ names the morphism itself, where a test's path names the morphisms before it.
         Run the update of the go package in b to write it.
     the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:

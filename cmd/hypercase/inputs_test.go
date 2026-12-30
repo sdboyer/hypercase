@@ -41,11 +41,11 @@ func lines(section string, start, end int) revmap.Range {
 // they aren't. A section whose bytes changed shows its line diff, folded,
 // after its last excerpt. A map of all inputs, or of no ranges, is shown as
 // such. Ranges are shown into a hand variant's overlay, a perturbation's
-// variant's own inputs, a file converter's product and a variant's product.
+// variant's own inputs, a file morphism's product and a variant's product.
 //
 // Lines that may not be the ones the case read carry a note: past a file
-// converter whose case a gap marks while it has committed files, in the
-// base, a variant or a perturbation's variant. A gap that marks a converter's
+// morphism whose case a gap marks while it has committed files, in the
+// base, a variant or a perturbation's variant. A gap that marks a morphism's
 // case the revision doesn't have gives no note. A range into a section the
 // archive doesn't hold, or past its last line, is a problem at its
 // revision, and the page shows no lines of it. The text list shows no
@@ -178,8 +178,8 @@ func TestInputLines(t *testing.T) {
 	holds(t, "owned calc's change", owned, excerpt("perturbation/t/go/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre></div>`)
 	lacks(t, "owned calc's change", owned, `<p class="note">`)
 
-	gapNote := func(converter string) string {
-		return `<p class="note">The case of ` + converter + ` that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what ` + converter + ` makes now, and they may not be the lines this case read.</p></div>`
+	gapNote := func(morphism string) string {
+		return `<p class="note">The case of ` + morphism + ` that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what ` + morphism + ` makes now, and they may not be the lines this case read.</p></div>`
 	}
 	via := change(t, page, "csv/via", "calc")
 	holds(t, "via calc's change", via, excerpt("via/import/go/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
@@ -217,7 +217,7 @@ func TestInputLines(t *testing.T) {
 	lacks(t, "the text list", text, "   1  w", "input lines")
 }
 
-// TestInputsOutputUnderVia: an output of a test that is no file converter,
+// TestInputsOutputUnderVia: an output of a test that is no file morphism,
 // at a path under via/ and its test's name, as a file of a product is, is
 // the case's output, and its inputs file maps it by that path: the report
 // finds no problem in the map, and shows the output's ranges. No test
@@ -251,7 +251,7 @@ func TestInputsOutputUnderVia(t *testing.T) {
 func TestInputsNamedTwoWays(t *testing.T) {
 	t.Parallel()
 	reg := productRegistry()
-	reg.Converters[0].ProductFiles = append(reg.Converters[0].ProductFiles, registry.Output{Pattern: "go/sheet/*", Description: "One file per cell, under go/.", Inputs: registry.InputsFunc})
+	reg.Morphisms[0].ProductFiles = append(reg.Morphisms[0].ProductFiles, registry.Output{Pattern: "go/sheet/*", Description: "One file per cell, under go/.", Inputs: registry.InputsFunc})
 	out := [][2]string{{"stdout.txt", "4\n"}}
 	arc := func(product, calc revmap.Range) string {
 		return "A CSV.\n-- in/csv/data --\na\n" +
@@ -285,7 +285,7 @@ func TestInputsNamedTwoWays(t *testing.T) {
 func TestInputsNamedTwoWaysPastEnd(t *testing.T) {
 	t.Parallel()
 	reg := productRegistry()
-	reg.Converters[0].ProductFiles = append(reg.Converters[0].ProductFiles, registry.Output{Pattern: "go/sheet/*", Description: "One file per cell, under go/.", Inputs: registry.InputsFunc})
+	reg.Morphisms[0].ProductFiles = append(reg.Morphisms[0].ProductFiles, registry.Output{Pattern: "go/sheet/*", Description: "One file per cell, under go/.", Inputs: registry.InputsFunc})
 	out := [][2]string{{"stdout.txt", "4\n"}}
 	arc := "A CSV.\n-- in/csv/data --\na\n" +
 		caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}) +

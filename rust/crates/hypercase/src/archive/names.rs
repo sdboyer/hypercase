@@ -152,11 +152,11 @@ impl InputId {
         format!("{}{OUT}/{test}/", self.prefix())
     }
 
-    /// What the names of the sections of a file converter's product in the
-    /// input start with: `via/<converter>/<lang>/`, after the input's
+    /// What the names of the sections of a file morphism's product in the
+    /// input start with: `via/<morphism>/<lang>/`, after the input's
     /// prefix. Go: InputID.ViaDir.
-    pub fn via_dir(&self, converter: &TestId) -> String {
-        format!("{}{VIA}/{converter}/", self.prefix())
+    pub fn via_dir(&self, morphism: &TestId) -> String {
+        format!("{}{VIA}/{morphism}/", self.prefix())
     }
 
     /// The member of the input's in/ that records the file at `p`, a path
@@ -173,10 +173,10 @@ impl InputId {
     }
 
     /// The member of the input that records the file at `p`, a path in the
-    /// file converter's product, of the converter's case:
-    /// `via/<converter>/<lang>/<tree>/<file>`. Go: InputID.Via.
-    pub fn via(&self, converter: &TestId, p: &str) -> Member {
-        self.member(VIA, converter, p)
+    /// file morphism's product, of the morphism's case:
+    /// `via/<morphism>/<lang>/<tree>/<file>`. Go: InputID.Via.
+    pub fn via(&self, morphism: &TestId, p: &str) -> Member {
+        self.member(VIA, morphism, p)
     }
 
     /// The one member of the input named `top`, with nothing below it:
@@ -314,12 +314,12 @@ pub fn parse_perturbation_id(s: &str) -> Result<InputId, NameError> {
 
 /// A section's name, taken apart by the grammar of an archive's names: the
 /// input whose section it is, its top-level name among the input's
-/// sections, the test or converter whose case it is part of, with the
+/// sections, the test or morphism whose case it is part of, with the
 /// language that ran it, and the path below that. Only [`parse_member`] and
 /// [`InputId`]'s methods make one.
 ///
 /// The grammar is `in/<tree>/<file>`, `out/<test>/<lang>/<file>`,
-/// `via/<converter>/<lang>/<tree>/<file>`, flaws, properties and gaps, each
+/// `via/<morphism>/<lang>/<tree>/<file>`, flaws, properties and gaps, each
 /// optionally after `variant/<name>/` or `perturbation/<name>/<lang>/`. A
 /// hand-written variant has about and delete too, and a perturbation's
 /// variant has delete and declined, but none of flaws, properties and
@@ -332,10 +332,10 @@ pub struct Member {
     /// [`IN`], [`OUT`], [`VIA`], [`FLAWS`], [`PROPERTIES`], [`GAPS`],
     /// [`ABOUT`], [`DELETE`] or [`DECLINED`].
     top: &'static str,
-    /// The test of an out/, or the converter of a via/.
+    /// The test of an out/, or the morphism of a via/.
     test: TestId,
     /// The path below in/, `out/<test>/<lang>/` or
-    /// `via/<converter>/<lang>/`.
+    /// `via/<morphism>/<lang>/`.
     path: String,
 }
 
@@ -474,18 +474,18 @@ fn bad_lang(lang: &str) -> NameError {
     ))
 }
 
-/// Takes via/'s part of a name, one file of a file converter's product:
+/// Takes via/'s part of a name, one file of a file morphism's product:
 /// `name` is the whole name, and `rest` its part below via/, empty for a
 /// name that ends at via. The product is an input view, laid out as an
 /// archive's in/ is. Go: Member.parseVia.
 fn parse_via(id: InputId, name: &str, rest: &str) -> Result<Member, NameError> {
     let prefix = dir_of(name, rest);
-    let (converter, r) = cut(rest, "/");
+    let (morphism, r) = cut(rest, "/");
     let (lang, file) = cut(r, "/");
     let (tree, below) = cut(file, "/");
-    if converter.is_empty() || lang.is_empty() || file.is_empty() {
+    if morphism.is_empty() || lang.is_empty() || file.is_empty() {
         return Err(grammar(format!(
-            "a product belongs under its converter and the language of the hypercase that ran it, as {prefix}<converter>/<lang>/<tree>/<file>"
+            "a product belongs under its morphism and the language of the hypercase that ran it, as {prefix}<morphism>/<lang>/<tree>/<file>"
         )));
     }
     if !valid_name(lang) {
@@ -493,7 +493,7 @@ fn parse_via(id: InputId, name: &str, rest: &str) -> Result<Member, NameError> {
     }
     if below.is_empty() {
         return Err(grammar(format!(
-            "a product's file belongs in a tree, as {prefix}{converter}/{lang}/<tree>/<file>"
+            "a product's file belongs in a tree, as {prefix}{morphism}/{lang}/<tree>/<file>"
         )));
     }
     if tree == PARAMS_TREE {
@@ -501,7 +501,7 @@ fn parse_via(id: InputId, name: &str, rest: &str) -> Result<Member, NameError> {
             "the tree name params is reserved in every input view, a product's included".to_owned(),
         ));
     }
-    Ok(id.via(&TestId::new(converter, lang), file))
+    Ok(id.via(&TestId::new(morphism, lang), file))
 }
 
 impl Member {
@@ -519,14 +519,14 @@ impl Member {
     }
 
     /// The test whose case an `out/<test>/<lang>/…` member is part of, or
-    /// the converter whose product a `via/<converter>/<lang>/…` member is a
+    /// the morphism whose product a `via/<morphism>/<lang>/…` member is a
     /// file of, and the zero TestId for any other member. Go: Member.Test.
     pub fn test(&self) -> &TestId {
         &self.test
     }
 
     /// The path of the file the member records, below in/,
-    /// `out/<test>/<lang>/` or `via/<converter>/<lang>/`: a path in the
+    /// `out/<test>/<lang>/` or `via/<morphism>/<lang>/`: a path in the
     /// input view for in/ and in the product for via/. It is "" for a
     /// member that is one section. Go: Member.Path.
     pub fn path(&self) -> &str {
@@ -537,8 +537,8 @@ impl Member {
     /// a harness directory: its name less each language, since a harness
     /// directory is one language's. The base's `out/<test>/<lang>/<file>` is
     /// `out/<test>/<file>`, a hand-written variant's
-    /// `variant/<name>/via/<converter>/<lang>/<tree>/<file>` is
-    /// `variant/<name>/via/<converter>/<tree>/<file>`, and a perturbation's
+    /// `variant/<name>/via/<morphism>/<lang>/<tree>/<file>` is
+    /// `variant/<name>/via/<morphism>/<tree>/<file>`, and a perturbation's
     /// `perturbation/<name>/<lang>/out/<test>/<lang>/<file>` is
     /// `perturbation/<name>/out/<test>/<file>`. [`parse_harness_path`]
     /// takes it back. Go: Member.HarnessPath.
@@ -574,7 +574,7 @@ impl fmt::Display for Member {
 /// Which members an archive's packed file has, in a message about one it
 /// has no place for, and [`parse_harness_path`]'s refusal of a name that is
 /// no update-written member's. Go: NoPlace, errNoPlace.
-pub const NO_PLACE: &str = "an archive's packed file has out/<test>/<file>, via/<converter>/<tree>/<file>, and perturbation/<name>/ with in/<tree>/<file>, delete, declined, out/ and via/ below it, and has out/ and via/ under variant/<name>/ too";
+pub const NO_PLACE: &str = "an archive's packed file has out/<test>/<file>, via/<morphism>/<tree>/<file>, and perturbation/<name>/ with in/<tree>/<file>, delete, declined, out/ and via/ below it, and has out/ and via/ under variant/<name>/ too";
 
 /// The update-written member of the name `p` in its archive's packed file
 /// in a harness directory of the language `lang`, as

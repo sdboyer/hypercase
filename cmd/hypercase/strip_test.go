@@ -32,9 +32,9 @@ import (
 // The strip fixture: a module at the top of a repository, whose corpus
 // root is its root, with three packages over it, ., format and a/b/c, and
 // a second corpus root, step09, with a package of its own. Over the corpus
-// root ., the root package owns the suite evaluate, the file converter
+// root ., the root package owns the suite evaluate, the file morphism
 // import and the perturbations, looped and renamed of the sheets and
-// padded of the CSVs; format owns the converter resolve; and a/b/c owns
+// padded of the CSVs; format owns the morphism resolve; and a/b/c owns
 // nothing. step09's package owns evaluate, resolve, looped and renamed
 // over step09. The archives are the sheets': twice, a sheet with a
 // hand-written variant, cycle, and the variants of looped and renamed; and
@@ -157,7 +157,7 @@ const sheetsVar = "SHEETS_UPDATE_GOLDEN"
 // module at the repository's top.
 var sheetsUpdate = registry.Update{Dir: root.TopDir(), Command: sheetsVar + "=1 go test ./..."}
 
-// The types the strip fixture's converters go between: a sheet, which
+// The types the strip fixture's morphisms go between: a sheet, which
 // resolve resolves to a graph, and a CSV export, which import imports as a
 // sheet.
 var (
@@ -170,19 +170,19 @@ var (
 // tests, each as the registry of the package that owns it records it.
 var (
 	stripFlaws  = []registry.Flaw{{Name: "circular", Description: "Some formula refers back to itself."}}
-	stripImport = registry.Converter{
+	stripImport = registry.Morphism{
 		Name: "import", Description: "Imports the CSV as a sheet.", Input: stripCSV, Product: stripSheet, Owned: true, File: true,
 		Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
 		ProductFiles: []registry.Output{{Pattern: "sheet/*", Description: "The sheet, a file for each value.", Inputs: registry.InputsAll}},
 	}
-	stripResolve = registry.Converter{
+	stripResolve = registry.Morphism{
 		Name: "resolve", Description: "Resolves the sheet's references.", Input: stripSheet, Product: stripGraph, Owned: true,
 		Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}},
 		Outputs: []registry.Output{{Pattern: "error.txt", Description: "Why the sheet can't be resolved.", Inputs: registry.InputsAll}},
 	}
 	stripEvaluate = registry.Suite{
 		Name: "evaluate", Description: "Evaluates the sheet.", Consumes: stripSheet, Corpora: []string{"csv", "sheet"},
-		Paths: []registry.Path{{Corpus: "csv", Converters: []string{"import"}}, {Corpus: "sheet"}}, Probe: new(false),
+		Paths: []registry.Path{{Corpus: "csv", Morphisms: []string{"import"}}, {Corpus: "sheet"}}, Probe: new(false),
 		Outputs: []registry.Output{{Pattern: "values.txt", Description: "Each value of the sheet.", Inputs: registry.InputsAll}},
 	}
 )
@@ -204,7 +204,7 @@ func soloRegistry(c string) string {
 	evaluate.Corpora, evaluate.Paths = []string{"sheet"}, []registry.Path{{Corpus: "sheet"}}
 	return regIn(c, registry.Registry{
 		Update: sheetsUpdate, RootPackage: true, Flaws: stripFlaws, Types: []registry.Type{stripSheets(true)},
-		Converters: []registry.Converter{stripResolve}, Suites: []registry.Suite{evaluate},
+		Morphisms: []registry.Morphism{stripResolve}, Suites: []registry.Suite{evaluate},
 	})
 }
 
@@ -235,12 +235,12 @@ func stripFiles() map[string]string {
 		"testdata/csv/prices.txtar":  pricesFull,
 		regPath("."): regIn(".", registry.Registry{
 			Update: sheetsUpdate, RootPackage: true, Flaws: stripFlaws, Types: []registry.Type{csv, stripSheets(true)},
-			Converters: []registry.Converter{stripImport}, Suites: []registry.Suite{stripEvaluate},
+			Morphisms: []registry.Morphism{stripImport}, Suites: []registry.Suite{stripEvaluate},
 			Checks: []registry.Check{{Name: "located", Description: "Names each case's input."}},
 		}),
 		rootHD + "checks/located.txt": "sheet/twice evaluate\n",
 		regPath("format"): regIn(".", registry.Registry{
-			Update: sheetsUpdate, Types: []registry.Type{stripSheets(false)}, Converters: []registry.Converter{stripResolve},
+			Update: sheetsUpdate, Types: []registry.Type{stripSheets(false)}, Morphisms: []registry.Morphism{stripResolve},
 			Checks: []registry.Check{{Name: "formulas", Description: "Names each formula."}},
 		}),
 		formatHD + "checks/formulas.txt": "sheet/twice A1 =B1*2\n",
@@ -591,7 +591,7 @@ func goTest(name string) string { return archive.NewTestID(name, lang.Go).String
 func goPerturbation(name string) string { return archive.PerturbationID(name, lang.Go).NameAndLang() }
 
 // TestStripTest: --test limits strip to the test's files, at every level, a
-// file converter's via/ among them, in the harness directory of the
+// file morphism's via/ among them, in the harness directory of the
 // package that owns it, and leaves the registries and findings.
 func TestStripTest(t *testing.T) {
 	t.Parallel()
@@ -768,7 +768,7 @@ func kept(files map[string]string, paths ...string) map[string]string {
 }
 
 // TestStripGaps: strip leaves the files of a case a gap marks in place, a
-// file converter's via/ among them, and lists the case, with the command
+// file morphism's via/ among them, and lists the case, with the command
 // that strips it, and keeps the registries while it leaves them; --gaps
 // strips them too. Only the marked case's files are left: a perturbation's
 // in/ files and the cases no gap marks are stripped. No archive changes.
@@ -880,12 +880,12 @@ func TestStripGapCommand(t *testing.T) {
 }
 
 // TestStripGapsVia: a via/<test>/… goes with a marked case only for a file
-// converter, as a reader reads a case. Where the registries say the test
-// is a converter of no bytes, resolve here, no reader reads a
+// morphism, as a reader reads a case. Where the registries say the test
+// is a morphism of no bytes, resolve here, no reader reads a
 // via/resolve/… of its harness directory, which is part of no case, so
 // --test resolve/go removes it while it leaves the marked case's
 // out/resolve/…. Registries that disagree on whether it is a file
-// converter fail strip, as they fail every reader, and nothing is removed.
+// morphism fail strip, as they fail every reader, and nothing is removed.
 // So does a registry that can't be read: one that isn't a registry, one of
 // another format, and one whose paths don't follow its corpora.
 func TestStripGapsVia(t *testing.T) {
@@ -900,13 +900,13 @@ func TestStripGapsVia(t *testing.T) {
 	stripOK(t, top, "", removed(formatHD, 6)+"testdata/sheet/twice.txtar: left the case resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n"+nextLine, "--test", goTest("resolve"))
 	sameTree(t, top, without(files, "^"+regexp.QuoteMeta(formatHD)+`sheet/twice\.hypercase/(via/|(variant/[^/]+/|perturbation/[^/]+/)out/)`))
 
-	// The root package uses resolve, as a file converter or not, where
+	// The root package uses resolve, as a file morphism or not, where
 	// format, which owns it, says the other.
 	used := func(file bool) func(*registry.Registry) {
 		return func(g *registry.Registry) {
 			c := stripResolve
 			c.Owned, c.File = false, file
-			g.Converters = append(g.Converters, c)
+			g.Morphisms = append(g.Morphisms, c)
 		}
 	}
 	for _, tt := range []struct {
@@ -914,8 +914,8 @@ func TestStripGapsVia(t *testing.T) {
 		root, fmts func(*registry.Registry)
 		want       string
 	}{
-		{"a file converter to the root package", used(true), func(*registry.Registry) {}, "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the converter resolve/go differ in file:\n  file:\n    .: true\n    ./format: false\n"},
-		{"a file converter to format", used(false), func(g *registry.Registry) { g.Converters[0].File = true }, "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the converter resolve/go differ in file:\n  file:\n    .: false\n    ./format: true\n"},
+		{"a file morphism to the root package", used(true), func(*registry.Registry) {}, "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the morphism resolve/go differ in file:\n  file:\n    .: true\n    ./format: false\n"},
+		{"a file morphism to format", used(false), func(g *registry.Registry) { g.Morphisms[0].File = true }, "hypercase strip: the registries of the corpus root . disagree: the registries that own or use the morphism resolve/go differ in file:\n  file:\n    .: false\n    ./format: true\n"},
 	} {
 		files := with(files, map[string]string{
 			regPath("."):      edited(t, files[regPath(".")], tt.root),
@@ -934,7 +934,7 @@ func TestStripGapsVia(t *testing.T) {
 	for _, tt := range []struct{ name, registry, want string }{
 		{"no registry", strings.Replace(reg, "{\n", "{\n  \"nope\": 1,\n", 1), "hypercase strip: testdata/hypercase/go/_top/registry.json can't be read as a registry: it is not a registry: json: unknown field \"nope\"."},
 		{"another format", older, fmt.Sprintf("hypercase strip: testdata/hypercase/go/_top/registry.json can't be read as a registry: it holds format %d, and this hypercase reads format %d.", registry.Format-1, registry.Format)},
-		{"no paths", edited(t, reg, func(g *registry.Registry) { g.Converters[0].Paths = nil }), "hypercase strip: testdata/hypercase/go/_top/registry.json can't be read as a registry: the converter import runs over testdata/csv/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order."},
+		{"no paths", edited(t, reg, func(g *registry.Registry) { g.Morphisms[0].Paths = nil }), "hypercase strip: testdata/hypercase/go/_top/registry.json can't be read as a registry: the morphism import runs over testdata/csv/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order."},
 	} {
 		files := with(files, map[string]string{regPath("."): tt.registry})
 		top := writeTree(t, files)

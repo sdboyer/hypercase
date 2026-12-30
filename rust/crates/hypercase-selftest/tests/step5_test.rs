@@ -295,11 +295,11 @@ fn test_suite_refusals() {
         ),
         (
             "via-pattern",
-            r#"hypercase: the suite echo declares an output with the pattern "via/echo/values.txt", under via/, where an inputs file names a file converter's product. Declare the output outside via/."#,
+            r#"hypercase: the suite echo declares an output with the pattern "via/echo/values.txt", under via/, where an inputs file names a file morphism's product. Declare the output outside via/."#,
         ),
         (
             "via-class",
-            r#"hypercase: the suite echo declares an output with the pattern "[v]ia/echo/*", under via/, where an inputs file names a file converter's product. Declare the output outside via/."#,
+            r#"hypercase: the suite echo declares an output with the pattern "[v]ia/echo/*", under via/, where an inputs file names a file morphism's product. Declare the output outside via/."#,
         ),
         ("bad-dir", "hypercase: the name breaks the naming rule"),
         (

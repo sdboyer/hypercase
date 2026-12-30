@@ -7,8 +7,8 @@
 //! An input is an archive: one txtar file under `testdata/<corpus>/` holding
 //! the input's description, its in/ files, and the goldens of each of its cases
 //! under `out/<test>/<lang>/` ([`archive`]). A test is a [`Suite`], which runs
-//! the code under test on an input, or a converter ([`Converter`],
-//! [`FileConverter`]), which turns one type into the next.
+//! the code under test on an input, or a morphism ([`Morphism`],
+//! [`FileMorphism`]), which turns one type into the next.
 //! A case is one input through one test, which judges it through its [`T`].
 //! A corpus test target registers what it declares in a [`Registration`]
 //! and passes it to [`main`], which runs one Rust test per case and
@@ -30,11 +30,11 @@
 mod checks;
 mod classify;
 mod closing;
-mod converter;
 mod crosschecks;
 mod harness;
 mod hypotheses;
 mod inputs;
+mod morphism;
 mod perturbations;
 mod regfile;
 mod register;
@@ -56,10 +56,10 @@ pub use classify::*;
 // public function takes or returns one.
 #[doc(hidden)]
 pub use closing::CaseFailure;
-pub use converter::*;
 pub use crosschecks::CrossCheck;
 pub use decl::Error;
 pub use hypotheses::*;
+pub use morphism::*;
 pub use register::*;
 pub use run::*;
 pub use suite::*;

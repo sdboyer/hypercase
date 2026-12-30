@@ -22,19 +22,19 @@ type Project struct {
 	// projects one variable, as their registries record one command.
 	UpdateVar string
 	// RenderError renders an error that a test wrote with T.WriteError, or
-	// that a converter's Run returned, for the case's error.txt. It
+	// that a morphism's Run returned, for the case's error.txt. It
 	// receives the case's input view, so it can quote the input the error
 	// points at, and what it returns ends with a newline. Without it,
 	// error.txt is the error's text and a newline. A panic's error.txt is
 	// never rendered: it is the panic value.
 	RenderError func(in fs.FS, err error) []byte
-	// Codes gives the codes of an error that a test wrote or a converter
+	// Codes gives the codes of an error that a test wrote or a morphism
 	// returned, for the codes line of the case's outcome, sorted, each
 	// once. A code is not empty, and has no space, semicolon, carriage
 	// return or newline. Without Codes, an outcome has no codes line.
 	Codes func(err error) []string
 	// Positions finds where in the case's input view an error that a test
-	// wrote or a converter returned points: the ranges of an error.txt
+	// wrote or a morphism returned points: the ranges of an error.txt
 	// whose declaration states FromPositions. It receives that view, the
 	// one RenderError receives, so it can read what turns a position into a
 	// path in the view, such as a file that names the root the error's
@@ -52,7 +52,7 @@ type Project struct {
 
 // A Range is a span of lines in one file of a case's input view: the view
 // RenderError receives, the input's view with its variant's overlay laid
-// over it, or, past a file converter, the last one's product.
+// over it, or, past a file morphism, the last one's product.
 type Range struct {
 	// Path is the file's slash path in the view: sheet/A1.
 	Path string
@@ -69,11 +69,11 @@ type Range struct {
 type Inputs interface{ inputs() }
 
 // An InputsFunc maps one output file, by its path under the test's
-// directory, or, for a file converter's product, by its path in the
+// directory, or, for a file morphism's product, by its path in the
 // product, to the ranges of the case's input view it comes from. It
 // receives that view, the one RenderError receives, which past a file
-// converter is the last one's product; for a file converter's own
-// declarations, it is the converter's input view. It is called for each
+// morphism is the last one's product; for a file morphism's own
+// declarations, it is the morphism's input view. It is called for each
 // file of each run of the case, so it is a function of its arguments alone.
 // An error.txt declaration takes no InputsFunc.
 type InputsFunc func(in fs.FS, path string) ([]Range, error)

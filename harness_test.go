@@ -55,7 +55,7 @@ func init() {
 	}
 	register, ok := registrations[name]
 	if !ok {
-		register, ok = converterRegistrations[name]
+		register, ok = morphismRegistrations[name]
 	}
 	if !ok {
 		register, ok = rawRegistrations[name]
@@ -718,7 +718,7 @@ func (s *sandbox) ownerOf(corpus string, m archive.Member) sandboxHarness {
 					return h
 				}
 			}
-			for _, c := range g.Converters {
+			for _, c := range g.Morphisms {
 				if c.Owned && c.Name == m.Test().Name() {
 					return h
 				}

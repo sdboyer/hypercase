@@ -3,9 +3,9 @@
 
 //! The declarations a project makes to hypercase: its [`Project`], its
 //! [`Flaw`] and [`Property`] values, its corpus types ([`Type`]) and their
-//! [`Perturbation`]s. The converters between types are the crate root's,
-//! [`Converter`](crate::Converter) and
-//! [`FileConverter`](crate::FileConverter).
+//! [`Perturbation`]s. The morphisms between types are the crate root's,
+//! [`Morphism`](crate::Morphism) and
+//! [`FileMorphism`](crate::FileMorphism).
 //!
 //! The module uses nothing of the test harness, so a project's ordinary
 //! code can hold what it declares, and its commands can use the

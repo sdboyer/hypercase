@@ -10,7 +10,7 @@ import (
 	"github.com/sdboyer/jenny"
 )
 
-// Wrapping fs.FS in distinct types lets hypercase wire converters to tests.
+// Wrapping fs.FS in distinct types lets hypercase wire morphisms to tests.
 type Sheet struct{ fs.FS }
 type Cells struct{ fs.FS }
 
@@ -28,13 +28,13 @@ var parser = jenny.For[Sheet]().New("parse", func(in Sheet) (jenny.Files, error)
 	return tutorial.Files(sheet.ParseTableFS(in))
 })
 
-var parse = hypercase.FileConverter[Sheet, Cells]{
+var parse = hypercase.FileMorphism[Sheet, Cells]{
 	Name:        "parse",
 	Description: "Parses the ASCII table into one file per non-empty cell.",
 	Outputs: []decl.Output{
 		{Pattern: "error.txt", Description: "Why the sheet can't be parsed.", Inputs: decl.AllInputs},
 	},
-	// Product declares the files this converter passes to downstream tests.
+	// Product declares the files this morphism passes to downstream tests.
 	Product: []decl.Output{
 		{Pattern: "cells/*", Description: "One file per non-empty cell.", Inputs: decl.AllInputs},
 	},

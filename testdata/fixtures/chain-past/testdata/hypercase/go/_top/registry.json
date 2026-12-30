@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -51,7 +51,7 @@
       "perturbations": []
     }
   ],
-  "converters": [
+  "morphisms": [
     {
       "name": "parse",
       "description": "Parses the script, as its parse/ tree says.",
@@ -72,25 +72,25 @@
       "paths": [
         {
           "corpus": "export",
-          "converters": [
+          "morphisms": [
             "repack",
             "unpack"
           ]
         },
         {
           "corpus": "script",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the converter has no product for the input.",
+          "description": "Why the morphism has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the converter writes to stderr.",
+          "description": "What the morphism writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -115,7 +115,7 @@
       "paths": [
         {
           "corpus": "export",
-          "converters": [
+          "morphisms": [
             "unpack"
           ]
         }
@@ -190,7 +190,7 @@
       "paths": [
         {
           "corpus": "export",
-          "converters": [
+          "morphisms": [
             "parse",
             "repack",
             "unpack"
@@ -198,7 +198,7 @@
         },
         {
           "corpus": "script",
-          "converters": [
+          "morphisms": [
             "parse"
           ]
         }
@@ -206,12 +206,12 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the converter has no product for the input.",
+          "description": "Why the morphism has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the converter writes to stderr.",
+          "description": "What the morphism writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -236,18 +236,18 @@
       "paths": [
         {
           "corpus": "export",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the converter has no product for the input.",
+          "description": "Why the morphism has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the converter writes to stderr.",
+          "description": "What the morphism writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -269,7 +269,7 @@
       "paths": [
         {
           "corpus": "export",
-          "converters": [
+          "morphisms": [
             "resolve",
             "parse",
             "repack",
@@ -278,7 +278,7 @@
         },
         {
           "corpus": "script",
-          "converters": [
+          "morphisms": [
             "resolve",
             "parse"
           ]
@@ -338,14 +338,14 @@
       "paths": [
         {
           "corpus": "export",
-          "converters": [
+          "morphisms": [
             "repack",
             "unpack"
           ]
         },
         {
           "corpus": "script",
-          "converters": []
+          "morphisms": []
         }
       ],
       "probe": false,

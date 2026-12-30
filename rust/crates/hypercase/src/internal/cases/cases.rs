@@ -44,26 +44,26 @@ pub fn of(m: &Member) -> Option<Case> {
 
 /// Whether a section, by its member, one that gives a case, is part of
 /// that case. An `out/<test>/<lang>/…` is. A `via/<test>/<lang>/…` is a
-/// file converter's product, part of the converter's case and of no other
-/// test's, so it is unless `file_converters` gives its test false.
-/// `file_converters` says, of the tests over the archive's corpus that the
-/// caller knows, in each language, which are file converters. A test it
-/// doesn't hold may be a file converter, so a `via/` of one is part of its
+/// file morphism's product, part of the morphism's case and of no other
+/// test's, so it is unless `file_morphisms` gives its test false.
+/// `file_morphisms` says, of the tests over the archive's corpus that the
+/// caller knows, in each language, which are file morphisms. A test it
+/// doesn't hold may be a file morphism, so a `via/` of one is part of its
 /// case; an empty map, Go's nil, knows no test.
-pub fn part(m: &Member, file_converters: &BTreeMap<TestId, bool>) -> bool {
-    m.top() != VIA || product(m.test(), file_converters)
+pub fn part(m: &Member, file_morphisms: &BTreeMap<TestId, bool>) -> bool {
+    m.top() != VIA || product(m.test(), file_morphisms)
 }
 
 /// Whether a case of `test` may have a product, its `via/<test>/<lang>/…`
-/// sections, as [`part`] takes them: unless `file_converters` gives `test`
+/// sections, as [`part`] takes them: unless `file_morphisms` gives `test`
 /// false. Go: Product.
-pub fn product(test: &TestId, file_converters: &BTreeMap<TestId, bool>) -> bool {
-    file_converters.get(test).copied().unwrap_or(true)
+pub fn product(test: &TestId, file_morphisms: &BTreeMap<TestId, bool>) -> bool {
+    file_morphisms.get(test).copied().unwrap_or(true)
 }
 
 /// The sections an archive commits under `dir`, by their paths below it:
-/// one test's `out/<test>/<lang>/` or one file converter's
-/// `via/<converter>/<lang>/` in an input, as [`InputId::out_dir`] and
+/// one test's `out/<test>/<lang>/` or one file morphism's
+/// `via/<morphism>/<lang>/` in an input, as [`InputId::out_dir`] and
 /// [`InputId::via_dir`] write it, or a perturbation's variant's sections,
 /// under its prefix or its in/. It runs for each case, often more than once,
 /// over every section of the archive, so it matches each name by the

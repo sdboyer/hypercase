@@ -12,7 +12,7 @@ use jenny::fs::Fs;
 use jenny::{Files, r#for};
 
 use super::{Origin, RangeFault, base_origin, line_count, made_origin, overlay_origin};
-use crate::FileConverter;
+use crate::FileMorphism;
 use crate::archive::{
     Archive, Gap, InputId, Name, OUTCOME_FILE, Outcome, Section, VariantInput, View,
 };
@@ -20,12 +20,12 @@ use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
 use crate::internal::revmap;
 use crate::perturbations::{PlannedVariant, VariantRun};
 use crate::run::{AnInput, Runner, call};
-use crate::stages::{ConverterKey, CorpusPlan, key};
-use crate::suite::{RegisteredConverter, RegisteredType, Ty, test_id};
+use crate::stages::{CorpusPlan, MorphismKey, key};
+use crate::suite::{RegisteredMorphism, RegisteredType, Ty, test_id};
 use crate::toolchain::LANG;
 
 // The types of TestOrigins' plan: a corpus type, and the products of two
-// file converters, a from the corpus type and b from a's product.
+// file morphisms, a from the corpus type and b from a's product.
 struct OriginIn(CorpusView);
 struct OriginA(CorpusView);
 struct OriginB(CorpusView);
@@ -83,7 +83,7 @@ fn made() -> InputId {
 }
 
 /// Where a case of each kind commits a file of each status, with no bytes
-/// converter on the path, as an inputs file names it: the base's in/, or
+/// morphism on the path, as an inputs file names it: the base's in/, or
 /// the input's own in/, a perturbation's variant's without its language. A
 /// deleted file has none.
 fn own_section(kind: &str, status: &str) -> String {
@@ -109,10 +109,10 @@ fn copies(view: &View) -> Result<Files, jenny::Error> {
     Ok(out)
 }
 
-/// A file converter from In to Out whose product copies its input view.
-fn copy_converter<In: CorpusType, Out: CorpusType>(name: &'static str) -> Arc<RegisteredConverter> {
+/// A file morphism from In to Out whose product copies its input view.
+fn copy_morphism<In: CorpusType, Out: CorpusType>(name: &'static str) -> Arc<RegisteredMorphism> {
     let j = r#for::<In>([]).new(name, |input: &In| copies(input.view()));
-    let l: FileConverter<In, Out> = FileConverter {
+    let l: FileMorphism<In, Out> = FileMorphism {
         name: Name::new(name),
         description: String::new(),
         outputs: Vec::new(),
@@ -126,7 +126,7 @@ fn copy_converter<In: CorpusType, Out: CorpusType>(name: &'static str) -> Arc<Re
         }),
         product_type: PhantomData,
     };
-    let mut l = l.converter();
+    let mut l = l.morphism();
     l.owned = true;
     Arc::new(l)
 }
@@ -146,10 +146,10 @@ fn corpus_type<T: CorpusType>() -> Arc<RegisteredType> {
 /// of the view the value comes from, the section the archive commits it in:
 /// where a normal run reads it, and where an update writes it. It is
 /// generated over every kind of input, every status of a path against the
-/// base, zero, one and two file converters on the path, and both runs, and
-/// checked against own_section: past a file converter, every file is the
-/// last one's product's, under <prefix>via/<converter>/<lang>/, which the
-/// origin names without the language, <prefix>via/<converter>/<path>, as an
+/// base, zero, one and two file morphisms on the path, and both runs, and
+/// checked against own_section: past a file morphism, every file is the
+/// last one's product's, under <prefix>via/<morphism>/<lang>/, which the
+/// origin names without the language, <prefix>via/<morphism>/<path>, as an
 /// inputs file does, and without a perturbation's variant's language in the
 /// prefix.
 #[test]
@@ -159,8 +159,8 @@ fn test_origins() {
         Ty::of::<OriginA>(),
         Ty::of::<OriginB>(),
     );
-    let la = copy_converter::<OriginIn, OriginA>("a");
-    let lb = copy_converter::<OriginA, OriginB>("b");
+    let la = copy_morphism::<OriginIn, OriginA>("a");
+    let lb = copy_morphism::<OriginA, OriginB>("b");
     let p = Arc::new(CorpusPlan {
         root: corpus_type::<OriginIn>(),
         producer: HashMap::from([(t_a, la.clone()), (t_b, lb.clone())]),
@@ -172,7 +172,7 @@ fn test_origins() {
         (key(&lb), corpus_type::<OriginB>()),
     ]);
     let consumes = [t_in, t_a, t_b];
-    let last_converter = ["", "a", "b"];
+    let last_morphism = ["", "a", "b"];
 
     let base: BTreeMap<String, String> = [("sheet/a", "1\n"), ("sheet/b", "2\n")]
         .into_iter()
@@ -234,7 +234,7 @@ fn test_origins() {
                     continue; // an update stages a perturbation's variant on what it makes
                 }
                 for n in 0..3 {
-                    let name = format!("{kind}/{status}/converters{n}/update{update}");
+                    let name = format!("{kind}/{status}/morphisms{n}/update{update}");
                     cases += 1;
                     let st = Staged {
                         name: &name,
@@ -255,7 +255,7 @@ fn test_origins() {
                     for (path, st) in &status_of {
                         let mut want = format!(
                             "{named}{}",
-                            revmap::product(&InputId::BASE, last_converter[n], path)
+                            revmap::product(&InputId::BASE, last_morphism[n], path)
                         );
                         if n == 0 {
                             want = format!("{}{path}", own_section(kind, st));
@@ -301,16 +301,16 @@ struct Staged<'a> {
 }
 
 impl Staged<'_> {
-    /// Stages the case as a run does, with the file converters on the
+    /// Stages the case as a run does, with the file morphisms on the
     /// plan's path to typ, and returns the origin of the value it reaches.
     /// The archive holds the base and the variant's sections, and, for a
-    /// normal run, what an update writes for each file converter: its
+    /// normal run, what an update writes for each file morphism: its
     /// accepted outcome, and its product, which copies its input view. Go:
     /// stageOrigin.
     fn origin(
         &self,
         p: &Arc<CorpusPlan>,
-        products: &HashMap<ConverterKey, Arc<RegisteredType>>,
+        products: &HashMap<MorphismKey, Arc<RegisteredType>>,
         typ: Ty,
     ) -> Option<Rc<Origin>> {
         let (name, kind, prefix) = (self.name, self.kind, self.prefix);
@@ -405,12 +405,12 @@ impl Staged<'_> {
             seen: Default::default(),
             state: RefCell::new(None),
             tr: None,
-            converter_cleanups: RefCell::new(Vec::new()),
+            morphism_cleanups: RefCell::new(Vec::new()),
         };
         assert!(c.set_view(&r, p, from).is_ok(), "the view");
         match c.state().stage(&r, &c, typ) {
             Ok((_, got)) => Some(got),
-            Err(stop) => panic!("{name}: converting stopped at {}", stop.failed),
+            Err(stop) => panic!("{name}: the input stopped at {}", stop.failed),
         }
     }
 }

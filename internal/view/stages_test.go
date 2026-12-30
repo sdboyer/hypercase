@@ -14,8 +14,8 @@ import (
 const layoutA = "testdata/sheet/divide.txtar"
 
 // layouts is a model of a sheets project whose paths pass each kind of
-// stage. parse is a value converter from Sheet to Parsed, which writes a
-// rendering of its product, parsed.txt; layout a file converter from Parsed
+// stage. parse is a value morphism from Sheet to Parsed, which writes a
+// rendering of its product, parsed.txt; layout a file morphism from Parsed
 // to Grid, whose product is grid.txt; render a suite of Grid, through
 // layout and parse, and format one of Parsed, through parse. divide has a
 // hand-written variant, wide, which replaces B1 and adds D1.
@@ -24,8 +24,8 @@ func layouts() *Model {
 		return goCase(Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: files, Product: product, Inputs: maps})
 	}
 	in := func(section string, start, end int) Range { return Range{Section: section, Start: start, End: end} }
-	path := func(converters ...string) []Path {
-		return []Path{{Corpus: "sheet", Converters: append([]string{}, converters...)}}
+	path := func(morphisms ...string) []Path {
+		return []Path{{Corpus: "sheet", Morphisms: append([]string{}, morphisms...)}}
 	}
 	return &Model{
 		Format:   12,
@@ -33,8 +33,8 @@ func layouts() *Model {
 		Types:    []Type{{ID: "Sheet", Corpus: "sheet"}, {ID: "Parsed", Depth: 1}, {ID: "Grid", Depth: 2}},
 		Tests: []Test{
 			goTest(Test{Name: "format", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: path("parse")}),
-			goTest(Test{Name: "layout", Kind: Converter, From: "Parsed", To: "Grid", File: true, Corpora: []string{"sheet"}, Paths: path("parse")}),
-			goTest(Test{Name: "parse", Kind: Converter, From: "Sheet", To: "Parsed", Corpora: []string{"sheet"}, Paths: path()}),
+			goTest(Test{Name: "layout", Kind: Morphism, From: "Parsed", To: "Grid", File: true, Corpora: []string{"sheet"}, Paths: path("parse")}),
+			goTest(Test{Name: "parse", Kind: Morphism, From: "Sheet", To: "Parsed", Corpora: []string{"sheet"}, Paths: path()}),
 			goTest(Test{Name: "render", Kind: Suite, Consumes: "Grid", Corpora: []string{"sheet"}, Paths: path("layout", "parse")}),
 		},
 		Corpora: []Corpus{{
@@ -94,8 +94,8 @@ func fromOf(t *testing.T, s Stage, path string) map[string][]Source {
 }
 
 // TestStagePaths: a case's path is its row's stages from the archive's
-// input to its test's: the variant's, then each converter's on the test's
-// path, farthest first, one stage to each converter, a file converter's
+// input to its test's: the variant's, then each morphism's on the test's
+// path, farthest first, one stage to each morphism, a file morphism's
 // with its product and its case's own files alike, as one run writes them.
 func TestStagePaths(t *testing.T) {
 	t.Parallel()
@@ -123,12 +123,12 @@ func TestStagePaths(t *testing.T) {
 	for _, s := range rows[0].Stages {
 		kinds = append(kinds, s.ID+" "+s.Kind)
 	}
-	if want := []string{"in input", "out/parse/go converter", "out/layout/go converter", "out/format/go test", "out/render/go test"}; !slices.Equal(kinds, want) {
+	if want := []string{"in input", "out/parse/go morphism", "out/layout/go morphism", "out/format/go test", "out/render/go test"}; !slices.Equal(kinds, want) {
 		t.Errorf("divide's stages %v, want %v", kinds, want)
 	}
-	// A value converter's stage whose case wrote nothing of its own is
+	// A value morphism's stage whose case wrote nothing of its own is
 	// opaque, as is one that wrote only its error, which the stage names. A
-	// file converter's stage isn't, as its product is its files: those of
+	// file morphism's stage isn't, as its product is its files: those of
 	// its product first, marked so, then those its case wrote, as an
 	// error.txt.
 	m = layouts()
@@ -154,7 +154,7 @@ func TestStagePaths(t *testing.T) {
 			if f.Product != strings.HasPrefix(f.Section, "via/") {
 				t.Errorf("%s's %s's file %s, of the section %s, is marked a product's %v", tt.row.Input, tt.id, f.Path, f.Section, f.Product)
 			}
-			if s.Kind == StageConverter || s.Kind == StageTest {
+			if s.Kind == StageMorphism || s.Kind == StageTest {
 				files = append(files, f.Section)
 			} else {
 				files = append(files, f.Path)
@@ -169,8 +169,8 @@ func TestStagePaths(t *testing.T) {
 // TestStageSources: a file comes from the lines its inputs map names of
 // each earlier stage's files, composed through the stages between, a whole
 // file where its source there is one; a range the view shows no lines of
-// is no source; a value converter's files, which no inputs map names, are
-// sources where they meet a later file at the converter's input; and a file
+// is no source; a value morphism's files, which no inputs map names, are
+// sources where they meet a later file at the morphism's input; and a file
 // that comes from all of its case's input comes from each file of the
 // input view its test reads.
 func TestStageSources(t *testing.T) {
@@ -219,13 +219,13 @@ func TestStageSources(t *testing.T) {
 	}
 }
 
-// TestStageFileConverter: a file converter's stage has its product and
+// TestStageFileMorphism: a file morphism's stage has its product and
 // its case's own files, a product's file and an own file of one path being
-// two, each compared apart since the base. A test past the converter reads
+// two, each compared apart since the base. A test past the morphism reads
 // the product alone, so a file of its case that comes from all of its
 // input comes from each of the product's files, and from none of the
-// converter's case's own.
-func TestStageFileConverter(t *testing.T) {
+// morphism's case's own.
+func TestStageFileMorphism(t *testing.T) {
 	t.Parallel()
 	model := func(own string) *Model {
 		m := layouts()
@@ -265,13 +265,13 @@ func TestStageFileConverter(t *testing.T) {
 	}
 }
 
-// TestStageFileConverterMeets: a later file that comes from a file
-// converter's product also comes from each of the converter's case's own
-// files whose sources at the converter's input view overlap its own there.
+// TestStageFileMorphismMeets: a later file that comes from a file
+// morphism's product also comes from each of the morphism's case's own
+// files whose sources at the morphism's input view overlap its own there.
 // Here layout also wrote warnings.txt, from A1's line 1, and stderr.txt,
 // from C1's; render's page.txt comes from grid.txt's line 2, so from A1's
 // line 1 and B1, and meets warnings.txt there, but not stderr.txt.
-func TestStageFileConverterMeets(t *testing.T) {
+func TestStageFileMorphismMeets(t *testing.T) {
 	t.Parallel()
 	m := layouts()
 	layout := &m.Corpora[0].Rows[0].Cases[1]
@@ -297,19 +297,19 @@ func TestStageFileConverterMeets(t *testing.T) {
 	}
 }
 
-// TestStageProductsSame: of two file converters' stages on a path, each
+// TestStageProductsSame: of two file morphisms' stages on a path, each
 // with its product, the later records how its files differ from the
 // earlier's where their products' files have the same paths, whatever else
 // each case wrote, and the diff has every file of either. Here relayout, a
-// file converter from Grid to Grid on render's path past layout, makes
+// file morphism from Grid to Grid on render's path past layout, makes
 // grid.txt as layout does, a line of it otherwise, and writes stderr.txt
 // besides, which layout's case doesn't.
 func TestStageProductsSame(t *testing.T) {
 	t.Parallel()
 	m := layouts()
-	m.Tests = append(m.Tests, goTest(Test{Name: "relayout", Kind: Converter, From: "Grid", To: "Grid", File: true, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{"layout", "parse"}}}}))
+	m.Tests = append(m.Tests, goTest(Test{Name: "relayout", Kind: Morphism, From: "Grid", To: "Grid", File: true, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Morphisms: []string{"layout", "parse"}}}}))
 	render := slices.IndexFunc(m.Tests, func(c Test) bool { return c.Name == goName("render") })
-	m.Tests[render].Paths[0].Converters = goNames("relayout", "layout", "parse")
+	m.Tests[render].Paths[0].Morphisms = goNames("relayout", "layout", "parse")
 	m.Corpora[0].Tests = append(m.Corpora[0].Tests, goName("relayout"))
 	r := &m.Corpora[0].Rows[0]
 	r.Cases = append(r.Cases, goCase(Case{Test: "relayout", Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{"stderr.txt"}, Product: []string{"grid.txt"}}))
@@ -436,8 +436,8 @@ func TestStageLayouts(t *testing.T) {
 
 // TestStagesWithoutCases: a row with no cases has its input view's stages
 // still, the input's and its variant's, as a page shows its input view. A
-// value converter's stage whose case's only file is an inputs file the run
-// doesn't run beside it is opaque, as the converter wrote none.
+// value morphism's stage whose case's only file is an inputs file the run
+// doesn't run beside it is opaque, as the morphism wrote none.
 func TestStagesWithoutCases(t *testing.T) {
 	m := layouts()
 	m.Corpora[0].Rows[1].Cases = []Case{}
@@ -569,7 +569,7 @@ func grid() *Model {
 		return goCase(Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
 	}
 	suite := func(name string) Test {
-		return goTest(Test{Name: name, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{}}}})
+		return goTest(Test{Name: name, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Morphisms: []string{}}}})
 	}
 	return &Model{
 		Format: 12, Packages: []Package{{Dir: "sheets", Format: 12}},
@@ -656,7 +656,7 @@ func TestNavigate(t *testing.T) {
 	// and c.
 	m = grid()
 	rb := archive.NewTestID("b", "rust")
-	m.Tests = append(m.Tests, Test{Name: rb.String(), ID: rb, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{}}}})
+	m.Tests = append(m.Tests, Test{Name: rb.String(), ID: rb, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Morphisms: []string{}}}})
 	m.Corpora[0].Tests = append(m.Corpora[0].Tests, rb.String())
 	y := &m.Corpora[0].Rows[2]
 	y.Cases = append(y.Cases, Case{Test: rb.String(), TestID: rb, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
@@ -702,7 +702,7 @@ func TestNavigateLanguages(t *testing.T) {
 	t.Parallel()
 	m := grid()
 	rb := archive.NewTestID("b", "rust")
-	m.Tests = append(m.Tests, Test{Name: rb.String(), ID: rb, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{}}}})
+	m.Tests = append(m.Tests, Test{Name: rb.String(), ID: rb, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Morphisms: []string{}}}})
 	cp := &m.Corpora[0]
 	cp.Tests = append(cp.Tests, rb.String())
 	variant := func(lang string, tests ...archive.TestID) Row {
@@ -829,7 +829,7 @@ func TestNavigateChanged(t *testing.T) {
 
 // TestStageDescriptions: each file of a test's own stage has the
 // description of the one output declaration of the test whose pattern
-// matches its path, and each file of a file converter's product that of the
+// matches its path, and each file of a file morphism's product that of the
 // one product declaration that matches it. A file no declaration
 // matches, or more than one does, has none, and so does each file of an
 // input view.

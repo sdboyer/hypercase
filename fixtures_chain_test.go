@@ -15,9 +15,9 @@ import (
 	"github.com/sdboyer/jenny"
 )
 
-// Step 10's declarations: file converters, whose product is a corpus type's
-// input view, committed under via/<converter>/<lang>/. Export is the corpus type
-// of testdata/export/, and the file converter import makes a Script of each
+// Step 10's declarations: file morphisms, whose product is a corpus type's
+// input view, committed under via/<morphism>/<lang>/. Export is the corpus type
+// of testdata/export/, and the file morphism import makes a Script of each
 // export, which step 6's ladder runs on:
 //
 //	Export → import → Script → parse → *Parsed → resolve → *Graph
@@ -82,7 +82,7 @@ var projectCodesAs = decl.Project{
 	},
 }
 
-// steerImport is a file converter's generator, which the export's <name>/
+// steerImport is a file morphism's generator, which the export's <name>/
 // tree steers.
 func steerImport(name string, in fs.FS) (jenny.Files, error) {
 	logRun("%s ran", name)
@@ -184,7 +184,7 @@ func rendered(files jenny.Files) map[string][]byte {
 	return out
 }
 
-// importProduct declares the product files of the file converter whose
+// importProduct declares the product files of the file morphism whose
 // jenny steerImport steers as name: each comes from the instruction that
 // makes it, as importedFrom maps it.
 func importProduct(name string) []decl.Output {
@@ -201,7 +201,7 @@ func importProduct(name string) []decl.Output {
 	}
 }
 
-// importedFrom maps a product file of the file converter whose jenny
+// importedFrom maps a product file of the file morphism whose jenny
 // steerImport steers as name to the instruction of its input view that
 // makes it, whole: <name>/out/<path>. The other instructions make files no
 // archive holds, so no product of them is mapped. Where the view holds
@@ -240,7 +240,7 @@ var (
 	importJenny = jenny.For[Export]().New("import", func(in Export) (jenny.Files, error) {
 		return steerImport("import", in)
 	})
-	importConverter = hypercase.FileConverter[Export, Script]{
+	importMorphism = hypercase.FileMorphism[Export, Script]{
 		Name:        "import",
 		Description: "Imports the export as a script, as its import/ tree says.",
 		Outputs:     importOutputs,
@@ -256,16 +256,16 @@ var (
 			return files, err
 		},
 	}
-	// unpack and repack are a ladder of two converters to Script, the
-	// second a file converter: unpack follows the export's unpack/ tree as
-	// step 6's converters do, and repack its repack/ tree as import does
+	// unpack and repack are a ladder of two morphisms to Script, the
+	// second a file morphism: unpack follows the export's unpack/ tree as
+	// step 6's morphisms do, and repack its repack/ tree as import does
 	// its import/.
-	unpack = hypercase.Converter[Export, *Unpacked]{
+	unpack = hypercase.Morphism[Export, *Unpacked]{
 		Name:        "unpack",
 		Description: "Unpacks the export, as its unpack/ tree says.",
-		Outputs:     converterOutputs,
+		Outputs:     morphismOutputs,
 		Run: func(t *hypercase.T, in Export) (*Unpacked, error) {
-			err := steerConverter(t, "unpack", in)
+			err := steerMorphism(t, "unpack", in)
 			judgeErr(t, err, unterminated)
 			if err != nil {
 				return nil, err
@@ -276,7 +276,7 @@ var (
 	repackJenny = jenny.For[*Unpacked]().New("repack", func(in *Unpacked) (jenny.Files, error) {
 		return steerImport("repack", in.view)
 	})
-	repack = hypercase.FileConverter[*Unpacked, Script]{
+	repack = hypercase.FileMorphism[*Unpacked, Script]{
 		Name:        "repack",
 		Description: "Repacks the unpacked export as a script, as its repack/ tree says.",
 		Outputs:     importOutputs,
@@ -287,21 +287,21 @@ var (
 	}
 	// importParsed is a second path from Export to *Parsed, beside import
 	// then parse.
-	importParsed = hypercase.Converter[Export, *Parsed]{
+	importParsed = hypercase.Morphism[Export, *Parsed]{
 		Name:        "import-parse",
 		Description: "Parses the export without importing it.",
-		Outputs:     converterOutputs,
+		Outputs:     morphismOutputs,
 		Run: func(_ *hypercase.T, in Export) (*Parsed, error) {
 			return &Parsed{view: in.FS, trail: []string{"import-parse"}}, nil
 		},
 	}
-	// exportGrid is a file converter to Export, which import then converts,
-	// so a grid reaches Script through two file converters: export follows
-	// the grid's export/ tree as import does its import/.
+	// exportGrid is a file morphism to Export, which import then turns into
+	// a Script, so a grid reaches Script through two file morphisms: export
+	// follows the grid's export/ tree as import does its import/.
 	exportJenny = jenny.For[Grid]().New("export", func(in Grid) (jenny.Files, error) {
 		return steerImport("export", in)
 	})
-	exportGrid = hypercase.FileConverter[Grid, Export]{
+	exportGrid = hypercase.FileMorphism[Grid, Export]{
 		Name:        "export",
 		Description: "Exports the grid, as its export/ tree says.",
 		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the exporter errs on the grid.", Inputs: decl.FromPositions}},
@@ -416,65 +416,65 @@ func chain(p decl.Project, items ...any) {
 
 // chainB registers ./b of the chain-shared fixture, with the Project p.
 func chainB(p decl.Project) {
-	hypercase.Register(append([]any{p, scriptType, exportType, hypercase.Use(importConverter, parse, resolve), own(evaluate, list, louder)}, chainFlaws...)...)
+	hypercase.Register(append([]any{p, scriptType, exportType, hypercase.Use(importMorphism, parse, resolve), own(evaluate, list, louder)}, chainFlaws...)...)
 }
 
 // chainRegistrations are step 10's declaration sets, by name.
 var chainRegistrations = map[string]func(){
-	"chain": func() { chain(project, exportType, own(importConverter, parse, resolve, evaluate, list, louder)) },
+	"chain": func() { chain(project, exportType, own(importMorphism, parse, resolve, evaluate, list, louder)) },
 	"chain-writes": func() {
-		l := importConverter
+		l := importMorphism
 		l.Outputs = append(slices.Clone(l.Outputs), renderOutput)
 		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
 	},
 	// chain-via-writes's import declares an output whose pattern matches
 	// paths under via/ and elsewhere, which registration leaves to the run.
 	"chain-via-writes": func() {
-		l := importConverter
+		l := importMorphism
 		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "*/import/quote/*", Description: "A quote, again.", Inputs: decl.AllInputs})
 		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
 	},
 	// chain-uncalled's import returns its pipeline's files and records no
 	// call of it.
 	"chain-uncalled": func() {
-		l := importConverter
+		l := importMorphism
 		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.Generate(in) }
 		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
 	},
 	// chain-uncalled-empty's import returns an empty product, and records
 	// no call of its pipeline.
 	"chain-uncalled-empty": func() {
-		l := importConverter
+		l := importMorphism
 		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return nil, nil }
 		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
 	},
 	"chain-unjudged": func() {
-		l := importConverter
+		l := importMorphism
 		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.GenerateWith(t.Calls, in) }
 		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
 	},
 	"chain-check": func() {
-		chain(project, exportType, own(importConverter, parse, resolve, evaluate, list, louder, exportCheck))
+		chain(project, exportType, own(importMorphism, parse, resolve, evaluate, list, louder, exportCheck))
 	},
 	"chain-paths": func() {
-		chain(project, exportType, own(importConverter, parse, resolve, evaluate, list, louder, pathsCheck))
+		chain(project, exportType, own(importMorphism, parse, resolve, evaluate, list, louder, pathsCheck))
 	},
-	"chain-twice-paths": func() { chain(project, gridType, plainExportType, own(exportGrid, importConverter, list, pathsCheck)) },
+	"chain-twice-paths": func() { chain(project, gridType, plainExportType, own(exportGrid, importMorphism, list, pathsCheck)) },
 	"chain-codes": func() {
-		chain(projectCodesAs, exportType, own(importConverter, parse, resolve, evaluate, list, louder))
+		chain(projectCodesAs, exportType, own(importMorphism, parse, resolve, evaluate, list, louder))
 	},
-	"chain-render":    func() { chain(projectRender, plainExportType, own(importConverter, parse, resolve, evaluate)) },
+	"chain-render":    func() { chain(projectRender, plainExportType, own(importMorphism, parse, resolve, evaluate)) },
 	"chain-past":      func() { chain(project, plainExportType, own(unpack, repack, parse, resolve, evaluate, list)) },
-	"chain-two-paths": func() { chain(project, plainExportType, own(importConverter, parse, importParsed, format)) },
-	"chain-twice":     func() { chain(project, gridType, plainExportType, own(exportGrid, importConverter, list)) },
+	"chain-two-paths": func() { chain(project, plainExportType, own(importMorphism, parse, importParsed, format)) },
+	"chain-twice":     func() { chain(project, gridType, plainExportType, own(exportGrid, importMorphism, list)) },
 
 	// Packages over one export corpus: . owns import, parse and resolve,
 	// and ./b uses them, and owns evaluate, list and the perturbation louder.
 	// In the -render pairs, one package's Project is projectRender.
-	"chain-a":        func() { chain(project, exportType, own(importConverter, parse, resolve)) },
-	"chain-a-paths":  func() { chain(project, exportType, own(importConverter, parse, resolve, pathsCheck)) },
+	"chain-a":        func() { chain(project, exportType, own(importMorphism, parse, resolve)) },
+	"chain-a-paths":  func() { chain(project, exportType, own(importMorphism, parse, resolve, pathsCheck)) },
 	"chain-b":        func() { chainB(project) },
-	"chain-a-render": func() { chain(projectRender, exportType, own(importConverter, parse, resolve)) },
+	"chain-a-render": func() { chain(projectRender, exportType, own(importMorphism, parse, resolve)) },
 	// used-fewer-a and -b reach parse and resolve otherwise: . owns them
 	// over script alone, and ./b, which uses them, reaches them from
 	// export too, through import, which it owns.
@@ -482,30 +482,30 @@ var chainRegistrations = map[string]func(){
 	// used-fewer-a-fixed reaches parse and resolve from export as ./b
 	// does, by using import.
 	"used-fewer-a-fixed": func() {
-		chain(project, plainExportType, own(parse, resolve, pathsCheck), hypercase.Use(importConverter))
+		chain(project, plainExportType, own(parse, resolve, pathsCheck), hypercase.Use(importMorphism))
 	},
 	"used-fewer-b": func() {
-		hypercase.Register(append([]any{project, scriptType, plainExportType, own(importConverter, evaluate), hypercase.Use(parse, resolve)}, chainFlaws...)...)
+		hypercase.Register(append([]any{project, scriptType, plainExportType, own(importMorphism, evaluate), hypercase.Use(parse, resolve)}, chainFlaws...)...)
 	},
 	// used-unowned-b is used-fewer-b using import, which no package owns,
 	// and used-unowned-a-fixed reaches parse and resolve from export as
 	// ./b does, by owning import.
 	"used-unowned-b": func() {
-		hypercase.Register(append([]any{project, scriptType, plainExportType, own(evaluate), hypercase.Use(importConverter, parse, resolve)}, chainFlaws...)...)
+		hypercase.Register(append([]any{project, scriptType, plainExportType, own(evaluate), hypercase.Use(importMorphism, parse, resolve)}, chainFlaws...)...)
 	},
-	"used-unowned-a-fixed": func() { chain(project, plainExportType, own(importConverter, parse, resolve, pathsCheck)) },
+	"used-unowned-a-fixed": func() { chain(project, plainExportType, own(importMorphism, parse, resolve, pathsCheck)) },
 	// used-unregistered-b is used-unowned-b registering none of the
 	// flaws import reads, which import's owner, used-unowned-a-fixed,
 	// registers.
 	"used-unregistered-b": func() {
-		hypercase.Register(project, scriptType, plainExportType, malformed, circular, dangling, own(evaluate), hypercase.Use(importConverter, parse, resolve))
+		hypercase.Register(project, scriptType, plainExportType, malformed, circular, dangling, own(evaluate), hypercase.Use(importMorphism, parse, resolve))
 	},
 	"chain-b-render": func() { chainB(projectRender) },
 
 	// chain-b-nooutputs is chain-b with a copy of import that declares no
 	// outputs.
 	"chain-b-nooutputs": func() {
-		l := importConverter
+		l := importMorphism
 		l.Outputs = nil
 		hypercase.Register(append([]any{project, scriptType, exportType, hypercase.Use(l, parse, resolve), own(evaluate, list, louder)}, chainFlaws...)...)
 	},
@@ -514,47 +514,47 @@ var chainRegistrations = map[string]func(){
 	// owns import and list.
 	"chain-twice-a": func() { chain(project, gridType, plainExportType, own(exportGrid)) },
 	"chain-twice-b": func() {
-		hypercase.Register(append([]any{project, scriptType, gridType, plainExportType, hypercase.Use(exportGrid), own(importConverter, list)}, chainFlaws...)...)
+		hypercase.Register(append([]any{project, scriptType, gridType, plainExportType, hypercase.Use(exportGrid), own(importMorphism, list)}, chainFlaws...)...)
 	},
 
 	// Refusals.
-	"file-value-converter": func() {
-		hypercase.Register(project, scriptType, plainExportType, own(hypercase.Converter[Export, Script]{
+	"file-value-morphism": func() {
+		hypercase.Register(project, scriptType, plainExportType, own(hypercase.Morphism[Export, Script]{
 			Name: "import", Description: "Imports the export.",
 			Run: func(_ *hypercase.T, in Export) (Script, error) { return Script{in.FS}, nil },
 		}))
 	},
 	"file-no-run": func() {
-		l := importConverter
+		l := importMorphism
 		l.Run = nil
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
 	"file-no-product": func() {
-		l := importConverter
+		l := importMorphism
 		l.Product = nil
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
 	"file-product-flat": func() {
-		l := importConverter
+		l := importMorphism
 		l.Product = []decl.Output{{Pattern: "*", Description: "A file.", Inputs: importedFrom("import")}}
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
 	"file-product-params": func() {
-		l := importConverter
+		l := importMorphism
 		l.Product = []decl.Output{{Pattern: "params/*", Description: "A parameter.", Inputs: importedFrom("import")}}
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
 	"file-product-pattern": func() {
-		l := importConverter
+		l := importMorphism
 		l.Product = []decl.Output{{Pattern: "parse/[", Description: "A broken pattern.", Inputs: importedFrom("import")}}
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
 	// file-unregistered registers no corpus type of import's product.
 	"file-unregistered": func() {
-		hypercase.Register(project, rootPkg, plainExportType, unterminated, own(importConverter))
+		hypercase.Register(project, rootPkg, plainExportType, unterminated, own(importMorphism))
 	},
 	"file-product-nodesc": func() {
-		l := importConverter
+		l := importMorphism
 		l.Product = []decl.Output{{Pattern: "parse/*", Description: " ", Inputs: importedFrom("import")}}
 		hypercase.Register(project, rootPkg, scriptType, plainExportType, unterminated, own(l))
 	},

@@ -40,13 +40,13 @@ func sheetsRegistries(link, codes string) map[string]string {
 	parsed := registry.TypeName{Spelling: "*sheet.Parsed", Path: "*example.com/sheets/sheet.Parsed"}
 	graph := registry.TypeName{Spelling: "*sheet.Graph", Path: "*example.com/sheets/sheet.Graph"}
 	corpora := []string{"sheet"}
-	// path is a test's path from the sheet, through converters.
-	path := func(converters ...string) []registry.Path {
-		return []registry.Path{{Corpus: "sheet", Converters: converters}}
+	// path is a test's path from the sheet, through morphisms.
+	path := func(morphisms ...string) []registry.Path {
+		return []registry.Path{{Corpus: "sheet", Morphisms: morphisms}}
 	}
 	errorTxt := []registry.Output{{Pattern: "error.txt", Description: "The error, and each line it points at.", Inputs: registry.InputsPositions}}
-	parse := registry.Converter{Name: "parse", Description: "Parses every cell.", Input: sheet.Type, Product: parsed, Owned: true, Corpora: corpora, Paths: path(), Outputs: errorTxt}
-	resolve := registry.Converter{Name: "resolve", Description: "Orders the cells so that each comes after the cells it refers to.", Input: parsed, Product: graph, Owned: true, Corpora: corpora, Paths: path("parse"), Outputs: errorTxt}
+	parse := registry.Morphism{Name: "parse", Description: "Parses every cell.", Input: sheet.Type, Product: parsed, Owned: true, Corpora: corpora, Paths: path(), Outputs: errorTxt}
+	resolve := registry.Morphism{Name: "resolve", Description: "Orders the cells so that each comes after the cells it refers to.", Input: parsed, Product: graph, Owned: true, Corpora: corpora, Paths: path("parse"), Outputs: errorTxt}
 	used := parse
 	used.Owned = false
 	suite := func(name, desc string, consumes registry.TypeName, paths []registry.Path, output registry.Output) registry.Suite {
@@ -69,15 +69,15 @@ func sheetsRegistries(link, codes string) map[string]string {
 		regPath("step09"): regIn("step09", registry.Registry{
 			Update: sheetsUpdate, RootPackage: true, Codes: true, Positions: true,
 			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},
-			Converters: []registry.Converter{parse, resolve},
-			Suites:     []registry.Suite{evaluate},
-			Checks:     []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some case's error."}},
+			Morphisms: []registry.Morphism{parse, resolve},
+			Suites:    []registry.Suite{evaluate},
+			Checks:    []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some case's error."}},
 		}),
 		"testdata/hypercase/go/step09/checks/codes.txt": codes,
 		regPath("step09/format"): regIn("step09", registry.Registry{
 			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
-			Converters: []registry.Converter{used},
-			Suites:     []registry.Suite{format},
+			Morphisms: []registry.Morphism{used},
+			Suites:    []registry.Suite{format},
 		}),
 		regPath("step09/cli"): regIn("step09", registry.Registry{
 			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},

@@ -1,7 +1,0 @@
-resolve errs on the script, and a gap names evaluate, before which converting stops at resolve.
--- in/resolve/error --
-A1 -> A1: cycle
--- flaws --
-circular
--- gaps --
-evaluate/go prints A1 wrongly. Waits on sheets#4.

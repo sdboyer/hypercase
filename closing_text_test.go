@@ -67,7 +67,7 @@ type claimAlone struct {
 // with that field alone set: a string to "x", a bool to true, and Does to
 // each kind of fate, as fateWords words them, with the fields a fate's
 // claims always hold beside it: a broken fate's Reruns and Unwritten name
-// its converter.
+// its morphism.
 func claimsAlone(t *testing.T) []claimAlone {
 	t.Helper()
 	var out []claimAlone
@@ -107,8 +107,8 @@ func claimsAlone(t *testing.T) []claimAlone {
 			name := f.Name
 			if f.Name == "Does" {
 				name += " " + v.String()
-				if verb, converter, _ := strings.Cut(v.String(), " "); verb == fateBroken {
-					cl.Reruns, cl.Unwritten = converter, converter
+				if verb, morphism, _ := strings.Cut(v.String(), " "); verb == fateBroken {
+					cl.Reruns, cl.Unwritten = morphism, morphism
 				}
 			}
 			out = append(out, claimAlone{name, cl})
@@ -117,16 +117,16 @@ func claimsAlone(t *testing.T) []claimAlone {
 	return out
 }
 
-// TestBrokenClaims: a broken fate's sentence names the converter Does
+// TestBrokenClaims: a broken fate's sentence names the morphism Does
 // names, which its Reruns and Unwritten name too, as the claims of every
 // broken fate the package tells do, and says once whose outcome and product
-// a normal run reads. Claims that name another converter in either are the
+// a normal run reads. Claims that name another morphism in either are the
 // package's bug, which does refuses to word.
 func TestBrokenClaims(t *testing.T) {
 	t.Parallel()
 	st := textStaging("FIXTURE_UPDATE_GOLDEN")
 	got := st.does(claims{Does: fateBroken + " l2", Reruns: "l2", Unwritten: "l2"})
-	want := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for echo: it reruns l2, whose committed outcome and product a normal run reads, and it writes nothing for the case of the converter l2, on echo's path."
+	want := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for echo: it reruns l2, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism l2, on echo's path."
 	if got != want {
 		t.Errorf("a broken fate's sentence is\n%q\nwant\n%q", got, want)
 	}
@@ -138,7 +138,7 @@ func TestBrokenClaims(t *testing.T) {
 		func() {
 			defer func() {
 				if r := recover(); r == nil {
-					t.Errorf("does words the claims %+v, whose converters disagree", cl)
+					t.Errorf("does words the claims %+v, whose morphisms disagree", cl)
 				}
 			}()
 			st.does(cl)

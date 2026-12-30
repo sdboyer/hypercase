@@ -871,8 +871,8 @@ func freshNames(regs []*registry.Registry) [][]string {
 func TestFreshNames(t *testing.T) {
 	sheet := &registry.Registry{Suites: []registry.Suite{{Name: "evaluate", Corpora: []string{"sheet"}}}}
 	parse := &registry.Registry{
-		Converters: []registry.Converter{{Name: "parse"}},
-		Suites:     []registry.Suite{{Name: "evaluate", Corpora: []string{"sheet"}}},
+		Morphisms: []registry.Morphism{{Name: "parse"}},
+		Suites:    []registry.Suite{{Name: "evaluate", Corpora: []string{"sheet"}}},
 	}
 	got := freshNames([]*registry.Registry{nil, sheet, nil, parse})
 	want := [][]string{nil, {"evaluate", "sheet"}, nil, {"parse"}}

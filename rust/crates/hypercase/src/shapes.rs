@@ -5,7 +5,7 @@
 //! [`Registration`](crate::Registration), [`Used`](crate::Used),
 //! [`Suite`](crate::Suite), [`RawSuite`](crate::RawSuite),
 //! [`Classifier`](crate::Classifier), [`Name`](crate::archive::Name),
-//! [`Converter`](crate::Converter), [`FileConverter`](crate::FileConverter)
+//! [`Morphism`](crate::Morphism), [`FileMorphism`](crate::FileMorphism)
 //! and [`T`](crate::T) show the others. Each snippet fails for that one
 //! reason.
 //!
@@ -32,15 +32,15 @@
 //! Registration::new().register([t.into()]);
 //! ```
 //!
-//! a converter, "Register was given the converter parse. Pass it to
+//! a morphism, "Register was given the morphism parse. Pass it to
 //! hypercase.Own, in the package that owns its test, or to hypercase.Use,
 //! in a package that only reads its product.":
 //!
 //! ```compile_fail,E0277
 //! # use std::sync::Arc;
 //! # use hypercase::archive::Name;
-//! # use hypercase::{Converter, Registration};
-//! let parse: Converter<String, usize> = Converter {
+//! # use hypercase::{Morphism, Registration};
+//! let parse: Morphism<String, usize> = Morphism {
 //!     name: Name::new("parse"),
 //!     description: "Counts.".to_owned(),
 //!     outputs: Vec::new(),
@@ -65,7 +65,7 @@
 //! ```
 //!
 //! Go's Use refuses a perturbation, "hypercase.Use was given the perturbation
-//! t", and anything but a converter:
+//! t", and anything but a morphism:
 //!
 //! ```compile_fail,E0277
 //! # use hypercase::archive::{Name, View};
@@ -137,15 +137,15 @@
 //! let other = Inputs::All + 2;
 //! ```
 //!
-//! A converter that returns neither a product nor an error, which Go fails
+//! A morphism that returns neither a product nor an error, which Go fails
 //! at run time, "returned no product and no error", has no way to: its run
 //! returns its product, or an error:
 //!
 //! ```compile_fail,E0308
 //! # use std::sync::Arc;
 //! # use hypercase::archive::Name;
-//! # use hypercase::Converter;
-//! let parse: Converter<String, Vec<String>> = Converter {
+//! # use hypercase::Morphism;
+//! let parse: Morphism<String, Vec<String>> = Morphism {
 //!     name: Name::new("parse"),
 //!     description: "Splits.".to_owned(),
 //!     outputs: Vec::new(),

@@ -183,9 +183,9 @@
 // Registries of the corpus root that disagree, as a run fails on them,
 // fail the report at <b>: updates of one language that run in one
 // directory with two commands, two entries of one flaw, property, corpus
-// type or converter that differ, a test more than one package claims, a
+// type or morphism that differ, a test more than one package claims, a
 // perturbation no package owns or more than one does, a test that is a
-// suite in one language and a converter in another, a test declared otherwise
+// suite in one language and a morphism in another, a test declared otherwise
 // in different languages, a suite that runs over the raw input views of
 // different corpora in different languages, a perturbation declared otherwise
 // in different languages, a type one language spells two ways, or names the
@@ -307,8 +307,8 @@
 // It opens on its matrix, and a switch shows lists of what a person has to do
 // instead, below, which the page's address then names. Its matrix has a row for
 // each input, an archive's base, grouped by its corpus's type, and runs across
-// the tests, every converter and suite, grouped by the type each consumes, both
-// in converter order, so each chain of converters stays together. A test of one
+// the tests, every morphism and suite, grouped by the type each consumes, both
+// in morphism order, so each chain of morphisms stays together. A test of one
 // name is one test of the matrix, whichever languages run it. Where the
 // matrix's tests are in more than one language, each test's header names its
 // languages. Where a test's languages' cases of an input agree, the input's
@@ -327,7 +327,7 @@
 // hand-written variants and its perturbations' variants. Each shows how many
 // cases it has, marked failed where the run fails one: its test failed or
 // panicked on it, and no gap marks it; its outcome says a probe skipped it
-// under a test with none, as a converter, whether or not a gap marks it; or a
+// under a test with none, as a morphism, whether or not a gap marks it; or a
 // gap marks it and its test passed, a gap that is closed; else gap where one is
 // a known gap, else passed; variants the test's probe skipped are counted
 // apart, as n/a. An input's variants and its paths expand into rows below it,
@@ -339,8 +339,8 @@
 // whose entry under a test shows each language's case of its own variant, once
 // or each on a line of its own, as an input's entry does; a perturbation only
 // one language lists has a row of its own variant, named with its language. A
-// variant that is no case of a hypercase says why: converting stopped at a
-// converter on the test's path, which points to the converter's entry in its
+// variant that is no case of a hypercase says why: the input stopped at a
+// morphism on the test's path, which points to the morphism's entry in its
 // row; skipped by the probe; no outcome, with the known gap that marks the
 // case, if one does; or a perturbation's that made no variant: one that
 // declined the base, with the reason the archive records, or, with neither a
@@ -351,38 +351,38 @@
 // have no case for the same reason show as one, but for those the page opens,
 // below, which show apart: among an input's variants and paths, and, under
 // tests its corpus doesn't reach, across a corpus's inputs, and, where no chain
-// of converters goes to the tests, across a type's corpora. A switch picks what
+// of morphisms goes to the tests, across a type's corpora. A switch picks what
 // a click on a hypercase does: expand its axes of more than one member, or list
 // each of its variants, as a case or with why it is none. A click expands its
 // hypercase alone: each other hypercase the rows or tests it opens cross shows
 // as one entry over them. Under the first, a hypercase with no such axis opens
 // its one variant's case, where the page opens it, and under the second, one of
 // whose variants the page opens one alone, whether its test ran on it or the
-// probe skipped it, and whose other variants are each one where converting
+// probe skipped it, and whose other variants are each one where the input
 // stopped or a perturbation's that made no variant, opens that case, unless the
 // hypercase changed since --base, where either lists its variants with their
 // changes. Another switch shows one row of variants, such as a perturbation's,
 // in every input that has it. Selecting a case opens it in a modal, which shows
 // its known gap and, with --base, how its gap changed, each named the base's
 // variant/* line where that line marks it, and its stages, on a rail: its
-// input, its variant's, each converter's case on its test's path, the first
-// where it has more than one, and its test's outputs. A file converter's stage
+// input, its variant's, each morphism's case on its test's path, the first
+// where it has more than one, and its test's outputs. A file morphism's stage
 // shows its product and the outputs its case wrote, from its one run, and a
-// value converter's shows the files its case wrote, as its product is a Go
+// value morphism's shows the files its case wrote, as its product is a Go
 // value. Two panes show the files of the two stages the rail's handles are at,
 // the left one's before the right one's; a handle moves by a click on its track
 // or on a stage, by a drag, or, focused, by the arrow keys, Home and End. Each
 // file is highlighted, or plain text, marked so, where its lexer fails on it or
 // gives tokens without end; where a lexer is stuck on a file for ten seconds,
 // the command fails and writes no page. Under a file's name is the description
-// of the output declaration of its test, or of its converter's product, that
+// of the output declaration of its test, or of its morphism's product, that
 // its path matches, where one alone does. A file on the right is marked by the
 // files and lines on the left it comes from, as the inputs files map them,
 // composed through the stages between: pointing at the file marks them, and a
 // click on a line on the left marks the files on the right that come from it,
 // until a second click. With --base, each file can show its diff since the
 // base, and each stage the files it lost; two stages whose files are laid out
-// alike, or two file converters' stages whose products' files are, can also
+// alike, or two file morphisms' stages whose products' files are, can also
 // diff file by file, each file of either. The panes show the diff the reader
 // picked where their two stages offer it, and else the first they offer. The
 // four nearest cases are buttons in the modal's corner, which the arrow keys
@@ -390,18 +390,18 @@
 // shows them, and the page's address names the case and its handles' stages.
 // With --base, they are the four nearest cases that changed, from any case, and
 // there are none where no case changed. Selecting a variant the probe skipped,
-// or one where converting stopped whose case a gap marks or has files, opens
+// or one where the input stopped whose case a gap marks or has files, opens
 // its case too, which ran nothing: it shows the variant's input, the gap, and
 // the files an earlier run left beside it, an inputs file among them, each of
-// which the run fails, but for the product of a file converter where converting
+// which the run fails, but for the product of a file morphism where the input
 // stopped, which it keeps where a gap marks the case. Selecting a variant's
 // name shows its input; an input's name, its archive, its corpus and its
 // variants, with each perturbation's description and what it gives and keeps; a
 // test's name, what each of its languages' registries declares of it: its
-// description, its owner, a converter's users and the type it makes, the type
+// description, its owner, a morphism's users and the type it makes, the type
 // it consumes, its paths, its probe and the reasons it gave, a suite's
-// classifier, the tests whose input a converter makes, its variants, its
-// outputs, and a file converter's product; and the problems hypercase found
+// classifier, the tests whose input a morphism makes, its variants, its
+// outputs, and a file morphism's product; and the problems hypercase found
 // with the corpus as it read it, each revision's named for the revision, of
 // which the page shows what it can.
 //

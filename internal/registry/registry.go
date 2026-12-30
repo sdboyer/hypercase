@@ -33,7 +33,7 @@ import (
 // Format is the version of what a registry records and of what an update
 // writes, in its harness directory, and where. It changes on any change to
 // either.
-const Format = 23
+const Format = 24
 
 // DirOf returns the harness directory of the package in pkg, of the
 // language lang, where its update writes everything it writes, a slash
@@ -100,10 +100,10 @@ type Registry struct {
 	Flaws      []Flaw      `json:"flaws"`
 	// Properties are the properties the package registers, which its
 	// hypotheses classify inputs by.
-	Properties []Property  `json:"properties"`
-	Types      []Type      `json:"types"`
-	Converters []Converter `json:"converters"`
-	Suites     []Suite     `json:"suites"`
+	Properties []Property `json:"properties"`
+	Types      []Type     `json:"types"`
+	Morphisms  []Morphism `json:"morphisms"`
+	Suites     []Suite    `json:"suites"`
 	// Checks are the corpus checks, hypotheses and cross-checks the package
 	// registers, sorted by name: an empty list for a package that registers
 	// none.
@@ -201,29 +201,29 @@ func VariantFlaws(gives, keeps, base []string) (flaws, neither []string) {
 	return flaws, nil
 }
 
-// A Converter is a registered converter, which the package owns or only
+// A Morphism is a registered morphism, which the package owns or only
 // uses.
-type Converter struct {
+type Morphism struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	// Input and Product are the types the converter goes from and to.
+	// Input and Product are the types the morphism goes from and to.
 	Input   TypeName `json:"input"`
 	Product TypeName `json:"product"`
-	// Owned records that the package owns the converter's test.
+	// Owned records that the package owns the morphism's test.
 	Owned bool `json:"owned"`
-	// File records a file converter: its product is a corpus type's input
+	// File records a file morphism: its product is a corpus type's input
 	// view, which each case commits under via/<Name>/<lang>/, beside the
-	// converter's case's files under out/<Name>/<lang>/.
+	// morphism's case's files under out/<Name>/<lang>/.
 	File bool `json:"file"`
 	// Corpora are the directories of the corpus types that reach the
-	// converter's input, under the corpus root's testdata/.
+	// morphism's input, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
-	// Paths are the paths of converters the converter's input passes
+	// Paths are the paths of morphisms the morphism's input passes
 	// through, one from each of Corpora.
 	Paths   []Path   `json:"paths"`
 	Outputs []Output `json:"outputs"`
-	// ProductFiles declares a file converter's product's files, by their
-	// paths under via/<Name>/<lang>/. Any other converter's is empty.
+	// ProductFiles declares a file morphism's product's files, by their
+	// paths under via/<Name>/<lang>/. Any other morphism's is empty.
 	ProductFiles []Output `json:"productFiles"`
 }
 
@@ -238,7 +238,7 @@ type Suite struct {
 	// Corpora are the directories of the corpus types that reach the type
 	// the suite consumes, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
-	// Paths are the paths of converters the suite's input passes through,
+	// Paths are the paths of morphisms the suite's input passes through,
 	// one from each of Corpora.
 	Paths []Path `json:"paths"`
 	// Probe records whether the suite has a probe. It is a pointer so that
@@ -250,18 +250,18 @@ type Suite struct {
 	Classifier *Classifier `json:"classifier"`
 }
 
-// A Path is the path of converters a test's input passes through from one
+// A Path is the path of morphisms a test's input passes through from one
 // corpus type, the one path the package plans from it, or from a suite's
 // Corpus.
 type Path struct {
 	// Corpus is the corpus type's directory, or the suite's Corpus, under
 	// the corpus root's testdata/.
 	Corpus string `json:"corpus"`
-	// Converters names the path's converters, the nearest to the test
+	// Morphisms names the path's morphisms, the nearest to the test
 	// first: from a sheet to a *sheet.Graph, resolve, then parse. It is
 	// empty for a test that consumes the corpus type, and for a suite over
 	// its Corpus's raw input views.
-	Converters []string `json:"converters"`
+	Morphisms []string `json:"morphisms"`
 }
 
 // A Check is a corpus check, a hypothesis or a cross-check the package
@@ -311,8 +311,8 @@ type Predicate struct {
 	// Corpora are the directories of the corpus types that reach the type
 	// it consumes, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
-	// Paths are the paths of converters the predicate's input passes
-	// through, one from each of Corpora: the converters each polarity it
+	// Paths are the paths of morphisms the predicate's input passes
+	// through, one from each of Corpora: the morphisms each polarity it
 	// gives followed.
 	Paths []Path `json:"paths"`
 }
@@ -379,15 +379,15 @@ func (r Registry) Marshal() []byte {
 		types[i] = t
 	}
 	r.Types = types
-	converters := sorted(r.Converters, func(l Converter) string { return l.Name })
-	for i, l := range converters {
+	morphisms := sorted(r.Morphisms, func(l Morphism) string { return l.Name })
+	for i, l := range morphisms {
 		l.Corpora = sorted(l.Corpora, func(n string) string { return n })
 		l.Paths = sortedPaths(l.Paths)
 		l.Outputs = sorted(l.Outputs, func(o Output) string { return o.Pattern })
 		l.ProductFiles = sorted(l.ProductFiles, func(o Output) string { return o.Pattern })
-		converters[i] = l
+		morphisms[i] = l
 	}
-	r.Converters = converters
+	r.Morphisms = morphisms
 	suites := sorted(r.Suites, func(s Suite) string { return s.Name })
 	for i, s := range suites {
 		s.Corpora = sorted(s.Corpora, func(n string) string { return n })
@@ -436,11 +436,11 @@ func sorted[T any](s []T, key func(T) string) []T {
 }
 
 // sortedPaths returns a copy of ps sorted by corpus, never nil, with each
-// path's converters in their order, never nil either.
+// path's morphisms in their order, never nil either.
 func sortedPaths(ps []Path) []Path {
 	out := sorted(ps, func(p Path) string { return p.Corpus })
 	for i, p := range out {
-		out[i].Converters = append(make([]string, 0, len(p.Converters)), p.Converters...)
+		out[i].Morphisms = append(make([]string, 0, len(p.Morphisms)), p.Morphisms...)
 	}
 	return out
 }
@@ -459,10 +459,10 @@ func (e *FormatError) Error() string {
 // records its corpus root and the patterns of its test files, as [Peek] reads
 // them; it records its update, with a directory and a command of one line;
 // it records each type by a spelling and a path, and spells only a
-// suite's input RawInput; it lists each suite and converter under a name of
+// suite's input RawInput; it lists each suite and morphism under a name of
 // its own, each corpus's directory it names is one registration admits, and a
 // test runs over each of its corpora once, and its paths are one from each, in
-// their order, and name only converters the registry lists, each once, never
+// their order, and name only morphisms the registry lists, each once, never
 // the test itself, and none for a suite over the raw input view; each output
 // declaration records one of the statements of Inputs, in a place registration
 // admits it; it lists its corpus checks, an empty list for none, each under a
@@ -548,7 +548,7 @@ func OneMatch(patterns []string, p string) int {
 const errorFile = "error.txt"
 
 // checkInputs reports the first output declaration, a suite's, a
-// converter's or a product file's, whose Inputs the update couldn't have
+// morphism's or a product file's, whose Inputs the update couldn't have
 // written: one that records none of the four statements, InputsPositions on
 // a pattern that isn't error.txt or on a product file, or InputsFunc on an
 // output pattern that matches error.txt. Registration refuses each of
@@ -578,11 +578,11 @@ func (r *Registry) checkInputs() error {
 			return err
 		}
 	}
-	for _, l := range r.Converters {
-		if err := check("converter", l.Name, "output", l.Outputs); err != nil {
+	for _, l := range r.Morphisms {
+		if err := check("morphism", l.Name, "output", l.Outputs); err != nil {
 			return err
 		}
-		if err := check("converter", l.Name, "product file", l.ProductFiles); err != nil {
+		if err := check("morphism", l.Name, "product file", l.ProductFiles); err != nil {
 			return err
 		}
 	}
@@ -624,7 +624,7 @@ func validTestFiles(p string) bool {
 }
 
 // A namedType is a type a registry names, and what names it, as a
-// disagreement says: "the input of the converter parse". suite records a
+// disagreement says: "the input of the morphism parse". suite records a
 // suite's input, the one type that may be the raw input view.
 type namedType struct {
 	what  string
@@ -633,7 +633,7 @@ type namedType struct {
 }
 
 // namedTypes returns each type the registry names, as often as it names
-// it: each corpus type, each suite's input, each converter's input and
+// it: each corpus type, each suite's input, each morphism's input and
 // product, and each predicate's input, in that order.
 func (r *Registry) namedTypes() []namedType {
 	var out []namedType
@@ -643,8 +643,8 @@ func (r *Registry) namedTypes() []namedType {
 	for _, s := range r.Suites {
 		out = append(out, namedType{"the input of the suite " + s.Name, s.Consumes, true})
 	}
-	for _, l := range r.Converters {
-		out = append(out, namedType{"the input of the converter " + l.Name, l.Input, false}, namedType{"the product of the converter " + l.Name, l.Product, false})
+	for _, l := range r.Morphisms {
+		out = append(out, namedType{"the input of the morphism " + l.Name, l.Input, false}, namedType{"the product of the morphism " + l.Name, l.Product, false})
 	}
 	for _, c := range r.Checks {
 		if c.Hypothesis != nil && c.Hypothesis.Predicate != nil {
@@ -670,19 +670,19 @@ func (r *Registry) checkTypeNames() error {
 }
 
 // checkNames reports the first name the registry lists twice among its
-// suites and converters, owned or used: registration refuses a second test,
-// or converter, of one name.
+// suites and morphisms, owned or used: registration refuses a second test,
+// or morphism, of one name.
 func (r *Registry) checkNames() error {
-	kinds := map[string]string{} // name → "suite" or "converter"
+	kinds := map[string]string{} // name → "suite" or "morphism"
 	check := func(kind, name string) error {
 		switch was, ok := kinds[name]; {
 		case !ok:
 			kinds[name] = kind
 			return nil
 		case was == kind:
-			return fmt.Errorf("the registry lists the %s %s twice, where each suite and converter a package registers, owned or used, has a name of its own", kind, name)
+			return fmt.Errorf("the registry lists the %s %s twice, where each suite and morphism a package registers, owned or used, has a name of its own", kind, name)
 		default:
-			return fmt.Errorf("the registry lists a suite and a converter named %s, where each suite and converter a package registers, owned or used, has a name of its own", name)
+			return fmt.Errorf("the registry lists a suite and a morphism named %s, where each suite and morphism a package registers, owned or used, has a name of its own", name)
 		}
 	}
 	for _, s := range r.Suites {
@@ -690,8 +690,8 @@ func (r *Registry) checkNames() error {
 			return err
 		}
 	}
-	for _, l := range r.Converters {
-		if err := check("converter", l.Name); err != nil {
+	for _, l := range r.Morphisms {
+		if err := check("morphism", l.Name); err != nil {
 			return err
 		}
 	}
@@ -725,8 +725,8 @@ func (r *Registry) checkCorpusDirs() error {
 			return err
 		}
 	}
-	for _, l := range r.Converters {
-		if err := check("converter", l.Name, l.Corpora); err != nil {
+	for _, l := range r.Morphisms {
+		if err := check("morphism", l.Name, l.Corpora); err != nil {
 			return err
 		}
 	}
@@ -740,7 +740,7 @@ func (r *Registry) checkCorpusDirs() error {
 	return nil
 }
 
-// checkCorpora reports the first test, suite or converter, owned or used,
+// checkCorpora reports the first test, suite or morphism, owned or used,
 // that the registry lists as running over one corpus twice.
 func (r *Registry) checkCorpora() error {
 	check := func(kind, name string, corpora []string) error {
@@ -756,8 +756,8 @@ func (r *Registry) checkCorpora() error {
 			return err
 		}
 	}
-	for _, l := range r.Converters {
-		if err := check("converter", l.Name, l.Corpora); err != nil {
+	for _, l := range r.Morphisms {
+		if err := check("morphism", l.Name, l.Corpora); err != nil {
 			return err
 		}
 	}
@@ -810,13 +810,13 @@ func (r *Registry) checkPropertyNames() error {
 // written: one whose property the registry doesn't list, one with no
 // predictions, or with a prediction whose test is empty, or named twice, or
 // that predicts nothing, and one whose predicate runs over a corpus twice,
-// or whose paths are not one from each corpus, naming only converters the
+// or whose paths are not one from each corpus, naming only morphisms the
 // registry lists, each once. It also reports two hypotheses whose
 // predicates classify one property.
 func (r *Registry) checkHypotheses() error {
-	converters := map[string]bool{}
-	for _, l := range r.Converters {
-		converters[l.Name] = true
+	morphisms := map[string]bool{}
+	for _, l := range r.Morphisms {
+		morphisms[l.Name] = true
 	}
 	predicated := map[string]string{} // property → the hypothesis whose predicate classifies it
 	for _, c := range r.Checks {
@@ -853,27 +853,27 @@ func (r *Registry) checkHypotheses() error {
 				return fmt.Errorf("the %s %s runs over testdata/%s/ twice, where a registry lists each corpus a predicate runs over once", what, c.Name, d)
 			}
 		}
-		if err := checkPathsOf(converters, what, c.Name, false, h.Predicate.Corpora, h.Predicate.Paths); err != nil {
+		if err := checkPathsOf(morphisms, what, c.Name, false, h.Predicate.Corpora, h.Predicate.Paths); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// checkPaths reports the first test, suite or converter, owned or used,
+// checkPaths reports the first test, suite or morphism, owned or used,
 // whose paths the update couldn't have written.
 func (r *Registry) checkPaths() error {
-	converters := map[string]bool{}
-	for _, l := range r.Converters {
-		converters[l.Name] = true
+	morphisms := map[string]bool{}
+	for _, l := range r.Morphisms {
+		morphisms[l.Name] = true
 	}
 	for _, s := range r.Suites {
-		if err := checkPathsOf(converters, "suite", s.Name, s.Raw(), s.Corpora, s.Paths); err != nil {
+		if err := checkPathsOf(morphisms, "suite", s.Name, s.Raw(), s.Corpora, s.Paths); err != nil {
 			return err
 		}
 	}
-	for _, l := range r.Converters {
-		if err := checkPathsOf(converters, "converter", l.Name, false, l.Corpora, l.Paths); err != nil {
+	for _, l := range r.Morphisms {
+		if err := checkPathsOf(morphisms, "morphism", l.Name, false, l.Corpora, l.Paths); err != nil {
 			return err
 		}
 	}
@@ -882,15 +882,15 @@ func (r *Registry) checkPaths() error {
 
 // checkPathsOf reports paths the update couldn't have written, of what is
 // named kind and name: paths not one from each of its corpora, in their
-// order, or one that names a converter not in converters, or one converter
-// twice, or, for a test, the test itself, or that names a converter where
+// order, or one that names a morphism not in morphisms, or one morphism
+// twice, or, for a test, the test itself, or that names a morphism where
 // raw says it runs over the raw input view.
-func checkPathsOf(converters map[string]bool, kind, name string, raw bool, corpora []string, paths []Path) error {
+func checkPathsOf(morphisms map[string]bool, kind, name string, raw bool, corpora []string, paths []Path) error {
 	from := []string{}
 	for _, p := range paths {
 		from = append(from, p.Corpus)
 	}
-	test := kind == "suite" || kind == "converter"
+	test := kind == "suite" || kind == "morphism"
 	noun := "test"
 	if !test {
 		noun = "predicate"
@@ -899,17 +899,17 @@ func checkPathsOf(converters map[string]bool, kind, name string, raw bool, corpo
 		return fmt.Errorf("the %s %s runs over %s, and has paths from %s, where a registry gives each %s one path from each corpus it runs over, in the same order", kind, name, dirList(corpora), dirList(from), noun)
 	}
 	for _, p := range paths {
-		if raw && len(p.Converters) > 0 {
-			return fmt.Errorf("the %s %s consumes the raw input view, and its path from testdata/%s/ names %s, where a suite over the raw input view passes through no converter", kind, name, p.Corpus, strings.Join(p.Converters, ", "))
+		if raw && len(p.Morphisms) > 0 {
+			return fmt.Errorf("the %s %s consumes the raw input view, and its path from testdata/%s/ names %s, where a suite over the raw input view passes through no morphism", kind, name, p.Corpus, strings.Join(p.Morphisms, ", "))
 		}
-		for i, l := range p.Converters {
+		for i, l := range p.Morphisms {
 			switch {
 			case test && l == name:
-				return fmt.Errorf("the %s %s's path from testdata/%s/ names the %s itself, where a test's path names the converters before it", kind, name, p.Corpus, kind)
-			case !converters[l]:
-				return fmt.Errorf("the %s %s's path from testdata/%s/ names %s, and the registry lists no converter of that name, where every converter on a %s's path is one its package registers", kind, name, p.Corpus, l, noun)
-			case slices.Contains(p.Converters[:i], l):
-				return fmt.Errorf("the %s %s's path from testdata/%s/ names %s twice, where a %s's path names each converter before it once", kind, name, p.Corpus, l, noun)
+				return fmt.Errorf("the %s %s's path from testdata/%s/ names the %s itself, where a test's path names the morphisms before it", kind, name, p.Corpus, kind)
+			case !morphisms[l]:
+				return fmt.Errorf("the %s %s's path from testdata/%s/ names %s, and the registry lists no morphism of that name, where every morphism on a %s's path is one its package registers", kind, name, p.Corpus, l, noun)
+			case slices.Contains(p.Morphisms[:i], l):
+				return fmt.Errorf("the %s %s's path from testdata/%s/ names %s twice, where a %s's path names each morphism before it once", kind, name, p.Corpus, l, noun)
 			}
 		}
 	}

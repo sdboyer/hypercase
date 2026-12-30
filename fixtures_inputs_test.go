@@ -33,13 +33,13 @@ func stating(in decl.Inputs, outputs []decl.Output) []decl.Output {
 // error.txt and stderr.txt state nothing, and importNone, import's copy
 // whose product files state nothing.
 var (
-	parseNone = func() hypercase.Converter[Script, *Parsed] {
+	parseNone = func() hypercase.Morphism[Script, *Parsed] {
 		l := parse
 		l.Outputs = stating(nil, l.Outputs)
 		return l
 	}()
-	importNone = func() hypercase.FileConverter[Export, Script] {
-		l := importConverter
+	importNone = func() hypercase.FileMorphism[Export, Script] {
+		l := importMorphism
 		l.Product = stating(nil, l.Product)
 		return l
 	}()
@@ -119,7 +119,7 @@ func viewDigest(files map[string]string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// sharedStderr is one declaration of stderr.txt, which the converter
+// sharedStderr is one declaration of stderr.txt, which the morphism
 // parseShared and the suite chatty each declare: the file comes from
 // parse/stderr, whole, in the view each one's case runs on.
 var sharedStderr = decl.Output{
@@ -132,9 +132,9 @@ var sharedStderr = decl.Output{
 
 var (
 	// parseShared is parse, declaring sharedStderr.
-	parseShared = func() hypercase.Converter[Script, *Parsed] {
+	parseShared = func() hypercase.Morphism[Script, *Parsed] {
 		l := parse
-		l.Outputs = []decl.Output{converterOutputs[0], sharedStderr}
+		l.Outputs = []decl.Output{morphismOutputs[0], sharedStderr}
 		return l
 	}()
 	// chatty follows the input's parse/ tree, as parse does, and declares
@@ -152,15 +152,15 @@ var inputsRegistrations = map[string]func(){
 			decl.Output{Pattern: "e*", Description: "A file whose name starts with e."})...)))
 	},
 	// . owns parseNone, and ./b uses it.
-	"inputs-none-converter-a": func() { ladder(project, parseNone, resolve, evaluate) },
-	"inputs-none-converter-b": func() { hypercase.Register(project, scriptType, hypercase.Use(parseNone), own(outline)) },
+	"inputs-none-morphism-a": func() { ladder(project, parseNone, resolve, evaluate) },
+	"inputs-none-morphism-b": func() { hypercase.Register(project, scriptType, hypercase.Use(parseNone), own(outline)) },
 	// . owns importNone, and ./b uses it.
 	"inputs-none-product-a": func() { chain(project, exportType, own(importNone, parse, resolve)) },
 	"inputs-none-product-b": func() {
 		hypercase.Register(append([]any{project, scriptType, exportType, hypercase.Use(importNone, parse, resolve), own(evaluate, list, louder)}, chainFlaws...)...)
 	},
 	"inputs-no-positions": func() { ladder(projectNoPositions, parse, resolve, evaluate, format, calc) },
-	// One declaration, sharedStderr, of a converter and of a suite.
+	// One declaration, sharedStderr, of a morphism and of a suite.
 	"inputs-shared": func() { ladder(project, parseShared, chatty) },
 
 	// Refusals at registration: what an output declaration's Inputs
@@ -177,23 +177,23 @@ var inputsRegistrations = map[string]func(){
 	"inputs-other": func() {
 		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "values.txt", Description: "The values.", Inputs: decl.AllInputs + 2})))
 	},
-	"inputs-converter-positions": func() {
+	"inputs-morphism-positions": func() {
 		l := parse
 		l.Outputs = []decl.Output{{Pattern: "stderr.txt", Description: "What it writes.", Inputs: decl.FromPositions}}
 		hypercase.Register(project, scriptType, own(l))
 	},
-	"inputs-converter-func": func() {
+	"inputs-morphism-func": func() {
 		l := parse
 		l.Outputs = []decl.Output{{Pattern: "*.txt", Description: "Its files.", Inputs: mapsNothing}}
 		hypercase.Register(project, scriptType, own(l))
 	},
 	"inputs-product-positions": func() {
-		l := importConverter
+		l := importMorphism
 		l.Product = []decl.Output{{Pattern: "parse/*", Description: "What parse does.", Inputs: decl.FromPositions}}
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
 	"inputs-product-other": func() {
-		l := importConverter
+		l := importMorphism
 		l.Product = []decl.Output{{Pattern: "parse/*", Description: "What parse does.", Inputs: decl.FromPositions + 1}}
 		hypercase.Register(project, scriptType, plainExportType, unterminated, hypercase.Use(l))
 	},

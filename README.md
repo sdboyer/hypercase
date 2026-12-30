@@ -91,7 +91,7 @@ what matters.
   row, whose entries show each language's case of its own variant as an input's
   entries do, marked =, ≠ or ? in the same way, by whether the languages'
   variants are alike. A case opens to the stages of its path, from its input
-  through each converter's case to its test's outputs, two side by side, each
+  through each morphism's case to its test's outputs, two side by side, each
   file on the right marked by the files and lines on the left it comes from. A
   switch shows instead lists of what the change leaves a person to do, one line
   to each item: the cases to approve, new ones first, and the changes no

@@ -10,7 +10,7 @@ use super::CorpusView;
 use crate::archive::{Name, View};
 
 /// hypercase's error: what the code under test returns, which a test writes
-/// with [`T::write_error`](crate::T::write_error), what a converter's run
+/// with [`T::write_error`](crate::T::write_error), what a morphism's run
 /// returns when its input has no product, and what a classifier, an inputs
 /// map or a corpus check returns when it fails. Any Rust error converts
 /// into it, with `?` or `into`, and so does a string. Its `Display` is its
@@ -26,10 +26,10 @@ pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 ///
 /// Its hooks, `render_error`, `codes` and `positions`, each receive an
 /// error that a test wrote with [`T::write_error`](crate::T::write_error),
-/// or that a converter's run returned, as it was given: an [`Error`]. A
+/// or that a morphism's run returned, as it was given: an [`Error`]. A
 /// hook finds an error type of its own with `downcast_ref`, and in the
 /// errors an error wraps through `source`, where Go's uses errors.As or
-/// errors.Is. A file converter's run that returns jenny's error, a
+/// errors.Is. A file morphism's run that returns jenny's error, a
 /// [`jenny::Error`], returns what its jenny's generator returned inside
 /// jenny's wrapping, which Go's errors.As follows through Unwrap: there,
 /// `downcast_ref::<jenny::Error>()` gives it, and [`jenny::Error::find`] is
@@ -74,20 +74,20 @@ pub struct Project {
     /// record one command.
     pub update_var: UpdateVar,
     /// Renders an error that a test wrote with
-    /// [`T::write_error`](crate::T::write_error), or that a converter's run
+    /// [`T::write_error`](crate::T::write_error), or that a morphism's run
     /// returned, for the case's error.txt. It receives the case's input
     /// view, so it can quote the input the error points at, and the error,
     /// and what it returns ends with a newline. Without it, error.txt is
     /// the error's text and a newline. A panic's error.txt is never
     /// rendered: it is the panic value.
     pub render_error: Option<RenderErrorFn>,
-    /// The codes of an error that a test wrote or a converter returned, for
+    /// The codes of an error that a test wrote or a morphism returned, for
     /// the codes line of the case's outcome, sorted, each once. A code is
     /// not empty, and has no space, semicolon, carriage return or newline.
     /// Without it, an outcome has no codes line.
     pub codes: Option<CodesFn>,
     /// Where in the case's input view an error that a test wrote or a
-    /// converter returned points: the ranges of an error.txt whose
+    /// morphism returned points: the ranges of an error.txt whose
     /// declaration states [`Inputs::FromPositions`]. It receives that view,
     /// the one `render_error` receives, so it can read what turns a
     /// position into a path in the view, such as a file that names the root
@@ -149,7 +149,7 @@ fn env_var_name(s: &str) -> bool {
 
 /// A span of lines in one file of a case's input view: the view
 /// [`Project::render_error`] receives, the input's view with its variant's
-/// overlay laid over it, or, past a file converter, the last one's product.
+/// overlay laid over it, or, past a file morphism, the last one's product.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Range {
     /// The file's slash path in the view: sheet/A1.
@@ -167,11 +167,11 @@ pub struct Range {
 #[derive(Clone)]
 pub enum Inputs {
     /// A map of each file to its ranges. It receives one output file, by
-    /// its path under the test's directory, or, for a file converter's
+    /// its path under the test's directory, or, for a file morphism's
     /// product, by its path in the product, and the case's input view, the
-    /// one [`Project::render_error`] receives, which past a file converter
-    /// is the last one's product; for a file converter's own declarations,
-    /// it is the converter's input view. It is called for each file of each
+    /// one [`Project::render_error`] receives, which past a file morphism
+    /// is the last one's product; for a file morphism's own declarations,
+    /// it is the morphism's input view. It is called for each file of each
     /// run of the case, so it is a function of its arguments alone. An
     /// error.txt declaration takes none. Go: InputsFunc.
     Func(InputsFn),
@@ -250,7 +250,7 @@ pub trait CorpusType: 'static {
     /// on the view of one of an archive's inputs, its base or a variant, as
     /// the run reads it, the input fails, with the panic, and nothing after
     /// that in the archive runs: no later case or variant, which skip, and
-    /// no update's write. Where it panics on a file converter's product, or,
+    /// no update's write. Where it panics on a file morphism's product, or,
     /// in a normal run, on what a perturbation makes now of a variant whose
     /// committed inputs differ from it, the case that asked for the value
     /// fails, as a case that panics does, and the run goes on with the

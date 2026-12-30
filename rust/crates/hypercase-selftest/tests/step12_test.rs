@@ -104,8 +104,8 @@ polarity cells/loop/perturbation/looped/rust: P, by the predicate through parse
 polarity cells/loop: P, stated and by the predicate through parse
 polarity cells/missing/perturbation/looped/rust: P, by the predicate through parse
 polarity cells/missing: neither, by the predicate through parse
-polarity cells/negative/perturbation/looped/rust: unclassified; converting stopped at parse before the predicate (known gap: cells/negative/perturbation/looped/rust parse)
-polarity cells/negative: anti-P, stated; converting stopped at parse before the predicate (known gap: cells/negative parse)
+polarity cells/negative/perturbation/looped/rust: unclassified; the input stopped at parse before the predicate (known gap: cells/negative/perturbation/looped/rust parse)
+polarity cells/negative: anti-P, stated; the input stopped at parse before the predicate (known gap: cells/negative parse)
 polarity cells/twice/perturbation/looped/rust: P, by the predicate through parse
 polarity cells/twice/variant/cycle: P, stated and by the predicate through parse
 polarity cells/twice: anti-P, stated and by the predicate through parse
@@ -137,7 +137,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
         let reg = text(s.read("testdata/hypercase/rust/_top/registry.json"));
         for want in [
             "\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],".to_owned(),
-            format!("\"hypothesis\": {{\n        \"property\": \"circular\",\n        \"predicate\": {{\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {{\n            \"spelling\": \"{HYP_PARSED_SPELLING}\",\n            \"path\": \"{HYP_PARSED_TYPE}\"\n          }},\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {{\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }}\n          ]\n        }},"),
+            format!("\"hypothesis\": {{\n        \"property\": \"circular\",\n        \"predicate\": {{\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {{\n            \"spelling\": \"{HYP_PARSED_SPELLING}\",\n            \"path\": \"{HYP_PARSED_TYPE}\"\n          }},\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {{\n              \"corpus\": \"cells\",\n              \"morphisms\": [\n                \"parse\"\n              ]\n            }}\n          ]\n        }},"),
             "{\n            \"test\": \"resolve\",\n            \"p\": \"passed; codes S201\",\n            \"antiP\": \"passed\",\n            \"sameOutcome\": false\n          }".to_owned(),
             "{\n            \"test\": \"format\",\n            \"p\": \"\",\n            \"antiP\": \"\",\n            \"sameOutcome\": true\n          }".to_owned(),
             "\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": null,".to_owned(),
@@ -335,7 +335,7 @@ fn test_hypothesis_variant_gap() {
 /// interest is anti-P to it, and resolve's outcome is what circular
 /// predicts of an anti-P input, so no violation moves. The polarity line
 /// moves, naming parse, which is where the diff between the two commits
-/// shows the bug. circular-stated, which reads no converter, doesn't move.
+/// shows the bug. circular-stated, which reads no morphism, doesn't move.
 /// Where interest states circular, the statement and the predicate
 /// disagree, and the hypothesis fails every run, naming parse.
 #[test]
@@ -531,8 +531,8 @@ fn test_hypothesis_relations() {
 
 /// A hypothesis that can't be evaluated fails every run, updates included,
 /// and an update then writes no findings for it: a predicate that errs or
-/// panics, naming each input and the converters it followed; a hypothesis
-/// that classifies no input P or anti-P; a predicted stopped converter on
+/// panics, naming each input and the morphisms it followed; a hypothesis
+/// that classifies no input P or anti-P; a predicted stopped morphism on
 /// none of the predicted test's paths, where the package registers the
 /// test. So does a statement the predicate's neither disagrees with, and an
 /// input whose test ran and ended before the predicate. A prediction of a
@@ -542,7 +542,7 @@ fn test_hypothesis_relations() {
 /// registers are a stale entry, which a normal run fails on, and an update
 /// deletes. A predicate over a type nothing reaches fails the run before
 /// any case runs. A predicate over the corpus type follows no
-/// converter, and its polarities say so.
+/// morphism, and its polarities say so.
 ///
 /// Go's hyp-predicate-no-polarity gives a polarity that is none of the
 /// three, which no Polarity is here, as a compile_fail doctest of
@@ -829,8 +829,8 @@ fn test_hypothesis_unsettled() {
         for (old, new, n) in [
             // show's path
             (
-                "\"converters\": [\n            \"parse\"\n          ]".to_owned(),
-                "\"converters\": []".to_owned(),
+                "\"morphisms\": [\n            \"parse\"\n          ]".to_owned(),
+                "\"morphisms\": []".to_owned(),
                 1,
             ),
             // count's corpus, and its path's
@@ -1188,7 +1188,7 @@ fn other_hypothesis_harness(
     g.root_package = true;
     g.properties = Vec::new();
     g.types = types;
-    g.converters = Vec::new();
+    g.morphisms = Vec::new();
     g.suites = vec![suite];
     g.checks = Some(Vec::new());
     s.write(
@@ -1223,7 +1223,7 @@ fn test_hypothesis_other_language_variants() {
             corpora: vec!["cells".to_owned()],
             paths: vec![registry::Path {
                 corpus: "cells".to_owned(),
-                converters: Vec::new(),
+                morphisms: Vec::new(),
             }],
             probe: Some(false),
             outputs: Vec::new(),
@@ -1329,7 +1329,7 @@ fn test_hypothesis_other_language_corpus() {
             corpora: vec!["grid".to_owned()],
             paths: vec![registry::Path {
                 corpus: "grid".to_owned(),
-                converters: Vec::new(),
+                morphisms: Vec::new(),
             }],
             probe: Some(false),
             outputs: Vec::new(),
@@ -1423,7 +1423,7 @@ fn test_hypothesis_other_language_test() {
             corpora: vec!["cells".to_owned()],
             paths: vec![registry::Path {
                 corpus: "cells".to_owned(),
-                converters: Vec::new(),
+                morphisms: Vec::new(),
             }],
             probe: Some(false),
             outputs: Vec::new(),

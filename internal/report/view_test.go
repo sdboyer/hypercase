@@ -158,14 +158,14 @@ func writerOf(t testing.TB, d *registry.Declared, corpus string, m archive.Membe
 }
 
 // endStateTests are tests of each kind a model holds: declared, as a suite
-// or a converter, with or without error.txt among its outputs, with paths
-// that have converters, paths that have none, or none recorded, and, for a
+// or a morphism, with or without error.txt among its outputs, with paths
+// that have morphisms, paths that have none, or none recorded, and, for a
 // suite, with a probe or without one; and named only by cases.
 func endStateTests() []view.Test {
 	var tests []view.Test
-	for _, kind := range []string{view.Suite, view.Converter, ""} {
+	for _, kind := range []string{view.Suite, view.Morphism, ""} {
 		for _, outputs := range [][]view.Output{nil, {{Pattern: "error.txt"}}, {{Pattern: "*.txt"}}, {{Pattern: "values.txt"}}} {
-			for _, paths := range [][]view.Path{nil, {{Corpus: "a", Converters: []string{}}}, {{Corpus: "a", Converters: []string{"r/go", "q/go", "p/go"}}, {Corpus: "b", Converters: []string{"p/go"}}}} {
+			for _, paths := range [][]view.Path{nil, {{Corpus: "a", Morphisms: []string{}}}, {{Corpus: "a", Morphisms: []string{"r/go", "q/go", "p/go"}}, {Corpus: "b", Morphisms: []string{"p/go"}}}} {
 				probes := []*bool{nil}
 				if kind == view.Suite {
 					probes = []*bool{new(true), new(false)}
@@ -181,7 +181,7 @@ func endStateTests() []view.Test {
 
 // endStateCases are one case of each outcome a test's cases take, each of
 // endStateTests' test: each state, passed and failed with no code, one and
-// two, stopped at a converter on a path and by one on none, and passed with
+// two, stopped at a morphism on a path and by one on none, and passed with
 // no code and with one twice over.
 var endStateCases = func() []view.Case {
 	cases := []view.Case{
@@ -214,19 +214,19 @@ func TestEndStatesGenerated(t *testing.T) {
 	t.Parallel()
 	order := archive.States
 	key := func(es view.EndState) string {
-		return fmt.Sprintf("%s %q %s", es.State, es.Codes, es.Converter)
+		return fmt.Sprintf("%s %q %s", es.State, es.Codes, es.Morphism)
 	}
 	reaches := func(es view.EndState, kase view.Case) bool {
 		return es.State == kase.State &&
 			strings.Join(es.Codes, " ") == strings.Join(kase.Codes, " ") &&
-			(kase.State != archive.Stopped || es.Converter == archive.NewTestID(kase.Detail, lang.Go).String())
+			(kase.State != archive.Stopped || es.Morphism == archive.NewTestID(kase.Detail, lang.Go).String())
 	}
 	for _, c := range endStateTests() {
 		declared := c.Kind != ""
 		declaresError := slices.ContainsFunc(c.Outputs, func(o view.Output) bool { return o.Pattern == "error.txt" || o.Pattern == "*.txt" })
 		var onPaths []string
 		for _, p := range c.Paths {
-			onPaths = append(onPaths, p.Converters...)
+			onPaths = append(onPaths, p.Morphisms...)
 		}
 		// predicted is the basis the declaration gives each state it
 		// predicts, by key, whether a case reaches it or not.
@@ -239,7 +239,7 @@ func TestEndStatesGenerated(t *testing.T) {
 			m[key(view.EndState{State: archive.Failed})] = view.Possible
 			m[key(view.EndState{State: archive.Panicked})] = view.Possible
 			for _, l := range onPaths {
-				m[key(view.EndState{State: archive.Stopped, Converter: l})] = view.Possible
+				m[key(view.EndState{State: archive.Stopped, Morphism: l})] = view.Possible
 			}
 			if c.Kind == view.Suite && *c.Probe {
 				m[key(view.EndState{State: archive.Skipped})] = view.Possible
@@ -314,21 +314,21 @@ func TestEndStatesGenerated(t *testing.T) {
 }
 
 // TestViewMisplacedGaps: a gap that marks a case that ran nothing, one the
-// probe skipped or one where converting stopped, is misplaced, not a known
+// probe skipped or one where the input stopped, is misplaced, not a known
 // gap: its case is misplaced and no known gap, and the model has a problem
 // of it, at the gap, saying why the case ran nothing, which names the case
 // by its address. One that marks a case its test failed on makes it a known
 // gap.
 func TestViewMisplacedGaps(t *testing.T) {
 	sheet := []string{"sheet"}
-	suite := func(name string, converters ...string) registry.Suite {
-		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: converters}}, Probe: new(true)}
+	suite := func(name string, morphisms ...string) registry.Suite {
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Morphisms: morphisms}}, Probe: new(true)}
 	}
 	reg := &registry.Registry{
-		Format:     registry.Format,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
-		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
-		Suites:     []registry.Suite{suite("calc", "parse"), suite("format", "parse"), suite("evaluate", "parse")},
+		Format:    registry.Format,
+		Types:     []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Morphisms: []registry.Morphism{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
+		Suites:    []registry.Suite{suite("calc", "parse"), suite("format", "parse"), suite("evaluate", "parse")},
 	}
 	regs := declare(t, map[string]*registry.Registry{".": reg})
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
@@ -349,7 +349,7 @@ func TestViewMisplacedGaps(t *testing.T) {
 	}
 	for _, p := range []view.Problem{
 		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc/go, and the test's probe skipped it: no formulas, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#calc/go"},
-		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format/go, and converting stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#format/go"},
+		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format/go, and the input stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#format/go"},
 	} {
 		if !slices.Contains(m.Problems, p) {
 			t.Errorf("no problem %+v among %+v", p, m.Problems)
@@ -363,16 +363,16 @@ func TestViewMisplacedGaps(t *testing.T) {
 }
 
 // TestMisplacedSharedGapsOrder: a variant/* line that marks the cases of
-// many hand-written variants, each where converting stopped, gives a
+// many hand-written variants, each where the input stopped, gives a
 // problem of each case at the one line, and the problems come by the case's
 // address, whatever order the archive holds the variants in.
 func TestMisplacedSharedGapsOrder(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := &registry.Registry{
-		Format:     registry.Format,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
-		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
-		Suites:     []registry.Suite{{Name: "format", Description: "Formats.", Consumes: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(true)}},
+		Format:    registry.Format,
+		Types:     []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Morphisms: []registry.Morphism{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
+		Suites:    []registry.Suite{{Name: "format", Description: "Formats.", Consumes: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{"parse"}}}, Probe: new(true)}},
 	}
 	x := "A sheet.\n-- in/sheet/A1 --\n1\n" +
 		"-- gaps --\nformat/go format should take a sheet of one cell\nvariant/* format/go format should take a sheet of one cell\n" +
@@ -409,15 +409,15 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 func TestMisplacedGapsLineOrder(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := &registry.Registry{
-		Format:     registry.Format,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
-		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
+		Format:    registry.Format,
+		Types:     []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Morphisms: []registry.Morphism{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 	}
 	x := "A sheet.\n-- in/sheet/A1 --\n1\n"
 	gaps, outs := "", ""
 	for i := 1; i <= 10; i++ {
 		name := fmt.Sprintf("format%d", i)
-		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Formats.", Consumes: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(true)})
+		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Formats.", Consumes: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{"parse"}}}, Probe: new(true)})
 		gaps += fmt.Sprintf("%s %s should run where parse fails\n", archive.NewTestID(name, lang.Go), name)
 		outs += fmt.Sprintf("-- %s --\nstopped parse\n", archive.InputID{}.Out(archive.NewTestID(name, lang.Go), archive.OutcomeFile))
 	}
@@ -691,7 +691,7 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 // variant, and they differ. On b, only Go's case is written, so b is
 // unpaired, with Rust's test, which has no case. On c, a gap marks Rust's
 // case, so c is exempt, with Rust's test, whose gap exempts it, though the
-// cases differ. import, a file converter, commits products that differ in
+// cases differ. import, a file morphism, commits products that differ in
 // sheet/A1, which the input names as a product's file, apart from the
 // case's files under out/. Only Go runs format, so it has none. The sheet
 // corpus has a variant pair for each archive whose variants of looped some
@@ -704,7 +704,7 @@ func TestViewLangChecks(t *testing.T) {
 	reg := func(spell func(string) registry.TypeName) *registry.Registry {
 		sheet, csv := spell("Sheet"), spell("CSV")
 		suite := func(name string) registry.Suite {
-			return registry.Suite{Name: name, Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}
+			return registry.Suite{Name: name, Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}
 		}
 		return &registry.Registry{
 			Format: registry.Format,
@@ -714,14 +714,14 @@ func TestViewLangChecks(t *testing.T) {
 					{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
 				}},
 			},
-			Converters: []registry.Converter{{Name: "import", Description: "Imports a CSV.", Input: csv, Product: sheet, Owned: true, File: true,
-				Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv", Converters: []string{}}}, Outputs: []registry.Output{},
+			Morphisms: []registry.Morphism{{Name: "import", Description: "Imports a CSV.", Input: csv, Product: sheet, Owned: true, File: true,
+				Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv", Morphisms: []string{}}}, Outputs: []registry.Output{},
 				ProductFiles: []registry.Output{{Pattern: "sheet/*", Description: "A cell.", Inputs: registry.InputsAll}}}},
 			Suites: []registry.Suite{suite("evaluate")},
 		}
 	}
 	goReg := reg(func(t string) registry.TypeName { return registry.TypeName{Spelling: "a." + t, Path: "a." + t} })
-	goReg.Suites = append(goReg.Suites, registry.Suite{Name: "format", Description: "Runs.", Consumes: goReg.Suites[0].Consumes, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}})
+	goReg.Suites = append(goReg.Suites, registry.Suite{Name: "format", Description: "Runs.", Consumes: goReg.Suites[0].Consumes, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}})
 	regs := declareRegs(t,
 		regAt(t, lang.Go, ".", goReg),
 		regAt(t, rust, "sheets", reg(func(t string) registry.TypeName { return registry.TypeName{Spelling: "a::" + t, Path: "a::" + t} })),
@@ -833,7 +833,7 @@ func TestViewLangChecksUnwritten(t *testing.T) {
 			Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
 				{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
 			}}},
-			Suites: []registry.Suite{{Name: "evaluate", Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}},
+			Suites: []registry.Suite{{Name: "evaluate", Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}},
 		}
 	}
 	regs := declareRegs(t, regAt(t, lang.Go, ".", reg(lang.Go)), regAt(t, rust, "sheets", reg(rust)), regAt(t, zig, "zig", reg(zig)))
@@ -896,7 +896,7 @@ func TestViewLangChecksMarked(t *testing.T) {
 			Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
 				{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
 			}}},
-			Suites: []registry.Suite{{Name: "evaluate", Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}},
+			Suites: []registry.Suite{{Name: "evaluate", Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}},
 		}
 	}
 	regs := declareRegs(t, regAt(t, lang.Go, ".", reg(lang.Go)), regAt(t, rust, "sheets", reg(rust)), regAt(t, zig, "zig", reg(zig)))
@@ -1164,21 +1164,21 @@ func TestViewVariantGapStates(t *testing.T) {
 
 // TestViewTypesByLanguage: the model has one type node for each set of
 // types that names the project gives relate, here the directory sheet and
-// the converter parse, which list each language's type as the language
+// the morphism parse, which list each language's type as the language
 // spells it, with its full path. Every test of the set, in either
 // language, consumes or makes the node, and the corpus's type is the node
 // of its type in every language.
 func TestViewTypesByLanguage(t *testing.T) {
 	const rust = "rust"
 	reg := func(sheet, parsed registry.TypeName) *registry.Registry {
-		sheets, paths := []string{"sheet"}, []registry.Path{{Corpus: "sheet", Converters: []string{}}}
+		sheets, paths := []string{"sheet"}, []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}
 		return &registry.Registry{
 			Format: registry.Format,
 			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{}}},
-			Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: sheet, Product: parsed, Owned: true,
+			Morphisms: []registry.Morphism{{Name: "parse", Description: "Parses.", Input: sheet, Product: parsed, Owned: true,
 				Corpora: sheets, Paths: paths, Outputs: []registry.Output{}, ProductFiles: []registry.Output{}}},
 			Suites: []registry.Suite{{Name: "evaluate", Description: "Evaluates.", Consumes: parsed, Corpora: sheets,
-				Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(false), Outputs: []registry.Output{}}},
+				Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{"parse"}}}, Probe: new(false), Outputs: []registry.Output{}}},
 		}
 	}
 	regs := declareRegs(t,
@@ -1226,24 +1226,24 @@ func TestViewTypesByLanguage(t *testing.T) {
 }
 
 // TestSnapshotNoProbe: a test skips nothing where a registry claims it
-// with no probe, as a converter or as a suite whose registry records none,
-// or where it is a converter no registry owns; not where the claim has a
+// with no probe, as a morphism or as a suite whose registry records none,
+// or where it is a morphism no registry owns; not where the claim has a
 // probe, or no registry declares it.
 func TestSnapshotNoProbe(t *testing.T) {
 	s := &snapshot{
 		tests: map[archive.TestID]*aTest{
-			archive.NewTestID("converter", lang.Go): {noProbe: true},
-			archive.NewTestID("probed", lang.Go):    {},
+			archive.NewTestID("morphism", lang.Go): {noProbe: true},
+			archive.NewTestID("probed", lang.Go):   {},
 		},
-		usedConverters: map[archive.TestID]bool{archive.NewTestID("used", lang.Go): true},
+		usedMorphisms: map[archive.TestID]bool{archive.NewTestID("used", lang.Go): true},
 	}
-	for name, want := range map[string]bool{"converter": true, "probed": false, "used": true, "nobody": false} {
+	for name, want := range map[string]bool{"morphism": true, "probed": false, "used": true, "nobody": false} {
 		if got := s.noProbe(archive.NewTestID(name, lang.Go)); got != want {
 			t.Errorf("noProbe(%q) = %v, want %v", name, got, want)
 		}
 	}
 	skipped := &caseAt{known: true, outcome: archive.Outcome{State: archive.Skipped}}
-	if !s.runs(caseKey{test: archive.NewTestID("converter", lang.Go)}, skipped) || s.runs(caseKey{test: archive.NewTestID("probed", lang.Go)}, skipped) {
+	if !s.runs(caseKey{test: archive.NewTestID("morphism", lang.Go)}, skipped) || s.runs(caseKey{test: archive.NewTestID("probed", lang.Go)}, skipped) {
 		t.Error("a skipped case runs in a test that skips nothing alone")
 	}
 }
@@ -1251,28 +1251,28 @@ func TestSnapshotNoProbe(t *testing.T) {
 // TestNoProbeAgrees: the loader's rule of which tests skip nothing, which
 // decides the files and inputs maps of a skipped case, and the model's,
 // Test.NoProbe, which decides whether the run fails it as a case, agree on
-// every test, over registries that declare it as an owned converter, one
-// another package uses too, a converter packages only use, and a suite
+// every test, over registries that declare it as an owned morphism, one
+// another package uses too, a morphism packages only use, and a suite
 // with a probe and one with none.
 func TestNoProbeAgrees(t *testing.T) {
 	sheet := []string{"sheet"}
 	paths := []registry.Path{{Corpus: "sheet"}}
-	converter := func(name string, owned bool) registry.Converter {
-		return registry.Converter{Name: name, Description: "Converters.", Input: registry.TypeName{Spelling: "a.In", Path: "a.In"}, Product: registry.TypeName{Spelling: "a.Out", Path: "a.Out"}, Owned: owned, Corpora: sheet, Paths: paths}
+	morphism := func(name string, owned bool) registry.Morphism {
+		return registry.Morphism{Name: name, Description: "Morphisms.", Input: registry.TypeName{Spelling: "a.In", Path: "a.In"}, Product: registry.TypeName{Spelling: "a.Out", Path: "a.Out"}, Owned: owned, Corpora: sheet, Paths: paths}
 	}
 	suite := func(name string, probe *bool) registry.Suite {
 		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Spelling: "a.In", Path: "a.In"}, Corpora: sheet, Paths: paths, Probe: probe}
 	}
 	a := &registry.Registry{
-		Format:     registry.Format,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.In", Path: "a.In"}}},
-		Converters: []registry.Converter{converter("owned", true), converter("used", false), converter("ownedused", true), converter("usedtwice", false)},
-		Suites:     []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false))},
+		Format:    registry.Format,
+		Types:     []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.In", Path: "a.In"}}},
+		Morphisms: []registry.Morphism{morphism("owned", true), morphism("used", false), morphism("ownedused", true), morphism("usedtwice", false)},
+		Suites:    []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false))},
 	}
 	b := &registry.Registry{
-		Format:     registry.Format,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.In", Path: "a.In"}}},
-		Converters: []registry.Converter{converter("ownedused", false), converter("usedtwice", false)},
+		Format:    registry.Format,
+		Types:     []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.In", Path: "a.In"}}},
+		Morphisms: []registry.Morphism{morphism("ownedused", false), morphism("usedtwice", false)},
 	}
 	regs := declare(t, map[string]*registry.Registry{"a": a, "b": b})
 	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}

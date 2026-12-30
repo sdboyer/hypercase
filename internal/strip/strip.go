@@ -97,7 +97,7 @@ type Gap struct {
 	Gaps string
 	Line int
 	// Files are the paths of the case's files left, in the order of the
-	// files given: its out/<test>/… and, for a file converter, its
+	// files given: its out/<test>/… and, for a file morphism, its
 	// via/<test>/…; or a variant's in/…, delete and declined.
 	Files []string
 }

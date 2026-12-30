@@ -1,6 +1,6 @@
 $ go test -run=TestCorpus/script/yes$/  # probe-none
     testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
-                    "converters": []
+                    "morphisms": []
                   }
                 ],
         -       "probe": true,

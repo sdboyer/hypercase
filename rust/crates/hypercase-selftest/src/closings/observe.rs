@@ -55,7 +55,7 @@ use std::rc::Rc;
 
 use hypercase::testkit::Observed;
 
-use super::{CaseKey, ConverterKey, Indexed, NoteCheck};
+use super::{CaseKey, Indexed, MorphismKey, NoteCheck};
 
 /// A claim's check: what is wrong with the claim, by what the runs did,
 /// or that it holds. Go: claimCheck's check, whose unobserved has no
@@ -77,10 +77,10 @@ impl Verdict {
 
 /// What the runs did, which a claim's check observes: every case's record
 /// in the update, and the note's case's, the archive after it, the
-/// converters whose functions it ran, the perturbations the registries it
+/// morphisms whose functions it ran, the perturbations the registries it
 /// wrote record a package owns, and each case's record in the normal run
 /// after it, where the scenario runs one; and of the normal run before it,
-/// each case's record and the converters whose functions it ran, in its
+/// each case's record and the morphisms whose functions it ran, in its
 /// staging of an input as its update stages it too. Go: updated.
 ///
 /// Its private field keeps code outside this module from building one:
@@ -92,11 +92,11 @@ pub struct Updated {
     pub case: Observed,
     pub cases: BTreeMap<CaseKey, Observed>,
     pub after: Rc<Indexed>,
-    pub converters: BTreeSet<ConverterKey>,
+    pub morphisms: BTreeSet<MorphismKey>,
     pub owners: BTreeSet<String>,
     pub post: BTreeMap<CaseKey, Observed>,
     pub normal: BTreeMap<CaseKey, Observed>,
-    pub normal_converters: BTreeSet<ConverterKey>,
+    pub normal_morphisms: BTreeSet<MorphismKey>,
     /// Keeps code outside this module from building one.
     seal: (),
 }
@@ -107,19 +107,19 @@ impl Updated {
         after: Rc<Indexed>,
         owners: BTreeSet<String>,
         cases: BTreeMap<CaseKey, Observed>,
-        converters: BTreeSet<ConverterKey>,
+        morphisms: BTreeSet<MorphismKey>,
         normal: BTreeMap<CaseKey, Observed>,
-        normal_converters: BTreeSet<ConverterKey>,
+        normal_morphisms: BTreeSet<MorphismKey>,
     ) -> Updated {
         Updated {
             case: Observed::default(),
             cases,
             after,
-            converters,
+            morphisms,
             owners,
             post: BTreeMap::new(),
             normal,
-            normal_converters,
+            normal_morphisms,
             seal: (),
         }
     }

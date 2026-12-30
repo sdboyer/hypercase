@@ -17,8 +17,8 @@
 // section's marker line starts with, and isn't "all inputs".
 //
 // The file names a section without the language of the hypercase that
-// wrote it, as Written writes it: a file of a file converter's product
-// without the language of the converter's case, via/parse/cells/A1 for the
+// wrote it, as Written writes it: a file of a file morphism's product
+// without the language of the morphism's case, via/parse/cells/A1 for the
 // section via/parse/go/cells/A1 in Go's inputs file, and for
 // via/parse/rust/cells/A1 in Rust's; and a section of a perturbation's
 // variant without the variant's language, perturbation/looped/in/sheet/A1
@@ -50,7 +50,7 @@ const Name = "inputs"
 // A File is the reverse map of one output file.
 type File struct {
 	// Path names the output file: its path under its test's directory, or,
-	// for a file converter's product file, via/<converter>/<path>, as
+	// for a file morphism's product file, via/<morphism>/<path>, as
 	// Product writes it of the base.
 	Path string
 	// All records that the file depends on all of the case's inputs, as
@@ -63,7 +63,7 @@ type File struct {
 // A Range is lines of one archive section.
 type Range struct {
 	// Section is the section's whole name, as in/sheet/A1, or, for a file
-	// of a file converter's product, its name as Product writes it, as
+	// of a file morphism's product, its name as Product writes it, as
 	// via/parse/cells/A1.
 	Section string
 	// Start and End are the first and last lines, counted from 1, End
@@ -105,17 +105,17 @@ func (f File) Lines() []string {
 const allLine = "all inputs"
 
 // Product returns how an inputs file names the file at p, a path in the
-// product of the file converter named converter, in the input in:
-// via/<converter>/<p>, after the input's prefix as Written writes it. It
+// product of the file morphism named morphism, in the input in:
+// via/<morphism>/<p>, after the input's prefix as Written writes it. It
 // is the name of the section that commits the file, less the languages
 // Written leaves out.
-func Product(in archive.InputID, converter, p string) string {
-	return prefix(in) + archive.Via + "/" + converter + "/" + p
+func Product(in archive.InputID, morphism, p string) string {
+	return prefix(in) + archive.Via + "/" + morphism + "/" + p
 }
 
 // Written returns how an inputs file names the section m: m's name, less
-// the language of a file converter's case, via/<converter>/<p> for
-// via/<converter>/<lang>/<p>, and less the language of a perturbation's
+// the language of a file morphism's case, via/<morphism>/<p> for
+// via/<morphism>/<lang>/<p>, and less the language of a perturbation's
 // variant, perturbation/<name>/ for the prefix perturbation/<name>/<lang>/.
 // Each is the language of a case that reads the section.
 func Written(m archive.Member) string {
@@ -138,10 +138,10 @@ func prefix(in archive.InputID) string {
 // Resolve returns the reverse map, of a file of a case of test, with each
 // name the inputs file writes as Written does resolved to the name of the
 // section it names, in test's language: its path, where product reports
-// that test is a file converter and the path is a file of its product,
+// that test is a file morphism and the path is a file of its product,
 // via/<test>/<p>; and each range's section, the language of a
 // perturbation's variant after perturbation/<name>/, and that of a file
-// converter's case after via/<converter>/ in an input. Any other name is
+// morphism's case after via/<morphism>/ in an input. Any other name is
 // left as it is, and so is one that isn't UTF-8, as no section's name is.
 // A name of a section the archive doesn't commit in that language resolves
 // to a section the archive doesn't have. A name an inputs file wrote with
@@ -163,7 +163,7 @@ func (f File) Resolve(test archive.TestID, product bool) File {
 // section returns the name of the section that a range's section, as an
 // inputs file of a case of the language lang writes it, names: lang after
 // perturbation/<name>/, and, after the input's prefix, lang after
-// via/<converter>/ where a path follows. Any other name is the section of
+// via/<morphism>/ where a path follows. Any other name is the section of
 // that name.
 func section(name, lang string) string {
 	if !utf8.ValidString(name) {
@@ -181,9 +181,9 @@ func section(name, lang string) string {
 		}
 	}
 	below, ok := strings.CutPrefix(rest, archive.Via+"/")
-	converter, p, _ := strings.Cut(below, "/")
-	if ok && converter != "" && p != "" {
-		rest = archive.Via + "/" + converter + "/" + lang + "/" + p
+	morphism, p, _ := strings.Cut(below, "/")
+	if ok && morphism != "" && p != "" {
+		rest = archive.Via + "/" + morphism + "/" + lang + "/" + p
 	}
 	return pre + rest
 }

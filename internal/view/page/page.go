@@ -147,7 +147,7 @@ func isHash(name, commit string) bool {
 // Files returns, for each archive, by path, each of its sections that is a
 // file a case shows, by section name, as HTML: each file of a variant's
 // input, under in/, and each file of a case, under out/<test>/<lang>/ and
-// via/<converter>/<lang>/, but its outcome and inputs files, which hold no
+// via/<morphism>/<lang>/, but its outcome and inputs files, which hold no
 // output.
 // A section that isn't UTF-8, or that the loader dropped, is left out. An
 // inputs file a case lists among its files, one beside a case the run

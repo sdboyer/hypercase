@@ -241,7 +241,7 @@ fn test_unwritable_case() {
                 "via",
                 "The run returns an output under via/.",
                 "-- in/do/out/via/echo/b.txt --\nx\n",
-                "The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file converter's product.",
+                "The test wrote a file at via/echo/b.txt, under via/, where an inputs file names a file morphism's product.",
             ),
             (
                 "render",
@@ -512,7 +512,7 @@ fn test_problems_of_form() {
         let want = [
             "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:\n",
             "ni/do/out/values.txt: ni is not one of the framework's top-level names",
-            "via/A1: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>",
+            "via/A1: a product belongs under its morphism and the language of the hypercase that ran it, as via/<morphism>/<lang>/<tree>/<file>",
             "via/import/rust/A1: a product's file belongs in a tree, as via/import/rust/<tree>/<file>",
             "via/import/rust/params/x: the tree name params is reserved in every input view, a product's included",
             "in/do/out/values.txt: the section appears twice",

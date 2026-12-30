@@ -765,7 +765,7 @@ impl Snapshot {
     }
 }
 
-/// Every test the registries list, a converter that packages only use among
+/// Every test the registries list, a morphism that packages only use among
 /// them, and every test a case or a gap names that none lists, by name and
 /// language, with whether the project of the registry that declares each
 /// supplies Codes. Go: viewTests.
@@ -789,13 +789,13 @@ fn view_tests(
             })
             .collect()
     };
-    // A path's converters are in the language of its test.
+    // A path's morphisms are in the language of its test.
     let paths = |ps: &[registry::Path], lang: &str| -> Vec<view::Path> {
         ps.iter()
             .map(|p| view::Path {
                 corpus: p.corpus.clone(),
-                converters: p
-                    .converters
+                morphisms: p
+                    .morphisms
                     .iter()
                     .map(|l| TestId::new(l, lang).to_string())
                     .collect(),
@@ -827,7 +827,7 @@ fn view_tests(
                 codes.insert(t.id.clone(), owner.registry.codes);
             }
             None => {
-                // A converter that packages only use: the first user's
+                // A morphism that packages only use: the first user's
                 // entry, with every user's corpora and paths.
                 codes.insert(t.id.clone(), t.uses[0].reg.registry.codes);
             }
@@ -846,8 +846,8 @@ fn view_tests(
                     });
                 }
             }
-            registry::TestEntry::Converter(l) => {
-                c.kind = view::CONVERTER.to_owned();
+            registry::TestEntry::Morphism(l) => {
+                c.kind = view::MORPHISM.to_owned();
                 c.description = text(l.description.as_bytes());
                 c.from = d.input_type(t).id.clone();
                 c.to = d.product_type(t).map(|n| n.id.clone()).unwrap_or_default();
@@ -873,7 +873,7 @@ fn view_tests(
 
 /// The type graph's nodes, by ID: each node of the types the registries
 /// name, as the registries relate them, each with its type in each language
-/// and its depth through the converters. Go: viewTypes.
+/// and its depth through the morphisms. Go: viewTypes.
 fn view_types(
     s: &Snapshot,
     d: &registry::Declared,
@@ -917,15 +917,15 @@ fn view_types(
             }
         }
     }
-    let mut into: BTreeMap<String, Vec<String>> = BTreeMap::new(); // a type → the types converters reach it from
+    let mut into: BTreeMap<String, Vec<String>> = BTreeMap::new(); // a type → the types morphisms reach it from
     for c in tests.values() {
-        if c.kind == view::CONVERTER {
+        if c.kind == view::MORPHISM {
             into.entry(c.to.clone()).or_default().push(c.from.clone());
         }
     }
-    // A type's depth is the most converters any chain takes to reach it. A
+    // A type's depth is the most morphisms any chain takes to reach it. A
     // chain that comes back to a type it passed through stops there, so on
-    // a cycle of converters, which fails a run but can be committed, depths
+    // a cycle of morphisms, which fails a run but can be committed, depths
     // depend on where the walk starts: at each type in turn, by ID.
     fn walk(
         id: &str,
@@ -984,13 +984,13 @@ fn view_corpora(
             type_of.insert(&t.corpus, id);
         }
     }
-    // at is where a test sits in a matrix: converters, then suites, then
+    // at is where a test sits in a matrix: morphisms, then suites, then
     // the tests no registry lists; then the depth of the type it consumes.
     let depth_of = |id: &str| types.get(id).map_or(0, |t| t.depth);
     let at = |id: &TestId| -> (u8, usize) {
         let c = &tests[id];
         match c.kind.as_str() {
-            view::CONVERTER => (0, depth_of(&c.from)),
+            view::MORPHISM => (0, depth_of(&c.from)),
             view::SUITE => (1, depth_of(&c.consumes)),
             _ => (2, 0),
         }
@@ -1040,7 +1040,7 @@ fn view_corpora(
 
 /// A problem for each case that a gap marks and that ran nothing, which the
 /// run refuses ([`Verdict::misplaced`](super::load::Verdict)): one the
-/// probe skipped, or where converting stopped. They come by where the gap
+/// probe skipped, or where the input stopped. They come by where the gap
 /// is, then by the case's address, since a `variant/*` gap marks the cases
 /// of several variants. The report and the view each list them with the
 /// snapshot's problems. Go: misplacedGaps.
@@ -1052,7 +1052,7 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
         }
         let c = &s.cases[ck];
         // A case that ran nothing says stopped or skipped, and each has a
-        // detail: the converter, or the probe's reason.
+        // detail: the morphism, or the probe's reason.
         let detail = String::from_utf8_lossy(
             c.outcome
                 .as_ref()
@@ -1063,7 +1063,7 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
         let why = if c.state() == SKIPPED {
             format!("the test's probe skipped it: {detail}")
         } else {
-            format!("converting stopped at {detail}")
+            format!("the input stopped at {detail}")
         };
         out.push(Problem {
             at: s.rev.name.clone(),
@@ -1250,12 +1250,12 @@ const ERROR_FILE: &str = "error.txt";
 /// What a test can reach is what its registry says: passed, failed and
 /// panicked, by any case; with each set of codes some case's error has,
 /// where it declares error.txt, since no registry lists the codes; stopped
-/// at each converter on its paths; and, for a suite, skipped where its
+/// at each morphism on its paths; and, for a suite, skipped where its
 /// registry records a probe. A state a case reaches that the registry says
 /// none can is unpredicted. A test that no registry declares predicts
 /// nothing, and each state a case of it reaches is reached. Go: endStates.
 fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::EndState> {
-    // The converter a stopped case stopped at, which its outcome names, as
+    // The morphism a stopped case stopped at, which its outcome names, as
     // the model names a test: in the case's language.
     let stopped_at = |kase: &view::Case| TestId::new(&kase.detail, kase.test_id.lang()).to_string();
     let mut t = Tally {
@@ -1307,19 +1307,19 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
                 );
             }
         }
-        let mut converters: Vec<&str> = Vec::new();
+        let mut morphisms: Vec<&str> = Vec::new();
         for p in c.paths.iter().flatten() {
-            for l in p.converters.iter().rev() {
-                if !converters.contains(&l.as_str()) {
-                    converters.push(l);
+            for l in p.morphisms.iter().rev() {
+                if !morphisms.contains(&l.as_str()) {
+                    morphisms.push(l);
                 }
             }
         }
-        for l in converters {
+        for l in morphisms {
             t.add(
                 view::EndState {
                     state: STOPPED.to_owned(),
-                    converter: l.to_owned(),
+                    morphism: l.to_owned(),
                     basis: view::POSSIBLE.to_owned(),
                     ..view::EndState::default()
                 },
@@ -1347,24 +1347,24 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
     }
     // What cases reach that the declaration doesn't predict, or every
     // state, for a test with no declaration: each state, set of codes and
-    // converter, sorted, each once. Go: left.
+    // morphism, sorted, each once. Go: left.
     let rest: BTreeSet<(String, String, String)> = cases
         .iter()
         .zip(&t.taken)
         .filter(|(_, taken)| !**taken)
         .map(|(kase, _)| {
-            let converter = if kase.state == STOPPED {
+            let morphism = if kase.state == STOPPED {
                 stopped_at(kase)
             } else {
                 String::new()
             };
-            (kase.state.clone(), set_of(kase), converter)
+            (kase.state.clone(), set_of(kase), morphism)
         })
         .collect();
-    for (state, set, converter) in rest {
+    for (state, set, morphism) in rest {
         let mut es = view::EndState {
             state: state.clone(),
-            converter: converter.clone(),
+            morphism: morphism.clone(),
             basis: view::REACHED.to_owned(),
             ..view::EndState::default()
         };
@@ -1377,7 +1377,7 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
         t.add(es, &|kase| {
             kase.state == state
                 && set_of(kase) == set
-                && (state != STOPPED || stopped_at(kase) == converter)
+                && (state != STOPPED || stopped_at(kase) == morphism)
         });
     }
     // Each state's place, as archive::STATES orders them; a state that isn't

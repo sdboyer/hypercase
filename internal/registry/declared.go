@@ -39,10 +39,10 @@ type Declared struct {
 	// once.
 	Corpora []Corpus
 	// Tests are the tests the registries list: each suite, and each
-	// converter a package owns or only uses, by ID, each once.
+	// morphism a package owns or only uses, by ID, each once.
 	Tests []Test
 	// Types are the type graph's nodes, by ID: the types the registries
-	// name as a corpus directory's type, a test's input or a converter's
+	// name as a corpus directory's type, a test's input or a morphism's
 	// product, each type of a language once, and the types of other
 	// languages that names the project gives relate to it, as Declare
 	// relates them.
@@ -94,30 +94,30 @@ type CorpusPerturbation struct {
 	Owner Reg
 }
 
-// A Test is a test the registries list: a suite, or a converter a package
+// A Test is a test the registries list: a suite, or a morphism a package
 // owns or only uses.
 type Test struct {
 	ID archive.TestID
 	// Owner is the registry of the package that owns the test, or nil for
-	// a converter that packages only use.
+	// a morphism that packages only use.
 	Owner *Reg
-	// Suite is the owner's suite, or nil for a converter.
+	// Suite is the owner's suite, or nil for a morphism.
 	Suite *Suite
-	// Converter is the converter's entry, or nil for a suite: the owner's,
-	// or, for a converter that packages only use, the first user's. Every
-	// registry that owns or uses the converter lists it alike, but for
+	// Morphism is the morphism's entry, or nil for a suite: the owner's,
+	// or, for a morphism that packages only use, the first user's. Every
+	// registry that owns or uses the morphism lists it alike, but for
 	// whether it owns it, its corpora and its paths.
-	Converter *Converter
-	// Uses are the entries of the registries that use the converter
+	Morphism *Morphism
+	// Uses are the entries of the registries that use the morphism
 	// without owning it.
 	Uses []Use
 }
 
-// A Use is a registry's entry of a converter its package uses without
+// A Use is a registry's entry of a morphism its package uses without
 // owning it.
 type Use struct {
 	Reg
-	Converter *Converter
+	Morphism *Morphism
 }
 
 // A LangType is a type of one language, as its registries record it.
@@ -182,19 +182,19 @@ func inputKey(t *Test) (typeKey, TypeName) {
 		}
 		return typeKey{lang: t.ID.Lang(), path: s.Consumes.Path}, s.Consumes
 	}
-	return typeKey{lang: t.ID.Lang(), path: t.Converter.Input.Path}, t.Converter.Input
+	return typeKey{lang: t.ID.Lang(), path: t.Morphism.Input.Path}, t.Morphism.Input
 }
 
 // InputType returns the node of the type a test consumes: a suite's input,
-// or a converter's.
+// or a morphism's.
 func (d *Declared) InputType(t *Test) *TypeNode {
 	k, _ := inputKey(t)
 	return &d.Types[d.types[k]]
 }
 
-// ProductType returns the node of a converter's product.
+// ProductType returns the node of a morphism's product.
 func (d *Declared) ProductType(t *Test) *TypeNode {
-	return &d.Types[d.types[typeKey{lang: t.ID.Lang(), path: t.Converter.Product.Path}]]
+	return &d.Types[d.types[typeKey{lang: t.ID.Lang(), path: t.Morphism.Product.Path}]]
 }
 
 // CorpusType returns the node of a corpus directory's type, or nil for the
@@ -206,35 +206,35 @@ func (d *Declared) CorpusType(c *Corpus) *TypeNode {
 	return &d.Types[d.types[typeKey{lang: c.Types[0].Lang, path: c.Types[0].Type.Path}]]
 }
 
-// Kind is "suite" for a suite, and "converter" for a converter.
+// Kind is "suite" for a suite, and "morphism" for a morphism.
 func (t *Test) Kind() string {
 	if t.Suite != nil {
 		return "suite"
 	}
-	return "converter"
+	return "morphism"
 }
 
 // Description is the test's description: its suite's, or its
-// converter's.
+// morphism's.
 func (t *Test) Description() string {
 	if t.Suite != nil {
 		return t.Suite.Description
 	}
-	return t.Converter.Description
+	return t.Morphism.Description
 }
 
 // Corpora returns the corpora the test runs over: its owner's entry's, or,
-// for a converter that packages only use, every user's, sorted, each once.
+// for a morphism that packages only use, every user's, sorted, each once.
 func (t *Test) Corpora() []string {
 	switch {
 	case t.Suite != nil:
 		return t.Suite.Corpora
 	case t.Owner != nil:
-		return t.Converter.Corpora
+		return t.Morphism.Corpora
 	}
 	var out []string
 	for _, u := range t.Uses {
-		for _, c := range u.Converter.Corpora {
+		for _, c := range u.Morphism.Corpora {
 			if !slices.Contains(out, c) {
 				out = append(out, c)
 			}
@@ -244,27 +244,27 @@ func (t *Test) Corpora() []string {
 	return out
 }
 
-// Paths returns the paths of converters the test's input passes through,
-// one from each corpus: its owner's entry's, or, for a converter that
-// packages only use, each user's, sorted by corpus and then by converters,
+// Paths returns the paths of morphisms the test's input passes through,
+// one from each corpus: its owner's entry's, or, for a morphism that
+// packages only use, each user's, sorted by corpus and then by morphisms,
 // each once.
 func (t *Test) Paths() []Path {
 	switch {
 	case t.Suite != nil:
 		return t.Suite.Paths
 	case t.Owner != nil:
-		return t.Converter.Paths
+		return t.Morphism.Paths
 	}
 	var out []Path
 	for _, u := range t.Uses {
-		for _, p := range u.Converter.Paths {
-			if !slices.ContainsFunc(out, func(q Path) bool { return q.Corpus == p.Corpus && slices.Equal(q.Converters, p.Converters) }) {
+		for _, p := range u.Morphism.Paths {
+			if !slices.ContainsFunc(out, func(q Path) bool { return q.Corpus == p.Corpus && slices.Equal(q.Morphisms, p.Morphisms) }) {
 				out = append(out, p)
 			}
 		}
 	}
 	slices.SortFunc(out, func(a, b Path) int {
-		return cmp.Or(cmp.Compare(a.Corpus, b.Corpus), slices.Compare(a.Converters, b.Converters))
+		return cmp.Or(cmp.Compare(a.Corpus, b.Corpus), slices.Compare(a.Morphisms, b.Morphisms))
 	})
 	return out
 }
@@ -306,7 +306,7 @@ func (d *Declared) Property(name string) (Property, bool) {
 }
 
 // Owned returns the tests a package owns over the corpus dir: each suite,
-// and each converter with an owner, whose owner's entry runs it over dir.
+// and each morphism with an owner, whose owner's entry runs it over dir.
 func (d *Declared) Owned(dir string) []*Test {
 	var out []*Test
 	for i := range d.Tests {
@@ -317,14 +317,14 @@ func (d *Declared) Owned(dir string) []*Test {
 	return out
 }
 
-// FileConverters returns what the registries say of the tests over the
+// FileMorphisms returns what the registries say of the tests over the
 // corpus dir, in the language of the registry that records each: whether
-// the test is a file converter, whose via/<test>/<lang>/… is part of its
+// the test is a file morphism, whose via/<test>/<lang>/… is part of its
 // case. It names each test an entry runs over dir: a suite, which is none,
-// and a converter by any entry, owned or used, which is one where its
+// and a morphism by any entry, owned or used, which is one where its
 // entry says so. hypercase strip, the root-package check and the report
-// read which tests are file converters through it.
-func (d *Declared) FileConverters(dir string) map[archive.TestID]bool {
+// read which tests are file morphisms through it.
+func (d *Declared) FileMorphisms(dir string) map[archive.TestID]bool {
 	out := map[archive.TestID]bool{}
 	for _, t := range d.Tests {
 		if t.Suite != nil {
@@ -333,12 +333,12 @@ func (d *Declared) FileConverters(dir string) map[archive.TestID]bool {
 			}
 			continue
 		}
-		over := t.Owner != nil && slices.Contains(t.Converter.Corpora, dir)
+		over := t.Owner != nil && slices.Contains(t.Morphism.Corpora, dir)
 		for _, u := range t.Uses {
-			over = over || slices.Contains(u.Converter.Corpora, dir)
+			over = over || slices.Contains(u.Morphism.Corpora, dir)
 		}
 		if over {
-			out[t.ID] = t.Converter.File
+			out[t.ID] = t.Morphism.File
 		}
 	}
 	return out
@@ -427,21 +427,21 @@ func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) 
 //     record two or more, those are the only disagreements it gives, since
 //     the fix of every other says to run each registry's update;
 //   - that each test, by its name and language, belongs to one package:
-//     as a suite or a converter it owns, or, to every package that uses
-//     it together, as a converter no package owns;
+//     as a suite or a morphism it owns, or, to every package that uses
+//     it together, as a morphism no package owns;
 //   - that each corpus directory has one corpus type in each language, or
 //     is the corpus of suites over the raw input view in every language,
 //     and that its type has one description in every language;
 //   - that each perturbation of a corpus type, in the language of each
 //     registry that lists it, is owned by one package of that language;
 //   - that each flaw, and each property, has one entry;
-//   - that every registry that owns or uses a converter lists it alike,
+//   - that every registry that owns or uses a morphism lists it alike,
 //     but for whether it owns it, its corpora and its paths;
 //   - that each type of a language, by its path, has one spelling;
 //   - that a test of one name in more than one language is a suite in
-//     each or a converter in each;
+//     each or a morphism in each;
 //   - that a test of one name in more than one language, a suite in each
-//     or a converter in each, is declared alike in every language: its
+//     or a morphism in each, is declared alike in every language: its
 //     description and its output declarations;
 //   - that a suite of one name in more than one language, over raw input
 //     views in each, runs over the same corpora in every language: those
@@ -468,7 +468,7 @@ func Declare(s *Set) (*Declared, error) {
 	for _, name := range differ {
 		es = append(es, entriesDiffer("property", name, d.Properties, func(p Property) string { return p.Name }, func(p Property) string { return p.Description }))
 	}
-	es = append(es, d.converterEntries()...)
+	es = append(es, d.morphismEntries()...)
 	es = append(es, d.declareSpellings()...)
 	es = append(es, d.testKinds()...)
 	es = append(es, d.testDeclarations()...)
@@ -583,16 +583,16 @@ func (d *Declared) declareTests() Disagreements {
 			h.suites = append(h.suites, g.Package)
 			h.test.Owner, h.test.Suite = g, &r.Suites[i]
 		}
-		for i := range r.Converters {
-			l := &r.Converters[i]
+		for i := range r.Morphisms {
+			l := &r.Morphisms[i]
 			h := at(archive.NewTestID(l.Name, g.Lang))
 			if l.Owned {
 				h.owners = append(h.owners, g.Package)
-				h.test.Owner, h.test.Converter = g, l
+				h.test.Owner, h.test.Morphism = g, l
 				continue
 			}
 			h.users = append(h.users, g.Package)
-			h.test.Uses = append(h.test.Uses, Use{Reg: *g, Converter: l})
+			h.test.Uses = append(h.test.Uses, Use{Reg: *g, Morphism: l})
 		}
 	}
 	var es Disagreements
@@ -604,7 +604,7 @@ func (d *Declared) declareTests() Disagreements {
 		}
 		t := h.test
 		if t.Owner == nil {
-			t.Converter = t.Uses[0].Converter
+			t.Morphism = t.Uses[0].Morphism
 		}
 		d.tests[id] = len(d.Tests)
 		d.Tests = append(d.Tests, t)
@@ -615,50 +615,50 @@ func (d *Declared) declareTests() Disagreements {
 // duplicateTest words the disagreement of a test, by its name and
 // language, that two or more packages claim: which claim it, and how, why
 // that fails, and the fix. It returns "" for each when fewer claim it.
-// suites are the packages that own the test as a suite, converters those
-// that own it as a converter, and users those that use the converter. Each
-// suite's owner claims it once, and each converter's owner once. When no
-// package owns the converter, its users together claim it once, as the
+// suites are the packages that own the test as a suite, morphisms those
+// that own it as a morphism, and users those that use the morphism. Each
+// suite's owner claims it once, and each morphism's owner once. When no
+// package owns the morphism, its users together claim it once, as the
 // package that owned it would; when one does, their uses claim nothing.
 // The fix leaves one claim.
-// Only a converter's owners are offered hypercase.Use, and only when more
-// than one owns the converter, since a converter that one package owns has
+// Only a morphism's owners are offered hypercase.Use, and only when more
+// than one owns the morphism, since a morphism that one package owns has
 // an owner it needs.
-func duplicateTest(suites, converters, users []string) (by, why, fix string) {
-	if len(converters) > 0 {
+func duplicateTest(suites, morphisms, users []string) (by, why, fix string) {
+	if len(morphisms) > 0 {
 		users = nil
 	}
-	n := len(suites) + len(converters)
+	n := len(suites) + len(morphisms)
 	if len(users) > 0 {
 		n++
 	}
 	if n < 2 {
 		return "", "", ""
 	}
-	// A converter owner that only reads the converter's product stops
+	// A morphism owner that only reads the morphism's product stops
 	// owning it with hypercase.Use, so that is how the fix says to remove
 	// one.
 	useHint := ""
-	if len(converters) > 1 {
-		useHint = fmt.Sprintf(" Of %s, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.", andList(converters))
+	if len(morphisms) > 1 {
+		useHint = fmt.Sprintf(" Of %s, which own the morphism, one that only reads its product stops owning it by giving the morphism to hypercase.Use in place of hypercase.Own.", andList(morphisms))
 	}
 	switch {
-	case len(converters) == 0 && len(users) == 0:
+	case len(morphisms) == 0 && len(users) == 0:
 		by = "owned by " + pkgsAs(suites, "suite")
 		why = "Test names are unique per language per corpus root, and one package owns each test."
 		fix = leaveOne(n, "one of the suites", "the suites")
 	case len(suites) == 0:
-		by = "owned by " + pkgsAs(converters, "converter")
+		by = "owned by " + pkgsAs(morphisms, "morphism")
 		why = "Test names are unique per language per corpus root, and one package owns each test."
-		fix = leaveOne(n, "one of the converters", "the converters") + useHint
-	case len(converters) > 0:
-		by = "owned by " + pkgsAs(suites, "suite") + ", and by " + pkgsAs(converters, "converter")
-		why = "Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test."
-		fix = leaveOne(n, "the suite or the converter", "the tests") + useHint
+		fix = leaveOne(n, "one of the morphisms", "the morphisms") + useHint
+	case len(morphisms) > 0:
+		by = "owned by " + pkgsAs(suites, "suite") + ", and by " + pkgsAs(morphisms, "morphism")
+		why = "Morphisms share the suites' test names, which are unique per language per corpus root, and one package owns each test."
+		fix = leaveOne(n, "the suite or the morphism", "the tests") + useHint
 	default:
-		by = "owned by " + pkgsAs(suites, "suite") + ", and used by " + pkgsAs(users, "converter")
-		why = "Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name."
-		fix = leaveOne(n, "the suite or the converter", "the suites and the converter") + " To remove the converter, drop it from hypercase.Use in every package that uses it."
+		by = "owned by " + pkgsAs(suites, "suite") + ", and used by " + pkgsAs(users, "morphism")
+		why = "Morphisms share the suites' test names, which are unique per language per corpus root. No package owns the morphism, and owning it would add a test of the name."
+		fix = leaveOne(n, "the suite or the morphism", "the suites and the morphism") + " To remove the morphism, drop it from hypercase.Use in every package that uses it."
 	}
 	return by, why, fix
 }
@@ -674,7 +674,7 @@ func leaveOne(n int, two, many string) string {
 }
 
 // pkgsAs names packages, and what each claims a test as: "./b as a
-// suite", ". and ./b, each as a converter".
+// suite", ". and ./b, each as a morphism".
 func pkgsAs(pkgs []string, kind string) string {
 	if len(pkgs) == 1 {
 		return pkgs[0] + " as a " + kind
@@ -904,18 +904,18 @@ func entriesDiffer[T any](kind, name string, listed []Listed[T], nameOf, descrip
 	}
 }
 
-// converterEntries refuses each converter, by its name and language, that
+// morphismEntries refuses each morphism, by its name and language, that
 // the registries that own or use it list otherwise, in one of
-// converterFields.
-func (d *Declared) converterEntries() Disagreements {
+// morphismFields.
+func (d *Declared) morphismEntries() Disagreements {
 	type entry struct {
 		reg Reg
-		l   *Converter
+		l   *Morphism
 	}
 	byID := map[archive.TestID][]entry{} // in the packages' order
 	for _, g := range d.Regs {
-		for i := range g.Registry.Converters {
-			l := &g.Registry.Converters[i]
+		for i := range g.Registry.Morphisms {
+			l := &g.Registry.Morphisms[i]
 			id := archive.NewTestID(l.Name, g.Lang)
 			byID[id] = append(byID[id], entry{g, l})
 		}
@@ -928,7 +928,7 @@ func (d *Declared) converterEntries() Disagreements {
 		for _, e := range entries {
 			file = file || e.l.File
 		}
-		for _, f := range converterFields {
+		for _, f := range morphismFields {
 			pkgs := map[string][]string{} // value → packages
 			var order []string
 			for _, e := range entries {
@@ -950,39 +950,39 @@ func (d *Declared) converterEntries() Disagreements {
 		if len(differ) == 0 {
 			continue
 		}
-		why := "a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does"
+		why := "a package that only uses a morphism runs its own declaration of it to stage the cases past it, and the morphism's case, which the package that owns it writes, records what the owner's declaration does"
 		if file {
-			why = "a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it"
+			why = "a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it"
 		}
 		var regs []Reg
 		for _, e := range entries {
 			regs = append(regs, e.reg)
 		}
 		es = append(es, &Disagreement{
-			Fact: fmt.Sprintf("the registries that own or use the converter %s differ in %s:\n%s", id, andList(differ), strings.Join(blocks, "\n")),
-			Fix:  fmt.Sprintf("Every package that owns or uses a converter registers one declaration of it: %s. Declare the converter once, in a package the others import, and register that declaration. %s", why, stale(regs)),
+			Fact: fmt.Sprintf("the registries that own or use the morphism %s differ in %s:\n%s", id, andList(differ), strings.Join(blocks, "\n")),
+			Fix:  fmt.Sprintf("Every package that owns or uses a morphism registers one declaration of it: %s. Declare the morphism once, in a package the others import, and register that declaration. %s", why, stale(regs)),
 		})
 	}
 	return es
 }
 
-// converterFields are the fields of a converter's registry entry that every
-// registry that owns or uses the converter records alike, each by its name
+// morphismFields are the fields of a morphism's registry entry that every
+// registry that owns or uses the morphism records alike, each by its name
 // in the registry and as a disagreement shows it. Whether a package owns
-// the converter differs between them, and so may the corpora that reach
-// it, and the paths from them, where the owner runs the converter over
+// the morphism differs between them, and so may the corpora that reach
+// it, and the paths from them, where the owner runs the morphism over
 // each corpus a user reaches it from, by the user's path, which the
 // root-package check compares.
-var converterFields = []struct {
+var morphismFields = []struct {
 	name  string
-	value func(Converter) string
+	value func(Morphism) string
 }{
-	{"description", func(l Converter) string { return fmt.Sprintf("%q", l.Description) }},
-	{"input", func(l Converter) string { return l.Input.String() }},
-	{"product", func(l Converter) string { return l.Product.String() }},
-	{"file", func(l Converter) string { return fmt.Sprint(l.File) }},
-	{"outputs", func(l Converter) string { return outputsEntry(l.Outputs) }},
-	{"productFiles", func(l Converter) string { return outputsEntry(l.ProductFiles) }},
+	{"description", func(l Morphism) string { return fmt.Sprintf("%q", l.Description) }},
+	{"input", func(l Morphism) string { return l.Input.String() }},
+	{"product", func(l Morphism) string { return l.Product.String() }},
+	{"file", func(l Morphism) string { return fmt.Sprint(l.File) }},
+	{"outputs", func(l Morphism) string { return outputsEntry(l.Outputs) }},
+	{"productFiles", func(l Morphism) string { return outputsEntry(l.ProductFiles) }},
 }
 
 // outputsEntry shows a registry's output declarations: each pattern, with
@@ -1051,7 +1051,7 @@ func compareKeys(a, b typeKey) int {
 }
 
 // Regs returns the registries that list the test: its owner's, or, for a
-// converter that packages only use, every user's, in their order.
+// morphism that packages only use, every user's, in their order.
 func (t *Test) Regs() []Reg {
 	if t.Owner != nil {
 		return []Reg{*t.Owner}
@@ -1082,7 +1082,7 @@ func (d *Declared) byName() map[string][]*Test {
 }
 
 // testKinds refuses each test of one name in more than one language that
-// is a suite in some and a converter in others: a test of one name is one
+// is a suite in some and a morphism in others: a test of one name is one
 // test, which each language runs. A disagreement lists the languages in
 // the order of the registries of the tests' owners, or of their first
 // users.
@@ -1101,8 +1101,8 @@ func (d *Declared) testKinds() Disagreements {
 			regs = append(regs, t.Regs()...)
 		}
 		es = append(es, &Disagreement{
-			Fact: fmt.Sprintf("the test %s is a suite in some languages and a converter in others:\n%s\nA test of one name is one test, which each language runs, so it is a suite in every language or a converter in every one.", name, strings.Join(lines, "\n")),
-			Fix:  "Make the test a suite in every language, or a converter in every one, or rename it in some. If the code does one of these already, a registry is stale. " + Rewrite(regs),
+			Fact: fmt.Sprintf("the test %s is a suite in some languages and a morphism in others:\n%s\nA test of one name is one test, which each language runs, so it is a suite in every language or a morphism in every one.", name, strings.Join(lines, "\n")),
+			Fix:  "Make the test a suite in every language, or a morphism in every one, or rename it in some. If the code does one of these already, a registry is stale. " + Rewrite(regs),
 		})
 	}
 	return es
@@ -1111,7 +1111,7 @@ func (d *Declared) testKinds() Disagreements {
 // testFields are the fields of a test's registry entry that every language
 // declares alike for a test of one name, each by its key in the registry
 // and as a disagreement shows it: its description, and its output
-// declarations, a file converter's product files among them.
+// declarations, a file morphism's product files among them.
 var testFields = []struct {
 	name  string
 	value func(t *Test) string
@@ -1121,22 +1121,22 @@ var testFields = []struct {
 		if t.Suite != nil {
 			return outputsEntry(t.Suite.Outputs)
 		}
-		return outputsEntry(t.Converter.Outputs)
+		return outputsEntry(t.Morphism.Outputs)
 	}},
 	{"productFiles", func(t *Test) string {
 		if t.Suite != nil {
 			return outputsEntry(nil)
 		}
-		return outputsEntry(t.Converter.ProductFiles)
+		return outputsEntry(t.Morphism.ProductFiles)
 	}},
 }
 
 // testDeclarations refuses each test of one name in more than one language
 // that the languages declare otherwise, in one of testFields: a test of one
 // name is one test, which each language runs, so it has one description, as
-// a corpus type does, and one declaration of each output, as a converter has
+// a corpus type does, and one declaration of each output, as a morphism has
 // in every package that owns or uses it. A test that is a suite in some
-// languages and a converter in others, which testKinds refuses, isn't
+// languages and a morphism in others, which testKinds refuses, isn't
 // compared. A disagreement lists the languages in the order of the
 // registries of the tests' owners, or of their first users.
 func (d *Declared) testDeclarations() Disagreements {
@@ -1177,15 +1177,15 @@ func (d *Declared) testDeclarations() Disagreements {
 // input views in every one, that runs over different corpora in different
 // languages. A test of one name is one test, which each language runs, so it
 // has one input. A typed suite's input is its type, and the corpora it runs
-// over may differ by language only through the converters by which each
+// over may differ by language only through the morphisms by which each
 // language reaches its type from them. A suite over raw input views has no
-// converters, and its input is the corpora it reads, so the same corpora in
+// morphisms, and its input is the corpora it reads, so the same corpora in
 // every language are, for it, what the same type in every language is for a
 // typed suite. The type graph's node of the raw input views of more than one
 // corpus, RawInput, is one for any of them, so it tells no two such inputs
 // apart, and a name relates no raw input views, as relateTypes says: nothing
 // else refuses them. A name some of whose tests aren't suites over raw input
-// views isn't compared here: testKinds refuses a suite beside a converter, and
+// views isn't compared here: testKinds refuses a suite beside a morphism, and
 // relateTypes a raw input view beside a type. A disagreement lists the
 // languages in the order of the registries of the suites' owners, each with
 // its corpora, sorted.
@@ -1302,15 +1302,15 @@ func (d *Declared) perturbationDeclarations() Disagreements {
 }
 
 // relateTypes lists the type graph's nodes: each type the registries name as a
-// corpus directory's type, a test's input or a converter's product, as one node
+// corpus directory's type, a test's input or a morphism's product, as one node
 // with the types of other languages that names the project gives relate to it.
 // A corpus directory relates its type in each language that declares it; a
-// test's name relates its input in each language, and a converter's its product
+// test's name relates its input in each language, and a morphism's its product
 // too; and the raw input view of a directory is one in every language, by its
 // directory alone, so a test's name whose inputs are all raw input views
 // relates none of them, and rawCorpora refuses those over different corpora.
 // Relations chain: the types related to one type are one node. A test that is a
-// suite in one language and a converter in another relates nothing, as
+// suite in one language and a morphism in another relates nothing, as
 // testKinds refuses it. relateTypes refuses each node that would have two types
 // of one language, the raw input view being a type of every language. The fix
 // of a node it refuses names the updates of the registries whose directories
@@ -1373,8 +1373,8 @@ func (d *Declared) relateTypes() Disagreements {
 		t := &d.Tests[i]
 		k, n := inputKey(t)
 		add(k, t.ID.Lang(), n)
-		if t.Converter != nil {
-			add(typeKey{lang: t.ID.Lang(), path: t.Converter.Product.Path}, t.ID.Lang(), t.Converter.Product)
+		if t.Morphism != nil {
+			add(typeKey{lang: t.ID.Lang(), path: t.Morphism.Product.Path}, t.ID.Lang(), t.Morphism.Product)
 		}
 	}
 	byName := d.byName()
@@ -1389,15 +1389,15 @@ func (d *Declared) relateTypes() Disagreements {
 		for _, t := range ts {
 			k, _ := inputKey(t)
 			in = append(in, member{t.ID.Lang(), k})
-			if t.Converter != nil {
-				out = append(out, member{t.ID.Lang(), typeKey{lang: t.ID.Lang(), path: t.Converter.Product.Path}})
+			if t.Morphism != nil {
+				out = append(out, member{t.ID.Lang(), typeKey{lang: t.ID.Lang(), path: t.Morphism.Product.Path}})
 			}
 			regs = append(regs, t.Regs()...)
 		}
 		if slices.ContainsFunc(in, func(m member) bool { return !m.key.raw }) {
 			relate(fmt.Sprintf("the %s %s's input", ts[0].Kind(), name), in, regs)
 		}
-		relate(fmt.Sprintf("the converter %s's product", name), out, regs)
+		relate(fmt.Sprintf("the morphism %s's product", name), out, regs)
 	}
 	// typeOf names a type of a language, or a raw input view.
 	typeOf := func(k typeKey) string {
@@ -1462,7 +1462,7 @@ func (d *Declared) relateTypes() Disagreements {
 				regs = append(regs, rel.regs...)
 			}
 			es = append(es, &Disagreement{
-				Fact: fmt.Sprintf("names the project gives relate more than one type of one language: %s.\n%s\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a converter's name its product too, and the types related to one type are one type, so they relate at most one type of each language.", strings.Join(two, "; "), strings.Join(lines, "\n")),
+				Fact: fmt.Sprintf("names the project gives relate more than one type of one language: %s.\n%s\nA corpus directory relates its type in each language, a test's name its input in each language unless all of them are raw input views, and a morphism's name its product too, and the types related to one type are one type, so they relate at most one type of each language.", strings.Join(two, "; "), strings.Join(lines, "\n")),
 				Fix:  "Give these directories and tests one type in each language, or rename one of them. If the code does one of these already, a registry is stale. " + Rewrite(regs),
 			})
 			continue

@@ -213,7 +213,7 @@ failed
 // TestPlanUnread: a file no reader reads is part of no case, so Plan
 // removes it though a gap marks the case its name gives, and leaves the
 // case's files that are read: a via/<test>/… of a test that is no file
-// converter, which no update writes, goes, and the case's out/<test>/…
+// morphism, which no update writes, goes, and the case's out/<test>/…
 // stays. With no file read, every one goes.
 func TestPlanUnread(t *testing.T) {
 	t.Parallel()

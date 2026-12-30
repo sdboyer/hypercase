@@ -16,8 +16,8 @@ use crate::toolchain::LANG;
 
 /// A test of the matrix: it covers a class of outputs, or one command. `In`
 /// is the type the suite consumes: a corpus type, for the raw trees, or a
-/// stage, the product of a value converter. The suite runs over every archive
-/// whose corpus type reaches `In` through the registered converters, and its
+/// stage, the product of a value morphism. The suite runs over every archive
+/// whose corpus type reaches `In` through the registered morphisms, and its
 /// files for an input are that case's files, under `out/<name>/<lang>/`. A
 /// suite over the raw input views of a directory with no corpus type is a
 /// [`RawSuite`].
@@ -38,7 +38,7 @@ use crate::toolchain::LANG;
 /// ```
 pub struct Suite<In: 'static> {
     /// The test's name, and that of its directory, `out/<name>/<lang>/`. Test
-    /// names are unique per language per corpus root, converters' and
+    /// names are unique per language per corpus root, morphisms' and
     /// suites' together.
     pub name: Name,
     /// What the suite does. It is required.
@@ -177,7 +177,7 @@ pub(crate) type ErasedProbe = Arc<dyn Fn(&dyn Any) -> Result<(), String> + Send 
 /// An erased suite's function.
 pub(crate) type ErasedRun = Arc<dyn Fn(&T, &dyn Any) + Send + Sync>;
 
-/// A test with its type erased: a suite's, or a converter's. Go: aTest.
+/// A test with its type erased: a suite's, or a morphism's. Go: aTest.
 pub(crate) struct Test {
     pub(crate) name: String,
     pub(crate) description: String,
@@ -186,26 +186,26 @@ pub(crate) struct Test {
     pub(crate) outputs: Vec<Output>,
     pub(crate) consumes: Ty,
     pub(crate) probe: Option<ErasedProbe>,
-    /// A suite's function; none for a converter's test.
+    /// A suite's function; none for a morphism's test.
     pub(crate) run: Option<ErasedRun>,
     /// A suite's classifier, if it has one.
     pub(crate) classifier: Option<ErasedClassifier>,
-    /// The test's converter, for a converter's test.
-    pub(crate) converter: Option<Arc<RegisteredConverter>>,
+    /// The test's morphism, for a morphism's test.
+    pub(crate) morphism: Option<Arc<RegisteredMorphism>>,
 }
 
 impl Test {
     /// What the test is, in a message.
     pub(crate) fn kind(&self) -> &'static str {
-        if self.converter.is_some() {
-            return "converter";
+        if self.morphism.is_some() {
+            return "morphism";
         }
         "suite"
     }
 
     /// The test and what it consumes, in a message.
     pub(crate) fn describe(&self) -> String {
-        if let Some(l) = &self.converter {
+        if let Some(l) = &self.morphism {
             return l.describe();
         }
         if !self.corpus.is_empty() {
@@ -225,7 +225,7 @@ impl Test {
 }
 
 /// The patterns of declarations that match a path. Go: the loops of
-/// aTest.declared and converter.declaredProduct, which drop path.Match's
+/// aTest.declared and morphism.declaredProduct, which drop path.Match's
 /// error as a mismatch.
 fn declared_in(outputs: &[Output], p: &str) -> Vec<String> {
     outputs
@@ -257,7 +257,7 @@ impl<In: 'static> Suite<In> {
             probe,
             run: Some(run),
             classifier: self.classifier.map(Classifier::erase),
-            converter: None,
+            morphism: None,
         }
     }
 }
@@ -294,39 +294,39 @@ pub(crate) struct RegisteredType {
     pub(crate) perturbations: Vec<Arc<Perturbation>>,
 }
 
-/// An erased value converter's function. Go: converter.run.
+/// An erased value morphism's function. Go: morphism.run.
 pub(crate) type ValueRunFn = Arc<dyn Fn(&T, &dyn Any) -> Result<Rc<dyn Any>, Error> + Send + Sync>;
 
-/// An erased file converter's function. Go: converter.files.
+/// An erased file morphism's function. Go: morphism.files.
 pub(crate) type FileRunFn = Arc<dyn Fn(&T, &dyn Any) -> Result<jenny::Files, Error> + Send + Sync>;
 
-/// A registered [`Converter`](crate::Converter) or
-/// [`FileConverter`](crate::FileConverter), owned or used. Go: converter,
-/// of converter.go.
-pub(crate) struct RegisteredConverter {
+/// A registered [`Morphism`](crate::Morphism) or
+/// [`FileMorphism`](crate::FileMorphism), owned or used. Go: morphism,
+/// of morphism.go.
+pub(crate) struct RegisteredMorphism {
     pub(crate) name: String,
     pub(crate) description: String,
     pub(crate) outputs: Vec<Output>,
     pub(crate) input: Ty,
     pub(crate) output: Ty,
     pub(crate) owned: bool,
-    /// A value converter's function.
+    /// A value morphism's function.
     pub(crate) run: Option<ValueRunFn>,
-    /// A file converter's: its product is a corpus type, whose input view
+    /// A file morphism's: its product is a corpus type, whose input view
     /// `files` makes, and whose files `product` declares.
     pub(crate) file: bool,
     pub(crate) files: Option<FileRunFn>,
     pub(crate) product: Vec<Output>,
 }
 
-impl RegisteredConverter {
-    /// The converter, its kind and what it converts, in a message. Go:
-    /// describe.
+impl RegisteredMorphism {
+    /// The morphism, its kind, and the types it goes from and to, in a
+    /// message. Go: describe.
     pub(crate) fn describe(&self) -> String {
         let kind = if self.file {
-            "file converter"
+            "file morphism"
         } else {
-            "converter"
+            "morphism"
         };
         format!(
             "the {kind} {}, from {} to {}",
@@ -334,15 +334,15 @@ impl RegisteredConverter {
         )
     }
 
-    /// The patterns of a file converter's product declarations that match a
+    /// The patterns of a file morphism's product declarations that match a
     /// file's path in its product.
     pub(crate) fn declared_product(&self, p: &str) -> Vec<String> {
         declared_in(&self.product, p)
     }
 }
 
-/// The converter's test, in the package that owns it. Go: converter.test.
-pub(crate) fn converter_test(l: &Arc<RegisteredConverter>) -> Test {
+/// The morphism's test, in the package that owns it. Go: morphism.test.
+pub(crate) fn morphism_test(l: &Arc<RegisteredMorphism>) -> Test {
     Test {
         name: l.name.clone(),
         description: l.description.clone(),
@@ -352,11 +352,11 @@ pub(crate) fn converter_test(l: &Arc<RegisteredConverter>) -> Test {
         probe: None,
         run: None,
         classifier: None,
-        converter: Some(l.clone()),
+        morphism: Some(l.clone()),
     }
 }
 
-// Go's isCorpusShape, which tells a value converter whose product is shaped
-// as a corpus type, has no counterpart: a file converter's product is a
-// CorpusType, and registration refuses a value converter whose product is a
+// Go's isCorpusShape, which tells a value morphism whose product is shaped
+// as a corpus type, has no counterpart: a file morphism's product is a
+// CorpusType, and registration refuses a value morphism whose product is a
 // registered corpus type.

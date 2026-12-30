@@ -146,13 +146,13 @@ $ go test ./b  # strip-b-nolist
         -       "paths": [
         -         {
         -           "corpus": "export",
-        -           "converters": [
+        -           "morphisms": [
         -             "import"
         -           ]
         -         },
         -         {
         -           "corpus": "script",
-        -           "converters": []
+        -           "morphisms": []
         -         }
         -       ],
         -       "probe": false,

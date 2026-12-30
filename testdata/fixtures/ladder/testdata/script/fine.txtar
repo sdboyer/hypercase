@@ -1,4 +1,4 @@
-A script every test reads, on which no converter errs.
+A script every test reads, on which no morphism errs.
 -- in/calc/out/values.txt --
 calc 1
 -- in/evaluate/archive --

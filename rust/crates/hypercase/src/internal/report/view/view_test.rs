@@ -21,20 +21,20 @@ use crate::archive::{
 };
 use crate::internal::gittest;
 use crate::internal::registry::{
-    self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Refusal, Registry,
+    self, Check, CrossCheck, FormatError, IssueLink, Morphism, Path, RAW_INPUT, Refusal, Registry,
     Suite, Type, TypeName, Update,
 };
 use crate::internal::root::top_dir;
 use crate::internal::view::{
-    self, CONVERTER, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff,
-    MARK_FAILED, MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
+    self, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff, MARK_FAILED,
+    MARK_GAP, MORPHISM, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
     UNPREDICTED, VariantPair,
 };
 use crate::internal::{json, osfs, subtree};
 use crate::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
 
 /// The registry both misplaced-gaps tests load: a corpus type, sheet, and a
-/// converter, parse, that the package owns, from it.
+/// morphism, parse, that the package owns, from it.
 fn sheet_registry(suites: Vec<Suite>) -> Registry {
     Registry {
         format: registry::FORMAT,
@@ -44,7 +44,7 @@ fn sheet_registry(suites: Vec<Suite>) -> Registry {
             r#type: named("a.Sheet"),
             ..Type::default()
         }],
-        converters: vec![Converter {
+        morphisms: vec![Morphism {
             name: "parse".to_owned(),
             description: "Parses.".to_owned(),
             input: named("a.Sheet"),
@@ -55,7 +55,7 @@ fn sheet_registry(suites: Vec<Suite>) -> Registry {
                 corpus: "sheet".to_owned(),
                 ..Path::default()
             }],
-            ..Converter::default()
+            ..Morphism::default()
         }],
         suites,
         ..Registry::default()
@@ -71,7 +71,7 @@ fn format_suite(name: &str) -> Suite {
         corpora: vec!["sheet".to_owned()],
         paths: vec![Path {
             corpus: "sheet".to_owned(),
-            converters: vec!["parse".to_owned()],
+            morphisms: vec!["parse".to_owned()],
         }],
         probe: Some(true),
         ..Suite::default()
@@ -79,8 +79,8 @@ fn format_suite(name: &str) -> Suite {
 }
 
 /// A suite, described as running, over the sheet corpus, which consumes
-/// `consumes` through `converters`, with `probe`.
-fn runs(name: &str, consumes: &str, converters: &[&str], probe: Option<bool>) -> Suite {
+/// `consumes` through `morphisms`, with `probe`.
+fn runs(name: &str, consumes: &str, morphisms: &[&str], probe: Option<bool>) -> Suite {
     Suite {
         name: name.to_owned(),
         description: "Runs.".to_owned(),
@@ -88,19 +88,19 @@ fn runs(name: &str, consumes: &str, converters: &[&str], probe: Option<bool>) ->
         corpora: vec!["sheet".to_owned()],
         paths: vec![Path {
             corpus: "sheet".to_owned(),
-            converters: strs(converters),
+            morphisms: strs(morphisms),
         }],
         probe,
         ..Suite::default()
     }
 }
 
-/// A converter, from a.In to a.Out, over the sheet corpus, that its package
+/// A morphism, from a.In to a.Out, over the sheet corpus, that its package
 /// owns or only uses.
-fn converter(name: &str, owned: bool) -> Converter {
-    Converter {
+fn morphism(name: &str, owned: bool) -> Morphism {
+    Morphism {
         name: name.to_owned(),
-        description: "Converters.".to_owned(),
+        description: "Morphisms.".to_owned(),
         input: named("a.In"),
         product: named("a.Out"),
         owned,
@@ -109,7 +109,7 @@ fn converter(name: &str, owned: bool) -> Converter {
             corpus: "sheet".to_owned(),
             ..Path::default()
         }],
-        ..Converter::default()
+        ..Morphism::default()
     }
 }
 
@@ -193,27 +193,27 @@ fn no_text(_: &[u8]) -> Text {
 }
 
 /// Go: endStateTests. Tests of each kind a model has: declared, as a suite
-/// or a converter, with or without error.txt among its outputs, with paths
-/// that have converters, paths that have none, or none recorded, and, for a
+/// or a morphism, with or without error.txt among its outputs, with paths
+/// that have morphisms, paths that have none, or none recorded, and, for a
 /// suite, with a probe or without one; and named only by cases.
 fn end_state_tests() -> Vec<Test> {
     let mut tests = Vec::new();
-    for kind in [SUITE, CONVERTER, ""] {
+    for kind in [SUITE, MORPHISM, ""] {
         for outputs in [vec![], vec!["error.txt"], vec!["*.txt"], vec!["values.txt"]] {
             let paths = [
                 None,
                 Some(vec![view::Path {
                     corpus: "a".to_owned(),
-                    converters: vec![],
+                    morphisms: vec![],
                 }]),
                 Some(vec![
                     view::Path {
                         corpus: "a".to_owned(),
-                        converters: strs(&["r", "q", "p"]),
+                        morphisms: strs(&["r", "q", "p"]),
                     },
                     view::Path {
                         corpus: "b".to_owned(),
-                        converters: strs(&["p"]),
+                        morphisms: strs(&["p"]),
                     },
                 ]),
             ];
@@ -248,7 +248,7 @@ fn end_state_tests() -> Vec<Test> {
 
 /// Go: endStateCases. One case of each outcome a test's cases take, each
 /// of end_state_tests' test: each state, passed and failed with no code,
-/// one and two, stopped at a converter on a path and by one on none, and
+/// one and two, stopped at a morphism on a path and by one on none, and
 /// passed with no code and with one twice over.
 fn end_state_cases() -> Vec<Case> {
     let kase = |state: &str, codes: &[&str], detail: &str| Case {
@@ -284,13 +284,13 @@ fn end_state_cases() -> Vec<Case> {
 #[test]
 fn test_end_states_generated() {
     let place = |state: &str| STATES.iter().position(|s| *s == state);
-    // Go's key: an end state's state, codes and converter.
-    let key = |es: &EndState| (es.state.clone(), es.codes.clone(), es.converter.clone());
+    // Go's key: an end state's state, codes and morphism.
+    let key = |es: &EndState| (es.state.clone(), es.codes.clone(), es.morphism.clone());
     let reaches = |es: &EndState, kase: &Case| {
         es.state == kase.state
             && es.codes.join(" ") == kase.codes.join(" ")
             && (kase.state != STOPPED
-                || es.converter == TestId::new(&kase.detail, LANG.go).to_string())
+                || es.morphism == TestId::new(&kase.detail, LANG.go).to_string())
     };
     let all_cases = end_state_cases();
     for c in end_state_tests() {
@@ -303,7 +303,7 @@ fn test_end_states_generated() {
             .paths
             .iter()
             .flatten()
-            .flat_map(|p| &p.converters)
+            .flat_map(|p| &p.morphisms)
             .collect();
         // The basis the declaration gives each state it predicts, by key,
         // whether a case reaches it or not.
@@ -312,9 +312,9 @@ fn test_end_states_generated() {
             if !declared {
                 return m;
             }
-            let state = |state: &str, converter: &str| EndState {
+            let state = |state: &str, morphism: &str| EndState {
                 state: state.to_owned(),
-                converter: converter.to_owned(),
+                morphism: morphism.to_owned(),
                 ..EndState::default()
             };
             m.insert(key(&state(PASSED, "")), POSSIBLE);
@@ -414,7 +414,7 @@ fn test_end_states_generated() {
 }
 
 /// Go: TestViewMisplacedGaps. A gap that marks a case that ran nothing, one
-/// the probe skipped or one where converting stopped, is misplaced, not a
+/// the probe skipped or one where the input stopped, is misplaced, not a
 /// known gap: its case is misplaced and no known gap, and the model has a
 /// problem of it, at the gap, saying why the case ran nothing, which names
 /// the case by its address. One that marks a case its test failed on makes
@@ -455,7 +455,7 @@ fn test_view_misplaced_gaps() {
         },
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 2".to_owned(),
-            msg: "the line marks sheet/x under format/go, and converting stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
+            msg: "the line marks sheet/x under format/go, and the input stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
             case: "sheet/x#format/go".to_owned(),
         },
     ] {
@@ -947,7 +947,7 @@ fn test_view_cross_checks_by_language() {
 /// language's variant, and they differ. On b, only Go's case is written, so
 /// b is unpaired, with Rust's test, which has no case. On c, a gap marks
 /// Rust's case, so c is exempt, with Rust's test, whose gap exempts it,
-/// though the cases differ. import, a file converter, commits products that
+/// though the cases differ. import, a file morphism, commits products that
 /// differ in sheet/A1, which the input names as a product's file, apart
 /// from the case's files under out/. Only Go runs format, so it has none.
 /// The sheet corpus has a variant pair for each archive whose variants of
@@ -983,7 +983,7 @@ fn test_view_lang_checks() {
                     ..sheet_type()
                 },
             ],
-            converters: vec![Converter {
+            morphisms: vec![Morphism {
                 name: "import".to_owned(),
                 description: "Imports a CSV.".to_owned(),
                 input: csv,
@@ -998,7 +998,7 @@ fn test_view_lang_checks() {
                     inputs: registry::INPUTS_ALL.to_owned(),
                     ..registry::Output::default()
                 }],
-                ..Converter::default()
+                ..Morphism::default()
             }],
             suites: suites
                 .iter()
@@ -1847,7 +1847,7 @@ fn test_view_variant_gap_states() {
 
 /// Go: TestViewTypesByLanguage. The model has one type node for each set of
 /// types that names the project gives relate, here the directory sheet and
-/// the converter parse, which list each language's type as the language
+/// the morphism parse, which list each language's type as the language
 /// spells it, with its full path. Every test of the set, in either
 /// language, consumes or makes the node, and the corpus's type is the node
 /// of its type in every language.
@@ -1859,7 +1859,7 @@ fn test_view_types_by_language() {
             r#type: sheet.clone(),
             ..sheet_type()
         }],
-        converters: vec![Converter {
+        morphisms: vec![Morphism {
             name: "parse".to_owned(),
             description: "Parses.".to_owned(),
             input: sheet,
@@ -1870,7 +1870,7 @@ fn test_view_types_by_language() {
                 corpus: "sheet".to_owned(),
                 ..Path::default()
             }],
-            ..Converter::default()
+            ..Morphism::default()
         }],
         suites: vec![Suite {
             name: "evaluate".to_owned(),
@@ -1879,7 +1879,7 @@ fn test_view_types_by_language() {
             corpora: strs(&["sheet"]),
             paths: vec![Path {
                 corpus: "sheet".to_owned(),
-                converters: strs(&["parse"]),
+                morphisms: strs(&["parse"]),
             }],
             probe: Some(false),
             ..Suite::default()
@@ -1965,8 +1965,8 @@ fn owned(no_probe: bool) -> OwnedTest {
 }
 
 /// Go: TestSnapshotNoProbe. A test skips nothing where a registry claims it
-/// with no probe, as a converter or as a suite whose registry records none,
-/// or where it is a converter no registry owns; not where the claim has a
+/// with no probe, as a morphism or as a suite whose registry records none,
+/// or where it is a morphism no registry owns; not where the claim has a
 /// probe, or no registry declares it. Go's test makes the snapshot itself;
 /// this one loads an empty one, and gives it the same tests. Go's skipped
 /// outcome has no reason, which a Rust outcome can't lack; runs reads only
@@ -1975,10 +1975,10 @@ fn owned(no_probe: bool) -> OwnedTest {
 fn test_snapshot_no_probe() {
     let mut s = load_at(COMMAND, true, &registry::Declared::default(), &[]);
     let go = |name: &str| TestId::new(name, LANG.go);
-    s.tests = BTreeMap::from([(go("converter"), owned(true)), (go("probed"), owned(false))]);
-    s.used_converters = BTreeSet::from([go("used")]);
+    s.tests = BTreeMap::from([(go("morphism"), owned(true)), (go("probed"), owned(false))]);
+    s.used_morphisms = BTreeSet::from([go("used")]);
     for (name, want) in [
-        ("converter", true),
+        ("morphism", true),
         ("probed", false),
         ("used", true),
         ("nobody", false),
@@ -1999,7 +1999,7 @@ fn test_snapshot_no_probe() {
         test: go(test),
     };
     assert!(
-        s.runs(&key("converter"), &skipped) && !s.runs(&key("probed"), &skipped),
+        s.runs(&key("morphism"), &skipped) && !s.runs(&key("probed"), &skipped),
         "a skipped case runs in a test that skips nothing alone"
     );
 }
@@ -2008,7 +2008,7 @@ fn test_snapshot_no_probe() {
 /// which decides the files and inputs maps of a skipped case, and the
 /// model's, Test::no_probe, which decides whether the run fails it as a
 /// case, agree on every test, over registries that declare it as an owned
-/// converter, one another package uses too, a converter packages only use,
+/// morphism, one another package uses too, a morphism packages only use,
 /// and a suite with a probe and one with none.
 #[test]
 fn test_no_probe_agrees() {
@@ -2020,11 +2020,11 @@ fn test_no_probe_agrees() {
     let a = Registry {
         format: registry::FORMAT,
         types: vec![ty.clone()],
-        converters: vec![
-            converter("owned", true),
-            converter("used", false),
-            converter("ownedused", true),
-            converter("usedtwice", false),
+        morphisms: vec![
+            morphism("owned", true),
+            morphism("used", false),
+            morphism("ownedused", true),
+            morphism("usedtwice", false),
         ],
         suites: vec![suite("probed", true), suite("unprobed", false)],
         ..Registry::default()
@@ -2032,7 +2032,7 @@ fn test_no_probe_agrees() {
     let b = Registry {
         format: registry::FORMAT,
         types: vec![ty],
-        converters: vec![converter("ownedused", false), converter("usedtwice", false)],
+        morphisms: vec![morphism("ownedused", false), morphism("usedtwice", false)],
         ..Registry::default()
     };
     let d = declare(vec![("a", a), ("b", b)]);
@@ -2763,8 +2763,8 @@ fn test_view_harness_dirs() {
 /// loader leaves out, with a problem that says why, is dropped: one it
 /// can't place, a file of a case with no outcome file, and the inputs file
 /// of a case that didn't run, which is among the case's files. A harness
-/// file no update writes, a product of a converter that no registry
-/// declares as a file converter or a file of a test no package owns, is no
+/// file no update writes, a product of a morphism that no registry
+/// declares as a file morphism or a file of a test no package owns, is no
 /// section of the archive, and has a problem too. Go's view tests leave
 /// these to its CLI's tests.
 #[test]
@@ -2870,7 +2870,7 @@ fn test_view_archives() {
     );
 }
 
-/// The model of a registry whose corpus type, a::Sheet, a converter, parse,
+/// The model of a registry whose corpus type, a::Sheet, a morphism, parse,
 /// takes to raw::Sheet, a type of a crate or module named raw, which a
 /// suite, calc, consumes over `corpora`.
 fn raw_path_model(corpora: &[&str]) -> view::Model {
@@ -2880,7 +2880,7 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
             r#type: named("a::Sheet"),
             ..sheet_type()
         }],
-        converters: vec![Converter {
+        morphisms: vec![Morphism {
             name: "parse".to_owned(),
             description: "Parses.".to_owned(),
             input: named("a::Sheet"),
@@ -2891,7 +2891,7 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
                 corpus: "sheet".to_owned(),
                 ..Path::default()
             }],
-            ..Converter::default()
+            ..Morphism::default()
         }],
         suites: vec![Suite {
             name: "calc".to_owned(),
@@ -2902,7 +2902,7 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
                 .iter()
                 .map(|c| Path {
                     corpus: c.to_string(),
-                    converters: strs(&["parse"]),
+                    morphisms: strs(&["parse"]),
                 })
                 .collect(),
             ..Suite::default()
@@ -2933,7 +2933,7 @@ fn type_nodes(m: &view::Model) -> Vec<(&str, String, &str, bool)> {
 
 /// A suite over a corpus that consumes a type whose path starts `raw::`
 /// consumes that type, not the corpus's raw input view: its type node is
-/// the type, which comes after the corpus type the converter goes from.
+/// the type, which comes after the corpus type the morphism goes from.
 #[test]
 fn test_view_raw_path_type() {
     let m = raw_path_model(&["sheet"]);
@@ -2964,7 +2964,7 @@ fn test_view_raw_path_type() {
     assert_eq!(
         m.matrix.expect("a matrix").order,
         ["go:a::Sheet", "go:raw::Sheet"],
-        "converter order"
+        "morphism order"
     );
 }
 
@@ -2994,7 +2994,7 @@ fn test_view_raw_path_type_no_corpus() {
 }
 
 /// Go: TestMisplacedSharedGapsOrder. A `variant/*` line that marks the
-/// cases of many hand-written variants, each where converting stopped,
+/// cases of many hand-written variants, each where the input stopped,
 /// gives a problem of each case at the one line, and the problems come by
 /// the case's address, whatever order the archive has the variants in.
 #[test]

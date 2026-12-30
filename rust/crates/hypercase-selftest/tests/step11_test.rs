@@ -28,7 +28,7 @@ use jenny::quote::quote;
 /// FromPositions on a pattern that isn't error.txt, or on a product file;
 /// an InputsFunc on error.txt, or on a pattern that matches it; and a
 /// value of the constants' kind that is none of them. Each holds for a
-/// suite's declarations and a converter's, owned or used.
+/// suite's declarations and a morphism's, owned or used.
 ///
 /// Go's inputs-other and inputs-product-other state an Inputs that is none
 /// of the three, which no value of Inputs is here, as a compile_fail
@@ -51,16 +51,16 @@ fn test_inputs_refusals() {
             "hypercase: the suite echo declares the output \"*.txt\" with a decl.InputsFunc, and the pattern matches error.txt, whose ranges come from the project's Positions or the whole input view, never from a function. State decl.AllInputs, or change the pattern so it doesn't match error.txt and declare error.txt on its own, with decl.FromPositions or decl.AllInputs.",
         ),
         (
-            "inputs-converter-positions",
-            "hypercase: the converter parse declares the output \"stderr.txt\" with Inputs: decl.FromPositions, which only a declaration whose pattern is error.txt states: Positions finds where an error points, and only error.txt holds one. Give it a decl.InputsFunc or decl.AllInputs.",
+            "inputs-morphism-positions",
+            "hypercase: the morphism parse declares the output \"stderr.txt\" with Inputs: decl.FromPositions, which only a declaration whose pattern is error.txt states: Positions finds where an error points, and only error.txt holds one. Give it a decl.InputsFunc or decl.AllInputs.",
         ),
         (
-            "inputs-converter-func",
-            "hypercase: the converter parse declares the output \"*.txt\" with a decl.InputsFunc, and the pattern matches error.txt, whose ranges come from the project's Positions or the whole input view, never from a function.",
+            "inputs-morphism-func",
+            "hypercase: the morphism parse declares the output \"*.txt\" with a decl.InputsFunc, and the pattern matches error.txt, whose ranges come from the project's Positions or the whole input view, never from a function.",
         ),
         (
             "inputs-product-positions",
-            "hypercase: the converter import declares the product file \"parse/*\" with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.",
+            "hypercase: the morphism import declares the product file \"parse/*\" with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.",
         ),
     ] {
         let r = s.normal(reg, &[]);
@@ -72,7 +72,7 @@ fn test_inputs_refusals() {
 
 // TestInputsRequired: a run fails on each output declaration that states
 // nothing in Inputs, naming it and what it may state, beside the check of
-// descriptions: a suite's, a converter's, owned or used, and a product
+// descriptions: a suite's, a morphism's, owned or used, and a product
 // file's, owned or used; and, at once, on the declarations that state
 // FromPositions in a project with no Positions. The cases still run: the
 // update still writes their outputs. A case with a file of such a
@@ -148,14 +148,14 @@ fn test_inputs_required_kept() {
     });
 }
 
-/// Go: TestInputsRequired, its subtest converter.
+/// Go: TestInputsRequired, its subtest morphism.
 #[test]
-fn test_inputs_required_converter() {
-    run("TestInputsRequired/converter", || {
-        let mut s = sandbox("TestInputsRequired/converter", "shared-ladder");
+fn test_inputs_required_morphism() {
+    run("TestInputsRequired/morphism", || {
+        let mut s = sandbox("TestInputsRequired/morphism", "shared-ladder");
         let want = [
-            "the converter parse declares the output error.txt with no Inputs.\nState where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.",
-            "the converter parse declares the output stderr.txt with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.",
+            "the morphism parse declares the output error.txt with no Inputs.\nState where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.",
+            "the morphism parse declares the output stderr.txt with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.",
         ];
         let (x, noisy) = ("testdata/script/x.txtar", "testdata/script/noisy.txtar");
         s.write(
@@ -163,7 +163,7 @@ fn test_inputs_required_converter() {
             b"parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n",
             "an input whose parse case has a file of a declaration that states nothing",
         );
-        let r = s.update("inputs-none-converter-a", &[]);
+        let r = s.update("inputs-none-morphism-a", &[]);
         s.fails(&r, &want);
         s.has_sections(
             noisy,
@@ -183,7 +183,7 @@ fn test_inputs_required_converter() {
             ],
             &[],
         );
-        let r = s.run("b", "inputs-none-converter-b", true, &[]);
+        let r = s.run("b", "inputs-none-morphism-b", true, &[]);
         s.fails(&r, &want);
         s.has_sections(
             x,
@@ -193,9 +193,9 @@ fn test_inputs_required_converter() {
             ],
             &[],
         );
-        let r = s.normal("inputs-none-converter-a", &[]);
+        let r = s.normal("inputs-none-morphism-a", &[]);
         s.fails(&r, &want);
-        let r = s.run("b", "inputs-none-converter-b", false, &[]);
+        let r = s.run("b", "inputs-none-morphism-b", false, &[]);
         s.fails(&r, &want);
         s.done();
     });
@@ -207,7 +207,7 @@ fn test_inputs_required_product() {
     run("TestInputsRequired/product", || {
         let mut s = sandbox("TestInputsRequired/product", "chain-shared");
         let want = [
-            "the converter import declares the product file parse/* with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.",
+            "the morphism import declares the product file parse/* with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the morphism's input view it comes from, or decl.AllInputs.",
         ];
         let prices = "testdata/export/prices.txtar";
         let r = s.update("inputs-none-product-a", &[]);
@@ -246,7 +246,7 @@ fn test_inputs_required_product() {
 fn test_inputs_required_no_positions() {
     run("TestInputsRequired/no-positions", || {
         let mut s = sandbox("TestInputsRequired/no-positions", "ladder");
-        let want = "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the suite format's error.txt, the converter parse's error.txt and the converter resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions.";
+        let want = "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the suite format's error.txt, the morphism parse's error.txt and the morphism resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions.";
         let (fine, both) = ("testdata/script/fine.txtar", "testdata/script/both.txtar");
         let r = s.update("inputs-no-positions", &[]);
         s.fails(&r, &[want]);
@@ -274,7 +274,7 @@ fn test_inputs_required_no_positions() {
 // such a range, each fail the case in a note that names the file, what gave
 // its ranges, and the range, and says to fix it. An update writes nothing
 // for the case, and writes the others. Each holds for a suite's output, a
-// value converter's error.txt and a file converter's product file.
+// value morphism's error.txt and a file morphism's product file.
 
 /// Go: TestInputsFaults, its subtest suite.
 #[test]
@@ -344,11 +344,11 @@ fn test_inputs_faults_suite() {
     });
 }
 
-/// Go: TestInputsFaults, its subtest converter.
+/// Go: TestInputsFaults, its subtest morphism.
 #[test]
-fn test_inputs_faults_converter() {
-    run("TestInputsFaults/converter", || {
-        let mut s = sandbox("TestInputsFaults/converter", "ladder");
+fn test_inputs_faults_morphism() {
+    run("TestInputsFaults/morphism", || {
+        let mut s = sandbox("TestInputsFaults/morphism", "ladder");
         let finder = "testdata/script/finder.txtar";
         s.write(
             finder,
@@ -529,7 +529,7 @@ fn test_inputs_two_packages() {
     });
 }
 
-/// One output declaration, of a converter and of a suite, maps each one's
+/// One output declaration, of a morphism and of a suite, maps each one's
 /// files against the view its own case ran on: the base's in/, and a
 /// variant's own in/ where it replaces the file.
 #[test]
@@ -569,8 +569,8 @@ fn test_inputs_shared() {
     });
 }
 
-/// A package that uses a file converter holds the cases past it back on
-/// what keeps the update from writing the converter's case under any
+/// A package that uses a file morphism holds the cases past it back on
+/// what keeps the update from writing the morphism's case under any
 /// Project, and its own Positions is no part of that. Here Positions panics
 /// on import's error in both packages: the owner's update writes nothing
 /// for import's case, whose committed outcome stays accepted, and b's
@@ -615,7 +615,7 @@ fn test_inputs_positions_of_another_package() {
         let r = s.run("b", "chain-b", true, &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
+            &["out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no product for it."],
         );
         s.has_sections(
             prices,
@@ -672,10 +672,10 @@ fn test_inputs_positions_read_the_view() {
 /// rendered on the view the call received, is the case's error.txt, and
 /// whose view is the case's input view, as its Observed records them. It
 /// doesn't check RenderError's view: TestChainRenderError finds RenderError
-/// alone receiving another view past a file converter, and at a variant's or a
+/// alone receiving another view past a file morphism, and at a variant's or a
 /// perturbation's cases no test does (#77). Among the cases it checks are a
 /// base's, a hand-written variant's, a perturbation's variant's, one past a
-/// file converter, and a file converter's own.
+/// file morphism, and a file morphism's own.
 ///
 /// Go's subtests fixtures/<fixture> run here one after another, and have
 /// no transcript, as Go's, whose runs record nothing, have none.
@@ -738,8 +738,8 @@ fn test_inputs_positions_view() {
             "a base's",
             "a hand-written variant's",
             "a perturbation's variant's",
-            "one past a file converter",
-            "a file converter's own",
+            "one past a file morphism",
+            "a file morphism's own",
         ] {
             if !checked.get(k).copied().unwrap_or(false) {
                 errors.push(format!("no case checked is {k}"));
@@ -927,10 +927,10 @@ fn view_kinds(o: &Observed) -> Vec<&'static str> {
         kinds.push("a base's");
     }
     if !o.path.is_empty() {
-        kinds.push("one past a file converter");
+        kinds.push("one past a file morphism");
     }
     if o.via {
-        kinds.push("a file converter's own");
+        kinds.push("a file morphism's own");
     }
     kinds
 }

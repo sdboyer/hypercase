@@ -358,7 +358,7 @@ func TestViewBaseNoModule(t *testing.T) {
 // directory named via/ in its test's out/ directory is the case's output,
 // not a file of a product, so its change's section is in out/, whatever
 // its path: under via/ and the test's name too, as a product's is. A file
-// of a converter's product is in via/.
+// of a morphism's product is in via/.
 func TestViewOutputUnderVia(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -541,7 +541,7 @@ func TestViewLock(t *testing.T) {
 // TestViewDeterministic: one revision gives the same model and the same
 // page, byte for byte, however often it is read. The odd module's is read
 // ten times, since what map order would move there, the depths of a cycle
-// of converters, could come out the same a few times by chance.
+// of morphisms, could come out the same a few times by chance.
 func TestViewDeterministic(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -563,7 +563,7 @@ func TestViewDeterministic(t *testing.T) {
 }
 
 // Go types of the odd module: its corpus type, and the two stages a cycle
-// of converters goes between.
+// of morphisms goes between.
 var (
 	oddSheet = registry.TypeName{Spelling: "m.Sheet", Path: "sheets.example.com/m.Sheet"}
 	oddA     = registry.TypeName{Spelling: "m.A", Path: "example.com/m.A"}
@@ -581,7 +581,7 @@ func goNode(t registry.TypeName) string { return "go:" + t.Path }
 // an HTML comment, if it weren't escaped; cases whose outcomes contradict
 // what their cases state, both ways, and one a gap marks; an inputs file's
 // range past its section's end; a case with no outcome file, and one its
-// suite's probe skipped with an inputs file; and a cycle of converters, ab
+// suite's probe skipped with an inputs file; and a cycle of morphisms, ab
 // and ba, which a run refuses but a registry records. Its suites have probes, so a case whose outcome says skipped ran
 // nothing.
 func oddModule(t *testing.T) *gittest.Repo {
@@ -590,14 +590,14 @@ func oddModule(t *testing.T) *gittest.Repo {
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg = consuming(reg, oddSheet)
 	reg.Suites[0].Probe, reg.Suites[1].Probe = new(true), new(true)
-	converter := func(name string, from, to registry.TypeName, before ...string) registry.Converter {
-		return registry.Converter{
-			Name: name, Description: "Converters " + from.Path + ".", Input: from, Product: to, Owned: true,
-			Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: append([]string{}, before...)}},
+	morphism := func(name string, from, to registry.TypeName, before ...string) registry.Morphism {
+		return registry.Morphism{
+			Name: name, Description: "Morphisms " + from.Path + ".", Input: from, Product: to, Owned: true,
+			Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Morphisms: append([]string{}, before...)}},
 			Outputs: []registry.Output{}, ProductFiles: []registry.Output{},
 		}
 	}
-	reg.Converters = []registry.Converter{converter("parse", oddSheet, oddA), converter("ab", oddA, oddB, "parse"), converter("ba", oddB, oddA, "ab", "parse")}
+	reg.Morphisms = []registry.Morphism{morphism("parse", oddSheet, oddA), morphism("ab", oddA, oddB, "parse"), morphism("ba", oddB, oddA, "ab", "parse")}
 	files := module(map[string]string{
 		"ghost":      "An input with a test nobody declares.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/ghost/go/outcome --\nfailed\ncodes X1\n",
 		"gaps":       "An input whose gap names no test.\n-- in/sheet/A1 --\n1\n-- gaps --\nnowhere/go Waits on sheets#9.\n-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\nskipped no formulas\n",
@@ -618,7 +618,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 }
 
 // TestViewOdd: the odd module's model holds what its registries and
-// archives hold, as they hold it. On the cycle of converters, a type's
+// archives hold, as they hold it. On the cycle of morphisms, a type's
 // depth is what the walk from each type in turn, by ID, gives it. The run
 // fails a case whose test's verdict says failed, but where a gap
 // marks it. A file of a test no registry declares is one no update writes,
@@ -711,7 +711,7 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	other := moduleRegistry()
 	other.RootPackage = false
 	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
-	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}}
+	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
 	files[regPath(".")] = regIn(".", reg)
 	files["b/x_test.go"] = "package b\n"
@@ -757,9 +757,9 @@ func TestViewFlawTwoLanguages(t *testing.T) {
 // TestViewReferences: every case of the model is of a test the model
 // has and its corpus shows, in the corpus's test order, and its
 // outcome file, its files, its product's, its inputs file and the sections
-// its ranges point into are sections of its archive; every converter
+// its ranges point into are sections of its archive; every morphism
 // goes between types the model holds, every suite consumes one, and every
-// path names converters; every owner and user is a package; and each test's
+// path names morphisms; every owner and user is a package; and each test's
 // end states count each of its cases once. It holds for the toy, the
 // report's sheets fixture, and a corpus with what no registry accounts for.
 func TestViewReferences(t *testing.T) {
@@ -863,10 +863,10 @@ func checkReferences(t *testing.T, m *view.Model) {
 	}
 	for _, c := range m.Tests {
 		if c.From != "" && (!types[c.From] || !types[c.To]) {
-			t.Errorf("converter %s goes from %s to %s, which the model doesn't hold both of", c.Name, c.From, c.To)
+			t.Errorf("morphism %s goes from %s to %s, which the model doesn't hold both of", c.Name, c.From, c.To)
 		}
-		if c.Kind == view.Converter && c.From == "" {
-			t.Errorf("converter %s goes from no type", c.Name)
+		if c.Kind == view.Morphism && c.From == "" {
+			t.Errorf("morphism %s goes from no type", c.Name)
 		}
 		if c.Kind == view.Suite && !types[c.Consumes] {
 			t.Errorf("suite %s consumes %q, which the model doesn't hold", c.Name, c.Consumes)
@@ -879,9 +879,9 @@ func checkReferences(t *testing.T, m *view.Model) {
 			if !slices.Contains(c.Corpora, p.Corpus) {
 				t.Errorf("test %s has a path from %s, which it doesn't run over", c.Name, p.Corpus)
 			}
-			for _, l := range p.Converters {
-				if decls[l].Kind != view.Converter {
-					t.Errorf("test %s's path from %s names %s, which is no converter of the model", c.Name, p.Corpus, l)
+			for _, l := range p.Morphisms {
+				if decls[l].Kind != view.Morphism {
+					t.Errorf("test %s's path from %s names %s, which is no morphism of the model", c.Name, p.Corpus, l)
 				}
 			}
 		}
@@ -1047,35 +1047,35 @@ func TestViewLockFile(t *testing.T) {
 	}
 }
 
-// TestViewUsedConverter: a converter no registry owns, which two packages
+// TestViewUsedMorphism: a morphism no registry owns, which two packages
 // use, each over its own corpus, runs over both, with both packages' paths,
 // and its users, in their packages' order, list the rest of its
 // declaration alike. A package runs, writes and judges only the tests it
-// owns, so no update writes such a converter's cases: it has none, and the
+// owns, so no update writes such a morphism's cases: it has none, and the
 // view predicts each end state it could reach with no case of it, stopped
-// at the converter before it on one package's path among them.
-func TestViewUsedConverter(t *testing.T) {
+// at the morphism before it on one package's path among them.
+func TestViewUsedMorphism(t *testing.T) {
 	t.Parallel()
 	sheet2 := registry.TypeName{Spelling: "m.Sheet2", Path: "example.com/m.Sheet2"}
-	used := func(corpus string, before ...string) registry.Converter {
-		return registry.Converter{
+	used := func(corpus string, before ...string) registry.Morphism {
+		return registry.Morphism{
 			Name: "resolve", Description: "Resolves a sheet.", Input: oddSheet, Product: oddA,
-			Corpora: []string{corpus}, Paths: []registry.Path{{Corpus: corpus, Converters: append([]string{}, before...)}},
+			Corpora: []string{corpus}, Paths: []registry.Path{{Corpus: corpus, Morphisms: append([]string{}, before...)}},
 			Outputs: []registry.Output{}, ProductFiles: []registry.Output{},
 		}
 	}
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
-	reg.Converters = []registry.Converter{used("sheet")}
+	reg.Morphisms = []registry.Morphism{used("sheet")}
 	reg = consuming(reg, oddSheet)
 	other := moduleRegistry()
 	other.RootPackage = false
 	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", Type: sheet2, Perturbations: []registry.Perturbation{}}}
 	other.Suites = []registry.Suite{}
-	other.Converters = []registry.Converter{
+	other.Morphisms = []registry.Morphism{
 		{
 			Name: "convert", Description: "Converts.", Input: sheet2, Product: oddSheet, Owned: true,
-			Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Converters: []string{}}},
+			Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Morphisms: []string{}}},
 			Outputs: []registry.Output{{Pattern: "error.txt", Description: "Why not.", Inputs: registry.InputsAll}}, ProductFiles: []registry.Output{},
 		},
 		used("sheet2", "convert"),
@@ -1097,7 +1097,7 @@ func TestViewUsedConverter(t *testing.T) {
 	if want := []string{"sheet", "sheet2"}; !reflect.DeepEqual(c.Corpora, want) {
 		t.Errorf("resolve runs over %q, want %q", c.Corpora, want)
 	}
-	if want := []view.Path{{Corpus: "sheet", Converters: []string{}}, {Corpus: "sheet2", Converters: []string{goTest("convert")}}}; !reflect.DeepEqual(c.Paths, want) {
+	if want := []view.Path{{Corpus: "sheet", Morphisms: []string{}}, {Corpus: "sheet2", Morphisms: []string{goTest("convert")}}}; !reflect.DeepEqual(c.Paths, want) {
 		t.Errorf("resolve's paths are %+v, want %+v", c.Paths, want)
 	}
 	if want := []string{".", "b"}; c.Owner != "" || !reflect.DeepEqual(c.Users, want) {
@@ -1118,7 +1118,7 @@ func TestViewUsedConverter(t *testing.T) {
 			}
 		}
 	}
-	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Converter == goTest("convert") })
+	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Morphism == goTest("convert") })
 	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cases != 0 {
 		t.Errorf("resolve's end states are %+v, want stopped convert possible, with no case", c.EndStates)
 	}
@@ -1162,10 +1162,10 @@ func TestViewStrayGap(t *testing.T) {
 	}
 }
 
-// TestViewUnownedConverterNoCorpus: a converter no package owns, which
+// TestViewUnownedMorphismNoCorpus: a morphism no package owns, which
 // every registry that uses it lists over no corpus, is a test over a list
 // of no corpora, not over none, as the page reads it.
-func TestViewUnownedConverterNoCorpus(t *testing.T) {
+func TestViewUnownedMorphismNoCorpus(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	edits := map[string]string{}
@@ -1179,13 +1179,13 @@ func TestViewUnownedConverterNoCorpus(t *testing.T) {
 			t.Fatal(err)
 		}
 		found := false
-		for _, l := range reg["converters"].([]any) {
+		for _, l := range reg["morphisms"].([]any) {
 			if l := l.(map[string]any); l["name"] == "import" {
 				l["owned"], l["corpora"], l["paths"], found = false, []any{}, []any{}, true
 			}
 		}
 		if !found {
-			t.Fatalf("%s lists no converter import", p)
+			t.Fatalf("%s lists no morphism import", p)
 		}
 		out, err := json.Marshal(reg)
 		if err != nil {
@@ -1265,7 +1265,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 }
 
 // TestViewNoProbeSkipped: an outcome that says skipped in a test with
-// no probe, a converter or a suite whose registry records none, is one the run
+// no probe, a morphism or a suite whose registry records none, is one the run
 // runs and fails: the case is one the run fails, its member a case, and its inputs
 // file one the run reads, not a file it fails, whose maps the model
 // holds, and of which the loader records no problem.

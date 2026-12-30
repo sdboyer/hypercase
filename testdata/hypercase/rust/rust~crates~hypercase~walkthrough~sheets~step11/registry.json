@@ -1,5 +1,5 @@
 {
-  "format": 23,
+  "format": 24,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step11",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -88,7 +88,7 @@
       ]
     }
   ],
-  "converters": [
+  "morphisms": [
     {
       "name": "import",
       "description": "Turns each CSV field into a cell: row 1, field 2 is B1.",
@@ -108,7 +108,7 @@
       "paths": [
         {
           "corpus": "csv",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
@@ -146,13 +146,13 @@
       "paths": [
         {
           "corpus": "csv",
-          "converters": [
+          "morphisms": [
             "import"
           ]
         },
         {
           "corpus": "sheet",
-          "converters": []
+          "morphisms": []
         }
       ],
       "outputs": [
@@ -189,14 +189,14 @@
       "paths": [
         {
           "corpus": "csv",
-          "converters": [
+          "morphisms": [
             "parse",
             "import"
           ]
         },
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "parse"
           ]
         }
@@ -231,7 +231,7 @@
       "paths": [
         {
           "corpus": "csv",
-          "converters": [
+          "morphisms": [
             "resolve",
             "parse",
             "import"
@@ -239,7 +239,7 @@
         },
         {
           "corpus": "sheet",
-          "converters": [
+          "morphisms": [
             "resolve",
             "parse"
           ]
