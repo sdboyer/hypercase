@@ -203,6 +203,7 @@ dependencies = [
  "hypercase",
  "jenny",
  "regex",
+ "serde",
  "serde_json",
  "signal-hook",
 ]

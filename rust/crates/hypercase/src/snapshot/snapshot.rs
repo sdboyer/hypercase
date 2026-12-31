@@ -13,7 +13,7 @@ use crate::archive::{
     valid_corpus_dir, valid_name,
 };
 use crate::decl::{CorpusType, Project, Type, new_corpus};
-use crate::internal::{hooks, osfs, registry, root as introot, walk};
+use crate::internal::{hooks, osfs, registry, root as introot, subtree, walk};
 use crate::root::Corpus;
 use crate::toolchain::{ROOT, TEST_COMMAND};
 
@@ -538,13 +538,9 @@ fn read(path: &str) -> Result<(Result<CheckedArchive, Vec<Problem>>, String), je
 }
 
 /// Refuses a path the runner reads no input from, by the rule of an archive
-/// of a corpus root, [`walk::archive_path`]: a file
+/// of a corpus root, as [`walk::check_file`] judges it: a file
 /// `testdata/<corpus>/<name>.txtar`, where the corpus's directory isn't
-/// checks and each name follows the naming rule. It isn't given
-/// the corpus root, so it judges the path's last three elements when the
-/// first of them is testdata, as an input's are, corpus testdata/'s among
-/// them, and otherwise the path from its nearest directory named testdata,
-/// whose refusal says where the archive is. It returns the path made
+/// checks and each name follows the naming rule. It returns the path made
 /// absolute, which names the directories a relative path, such as a bare
 /// file name, leaves out.
 fn check_path(path: &str) -> Result<String, jenny::Error> {
@@ -556,22 +552,7 @@ fn check_path(path: &str) -> Result<String, jenny::Error> {
     let abs = osfs::abs(path).map_err(|err| {
         jenny::Error::new(format!("finding {path}: {err}.\nName the input's archive."))
     })?;
-    // Go's filepath.ToSlash, the identity on Unix.
-    let slashed = &abs;
-    let parts: Vec<&str> = slashed.split('/').collect();
-    let n = parts.len();
-    let mut rel = parts[n - 1].to_owned();
-    if n >= 3 && introot::is_testdata(parts[n - 3]) {
-        rel = parts[n - 3..].join("/");
-    } else if let Some(i) = parts.iter().rposition(|&p| introot::is_testdata(p)) {
-        rel = parts[i..].join("/");
-    }
-    if let Some(e) = walk::archive_path(&rel) {
-        return Err(jenny::Error::new(format!(
-            "{path}: {}, so no run reads it as an input.\n{}.",
-            e.reason, e.fix
-        )));
-    }
+    walk::check_file(path, &abs)?;
     Ok(abs)
 }
 
@@ -596,7 +577,7 @@ fn problem_list(ps: &[Problem]) -> String {
 /// overlay and deletions extract lays over the base, as the runner does. A
 /// perturbation's variant isn't extracted: its inputs are what the perturbation
 /// makes, which an update writes in a harness directory, and the archive
-/// hasn't.
+/// hasn't. [`read_merged`] reads the archive with them.
 ///
 /// `dir` must not exist, and its parent must. Each of these fails before
 /// `dir` is created, naming the path or the variant: what load refuses, a
@@ -879,20 +860,137 @@ pub fn rewrite_inputs(
     }
 }
 
+/// Reads the archive at `path`, under the corpus root `c`, merged with its
+/// packed files: the archive the root-package check, the corpus checks and
+/// the report read. An archive's file has only what people write, and so
+/// has what [`archive::parse`] makes of it: each section an update writes,
+/// a case's out/ and via/ files and a perturbation's variant's in/, delete
+/// and declined, is a member of the archive's packed file,
+/// `testdata/hypercase/<lang>/<harness>/<corpus>/<archive>.hypercase` at
+/// the top of the repository, in the harness directory of the package
+/// whose update writes it. read_merged puts each member back in its place,
+/// from every harness directory whose package's update writes it, by the
+/// registries, in every language, so that [`Archive::section`] finds a
+/// case's committed files and [`CheckedArchive::variants`] lists each
+/// perturbation's variants, as if the archive had them. Each section's
+/// bytes are the member's, exactly as the update wrote them: one may have
+/// no final newline, lines shaped like txtar's markers, or bytes that
+/// aren't UTF-8, which [`Archive::format`] doesn't write back as they are.
+/// [`marks`] says which of the archive's cases its gaps mark.
+///
+/// `c` is as [`root::find`](crate::root::find) finds it, and `path` is an
+/// archive in a corpus's directory under it,
+/// `testdata/<corpus>/<name>.txtar`: one whose directory two up is `c`'s
+/// `testdata/`, through symbolic links or not. A path through a link to
+/// `c`'s `testdata/`, or to a directory above it, names an archive in it,
+/// and read_merged reads that archive as it reads it by its path under
+/// `c`, and names it the same way. read_merged reads the registries from
+/// the top of `c`'s git repository, then the archive's corpus directory,
+/// the archive and its packed files, all under the corpus root's lock,
+/// `testdata/.hypercase.lock` under `c`, shared, as a run takes it to read
+/// them, so that it reads the packed files as one update left them; it
+/// checks `c`'s `testdata/`, and reads the registries, once before it takes
+/// the lock too, so that a corpus root whose `testdata/` is a symbolic
+/// link, or that the registries refuse, or don't name, gets no lock file.
+/// An update writes its package's registry outside the lock, by a temp file
+/// it then renames, before it takes the lock to rewrite the packed files,
+/// so a read while an update runs can fail on that temp file, or on members
+/// that update is about to remove. A caller that has the corpus root's
+/// lock, as the function [`archive::modify`](crate::archive::modify) calls
+/// with that lock has it, waits forever in read_merged, which waits for the
+/// lock to be released.
+///
+/// It returns no archive where a run would fail, and fails with the run's
+/// message: on a registry the run refuses; on registries that disagree; on
+/// a language none of whose registries records the root-package check; on
+/// a symbolic link in place of `c`'s `testdata/` or of the archive's corpus
+/// directory, or anywhere in that directory, the archive among them, and on
+/// an entry of the directory the run refuses as no archive; on a packed
+/// file that can't be read, one with git's conflict markers among them; and
+/// on a symbolic link in a harness directory. It fails too where a run
+/// fails in another way: on a member of a packed file no update writes, by
+/// the registries, and on an archive that, merged with its packed files,
+/// has problems of form, as where one member's file is another's directory.
+/// And it fails on an archive outside `testdata/<dir>/` under `c`, through
+/// links or not, a path with no archive to read, a corpus root no registry
+/// names, a corpus no registry declares, and an archive with problems of
+/// form: no update writes the files of any of them, so the archive alone
+/// would pass for one with no outputs. Where it fails because there is no
+/// archive at `path`, its error wraps the one that says so, and
+/// [`jenny::Error::is_not_exist`] is true of it. A directory on the way to
+/// `path` that doesn't exist, `c`'s `testdata/` among them, it finds before
+/// anything else, unless `c`'s `testdata/` is a symbolic link; a missing
+/// file, only once what it checks before it reads the archive passes, such
+/// as the registries and the corpus's directory. A message names the
+/// archive, a registry and a member by its path from `c`'s workspace root,
+/// as a run's does, and a packed file that can't be read by its path from
+/// the top of the repository. Go: ReadMerged, which returns the
+/// `*archive.Archive` whose Variants lists the variants, and whose error
+/// wraps fs.ErrNotExist where is_not_exist is true of this one's.
+pub fn read_merged(c: &Corpus, path: &str) -> Result<CheckedArchive, jenny::Error> {
+    if *c == Corpus::default() {
+        return Err(no_corpus("ReadMerged"));
+    }
+    let abs = check_path(path)?;
+    // Where c's testdata/ is a symbolic link, dangling or not, read_archive
+    // refuses it in the run's words, so in_corpus, whose stat follows the
+    // link or fails on it, doesn't judge the path. Whatever is at path, a
+    // link, an entry that isn't a regular file or nothing, is
+    // read_archive's to refuse too: in_corpus doesn't look at it. A
+    // directory on the way to path that doesn't exist, c's testdata/ among
+    // them, means no archive is there, as opening path would say, not a
+    // path outside c.
+    let td = under(c, &c.corpus_root().testdata());
+    if !osfs::lstat(&td).is_ok_and(|fi| (fi.mode() & FileMode::SYMLINK).0 != 0) {
+        if let Err(err) = osfs::stat(&jenny::fs::dir(&abs))
+            && err.is_not_exist()
+        {
+            return Err(subtree::missing(&introot::rel(c.workspace(), &abs), err));
+        }
+        in_corpus(c, path, &abs)?;
+    }
+    // read_archive reads the archive by its path under c, which in_corpus
+    // finds path names, so that every message names it as the run does,
+    // whatever links path goes through. Where c's testdata/ is a symbolic
+    // link, read_archive refuses it, and reads nothing.
+    let corpus_dir = jenny::fs::dir(&abs);
+    let corpus = jenny::fs::base(&corpus_dir);
+    let file = jenny::fs::base(&abs);
+    let name = introot::archive_name(file).unwrap_or(file);
+    subtree::read_archive(
+        &c.dir(),
+        corpus,
+        name,
+        &jenny::fs::join(&[td.as_str(), corpus, file]),
+        &c.corpus_root().named(),
+        c.workspace(),
+    )
+}
+
+pub use crate::internal::cases::{Case, Mark};
+
+/// The cases the gaps of `a`, an archive [`read_merged`] reads, mark, with
+/// the gap that marks each, as a run reads them: the base's gaps mark the
+/// base's cases and, by entries that name a perturbation, its variant's, or
+/// the variant itself, for an entry whose test is `*`; a hand-written
+/// variant's gaps mark its own. A `variant/*` gap of the base's marks each
+/// hand-written variant's case of its test that the variant's own gaps
+/// don't mark, and whose committed failure file is the base's case's, byte
+/// for byte, but for a case whose committed outcome says panicked. A case
+/// with no committed failure file has none to match, so over an archive
+/// that isn't merged, which has none, a `variant/*` gap marks nothing. The
+/// root-package check, the corpus checks, the report and `hypercase strip`
+/// read the marks with the same code. Go: Marks.
+pub fn marks(a: &CheckedArchive) -> BTreeMap<Case, Mark> {
+    crate::internal::cases::marks(a)
+}
+
 /// Refuses an archive that isn't in a corpus directory of the corpus root
 /// `c`, `testdata/<corpus>/` under it, since `c`'s lock covers no other,
 /// and a path where no archive can be read.
 fn check_under(c: &Corpus, path: &str) -> Result<(), jenny::Error> {
     let abs = check_path(path)?;
-    if !same_file(
-        &under(c, &c.corpus_root().testdata()),
-        &jenny::fs::dir(&jenny::fs::dir(&abs)),
-    ) {
-        return Err(jenny::Error::new(format!(
-            "{path} isn't in a corpus's directory under {}, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.",
-            c.dir()
-        )));
-    }
+    in_corpus(c, path, &abs)?;
     match osfs::stat(&abs) {
         Err(err) => Err(jenny::Error::new(format!(
             "reading {path}: {err}.\nName an archive that exists, and that can be read."
@@ -902,6 +1000,24 @@ fn check_under(c: &Corpus, path: &str) -> Result<(), jenny::Error> {
         ))),
         Ok(_) => Ok(()),
     }
+}
+
+/// Refuses `path`, `abs` on disk, where it isn't in a corpus directory of
+/// the corpus root `c`, `testdata/<corpus>/` under it, since `c`'s lock
+/// covers no other: where `c`'s `testdata/` and the directory two up from
+/// `abs` aren't one directory, by stat, which follows links, so that a path
+/// through a link to `c`'s `testdata/` is in it. Go: inCorpus.
+fn in_corpus(c: &Corpus, path: &str, abs: &str) -> Result<(), jenny::Error> {
+    if !same_file(
+        &under(c, &c.corpus_root().testdata()),
+        &jenny::fs::dir(&jenny::fs::dir(abs)),
+    ) {
+        return Err(jenny::Error::new(format!(
+            "{path} isn't in a corpus's directory under {}, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.",
+            c.dir()
+        )));
+    }
+    Ok(())
 }
 
 /// Whether `a` and `b` name one file, which each can be stated.
@@ -918,6 +1034,8 @@ mod create_test;
 mod helpers_test;
 #[cfg(test)]
 mod load_test;
+#[cfg(test)]
+mod read_test;
 #[cfg(test)]
 mod rewrite_test;
 #[cfg(test)]

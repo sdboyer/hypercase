@@ -265,6 +265,33 @@ func CheckPath(root, path string) error {
 	return nil
 }
 
+// CheckFile refuses a file the runner reads no input from, by the rule of
+// an archive of a corpus root, [ArchivePath], for a reader that isn't
+// given the corpus root: it judges the last three elements of abs, the
+// file's absolute path, when the first of them is testdata, as an input's
+// are, corpus testdata/'s among them, and otherwise the path from its
+// nearest directory named testdata, whose refusal says where an archive
+// is. Its message names the file p, as the reader was given it.
+func CheckFile(p, abs string) error {
+	parts := strings.Split(filepath.ToSlash(abs), "/")
+	n := len(parts)
+	rel := parts[n-1]
+	if n >= 3 && root.IsTestdata(parts[n-3]) {
+		rel = strings.Join(parts[n-3:], "/")
+	} else {
+		for i := n - 1; i >= 0; i-- {
+			if root.IsTestdata(parts[i]) {
+				rel = strings.Join(parts[i:], "/")
+				break
+			}
+		}
+	}
+	if e := ArchivePath(rel); e != nil {
+		return fmt.Errorf("%s: %s, so no run reads it as an input.\n%s.", p, e.Reason, e.Fix)
+	}
+	return nil
+}
+
 // A PathError says why a path is no archive of the corpus root, and what
 // to do about it.
 type PathError struct {
@@ -322,7 +349,8 @@ type Input struct {
 // Inputs lists the archives of dir, a corpus's directory in fsys, in
 // lexical order. It is the one rule of which files of a corpus's
 // directory are inputs, which the run, the corpus checks, the
-// root-package check, hypercase strip, the report and the view share.
+// root-package check, hypercase strip, hypercase sections, the report,
+// the view and snapshot.ReadMerged share.
 //
 // It passes over each entry whose name Go ignores, one starting with . or
 // _, such as an editor's lock file, but a temp file a write left

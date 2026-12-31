@@ -1211,6 +1211,7 @@ func TestStripRoot(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(out, "testdata", "sheet"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	gittest.InNoRepo(t, out)
 	noRepo := "no directory, from " + out + " upward, has a .git, so it is in no git repository"
 	stripFails(t, out, "", 1, nil, "hypercase strip: finding the corpus root failed: "+noRepo+".\nName the corpus root with --root, relative to the current directory or by an absolute path.\n")
 	stripFails(t, out, "", 1, []string{"--root", "."}, "hypercase strip: finding the corpus root "+out+" failed: "+noRepo+". Nothing was removed.\nFix what failed, then run hypercase strip --root . again.\n")

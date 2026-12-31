@@ -8,6 +8,7 @@
 //! ```text
 //! hypercase find [--root dir] [--code code]... [--issue ref]... [--test name/lang]... [--json] [word...]
 //! hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>
+//! hypercase sections [--json] <archive>
 //! hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
 //! hypercase view [--root dir] [--base rev] [--rev rev] [--json]
 //! ```
@@ -229,6 +230,69 @@
 //! named by the package's path from the repository's top, each `/` written `~`,
 //! and records the package's corpus root. The corpus root's registries are
 //! those that name it.
+//!
+//! # sections
+//!
+//! sections writes the sections of one archive, read from the working tree,
+//! merged with the members of its packed files: the archive the run's
+//! root-package check, its corpus checks and the report read, with each
+//! section an update writes, a case's out/ and via/ files and a
+//! perturbation's variant's in/, delete and declined, in its place, from the
+//! harness directory of each package whose update writes it, by the
+//! registries, in every language. An archive has only what people write, so
+//! a tool that reads a case's committed files reads them through sections,
+//! or, in Go, through snapshot.ReadMerged, and in Rust, through
+//! snapshot::read_merged. Its argument is the archive's path, relative to
+//! the current directory or absolute: `testdata/<corpus>/<name>.txtar` under
+//! its corpus root, which is the directory its `testdata/` is in. sections
+//! reads the registries from the top of the corpus root's git repository, then
+//! the archive's corpus directory, the archive and its packed files, all under
+//! the corpus root's lock, `testdata/.hypercase.lock`, shared, as a run takes
+//! it to read them, so it waits for an update that writes them. It checks the
+//! corpus root's `testdata/`, and reads the registries, once before it takes
+//! the lock too, so that a directory whose `testdata/` is a symbolic link, or
+//! that the registries refuse, or don't name as a corpus root, gets no lock
+//! file, and so that a corpus root with no `testdata/` fails as an archive
+//! that doesn't exist does. An update writes its package's registry before it
+//! takes the lock, by a temp file it then renames, so sections, run while an
+//! update runs, can fail on that temp file, or on members that update is about
+//! to remove.
+//!
+//! sections writes the sections' names, a line each, in the merged archive's
+//! order. With `--json`, it writes them as JSON, for a tool to read: an
+//! object whose `comment` is the archive's comment, which describes its base
+//! input, and whose `sections` are each section, in the same order, with its
+//! `name` and its `data`, as view `--json` writes an archive's sections.
+//! `data` is the section's bytes, exactly as a person or an update wrote
+//! them, where they are UTF-8; where they aren't, which a JSON string can't
+//! carry, `data` is their base64, in the standard alphabet with padding, and
+//! `base64` is true. The comment is written by the same rule, and
+//! `commentBase64` is true where it is base64. A section may have no final
+//! newline, or lines shaped like txtar's markers, which only the JSON gives
+//! as they are.
+//!
+//! sections exits 0 when it writes the sections. It exits 1, with the cause
+//! on stderr and nothing on stdout, where a run would fail on what it reads,
+//! saying so as the run does: a registry of the repository the run refuses,
+//! registries that disagree, a language none of whose registries records the
+//! root-package check, a symbolic link in place of the corpus root's
+//! `testdata/` or of the archive's corpus directory, or anywhere in that
+//! directory, the archive among them, an entry of the directory the run refuses
+//! as no archive, as where the archive is no regular file, a packed file it
+//! can't read, one with git's conflict markers among them, or a symbolic link
+//! in a harness directory. It exits 1 too where a run fails on what it reads in
+//! another way: a member of a packed file no update writes, by the registries,
+//! and an archive that, merged with its packed files, has problems of form, as
+//! where one member's file is another's directory. And it exits 1 where no
+//! update writes the archive's files: a path that is no archive of a corpus
+//! root, a corpus root in no git repository or that no registry names, a corpus
+//! no registry declares, and an archive with problems of form; and where it
+//! can't read the archive. Its messages name the corpus root by its path from
+//! the top of its git repository, the same from every directory, or, in no
+//! repository, by its path on disk; and each other path relative to the current
+//! directory, but a packed file it can't read, by its path from the
+//! repository's top. It exits 2 for a usage error: an unknown flag, `--json`
+//! given twice, no archive or more than one, or an empty path.
 //!
 //! # strip
 //!
@@ -607,6 +671,7 @@
 
 mod cobra;
 mod find;
+mod sections;
 mod stdio;
 mod strip;
 mod url;
@@ -659,7 +724,7 @@ pub(crate) enum Failure {
 /// The root command.
 const ROOT: Root = Root {
     use_line: "hypercase <command>",
-    short: "Report and view what changed in a corpus root, find its gaps and inputs, and remove what its updates wrote",
+    short: "Report and view what changed in a corpus root, find its gaps and inputs, write an archive's sections, and remove what its updates wrote",
 };
 
 /// The report's formats, which `--format` names.
@@ -730,7 +795,11 @@ const VIEW: Command<Runner> = Command {
 /// The tree of commands, each run in the directory and with the
 /// environment its [`Context`] gives. Go: newCommands.
 pub(crate) fn commands() -> Tree<Runner> {
-    Tree::new(ROOT, &[find::FIND, REPORT, strip::STRIP, VIEW], help_args)
+    Tree::new(
+        ROOT,
+        &[find::FIND, REPORT, sections::SECTIONS, strip::STRIP, VIEW],
+        help_args,
+    )
 }
 
 /// Runs the command in `dir`, with git's environment `env`, or this
@@ -964,6 +1033,8 @@ mod ranges_test;
 mod ranks_test;
 #[cfg(test)]
 mod revisions_test;
+#[cfg(test)]
+mod sections_test;
 #[cfg(test)]
 mod statements_test;
 #[cfg(test)]

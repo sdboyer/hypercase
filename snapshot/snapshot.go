@@ -2,8 +2,10 @@
 // to make an input from real files, and to work on an input's files:
 // serialize trees of files as an archive's in/ sections, write a new
 // archive, load its input back through its corpus type, extract an input
-// view to a directory, and rewrite an archive's in/ sections. What it
-// writes reads back as the runner reads it.
+// view to a directory, rewrite an archive's in/ sections, and read an
+// archive merged with what updates wrote for it, as the run reads it, with
+// the cases its gaps mark. What it writes reads back as the runner reads
+// it.
 //
 // Which real files make a good input is the project's to say, so the
 // command that takes them is the project's, and so is the update command
@@ -12,7 +14,7 @@
 //
 // Create and RewriteInputs write in/ sections, which no update writes,
 // so each refuses while the project's update variable is set. Serialize,
-// Load and Extract write no archive.
+// Load, Extract, ReadMerged and Marks write no archive.
 //
 // The package doesn't import testing, so a project's command can import
 // it.
@@ -31,9 +33,11 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/hooks"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/hypercase/root"
 )
@@ -433,13 +437,9 @@ func read(path string) (*archive.Archive, []archive.Problem, string, error) {
 }
 
 // checkPath refuses a path the runner reads no input from, by the rule of
-// an archive of a corpus root, [walk.ArchivePath]: a file
+// an archive of a corpus root, as [walk.CheckFile] judges it: a file
 // testdata/<corpus>/<name>.txtar, where the corpus's directory isn't
-// checks and each name follows the naming rule. It isn't given
-// the corpus root, so it judges the path's last three elements when the
-// first of them is testdata, as an input's are, corpus testdata/'s among
-// them, and otherwise the path from its nearest directory named testdata,
-// whose refusal says where the archive is. It returns the path made
+// checks and each name follows the naming rule. It returns the path made
 // absolute, which names the directories a relative path, such as a bare
 // file name, leaves out.
 func checkPath(path string) (string, error) {
@@ -450,20 +450,8 @@ func checkPath(path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("finding %s: %v.\nName the input's archive.", path, err)
 	}
-	parts := strings.Split(filepath.ToSlash(abs), "/")
-	rel := parts[len(parts)-1]
-	if n := len(parts); n >= 3 && introot.IsTestdata(parts[n-3]) {
-		rel = strings.Join(parts[n-3:], "/")
-	} else {
-		for i := len(parts) - 1; i >= 0; i-- {
-			if introot.IsTestdata(parts[i]) {
-				rel = strings.Join(parts[i:], "/")
-				break
-			}
-		}
-	}
-	if e := walk.ArchivePath(rel); e != nil {
-		return "", fmt.Errorf("%s: %s, so no run reads it as an input.\n%s.", path, e.Reason, e.Fix)
+	if err := walk.CheckFile(path, abs); err != nil {
+		return "", err
 	}
 	return abs, nil
 }
@@ -487,6 +475,7 @@ func problemList(ps []archive.Problem) string {
 // deletions Extract lays over the base, as the runner does. A perturbation's
 // variant isn't extracted: its inputs are what the perturbation makes, which
 // an update writes in a harness directory, and the archive hasn't.
+// [ReadMerged] reads the archive with them.
 //
 // dir must not exist, and its parent must. Each of these fails before dir
 // is created, naming the path or the variant: what Load refuses, a variant
@@ -530,6 +519,144 @@ func Extract(path, variant, dir string) error {
 		return fmt.Errorf("%v, so %s is removed.\n%s", err, dir, fix)
 	}
 	return nil
+}
+
+// ReadMerged reads the archive at path, under the corpus root c, merged
+// with its packed files: the archive the root-package check, the corpus
+// checks and the report read. An archive's file has only what people
+// write, and so has what archive.Parse makes of it: each section an update
+// writes, a case's out/ and via/ files and a perturbation's variant's
+// in/, delete and declined, is a member of the archive's packed file,
+// testdata/hypercase/<lang>/<harness>/<corpus>/<archive>.hypercase at the
+// top of the repository, in the harness directory of the package whose
+// update writes it. ReadMerged puts each member back in its place, from
+// every harness directory whose package's update writes it, by the
+// registries, in every language, so that [archive.Archive.Section] finds a
+// case's committed files and [archive.Archive.Variants] lists each
+// perturbation's variants, as if the archive had them. Each section's
+// bytes are the member's, exactly as the update wrote them: one may have
+// no final newline, lines shaped like txtar's markers, or bytes that
+// aren't UTF-8, which [archive.Archive.Format] doesn't write back as they
+// are. [Marks] says which of the archive's cases its gaps mark.
+//
+// c is as root.Find finds it, and path is an archive in a corpus's
+// directory under it, testdata/<corpus>/<name>.txtar: one whose directory
+// two up is c's testdata/, through symbolic links or not. A path through a
+// link to c's testdata/, or to a directory above it, names an archive in
+// it, and ReadMerged reads that archive as it reads it by its path under c,
+// and names it the same way. ReadMerged reads the registries from the top
+// of c's git repository, then the archive's corpus directory, the archive
+// and its packed files, all under the corpus root's lock,
+// testdata/.hypercase.lock under c, shared, as a run takes it to read them,
+// so that it reads the packed files as one update left them; it checks c's
+// testdata/, and reads the registries, once before it takes the lock too,
+// so that a corpus root whose testdata/ is a symbolic link, or that the
+// registries refuse, or don't name, gets no lock file. An update writes its
+// package's registry outside the lock, by a temp file it then renames,
+// before it takes the lock to rewrite the packed files, so a read while an
+// update runs can fail on that temp file, or on members that update is
+// about to remove. A caller that has the corpus root's lock, as the
+// function archive.Modify calls with that lock has it, waits forever in
+// ReadMerged, which waits for the lock to be released.
+//
+// It returns no archive where a run would fail, and fails with the run's
+// message: on a registry the run refuses; on registries that disagree; on a
+// language none of whose registries records the root-package check; on a
+// symbolic link in place of c's testdata/ or of the archive's corpus
+// directory, or anywhere in that directory, the archive among them, and on
+// an entry of the directory the run refuses as no archive; on a packed file
+// that can't be read, one with git's conflict markers among them; and on a
+// symbolic link in a harness directory. It fails too where a run fails in
+// another way: on a member of a packed file no update writes, by the
+// registries, and on an archive that, merged with its packed files, has
+// problems of form, as where one member's file is another's directory. And
+// it fails on an archive outside testdata/<dir>/ under c, through links or
+// not, a path with no archive to read, a corpus root no registry names, a
+// corpus no registry declares, and an archive with problems of form: no
+// update writes the files of any of them, so the archive alone would pass
+// for one with no outputs. Where it fails because there is no archive at
+// path, its error wraps the one that says so, which errors.Is(err,
+// fs.ErrNotExist) finds. A directory on the way to path that doesn't
+// exist, c's testdata/ among them, it finds before anything else, unless
+// c's testdata/ is a symbolic link; a missing file, only once what it
+// checks before it reads the archive passes, such as the registries and
+// the corpus's directory. A message names the archive, a registry and a
+// member by its path from c's module root, as a run's does, and a packed
+// file that can't be read by its path from the top of the repository.
+func ReadMerged(c root.Corpus, path string) (*archive.Archive, error) {
+	if c == (root.Corpus{}) {
+		return nil, noCorpus("ReadMerged")
+	}
+	abs, err := checkPath(path)
+	if err != nil {
+		return nil, err
+	}
+	// Where c's testdata/ is a symbolic link, dangling or not, ReadArchive
+	// refuses it in the run's words, so inCorpus, whose stat follows the
+	// link or fails on it, doesn't judge the path. Whatever is at path, a
+	// link, an entry that isn't a regular file or nothing, is ReadArchive's
+	// to refuse too: inCorpus doesn't look at it. A directory on the way to
+	// path that doesn't exist, c's testdata/ among them, means no archive is
+	// there, as opening path would say, not a path outside c.
+	td := under(c, corpusRoot(c).Testdata())
+	if fi, err := os.Lstat(td); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+		if _, err := os.Stat(filepath.Dir(abs)); errors.Is(err, fs.ErrNotExist) {
+			return nil, subtree.Missing(introot.Rel(c.Module(), abs), err)
+		}
+		if err := inCorpus(c, path, abs); err != nil {
+			return nil, err
+		}
+	}
+	// ReadArchive reads the archive by its path under c, which inCorpus
+	// finds path names, so that every message names it as the run does,
+	// whatever links path goes through. Where c's testdata/ is a symbolic
+	// link, ReadArchive refuses it, and reads nothing.
+	corpus, file := filepath.Base(filepath.Dir(abs)), filepath.Base(abs)
+	name, _ := introot.ArchiveName(file)
+	return subtree.ReadArchive(c.Dir(), corpus, name, filepath.Join(td, corpus, file), corpusRoot(c).Named(), c.Module())
+}
+
+// A Case names a case of an archive by its input and its test, in the
+// language of the hypercase that ran it. A Case with the zero Test names a
+// perturbation's variant itself, whose in/, delete and declined sections a
+// gap that names the variant, then *, marks.
+type Case struct {
+	Input archive.InputID
+	Test  archive.TestID
+}
+
+// A Mark is the gap that marks a case, or a perturbation's variant.
+type Mark struct {
+	// Input is the input whose case it marks, or the variant it marks.
+	Input archive.InputID
+	// Gaps is the section that has the gap: gaps, for the base's cases, a
+	// perturbation's variant's, and a hand-written variant's that a
+	// variant/* gap marks, or variant/<name>/gaps, for a hand-written
+	// variant's that its own gap marks. Line is the gap's line number in
+	// it, and Text its text: what is right, and the issue it waits on.
+	Gaps string
+	Line int
+	Text string
+}
+
+// Marks returns the cases the gaps of a, an archive ReadMerged reads, mark,
+// with the gap that marks each, as a run reads them: the base's gaps mark
+// the base's cases and, by entries that name a perturbation, its
+// variant's, or the variant itself, for an entry whose test is *; a
+// hand-written variant's gaps mark its own. A variant/* gap of the base's
+// marks each hand-written variant's case of its test that the variant's
+// own gaps don't mark, and whose committed failure file is the base's
+// case's, byte for byte, but for a case whose committed outcome says
+// panicked. A case with no committed failure file has none to match, so
+// over an archive that isn't merged, which has none, a variant/* gap
+// marks nothing. The root-package check, the corpus checks, the report and
+// hypercase strip read the marks with the same code.
+func Marks(a *archive.Archive) map[Case]Mark {
+	m := map[Case]Mark{}
+	for c, mk := range cases.Marks(a) {
+		m[Case(c)] = Mark(mk)
+	}
+	return m
 }
 
 // errReadBack marks the failure of what Extract wrote to read back as the
@@ -717,13 +844,25 @@ func checkUnder(c root.Corpus, path string) error {
 	if err != nil {
 		return err
 	}
-	if !sameFile(under(c, corpusRoot(c).Testdata()), filepath.Dir(filepath.Dir(abs))) {
-		return fmt.Errorf("%s isn't in a corpus's directory under %s, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.", path, c.Dir())
+	if err := inCorpus(c, path, abs); err != nil {
+		return err
 	}
 	if fi, err := os.Stat(abs); err != nil {
 		return fmt.Errorf("reading %s: %v.\nName an archive that exists, and that can be read.", path, err)
 	} else if !fi.Mode().IsRegular() {
 		return fmt.Errorf("%s isn't a file, and an archive is one.\nName the input's archive.", path)
+	}
+	return nil
+}
+
+// inCorpus refuses path, abs on disk, where it isn't in a corpus directory
+// of the corpus root c, testdata/<corpus>/ under it, since c's lock covers
+// no other: where c's testdata/ and the directory two up from abs aren't
+// one directory, by os.Stat, which follows links, so that a path through a
+// link to c's testdata/ is in it.
+func inCorpus(c root.Corpus, path, abs string) error {
+	if !sameFile(under(c, corpusRoot(c).Testdata()), filepath.Dir(filepath.Dir(abs))) {
+		return fmt.Errorf("%s isn't in a corpus's directory under %s, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.", path, c.Dir())
 	}
 	return nil
 }

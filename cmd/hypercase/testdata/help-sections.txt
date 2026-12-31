@@ -1,0 +1,8 @@
+Write the sections of an archive merged with what updates wrote for it
+
+Usage:
+  hypercase sections [--json] <archive>
+
+Flags:
+  -h, --help   help for sections
+      --json   write each section's name and bytes as JSON instead of its name alone

@@ -777,8 +777,8 @@ fn test_view_corpus_dir_refused() {
     }
 }
 
-/// Go: TestViewLock. The view of the working tree, and find, which reads
-/// it as the view does, read each archive's files in the harness
+/// Go: TestViewLock. The view of the working tree, find, which reads it as
+/// the view does, and sections read each archive's files in the harness
 /// directories under the corpus root's lock, shared, so each waits while an
 /// update, which takes it exclusively, writes them: while the test has the
 /// lock exclusively, each is still running a second later, and finishes
@@ -816,7 +816,11 @@ fn test_view_lock() {
             (early, late)
         })
     };
-    for args in [&["view", "--json"][..], &["find", "sheet/x"]] {
+    for args in [
+        &["view", "--json"][..],
+        &["find", "sheet/x"],
+        &["sections", "testdata/sheet/x.txtar"],
+    ] {
         let (early, late) = under_lock(args, Duration::from_secs(1));
         if let Some(r) = early {
             panic!(

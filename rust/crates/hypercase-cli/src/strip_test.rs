@@ -16,7 +16,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use hypercase::archive::{self, Archive, InputId, LOCK_FILE, TestId};
-use hypercase::internal::gittest::Repo;
+use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{
     self, Check, Flaw, INPUTS_ALL, Morphism, Output as Declared, Path, Perturbation, Registry,
     Suite, Type, TypeName, Update,
@@ -1999,6 +1999,7 @@ fn test_strip_root() {
         FileMode(0o755),
     )
     .unwrap_or_else(|err| panic!("{err}"));
+    gittest::in_no_repo(&out.path);
     let no_repo = format!(
         "no directory, from {} upward, has a .git, so it is in no git repository",
         out.path

@@ -142,8 +142,11 @@ pub(crate) fn variants(a: &Archive) -> Vec<VariantInput> {
 
 impl CheckedArchive {
     /// The archive's variants: the hand-written ones in the order written,
-    /// then the perturbations' by name. Go: Archive.Variants, meant for an
-    /// archive Check passes.
+    /// then the perturbations' by name. A perturbation's variant is in the
+    /// packed files alone, so an archive parsed alone has none:
+    /// [`snapshot::read_merged`](crate::snapshot::read_merged) reads the
+    /// archive with them. Go: Archive.Variants, meant for an archive Check
+    /// passes, or, merged with its packed files, CheckWithWritten.
     pub fn variants(&self) -> Vec<VariantInput> {
         variants(self.archive())
     }

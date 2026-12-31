@@ -2,6 +2,7 @@ package gittest
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -77,5 +78,35 @@ func TestCommitStartsNoMaintenance(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(r.Dir, ".git", "objects", "maintenance.lock")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the commit left .git/objects/maintenance.lock: %v", err)
+	}
+}
+
+// fatal is a test whose Fatalf records its message and goes on.
+type fatal struct {
+	testing.TB
+	msg string
+}
+
+func (f *fatal) Helper() {}
+
+func (f *fatal) Fatalf(format string, args ...any) { f.msg = fmt.Sprintf(format, args...) }
+
+// TestInNoRepo: InNoRepo fails a test whose directory has a .git above it,
+// naming the directory that has it.
+func TestInNoRepo(t *testing.T) {
+	t.Parallel()
+	top := t.TempDir()
+	dir := filepath.Join(top, "a", "b")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(top, ".git"), []byte("gitdir: elsewhere\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := &fatal{TB: t}
+	InNoRepo(f, dir)
+	want := top + " has a .git, so " + dir + " is in a git repository, and this test needs a directory in none.\nRun the tests with the temp dir, $TMPDIR, outside every git repository."
+	if f.msg != want {
+		t.Errorf("InNoRepo fails the test with %q, want %q", f.msg, want)
 	}
 }

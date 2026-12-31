@@ -649,12 +649,7 @@ func (r *runner) abs(rel string) string { return filepath.Join(r.moduleRoot, fil
 func (r *runner) lockPath() string { return introot.LockIn(r.corpusRoot) }
 
 // rootName names the corpus root in a message.
-func (r *runner) rootName() string {
-	if r.root == introot.ModuleRoot() {
-		return "the module-root corpus"
-	}
-	return "the corpus root " + r.root.String()
-}
+func (r *runner) rootName() string { return r.root.Named() }
 
 func (r *runner) checkDescriptions(t *testing.T) {
 	t.Helper()

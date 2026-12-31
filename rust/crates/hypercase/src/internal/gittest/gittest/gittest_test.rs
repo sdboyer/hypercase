@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 
 use jenny::fs::FileMode;
 
-use super::{Repo, env, temp_dir};
+use super::{Repo, env, in_repo, temp_dir};
 use crate::internal::{exec, osfs};
 
 /// The variable that marks a process of this test binary that runs one
@@ -132,4 +132,20 @@ fn test_commit_starts_no_maintenance() {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         got => panic!("the commit left .git/objects/maintenance.lock: {got:?}"),
     }
+}
+
+/// in_no_repo fails a test whose directory has a .git above it, naming the
+/// directory that has it. Go: TestInNoRepo.
+#[test]
+fn test_in_no_repo() {
+    let top = TempDir(temp_dir());
+    let dir = jenny::fs::join(&[&top.0, "a/b"]);
+    std::fs::create_dir_all(&dir).unwrap_or_else(|err| panic!("{err}"));
+    std::fs::write(jenny::fs::join(&[&top.0, ".git"]), "gitdir: elsewhere\n")
+        .unwrap_or_else(|err| panic!("{err}"));
+    let want = format!(
+        "{} has a .git, so {dir} is in a git repository, and this test needs a directory in none.\nRun the tests with the temp dir, $TMPDIR, outside every git repository.",
+        top.0
+    );
+    assert_eq!(in_repo(&dir), Some(want));
 }
