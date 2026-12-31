@@ -343,7 +343,8 @@ fn test_sections_go_alone() {
 /// link, and a directory in the archive's place, in the run's words; and a
 /// corpus root that isn't the workspace's whose `testdata/` is a symbolic
 /// link, dangling or not, in the run's words, where it leaves no lock file
-/// where the link links to.
+/// where the link links to, and one with no `testdata/`, which has no
+/// archive to read.
 #[test]
 fn test_sections_refuses() {
     const USAGE: &str = "usage: hypercase sections [--json] <archive>\n";
@@ -505,6 +506,13 @@ fn test_sections_refuses() {
             no_lock: "other.gone/.hypercase.lock",
             want: LINKED_TESTDATA.to_owned(),
             ..usage("a corpus root whose testdata/ is a dangling symbolic link", &["sections", "other/testdata/sheet/loop.txtar"], "")
+        },
+        Case {
+            files: other(),
+            code: 1,
+            no_lock: "other/testdata/.hypercase.lock",
+            want: "hypercase sections: reading other/testdata/sheet/loop.txtar: no such file or directory.\nName an archive that exists, and that can be read.\n".to_owned(),
+            ..usage("a corpus root with no testdata/", &["sections", "other/testdata/sheet/loop.txtar"], "")
         },
         Case {
             no_git: true,

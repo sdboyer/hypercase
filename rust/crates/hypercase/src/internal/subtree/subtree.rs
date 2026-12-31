@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::error::Error as StdError;
 use std::fmt;
 
-use jenny::fs::{FileMode, Fs};
+use jenny::fs::{FileMode, Fs, PathError};
 
 use super::pack::{EXT, pack, unpack};
 use crate::archive::{
@@ -488,16 +488,19 @@ pub fn prune(dir: &str, dirs: &BTreeSet<String>) -> Result<(), jenny::Error> {
 /// declares, and an archive with problems of form: an update writes no file
 /// of any of them, so the archive alone would pass for one with no outputs.
 /// It fails too on a file whose directory isn't the archive's corpus
-/// directory, which it doesn't read. Where it fails on reading the archive
-/// because there is none, its error wraps the one that says so, and
-/// [`jenny::Error::is_not_exist`] is true of it. Its messages name the
-/// corpus root `root_name`, and a registry, a package or a member by its
-/// path relative to `base`, a directory on disk, as the run's name them
-/// relative to the workspace root; the archive, by its path in the corpus
-/// directory, relative to `base`, once it finds `file` there, and before,
-/// by `file`'s path, relative to `base`; and a packed file it can't read by
-/// its slash path from the repository's top, as the run's messages do too.
-/// Go: ReadArchive.
+/// directory, which it doesn't read, as where that directory doesn't exist
+/// and its path isn't the corpus directory's. Where it fails because there
+/// is no archive at `file`, as where the corpus root's `testdata/`, the
+/// corpus directory or the file doesn't exist, its error wraps the one that
+/// says so, and [`jenny::Error::is_not_exist`] is true of it, and its
+/// message gives that error's reason, not the path on disk it names. Its
+/// messages name the corpus root `root_name`, and a registry, a package or
+/// a member by its path relative to `base`, a directory on disk, as the
+/// run's name them relative to the workspace root; the archive, by its path
+/// in the corpus directory, relative to `base`, once it finds `file` there,
+/// and before, by `file`'s path, relative to `base`; and a packed file it
+/// can't read by its slash path from the repository's top, as the run's
+/// messages do too. Go: ReadArchive.
 pub fn read_archive(
     dir: &str,
     corpus: &str,
@@ -576,6 +579,22 @@ pub fn read_archive(
     };
     let td = introot::testdata_in(&jenny::fs::join(&[top.as_str(), at.dir()]));
     let cdir = jenny::fs::join(&[td.as_str(), corpus]);
+    // Refuses file, whose directory isn't cdir.
+    let not_in = || -> jenny::Error {
+        jenny::Error::new(format!(
+            "{shown_file} isn't in {}/, the directory of its corpus under {root_name}.\nName the archive by its path in that directory.",
+            introot::rel(base, &cdir)
+        ))
+    };
+    // The failure where file's directory, or td, doesn't exist, which err
+    // says: no archive is there, where file names one in cdir by its text,
+    // and else file isn't in cdir.
+    let absent = |err: jenny::Error| -> jenny::Error {
+        if jenny::fs::dir(&abs) != cdir {
+            return not_in();
+        }
+        missing(&shown_file, err)
+    };
     // The run's refusal of the symbolic links links, in td.
     let link_error = |links: &[String]| -> jenny::Error {
         let (reason, it) = walk::link_reason(&td, links, &|p| introot::rel(base, p));
@@ -629,6 +648,13 @@ pub fn read_archive(
     // corpus's directory is listed under the lock alone, so a read lists
     // it once.
     testdata_link()?;
+    // A corpus root with no testdata/ has no archive, nor a place for the
+    // lock's file.
+    if let Err(err) = osfs::lstat(&td)
+        && err.is_not_exist()
+    {
+        return Err(absent(err));
+    }
     declared()?;
     let _lock = rootlock::shared(&introot::lock_in(dir))
         .map_err(|err| jenny::Error::new(format!("taking the lock of {root_name}: {err}")))?;
@@ -639,30 +665,35 @@ pub fn read_archive(
     // or not, so that the archive read is in the directory listed. From
     // here on, the messages name it by its path in that directory, as the
     // run's do.
-    let (_, in_dir) = osfs::stat_id(&jenny::fs::dir(&abs)).map_err(|err| {
-        jenny::Error::wrap(
-            format!(
-                "reading {shown_file}: {err}.\nName an archive that exists, and that can be read."
-            ),
-            err,
-        )
-    })?;
+    let in_dir = match osfs::stat_id(&jenny::fs::dir(&abs)) {
+        Ok((_, id)) => id,
+        Err(err) if err.is_not_exist() => return Err(absent(err)),
+        Err(err) => {
+            return Err(jenny::Error::wrap(
+                format!(
+                    "reading {shown_file}: {err}.\nName an archive that exists, and that can be read."
+                ),
+                err,
+            ));
+        }
+    };
     if !osfs::stat_id(&cdir).is_ok_and(|(_, id)| osfs::same_file(&in_dir, &id)) {
-        return Err(jenny::Error::new(format!(
-            "{shown_file} isn't in {}/, the directory of its corpus under {root_name}.\nName the archive by its path in that directory.",
-            introot::rel(base, &cdir)
-        )));
+        return Err(not_in());
     }
     let file = jenny::fs::join(&[cdir.as_str(), jenny::fs::base(&abs)]);
     let shown_file = introot::rel(base, &file);
-    let data = osfs::read_file(&file).map_err(|err| {
-        jenny::Error::wrap(
-            format!(
-                "reading {shown_file}: {err}.\nName an archive that exists, and that can be read."
-            ),
-            err,
-        )
-    })?;
+    let data = match osfs::read_file(&file) {
+        Ok(data) => data,
+        Err(err) if err.is_not_exist() => return Err(missing(&shown_file, err)),
+        Err(err) => {
+            return Err(jenny::Error::wrap(
+                format!(
+                    "reading {shown_file}: {err}.\nName an archive that exists, and that can be read."
+                ),
+                err,
+            ));
+        }
+    };
     let a = archive::parse(&data);
     if let Err(ps) = a.check() {
         return Err(jenny::Error::new(format!(
@@ -722,6 +753,20 @@ pub fn read_archive(
             problem_lines(&ps)
         ))
     })
+}
+
+/// The failure on an archive that isn't there, which `err`, an error of
+/// which [`jenny::Error::is_not_exist`] is true, says, named `shown`: its
+/// message gives err's reason alone, and not the path on disk err may name,
+/// and it wraps err, so that is_not_exist is true of it. Go: Missing.
+pub fn missing(shown: &str, err: jenny::Error) -> jenny::Error {
+    let reason = err
+        .find::<PathError>()
+        .map_or_else(|| err.to_string(), |pe| pe.err.to_string());
+    jenny::Error::wrap(
+        format!("reading {shown}: {reason}.\nName an archive that exists, and that can be read."),
+        err,
+    )
 }
 
 /// Problems of form, one a line, each indented, as the run lists them. Go:

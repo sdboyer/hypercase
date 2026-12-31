@@ -248,13 +248,15 @@
 //! reads the registries from the top of the corpus root's git repository, then
 //! the archive's corpus directory, the archive and its packed files, all under
 //! the corpus root's lock, `testdata/.hypercase.lock`, shared, as a run takes
-//! it to read them, so it waits for an update that writes them. It reads the
-//! registries, and checks the corpus root's `testdata/`, once before it takes
-//! the lock too, so that a directory the registries refuse, or don't name as
-//! a corpus root, or whose `testdata/` is a symbolic link, gets no lock file.
-//! An update writes its package's registry before it takes the lock, by a
-//! temp file it then renames, so sections, run while an update runs, can fail
-//! on that temp file, or on members that update is about to remove.
+//! it to read them, so it waits for an update that writes them. It checks the
+//! corpus root's `testdata/`, and reads the registries, once before it takes
+//! the lock too, so that a directory whose `testdata/` is a symbolic link, or
+//! that the registries refuse, or don't name as a corpus root, gets no lock
+//! file, and so that a corpus root with no `testdata/` fails as an archive
+//! that doesn't exist does. An update writes its package's registry before it
+//! takes the lock, by a temp file it then renames, so sections, run while an
+//! update runs, can fail on that temp file, or on members that update is about
+//! to remove.
 //!
 //! sections writes the sections' names, a line each, in the merged archive's
 //! order. With `--json`, it writes them as JSON, for a tool to read: an

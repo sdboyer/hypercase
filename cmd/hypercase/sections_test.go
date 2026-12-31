@@ -213,7 +213,7 @@ func TestSectionsRustAlone(t *testing.T) {
 // directory in the archive's place, in the run's words; and a corpus root
 // that isn't the module's whose testdata/ is a symbolic link, dangling or
 // not, in the run's words, where it leaves no lock file where the link
-// links to.
+// links to, and one with no testdata/, which has no archive to read.
 func TestSectionsRefuses(t *testing.T) {
 	t.Parallel()
 	const usage = "usage: hypercase sections [--json] <archive>\n"
@@ -348,6 +348,14 @@ func TestSectionsRefuses(t *testing.T) {
 			code:   1,
 			noLock: "other.gone/.hypercase.lock",
 			want:   linkedTestdata,
+		},
+		{
+			name:   "a corpus root with no testdata/",
+			files:  other,
+			args:   []string{"sections", "other/testdata/sheet/loop.txtar"},
+			code:   1,
+			noLock: "other/testdata/.hypercase.lock",
+			want:   "hypercase sections: reading other/testdata/sheet/loop.txtar: no such file or directory.\nName an archive that exists, and that can be read.\n",
 		},
 		{
 			name:  "a corpus root in no git repository",

@@ -619,10 +619,11 @@ fn test_read_merged_linked_testdata() {
 /// An archive's path through a symbolic link to the corpus root's
 /// `testdata/`, from outside the corpus root, names an archive in a
 /// corpus's directory under it, so read_merged reads it as it reads the
-/// archive's own path; and where the archive has problems of form,
-/// read_merged's message on the path through the link names it as its
-/// message on the archive's own path does, by its path from `c`'s
-/// workspace root. Go: TestReadMergedThroughLink.
+/// archive's own path; and where the archive has problems of form, or is
+/// in a corpus no registry declares, read_merged's message on the path
+/// through the link names it as its message on the archive's own path
+/// does, by its path from `c`'s workspace root. Go:
+/// TestReadMergedThroughLink.
 #[test]
 fn test_read_merged_through_link() {
     let t = Temps::default();
@@ -654,14 +655,31 @@ fn test_read_merged_through_link() {
         ),
     };
     is(&read_merged(&c, &through), &own_err);
+    let notes = join(&c.dir(), "testdata/notes/loop.txtar");
+    write_file(&notes, loop_archive().as_bytes());
+    const UNDECLARED: &str = "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.";
+    let own_err = match read_merged(&c, &notes) {
+        Err(err) if err.to_string().starts_with(UNDECLARED) => err.to_string(),
+        got => panic!(
+            "by the archive's own path, read_merged gives {:?}\nwant an error that starts:\n{UNDECLARED}",
+            got.map(|_| "an archive")
+        ),
+    };
+    is(
+        &read_merged(&c, &join(&alias, "notes/loop.txtar")),
+        &own_err,
+    );
 }
 
 /// [`subtree::read_archive`] reads the archive from the corpus's directory
 /// it lists, under the lock. A file of the archive's name in another
 /// directory, which passes every check before that read, fails it, with a
-/// message that names the file and the corpus's directory; and a path
-/// through a symbolic link to the corpus's directory names the archive in
-/// it, which read_archive reads as it reads the archive's own path. Go:
+/// message that names the file and the corpus's directory, and so does a
+/// path in a directory that doesn't exist; a path through a symbolic link
+/// to the corpus's directory names the archive in it, which read_archive
+/// reads as it reads the archive's own path; and with the corpus's
+/// directory gone, the archive's own path gets the message on a missing
+/// archive, of which [`jenny::Error::is_not_exist`] is true. Go:
 /// TestReadArchiveCorpusDir.
 #[test]
 fn test_read_archive_corpus_dir() {
@@ -684,12 +702,15 @@ fn test_read_archive_corpus_dir() {
         got.is_err(),
         "read_archive reads {elsewhere}, in no corpus's directory"
     );
+    const NOT_IN: &str = " isn't in corp/testdata/sheet/, the directory of its corpus under the corpus root corp.\nName the archive by its path in that directory.";
     is(
         &got,
-        &format!(
-            "{} isn't in corp/testdata/sheet/, the directory of its corpus under the corpus root corp.\nName the archive by its path in that directory.",
-            introot::rel(c.workspace(), &elsewhere)
-        ),
+        &format!("{}{NOT_IN}", introot::rel(c.workspace(), &elsewhere)),
+    );
+    let nowhere = join(&t.dir(), "gone/sheet/loop.txtar");
+    is(
+        &read(&nowhere),
+        &format!("{}{NOT_IN}", introot::rel(c.workspace(), &nowhere)),
     );
     let alias = join(&t.dir(), "sheet");
     std::os::unix::fs::symlink(jenny::fs::dir(&path), &alias).unwrap_or_else(|err| panic!("{err}"));
@@ -703,75 +724,90 @@ fn test_read_archive_corpus_dir() {
         got == want && a.archive().comment == own.archive().comment,
         "through the link, read_archive reads:\n{got}\nwant what it reads by the archive's own path:\n{want}"
     );
+    std::fs::remove_dir_all(jenny::fs::dir(&path)).unwrap_or_else(|err| panic!("{err}"));
+    let got = read(&path);
+    is(
+        &got,
+        "reading corp/testdata/sheet/loop.txtar: no such file or directory.\nName an archive that exists, and that can be read.",
+    );
+    assert!(
+        got.is_err_and(|err| err.is_not_exist()),
+        "is_not_exist is false of read_archive's error"
+    );
 }
 
 /// read_merged's error on a path with no archive is the message on a
-/// missing archive, and wraps the error that says so, so that
+/// missing archive, which names the path from `c`'s workspace root and no
+/// path on disk, and wraps the error that says so, so that
 /// [`jenny::Error::is_not_exist`] is true of it: where the file is missing
 /// from the corpus's directory, and where a directory on the way to it is
 /// missing, as the corpus's directory, `c`'s `testdata/`, or directories of
 /// a path outside `c`. is_not_exist is false of its error on a failure of
 /// another kind, though no archive is at the path: in the directory of a
 /// corpus no registry declares, or where a dangling symbolic link is in the
-/// archive's place. Go: TestReadMergedNotExist.
+/// archive's place. Each case has a corpus of its own. Go:
+/// TestReadMergedNotExist.
 #[test]
 fn test_read_merged_not_exist() {
-    let t = Temps::default();
-    let (c, path) = merged_corpus(&t);
-    let corpus_dir = jenny::fs::dir(&path);
-    let table: Vec<(&str, Box<dyn Fn() -> String>, bool)> = vec![
+    const MISSING: &str =
+        ": no such file or directory.\nName an archive that exists, and that can be read.";
+    // Each case changes c, whose archive is at path, and returns the path
+    // read_merged is given.
+    type Change = fn(&Temps, &Corpus, &str) -> String;
+    let table: Vec<(&str, Change, bool)> = vec![
         (
             "no archive in the corpus's directory",
-            Box::new(|| join(&corpus_dir, "gone.txtar")),
+            |_, _, path| join(&jenny::fs::dir(path), "gone.txtar"),
             true,
         ),
         (
             "a corpus no registry declares",
-            Box::new(|| {
+            |_, c, _| {
                 let dir = join(&c.dir(), "testdata/notes");
                 std::fs::create_dir(&dir).unwrap_or_else(|err| panic!("{err}"));
                 join(&dir, "gone.txtar")
-            }),
+            },
             false,
         ),
         (
             "a dangling symbolic link in the archive's place",
-            Box::new(|| {
-                let p = join(&corpus_dir, "dangling.txtar");
+            |_, _, path| {
+                let p = join(&jenny::fs::dir(path), "dangling.txtar");
                 std::os::unix::fs::symlink("dangling.gone", &p)
                     .unwrap_or_else(|err| panic!("{err}"));
                 p
-            }),
+            },
             false,
         ),
         (
             "a path outside c whose directories are missing",
-            Box::new(|| join(&t.dir(), "gone/testdata/sheet/loop.txtar")),
+            |t, _, _| join(&t.dir(), "gone/testdata/sheet/loop.txtar"),
             true,
         ),
         (
             "no corpus's directory",
-            Box::new(|| {
-                std::fs::remove_dir_all(&corpus_dir).unwrap_or_else(|err| panic!("{err}"));
-                path.clone()
-            }),
+            |_, _, path| {
+                std::fs::remove_dir_all(jenny::fs::dir(path)).unwrap_or_else(|err| panic!("{err}"));
+                path.to_owned()
+            },
             true,
         ),
         (
             "no testdata/ in c",
-            Box::new(|| {
+            |_, c, path| {
                 std::fs::remove_dir_all(join(&c.dir(), "testdata"))
                     .unwrap_or_else(|err| panic!("{err}"));
-                path.clone()
-            }),
+                path.to_owned()
+            },
             true,
         ),
     ];
-    const MISSING: &str =
-        ": no such file or directory.\nName an archive that exists, and that can be read.";
     let mut failed = Vec::new();
-    for (name, at, want) in table {
-        match read_merged(&c, &at()) {
+    for (name, change, want) in table {
+        let t = Temps::default();
+        let (c, path) = merged_corpus(&t);
+        let p = change(&t, &c, &path);
+        match read_merged(&c, &p) {
             Ok(_) => failed.push(format!(
                 "{name}: read_merged reads an archive where there is none"
             )),
@@ -779,16 +815,14 @@ fn test_read_merged_not_exist() {
                 "{name}: is_not_exist is {}, want {want}, for the error:\n{err}",
                 err.is_not_exist()
             )),
-            Err(err)
-                if want
-                    && !(err.to_string().starts_with("reading ")
-                        && err.to_string().ends_with(MISSING)) =>
-            {
-                failed.push(format!(
-                    "{name}: the error is:\n{err}\nwant the message on a missing archive, reading <path>: <error>{MISSING}"
-                ))
+            Err(err) => {
+                let msg = format!("reading {}{MISSING}", introot::rel(c.workspace(), &p));
+                if want && err.to_string() != msg {
+                    failed.push(format!(
+                        "{name}: the error is:\n{err}\nwant the message on a missing archive:\n{msg}"
+                    ));
+                }
             }
-            Err(_) => {}
         }
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));

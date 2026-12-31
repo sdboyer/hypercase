@@ -598,17 +598,22 @@ func ReadMerged(c root.Corpus, path string) (*archive.Archive, error) {
 	// to refuse too: inCorpus doesn't look at it. A directory on the way to
 	// path that doesn't exist, c's testdata/ among them, means no archive is
 	// there, as opening path would say, not a path outside c.
-	if fi, err := os.Lstat(under(c, corpusRoot(c).Testdata())); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+	td := under(c, corpusRoot(c).Testdata())
+	if fi, err := os.Lstat(td); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
 		if _, err := os.Stat(filepath.Dir(abs)); errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("reading %s: %w.\nName an archive that exists, and that can be read.", introot.Rel(c.Module(), abs), err)
+			return nil, subtree.Missing(introot.Rel(c.Module(), abs), err)
 		}
 		if err := inCorpus(c, path, abs); err != nil {
 			return nil, err
 		}
 	}
-	corpus := filepath.Base(filepath.Dir(abs))
-	name, _ := introot.ArchiveName(filepath.Base(abs))
-	return subtree.ReadArchive(c.Dir(), corpus, name, path, corpusRoot(c).Named(), c.Module())
+	// ReadArchive reads the archive by its path under c, which inCorpus
+	// finds path names, so that every message names it as the run does,
+	// whatever links path goes through. Where c's testdata/ is a symbolic
+	// link, ReadArchive refuses it, and reads nothing.
+	corpus, file := filepath.Base(filepath.Dir(abs)), filepath.Base(abs)
+	name, _ := introot.ArchiveName(file)
+	return subtree.ReadArchive(c.Dir(), corpus, name, filepath.Join(td, corpus, file), corpusRoot(c).Named(), c.Module())
 }
 
 // A Case names a case of an archive by its input and its test, in the

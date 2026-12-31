@@ -418,15 +418,18 @@ func Prune(dir string, dirs map[string]bool) error {
 // registry declares, and an archive with problems of form: an update writes
 // no file of any of them, so the archive alone would pass for one with no
 // outputs. It fails too on a file whose directory isn't the archive's
-// corpus directory, which it doesn't read. Where it fails on reading the
-// archive because there is none, its error wraps the one that says so,
-// which errors.Is(err, fs.ErrNotExist) finds. Its messages name the corpus
-// root rootName, and a registry, a package or a member by its path
-// relative to base, a directory on disk, as the run's name them relative
-// to the module root; the archive, by its path in the corpus directory,
-// relative to base, once it finds file there, and before, by file's path,
-// relative to base; and a packed file it can't read by its slash path from
-// the repository's top, as the run's messages do too.
+// corpus directory, which it doesn't read, as where that directory doesn't
+// exist and its path isn't the corpus directory's. Where it fails because
+// there is no archive at file, as where the corpus root's testdata/, the
+// corpus directory or the file doesn't exist, its error wraps the one that
+// says so, which errors.Is(err, fs.ErrNotExist) finds, and its message
+// gives that error's reason, not the path on disk it names. Its messages
+// name the corpus root rootName, and a registry, a package or a member by
+// its path relative to base, a directory on disk, as the run's name them
+// relative to the module root; the archive, by its path in the corpus
+// directory, relative to base, once it finds file there, and before, by
+// file's path, relative to base; and a packed file it can't read by its
+// slash path from the repository's top, as the run's messages do too.
 func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archive, error) {
 	abs, err := filepath.Abs(file)
 	if err != nil {
@@ -485,6 +488,19 @@ func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archi
 	}
 	td := root.TestdataIn(filepath.Join(top, filepath.FromSlash(at.Dir())))
 	cdir := filepath.Join(td, corpus)
+	// notIn refuses file, whose directory isn't cdir.
+	notIn := func() error {
+		return fmt.Errorf("%s isn't in %s/, the directory of its corpus under %s.\nName the archive by its path in that directory.", shownFile, root.Rel(base, cdir), rootName)
+	}
+	// absent is the failure where file's directory, or td, doesn't exist,
+	// which err says: no archive is there, where file names one in cdir by
+	// its text, and else file isn't in cdir.
+	absent := func(err error) error {
+		if filepath.Dir(abs) != cdir {
+			return notIn()
+		}
+		return Missing(shownFile, err)
+	}
 	// linkError is the run's refusal of the symbolic links links, in td.
 	linkError := func(links []string) error {
 		reason, it := walk.LinkReason(td, links, func(p string) string { return root.Rel(base, p) })
@@ -536,6 +552,11 @@ func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archi
 	if err := testdataLink(); err != nil {
 		return nil, err
 	}
+	// A corpus root with no testdata/ has no archive, nor a place for the
+	// lock's file.
+	if _, err := os.Lstat(td); errors.Is(err, fs.ErrNotExist) {
+		return nil, absent(err)
+	}
 	if _, err := declared(); err != nil {
 		return nil, err
 	}
@@ -557,16 +578,22 @@ func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archi
 	// here on, the messages name it by its path in that directory, as the
 	// run's do.
 	in, err := os.Stat(filepath.Dir(abs))
-	if err != nil {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, absent(err)
+	case err != nil:
 		return nil, fmt.Errorf("reading %s: %w.\nName an archive that exists, and that can be read.", shownFile, err)
 	}
 	if fi, err := os.Stat(cdir); err != nil || !os.SameFile(in, fi) {
-		return nil, fmt.Errorf("%s isn't in %s/, the directory of its corpus under %s.\nName the archive by its path in that directory.", shownFile, root.Rel(base, cdir), rootName)
+		return nil, notIn()
 	}
 	file = filepath.Join(cdir, filepath.Base(abs))
 	shownFile = root.Rel(base, file)
 	data, err := os.ReadFile(file)
-	if err != nil {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, Missing(shownFile, err)
+	case err != nil:
 		return nil, fmt.Errorf("reading %s: %w.\nName an archive that exists, and that can be read.", shownFile, err)
 	}
 	a := archive.Parse(data)
@@ -606,6 +633,18 @@ func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archi
 		return nil, fmt.Errorf("%s, merged with its packed files, has problems of form:\n%s\nFix the packed files by hand.", shownFile, problemLines(ps))
 	}
 	return merged, nil
+}
+
+// Missing is the failure on an archive that isn't there, which err, an
+// error that fs.ErrNotExist is, says, named shown: its message gives err's
+// reason alone, and not the path on disk err may name, and it wraps that
+// reason, so that errors.Is finds fs.ErrNotExist in it.
+func Missing(shown string, err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		err = pe.Err
+	}
+	return fmt.Errorf("reading %s: %w.\nName an archive that exists, and that can be read.", shown, err)
 }
 
 // problemLines lists problems of form, one a line, each indented, as the

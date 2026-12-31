@@ -945,24 +945,23 @@ pub fn read_merged(c: &Corpus, path: &str) -> Result<CheckedArchive, jenny::Erro
         if let Err(err) = osfs::stat(&jenny::fs::dir(&abs))
             && err.is_not_exist()
         {
-            return Err(jenny::Error::wrap(
-                format!(
-                    "reading {}: {err}.\nName an archive that exists, and that can be read.",
-                    introot::rel(c.workspace(), &abs)
-                ),
-                err,
-            ));
+            return Err(subtree::missing(&introot::rel(c.workspace(), &abs), err));
         }
         in_corpus(c, path, &abs)?;
     }
+    // read_archive reads the archive by its path under c, which in_corpus
+    // finds path names, so that every message names it as the run does,
+    // whatever links path goes through. Where c's testdata/ is a symbolic
+    // link, read_archive refuses it, and reads nothing.
     let corpus_dir = jenny::fs::dir(&abs);
+    let corpus = jenny::fs::base(&corpus_dir);
     let file = jenny::fs::base(&abs);
     let name = introot::archive_name(file).unwrap_or(file);
     subtree::read_archive(
         &c.dir(),
-        jenny::fs::base(&corpus_dir),
+        corpus,
         name,
-        path,
+        &jenny::fs::join(&[td.as_str(), corpus, file]),
         &c.corpus_root().named(),
         c.workspace(),
     )
