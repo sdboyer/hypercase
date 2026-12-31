@@ -704,8 +704,9 @@ circular
 
 hypercase runs `parse` and `evaluate` on `cycle` just like any other input,
 and writes its files in `sheet/twice.hypercase`, as members under
-`variant/cycle/`. In the matrix, `twice` shows
-2 cases under each test and expands to show the base input alongside `cycle`.
+`variant/cycle/`. In the matrix, `twice` shows 2 hypercases under each test,
+the test's results on the base input and on `cycle`, and expands to show the
+base input alongside `cycle`.
 
 ## 8. Perturbations
 

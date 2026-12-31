@@ -403,8 +403,8 @@ func TestHandles(t *testing.T) {
 // TestNeighboursChanged: given a base, the modal's compass and arrow keys
 // reach only the cases that changed: from a case that didn't change, its
 // buttons go to changed cases alone, and with one case changed, that case
-// has none, each place saying no changed case is there; and the keys say
-// so.
+// has none, each place saying no changed hypercase is there; and the keys
+// say so.
 func TestNeighboursChanged(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -428,12 +428,12 @@ func TestNeighboursChanged(t *testing.T) {
 	ctx := tab(t)
 	do(t, ctx, load(link(page, changed.Address, "", "")))
 	got := eval[compass](t, ctx, read)
-	if len(got.Go) != 0 || len(got.None) != 4 || got.Label != "nearest changed cases" || !strings.Contains(got.Keys, "the nearest cases that changed") {
-		t.Errorf("%s, the one case that changed, has the compass %+v; want no buttons, four places with no changed case, and keys that say so", changed.Address, got)
+	if len(got.Go) != 0 || len(got.None) != 4 || got.Label != "nearest changed hypercases" || !strings.Contains(got.Keys, "the nearest hypercases that changed") {
+		t.Errorf("%s, the one case that changed, has the compass %+v; want no buttons, four places with no changed hypercase, and keys that say so", changed.Address, got)
 	}
 	for _, title := range got.None {
-		if !strings.HasPrefix(title, "no changed case ") {
-			t.Errorf("a place of %s's compass says %q, want that no changed case is there", changed.Address, title)
+		if !strings.HasPrefix(title, "no changed hypercase ") {
+			t.Errorf("a place of %s's compass says %q, want that no changed hypercase is there", changed.Address, title)
 		}
 	}
 	do(t, ctx, chromedp.Focus(chromedp.CSS(`#case [data-close]`)), chromedp.KeyEvent(kb.ArrowDown))
@@ -967,7 +967,7 @@ func TestGoneCase(t *testing.T) {
   const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'outcome');
   return { outcome: d ? d.querySelector('.val').textContent : '', diffs: document.querySelectorAll('#case .gonebody details.fdiff').length };
 })()`)
-	if !strings.HasSuffix(got.Outcome, "before; after, no case") || got.Diffs == 0 {
+	if !strings.HasSuffix(got.Outcome, "before; after, no hypercase") || got.Diffs == 0 {
 		t.Errorf("the case only the base has shows the outcome %q and %d files' diffs, want its outcome before, no case after, and its files' diffs", got.Outcome, got.Diffs)
 	}
 }
@@ -1651,7 +1651,7 @@ func TestSharedGapLabel(t *testing.T) {
 	for _, tt := range []struct {
 		input, want string
 	}{
-		{"sheet/negative/variant/doubled", text + " the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s"},
+		{"sheet/negative/variant/doubled", text + " the base’s variant/* line, which marks each hand-written variant’s hypercase whose failure is the base’s"},
 		{"sheet/negative", text},
 	} {
 		c := caseOf(t, rowOf(t, m, tt.input), "calc")
@@ -1836,13 +1836,13 @@ func TestLegendWords(t *testing.T) {
 		t.Fatalf("%s has no %q, which the test changes", archive, was)
 	}
 	shows := legendGroup{"what the matrix shows", [][]string{
-		{"cases", "the number of cases"},
+		{"hypercases", "the number of hypercases"},
 		{"n/a", "skipped by the test’s probe, not counted"},
 		{"unreached", "why no test reaches the input"},
 		{"total", "the total of the entries below it or beside it"},
 	}}
 	one := []legendGroup{
-		{"result", [][]string{{"failed", "a case fails"}, {"gap", "a known gap: a gap marks a case whose test fails"}, {"passed", "every case passes"}}},
+		{"result", [][]string{{"failed", "a hypercase fails"}, {"gap", "a known gap: a gap marks a hypercase whose test fails"}, {"passed", "every hypercase passes"}}},
 		shows,
 	}
 	page, _ := serve(t, g, "")
@@ -1871,7 +1871,7 @@ func TestLegendWords(t *testing.T) {
 	changed.Entries = append(changed.Entries, []string{"", "in 3 variants"})
 	shows.Entries = append(slices.Clone(shows.Entries), []string{"unchanged", "nothing changed"})
 	two := []legendGroup{
-		{"result after the change", [][]string{{"failed", "a case fails"}, {"gap", "a known gap opened or moved, or a gap removed"}, {"passed", "no case fails"}}},
+		{"result after the change", [][]string{{"failed", "a hypercase fails"}, {"gap", "a known gap opened or moved, or a gap removed"}, {"passed", "no hypercase fails"}}},
 		changed,
 		shows,
 	}
@@ -2528,7 +2528,7 @@ func TestCrossCheckSigns(t *testing.T) {
 	// The cross-check's name opens its popover.
 	do(t, ctx, chromedp.Click(`#matrix th.test[data-lk="0"] .crosscheck button.name`))
 	got := eval[[]string](t, ctx, `[...document.querySelectorAll('#pop h3, #pop ul.drill li')].map(x => x.textContent)`)
-	want := []string{"same cross-check", fmt.Sprintf("≠ %s in values.txt%s %s", looped, evaluate, calc), fmt.Sprintf("? sheet/loop no case under %s", evaluate)}
+	want := []string{"same cross-check", fmt.Sprintf("≠ %s in values.txt%s %s", looped, evaluate, calc), fmt.Sprintf("? sheet/loop no hypercase under %s", evaluate)}
 	if !slices.Equal(got, want) {
 		t.Errorf("the cross-check's popover lists %q, want %q", got, want)
 	}
@@ -3032,7 +3032,7 @@ func TestBuiltInCrossCheck(t *testing.T) {
 
 	// The built-in cross-check's popover, and a registered one's beside
 	// it.
-	const lead = "hypercase has it built in: a test of one name is one test, which each language runs, so each of its cases commits the same files in every language that runs it. A normal run fails where they differ, leaving out each case a gap marks, or whose variant a gap marks."
+	const lead = "hypercase has it built in: a test of one name is one test, which each language runs, so on each variant it commits the same files in every language that runs it. A normal run fails where they differ, leaving out each hypercase a gap marks, or whose variant a gap marks."
 	for _, tt := range []struct {
 		test string
 		n    int
@@ -3043,7 +3043,7 @@ func TestBuiltInCrossCheck(t *testing.T) {
 			"differs", "≠ sheet/prices/perturbation/looped/go and sheet/prices/perturbation/looped/rust in error.txtevaluate/go evaluate/rust"}},
 		// Every input but negative's base agrees under parse.
 		{"parse", 0, []string{"parse cross-check built in", lead, "tests: parse/go, parse/rust", "compares: every file", "inputs: = 8 agrees · ≠ 0 differs · ? 0 unpaired · 1 exempt",
-			"exempt", "sheet/negative a gap marks the case under parse/go, parse/rust"}},
+			"exempt", "sheet/negative a gap marks the hypercase under parse/go, parse/rust"}},
 	} {
 		if got := x.pop(tt.test, tt.n); !slices.Equal(got, tt.want) {
 			t.Errorf("the popover of the cross-check %d under %s's name says\n%q\nwant\n%q", tt.n, tt.test, got, tt.want)
@@ -3066,14 +3066,14 @@ func TestBuiltInCrossCheck(t *testing.T) {
 		t.Errorf("the modal of evaluate/rust's case of prices has the cross-check lines %q, want %q", got, want)
 	}
 	x.load(link(page, "sheet/negative#"+parseGo, "", ""))
-	if got, want := x.crossCheckLines(), []string{"section cross-checks", "parse built in not compared a gap marks the case under parse/go, parse/rust"}; !slices.Equal(got, want) {
+	if got, want := x.crossCheckLines(), []string{"section cross-checks", "parse built in not compared a gap marks the hypercase under parse/go, parse/rust"}; !slices.Equal(got, want) {
 		t.Errorf("the modal of parse/go's case of negative has the cross-check lines %q, want %q", got, want)
 	}
 	if n := eval[int](t, ctx, `document.querySelectorAll('#case .chead .dim .val .cl .lk').length`); n != 0 {
 		t.Errorf("the line of a case a gap exempts has %d signs, want none", n)
 	}
 
-	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend li')].map(x => x.textContent).filter(x => x.startsWith('built in'))`), []string{"built in hypercase’s own cross-check of a test’s languages: a test of one name is one test, which each language runs, so each of its cases commits the same files in every language that runs it"}; !slices.Equal(got, want) {
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend li')].map(x => x.textContent).filter(x => x.startsWith('built in'))`), []string{"built in hypercase’s own cross-check of a test’s languages: a test of one name is one test, which each language runs, so on each variant it commits the same files in every language that runs it"}; !slices.Equal(got, want) {
 		t.Errorf("the legend says of built in %q, want %q", got, want)
 	}
 }
@@ -3278,7 +3278,7 @@ func TestBuiltInCrossCheckSince(t *testing.T) {
 		t.Errorf("with the tests with no change folded away, and the pointer over evaluate/go's entry of prices, the page outlines %q, want %q", got, want)
 	}
 	if got, want := x.pop(evaluate, 2), []string{"evaluate cross-check built in",
-		"hypercase has it built in: a test of one name is one test, which each language runs, so each of its cases commits the same files in every language that runs it. A normal run fails where they differ, leaving out each case a gap marks, or whose variant a gap marks.",
+		"hypercase has it built in: a test of one name is one test, which each language runs, so on each variant it commits the same files in every language that runs it. A normal run fails where they differ, leaving out each hypercase a gap marks, or whose variant a gap marks.",
 		"tests: evaluate/go, evaluate/rust", "compares: every file", "inputs: = 8 agrees · ≠ 1 differs · ? 0 unpaired · 0 exempt",
 		"differs", "≠ sheet/prices in table.txtevaluate/go evaluate/rust"}; !slices.Equal(got, want) {
 		t.Errorf("with the tests with no change folded away, evaluate's built-in cross-check's popover says\n%q\nwant\n%q", got, want)
@@ -3443,12 +3443,12 @@ func TestVariantPairExempt(t *testing.T) {
 		t.Errorf("evaluate's entry of negative has the lines %q, want %q", got, want)
 	}
 	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsNegative, 0, "evaluate")+`).title`),
-		"negative × evaluate in go and rust (via parse) · the built-in cross-check leaves out go, as a gap marks its case, or its variant\ngo: 1 case\nrust: 1 case"; got != want {
+		"negative × evaluate in go and rust (via parse) · the built-in cross-check leaves out go, as a gap marks its hypercase, or its variant\ngo: 1 hypercase\nrust: 1 hypercase"; got != want {
 		t.Errorf("evaluate's entry of negative is titled\n%q\nwant\n%q", got, want)
 	}
 	evalGo, evalRust := goTest("evaluate"), rustTest("evaluate")
 	looped := func(l string) string { return "sheet/negative/" + archive.PerturbationID("looped", l).String() }
-	if got, want := x.pop("evaluate", 2), "sheet/negative/perturbation/looped/go and sheet/negative/perturbation/looped/rust a gap marks the variant of the case under "+evalGo; !slices.Contains(got, want) {
+	if got, want := x.pop("evaluate", 2), "sheet/negative/perturbation/looped/go and sheet/negative/perturbation/looped/rust a gap marks the variant of the hypercase under "+evalGo; !slices.Contains(got, want) {
 		t.Errorf("the built-in cross-check's popover says %q, want the item %q", got, want)
 	}
 	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
@@ -3456,11 +3456,11 @@ func TestVariantPairExempt(t *testing.T) {
 		return slices.DeleteFunc(x.crossCheckLines(), func(l string) bool { return !strings.HasPrefix(l, "evaluate built in") })
 	}
 	x.load(link(page, looped(lang.Go)+"#"+evalGo, "", ""))
-	if got, want := builtIn(), []string{"evaluate built in not compared a gap marks the variant of the case under " + evalGo}; !slices.Equal(got, want) {
+	if got, want := builtIn(), []string{"evaluate built in not compared a gap marks the variant of the hypercase under " + evalGo}; !slices.Equal(got, want) {
 		t.Errorf("the modal of evaluate/go's case of negative's looped/go has the built-in cross-check's lines %q, want %q", got, want)
 	}
 	x.load(link(page, looped(rust)+"#"+evalRust, "", ""))
-	if got, want := builtIn(), []string{"evaluate built in not compared a gap marks the variant of the case under " + evalGo + " of " + looped(lang.Go)}; !slices.Equal(got, want) {
+	if got, want := builtIn(), []string{"evaluate built in not compared a gap marks the variant of the hypercase under " + evalGo + " of " + looped(lang.Go)}; !slices.Equal(got, want) {
 		t.Errorf("the modal of evaluate/rust's case of negative's looped/rust has the built-in cross-check's lines %q, want %q", got, want)
 	}
 }
@@ -3547,7 +3547,7 @@ func TestBuiltInCrossCheckMarked(t *testing.T) {
 	if got, want := x.sides(langsPrices, 1, "evaluate"), []string{"go passed not compared=", "rust passed=", "zig passed≠"}; !slices.Equal(got, want) {
 		t.Errorf("evaluate's entry of prices's base has the lines %q, want %q", got, want)
 	}
-	if got, want := x.pop("evaluate", 3), "≠ sheet/prices in table.txt a gap marks the case under "+evalGo+evalGo+" "+evalRust+" "+evalZig; !slices.Contains(got, want) {
+	if got, want := x.pop("evaluate", 3), "≠ sheet/prices in table.txt a gap marks the hypercase under "+evalGo+evalGo+" "+evalRust+" "+evalZig; !slices.Contains(got, want) {
 		t.Errorf("the built-in cross-check's popover says %q, want the item %q", got, want)
 	}
 	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
@@ -3564,11 +3564,11 @@ func TestBuiltInCrossCheckMarked(t *testing.T) {
 		return slices.DeleteFunc(x.crossCheckLines(), func(l string) bool { return !strings.Contains(l, "evaluate built in") })
 	}
 	x.load(link(page, "sheet/prices#"+evalGo, "", ""))
-	if got, want := builtIn(), []string{"evaluate built in not compared a gap marks the case under " + evalGo}; !slices.Equal(got, want) {
+	if got, want := builtIn(), []string{"evaluate built in not compared a gap marks the hypercase under " + evalGo}; !slices.Equal(got, want) {
 		t.Errorf("the modal of evaluate/go's case of prices has the built-in cross-check's lines %q, want %q", got, want)
 	}
 	x.load(link(page, "sheet/prices#"+evalRust, "", ""))
-	if got, want := builtIn(), []string{"≠ evaluate built in table.txt differs from " + evalZig + " a gap marks the case under " + evalGo}; !slices.Equal(got, want) {
+	if got, want := builtIn(), []string{"≠ evaluate built in table.txt differs from " + evalZig + " a gap marks the hypercase under " + evalGo}; !slices.Equal(got, want) {
 		t.Errorf("the modal of evaluate/rust's case of prices has the built-in cross-check's lines %q, want %q", got, want)
 	}
 }
@@ -3645,12 +3645,12 @@ func TestBuiltInCrossCheckUnwritten(t *testing.T) {
 	looped := func(l string) string { return "sheet/prices/" + archive.PerturbationID("looped", l).String() }
 	loopedGo, loopedRust, loopedZig := looped(lang.Go), looped(rust), looped(zig)
 	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 2, "evaluate")+`).querySelector(':scope > .lkw > .lks > .lk').title`),
-		"built-in cross-check evaluate: "+evalGo+" and "+evalRust+" differ for "+loopedGo+", "+loopedRust+" and "+loopedZig+": error.txt; "+evalZig+" has no case"; got != want {
+		"built-in cross-check evaluate: "+evalGo+" and "+evalRust+" differ for "+loopedGo+", "+loopedRust+" and "+loopedZig+": error.txt; "+evalZig+" has no hypercase"; got != want {
 		t.Errorf("the title of the built-in cross-check's sign in evaluate's entry of looped's row is %q, want %q", got, want)
 	}
-	if got := x.pop("evaluate", 2); !slices.Contains(got, "≠ "+loopedGo+", "+loopedRust+" and "+loopedZig+" in error.txt no case under "+evalZig+evalGo+" "+evalRust+" "+evalZig) ||
-		!slices.Contains(got, "? sheet/prices no case under "+evalZig) {
-		t.Errorf("the built-in cross-check's popover says %q, want looped's variants differing in error.txt with no case under %s, and prices unpaired", got, evalZig)
+	if got := x.pop("evaluate", 2); !slices.Contains(got, "≠ "+loopedGo+", "+loopedRust+" and "+loopedZig+" in error.txt no hypercase under "+evalZig+evalGo+" "+evalRust+" "+evalZig) ||
+		!slices.Contains(got, "? sheet/prices no hypercase under "+evalZig) {
+		t.Errorf("the built-in cross-check's popover says %q, want looped's variants differing in error.txt with no hypercase under %s, and prices unpaired", got, evalZig)
 	}
 	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
 	const same = "a perturbation of one name makes the same variant in every language: "
@@ -3660,7 +3660,7 @@ func TestBuiltInCrossCheckUnwritten(t *testing.T) {
 		t.Errorf("the signs of prices's variants are\n%q\nwant\n%q", got, want)
 	}
 	x.load(link(page, loopedGo+"#"+evalGo, "", ""))
-	if got, want := x.crossCheckLines(), []string{"section cross-checks", "= evaluators-agree the same files as evaluate-iterative/go", "≠ evaluate built in error.txt differs from " + evalRust + " of " + loopedRust + " no case under " + evalZig}; !slices.Equal(got, want) {
+	if got, want := x.crossCheckLines(), []string{"section cross-checks", "= evaluators-agree the same files as evaluate-iterative/go", "≠ evaluate built in error.txt differs from " + evalRust + " of " + loopedRust + " no hypercase under " + evalZig}; !slices.Equal(got, want) {
 		t.Errorf("the modal of evaluate/go's case of looped/go's variant has the cross-check lines %q, want %q", got, want)
 	}
 }
@@ -3724,11 +3724,11 @@ func TestTestLanguages(t *testing.T) {
 		{"the entry of negative's base under the evaluating tests", x.entryJS(langsNegative, 1, "audit"),
 			"negative · base × 3 tests (audit in go, evaluate in go and rust, evaluate-iterative in go and rust) · the same in each"},
 		{"evaluate's entry of prices", x.entryJS(langsPrices, 0, "evaluate"),
-			"prices × evaluate in go and rust (via parse): 2 cases · the same in each"},
+			"prices × evaluate in go and rust (via parse): 2 hypercases · the same in each"},
 		{"parse's entry of prices", x.entryJS(langsPrices, 0, "parse"),
-			"prices × parse in go and rust (direct) · built-in cross-check parse: of 2 variants: 1 agree, 1 differ\ngo: 2 cases\nrust: 2 cases"},
+			"prices × parse in go and rust (direct) · built-in cross-check parse: of 2 variants: 1 agree, 1 differ\ngo: 2 hypercases\nrust: 2 hypercases"},
 		{"parse's entry of negative's base", x.entryJS(langsNegative, 1, "parse"),
-			"negative · base × parse in go and rust (direct) · the built-in cross-check leaves out go and rust, as a gap marks each one’s case, or its variant\ngo\nrust"},
+			"negative · base × parse in go and rust (direct) · the built-in cross-check leaves out go and rust, as a gap marks each one’s hypercase, or its variant\ngo\nrust"},
 	} {
 		if got := title(tt.js); got != tt.want {
 			t.Errorf("the title of %s is\n%q\nwant\n%q", tt.what, got, tt.want)
@@ -3778,7 +3778,7 @@ func TestTestLanguagesOneCase(t *testing.T) {
 	ctx := tab(t)
 	x := grid{t, ctx}
 	x.load(page)
-	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 0, "evaluate")+`).title`), "prices × evaluate in go and rust (via parse): 1 case · the same in each"; got != want {
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 0, "evaluate")+`).title`), "prices × evaluate in go and rust (via parse): 1 hypercase · the same in each"; got != want {
 		t.Fatalf("evaluate's entry of prices is titled %q, want %q", got, want)
 	}
 	eval[bool](t, ctx, `((`+x.entryJS(langsPrices, 0, "evaluate")+`).click(), true)`)
@@ -4145,7 +4145,7 @@ func TestTestLanguagesUnrecordedPaths(t *testing.T) {
 	ctx := tab(t)
 	x := grid{t, ctx}
 	x.load(servePage(t, m))
-	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 0, "evaluate")+`).title`), "prices × evaluate in go and rust: 2 cases · the same in each"; got != want {
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 0, "evaluate")+`).title`), "prices × evaluate in go and rust: 2 hypercases · the same in each"; got != want {
 		t.Errorf("evaluate's entry of prices is titled %q, want %q", got, want)
 	}
 }
@@ -4241,7 +4241,7 @@ func TestTestLanguagesSince(t *testing.T) {
 		t.Errorf("where rust leaves, evaluate's entry of prices has the line %q, want %q", got, want)
 	}
 	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#legend li')].filter(li => li.querySelector('.key .fw.lang')).map(li => li.textContent)`),
-		[]string{"go a line of each of a test’s languages, as go and rust, where their cases of the input differ, a gap marks one, or the cross-checks each language registers mark them otherwise; where they agree, the entry shows once"}; !slices.Equal(got, want) {
+		[]string{"go a line of each of a test’s languages, as go and rust, where their hypercases of the input differ, a gap marks one, or the cross-checks each language registers mark them otherwise; where they agree, the entry shows once"}; !slices.Equal(got, want) {
 		t.Errorf("where rust leaves, the legend says of the languages' lines %q, want %q", got, want)
 	}
 }
@@ -4551,7 +4551,7 @@ func TestTestLanguagesNotTakenGap(t *testing.T) {
 		title string
 	}{
 		{"the direct path's row", 1, []string{"go direct another test’s, another language’s", "rust 1="}, "prices × evaluate in go and rust (via parse) · go and rust differ here"},
-		{"prices's row", 0, []string{"go 1 not compared=", "rust 1="}, "prices × evaluate in go and rust (via parse) · the built-in cross-check leaves out go, as a gap marks its case, or its variant"},
+		{"prices's row", 0, []string{"go 1 not compared=", "rust 1="}, "prices × evaluate in go and rust (via parse) · the built-in cross-check leaves out go, as a gap marks its hypercase, or its variant"},
 	} {
 		if got := x.sides(langsPrices, tt.row, "evaluate"); !slices.Equal(got, tt.lines) {
 			t.Errorf("evaluate's entry of %s has the lines %q, want %q", tt.what, got, tt.lines)
@@ -4585,7 +4585,7 @@ func TestTestLanguagesOwnCrossChecksApart(t *testing.T) {
 	if got, want := x.signs(langsPrices, 1), "parse: evaluate:[go:≠ rust:=] evaluate-iterative:[go:≠ rust:=]≠"; got != want {
 		t.Errorf("prices's base has the signs %q, want %q", got, want)
 	}
-	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 1, "evaluate")+`).title.split('\n')[0]`), "prices · base × evaluate in go and rust (via parse) · the cross-checks each language registers mark its case otherwise"; got != want {
+	if got, want := eval[string](t, ctx, `(`+x.entryJS(langsPrices, 1, "evaluate")+`).title.split('\n')[0]`), "prices · base × evaluate in go and rust (via parse) · the cross-checks each language registers mark its hypercase otherwise"; got != want {
 		t.Errorf("evaluate's entry of prices's base is titled\n%q\nwant\n%q", got, want)
 	}
 }
@@ -5238,44 +5238,48 @@ const markJS = `(() => {
 const topJS = `[...document.querySelectorAll('#top > *')].map(e => [e.tagName.toLowerCase(), ...e.classList].join('.') + ' ' + e.textContent)`
 
 // tally returns what the header of one revision's page counts of a model:
-// the cases of every input's variants and every test, each language's
-// apart, and the hypercases, an input's and a test's of one name and type,
-// whichever languages run it, where the test reaches the input in some
-// language. So a test can see that its toy tells those counts from
-// others, it returns three more: every, the hypercases with those whose
-// test doesn't reach the input; apart, each language's reached hypercase
-// apart; and empty, the reached hypercases with no case.
-func tally(m *view.Model) (cases, hypercases, every, apart, empty int) {
+// the cases, every input against every test, a test of one name being one
+// test whichever languages run it, and the hypercases, each language's
+// result of a test on each of an input's variants, as the model's
+// hypercases count them in their cases. So a test can see that its toy
+// tells those counts from others, it returns four more: reached, the
+// inputs and tests of one name where the test reaches the input in some
+// language; langs, every input against each language's test apart; once,
+// the hypercases counted once whichever languages have them, the most
+// any language has of an input and a test; and unreached, the inputs and
+// tests the model says the test doesn't reach in any language.
+func tally(m *view.Model) (cases, hypercases, reached, langs, once, unreached int) {
 	key := map[string]string{}
+	tests, langTests := 0, 0
 	for _, tg := range m.Matrix.TestGroups {
+		tests += len(tg.Tests)
 		for _, mt := range tg.Tests {
+			langTests += len(mt.Langs)
 			for _, l := range mt.Langs {
 				key[l.Test] = tg.Type + "\x00" + mt.Name
 			}
 		}
 	}
+	inputs := 0
 	for _, rg := range m.Matrix.Rows {
+		inputs += len(rg.Inputs)
 		for _, in := range rg.Inputs {
-			reached, all := map[string]int{}, map[string]bool{}
+			reach, most := map[string]bool{}, map[string]int{}
 			for _, h := range in.Hypercases {
-				all[key[h.Test]] = true
-				if h.Unreached != "" {
-					continue
+				hypercases += h.Cases
+				most[key[h.Test]] = max(most[key[h.Test]], h.Cases)
+				if h.Unreached == "" {
+					reach[key[h.Test]] = true
 				}
-				reached[key[h.Test]] += h.Cases
-				cases += h.Cases
-				apart++
 			}
-			hypercases += len(reached)
-			every += len(all)
-			for _, n := range reached {
-				if n == 0 {
-					empty++
-				}
+			reached += len(reach)
+			unreached += len(most) - len(reach)
+			for _, n := range most {
+				once += n
 			}
 		}
 	}
-	return cases, hypercases, every, apart, empty
+	return inputs * tests, hypercases, reached, inputs * langTests, once, unreached
 }
 
 // plural is n and a word, as the page counts things: one, or many.
@@ -5292,11 +5296,12 @@ func plural(n int, one string) string {
 // where there are any. The working tree reads as such; a revision given by
 // a name reads by that name and its commit's subject, and one given by its
 // hash by the hash's first 12 digits and the subject, the name titled with
-// which revision it is. The cases count in each language; a hypercase
-// counts once, whichever languages run its test, where the test reaches
-// the input, whether or not any of its variants is a case. The Go toy has
-// hypercases with no case, and inputs that tests don't reach; the toy in
-// both languages has tests both run.
+// which revision it is. A case is an input and a test, every input against
+// every test, a test of one name counted once whichever languages run it,
+// whether or not the test reaches the input. A hypercase is a test's
+// result in one language on one of an input's variants, the base
+// included. The Go toy has inputs and tests where the test doesn't reach
+// the input; the toy in both languages has tests both run.
 func TestHeaderOneRevision(t *testing.T) {
 	t.Parallel()
 	ctx := tab(t)
@@ -5317,9 +5322,9 @@ func TestHeaderOneRevision(t *testing.T) {
 			{commit[:7], commit[:12] + " the toy", "the toy · " + commit[:12]},
 		} {
 			page, m := viewOf(t, g, tt.at, rev.rev, "")
-			cases, hc, every, apart, empty := tally(m)
-			if tt.unreached && (every == hc || empty == 0) || tt.langs && apart == hc {
-				t.Fatalf("%s at %q: the toy has %d hypercases, %d with those of a test that doesn't reach the input, %d with each language's apart, and %d with no case, and the test needs it to tell them apart", tt.name, rev.rev, hc, every, apart, empty)
+			cases, hc, reached, langs, once, unreached := tally(m)
+			if cases == hc || hc == reached || tt.unreached && (unreached == 0 || cases == reached) || tt.langs && (langs == cases || once == hc) {
+				t.Fatalf("%s at %q: the toy has %d cases, %d hypercases, %d inputs and tests where the test reaches the input, and %d where it doesn't, %d inputs against each language's test apart, and %d hypercases counted once whichever languages have them, and the test needs it to tell them apart", tt.name, rev.rev, cases, hc, reached, unreached, langs, once)
 			}
 			do(t, ctx, load(page), chromedp.WaitReady(`#top h1`))
 			if got, want := eval[string](t, ctx, markJS), "hypercase 28 28 top"; got != want {
@@ -5346,7 +5351,7 @@ func TestHeaderOneRevision(t *testing.T) {
 	if len(m.Problems) != 1 {
 		t.Fatalf("the working tree has problems %+v, and the test needs one", m.Problems)
 	}
-	cases, hc, _, _, _ := tally(m)
+	cases, hc, _, _, _, _ := tally(m)
 	do(t, ctx, load(page), chromedp.WaitReady(`#top h1`))
 	want := []string{"h1 The working tree", "span.stat " + plural(cases, "case") + " · " + plural(hc, "hypercase"), "button.link 1 problem with the corpus in the working tree"}
 	if got := eval[[]string](t, ctx, topJS); !slices.Equal(got, want) {
@@ -5435,6 +5440,103 @@ const wordsJS = `(() => {
 	}
 	return { bad, kinds: [...kinds].sort() };
 })()`
+
+// TestPageWords: the page calls where an input meets a test a case, and a
+// test's result in one language on one of the input's variants a
+// hypercase: in the switch of what a click on a case does, in the
+// matrix's and the modal's names, in the to-do lists' headings and what
+// each list means, and where no case changed. Nothing it shows or titles
+// calls the one a hypercase or the others cases, as it did. The Go toy
+// has known gaps; with a change since HEAD, a change to approve; and with
+// no change but one the report ranks that no case places, nothing that
+// changed in the matrix.
+func TestPageWords(t *testing.T) {
+	t.Parallel()
+	// wordsJS is every word of the page's parts, a list's meaning among
+	// them, with each title and accessible name.
+	const wordsJS = `[...['#top', '#controls', '#todo', '#matrix', '#legend'].map(s => document.querySelector(s).textContent), ...[...document.querySelectorAll('[title]')].map(e => e.title), ...[...document.querySelectorAll('[aria-label]')].map(e => e.ariaLabel)].join('\n')`
+	// listsJS opens what each to-do list means, then reads each list's
+	// heading and meaning.
+	const listsJS = `(() => {
+		for (const k of [...document.querySelectorAll('#todo button.twhy')].map(b => b.dataset.tw)) document.querySelector('#todo button.twhy[data-tw="' + k + '"]').click();
+		return [...document.querySelectorAll('#todo section')].map(s => [...s.querySelectorAll('h2.th .tt, p.tw')].map(e => e.textContent).join(': '));
+	})()`
+	var words []string
+	lists := func(page string, want ...string) {
+		t.Helper()
+		ctx := tab(t)
+		do(t, ctx, load(todo(page)))
+		got := eval[[]string](t, ctx, listsJS)
+		for _, w := range want {
+			if !slices.Contains(got, w) {
+				t.Errorf("the to-do lists read %q, want %q among them", got, w)
+			}
+		}
+		words = append(words, eval[string](t, ctx, wordsJS))
+	}
+
+	g := toy(t)
+	g.Commit("the toy")
+	page, _ := serve(t, g, "")
+	ctx := tab(t)
+	do(t, ctx, load(page))
+	type control struct {
+		Label   string   `json:"label"`
+		Buttons []string `json:"buttons"`
+	}
+	got := eval[control](t, ctx, `(() => {
+		const bs = [...document.querySelectorAll('#controls button[data-set="click"]')];
+		return { label: bs.length ? bs[0].closest('.ctl').firstElementChild.textContent : '', buttons: bs.map(b => b.textContent + ': ' + b.title) };
+	})()`)
+	if want := (control{"a click on a case", []string{
+		"expand: Opens or closes the input’s variants and paths, for every test, and the test’s variants, for every input.",
+		"hypercases: As a pivot table does: headers expand, and a click on a case lists its hypercases.",
+	}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("the switch of what a click does reads %+v, want %+v", got, want)
+	}
+	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#controls button[data-set="view"]')].map(b => b.textContent + ': ' + b.title)`), []string{"matrix: every input against every test", "to do: what to do, a hypercase a line"}; !slices.Equal(got, want) {
+		t.Errorf("the switch of the view reads %q, want %q", got, want)
+	}
+	if got, want := eval[[]string](t, ctx, `['#matrix-pane', '#case'].map(s => document.querySelector(s).ariaLabel)`), []string{"Cases", "A hypercase"}; !slices.Equal(got, want) {
+		t.Errorf("the matrix and the modal are named %q, want %q", got, want)
+	}
+	words = append(words, eval[string](t, ctx, wordsJS))
+	lists(page, "known gaps: Each hypercase’s test fails, and a gap marks it, or a gap marks a perturbation’s variant itself, by the issue the gap names.")
+
+	m, err := report.BuildView(report.ViewOptions{Dir: filepath.Join(g.Dir, "step11"), Env: gittest.Env(), Base: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Changes.Hypercases) != 0 {
+		t.Fatalf("the toy changed in %d hypercases since HEAD, and the test needs none", len(m.Changes.Hypercases))
+	}
+	m.Changes.Unplaced = []view.CaseChange{{Input: "sheet/ghost", Test: goTest("calc"), Rank: view.KindBytes, Files: []view.FileChange{{Path: "stdout.txt", How: "changed"}}}}
+	m.AddTodo()
+	page = servePage(t, m)
+	do(t, ctx, load(page))
+	if got, want := eval[string](t, ctx, `(document.querySelector('#matrix p.hint') || {}).textContent || ''`), "No case changed from before to after. The inputs and the tests fold below; each fold opens."; got != want {
+		t.Errorf("with no change in the matrix, its hint reads %q, want %q", got, want)
+	}
+	words = append(words, eval[string](t, ctx, wordsJS))
+	lists(page, "changed, in no case: Hypercases the report ranks as changed that no case places: of an input neither revision has, or under a test their corpus doesn’t reach. None opens; each shows the files that changed.")
+
+	const archive = "step11/testdata/csv/prices.txtar"
+	data := merged(t, g, archive)
+	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
+	if !strings.Contains(string(data), was) {
+		t.Fatalf("%s has no %q, which the test changes", archive, was)
+	}
+	write(t, g, map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
+	page, _ = serve(t, g, "HEAD")
+	lists(page, "to approve: What changed since before. Each hypercase opens with the left pane on what its test received and the right on its output, to judge the one against the other.")
+
+	all := strings.Join(words, "\n")
+	for _, old := range []string{"a click on a hypercase", "lists its cases", "a case a line", "Each case", "No hypercase changed", "the number of cases", "no case under", "nearest cases"} {
+		if strings.Contains(all, old) {
+			t.Errorf("the page reads %q, as it did", old)
+		}
+	}
+}
 
 // TestPlainWordsDrawn: each of hypercase's own words the page shows, of
 // one revision and of a change, in the header, the controls, the matrix
