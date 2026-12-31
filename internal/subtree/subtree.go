@@ -382,15 +382,18 @@ func Prune(dir string, dirs map[string]bool) error {
 // of its packed files that the registries of the corpus root's repository
 // say each package's update writes, as ReadDeclared reads them: the archive
 // the run's root-package check, its corpus checks and the report read, with
-// every section an update writes in its place, in every language. It reads
-// the registries from the top of the repository on disk, as a reader of the
-// repository's tree reads them, and checks the corpus root's testdata/,
-// once before it takes the corpus root's lock, whose file, in testdata/, a
-// directory the registries refuse, or don't name as a corpus root, never
-// gets, nor a testdata/ that is a symbolic link; then the registries again,
-// the archive's corpus directory, the archive and its packed files, all
-// under the lock, shared, as rootlock says, so that it reads the packed
-// files as one update left them. It never returns an archive without a
+// every section an update writes in its place, in every language. It
+// checks the corpus root's testdata/, then reads the registries from the
+// top of the repository on disk, as a reader of the repository's tree reads
+// them, once before it takes the corpus root's lock, whose file, in
+// testdata/, a testdata/ that is a symbolic link never gets, nor a
+// directory the registries refuse, or don't name as a corpus root; then the
+// registries again, the archive's corpus directory, the archive and its
+// packed files, all under the lock, shared, as rootlock says, so that it
+// reads the packed files as one update left them. The archive it reads is
+// the file of file's name in the corpus directory it lists, where file's
+// directory is that one, through symbolic links or not, so that what it
+// reads is in the directory it lists. It never returns an archive without a
 // member of its packed files: a member no update writes, by the registries
 // it reads, fails it. An update writes its package's registry outside the
 // lock, by a temp file it then renames, before it takes the lock to rewrite
@@ -414,11 +417,16 @@ func Prune(dir string, dirs map[string]bool) error {
 // it is. And it fails on a corpus root no registry names, a corpus no
 // registry declares, and an archive with problems of form: an update writes
 // no file of any of them, so the archive alone would pass for one with no
-// outputs. Its messages name the corpus root rootName, and the archive, a
-// registry, a package or a member by its path relative to base, a directory
-// on disk, as the run's name them relative to the module root; a packed
-// file it can't read they name by its slash path from the repository's top,
-// as the run's messages do too.
+// outputs. It fails too on a file whose directory isn't the archive's
+// corpus directory, which it doesn't read. Where it fails on reading the
+// archive because there is none, its error wraps the one that says so,
+// which errors.Is(err, fs.ErrNotExist) finds. Its messages name the corpus
+// root rootName, and a registry, a package or a member by its path
+// relative to base, a directory on disk, as the run's name them relative
+// to the module root; the archive, by its path in the corpus directory,
+// relative to base, once it finds file there, and before, by file's path,
+// relative to base; and a packed file it can't read by its slash path from
+// the repository's top, as the run's messages do too.
 func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archive, error) {
 	abs, err := filepath.Abs(file)
 	if err != nil {
@@ -520,12 +528,15 @@ func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archi
 	// registries refuse, or don't name as a corpus root, never gets, and
 	// nor does a testdata/ the run refuses: one that is a symbolic link
 	// would have the file made where it links to, or fail the lock, where
-	// it links to nothing. The corpus's directory is listed under the lock
-	// alone, so a read lists it once.
-	if _, err := declared(); err != nil {
+	// it links to nothing. testdata/ is checked before the registries are
+	// read, so that a testdata/ that is a symbolic link fails the read in
+	// the run's words, whatever corpus the archive's path names. The
+	// corpus's directory is listed under the lock alone, so a read lists
+	// it once.
+	if err := testdataLink(); err != nil {
 		return nil, err
 	}
-	if err := testdataLink(); err != nil {
+	if _, err := declared(); err != nil {
 		return nil, err
 	}
 	release, err := rootlock.Shared(root.LockIn(dir))
@@ -540,9 +551,23 @@ func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archi
 	if err := listed(); err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(abs)
+	// The archive is the file of its name in the corpus's directory, as
+	// listed, where file's directory is that one, through symbolic links
+	// or not, so that the archive read is in the directory listed. From
+	// here on, the messages name it by its path in that directory, as the
+	// run's do.
+	in, err := os.Stat(filepath.Dir(abs))
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %v.\nName an archive that exists, and that can be read.", shownFile, err)
+		return nil, fmt.Errorf("reading %s: %w.\nName an archive that exists, and that can be read.", shownFile, err)
+	}
+	if fi, err := os.Stat(cdir); err != nil || !os.SameFile(in, fi) {
+		return nil, fmt.Errorf("%s isn't in %s/, the directory of its corpus under %s.\nName the archive by its path in that directory.", shownFile, root.Rel(base, cdir), rootName)
+	}
+	file = filepath.Join(cdir, filepath.Base(abs))
+	shownFile = root.Rel(base, file)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w.\nName an archive that exists, and that can be read.", shownFile, err)
 	}
 	a := archive.Parse(data)
 	if ps := a.Check(); len(ps) > 0 {

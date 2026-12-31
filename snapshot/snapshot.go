@@ -540,14 +540,18 @@ func Extract(path, variant, dir string) error {
 // are. [Marks] says which of the archive's cases its gaps mark.
 //
 // c is as root.Find finds it, and path is an archive in a corpus's
-// directory under it, testdata/<corpus>/<name>.txtar. ReadMerged reads the
-// registries from the top of c's git repository, then the archive's corpus
-// directory, the archive and its packed files, all under the corpus root's
-// lock, testdata/.hypercase.lock under c, shared, as a run takes it to read
-// them, so that it reads the packed files as one update left them; it reads
-// the registries, and checks c's testdata/, once before it takes the lock
-// too, so that a corpus root the registries refuse, or don't name, or whose
-// testdata/ is a symbolic link, gets no lock file. An update writes its
+// directory under it, testdata/<corpus>/<name>.txtar: one whose directory
+// two up is c's testdata/, through symbolic links or not. A path through a
+// link to c's testdata/, or to a directory above it, names an archive in
+// it, and ReadMerged reads that archive as it reads it by its path under c,
+// and names it the same way. ReadMerged reads the registries from the top
+// of c's git repository, then the archive's corpus directory, the archive
+// and its packed files, all under the corpus root's lock,
+// testdata/.hypercase.lock under c, shared, as a run takes it to read them,
+// so that it reads the packed files as one update left them; it checks c's
+// testdata/, and reads the registries, once before it takes the lock too,
+// so that a corpus root whose testdata/ is a symbolic link, or that the
+// registries refuse, or don't name, gets no lock file. An update writes its
 // package's registry outside the lock, by a temp file it then renames,
 // before it takes the lock to rewrite the packed files, so a read while an
 // update runs can fail on that temp file, or on members that update is
@@ -566,13 +570,17 @@ func Extract(path, variant, dir string) error {
 // another way: on a member of a packed file no update writes, by the
 // registries, and on an archive that, merged with its packed files, has
 // problems of form, as where one member's file is another's directory. And
-// it fails on an archive outside testdata/<dir>/ under c, a path with no
-// archive to read, a corpus root no registry names, a corpus no registry
-// declares, and an archive with problems of form: no update writes the
-// files of any of them, so the archive alone would pass for one with no
-// outputs. A message names the archive, a registry and a member by its path
-// from c's module root, as a run's does, and a packed file that can't be
-// read by its path from the top of the repository.
+// it fails on an archive outside testdata/<dir>/ under c, through links or
+// not, a path with no archive to read, a corpus root no registry names, a
+// corpus no registry declares, and an archive with problems of form: no
+// update writes the files of any of them, so the archive alone would pass
+// for one with no outputs. Where it fails on reading the archive because
+// there is none at path, the error wraps the one that says so, which
+// errors.Is(err, fs.ErrNotExist) finds; it fails on what it checks before
+// that read first, such as the registries and the corpus's directory. A
+// message names the archive, a registry and a member by its path from c's
+// module root, as a run's does, and a packed file that can't be read by its
+// path from the top of the repository.
 func ReadMerged(c root.Corpus, path string) (*archive.Archive, error) {
 	if c == (root.Corpus{}) {
 		return nil, noCorpus("ReadMerged")

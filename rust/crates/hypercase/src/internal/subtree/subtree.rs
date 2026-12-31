@@ -452,15 +452,18 @@ pub fn prune(dir: &str, dirs: &BTreeSet<String>) -> Result<(), jenny::Error> {
 /// package's update writes, as [`read_declared`] reads them: the archive
 /// the run's root-package check, its corpus checks and the report read,
 /// with every section an update writes in its place, in every language. It
-/// reads the registries from the top of the repository on disk, as a reader
-/// of the repository's tree reads them, and checks the corpus root's
-/// `testdata/`, once before it takes the corpus root's lock, whose file, in
-/// `testdata/`, a directory the registries refuse, or don't name as a
-/// corpus root, never gets, nor a `testdata/` that is a symbolic link; then
+/// checks the corpus root's `testdata/`, then reads the registries from the
+/// top of the repository on disk, as a reader of the repository's tree
+/// reads them, once before it takes the corpus root's lock, whose file, in
+/// `testdata/`, a `testdata/` that is a symbolic link never gets, nor a
+/// directory the registries refuse, or don't name as a corpus root; then
 /// the registries again, the archive's corpus directory, the archive and
 /// its packed files, all under the lock, shared, as
 /// [`rootlock`](crate::internal::rootlock) says, so that it reads the
-/// packed files as one update left them. It never returns an archive
+/// packed files as one update left them. The archive it reads is the file
+/// of `file`'s name in the corpus directory it lists, where `file`'s
+/// directory is that one, through symbolic links or not, so that what it
+/// reads is in the directory it lists. It never returns an archive
 /// without a member of its packed files: a member no update writes, by the
 /// registries it reads, fails it. An update writes its package's registry
 /// outside the lock, by a temp file it then renames, before it takes the
@@ -484,11 +487,17 @@ pub fn prune(dir: &str, dirs: &BTreeSet<String>) -> Result<(), jenny::Error> {
 /// it fails on a corpus root no registry names, a corpus no registry
 /// declares, and an archive with problems of form: an update writes no file
 /// of any of them, so the archive alone would pass for one with no outputs.
-/// Its messages name the corpus root `root_name`, and the archive, a
-/// registry, a package or a member by its path relative to `base`, a
-/// directory on disk, as the run's name them relative to the workspace
-/// root; a packed file it can't read they name by its slash path from the
-/// repository's top, as the run's messages do too. Go: ReadArchive.
+/// It fails too on a file whose directory isn't the archive's corpus
+/// directory, which it doesn't read. Where it fails on reading the archive
+/// because there is none, its error wraps the one that says so, and
+/// [`jenny::Error::is_not_exist`] is true of it. Its messages name the
+/// corpus root `root_name`, and a registry, a package or a member by its
+/// path relative to `base`, a directory on disk, as the run's name them
+/// relative to the workspace root; the archive, by its path in the corpus
+/// directory, relative to `base`, once it finds `file` there, and before,
+/// by `file`'s path, relative to `base`; and a packed file it can't read by
+/// its slash path from the repository's top, as the run's messages do too.
+/// Go: ReadArchive.
 pub fn read_archive(
     dir: &str,
     corpus: &str,
@@ -614,18 +623,45 @@ pub fn read_archive(
     // registries refuse, or don't name as a corpus root, never gets, and
     // nor does a testdata/ the run refuses: one that is a symbolic link
     // would have the file made where it links to, or fail the lock, where
-    // it links to nothing. The corpus's directory is listed under the lock
-    // alone, so a read lists it once.
-    declared()?;
+    // it links to nothing. testdata/ is checked before the registries are
+    // read, so that a testdata/ that is a symbolic link fails the read in
+    // the run's words, whatever corpus the archive's path names. The
+    // corpus's directory is listed under the lock alone, so a read lists
+    // it once.
     testdata_link()?;
+    declared()?;
     let _lock = rootlock::shared(&introot::lock_in(dir))
         .map_err(|err| jenny::Error::new(format!("taking the lock of {root_name}: {err}")))?;
     let d = declared()?;
     listed()?;
-    let data = osfs::read_file(&abs).map_err(|err| {
-        jenny::Error::new(format!(
-            "reading {shown_file}: {err}.\nName an archive that exists, and that can be read."
-        ))
+    // The archive is the file of its name in the corpus's directory, as
+    // listed, where file's directory is that one, through symbolic links
+    // or not, so that the archive read is in the directory listed. From
+    // here on, the messages name it by its path in that directory, as the
+    // run's do.
+    let (_, in_dir) = osfs::stat_id(&jenny::fs::dir(&abs)).map_err(|err| {
+        jenny::Error::wrap(
+            format!(
+                "reading {shown_file}: {err}.\nName an archive that exists, and that can be read."
+            ),
+            err,
+        )
+    })?;
+    if !osfs::stat_id(&cdir).is_ok_and(|(_, id)| osfs::same_file(&in_dir, &id)) {
+        return Err(jenny::Error::new(format!(
+            "{shown_file} isn't in {}/, the directory of its corpus under {root_name}.\nName the archive by its path in that directory.",
+            introot::rel(base, &cdir)
+        )));
+    }
+    let file = jenny::fs::join(&[cdir.as_str(), jenny::fs::base(&abs)]);
+    let shown_file = introot::rel(base, &file);
+    let data = osfs::read_file(&file).map_err(|err| {
+        jenny::Error::wrap(
+            format!(
+                "reading {shown_file}: {err}.\nName an archive that exists, and that can be read."
+            ),
+            err,
+        )
     })?;
     let a = archive::parse(&data);
     if let Err(ps) = a.check() {

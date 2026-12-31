@@ -381,8 +381,9 @@ func TestReadMergedListsUnderLock(t *testing.T) {
 // the corpus root's lock, whose file is in testdata/: no lock file is left
 // where the link links to, outside the repository. The archive's path
 // through the link's target, as filepath.EvalSymlinks gives it, fails with
-// the same message; and where the link links to nothing, it fails with the
-// same message, not on the lock.
+// the same message, and so does a path unrelated to the corpus root, in a
+// corpus no registry declares; and where the link links to nothing, it
+// fails with the same message, not on the lock.
 func TestReadMergedLinkedTestdata(t *testing.T) {
 	c, path := mergedCorpus(t)
 	td := filepath.Join(c.Dir(), "testdata")
@@ -402,6 +403,8 @@ func TestReadMergedLinkedTestdata(t *testing.T) {
 	}
 	_, err = ReadMerged(c, resolved)
 	is(t, err, want)
+	_, err = ReadMerged(c, filepath.Join(t.TempDir(), "testdata", "notes", "loop.txtar"))
+	is(t, err, want)
 	lock := filepath.Join(target, filepath.Base(introot.LockIn(c.Dir())))
 	if _, err := os.Lstat(lock); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("ReadMerged leaves a lock file where the corpus root's testdata/ links to, %s: %v", lock, err)
@@ -416,14 +419,18 @@ func TestReadMergedLinkedTestdata(t *testing.T) {
 // TestReadMergedThroughLink: an archive's path through a symbolic link to
 // the corpus root's testdata/, from outside the corpus root, names an
 // archive in a corpus's directory under it, so ReadMerged reads it as it
-// reads the archive's own path.
+// reads the archive's own path; and where the archive has problems of
+// form, ReadMerged's message on the path through the link names it as its
+// message on the archive's own path does, by its path from c's module
+// root.
 func TestReadMergedThroughLink(t *testing.T) {
 	c, path := mergedCorpus(t)
 	alias := filepath.Join(t.TempDir(), "testdata")
 	if err := os.Symlink(filepath.Join(c.Dir(), "testdata"), alias); err != nil {
 		t.Fatal(err)
 	}
-	a, err := ReadMerged(c, filepath.Join(alias, "sheet", "loop.txtar"))
+	through := filepath.Join(alias, "sheet", "loop.txtar")
+	a, err := ReadMerged(c, through)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -433,6 +440,105 @@ func TestReadMergedThroughLink(t *testing.T) {
 	}
 	if got, want := sectionLines(a.Sections), sectionLines(own.Sections); got != want || !bytes.Equal(a.Comment, own.Comment) {
 		t.Errorf("through the link, ReadMerged reads:\n%s\nwant what it reads by the archive's own path:\n%s", got, want)
+	}
+	writeFile(t, path, []byte(loopArchive+"-- notes --\nx\n"))
+	_, ownErr := ReadMerged(c, path)
+	const named = "corp/testdata/sheet/loop.txtar has problems of form"
+	if ownErr == nil || !strings.HasPrefix(ownErr.Error(), named) {
+		t.Fatalf("by the archive's own path, ReadMerged's error is:\n%v\nwant one that starts:\n%s", ownErr, named)
+	}
+	_, err = ReadMerged(c, through)
+	is(t, err, ownErr.Error())
+}
+
+// TestReadArchiveCorpusDir: subtree.ReadArchive reads the archive from the
+// corpus's directory it lists, under the lock. A file of the archive's
+// name in another directory, which passes every check before that read,
+// fails it, with a message that names the file and the corpus's
+// directory; and a path through a symbolic link to the corpus's directory
+// names the archive in it, which ReadArchive reads as it reads the
+// archive's own path.
+func TestReadArchiveCorpusDir(t *testing.T) {
+	c, path := mergedCorpus(t)
+	read := func(file string) (*archive.Archive, error) {
+		return subtree.ReadArchive(c.Dir(), "sheet", "loop", file, corpusRoot(c).Named(), c.Module())
+	}
+	elsewhere := filepath.Join(t.TempDir(), "sheet", "loop.txtar")
+	writeFile(t, elsewhere, []byte(loopArchive))
+	a, err := read(elsewhere)
+	if a != nil {
+		t.Errorf("ReadArchive reads %s, in no corpus's directory", elsewhere)
+	}
+	is(t, err, introot.Rel(c.Module(), elsewhere)+" isn't in corp/testdata/sheet/, the directory of its corpus under the corpus root corp.\nName the archive by its path in that directory.")
+	alias := filepath.Join(t.TempDir(), "sheet")
+	if err := os.Symlink(filepath.Dir(path), alias); err != nil {
+		t.Fatal(err)
+	}
+	a, err = read(filepath.Join(alias, "loop.txtar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := sectionLines(a.Sections), sectionLines(own.Sections); got != want || !bytes.Equal(a.Comment, own.Comment) {
+		t.Errorf("through the link, ReadArchive reads:\n%s\nwant what it reads by the archive's own path:\n%s", got, want)
+	}
+}
+
+// TestReadMergedNotExist: ReadMerged's error on a path with no archive,
+// in the corpus's directory or in one that doesn't exist, wraps
+// fs.ErrNotExist, so that errors.Is tells it apart; and its error on a
+// failure of another kind doesn't, though no archive is at the path: in a
+// corpus no registry declares, or where a dangling symbolic link is in
+// the archive's place.
+func TestReadMergedNotExist(t *testing.T) {
+	c, path := mergedCorpus(t)
+	for _, tt := range []struct {
+		name string
+		path func(t *testing.T) string
+		want bool
+	}{
+		{
+			name: "no archive in the corpus's directory",
+			path: func(t *testing.T) string { return filepath.Join(filepath.Dir(path), "gone.txtar") },
+			want: true,
+		},
+		{
+			name: "a corpus no registry declares",
+			path: func(t *testing.T) string { return filepath.Join(c.Dir(), "testdata", "notes", "gone.txtar") },
+		},
+		{
+			name: "a dangling symbolic link in the archive's place",
+			path: func(t *testing.T) string {
+				p := filepath.Join(filepath.Dir(path), "dangling.txtar")
+				if err := os.Symlink("dangling.gone", p); err != nil {
+					t.Fatal(err)
+				}
+				return p
+			},
+		},
+		{
+			name: "no corpus's directory",
+			path: func(t *testing.T) string {
+				if err := os.RemoveAll(filepath.Dir(path)); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+			want: true,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := ReadMerged(c, tt.path(t))
+			if err == nil {
+				t.Fatal("ReadMerged reads an archive where there is none")
+			}
+			if got := errors.Is(err, fs.ErrNotExist); got != tt.want {
+				t.Errorf("errors.Is(err, fs.ErrNotExist) is %v, want %v, for the error:\n%v", got, tt.want, err)
+			}
+		})
 	}
 }
 
