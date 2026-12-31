@@ -780,7 +780,9 @@
   // down every path row, as an unreached hypercase's do. Each lane's entry
   // is found so, and combine makes them one.
   // sub marks a subtotal, subRow one over a row axis's members and subTest
-  // one over a test axis's.
+  // one over a test axis's. height is the entry's height, heightOf the row
+  // it stands for; a fold has none, nor has an unreached hypercase's entry,
+  // as neither stands for an address the test reaches.
   function entryFor(row, dtest) {
     const flat = c => Object.assign(c, { sub: false, subRow: false, subTest: false });
     // A fold shows nothing, as one entry along its row, or down the fold of
@@ -796,7 +798,7 @@
     const side = (d, lane, f) => { const ld = laneDtest(d, lane); return { lane, ld, c: f(ld) }; };
     if (row.gi || dtest.gone) {
       const sides = lanesAt(row, dtest).map(lane => side(dtest, lane, ld => { const lr = laneRow(row, ld.lang); return Object.assign(goneEntry(lr, ld), { lr }); })).filter(x => x.c.kind !== 'blank');
-      return flat(sides.length ? combine(row, dtest, row, sides) : { kind: 'blank', key: blankKey(row) });
+      return flat(Object.assign(sides.length ? combine(row, dtest, row, sides) : { kind: 'blank', key: blankKey(row) }, { height: heightOf(row) }));
     }
     const input = row.input;
     const ax = openAxes(input.archive, dtest.k);
@@ -828,7 +830,7 @@
     const lanes = lanesAt(r, dtest);
     // A perturbation's variants of languages the test has no lane in run
     // no case of the test. Such rows merge along and down.
-    if (!lanes.length) return flat({ kind: 'nolang', langs: partLangs(r), key: ['nolang', input.archive, r.rk].join('\u0000') });
+    if (!lanes.length) return flat({ kind: 'nolang', langs: partLangs(r), key: ['nolang', input.archive, r.rk].join('\u0000'), height: heightOf(r) });
     let sides = lanes.map(lane => side(k, lane, laneEntry));
     // A lane only the base has shows only where its hypercase changed.
     const changed = sides.filter(x => !(x.lane.gone && x.c.kind === 'blank'));
@@ -836,8 +838,16 @@
     const c = combine(row, dtest, r, sides);
     const s = subtotal(row, dtest, r, k, ax);
     c.subRow = s.row; c.subTest = s.dtest; c.sub = s.row || s.dtest;
+    if (c.kind !== 'unreached') c.height = heightOf(r);
     return c;
   }
+  // heightOf is the height of the entries that stand for a row r: how many
+  // derivation steps they are from their base address, where the input's
+  // base meets their test. That is the model's height of the row's
+  // variant, a perturbation's of each language alike, and none for an
+  // input's row, or a path's under it, which stand for the base address.
+  // A path, like a language, adds none.
+  const heightOf = r => r.kind === 'gone' ? r.gone.height : r.v === null || r.v === undefined ? 0 : r.input.variants[r.v].height;
   // relRow is the row whose cases a row's entry stands for, as a
   // cross-check relates them: a path's row's input's or variant's.
   const relRow = r => r.kind !== 'path' ? r : { ...r, kind: r.v === null ? 'input' : 'variant' };
@@ -1245,6 +1255,10 @@
     : `${fw(standText(m.from))}${m.fromOutcome ? ' ' + nm(m.fromOutcome) : ''}`;
 
   // ---- the matrix ----
+  // stack draws an entry's height, h, as a stack of cards: the entry a card
+  // in front, and one card's edge behind it for each step, each a line, so
+  // the steps can be counted without color. An entry of height 0 has none.
+  const stack = h => h ? `<span class="stack" aria-hidden="true">${'<span>'.repeat(h)}${'</span>'.repeat(h)}</span>` : '';
   let layout = null; // the rows, display tests and entries last rendered
   function renderMatrix() {
     const { dtests: dtests, groups: tgroups } = displayTests();
@@ -1254,18 +1268,19 @@
     // subtotals reports whether a display test holds a subtotal by its axis.
     const subtotals = j => grid.some(row => row && row[j].subTest);
     // One merge rule: under a display test, a run of entries with the same
-    // key shows as one, and, next to each other, runs with the same key over
-    // the same rows show as one. A display test's runs depend on its entries
-    // alone, so no neighbour's rows cut a hypercase's entry in two. run is
-    // the height of the run an entry starts, or 0 for one that continues
-    // the entry above.
+    // key and the same height shows as one, and, next to each other, runs
+    // with the same key over the same rows show as one. A display test's
+    // runs depend on its entries alone, so no neighbour's rows cut a
+    // hypercase's entry in two. run is the number of rows in the run an
+    // entry starts, or 0 for one that continues the entry above.
+    const same = (a, b) => a.key === b.key && a.height === b.height;
     const run = drows.map(() => dtests.map(() => 0));
     for (let j = 0; j < dtests.length; j++) for (let i = 0; i < drows.length; i++) {
       if (!grid[i]) continue;
       const k = grid[i][j].key;
-      if (k && grid[i - 1] && grid[i - 1][j].key === k) continue;
+      if (k && grid[i - 1] && same(grid[i - 1][j], grid[i][j])) continue;
       let n = 1;
-      if (k) while (grid[i + n] && grid[i + n][j].key === k) n++;
+      if (k) while (grid[i + n] && same(grid[i + n][j], grid[i][j])) n++;
       run[i][j] = n;
     }
     const span = drows.map(() => dtests.map(() => null));
@@ -1276,7 +1291,7 @@
         if (covered[i][j] || !run[i][j]) continue;
         const k = grid[i][j].key, hgt = run[i][j];
         let w = 1;
-        if (k) while (j + w < dtests.length && !covered[i][j + w] && grid[i][j + w].key === k && run[i][j + w] === hgt) w++;
+        if (k) while (j + w < dtests.length && !covered[i][j + w] && same(grid[i][j + w], grid[i][j]) && run[i][j + w] === hgt) w++;
         for (let a = i; a < i + hgt; a++) for (let b = j; b < j + w; b++) covered[a][b] = true;
         // The languages of each display test's entry are those of its
         // lines in any row it spans, in the order of the test's languages.
@@ -1397,7 +1412,7 @@
         // The entry's signs stand at its right, centered against the whole
         // entry, each line of a split one included.
         const inside = lk.html ? `<div class="lkw"><div class="lkb">${body}</div>${lk.html}</div>` : body;
-        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${inside}</td>`;
+        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}${c.height ? ' stacked' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''}${c.height ? ` style="--h:${c.height}"` : ''} title="${esc(title)}">${stack(c.height)}${inside}</td>`;
       });
       html += '</tr>';
     });
@@ -1588,6 +1603,7 @@
       item('', 'n/a', 'skipped by the test’s probe, not counted'),
       item('<span class="u-key">why</span>', 'unreached', 'why no test reaches the input'),
       item('<b class="sub-key">n</b>', 'total', 'the total of the entries below it or beside it'),
+      item(`<span class="stack-key">${stack(1)}</span>`, '', 'an edge behind an entry for each derivation step from the input’s base: a variant’s entries have one'),
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
       ...(langs.length ? [
         item(fw(langs[0], 'lang'), '', `a line of each of a test’s languages, as ${andList(langs)}, where their cases of the input differ, a gap marks one, or the cross-checks each language registers mark them otherwise; where they agree, the entry shows once`),

@@ -825,8 +825,11 @@ func TestFiles(t *testing.T) {
 // with those colors, chips in capitals, an open or picked control with a
 // heavier line and no fill; no rule draws in the act color what a click
 // doesn't act on; a matrix entry a click acts on outlines in the act color
-// under the pointer, and has no mark of it at rest; and a dimmed matrix
-// entry fades its body alone, so no opacity fades its outline.
+// under the pointer, and has no mark of it at rest; a dimmed matrix
+// entry fades its body alone, so no opacity fades its outline; and the
+// line of an entry's stack, which draws its height, is fainter on the
+// panel and each delta's shade than the muted text, and stands out more
+// than the matrix's own lines.
 func TestStyleContrast(t *testing.T) {
 	tokens := func(block string) map[string]string {
 		out := map[string]string{}
@@ -888,6 +891,11 @@ func TestStyleContrast(t *testing.T) {
 		t.Errorf("%s: an opacity on a dimmed matrix entry fades its outline too", m)
 	}
 	for name, tk := range themes {
+		for _, bg := range []string{"panel", "d-add", "d-del", "d-chg"} {
+			if r, lo, hi := contrast(t, tk["stack-line"], tk[bg]), contrast(t, tk["line"], tk[bg]), contrast(t, tk["muted"], tk[bg]); r <= lo || r >= hi {
+				t.Errorf("%s theme: --stack-line (%s) on --%s (%s) is %.2f:1, want more than --line's %.2f:1 and less than --muted's %.2f:1", name, tk["stack-line"], bg, tk[bg], r, lo, hi)
+			}
+		}
 		d := math.Abs(hue(t, tk["hl"]) - hue(t, tk["act"]))
 		if d = min(d, 360-d); d < 60 {
 			t.Errorf("%s theme: the selection's outline, %s, is %.0f° of hue from the act color, %s, want 60° at least", name, tk["hl"], d, tk["act"])

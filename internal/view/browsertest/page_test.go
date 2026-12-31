@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/input"
 	cdppage "github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
@@ -1854,6 +1856,7 @@ func TestLegendWords(t *testing.T) {
 		{"n/a", "skipped by the test’s probe, not counted"},
 		{"unreached", "why no test reaches the input"},
 		{"total", "the total of the entries below it or beside it"},
+		{"", "an edge behind an entry for each derivation step from the input’s base: a variant’s entries have one"},
 	}}
 	one := []legendGroup{
 		{"result", [][]string{{"failed", "a case fails"}, {"gap", "a known gap: a gap marks a case whose test fails"}, {"passed", "every case passes"}}},
@@ -5209,4 +5212,235 @@ func TestPerturbationRowSince(t *testing.T) {
 	if !slices.Contains(options, "perturbation looped (4)") {
 		t.Errorf("the align control offers %q, want perturbation looped (4), with no input that has its row only before", options)
 	}
+}
+
+// TestEntryHeights: each entry of the matrix shows its height, how many
+// derivation steps it is from its base address, as a stack of cards: the
+// entry a card, outlined, and one card's edge behind it for each step,
+// offset right of and below the one in front, inside the entry, under the
+// entry's words, and never read aloud, so the steps can be counted
+// without color, in each theme, as the legend's key shows it. An entry of
+// a base address lies flat: the entries of an input's own row and of its
+// base's. An entry of a hand-written variant's row, or of a
+// perturbation's, has one card behind it, whichever way the entry shows
+// its test's languages: here, on
+// langsToy given a Go-only audit and a Rust-only evaluate-iterative, the
+// one line both languages share under parse, Go's alone under audit, each
+// language's line apart under evaluate, where the cross-checks each
+// language registers mark its cases otherwise, and Rust's alone under
+// evaluate-iterative. Entries of different heights don't merge: on
+// negative in the sheets toy, each of whose variants stopped at parse
+// under format, resolve and evaluate, the base's entry stands apart from
+// the one entry of its hand-written variants. An unreached hypercase's
+// entry stands for no address the test reaches, so it lies flat down
+// every row it spans: import's, whose type no sheet is. Given a base, an
+// entry with no change fades its stack with its body, a variant only the
+// base has keeps its height, and a fold lies flat: here the head changes
+// twice's and its hand-written variant's parsed.txt, and drops negative's
+// hand-written doubled.
+func TestEntryHeights(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	withAudit(t, g, lang.Go)
+	rustLoopWorded(t, g)
+	rewriteToy(t, g, func(l string, r *registry.Registry) {
+		if l == lang.Go {
+			r.Suites = slices.DeleteFunc(r.Suites, func(s registry.Suite) bool { return s.Name == "evaluate-iterative" })
+		}
+	}, func(p string, a *archive.Archive) {
+		a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return m.Top() == archive.Out && m.Test() == archive.NewTestID("evaluate-iterative", lang.Go)
+		})
+	}, func(line string) bool {
+		return !strings.HasSuffix(strings.TrimSpace(line), "#"+goTest("evaluate-iterative"))
+	})
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	for _, theme := range []string{"light", "dark"} {
+		x.theme(theme)
+		x.load(withMatrix(page, map[string]any{"vo": []string{langsTwice, langsPrices}}))
+		for archive, want := range map[string][]string{
+			langsTwice: {
+				"twice▾ 4 variants | parse=0 audit=0 evaluate=0[go,rust] evaluate-iterative=0",
+				"base | parse=0 audit=0 evaluate=0[go,rust] evaluate-iterative=0",
+				"hand-written cycle circular | parse=1 audit=1 evaluate=1[go,rust] evaluate-iterative=1",
+				"perturbation looped = go rust circular | parse=1 audit=1 evaluate=1[go,rust] evaluate-iterative=1",
+			},
+			langsPrices: {
+				"prices▾ 3 variants | parse=0 audit=0 evaluate=0[go,rust] evaluate-iterative=0",
+				"base | parse=0 audit=0 evaluate=0[go,rust] evaluate-iterative=0",
+				"perturbation looped = go rust circular | parse=1 audit=1 evaluate=1[go,rust] evaluate-iterative=1",
+			},
+		} {
+			if got := x.heights(archive); !slices.Equal(got, want) {
+				t.Errorf("%s theme: %s's rows are\n %q\nwant\n %q", theme, archive, got, want)
+			}
+		}
+		if wrong := x.stacks(); len(wrong) > 0 {
+			t.Errorf("%s theme: the stacks are drawn wrong:\n%s", theme, strings.Join(wrong, "\n"))
+		}
+		if got, want := eval[string](t, ctx, `(() => {
+			const st = document.querySelector('#legend .stack-key > .stack');
+			if (!st) return 'no stack';
+			const k = st.parentElement.getBoundingClientRect(), c = st.getBoundingClientRect(), b = st.firstElementChild.getBoundingClientRect();
+			const inside = c.width > 0 && c.height > 0 && k.left <= c.left && k.top <= c.top && b.right <= k.right && b.bottom <= k.bottom;
+			return st.querySelectorAll('span').length + ' behind, ' + (b.left - c.left) + 'px right, ' + (b.top - c.top) + 'px down, ' + (inside ? 'inside its key, ' : 'outside its key, ') + getComputedStyle(st).borderTopColor;
+		})()`), "1 behind, 3px right, 3px down, inside its key, "+eval[string](t, ctx, `getComputedStyle(document.querySelector('#matrix td.stacked > .stack')).borderTopColor`); got != want {
+			t.Errorf("%s theme: the legend's key of a stack is %s, want %s, as an entry's of height 1", theme, got, want)
+		}
+	}
+
+	const twice, negative = "step11/testdata/sheet/twice.txtar", "step11/testdata/sheet/negative.txtar"
+	h := toy(t)
+	page, _ = serve(t, h, "")
+	x.theme("light")
+	x.load(withMatrix(page, map[string]any{"vo": []string{negative}}))
+	if got, want := x.heights(negative), []string{
+		"negative▾ 5 variants | import=0↑ calc=0 parse=0 format=0 resolve=0 evaluate=0",
+		"base | import=0↑ calc=0 parse=0 format+resolve+evaluate=0",
+		"hand-written doubled | import=0↑ calc=1 parse=1 format+resolve+evaluate=1↓2",
+		"hand-written summed | import=0↑ format+resolve+evaluate=1↑ calc=1 parse=1",
+		"perturbation looped/go circular | import=0↑ calc=1 parse=1 format=1 resolve=1 evaluate=1",
+		"perturbation renamed/go | import=0↑ calc=1 parse=1 format+resolve+evaluate=1",
+	}; !slices.Equal(got, want) {
+		t.Errorf("negative's rows are\n %q\nwant\n %q", got, want)
+	}
+	if wrong := x.stacks(); len(wrong) > 0 {
+		t.Errorf("the stacks are drawn wrong:\n%s", strings.Join(wrong, "\n"))
+	}
+
+	h.Commit("the toy")
+	rewrite(t, h, twice, map[string]string{
+		"out/parse/go/parsed.txt":               "",
+		"variant/cycle/out/parse/go/parsed.txt": "",
+	})
+	a := archive.Parse(merged(t, h, negative))
+	a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool { return strings.HasPrefix(sec.Name, "variant/doubled/") })
+	write(t, h, map[string]string{negative: string(a.Format())})
+	page, _ = serve(t, h, "HEAD")
+	x.load(withMatrix(page, map[string]any{"vo": []string{twice, negative}}))
+	for archive, want := range map[string][]string{
+		twice: {
+			"twice▾ 5 variants | fold=0↑ calc=0~ parse=0 format=0~ resolve=0~ evaluate=0~",
+			"base | fold=0↑ calc=0~ parse=0 format=0~ resolve=0~ evaluate=0~",
+			"hand-written cycle circular | fold=0↑ calc=1~ parse=1 format=1~ resolve=1~ evaluate=1~",
+			"▸ 3 variants unchanged | fold=0↑ calc+parse+format+resolve+evaluate=0",
+		},
+		negative: {
+			"negative▾ 4 variants · 1 only before | calc=0 parse=0 format=0 resolve=0 evaluate=0 fold=0↓7",
+			"hand-written doubled | fold=0↑ calc=1 parse=1 format=1 resolve=1 evaluate=1",
+			"▸ 4 variants unchanged | fold=0↑ calc+parse+format+resolve+evaluate=0",
+		},
+	} {
+		if got := x.heights(archive); !slices.Equal(got, want) {
+			t.Errorf("given a base, %s's rows are\n %q\nwant\n %q", archive, got, want)
+		}
+	}
+	if wrong := x.stacks(); len(wrong) > 0 {
+		t.Errorf("given a base, the stacks are drawn wrong:\n%s", strings.Join(wrong, "\n"))
+	}
+}
+
+// theme makes the tab's page show a theme, light or dark, as a browser
+// whose user prefers it does, from the next load on.
+func (x grid) theme(theme string) {
+	x.t.Helper()
+	do(x.t, x.ctx, chromedp.Func(func(ctx context.Context, tg *chromedp.Target) error {
+		_, err := cdp.Call(ctx, tg, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Features: []*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: theme}}})
+		return err
+	}))
+}
+
+// heights are the rows of an input, by its archive, from its own row to
+// the next input's, each its header's words, then each entry over it,
+// after the names of the tests it stands under, joined by a +, with the
+// height its stack shows, ~ where it fades with no change, ↓ and the
+// number of rows it spans where it starts in the row and spans more, ↑
+// where it starts above, and the languages of its lines in brackets where
+// it shows each language's line apart. The rows end before a fold of
+// inputs.
+func (x grid) heights(archive string) []string {
+	return eval[[]string](x.t, x.ctx, `(() => {
+		const names = `+namesJS+`;
+		const tds = [...document.querySelectorAll('#matrix td.c')];
+		const out = [];
+		for (let tr = `+x.rowJS(archive, 0)+`, n = 0; tr && (n === 0 || !['r-input', 'r-goneinput', 'r-group', 'r-ifold'].some(k => tr.classList.contains(k))); tr = tr.nextElementSibling, n++) {
+			const th = tr.querySelector('th.rh');
+			const over = tds.filter(td => td.parentElement.rowIndex <= tr.rowIndex && tr.rowIndex < td.parentElement.rowIndex + td.rowSpan);
+			out.push((th ? th.textContent.trim().replace(/\s+/g, ' ') : '') + ' |' + over.map(td => {
+				const c = Number(td.dataset.rc.split(',')[1]);
+				const st = td.querySelector(':scope > .stack');
+				let h = 0;
+				for (let e = st && st.firstElementChild; e; e = e.firstElementChild) h++;
+				const sides = [...td.querySelectorAll('.side')].map(s => s.firstElementChild.textContent.trim());
+				return ' ' + (names.slice(c, c + td.colSpan).join('+') || 'fold') + '=' + h + (td.classList.contains('dim') ? '~' : '') + (td.parentElement !== tr ? '↑' : td.rowSpan > 1 ? '↓' + td.rowSpan : '') + (sides.length ? '[' + sides.join(',') + ']' : '');
+			}).join(''));
+		}
+		return out;
+	})()`)
+}
+
+// stacks are what is wrong with how the matrix draws each entry's stack,
+// each with the entry's title: a stack that isn't the entry's first child,
+// one read aloud, or one that the height on the entry doesn't match; a
+// card whose edges aren't each a solid 1px line in the stack's color; a
+// card behind that isn't offset by --step right of and below the card in
+// front, that has more than its right and bottom edges, or that is
+// outside the entry; the entry's words off its card; and a stack that
+// fades other than with the entry's body.
+func (x grid) stacks() []string {
+	return eval[[]string](x.t, x.ctx, `(() => {
+		const probe = document.body.appendChild(document.createElement('span'));
+		probe.style.color = 'var(--stack-line)';
+		const line = getComputedStyle(probe).color;
+		probe.remove();
+		const wrong = [];
+		const near = (a, b) => Math.abs(a - b) < 0.6;
+		const at = b => '(' + [b.left, b.top, b.right, b.bottom].map(v => v.toFixed(1)).join(',') + ')';
+		const edges = (e, sides, color) => {
+			const cs = getComputedStyle(e);
+			return sides.filter(s => cs['border' + s + 'Width'] !== '1px' || cs['border' + s + 'Style'] !== 'solid' || cs['border' + s + 'Color'] !== color).map(s => s.toLowerCase() + ' ' + cs['border' + s + 'Width'] + ' ' + cs['border' + s + 'Style'] + ' ' + cs['border' + s + 'Color']);
+		};
+		for (const td of document.querySelectorAll('#matrix td.c')) {
+			const say = s => wrong.push(td.title.split('\n')[0] + ': ' + s);
+			const st = td.querySelector(':scope > .stack');
+			const h = Number(td.style.getPropertyValue('--h') || 0);
+			if (!st) {
+				if (h || td.classList.contains('stacked')) say('a height of ' + h + ' and no stack');
+				continue;
+			}
+			if (st !== td.firstChild) say('its stack is not its first child');
+			if (st.getAttribute('aria-hidden') !== 'true') say('its stack is read aloud');
+			if (!td.classList.contains('stacked')) say('a stack, and the entry is not stacked');
+			const fade = getComputedStyle(st).opacity, body = td.classList.contains('dim') ? '0.4' : '1';
+			if (fade !== body) say('its stack has the opacity ' + fade + ', want ' + body + ', its body\'s');
+			const step = parseFloat(getComputedStyle(td).getPropertyValue('--step'));
+			const t = td.getBoundingClientRect(), c = st.getBoundingClientRect();
+			const bad = edges(st, ['Top', 'Right', 'Bottom', 'Left'], line);
+			if (bad.length) say('its card has the edges ' + bad.join(', ') + ', want each 1px solid ' + line);
+			if (c.left < t.left || c.top < t.top || c.right > t.right || c.bottom > t.bottom) say('its card, at ' + at(c) + ', sticks out of the entry, at ' + at(t));
+			let k = 0;
+			for (let e = st.firstElementChild; e; e = e.firstElementChild) {
+				k++;
+				if (e.parentElement.children.length !== 1) say('card ' + k + ' behind has a sibling');
+				const b = e.getBoundingClientRect(), d = k * step;
+				if (!near(b.left, c.left + d) || !near(b.top, c.top + d) || !near(b.right, c.right + d) || !near(b.bottom, c.bottom + d)) say('card ' + k + ' behind is at ' + at(b) + ', want ' + d + 'px right of and below the card in front, at ' + at(c));
+				if (b.right > t.right || b.bottom > t.bottom) say('card ' + k + ' behind, at ' + at(b) + ', sticks out of the entry, at ' + at(t));
+				const shown = edges(e, ['Right', 'Bottom'], line), hidden = edges(e, ['Top', 'Left'], 'rgba(0, 0, 0, 0)');
+				if (shown.length || hidden.length) say('card ' + k + ' behind has the edges ' + [...shown, ...hidden].join(', ') + ', want its right and bottom alone, each 1px solid ' + line);
+			}
+			if (k !== h) say(k + ' cards behind it, and a height of ' + h);
+			const r = document.createRange();
+			r.setStartAfter(st);
+			r.setEnd(td, td.childNodes.length);
+			const w = r.getBoundingClientRect();
+			if (w.width && (w.left < c.left || w.top < c.top || w.right > c.right || w.bottom > c.bottom)) say('its words, at ' + at(w) + ', are off its card, at ' + at(c));
+		}
+		return wrong;
+	})()`)
 }

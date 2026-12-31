@@ -142,8 +142,9 @@ type MarkCount struct {
 
 // A GoneVariant is a variant of an input that only the base has, or a
 // perturbation only the base has that made no variant there. ID is its
-// name in its archive, as Variant.ID gives it, and Lang a perturbation's
-// variant's language, as Variant.Lang gives it.
+// name in its archive, as Variant.ID gives it, Lang a perturbation's
+// variant's language, as Variant.Lang gives it, and Height its derivation
+// steps from the base, as Variant.Height gives it.
 type GoneVariant struct {
 	Archive string `json:"archive"`
 	Input   string `json:"input"`
@@ -151,6 +152,7 @@ type GoneVariant struct {
 	Kind    string `json:"kind"`
 	Name    string `json:"name,omitempty"`
 	Lang    string `json:"lang,omitempty"`
+	Height  int    `json:"height"`
 }
 
 // A GoneInput is an input only the base has: its corpus, its archive and
@@ -572,7 +574,7 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 			}
 			for _, v := range bin.Variants {
 				if variantOf(&in, v.Input) < 0 {
-					ch.Gone = append(ch.Gone, GoneVariant{Archive: in.Archive, Input: v.Input, ID: v.ID, Kind: v.Kind, Name: v.Name, Lang: v.Lang})
+					ch.Gone = append(ch.Gone, GoneVariant{Archive: in.Archive, Input: v.Input, ID: v.ID, Kind: v.Kind, Name: v.Name, Lang: v.Lang, Height: v.Height})
 				}
 			}
 		}
@@ -590,7 +592,7 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 			}
 			gi := GoneInput{Corpus: in.Corpus, Archive: in.Archive, Name: in.Name, Address: in.Address, Type: g.Type, Variants: []GoneVariant{}}
 			for _, v := range in.Variants {
-				gi.Variants = append(gi.Variants, GoneVariant{Archive: in.Archive, Input: v.Input, ID: v.ID, Kind: v.Kind, Name: v.Name, Lang: v.Lang})
+				gi.Variants = append(gi.Variants, GoneVariant{Archive: in.Archive, Input: v.Input, ID: v.ID, Kind: v.Kind, Name: v.Name, Lang: v.Lang, Height: v.Height})
 			}
 			ch.Inputs = append(ch.Inputs, gi)
 		}
@@ -945,7 +947,7 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 		for _, in := range g.Inputs {
 			var vs []GoneVariant
 			for _, v := range in.Variants {
-				vs = append(vs, GoneVariant{Archive: in.Archive, Input: v.Input, ID: v.ID, Kind: v.Kind, Name: v.Name, Lang: v.Lang})
+				vs = append(vs, GoneVariant{Archive: in.Archive, Input: v.Input, ID: v.ID, Kind: v.Kind, Name: v.Name, Lang: v.Lang, Height: v.Height})
 			}
 			io := inputOrder(in.Archive, false, vs, goneOf[in.Archive])
 			io.New = newInput[in.Archive]

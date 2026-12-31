@@ -208,6 +208,9 @@ pub struct GoneVariant {
     /// [`Variant::lang`](super::Variant::lang) gives it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub lang: String,
+    /// Its derivation steps from the base, as
+    /// [`Variant::height`](super::Variant::height) gives it.
+    pub height: usize,
 }
 
 /// An input only the base has: its corpus, its archive and its name, its
@@ -786,6 +789,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
                         kind: v.kind.clone(),
                         name: v.name.clone(),
                         lang: v.lang.clone(),
+                        height: v.height,
                     });
                 }
             }
@@ -818,6 +822,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
                     kind: v.kind.clone(),
                     name: v.name.clone(),
                     lang: v.lang.clone(),
+                    height: v.height,
                 });
             }
             ch.inputs.push(gi);

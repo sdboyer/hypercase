@@ -208,6 +208,11 @@ pub struct Variant {
     /// as [`InputId`] gives it, and empty for any other.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub lang: String,
+    /// How many derivation steps the variant is from its archive's base, as
+    /// [`height`] counts them: 0 for the base, and 1 for a hand-written
+    /// variant or a perturbation's variant, made or not. A page draws it as
+    /// the height of each entry of the variant's row.
+    pub height: usize,
     /// Why a perturbation declined the base, as the archive records it, or
     /// `None`.
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -927,6 +932,7 @@ fn new_input(
             kind: PERTURBATION_VARIANT.to_owned(),
             name: id.name().to_owned(),
             lang: id.lang().to_owned(),
+            height: height(&id),
             ..Variant::default()
         };
         // Only the owner's update writes a declined section.
@@ -962,6 +968,7 @@ pub(super) fn new_variant(r: &Row, secs: Option<&BTreeMap<&str, &Section>>) -> V
         kind: r.kind.clone(),
         name: r.name.clone(),
         lang: input.lang().to_owned(),
+        height: height(input),
         ..Variant::default()
     };
     // input → path → section
@@ -1007,6 +1014,13 @@ pub(super) fn new_variant(r: &Row, secs: Option<&BTreeMap<&str, &Section>>) -> V
         }
     }
     v
+}
+
+/// How many derivation steps an input is from its archive's base: none for
+/// the base, and one for a hand-written variant or a perturbation's
+/// variant, each derived from the base in one step. Go: height.
+fn height(id: &InputId) -> usize {
+    if id.is_base() { 0 } else { 1 }
 }
 
 /// A section's text: its bytes, decoded where the model has them as base64
