@@ -547,9 +547,11 @@ func TestReadersOnPaths(t *testing.T) {
 					}
 					onDisk := []string{g.Dir, resolved, dir, out}
 					lockFile := filepath.Join(td, ".hypercase.lock")
-					// checkLock checks that reader left the lock file in
-					// testdata/ where it takes the lock, and none
-					// elsewhere, then removes it, for the next reader.
+					// checkLock checks whether the lock file,
+					// testdata/.hypercase.lock, is there after reader,
+					// as it is where reader takes the lock, then removes
+					// it, so that the next reader's check is of that
+					// reader alone.
 					checkLock := func(reader string) {
 						t.Helper()
 						_, err := os.Lstat(lockFile)
@@ -557,7 +559,7 @@ func TestReadersOnPaths(t *testing.T) {
 						if got != lock {
 							t.Errorf("after %s, the lock file %s is there: %v, want %v", reader, lockFile, got, lock)
 						}
-						if got && lock {
+						if got {
 							if err := os.Remove(lockFile); err != nil {
 								t.Fatal(err)
 							}

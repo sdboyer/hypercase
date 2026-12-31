@@ -624,10 +624,13 @@ fn test_read_merged_linked_testdata() {
 /// corpus no registry declares, or is in a corpus's directory that doesn't
 /// exist, read_merged's message on the path through the link names it as
 /// its message on the archive's own path does, by its path from `c`'s
-/// workspace root. `hypercase sections`, which takes the corpus root a path
-/// gives, reads no such path as `c`'s, so `test_readers_on_paths` gives
-/// both readers a path through a link to the top of the repository instead.
-/// Go: TestReadMergedThroughLink.
+/// workspace root. Where `c` has no `testdata/`, the link dangles, and
+/// read_merged's message on the path through it is the message on a missing
+/// archive, which names that path, from `c`'s workspace root, not the
+/// archive's path under `c`. `hypercase sections`, which takes the corpus
+/// root a path gives, reads no such path as `c`'s, so `test_readers_on_paths`
+/// gives both readers a path through a link to the top of the repository
+/// instead. Go: TestReadMergedThroughLink.
 #[test]
 fn test_read_merged_through_link() {
     let t = Temps::default();
@@ -683,6 +686,15 @@ fn test_read_merged_through_link() {
         ),
     }
     is(&read_merged(&c, &through), MISSING);
+    std::fs::remove_dir_all(join(&c.dir(), "testdata")).unwrap_or_else(|err| panic!("{err}"));
+    is(&read_merged(&c, &path), MISSING);
+    is(
+        &read_merged(&c, &through),
+        &format!(
+            "reading {}: no such file or directory.\nName an archive that exists, and that can be read.",
+            introot::rel(c.workspace(), &through)
+        ),
+    );
 }
 
 /// A path whose directory two up doesn't exist, and whose directory three
@@ -690,11 +702,13 @@ fn test_read_merged_through_link() {
 /// read_merged's error is the message on a missing archive, which names the
 /// path from `c`'s workspace root, and of which
 /// [`jenny::Error::is_not_exist`] is true: where its directories outside
-/// `c` are missing, and where it goes through a symbolic link to `c`'s
-/// `testdata/`, which `c` doesn't have. The cases of a path under `c`, or
-/// through a link to the top of its repository, are those of
-/// `test_readers_on_paths`, in hypercase-cli. Each case has a corpus of its
-/// own. Go: TestReadMergedNotExist.
+/// `c` are missing, and where it goes through a symbolic link in
+/// `testdata/`'s place to `c`'s `testdata/`, which `c` doesn't have, so that
+/// the link dangles, and the message names the path through the link, not the
+/// archive's path under `c`. The cases of a path under `c`, or through a link
+/// to the top of its repository, are those of `test_readers_on_paths`, in
+/// hypercase-cli. Each case has a corpus of its own. Go:
+/// TestReadMergedNotExist.
 #[test]
 fn test_read_merged_not_exist() {
     // Each case changes c and returns the path read_merged is given.
@@ -835,13 +849,14 @@ type Change = fn(&Corpus, &str) -> String;
 /// or that has git's conflict markers; a symbolic link in a harness
 /// directory; a member of a packed file no update writes, by the
 /// registries, a perturbation's declined member that isn't UTF-8 among
-/// them; an archive outside a corpus's directory; an archive with problems
-/// of form; and an archive that, merged with its packed files, has problems
-/// of form, as where one member's file is another's directory. A message
-/// names a registry and a member by its path from the workspace root, and a
-/// packed file that can't be read by its path from the top. The refusals of
-/// each component of the archive's path are those of
-/// `test_readers_on_paths`, in hypercase-cli. Go: TestReadMergedRefuses.
+/// them; an archive outside a corpus's directory; a corpus no registry
+/// declares; an archive with problems of form; and an archive that, merged
+/// with its packed files, has problems of form, as where one member's file is
+/// another's directory. A message names a registry and a member by its path
+/// from the workspace root, and a packed file that can't be read by its path
+/// from the top. The refusals of each component of the archive's path are
+/// those of `test_readers_on_paths`, in hypercase-cli. Go:
+/// TestReadMergedRefuses.
 #[test]
 fn test_read_merged_refuses() {
     const ARCHIVE_PATH: &str = "corp/testdata/sheet/loop.txtar";

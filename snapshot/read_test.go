@@ -423,9 +423,12 @@ func TestReadMergedLinkedTestdata(t *testing.T) {
 // form, is in a corpus no registry declares, or is in a corpus's directory
 // that doesn't exist, ReadMerged's message on the path through the link
 // names it as its message on the archive's own path does, by its path from
-// c's module root. hypercase sections, which takes the corpus root a path
-// gives, reads no such path as c's, so TestReadersOnPaths gives both
-// readers a path through a link to the top of the repository instead.
+// c's module root. Where c has no testdata/, the link dangles, and
+// ReadMerged's message on the path through it is the message on a missing
+// archive, which names that path, from c's module root, not the archive's
+// path under c. hypercase sections, which takes the corpus root a path
+// gives, reads no such path as c's, so TestReadersOnPaths gives both readers
+// a path through a link to the top of the repository instead.
 func TestReadMergedThroughLink(t *testing.T) {
 	c, path := mergedCorpus(t)
 	alias := filepath.Join(t.TempDir(), "testdata")
@@ -471,6 +474,13 @@ func TestReadMergedThroughLink(t *testing.T) {
 	}
 	_, err = ReadMerged(c, through)
 	is(t, err, missing)
+	if err := os.RemoveAll(filepath.Join(c.Dir(), "testdata")); err != nil {
+		t.Fatal(err)
+	}
+	_, err = ReadMerged(c, path)
+	is(t, err, missing)
+	_, err = ReadMerged(c, through)
+	is(t, err, "reading "+introot.Rel(c.Module(), through)+": no such file or directory.\nName an archive that exists, and that can be read.")
 }
 
 // TestReadMergedNotExist: a path whose directory two up doesn't exist,
@@ -478,9 +488,11 @@ func TestReadMergedThroughLink(t *testing.T) {
 // would say, so ReadMerged's error is the message on a missing archive,
 // which names the path from c's module root, and wraps fs.ErrNotExist:
 // where its directories outside c are missing, and where it goes through a
-// symbolic link to c's testdata/, which c doesn't have. The cases of a path
-// under c, or through a link to the top of its repository, are
-// TestReadersOnPaths', in cmd/hypercase. Each case has a corpus of its own.
+// symbolic link in testdata/'s place to c's testdata/, which c doesn't have,
+// so that the link dangles, and the message names the path through the link,
+// not the archive's path under c. The cases of a path under c, or through a
+// link to the top of its repository, are TestReadersOnPaths', in
+// cmd/hypercase. Each case has a corpus of its own.
 func TestReadMergedNotExist(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -582,13 +594,13 @@ func TestReadMergedMidUpdate(t *testing.T) {
 // that can't be read, or that has git's conflict markers; a symbolic link
 // in a harness directory; a member of a packed file no update writes, by
 // the registries, a perturbation's declined member that isn't UTF-8 among
-// them; an archive outside a corpus's directory; an archive with problems
-// of form; and an archive that, merged with its packed files, has problems
-// of form, as where one member's file is another's directory. A message
-// names a registry and a member by its path from the module root, and a
-// packed file that can't be read by its path from the top. The refusals of
-// each component of the archive's path are TestReadersOnPaths', in
-// cmd/hypercase.
+// them; an archive outside a corpus's directory; a corpus no registry
+// declares; an archive with problems of form; and an archive that, merged
+// with its packed files, has problems of form, as where one member's file is
+// another's directory. A message names a registry and a member by its path
+// from the module root, and a packed file that can't be read by its path
+// from the top. The refusals of each component of the archive's path are
+// TestReadersOnPaths', in cmd/hypercase.
 func TestReadMergedRefuses(t *testing.T) {
 	const archivePath = "corp/testdata/sheet/loop.txtar"
 	goDir := registry.DirOf(lang.Go, introot.TopDir())

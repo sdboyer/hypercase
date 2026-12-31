@@ -760,9 +760,10 @@ fn test_readers_on_paths() {
                     let on_disk = [g.dir.clone(), resolved, dir.clone(), out.dir.clone()];
                     let lock_file = fs::join(&[td.as_str(), ".hypercase.lock"]);
                     let mut failed = Vec::new();
-                    // Checks that reader left the lock file in testdata/
-                    // where it takes the lock, and none elsewhere, then
-                    // removes it, for the next reader.
+                    // Checks whether the lock file, testdata/.hypercase.lock,
+                    // is there after reader, as it is where reader takes the
+                    // lock, then removes it, so that the next reader's check
+                    // is of that reader alone.
                     let check_lock = |reader: &str, failed: &mut Vec<String>| {
                         let got = std::fs::symlink_metadata(&lock_file).is_ok();
                         if got != lock {
@@ -770,7 +771,7 @@ fn test_readers_on_paths() {
                                 "after {reader}, the lock file {lock_file} is there: {got}, want {lock}"
                             ));
                         }
-                        if got && lock {
+                        if got {
                             std::fs::remove_file(&lock_file).unwrap_or_else(|err| panic!("{err}"));
                         }
                     };

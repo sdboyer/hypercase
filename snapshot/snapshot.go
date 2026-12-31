@@ -546,21 +546,24 @@ func Extract(path, variant, dir string) error {
 // through symbolic links or not. A path through a link to c's testdata/,
 // or to a directory above it, names an archive in it, and ReadMerged reads
 // that archive as it reads it by its path under c, and names it the same
-// way. ReadMerged reads the registries from the top of c's git repository,
-// then the archive's corpus directory, the archive and its packed files,
-// all under the corpus root's lock, testdata/.hypercase.lock under c,
-// shared, as a run takes it to read them, so that it reads the packed
-// files as one update left them; it checks c's testdata/, and reads the
-// registries, once before it takes the lock too, so that a corpus root
-// whose testdata/ is a symbolic link or no directory, or that the
-// registries refuse, or don't name, or whose registries don't declare the
-// corpus, gets no lock file. An update writes its package's registry
-// outside the lock, by a temp file it then renames, before it takes the
-// lock to rewrite the packed files, so a read while an update runs can
-// fail on that temp file, or on members that update is about to remove. A
-// caller that has the corpus root's lock, as the function archive.Modify
-// calls with that lock has it, waits forever in ReadMerged, which waits
-// for the lock to be released.
+// way. Where c has no testdata/, a link in testdata/'s place to c's
+// testdata/ dangles, and a path through it has no archive, as opening it
+// would say: ReadMerged names it by the path through the link, from c's
+// module root, before it checks c's repository and registries. ReadMerged
+// reads the registries from the top of c's git repository, then the
+// archive's corpus directory, the archive and its packed files, all under
+// the corpus root's lock, testdata/.hypercase.lock under c, shared, as a run
+// takes it to read them, so that it reads the packed files as one update
+// left them; it checks c's testdata/, and reads the registries, once before
+// it takes the lock too, so that a corpus root whose testdata/ is a symbolic
+// link or no directory, or that the registries refuse, or don't name, or
+// whose registries don't declare the corpus, gets no lock file. An update
+// writes its package's registry outside the lock, by a temp file it then
+// renames, before it takes the lock to rewrite the packed files, so a read
+// while an update runs can fail on that temp file, or on members that update
+// is about to remove. A caller that has the corpus root's lock, as the
+// function archive.Modify calls with that lock has it, waits forever in
+// ReadMerged, which waits for the lock to be released.
 //
 // It returns no archive where a run would fail, and fails with the run's
 // message: on a registry the run refuses; on registries that disagree; on a
