@@ -4805,11 +4805,12 @@ func TestLegendLayout(t *testing.T) {
 // TestProblemsWords: the header's buttons that open the problems
 // hypercase found with the corpus each say how many there are, that they
 // are problems with the corpus, and at which revision, by the name it was
-// given, its hash's first digits where that name is its hash, or the
-// working tree; each one's popover is headed so, and says what they are,
-// as the to-do list of them does. Here an inputs file that doesn't map a
-// file of its case is a problem: one at the commit, and two in the working
-// tree.
+// given, or its hash's first digits where that name is its hash, but the
+// files on disk, which the header never names. Each one's popover is
+// headed so, the files on disk named the working tree, and says what they
+// are, as the to-do list of them does. Here an inputs file that doesn't
+// map a file of its case is a problem: one at the commit, and two in the
+// working tree.
 func TestProblemsWords(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -4832,19 +4833,24 @@ func TestProblemsWords(t *testing.T) {
 	type button struct {
 		Text  string `json:"text"`
 		Title string `json:"title"`
+		pop   string // the popover's heading
 	}
 	buttons := func(ctx context.Context) []button {
 		t.Helper()
-		return eval[[]button](t, ctx, problemsJS+`.map(b => ({ text: b.textContent, title: b.title }))`)
+		got := eval[[]button](t, ctx, problemsJS+`.map(b => ({ text: b.textContent, title: b.title }))`)
+		for i := range got {
+			got[i].pop = eval[string](t, ctx, fmt.Sprintf(`(() => { `+problemsJS+`[%d].click(); return document.getElementById('pop').querySelector('h3').textContent; })()`, i))
+		}
+		return got
 	}
 	ctx := tab(t)
 	for _, tt := range []struct {
 		base string
 		want []button
 	}{
-		{"", []button{{"2 problems with the corpus in the working tree", what + "\nthe working tree"}}},
-		{"HEAD", []button{{"1 problem with the corpus at HEAD", what + "\nHEAD · one problem · " + commit[:12]}, {"2 problems with the corpus in the working tree", what + "\nthe working tree"}}},
-		{commit, []button{{"1 problem with the corpus at " + commit[:12], what + "\none problem · " + commit[:12]}, {"2 problems with the corpus in the working tree", what + "\nthe working tree"}}},
+		{"", []button{{"2 problems with the corpus", what, "2 problems with the corpus in the working tree"}}},
+		{"HEAD", []button{{"1 problem with the corpus at HEAD", what + "\nHEAD · one problem · " + commit[:12], "1 problem with the corpus at HEAD"}, {"2 problems with the corpus", what, "2 problems with the corpus in the working tree"}}},
+		{commit, []button{{"1 problem with the corpus at " + commit[:12], what + "\none problem · " + commit[:12], "1 problem with the corpus at " + commit[:12]}, {"2 problems with the corpus", what, "2 problems with the corpus in the working tree"}}},
 	} {
 		page, m := serve(t, g, tt.base)
 		if len(m.Problems) != 2 {
@@ -4862,7 +4868,7 @@ func TestProblemsWords(t *testing.T) {
 				const p = document.getElementById('pop');
 				return [p.querySelector('h3').textContent, (p.querySelector('.note') || {}).textContent || ''];
 			})()`, i))
-			if want := []string{b.Text, what}; !slices.Equal(pop, want) {
+			if want := []string{b.pop, what}; !slices.Equal(pop, want) {
 				t.Errorf("with base %q, the popover of %q reads %q, want %q", tt.base, b.Text, pop, want)
 			}
 		}
@@ -5237,6 +5243,10 @@ const markJS = `(() => {
 // header: each element, by its tag and its classes, then its words.
 const topJS = `[...document.querySelectorAll('#top > *')].map(e => [e.tagName.toLowerCase(), ...e.classList].join('.') + ' ' + e.textContent)`
 
+// headerWordsJS is a script whose value is every word of the page's
+// header, with each title in it.
+const headerWordsJS = `(h => [h.textContent, ...[...h.querySelectorAll('[title]')].map(e => e.title)].join('\n'))(document.querySelector('body > header'))`
+
 // tally returns what the header of one revision's page counts of a model:
 // the cases, every input against every test, a test of one name being one
 // test whichever languages run it, and the hypercases, each language's
@@ -5291,17 +5301,18 @@ func plural(n int, one string) string {
 }
 
 // TestHeaderOneRevision: the header of one revision's page is hypercase's
-// mark, then the revision, named in words, and how many cases and
-// hypercases it has, and nothing else but the problems with the corpus,
-// where there are any. The working tree reads as such; a revision given by
-// a name reads by that name and its commit's subject, and one given by its
-// hash by the hash's first 12 digits and the subject, the name titled with
-// which revision it is. A case is an input and a test, every input against
-// every test, a test of one name counted once whichever languages run it,
-// whether or not the test reaches the input. A hypercase is a test's
-// result in one language on one of an input's variants, the base
-// included. The Go toy has inputs and tests where the test doesn't reach
-// the input; the toy in both languages has tests both run.
+// mark, then the view, named in words, and how many cases and hypercases
+// it has, and nothing else but the problems with the corpus, where there
+// are any. The files on disk read as the current state, and the header
+// never names them; a revision given by a name reads as the state at that
+// name, and one given by its hash as the state at the hash's first 12
+// digits, the name titled with which revision it is. A case is an input
+// and a test, every input against every test, a test of one name counted
+// once whichever languages run it, whether or not the test reaches the
+// input. A hypercase is a test's result in one language on one of an
+// input's variants, the base included. The Go toy has inputs and tests
+// where the test doesn't reach the input; the toy in both languages has
+// tests both run.
 func TestHeaderOneRevision(t *testing.T) {
 	t.Parallel()
 	ctx := tab(t)
@@ -5317,9 +5328,9 @@ func TestHeaderOneRevision(t *testing.T) {
 		g := tt.toy(t)
 		commit := g.Commit("the toy")
 		for _, rev := range []struct{ rev, name, title string }{
-			{"", "The working tree", ""},
-			{"HEAD", "HEAD the toy", "HEAD · the toy · " + commit[:12]},
-			{commit[:7], commit[:12] + " the toy", "the toy · " + commit[:12]},
+			{"", "Current state", ""},
+			{"HEAD", "State at HEAD", "HEAD · the toy · " + commit[:12]},
+			{commit[:7], "State at " + commit[:12], "the toy · " + commit[:12]},
 		} {
 			page, m := viewOf(t, g, tt.at, rev.rev, "")
 			cases, hc, reached, langs, once, unreached := tally(m)
@@ -5337,6 +5348,9 @@ func TestHeaderOneRevision(t *testing.T) {
 			if got := eval[string](t, ctx, `(document.querySelector('#top h1 code') || {}).title || ''`); got != rev.title {
 				t.Errorf("%s at %q: the revision's name is titled %q, want %q", tt.name, rev.rev, got, rev.title)
 			}
+			if got := eval[string](t, ctx, headerWordsJS); strings.Contains(got, "working tree") {
+				t.Errorf("%s at %q: the header reads %q, which names the working tree", tt.name, rev.rev, got)
+			}
 		}
 	}
 	g := toy(t)
@@ -5353,18 +5367,22 @@ func TestHeaderOneRevision(t *testing.T) {
 	}
 	cases, hc, _, _, _, _ := tally(m)
 	do(t, ctx, load(page), chromedp.WaitReady(`#top h1`))
-	want := []string{"h1 The working tree", "span.stat " + plural(cases, "case") + " · " + plural(hc, "hypercase"), "button.link 1 problem with the corpus in the working tree"}
+	want := []string{"h1 Current state", "span.stat " + plural(cases, "case") + " · " + plural(hc, "hypercase"), "button.link 1 problem with the corpus"}
 	if got := eval[[]string](t, ctx, topJS); !slices.Equal(got, want) {
 		t.Errorf("with a problem, the header has %q, want %q", got, want)
+	}
+	if got := eval[string](t, ctx, headerWordsJS); strings.Contains(got, "working tree") {
+		t.Errorf("with a problem, the header reads %q, which names the working tree", got)
 	}
 }
 
 // TestHeaderChanges: the header of a page of the changes from one revision
-// to another is hypercase's mark, then the changes, named in words, from
-// the one to the other, each named as one revision's page names it and
-// titled with which revision it is, then what changed. It gives neither
-// the corpus root nor the registry format, and calls neither revision
-// before or after.
+// to another is hypercase's mark, then the changes, named in words: since
+// the base, where the other is the files on disk, which the header never
+// names, and else from the one to the other, each named as one revision's
+// page names it and titled with which revision it is; then how many cases
+// changed. It gives neither the corpus root nor the registry format, and
+// calls neither revision before or after.
 func TestHeaderChanges(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -5387,7 +5405,7 @@ func TestHeaderChanges(t *testing.T) {
 		rev, base, name string
 		titles          []string
 	}{
-		{"", "HEAD", "Changes from HEAD to the working tree", []string{"HEAD · prices totals 11 · " + second[:12]}},
+		{"", "HEAD", "Changes since HEAD", []string{"HEAD · prices totals 11 · " + second[:12]}},
 		{"HEAD", first, "Changes from " + first[:12] + " to HEAD", []string{"the toy · " + first[:12], "HEAD · prices totals 11 · " + second[:12]}},
 	} {
 		page, m := viewOf(t, g, "step11", tt.rev, tt.base)
@@ -5396,8 +5414,8 @@ func TestHeaderChanges(t *testing.T) {
 			t.Errorf("from %s to %q: the header starts with %q, want hypercase's mark, 28px square, then what the script writes", tt.base, tt.rev, got)
 		}
 		got := eval[[]string](t, ctx, topJS)
-		if len(got) < 2 || got[0] != "h1 "+tt.name || !strings.HasPrefix(got[1], "span.stat 1 hypercase changed") {
-			t.Errorf("from %s to %q: the header has %q, want %q, then 1 hypercase changed", tt.base, tt.rev, got, tt.name)
+		if len(got) < 2 || got[0] != "h1 "+tt.name || !strings.HasPrefix(got[1], "span.stat 1 case changed") {
+			t.Errorf("from %s to %q: the header has %q, want %q, then 1 case changed", tt.base, tt.rev, got, tt.name)
 		}
 		for _, e := range got[min(len(got), 1):] {
 			if !strings.HasPrefix(e, "span.stat ") {
@@ -5408,6 +5426,9 @@ func TestHeaderChanges(t *testing.T) {
 			t.Errorf("from %s to %q: the revisions' names are titled %q, want %q", tt.base, tt.rev, got, tt.titles)
 		}
 		text := eval[string](t, ctx, `document.getElementById('top').textContent`)
+		if words := eval[string](t, ctx, headerWordsJS); strings.Contains(words, "working tree") {
+			t.Errorf("from %s to %q: the header reads %q, which names the working tree", tt.base, tt.rev, words)
+		}
 		for _, not := range []string{"corpus root", m.Root, "registry format", "before", "after"} {
 			if strings.Contains(text, not) {
 				t.Errorf("from %s to %q: the header, %q, says %q", tt.base, tt.rev, text, not)
@@ -5445,11 +5466,12 @@ const wordsJS = `(() => {
 // test's result in one language on one of the input's variants a
 // hypercase: in the switch of what a click on a case does, in the
 // matrix's and the modal's names, in the to-do lists' headings and what
-// each list means, and where no case changed. Nothing it shows or titles
-// calls the one a hypercase or the others cases, as it did. The Go toy
-// has known gaps; with a change since HEAD, a change to approve; and with
-// no change but one the report ranks that no case places, nothing that
-// changed in the matrix.
+// each list means, and where no case changed. The changed hypercases the
+// matrix doesn't show read alike in the header, in their popover and in
+// their to-do list. Nothing it shows or titles calls the one a hypercase
+// or the others cases, as it did. The Go toy has known gaps; with a change
+// since HEAD, a change to approve; and with no change but one the report
+// ranks that the matrix doesn't show, nothing that changed in the matrix.
 func TestPageWords(t *testing.T) {
 	t.Parallel()
 	// wordsJS is every word of the page's parts, a list's meaning among
@@ -5517,8 +5539,17 @@ func TestPageWords(t *testing.T) {
 	if got, want := eval[string](t, ctx, `(document.querySelector('#matrix p.hint') || {}).textContent || ''`), "No case changed from before to after. The inputs and the tests fold below; each fold opens."; got != want {
 		t.Errorf("with no change in the matrix, its hint reads %q, want %q", got, want)
 	}
+	if got, want := eval[[]string](t, ctx, `(() => {
+		const b = document.querySelector("#top button[data-pop='[\"unplaced\"]']");
+		if (!b) return [];
+		b.click();
+		const h = document.querySelector('#pop h3 .fw');
+		return [b.textContent, h ? h.textContent + ': ' + h.title : ''];
+	})()`), []string{"1 changed hypercase not in the matrix", "changed hypercases not in the matrix: hypercases the report ranks that the matrix doesn’t show: of an input neither revision has, or under a test their corpus doesn’t reach"}; !slices.Equal(got, want) {
+		t.Errorf("the header's button of the changes the matrix doesn't show, and its popover's heading, read %q, want %q", got, want)
+	}
 	words = append(words, eval[string](t, ctx, wordsJS))
-	lists(page, "changed, in no case: Hypercases the report ranks as changed that no case places: of an input neither revision has, or under a test their corpus doesn’t reach. None opens; each shows the files that changed.")
+	lists(page, "changed, not in the matrix: Hypercases the report ranks as changed that the matrix doesn’t show: of an input neither revision has, or under a test their corpus doesn’t reach. None opens; each shows the files that changed.")
 
 	const archive = "step11/testdata/csv/prices.txtar"
 	data := merged(t, g, archive)
@@ -5531,7 +5562,7 @@ func TestPageWords(t *testing.T) {
 	lists(page, "to approve: What changed since before. Each hypercase opens with the left pane on what its test received and the right on its output, to judge the one against the other.")
 
 	all := strings.Join(words, "\n")
-	for _, old := range []string{"a click on a hypercase", "lists its cases", "a case a line", "Each case", "No hypercase changed", "the number of cases", "no case under", "nearest cases"} {
+	for _, old := range []string{"a click on a hypercase", "lists its cases", "a case a line", "Each case", "No hypercase changed", "the number of cases", "no case under", "nearest cases", "in no hypercase", "in no case", "hypercase changed", "hypercases changed"} {
 		if strings.Contains(all, old) {
 			t.Errorf("the page reads %q, as it did", old)
 		}

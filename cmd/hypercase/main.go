@@ -305,9 +305,10 @@
 // hypercase's own words as plain text, the project's names in monospace and its
 // prose in a serif, and whatever a click acts on in one color, which nothing
 // else takes. Its header has hypercase's mark, then names the view in words.
-// Without --base, that is the revision: the working tree, or the name --rev
-// gives it, a hash by its first 12 digits, with its commit's subject; then how
-// many cases the revision has, every input against every test, whether or not
+// Without --base, that is the current state, of the files on disk, which the
+// header never names, or, with --rev, the state at --rev, by the name it was
+// given, a hash by its first 12 digits, its title giving its commit's subject;
+// then how many cases it has, every input against every test, whether or not
 // the test reaches the input, and how many hypercases, each a test's result in
 // one language on one of an input's variants, its base or another; and the
 // problems hypercase found with the corpus, where there are any.
@@ -512,14 +513,14 @@
 // from, or that only its inputs file changed, and its other files closed. A
 // switch shows instead the whole matrix: every input and every test either
 // revision has, in the same order, each fold open and each change marked. The
-// page's header names the changes from --base to --rev, or to the working tree,
-// each revision by the name it was given, a hash by its first 12 digits, then
-// counts the cases that changed by mark, an input's and a test's once,
+// page's header names the changes since --base, or, with --rev, from --base to
+// --rev, each revision by the name it was given, a hash by its first 12 digits,
+// then counts the cases that changed by mark, an input's and a test's once,
 // whichever of the test's languages changed, and the variants that changed by
 // kind, each once, counts the inputs and the tests with no change, which the
-// changes fold, and opens the corpus checks whose findings changed, the cases
-// report ranks that no case of the matrix places, and the problems with the
-// corpus at --base and at the other revision.
+// changes fold, and opens the corpus checks whose findings changed, the changed
+// hypercases report ranks that the matrix doesn't show, and the problems with
+// the corpus at --base and at the other revision.
 //
 // The lists the switch shows are of what a person has to do about the revision,
 // or, with --base, about the change, each list only where it has an item, in
@@ -529,17 +530,17 @@
 // inputs file alone changed, those that disappeared, and those whose gap,
 // declined section or standing changed, a perturbation's change where it made
 // no variant at either revision showing once, with the tests it changed under.
-// Then, with --base, the cases report ranks that no case of the matrix places,
-// each with its files, which open nothing, and the corpus checks whose findings
-// changed. Then, at --rev, or in the working tree without it, the hypercases
-// the run fails that no gap marks, grouped by their outcome's state; the gaps
-// that mark a hypercase whose test passed, or a perturbation's variant the same
-// as the other languages', each a gap that is closed; the gaps that mark a
-// variant under a test that ran nothing on it, which the run refuses, each with
-// where it is; the variants with no outcome under a test their
-// corpus reaches, then the perturbations whose variant is missing, each taking
-// every change of its variant; the problems with the corpus, but those gaps;
-// and last, the known gaps no list before takes, those that mark a
+// Then, with --base, the changed hypercases report ranks that the matrix
+// doesn't show, each with its files, which open nothing, and the corpus checks
+// whose findings changed. Then, at --rev, or in the working tree without it,
+// the hypercases the run fails that no gap marks, grouped by their outcome's
+// state; the gaps that mark a hypercase whose test passed, or a perturbation's
+// variant the same as the other languages', each a gap that is closed; the gaps
+// that mark a variant under a test that ran nothing on it, which the run
+// refuses, each with where it is; the variants with no outcome under a test
+// their corpus reaches, then the perturbations whose variant is missing, each
+// taking every change of its variant; the problems with the corpus, but those
+// gaps; and last, the known gaps no list before takes, those that mark a
 // perturbation's variant itself among them, grouped by the issue each gap first
 // links, in the order of the links' text, numbers by value. Nothing is in more
 // than one list. Each item is one line of its state, with its prose behind a

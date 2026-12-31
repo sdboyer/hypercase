@@ -1098,14 +1098,19 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   const uiOpen = () => S.ui || whole(), utOpen = () => S.ut || whole(), uvOpen = k => S.uv.has(k) || whole();
 
   // ---- the page's header: the view, in words, and its overview ----
-  // The header names the view: one revision as it is, by its name and its
-  // subject, or the changes from one revision to another, by their names.
+  // The header names the view: one revision's state, or the changes since
+  // one revision, or from one to another. The files on disk are the
+  // default, which it never names: it names a revision only where one was
+  // given, by its name, its subject and its hash in its title.
   function renderTop() {
-    const problems = M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '';
+    const problems = !M.problems.length ? '' : M.rev.commit
+      ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>`
+      : `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS)}">${plural(M.problems.length, 'problem')} with the corpus</button>`;
     if (C) {
-      // Given a base, the header says what changed: the hypercases, by
-      // mark and by kind, as the model counts them, what folds, the corpus
-      // checks' findings, and the problems with the corpus at the base.
+      // Given a base, the header says what changed: the cases, by mark and
+      // by kind, as the model counts them, what folds, the corpus checks'
+      // findings, the changed hypercases the matrix doesn't show, and the
+      // problems with the corpus at the base and at the later revision.
       const changed = C.marks.reduce((n, m) => n + m.n, 0);
       const byMark = C.marks.map(m => `${markDot(m.mark)}${m.n} ${fw(m.mark, m.mark === 'failed' ? 'bad' : m.mark === 'gap' ? 'gap' : '')}`).join(' ');
       const byKind = glyphs(C.kinds, true, true);
@@ -1116,11 +1121,11 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       const folded = [[C.unchanged, fw('unchanged')], [C.unreached, fw('unreached', '', why)]]
         .filter(([o]) => o.inputs || o.tests).map(([o, w]) => `${axes(o)} ${w}`);
       document.getElementById('top').innerHTML =
-        `<h1>Changes from ${revName(C.base)} to ${revName(M.rev)}</h1>` +
-        `<span class="stat">${count(changed, 'hypercase')} ${fw('changed')}${changed ? ` · ${byMark} · ${byKind}` : ''}</span>` +
+        `<h1>${M.rev.commit ? `Changes from ${revName(C.base)} to ${revName(M.rev)}` : `Changes since ${revName(C.base)}`}</h1>` +
+        `<span class="stat">${count(changed, 'case')} ${fw('changed')}${changed ? ` · ${byMark} · ${byKind}` : ''}</span>` +
         (folded.length ? `<span class="stat">${folded.join(' · ')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
-        (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed case')} in no hypercase</button>` : '') +
+        (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed hypercase')} not in the matrix</button>` : '') +
         (C.problems.length ? `<button class="link" ${data('pop', ['problems', 'base'])} title="${esc(PROBLEMS + '\n' + revTitle(C.base))}">${problemsAt(C.base, C.problems.length)}</button>` : '') +
         problems;
       return;
@@ -1136,9 +1141,8 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     const cases = X.rows.reduce((n, g) => n + g.inputs.length, 0) * X.testGroups.reduce((n, g) => n + g.tests.length, 0);
     let hypercases = 0;
     for (const g of X.rows) for (const i of g.inputs) for (const h of i.hypercases) hypercases += h.cases;
-    const name = M.rev.commit ? revName(M.rev) + (M.rev.subject ? ' ' + prose(esc(M.rev.subject)) : '') : 'The working tree';
     document.getElementById('top').innerHTML =
-      `<h1>${name}</h1><span class="stat">${count(cases, 'case')} · ${count(hypercases, 'hypercase')}</span>` + problems;
+      `<h1>${M.rev.commit ? `State at ${revName(M.rev)}` : 'Current state'}</h1><span class="stat">${count(cases, 'case')} · ${count(hypercases, 'hypercase')}</span>` + problems;
   }
 
   // ---- the controls: modes, what a click does, and the level controls ----
@@ -1176,8 +1180,8 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   function renderControls() {
     let html = `<span class="ctl">${fw('view')} ${seg('view', S.view, [['matrix', 'matrix', 'every input against every test'], ['todo', 'to do', 'what to do, a hypercase a line']])}</span>`;
     if (S.view !== 'matrix') { document.getElementById('controls').innerHTML = html; return; }
-    // Given a base, the matrix shows the changes, or the whole matrix of the
-    // later revision.
+    // Given a base, the matrix shows the changes, or the whole matrix:
+    // every input and every test either revision has.
     if (C) html += `<span class="ctl">${fw('show')} ${seg('show', S.show, [
       ['changes', 'changes', 'what changed; the inputs and the tests with no change fold'],
       ['whole', 'whole matrix', 'every input and every test, with every fold open, and the changes marked'],
@@ -2243,7 +2247,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // it, which shows on demand.
   const TODO = {
     approve: ['to approve', 'What changed since before. Each hypercase opens with the left pane on what its test received and the right on its output, to judge the one against the other.'],
-    unplaced: ['changed, in no case', 'Hypercases the report ranks as changed that no case places: of an input neither revision has, or under a test their corpus doesn’t reach. None opens; each shows the files that changed.'],
+    unplaced: ['changed, not in the matrix', 'Hypercases the report ranks as changed that the matrix doesn’t show: of an input neither revision has, or under a test their corpus doesn’t reach. None opens; each shows the files that changed.'],
     findings: ['findings to approve', 'The corpus checks whose committed findings changed since before.'],
     failed: ['failing', 'The run fails these hypercases as they are committed. Fix the code, or record a known gap in the archive’s gaps.'],
     closed: ['closed gaps', 'A gap marks each, and its test passed, or, for a perturbation’s variant, the other languages’ variants are the same as it, so the gap is closed. The run fails until the gap is removed.'],
@@ -2541,9 +2545,10 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       `<h4>${nm(f.check)} ${fw('of')} ${nm(f.package)}</h4>${plain(f.description) ? `<p>${prose(text(f.description))}</p>` : ''}<pre class="diff">` +
       f.disappeared.map(x => `<span class="d-del">- ${esc(x)}</span>`).join('') + f.appeared.map(x => `<span class="d-add">+ ${esc(x)}</span>`).join('') + '</pre>').join('');
   }
-  // unplacedPop lists the report's changes of cases in no hypercase.
+  // unplacedPop lists the changed hypercases the report ranks that the
+  // matrix doesn't show.
   function unplacedPop() {
-    return `<h3>${fw('changed hypercases in no case', '', 'hypercases the report ranks that are in no case of the matrix')}</h3><ul>` +
+    return `<h3>${fw('changed hypercases not in the matrix', '', 'hypercases the report ranks that the matrix doesn’t show: of an input neither revision has, or under a test their corpus doesn’t reach')}</h3><ul>` +
       C.unplaced.map(c => `<li>${glyph(c.rank)} ${nm(c.input)} × ${nm(c.test)} ${fw(c.rank)}${c.files.length ? ' ' + c.files.map(f => nm(f.path)).join(', ') : ''}</li>`).join('') + '</ul>';
   }
   // problemsPop lists the problems hypercase found with the corpus at the
