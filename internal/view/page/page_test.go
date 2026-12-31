@@ -825,22 +825,15 @@ func TestFiles(t *testing.T) {
 // with those colors, chips in capitals, an open or picked control with a
 // heavier line and no fill; no rule draws in the act color what a click
 // doesn't act on; a matrix entry a click acts on outlines in the act color
-// under the pointer, and has no mark of it at rest; and a dimmed matrix
-// entry fades its body alone, so no opacity fades its outline.
+// under the pointer, and has no mark of it at rest; a dimmed matrix
+// entry fades its body alone, so no opacity fades its outline. On the
+// surface of each step of an entry's height, at its top and at its end,
+// the text, the muted text, the act color and each chip's text keep 4.5:1.
+// The shadow a step casts lies over a lower neighbour's words and its
+// ground alike, the page or a lower step's surface: where it is darkest
+// on the words, the text keeps 4.5:1, and every other color of words 3:1.
 func TestStyleContrast(t *testing.T) {
-	tokens := func(block string) map[string]string {
-		out := map[string]string{}
-		for _, m := range regexp.MustCompile(`--([\w-]+):\s*(#[0-9a-fA-F]{3,6});`).FindAllStringSubmatch(block, -1) {
-			out[m[1]] = m[2]
-		}
-		return out
-	}
-	light, dark, ok := strings.Cut(style, "@media (prefers-color-scheme: dark) {")
-	if !ok {
-		t.Fatal("the style sheet has no dark theme")
-	}
-	dark, _, _ = strings.Cut(dark, "\n}\n")
-	themes := map[string]map[string]string{"light": tokens(light[:strings.Index(light, "}")]), "dark": tokens(dark)}
+	themes := themeTokens(t)
 	for name, tk := range themes {
 		for _, c := range []struct {
 			fg, bg string
@@ -887,7 +880,57 @@ func TestStyleContrast(t *testing.T) {
 	if m := regexp.MustCompile(`td\.dim[^>{}]*\{[^}]*opacity[^}]*\}`).FindString(style); m != "" {
 		t.Errorf("%s: an opacity on a dimmed matrix entry fades its outline too", m)
 	}
+	m := regexp.MustCompile(`\ntable\.hx th, table\.hx td \{[^}]*padding: (\d+)px (\d+)px;`).FindStringSubmatch(style)
+	if m == nil {
+		t.Fatal("the style sheet gives a matrix entry no padding of two lengths in px")
+	}
+	pv, _ := strconv.ParseFloat(m[1], 64)
+	ph, _ := strconv.ParseFloat(m[2], 64)
+	pad, drops := min(pv, ph), raisedDrops(t)
 	for name, tk := range themes {
+		for step := 1; step <= 3; step++ {
+			for _, at := range []string{"top", "end"} {
+				tok := fmt.Sprintf("raised-%d-%s", step, at)
+				surface := over(t, tk[tok], tk["bg"])
+				for _, fg := range []string{"fg", "muted", "act", "fw-fg", "gap", "bad", "s-passed", "s-failed", "s-stopped", "s-skipped", "s-panicked"} {
+					if r := contrast(t, tk[fg], surface); r < 4.5 {
+						t.Errorf("%s theme: --%s (%s) on --%s (%s) over --bg, %s, is %.2f:1, want 4.5:1", name, fg, tk[fg], tok, tk[tok], surface, r)
+					}
+				}
+			}
+			// The shadow reaches past the entry by its offset and its
+			// spread, and fades out from there as a Gaussian whose
+			// deviation is half its blur, as CSS draws a blur: it is
+			// darkest on a neighbour's words where they come nearest the
+			// entry, at a matrix entry's least padding from its edge.
+			d, ok := drops[name][step]
+			if !ok {
+				continue // TestRaisedSteps reports it
+			}
+			x, y, blur, spread := d[0], d[1], d[2], d[3]
+			tok := fmt.Sprintf("raised-%d-shade", step)
+			a, _ := strconv.ParseUint(tk[tok][7:], 16, 8)
+			k := (1 + math.Erf((max(x, y)+spread-pad)/(blur/2)/math.Sqrt2)) / 2
+			shade := fmt.Sprintf("%s%02x", tk[tok][:7], int(math.Round(float64(a)*k)))
+			grounds := map[string]string{"--bg": tk["bg"]}
+			for below := 1; below < step; below++ {
+				for _, at := range []string{"top", "end"} {
+					g := fmt.Sprintf("raised-%d-%s", below, at)
+					grounds["--"+g+" over --bg"] = over(t, tk[g], tk["bg"])
+				}
+			}
+			for ground, g := range grounds {
+				for _, fg := range []string{"fg", "muted", "act", "fw-fg", "gap", "bad", "s-passed", "s-failed", "s-stopped", "s-skipped", "s-panicked"} {
+					want := 3.0
+					if fg == "fg" {
+						want = 4.5
+					}
+					if r := contrast(t, over(t, shade, tk[fg]), over(t, shade, g)); r < want {
+						t.Errorf("%s theme: --%s (%s) on %s, under --%s (%s) at %.2f of its alpha, %s, is %.2f:1, want %.1f:1", name, fg, tk[fg], ground, tok, tk[tok], k, shade, r, want)
+					}
+				}
+			}
+		}
 		d := math.Abs(hue(t, tk["hl"]) - hue(t, tk["act"]))
 		if d = min(d, 360-d); d < 60 {
 			t.Errorf("%s theme: the selection's outline, %s, is %.0f° of hue from the act color, %s, want 60° at least", name, tk["hl"], d, tk["act"])
@@ -910,12 +953,137 @@ func TestStyleContrast(t *testing.T) {
 	}
 }
 
+// themeTokens are the style sheet's color tokens, by name, in each
+// theme, light and dark, each #rgb, #rrggbb, or #rrggbbaa, which has an
+// alpha.
+func themeTokens(t *testing.T) map[string]map[string]string {
+	t.Helper()
+	tokens := func(block string) map[string]string {
+		out := map[string]string{}
+		for _, m := range regexp.MustCompile(`--([\w-]+):\s*(#[0-9a-fA-F]{3,8});`).FindAllStringSubmatch(block, -1) {
+			out[m[1]] = m[2]
+		}
+		return out
+	}
+	light, dark, ok := strings.Cut(style, "@media (prefers-color-scheme: dark) {")
+	if !ok {
+		t.Fatal("the style sheet has no dark theme")
+	}
+	dark, _, _ = strings.Cut(dark, "\n}\n")
+	return map[string]map[string]string{"light": tokens(light[:strings.Index(light, "}")]), "dark": tokens(dark)}
+}
+
+// over is the color a, #rrggbbaa, laid over the opaque color b, as the
+// page composites them, as #rrggbb.
+func over(t *testing.T, a, b string) string {
+	t.Helper()
+	if len(a) != 9 {
+		t.Fatalf("%q is no color with an alpha", a)
+	}
+	alpha, err := strconv.ParseUint(a[7:], 16, 8)
+	if err != nil {
+		t.Fatalf("%q is no color with an alpha", a)
+	}
+	f, g := rgb(t, a[:7]), rgb(t, b)
+	k := float64(alpha) / 255
+	out := "#"
+	for i := range f {
+		out += fmt.Sprintf("%02x", int(math.Round((f[i]*k+g[i]*(1-k))*255)))
+	}
+	return out
+}
+
+// raisedDrops are the offsets, blur and spread, in px, of the shadow each
+// step of an entry's height casts, by step, in each theme, light and dark.
+func raisedDrops(t *testing.T) map[string]map[int][4]float64 {
+	t.Helper()
+	light, dark, ok := strings.Cut(style, "@media (prefers-color-scheme: dark) {")
+	if !ok {
+		t.Fatal("the style sheet has no dark theme")
+	}
+	dark, _, _ = strings.Cut(dark, "\n}\n")
+	out := map[string]map[int][4]float64{}
+	for name, block := range map[string]string{"light": light[:strings.Index(light, "}")], "dark": dark} {
+		out[name] = map[int][4]float64{}
+		for _, m := range regexp.MustCompile(`--raised-(\d)-drop:\s*(-?\d+)px (-?\d+)px (-?\d+)px (-?\d+)px;`).FindAllStringSubmatch(block, -1) {
+			var d [4]float64
+			for i := range d {
+				d[i], _ = strconv.ParseFloat(m[i+2], 64)
+			}
+			step, _ := strconv.Atoi(m[1])
+			out[name][step] = d
+		}
+	}
+	return out
+}
+
+// TestRaisedSteps: in each theme, each step of an entry's height stands
+// higher than the step below it, the page itself below the first. Its
+// surface, lit from above, is lighter at its top than at its end, and is
+// measurably lighter than the step below's, by a luminance ratio of 1.005
+// at least. Its shadow is darker, softer, with a wider blur, and reaches
+// farther, cast down and right, and never above or left of the entry: its offsets and its
+// negative spread together reach its blur. No rule that draws a height
+// draws a line.
+func TestRaisedSteps(t *testing.T) {
+	themes, drops := themeTokens(t), raisedDrops(t)
+	lum := func(c string) float64 { return contrast(t, c, "#000000")*0.05 - 0.05 }
+	for name, tk := range themes {
+		below, belowShade, belowReach, belowBlur := lum(tk["bg"]), 0.0, 0.0, 0.0
+		for step := 1; step <= 3; step++ {
+			top, end := over(t, tk[fmt.Sprintf("raised-%d-top", step)], tk["bg"]), over(t, tk[fmt.Sprintf("raised-%d-end", step)], tk["bg"])
+			if lum(top) <= lum(end) {
+				t.Errorf("%s theme: step %d's surface is %s at its top and %s at its end, want it lighter at its top", name, step, top, end)
+			}
+			l := (lum(top) + lum(end)) / 2
+			if r := (l + 0.05) / (below + 0.05); r < 1.005 {
+				t.Errorf("%s theme: step %d's surface, from %s to %s, is %.4f times as light as the step below's, want 1.005 at least", name, step, top, end, r)
+			}
+			below = l
+			shade := tk[fmt.Sprintf("raised-%d-shade", step)]
+			a, _ := strconv.ParseUint(shade[7:], 16, 8)
+			if float64(a) <= belowShade {
+				t.Errorf("%s theme: step %d's shadow, %s, is no darker than the step below's", name, step, shade)
+			}
+			belowShade = float64(a)
+			d, ok := drops[name][step]
+			if !ok {
+				t.Errorf("%s theme: no --raised-%d-drop of four lengths in px", name, step)
+				continue
+			}
+			x, y, blur, spread := d[0], d[1], d[2], d[3]
+			if x <= 0 || y <= 0 || spread > 0 || x-spread < blur || y-spread < blur {
+				t.Errorf("%s theme: step %d's shadow, %v, isn't cast down and right alone: want offsets above 0, a spread of 0 or less, and each offset less the spread at least the blur", name, step, d)
+			}
+			reach := x + spread + blur
+			if reach <= belowReach {
+				t.Errorf("%s theme: step %d's shadow, %v, reaches %.0fpx past the entry, no farther than the step below's", name, step, d, reach)
+			}
+			belowReach = reach
+			if blur <= belowBlur {
+				t.Errorf("%s theme: step %d's shadow, %v, is no softer than the step below's: want a wider blur", name, step, d)
+			}
+			belowBlur = blur
+		}
+	}
+	for _, m := range regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`).FindAllStringSubmatch(style, -1) {
+		sels := m[1]
+		if i := strings.LastIndex(sels, "*/"); i >= 0 {
+			sels = sels[i+2:]
+		}
+		if strings.Contains(sels, "[data-h") && regexp.MustCompile(`border|outline`).MatchString(m[2]) {
+			t.Errorf("%s{%s}: a rule that draws a height draws a line", strings.TrimSpace(sels), m[2])
+		}
+	}
+}
+
 // TestBackgroundsAreDeltas: a background shades a delta, and nothing else
 // on the page has one but the page itself, its two surfaces, the popover
 // and the modal, the modal's backdrop, and what sticks over the scrolled
-// matrix or pane, each in the color of what it lies on; and a delta's
-// shade is on a delta's class alone: the shaded names, and a diff's
-// added and removed lines.
+// matrix or pane, each in the color of what it lies on, and a raised
+// entry, which lies on the page, its surface lit by its height's tokens;
+// and a delta's shade is on a delta's class alone: the shaded names, and
+// a diff's added and removed lines.
 func TestBackgroundsAreDeltas(t *testing.T) {
 	surfaces := map[string]bool{"body": true, "table.hx thead th": true, "table.hx th.rh": true, "#pop": true, "#case": true, "#case::backdrop": true, "#case .phead": true}
 	shade := regexp.MustCompile(`var\(--d-(add|del|chg)\)`)
@@ -938,6 +1106,10 @@ func TestBackgroundsAreDeltas(t *testing.T) {
 					n++
 					if !deltaClass.MatchString(sel) {
 						t.Errorf("%s shades with a delta's background, and is no delta", sel)
+					}
+				case strings.Contains(sel, "[data-h]"):
+					if v != "var(--bg)" && !regexp.MustCompile(`^linear-gradient\(.*var\(--raised-(top|end)\).*\)$`).MatchString(v) {
+						t.Errorf("%s, a raised entry, has the background %s, want the page's, or a gradient of its height's tokens", sel, v)
 					}
 				case !surfaces[sel]:
 					t.Errorf("%s has a background, %s, and is no delta", sel, v)

@@ -1575,7 +1575,9 @@ fn file(path: &str, section: &str) -> InputFile {
 /// made, declined with the reason its declined section gives, or missing
 /// where the archive has neither, each with its perturbation's language;
 /// each variant's input view is the base's with its own in/ laid over it
-/// and its delete applied. The input's address is its base's.
+/// and its delete applied; and each variant's height is 1, a derivation
+/// step from the base, made or not, and the base's 0. The input's address
+/// is its base's.
 #[test]
 fn test_new_matrix_variants() {
     let m = new_matrix(&sheets());
@@ -1600,15 +1602,19 @@ fn test_new_matrix_variants() {
     broken_files.push(file("sheet/C1", "variant/broken/in/sheet/C1"));
     let want = vec![
         variant("sheet/divide", BASE, "", base.clone(), &[]),
-        variant(
-            "sheet/divide/variant/broken",
-            HAND_VARIANT,
-            "broken",
-            broken_files,
-            &[],
-        ),
+        Variant {
+            height: 1,
+            ..variant(
+                "sheet/divide/variant/broken",
+                HAND_VARIANT,
+                "broken",
+                broken_files,
+                &[],
+            )
+        },
         Variant {
             lang: LANG.go.to_owned(),
+            height: 1,
             ..variant(
                 "sheet/divide/perturbation/looped/go",
                 PERTURBATION_VARIANT,
@@ -1619,6 +1625,7 @@ fn test_new_matrix_variants() {
         },
         Variant {
             lang: LANG.go.to_owned(),
+            height: 1,
             declined: Some(Declined {
                 reason: "A1048576 is on the last row, so it can't move down".to_owned(),
             }),
@@ -1632,6 +1639,7 @@ fn test_new_matrix_variants() {
         },
         Variant {
             lang: LANG.go.to_owned(),
+            height: 1,
             missing: true,
             ..variant(
                 "sheet/divide/perturbation/spill/go",
@@ -1936,7 +1944,8 @@ fn members_of<'a>(ch: &'a Changes, archive: &str, test: &str) -> &'a [MemberChan
         .map_or(&[], |h| &h.members)
 }
 
-/// A variant only the base has.
+/// A variant only the base has, with its height there: each of the
+/// fixture's variants but the base is one derivation step from it.
 fn gone_variant(archive: &str, input: &str, kind: &str, name: &str) -> GoneVariant {
     GoneVariant {
         archive: archive.to_owned(),
@@ -1951,6 +1960,7 @@ fn gone_variant(archive: &str, input: &str, kind: &str, name: &str) -> GoneVaria
         } else {
             String::new()
         },
+        height: if kind == BASE { 0 } else { 1 },
     }
 }
 
@@ -1968,7 +1978,8 @@ fn gone_test(name: &str, r#type: &str) -> GoneTest {
 /// a member change of their hypercase, of the kinds the report ranks its
 /// case on, and those it doesn't, and a hypercase with none isn't listed; a
 /// hand-written variant only the base has is gone, and an input and a test
-/// only the base has are named, with their types.
+/// only the base has are named, with their types; and each variant only the
+/// base has keeps its height there.
 #[test]
 fn test_compare() {
     let (mut base, mut head) = (sheets(), sheets());

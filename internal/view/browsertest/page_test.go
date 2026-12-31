@@ -1,6 +1,7 @@
 package browsertest
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,6 +17,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/input"
 	cdppage "github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
@@ -29,6 +32,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/subtree"
 	"github.com/sdboyer/hypercase/internal/view"
 	"golang.org/x/tools/txtar"
+	"image/png"
 )
 
 // modal is what the case modal shows, as the page has it.
@@ -1854,6 +1858,7 @@ func TestLegendWords(t *testing.T) {
 		{"n/a", "skipped by the test’s probe, not counted"},
 		{"unreached", "why no test reaches the input"},
 		{"total", "the total of the entries below it or beside it"},
+		{"", "a step up from the page for each derivation step from the input’s base: lighter, lit from above, and casting a shadow down and right onto lower entries; a variant’s entries are a step up"},
 	}}
 	one := []legendGroup{
 		{"result", [][]string{{"failed", "a case fails"}, {"gap", "a known gap: a gap marks a case whose test fails"}, {"passed", "every case passes"}}},
@@ -5209,4 +5214,384 @@ func TestPerturbationRowSince(t *testing.T) {
 	if !slices.Contains(options, "perturbation looped (4)") {
 		t.Errorf("the align control offers %q, want perturbation looped (4), with no input that has its row only before", options)
 	}
+}
+
+// TestEntryHeights: each entry of the matrix shows its height, how many
+// derivation steps it is from its base address, by light and shadow, in
+// each theme, as the legend's key shows it: an entry stands a step up from
+// the page for each, its surface lit from above, its height's tokens over
+// the page, and casts its height's shadow down and right, with no line
+// drawn for it and its words on its surface. An entry of a base address
+// is the page itself: the entries of an input's own row and of its base's.
+// An entry of a hand-written variant's row, or of a perturbation's, stands
+// one step up, whichever way the entry shows its test's languages: here,
+// on langsToy given a Go-only audit and a Rust-only evaluate-iterative,
+// the one line both languages share under parse, Go's alone under audit,
+// each language's line apart under evaluate, where the cross-checks each
+// language registers mark its cases otherwise, and Rust's alone under
+// evaluate-iterative. Entries of different heights don't merge: on
+// negative in the sheets toy, each of whose variants stopped at parse
+// under format, resolve and evaluate, the base's entry stands apart from
+// the one entry of its hand-written variants. An unreached hypercase's
+// entry stands for no address the test reaches, so it is the page down
+// every row it spans: import's, whose type no sheet is. The shadow falls
+// on a lower neighbour, and the page, and on no neighbour of the same
+// height, whichever row that neighbour starts in: negative's last
+// variant's entry shadows the flat row below it, and the page right of
+// the matrix, and neither a hand-written variant's entry, nor summed's,
+// shadows the one entry of doubled and summed beside or below it. A step
+// higher, as the model makes twice's looped here, its surface lighter and
+// its shadow deeper, shadows the variant below it. Given a base, an entry
+// with no change fades its shading and its shadow with its body, a
+// variant only the base has keeps its height, and a fold is the page:
+// here the head changes twice's and its hand-written variant's
+// parsed.txt, and drops negative's hand-written doubled.
+func TestEntryHeights(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	withAudit(t, g, lang.Go)
+	rustLoopWorded(t, g)
+	rewriteToy(t, g, func(l string, r *registry.Registry) {
+		if l == lang.Go {
+			r.Suites = slices.DeleteFunc(r.Suites, func(s registry.Suite) bool { return s.Name == "evaluate-iterative" })
+		}
+	}, func(p string, a *archive.Archive) {
+		a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool {
+			m, err := archive.ParseMember(sec.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return m.Top() == archive.Out && m.Test() == archive.NewTestID("evaluate-iterative", lang.Go)
+		})
+	}, func(line string) bool {
+		return !strings.HasSuffix(strings.TrimSpace(line), "#"+goTest("evaluate-iterative"))
+	})
+	page, _ := serveAt(t, g, langsAt, "")
+	ctx := tab(t)
+	x := grid{t, ctx}
+	for _, theme := range []string{"light", "dark"} {
+		x.theme(theme)
+		x.load(withMatrix(page, map[string]any{"vo": []string{langsTwice, langsPrices}}))
+		for archive, want := range map[string][]string{
+			langsTwice: {
+				"twice▾ 4 variants | parse=0 audit=0 evaluate=0[go,rust] evaluate-iterative=0",
+				"base | parse=0 audit=0 evaluate=0[go,rust] evaluate-iterative=0",
+				"hand-written cycle circular | parse=1 audit=1 evaluate=1[go,rust] evaluate-iterative=1",
+				"perturbation looped = go rust circular | parse=1 audit=1 evaluate=1[go,rust] evaluate-iterative=1",
+			},
+			langsPrices: {
+				"prices▾ 3 variants | parse=0 audit=0 evaluate=0[go,rust] evaluate-iterative=0",
+				"base | parse=0 audit=0 evaluate=0[go,rust] evaluate-iterative=0",
+				"perturbation looped = go rust circular | parse=1 audit=1 evaluate=1[go,rust] evaluate-iterative=1",
+			},
+		} {
+			if got := x.heights(archive); !slices.Equal(got, want) {
+				t.Errorf("%s theme: %s's rows are\n %q\nwant\n %q", theme, archive, got, want)
+			}
+		}
+		if wrong := x.shading(); len(wrong) > 0 {
+			t.Errorf("%s theme: the shading is drawn wrong:\n%s", theme, strings.Join(wrong, "\n"))
+		}
+		if got, want := eval[string](t, ctx, `(() => {
+			const k = document.querySelector('#legend .raised-key'), cs = k && getComputedStyle(k);
+			return k ? cs.backgroundColor + ' ' + cs.backgroundImage + ' ' + cs.boxShadow : 'no key';
+		})()`), eval[string](t, ctx, `(() => {
+			const td = [...document.querySelectorAll('#matrix td.c[data-h="1"]')].find(td => !/\b(dim|dl-add|dl-del|dl-chg)\b/.test(td.className)), cs = getComputedStyle(td);
+			return cs.backgroundColor + ' ' + cs.backgroundImage + ' ' + cs.boxShadow;
+		})()`); got != want {
+			t.Errorf("%s theme: the legend's key is shaded %s, want %s, as an entry of height 1", theme, got, want)
+		}
+	}
+
+	const twice, negative = "step11/testdata/sheet/twice.txtar", "step11/testdata/sheet/negative.txtar"
+	h := toy(t)
+	page, m := serve(t, h, "")
+	for _, theme := range []string{"light", "dark"} {
+		x.theme(theme)
+		x.load(withMatrix(page, map[string]any{"vo": []string{negative}}))
+		if got, want := x.heights(negative), []string{
+			"negative▾ 5 variants | import=0↑ calc=0 parse=0 format=0 resolve=0 evaluate=0",
+			"base | import=0↑ calc=0 parse=0 format+resolve+evaluate=0",
+			"hand-written doubled | import=0↑ calc=1 parse=1 format+resolve+evaluate=1↓2",
+			"hand-written summed | import=0↑ format+resolve+evaluate=1↑ calc=1 parse=1",
+			"perturbation looped/go circular | import=0↑ calc=1 parse=1 format=1 resolve=1 evaluate=1",
+			"perturbation renamed/go | import=0↑ calc=1 parse=1 format+resolve+evaluate=1",
+		}; !slices.Equal(got, want) {
+			t.Errorf("%s theme: negative's rows are\n %q\nwant\n %q", theme, got, want)
+		}
+		if wrong := x.shading(); len(wrong) > 0 {
+			t.Errorf("%s theme: the shading is drawn wrong:\n%s", theme, strings.Join(wrong, "\n"))
+		}
+		for _, c := range []struct {
+			what, entry, side, ground string
+			shadow                    bool
+		}{
+			{"renamed/go's entry under calc, onto the row below", x.entryJS(negative, 5, "calc"), "below", "h0", true},
+			{"renamed/go's entry under evaluate, onto the page right of the matrix", x.entryJS(negative, 5, "evaluate"), "right", "page", true},
+			{"doubled's entry under calc, onto summed's below", x.entryJS(negative, 2, "calc"), "below", "h1", false},
+			{"summed's entry under parse, onto doubled's and summed's beside it", x.entryJS(negative, 3, "parse"), "right", "h1", false},
+			{"the base's entry under calc, onto doubled's below", x.entryJS(negative, 1, "calc"), "below", "h1", false},
+		} {
+			ground, dark := x.cast(c.entry, c.side)
+			switch {
+			case ground != c.ground:
+				t.Errorf("%s theme: %s: past it lies %s, want %s", theme, c.what, ground, c.ground)
+			case c.shadow && dark < 1.025:
+				t.Errorf("%s theme: %s: the pixel past it is %.3f times as dark as its ground, want a shadow, 1.025 at least", theme, c.what, dark)
+			case !c.shadow && dark > 1.015:
+				t.Errorf("%s theme: %s: the pixel past it is %.3f times as dark as its ground, want no shadow, 1.015 at most", theme, c.what, dark)
+			}
+		}
+	}
+
+	// A step higher, as no corpus makes yet: twice's looped, two steps
+	// from its base.
+	for gi := range m.Matrix.Rows {
+		for ii := range m.Matrix.Rows[gi].Inputs {
+			if in := &m.Matrix.Rows[gi].Inputs[ii]; in.Archive == twice {
+				for vi := range in.Variants {
+					if v := &in.Variants[vi]; v.Kind == view.PerturbationVariant && v.Name == "looped" {
+						v.Height = 2
+					}
+				}
+			}
+		}
+	}
+	page = servePage(t, m)
+	for _, theme := range []string{"light", "dark"} {
+		x.theme(theme)
+		x.load(withMatrix(page, map[string]any{"vo": []string{twice}}))
+		if got, want := x.heights(twice), []string{
+			"twice▾ 5 variants | import=0↑ calc=0 parse=0 format=0 resolve=0 evaluate=0",
+			"base | import=0↑ calc=0 parse=0 format=0 resolve=0 evaluate=0",
+			"hand-written cycle circular | import=0↑ calc=1 parse=1 format=1 resolve=1 evaluate=1↓2",
+			"hand-written missing dangling | import=0↑ evaluate=1↑ calc=1 parse=1 format=1 resolve=1",
+			"perturbation looped/go circular | import=0↑ calc=2 parse=2 format=2 resolve=2 evaluate=2",
+			"perturbation renamed/go | import=0↑ calc=1 parse=1 format=1 resolve=1 evaluate=1",
+		}; !slices.Equal(got, want) {
+			t.Errorf("%s theme: twice's rows, looped two steps up, are\n %q\nwant\n %q", theme, got, want)
+		}
+		if wrong := x.shading(); len(wrong) > 0 {
+			t.Errorf("%s theme: with a step of 2, the shading is drawn wrong:\n%s", theme, strings.Join(wrong, "\n"))
+		}
+		if ground, dark := x.cast(x.entryJS(twice, 4, "calc"), "below"); ground != "h1" || dark < 1.025 {
+			t.Errorf("%s theme: looped's entry under calc, two steps up, lies over %s, %.3f times as dark past it, want a shadow on h1, 1.025 at least", theme, ground, dark)
+		}
+		if ground, dark := x.cast(x.entryJS(twice, 3, "calc"), "below"); ground != "h2" || dark > 1.015 {
+			t.Errorf("%s theme: missing's entry under calc, a step up, lies over %s, %.3f times as dark past it, want no shadow on h2, 1.015 at most", theme, ground, dark)
+		}
+	}
+
+	h.Commit("the toy")
+	rewrite(t, h, twice, map[string]string{
+		"out/parse/go/parsed.txt":               "",
+		"variant/cycle/out/parse/go/parsed.txt": "",
+	})
+	a := archive.Parse(merged(t, h, negative))
+	a.Sections = slices.DeleteFunc(a.Sections, func(sec archive.Section) bool { return strings.HasPrefix(sec.Name, "variant/doubled/") })
+	write(t, h, map[string]string{negative: string(a.Format())})
+	page, _ = serve(t, h, "HEAD")
+	for _, theme := range []string{"light", "dark"} {
+		x.theme(theme)
+		x.load(withMatrix(page, map[string]any{"vo": []string{twice, negative}}))
+		for archive, want := range map[string][]string{
+			twice: {
+				"twice▾ 5 variants | fold=0↑ calc=0~ parse=0 format=0~ resolve=0~ evaluate=0~",
+				"base | fold=0↑ calc=0~ parse=0 format=0~ resolve=0~ evaluate=0~",
+				"hand-written cycle circular | fold=0↑ calc=1~ parse=1 format=1~ resolve=1~ evaluate=1~",
+				"▸ 3 variants unchanged | fold=0↑ calc+parse+format+resolve+evaluate=0",
+			},
+			negative: {
+				"negative▾ 4 variants · 1 only before | calc=0 parse=0 format=0 resolve=0 evaluate=0 fold=0↓7",
+				"hand-written doubled | fold=0↑ calc=1 parse=1 format=1 resolve=1 evaluate=1",
+				"▸ 4 variants unchanged | fold=0↑ calc+parse+format+resolve+evaluate=0",
+			},
+		} {
+			if got := x.heights(archive); !slices.Equal(got, want) {
+				t.Errorf("%s theme: given a base, %s's rows are\n %q\nwant\n %q", theme, archive, got, want)
+			}
+		}
+		if wrong := x.shading(); len(wrong) > 0 {
+			t.Errorf("%s theme: given a base, the shading is drawn wrong:\n%s", theme, strings.Join(wrong, "\n"))
+		}
+	}
+}
+
+// theme makes the tab's page show a theme, light or dark, as a browser
+// whose user prefers it does, from the next load on.
+func (x grid) theme(theme string) {
+	x.t.Helper()
+	do(x.t, x.ctx, chromedp.Func(func(ctx context.Context, tg *chromedp.Target) error {
+		_, err := cdp.Call(ctx, tg, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Features: []*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: theme}}})
+		return err
+	}))
+}
+
+// heights are the rows of an input, by its archive, from its own row to
+// the next input's, each its header's words, then each entry over it,
+// after the names of the tests it stands under, joined by a +, with the
+// height it is drawn at, ~ where it fades with no change, ↓ and the
+// number of rows it spans where it starts in the row and spans more, ↑
+// where it starts above, and the languages of its lines in brackets where
+// it shows each language's line apart. The rows end before a fold of
+// inputs.
+func (x grid) heights(archive string) []string {
+	return eval[[]string](x.t, x.ctx, `(() => {
+		const names = `+namesJS+`;
+		const tds = [...document.querySelectorAll('#matrix td.c')];
+		const out = [];
+		for (let tr = `+x.rowJS(archive, 0)+`, n = 0; tr && (n === 0 || !['r-input', 'r-goneinput', 'r-group', 'r-ifold'].some(k => tr.classList.contains(k))); tr = tr.nextElementSibling, n++) {
+			const th = tr.querySelector('th.rh');
+			const over = tds.filter(td => td.parentElement.rowIndex <= tr.rowIndex && tr.rowIndex < td.parentElement.rowIndex + td.rowSpan);
+			out.push((th ? th.textContent.trim().replace(/\s+/g, ' ') : '') + ' |' + over.map(td => {
+				const c = Number(td.dataset.rc.split(',')[1]);
+				const h = Number(td.dataset.h || 0);
+				const sides = [...td.querySelectorAll('.side')].map(s => s.firstElementChild.textContent.trim());
+				return ' ' + (names.slice(c, c + td.colSpan).join('+') || 'fold') + '=' + h + (td.classList.contains('dim') ? '~' : '') + (td.parentElement !== tr ? '↑' : td.rowSpan > 1 ? '↓' + td.rowSpan : '') + (sides.length ? '[' + sides.join(',') + ']' : '');
+			}).join(''));
+		}
+		return out;
+	})()`)
+}
+
+// shadeJS is a script that defines color, which reads a color as the
+// page computes it, rgb() or color(srgb), as [r, g, b, alpha], r, g and b
+// from 0 to 255, and colors, which reads each color in a value, in order.
+const shadeJS = `
+	const color = s => {
+		let m = s.match(/^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/);
+		if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+		m = s.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/);
+		return m ? [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]] : null;
+	};
+	const colors = v => (v.match(/rgba?\([^)]*\)|color\([^)]*\)/g) || []).map(color);
+	const page = color(getComputedStyle(document.body).backgroundColor);
+	const onto = (c, base) => [0, 1, 2].map(i => c[i] * c[3] + base[i] * (1 - c[3]));
+	const lum = c => c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+`
+
+// shading is what is wrong with how the matrix draws each entry's height,
+// each with the entry's title: a flat entry with shading; a raised entry
+// that isn't positioned over the flat ones, whose surface isn't its
+// step's tokens over the page, lit from above, or whose shadow isn't its
+// step's, cast down and right, each faded to .4 where it has no change,
+// or one with a line a flat entry hasn't; an entry whose words are off it; a step whose
+// surface is no lighter, or whose shadow is no darker and reaches no
+// farther, than the step below's; and row headers or a head that a
+// raised entry paints over.
+func (x grid) shading() []string {
+	return eval[[]string](x.t, x.ctx, `(() => {`+shadeJS+`
+		const token = (step, part) => {
+			const probe = document.body.appendChild(document.createElement('span'));
+			probe.style.color = 'var(--raised-' + step + '-' + part + ')';
+			const c = color(getComputedStyle(probe).color);
+			probe.style.boxShadow = 'var(--raised-' + step + '-drop) var(--raised-' + step + '-shade)';
+			const d = getComputedStyle(probe).boxShadow;
+			probe.remove();
+			return part === 'drop' ? d : c;
+		};
+		const shadow = v => {
+			const m = v.match(/^(rgba?\([^)]*\)|color\([^)]*\)) (-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px (-?[\d.]+)px$/);
+			return m ? { c: color(m[1]), x: +m[2], y: +m[3], blur: +m[4], spread: +m[5] } : null;
+		};
+		const near = (a, b) => a && b && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < (i === 3 ? 0.01 : 0.6));
+		const tds = [...document.querySelectorAll('#matrix td.c')];
+		const flat = tds.find(td => !td.dataset.h && !td.matches('.sel, .lk-on, .flash'));
+		const line = td => { const cs = getComputedStyle(td); return ['Top', 'Right', 'Bottom', 'Left'].map(s => cs['border' + s + 'Width']).join(' ') + (td.matches('.sel, .lk-on, .flash') ? '' : ', outline ' + cs.outlineStyle); };
+		const wrong = [], steps = new Map();
+		let top = 0;
+		for (const td of tds) {
+			const say = s => wrong.push(td.title.split('\n')[0] + ': ' + s);
+			const cs = getComputedStyle(td), h = Number(td.dataset.h || 0);
+			const words = document.createRange();
+			words.selectNodeContents(td);
+			const w = words.getBoundingClientRect(), b = td.getBoundingClientRect();
+			if (w.width && (w.left < b.left || w.top < b.top || w.right > b.right || w.bottom > b.bottom)) say('its words are off it');
+			if (!h) {
+				if (cs.backgroundImage !== 'none' || cs.boxShadow !== 'none' || cs.zIndex !== 'auto') say('a flat entry with shading: ' + cs.backgroundImage + ', ' + cs.boxShadow + ', z ' + cs.zIndex);
+				continue;
+			}
+			const step = Math.min(h, 3), dim = td.classList.contains('dim');
+			if (cs.position !== 'relative' || !(Number(cs.zIndex) >= 1)) say('it stands at ' + cs.position + ', z ' + cs.zIndex + ', want relative over the flat entries');
+			top = Math.max(top, Number(cs.zIndex));
+			if (flat && line(td) !== line(flat)) say('its lines are ' + line(td) + ', want a flat entry\'s, ' + line(flat));
+			const fade = c => c && [c[0], c[1], c[2], dim ? c[3] * 0.4 : c[3]];
+			const want = { top: fade(token(step, 'top')), end: fade(token(step, 'end')), drop: shadow(token(step, 'drop')) };
+			const got = colors(cs.backgroundImage), base = color(cs.backgroundColor), sh = shadow(cs.boxShadow);
+			if (!near(base, page)) say('its surface lies on ' + cs.backgroundColor + ', want the page\'s');
+			if (got.length !== 2 || !near(got[0], want.top) || !near(got[1], want.end)) say('its surface is ' + cs.backgroundImage + ', want its step\'s, from ' + want.top + ' to ' + want.end);
+			else if (lum(onto(got[0], page)) <= lum(onto(got[1], page))) say('its surface is darker at its top than at its end');
+			if (!sh || !want.drop || sh.x !== want.drop.x || sh.y !== want.drop.y || sh.blur !== want.drop.blur || sh.spread !== want.drop.spread || !near(sh.c, fade(want.drop.c))) say('its shadow is ' + cs.boxShadow + ', want its step\'s, ' + token(step, 'drop') + (dim ? ', faded to .4' : ''));
+			else if (sh.x <= 0 || sh.y <= 0 || sh.x - sh.spread < sh.blur || sh.y - sh.spread < sh.blur) say('its shadow, ' + cs.boxShadow + ', isn\'t cast down and right alone');
+			if (!dim && got.length === 2 && sh) steps.set(step, { surface: (lum(onto(got[0], page)) + lum(onto(got[1], page))) / 2, dark: sh.c[3], reach: sh.x + sh.spread + sh.blur });
+		}
+		let below = { surface: lum(page), dark: 0, reach: 0 };
+		for (const [step, s] of [...steps].sort((a, b) => a[0] - b[0])) {
+			if (s.surface <= below.surface || s.dark <= below.dark || s.reach <= below.reach) wrong.push('step ' + step + ': a surface of luminance ' + s.surface.toFixed(4) + ', a shadow of alpha ' + s.dark + ' reaching ' + s.reach + 'px, want each above the step below\'s, ' + below.surface.toFixed(4) + ', ' + below.dark + ', ' + below.reach + 'px');
+			below = s;
+		}
+		const rh = document.querySelector('#matrix th.rh'), head = document.querySelector('#matrix thead');
+		if (rh && !(Number(getComputedStyle(rh).zIndex) > top)) wrong.push('the row headers stand at z ' + getComputedStyle(rh).zIndex + ', under a raised entry at ' + top);
+		if (head && rh && !(Number(getComputedStyle(head).zIndex) > Number(getComputedStyle(rh).zIndex))) wrong.push('the head stands at z ' + getComputedStyle(head).zIndex + ', not over the row headers');
+		return wrong;
+	})()`)
+}
+
+// cast samples, in a screenshot, the pixel just past an entry, by a
+// script, on a side: 2px below it, at its middle, or 2px right of it, at
+// its middle. It returns what lies there, "page", or an entry, by its
+// height, as "h0", and how many times as dark the pixel is as that
+// ground's own surface there, by luminance ratio: 1 where no shadow falls.
+func (x grid) cast(entry, side string) (string, float64) {
+	x.t.Helper()
+	at := eval[struct {
+		X, Y     float64
+		Ground   string
+		Expected [3]float64
+	}](x.t, x.ctx, `(() => {`+shadeJS+`
+		const td = `+entry+`;
+		td.scrollIntoView({ block: 'center', inline: 'center' });
+		const b = td.getBoundingClientRect();
+		const X = Math.floor(`+jsString(side)+` === 'right' ? b.right + 2 : (b.left + b.right) / 2), Y = Math.floor(`+jsString(side)+` === 'right' ? (b.top + b.bottom) / 2 : b.bottom + 2);
+		const e = document.elementFromPoint(X + 0.5, Y + 0.5), g = e && e.closest('td.c');
+		if (!g) return { X, Y, Ground: 'page', Expected: page.slice(0, 3) };
+		const cs = getComputedStyle(g), r = g.getBoundingClientRect();
+		const base = color(cs.backgroundColor), stops = colors(cs.backgroundImage);
+		let c = base[3] ? base.slice(0, 3) : page.slice(0, 3);
+		if (stops.length === 2) {
+			const f = (Y + 0.5 - r.top - parseFloat(cs.borderTopWidth)) / (r.height - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth));
+			c = onto([0, 1, 2, 3].map(i => stops[0][i] + (stops[1][i] - stops[0][i]) * f), c);
+		}
+		return { X, Y, Ground: 'h' + (g.dataset.h || 0), Expected: c };
+	})()`)
+	data, err := chromedp.Run(x.ctx, func(ctx context.Context, tg *chromedp.Target) ([]byte, error) {
+		r, err := cdp.Call(ctx, tg, cdppage.CaptureScreenshot, cdppage.CaptureScreenshotParams{Clip: &cdppage.Viewport{X: at.X, Y: at.Y, Width: 1, Height: 1, Scale: 1}})
+		if err != nil {
+			return nil, err
+		}
+		return r.Data, nil
+	})
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		x.t.Fatal(err)
+	}
+	r, g, b, _ := img.At(img.Bounds().Min.X, img.Bounds().Min.Y).RGBA()
+	lum := func(c [3]float64) float64 {
+		l := 0.0
+		for i, v := range c {
+			v /= 255
+			if v <= 0.03928 {
+				v /= 12.92
+			} else {
+				v = math.Pow((v+0.055)/1.055, 2.4)
+			}
+			l += v * [3]float64{0.2126, 0.7152, 0.0722}[i]
+		}
+		return l
+	}
+	got := [3]float64{float64(r >> 8), float64(g >> 8), float64(b >> 8)}
+	return at.Ground, (lum(at.Expected) + 0.05) / (lum(got) + 0.05)
 }

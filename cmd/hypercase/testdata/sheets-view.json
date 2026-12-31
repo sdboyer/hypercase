@@ -17684,6 +17684,7 @@
               {
                 "input": "csv/loop",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "csv/loop.csv",
@@ -17850,6 +17851,7 @@
               {
                 "input": "csv/open-quote",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "csv/open-quote.csv",
@@ -18032,6 +18034,7 @@
               {
                 "input": "csv/past-xfd",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "csv/past-xfd.csv",
@@ -18214,6 +18217,7 @@
               {
                 "input": "csv/prices",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "csv/prices.csv",
@@ -18376,6 +18380,7 @@
               {
                 "input": "csv/stray-quote",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "csv/stray-quote.csv",
@@ -18558,6 +18563,7 @@
               {
                 "input": "csv/wrapped",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "csv/wrapped.csv",
@@ -18769,6 +18775,7 @@
               {
                 "input": "sheet/blank",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -18787,6 +18794,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states malformed, which looped neither gives nor keeps"
                 },
@@ -18799,6 +18807,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states malformed, which renamed neither gives nor keeps"
                 },
@@ -19033,6 +19042,7 @@
               {
                 "input": "sheet/directory",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1/note",
@@ -19055,6 +19065,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states malformed, which looped neither gives nor keeps"
                 },
@@ -19067,6 +19078,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states malformed, which renamed neither gives nor keeps"
                 },
@@ -19301,6 +19313,7 @@
               {
                 "input": "sheet/divide",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -19323,6 +19336,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -19345,6 +19359,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A2",
@@ -19572,6 +19587,7 @@
               {
                 "input": "sheet/last-row",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1048576",
@@ -19586,6 +19602,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "A1048576 already refers to itself"
                 },
@@ -19598,6 +19615,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "A1048576 is on the last row, so it can't move down"
                 },
@@ -19824,6 +19842,7 @@
               {
                 "input": "sheet/last-row-ref",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -19838,6 +19857,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states dangling, which looped neither gives nor keeps"
                 },
@@ -19850,6 +19870,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "A1: B1048576 is on the last row, so it can't move down"
                 },
@@ -20076,6 +20097,7 @@
               {
                 "input": "sheet/loop",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -20094,6 +20116,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -20112,6 +20135,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A2",
@@ -20339,6 +20363,7 @@
               {
                 "input": "sheet/missing",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -20353,6 +20378,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states dangling, which looped neither gives nor keeps"
                 },
@@ -20365,6 +20391,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A2",
@@ -20591,6 +20618,7 @@
               {
                 "input": "sheet/negative",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -20604,6 +20632,7 @@
                 "id": "variant/doubled",
                 "kind": "variant",
                 "name": "doubled",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -20621,6 +20650,7 @@
                 "id": "variant/summed",
                 "kind": "variant",
                 "name": "summed",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -20643,6 +20673,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -20657,6 +20688,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A2",
@@ -20934,6 +20966,7 @@
               {
                 "input": "sheet/notes",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -20952,6 +20985,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states malformed, which looped neither gives nor keeps"
                 },
@@ -20964,6 +20998,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states malformed, which renamed neither gives nor keeps"
                 },
@@ -21198,6 +21233,7 @@
               {
                 "input": "sheet/notes-directory",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -21216,6 +21252,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states malformed, which looped neither gives nor keeps"
                 },
@@ -21228,6 +21265,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states malformed, which renamed neither gives nor keeps"
                 },
@@ -21462,6 +21500,7 @@
               {
                 "input": "sheet/prices",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -21484,6 +21523,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -21506,6 +21546,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A2",
@@ -21733,6 +21774,7 @@
               {
                 "input": "sheet/stray",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -21759,6 +21801,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states malformed, which looped neither gives nor keeps"
                 },
@@ -21771,6 +21814,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "declined": {
                   "reason": "the base states malformed, which renamed neither gives nor keeps"
                 },
@@ -22005,6 +22049,7 @@
               {
                 "input": "sheet/twice",
                 "kind": "base",
+                "height": 0,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -22022,6 +22067,7 @@
                 "id": "variant/cycle",
                 "kind": "variant",
                 "name": "cycle",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -22039,6 +22085,7 @@
                 "id": "variant/missing",
                 "kind": "variant",
                 "name": "missing",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -22055,6 +22102,7 @@
                 "kind": "perturbation",
                 "name": "looped",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A1",
@@ -22073,6 +22121,7 @@
                 "kind": "perturbation",
                 "name": "renamed",
                 "lang": "go",
+                "height": 1,
                 "files": [
                   {
                     "path": "sheet/A2",

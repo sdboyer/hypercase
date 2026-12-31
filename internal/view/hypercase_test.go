@@ -838,17 +838,19 @@ func TestNewMatrixReadsIDs(t *testing.T) {
 // made, declined with the reason its declined section gives, or missing
 // where the archive has neither, each with its perturbation's language;
 // each variant's input view is the base's with its own in/ laid over it
-// and its delete applied. The input's address is its base's.
+// and its delete applied; and each variant's height is 1, a derivation
+// step from the base, made or not, and the base's 0. The input's address
+// is its base's.
 func TestNewMatrixVariants(t *testing.T) {
 	m := NewMatrix(sheets())
 	divide := input(t, m, divideA)
 	base := []InputFile{{Path: "sheet/A1", Section: "in/sheet/A1"}, {Path: "sheet/B1", Section: "in/sheet/B1"}}
 	want := []Variant{
 		{Input: "sheet/divide", id: address("sheet/divide"), Kind: Base, Files: base, Deleted: []string{}},
-		{Input: "sheet/divide/variant/broken", id: address("sheet/divide/variant/broken"), ID: "variant/broken", Kind: HandVariant, Name: "broken", Files: append(slices.Clone(base), InputFile{Path: "sheet/C1", Section: "variant/broken/in/sheet/C1"}), Deleted: []string{}},
-		{Input: "sheet/divide/perturbation/looped/go", id: address("sheet/divide/perturbation/looped/go"), ID: "perturbation/looped/go", Kind: PerturbationVariant, Name: "looped", Lang: lang.Go, Files: []InputFile{{Path: "sheet/A1", Section: "perturbation/looped/go/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
-		{Input: "sheet/divide/perturbation/renamed/go", id: address("sheet/divide/perturbation/renamed/go"), ID: "perturbation/renamed/go", Kind: PerturbationVariant, Name: "renamed", Lang: lang.Go, Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Files: []InputFile{}, Deleted: []string{}},
-		{Input: "sheet/divide/perturbation/spill/go", id: address("sheet/divide/perturbation/spill/go"), ID: "perturbation/spill/go", Kind: PerturbationVariant, Name: "spill", Lang: lang.Go, Missing: true, Files: []InputFile{}, Deleted: []string{}},
+		{Input: "sheet/divide/variant/broken", id: address("sheet/divide/variant/broken"), ID: "variant/broken", Kind: HandVariant, Name: "broken", Height: 1, Files: append(slices.Clone(base), InputFile{Path: "sheet/C1", Section: "variant/broken/in/sheet/C1"}), Deleted: []string{}},
+		{Input: "sheet/divide/perturbation/looped/go", id: address("sheet/divide/perturbation/looped/go"), ID: "perturbation/looped/go", Kind: PerturbationVariant, Name: "looped", Lang: lang.Go, Height: 1, Files: []InputFile{{Path: "sheet/A1", Section: "perturbation/looped/go/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
+		{Input: "sheet/divide/perturbation/renamed/go", id: address("sheet/divide/perturbation/renamed/go"), ID: "perturbation/renamed/go", Kind: PerturbationVariant, Name: "renamed", Lang: lang.Go, Height: 1, Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Files: []InputFile{}, Deleted: []string{}},
+		{Input: "sheet/divide/perturbation/spill/go", id: address("sheet/divide/perturbation/spill/go"), ID: "perturbation/spill/go", Kind: PerturbationVariant, Name: "spill", Lang: lang.Go, Height: 1, Missing: true, Files: []InputFile{}, Deleted: []string{}},
 	}
 	if !reflect.DeepEqual(divide.Variants, want) {
 		t.Errorf("divide's variants\n got %+v\nwant %+v", divide.Variants, want)
@@ -964,7 +966,8 @@ func ranked(rank, c string, tests ...string) []CaseChange {
 // a member change of their hypercase, of the kinds the report ranks its
 // case on, and those it doesn't, and a hypercase with none isn't listed; a
 // hand-written variant only the base has is gone, and an input and a test
-// only the base has are named, with their types.
+// only the base has are named, with their types; and each variant only the
+// base has keeps its height there.
 func TestCompare(t *testing.T) {
 	base, head := sheets(), sheets()
 	sheet := &head.Corpora[2]
@@ -1005,14 +1008,14 @@ func TestCompare(t *testing.T) {
 	ch := Compare(base, head, changes)
 	if want := []GoneInput{
 		{Corpus: "grid", Archive: wideA, Name: "wide", Address: "grid/wide", Type: "Grid", Variants: []GoneVariant{{Archive: wideA, Input: "grid/wide", Kind: Base}}},
-		{Corpus: "sheet", Archive: emptyA, Name: "empty", Address: "sheet/empty", Type: "Sheet", Variants: []GoneVariant{{Archive: emptyA, Input: "sheet/empty", Kind: Base}, {Archive: emptyA, Input: "sheet/empty/perturbation/looped/go", ID: "perturbation/looped/go", Kind: PerturbationVariant, Name: "looped", Lang: lang.Go}, {Archive: emptyA, Input: "sheet/empty/perturbation/renamed/go", ID: "perturbation/renamed/go", Kind: PerturbationVariant, Name: "renamed", Lang: lang.Go}, {Archive: emptyA, Input: "sheet/empty/perturbation/spill/go", ID: "perturbation/spill/go", Kind: PerturbationVariant, Name: "spill", Lang: lang.Go}}},
+		{Corpus: "sheet", Archive: emptyA, Name: "empty", Address: "sheet/empty", Type: "Sheet", Variants: []GoneVariant{{Archive: emptyA, Input: "sheet/empty", Kind: Base}, {Archive: emptyA, Input: "sheet/empty/perturbation/looped/go", ID: "perturbation/looped/go", Kind: PerturbationVariant, Name: "looped", Lang: lang.Go, Height: 1}, {Archive: emptyA, Input: "sheet/empty/perturbation/renamed/go", ID: "perturbation/renamed/go", Kind: PerturbationVariant, Name: "renamed", Lang: lang.Go, Height: 1}, {Archive: emptyA, Input: "sheet/empty/perturbation/spill/go", ID: "perturbation/spill/go", Kind: PerturbationVariant, Name: "spill", Lang: lang.Go, Height: 1}}},
 	}; !reflect.DeepEqual(ch.Inputs, want) {
 		t.Errorf("inputs only the base has\n got %+v\nwant %+v", ch.Inputs, want)
 	}
 	if want := []GoneTest{{Name: "count/go", Type: "raw:grid"}, {Name: "gridparse/go", Type: "Grid"}}; !reflect.DeepEqual(ch.Tests, want) {
 		t.Errorf("tests only the base has %+v, want %+v", ch.Tests, want)
 	}
-	if want := []GoneVariant{{Archive: divideA, Input: "sheet/divide/variant/broken", ID: "variant/broken", Kind: HandVariant, Name: "broken"}}; !reflect.DeepEqual(ch.Gone, want) {
+	if want := []GoneVariant{{Archive: divideA, Input: "sheet/divide/variant/broken", ID: "variant/broken", Kind: HandVariant, Name: "broken", Height: 1}}; !reflect.DeepEqual(ch.Gone, want) {
 		t.Errorf("gone %+v, want %+v", ch.Gone, want)
 	}
 	if len(ch.Unplaced) != 0 {
@@ -1203,7 +1206,7 @@ func TestCompareGoneDeclined(t *testing.T) {
 			gone = append(gone, g)
 		}
 	}
-	if want := []GoneVariant{{Archive: divideA, Input: "sheet/divide/perturbation/renamed/go", ID: "perturbation/renamed/go", Kind: PerturbationVariant, Name: "renamed", Lang: lang.Go}}; !reflect.DeepEqual(gone, want) {
+	if want := []GoneVariant{{Archive: divideA, Input: "sheet/divide/perturbation/renamed/go", ID: "perturbation/renamed/go", Kind: PerturbationVariant, Name: "renamed", Lang: lang.Go, Height: 1}}; !reflect.DeepEqual(gone, want) {
 		t.Errorf("divide's gone variants %+v, want %+v", gone, want)
 	}
 }
@@ -1256,7 +1259,7 @@ func TestCompareGoneUnchanged(t *testing.T) {
 	sheet.Perturbations = slices.DeleteFunc(sheet.Perturbations, func(tr Perturbation) bool { return tr.Name == "renamed" })
 	head.Archives[0].Sections = slices.DeleteFunc(head.Archives[0].Sections, func(s Section) bool { return s.Name == "perturbation/renamed/go/declined" })
 	ch := Compare(sheets(), head, nil)
-	renamed := GoneVariant{Archive: divideA, Input: "sheet/divide/perturbation/renamed/go", ID: "perturbation/renamed/go", Kind: PerturbationVariant, Name: "renamed", Lang: lang.Go}
+	renamed := GoneVariant{Archive: divideA, Input: "sheet/divide/perturbation/renamed/go", ID: "perturbation/renamed/go", Kind: PerturbationVariant, Name: "renamed", Lang: lang.Go, Height: 1}
 	if !slices.Contains(ch.Gone, renamed) {
 		t.Fatalf("gone %+v, want divide's renamed", ch.Gone)
 	}
@@ -1280,7 +1283,7 @@ func TestCompareGoneNoVariant(t *testing.T) {
 		head := sheets()
 		head.Corpora[2].Perturbations = slices.DeleteFunc(head.Corpora[2].Perturbations, func(tr Perturbation) bool { return tr.Name == "spill" })
 		ch := Compare(base, head, nil)
-		if !slices.Contains(ch.Gone, GoneVariant{Archive: divideA, Input: "sheet/divide/perturbation/spill/go", ID: "perturbation/spill/go", Kind: PerturbationVariant, Name: "spill", Lang: lang.Go}) {
+		if !slices.Contains(ch.Gone, GoneVariant{Archive: divideA, Input: "sheet/divide/perturbation/spill/go", ID: "perturbation/spill/go", Kind: PerturbationVariant, Name: "spill", Lang: lang.Go, Height: 1}) {
 			t.Errorf("spill owned by %q at the base: gone %+v, want divide's spill, which made no variant there", owner, ch.Gone)
 		}
 	}

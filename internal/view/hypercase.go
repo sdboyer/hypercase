@@ -178,6 +178,11 @@ type Variant struct {
 	Kind string `json:"kind"`
 	Name string `json:"name,omitempty"`
 	Lang string `json:"lang,omitempty"`
+	// Height is how many derivation steps the variant is from its
+	// archive's base, as height counts them: 0 for the base, and 1 for a
+	// hand-written variant or a perturbation's variant, made or not. A
+	// page draws it as the height of each entry of the variant's row.
+	Height int `json:"height"`
 	// Declined is why a perturbation declined the base, as the archive
 	// records it, or nil. Missing and Unrecorded record a perturbation of
 	// which the archive holds neither a variant nor a recorded decline.
@@ -782,7 +787,7 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 			continue
 		}
 		addr := archive.NewCaseID(at.Corpus(), at.Archive(), id, archive.TestID{})
-		v := Variant{Input: addr.String(), id: addr, ID: id.String(), Kind: PerturbationVariant, Name: id.Name(), Lang: id.Lang(), Files: []InputFile{}, Deleted: []string{}}
+		v := Variant{Input: addr.String(), id: addr, ID: id.String(), Kind: PerturbationVariant, Name: id.Name(), Lang: id.Lang(), Height: height(id), Files: []InputFile{}, Deleted: []string{}}
 		// Only the owner's update writes a declined section.
 		d, ok := secs[id.Section(archive.Declined).String()]
 		switch {
@@ -806,7 +811,7 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 // the base's for an empty row.
 func newVariant(r *Row, secs map[string]Section) Variant {
 	in := r.ID.Input()
-	v := Variant{Input: r.Input, id: r.ID, ID: in.String(), Kind: r.Kind, Name: r.Name, Lang: in.Lang(), Files: []InputFile{}, Deleted: []string{}}
+	v := Variant{Input: r.Input, id: r.ID, ID: in.String(), Kind: r.Kind, Name: r.Name, Lang: in.Lang(), Height: height(in), Files: []InputFile{}, Deleted: []string{}}
 	own := map[archive.InputID]map[string]string{} // input → path → section
 	for name := range secs {
 		if m, err := archive.ParseMember(name); err == nil && m.Top() == archive.In {
@@ -840,6 +845,16 @@ func newVariant(r *Row, secs map[string]Section) Variant {
 		}
 	}
 	return v
+}
+
+// height returns how many derivation steps an input is from its archive's
+// base: none for the base, and one for a hand-written variant or a
+// perturbation's variant, each derived from the base in one step.
+func height(id archive.InputID) int {
+	if id.IsBase() {
+		return 0
+	}
+	return 1
 }
 
 // sectionText is a section's text: its bytes, decoded where the model
