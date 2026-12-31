@@ -1,6 +1,7 @@
 // Package page renders a view's model as one static HTML page: the model
 // embedded as JSON, the files of its cases highlighted, the script and
-// style sheet that render them, and hypercase's mark as its icon, inline.
+// style sheet that render them, and hypercase's mark, as its icon and at
+// the head of its header, inline.
 // The page loads nothing, so it works opened from disk and kept as a CI
 // artifact. It reads nothing but the model and the highlighting of the
 // model's sections, which Files derives from the model: another page or
@@ -97,7 +98,7 @@ func write(w io.Writer, m *view.Model, bound time.Duration) error {
 ` + style + CSS() + `</style>
 </head>
 <body>
-<header id="top"></header>
+<header>` + brand.SVG + `<div id="top"></div></header>
 <div id="controls"></div>
 <main id="app">
 <section id="todo-pane" aria-label="To do"><div id="todo"></div></section>

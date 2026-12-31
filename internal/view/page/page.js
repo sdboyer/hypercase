@@ -9,7 +9,9 @@
 // the page starts from what changed since it: it shows the inputs and
 // the tests with a changed hypercase, most significant first,
 // as the model orders them, and those with none fold into one summary per
-// axis; the side pane shows a changed case's diff.
+// axis; the side pane shows a changed case's diff. A switch shows instead
+// the whole matrix: every input and every test either revision has, in the
+// same order, with every fold open, and no fold, and the changes marked.
 // The page opens on the matrix. The other view, a switch away, is the
 // to-do view: the model's lists of what to do about the revision, or the
 // change, a case a line.
@@ -49,9 +51,10 @@
   // dl lists pairs, each a framework word, or a key's HTML, and a value.
   const dl = pairs => '<dl>' + pairs.filter(p => p).map(([k, v]) => `<dt>${typeof k === 'string' ? fw(k) : k.html}</dt><dd>${v}</dd>`).join('') + '</dl>';
   // The page draws its three layers apart: fw is a word of hypercase's
-  // own, a chip; nm is a name from the project, monospace; prose is the
-  // project's prose. Whatever a click acts on takes the act color, from
-  // whichever layer it comes, and nothing else does.
+  // own, plain text, with no box; nm is a name from the project,
+  // monospace; prose is the project's prose. Whatever a click acts on
+  // takes the act color, from whichever layer it comes, and nothing else
+  // does.
   const fw = (t, cls, title) => `<span class="fw${cls ? ' ' + cls : ''}"${title ? ` title="${esc(title)}"` : ''}>${esc(t)}</span>`;
   const nm = t => `<code>${esc(t)}</code>`;
   const prose = h => h ? `<span class="prose">${h}</span>` : '';
@@ -273,13 +276,15 @@
     }
   }
   if ([...inputAxes.keys(), ...goneInputs.keys()].some(k => expandable('v', k))) levelAxes.add('v');
-  // The page names the two revisions it compares before and after, never
-  // by a hash: revTitle says which revision each is, by the name it was
-  // given, unless that is its commit's hash, its commit's subject and its
-  // hash's first digits; revLabel says it in the header, the hash muted.
+  // The page calls the two revisions it compares before and after:
+  // revTitle says which revision each is, by the name it was given, unless
+  // that is its commit's hash, its commit's subject and its hash's first
+  // digits. revName names a revision in the header's words: the working
+  // tree, or by the name it was given, or, where that is its commit's hash,
+  // by the hash's first 12 digits, titled with revTitle.
   const isHash = r => !!r.name && /^[0-9a-f]+$/i.test(r.name) && r.commit.startsWith(r.name.toLowerCase());
   const revTitle = r => r.commit ? [isHash(r) ? '' : r.name, r.subject, r.commit.slice(0, 12)].filter(Boolean).join(' · ') : 'the working tree';
-  const revLabel = r => r.commit ? `${isHash(r) ? '' : nm(r.name) + ' '}${r.subject ? prose(esc(r.subject)) + ' ' : ''}<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : fw('working tree');
+  const revName = r => r.commit ? `<code title="${esc(revTitle(r))}">${esc(isHash(r) ? r.commit.slice(0, 12) : r.name)}</code>` : 'the working tree';
   const REV = { before: C ? C.base : null, after: M.rev };
   const side = s => fw(s, 'rev', revTitle(REV[s]));
   // problemsAt says how many problems hypercase found with the corpus at a
@@ -416,7 +421,9 @@
 
   // ---- state, kept in the location's hash ----
   // ui and ut show the inputs and the tests with no change, and uv each
-  // input's variants with none, where a base is given.
+  // input's variants with none, where a base is given; show is what the
+  // matrix shows there, the changes, with those folded, or the whole
+  // matrix, with every fold open.
   // sel is the case the modal shows, as [archive, input, test], test ""
   // for a variant's input view; l and r the stages its handles are at, by
   // ID, null for the path's last two; dm the diff the reader picked for
@@ -424,7 +431,7 @@
   // view is the view the page shows, todo or matrix; tp are the to-do
   // items whose prose shows, by key, and tw the to-do lists whose
   // explanation does.
-  const S = { view: 'matrix', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
+  const S = { view: 'matrix', show: 'changes', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
   let act = null; // a click the hash asks the page to make once, as it loads
   // The hash is a query: view, matrix where the page shows the matrix;
   // case, the modal's case by its address, l and r its handles' stages, dm
@@ -437,7 +444,7 @@
   try {
     const h = S.view === 'matrix' ? JSON.parse(Q.get('m') || 'null') : null;
     if (h) {
-      if (C) { S.ui = h.ui === true; S.ut = h.ut === true; if (Array.isArray(h.uv)) S.uv = new Set(h.uv.filter(a => inputOrder.has(a))); }
+      if (C) { S.ui = h.ui === true; S.ut = h.ut === true; if (Array.isArray(h.uv)) S.uv = new Set(h.uv.filter(a => inputOrder.has(a))); if (h.show === 'changes' || h.show === 'whole') S.show = h.show; }
       if (h.mode === 'expand' || h.mode === 'align') S.mode = h.mode;
       if (['expand', 'drill'].includes(h.click)) S.click = h.click;
       // An axis is kept open only where it opens: for an input or a test
@@ -467,7 +474,7 @@
   if (!isShown(S.sel)) S.sel = null;
   const remember = () => {
     const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], align: S.align, pop: S.pop };
-    if (C) Object.assign(h, { ui: S.ui, ut: S.ut, uv: [...S.uv] });
+    if (C) Object.assign(h, { show: S.show, ui: S.ui, ut: S.ut, uv: [...S.uv] });
     const q = [];
     if (S.view === 'todo') q.push('view=todo');
     // Only a case the model gives an address goes in the link.
@@ -480,32 +487,19 @@
     if (S.view === 'matrix') q.push('m=' + encodeURIComponent(JSON.stringify(h)));
     try { history.replaceState(null, '', '#' + q.join('&')); } catch (e) { /* history this page can't write */ }
   };
+  // whole reports whether the matrix shows the whole matrix, where a base
+  // is given: every fold open, and no fold. uiOpen, utOpen and
+  // uvOpen report whether the matrix shows what a fold folds: the inputs
+  // with no change, the tests with none, and an input's rows of variants
+  // with none, by its archive.
+  const whole = () => !!C && S.show === 'whole';
+  const uiOpen = () => S.ui || whole(), utOpen = () => S.ut || whole(), uvOpen = k => S.uv.has(k) || whole();
 
-  // ---- the page's header: the revision and its overview ----
+  // ---- the page's header: the view, in words, and its overview ----
+  // The header names the view: one revision as it is, by its name and its
+  // subject, or the changes from one revision to another, by their names.
   function renderTop() {
-    let nInputs = 0, hc = 0, withCases = 0, cases = 0, na = 0, failed = 0, gaps = 0;
-    for (const g of X.rows) for (const i of g.inputs) {
-      nInputs++;
-      // A known gap that marks a perturbation's variant itself counts
-      // once, apart from its cases.
-      for (const v of i.variants) {
-        const r = rows.get(v.input);
-        if (r && r.gap && !r.gapClosed && !r.gapUnrecorded) gaps++;
-      }
-      // A hypercase is an input's and a test's, whichever languages run
-      // the test: reached where some language's part is, and with cases
-      // where some part has one. Cases count in each language.
-      const of = new Map(); // a test's key → whether reached, whether with cases
-      i.hypercases.forEach((h, ti) => {
-        const k = laneOf.get(X.tests[ti]).k, o = of.get(k) || { reached: false, cases: false };
-        of.set(k, o);
-        if (h.unreached) return;
-        o.reached = true; o.cases = o.cases || !!h.cases;
-        cases += h.cases; na += h.na;
-        failed += h.failed; gaps += h.gaps;
-      });
-      for (const o of of.values()) if (o.reached) { hc++; if (o.cases) withCases++; }
-    }
+    const problems = M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '';
     if (C) {
       // Given a base, the header says what changed: the hypercases, by
       // mark and by kind, as the model counts them, what folds, the corpus
@@ -520,22 +514,37 @@
       const folded = [[C.unchanged, fw('unchanged')], [C.unreached, fw('unreached', '', why)]]
         .filter(([o]) => o.inputs || o.tests).map(([o, w]) => `${axes(o)} ${w}`);
       document.getElementById('top').innerHTML =
-        `<h1>hypercase view</h1><span class="revs">${side('before')} ${revLabel(C.base)} → ${side('after')} ${revLabel(M.rev)}</span>` +
-        `<span>${fw('corpus root')} ${nm(M.root)}</span><span>${fw('registry format')} ${M.format}</span>` +
+        `<h1>Changes from ${revName(C.base)} to ${revName(M.rev)}</h1>` +
         `<span class="stat">${count(changed, 'hypercase')} ${fw('changed')}${changed ? ` · ${byMark} · ${byKind}` : ''}</span>` +
         (folded.length ? `<span class="stat">${folded.join(' · ')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
         (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed case')} in no hypercase</button>` : '') +
         (C.problems.length ? `<button class="link" ${data('pop', ['problems', 'base'])} title="${esc(PROBLEMS + '\n' + revTitle(C.base))}">${problemsAt(C.base, C.problems.length)}</button>` : '') +
-        (M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '');
+        problems;
       return;
     }
+    // A case is where a variant of an input, its base or another, meets a
+    // test, in one language, as each hypercase counts its cases: not one
+    // the test's probe skipped, one where the input stopped at a morphism,
+    // or one with no outcome. Each language's cases count apart. A
+    // hypercase is an input's and a test's, whichever languages run the
+    // test, where the test reaches the input in some language, as the model
+    // says: the test's type is reached from the input's corpus's, and the
+    // test runs over the corpus. It counts whether or not any of its
+    // variants is a case.
+    let hc = 0, cases = 0;
+    for (const g of X.rows) for (const i of g.inputs) {
+      const reached = new Set(); // the keys of the tests that reach the input
+      i.hypercases.forEach((h, ti) => {
+        if (h.unreached) return;
+        reached.add(laneOf.get(X.tests[ti]).k);
+        cases += h.cases;
+      });
+      hc += reached.size;
+    }
+    const name = M.rev.commit ? revName(M.rev) + (M.rev.subject ? ' ' + prose(esc(M.rev.subject)) : '') : 'The working tree';
     document.getElementById('top').innerHTML =
-      `<h1>hypercase view</h1><span class="revs">${revLabel(M.rev)}</span>` +
-      `<span>${fw('corpus root')} ${nm(M.root)}</span><span>${fw('registry format')} ${M.format}</span>` +
-      `<span class="stat">${count(nInputs, 'input')} × ${count(tests.length, 'test')} · ${count(hc, 'hypercase')} · ${withCases} ${fw('with cases')} · ${count(cases, 'case')}${na ? ` · ${na} ${fw('n/a')}` : ''}` +
-      ` · ${failed ? `<b class="bad">${failed}</b> ${fw('failed', 'bad')}` : `0 ${fw('failed')}`} · ${count(gaps, 'known gap')}</span>` +
-      (M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '');
+      `<h1>${name}</h1><span class="stat">${count(cases, 'case')} · ${count(hc, 'hypercase')}</span>` + problems;
   }
 
   // ---- the controls: modes, what a click does, and the level controls ----
@@ -573,6 +582,12 @@
   function renderControls() {
     let html = `<span class="ctl">${fw('view')} ${seg('view', S.view, [['matrix', 'matrix', 'every input against every test'], ['todo', 'to do', 'what to do, a case a line']])}</span>`;
     if (S.view !== 'matrix') { document.getElementById('controls').innerHTML = html; return; }
+    // Given a base, the matrix shows the changes, or the whole matrix of the
+    // later revision.
+    if (C) html += `<span class="ctl">${fw('show')} ${seg('show', S.show, [
+      ['changes', 'changes', 'what changed; the inputs and the tests with no change fold'],
+      ['whole', 'whole matrix', 'every input and every test, with every fold open, and the changes marked'],
+    ])}</span>`;
     html += `<span class="ctl">${fw('rows')} ${seg('mode', S.mode, [['expand', 'inputs', 'expand inputs'], ['align', 'align', 'align a variant']])}</span>`;
     if (S.mode === 'align') {
       html += `<label>${fw('variant')} <select data-f="align"><option value="">pick one</option>` + alignOptions().map(o =>
@@ -616,8 +631,9 @@
   // test only the base has, in every language, shows on its own, gone.
   // testShown reports whether the matrix shows a test's display test,
   // as the model lays it out: given a base, one that changed or that only
-  // one revision has in some language, or, where ut shows them, any.
-  const testShown = to => !!(to.mark || to.langs.some(l => l.gone || l.new) || S.ut);
+  // one revision has in some language, or, where ut shows them, any. The
+  // whole matrix shows every test, and no fold of them.
+  const testShown = to => !!(to.mark || to.langs.some(l => l.gone || l.new) || utOpen());
   function displayTests() {
     const out = [], groups = [];
     const push = (tg, gi, type, t, lanes, order) => {
@@ -643,7 +659,7 @@
         else push(tg, co.group, co.type, X.testGroups[co.group].tests.find(t => t.name === to.name), lanes, to);
       }
     }
-    if (C.unchanged.tests || C.unreached.tests) {
+    if (!whole() && (C.unchanged.tests || C.unreached.tests)) {
       groups.push({ fold: true });
       out.push({ tg: groups.length - 1, g: -1, test: '', name: '', tv: null, fold: true });
     }
@@ -660,8 +676,9 @@
   // only the base has; an input's rows of variants are those with a
   // variant that changed, then a row, vfold, that folds those with none,
   // which follow it where uv shows them; and a last row, ifold, folds the
-  // inputs with no change, where there are any. dtests are the display
-  // tests the matrix shows.
+  // inputs with no change, where there are any. The whole matrix shows
+  // every input and every row of variants, and no fold. dtests are the
+  // display tests the matrix shows.
   const variantRowOf = (at, r) => {
     const h = r.parts.find(p => !p.gone);
     return h ? { kind: 'variant', ...at, v: h.v, p: null, rk: r.rk, parts: r.parts } : { kind: 'gone', ...at, gone: r.parts[0].gone, rk: r.rk, parts: r.parts };
@@ -672,7 +689,7 @@
   const changedRows = (io, vs, gvs) => [...new Set(io.variants.map(c => vs.find(v => v.input === c) || gvs.find(v => v.input === c)).filter(Boolean).map(rowKey))];
   function displayRows(dtests) {
     const out = [];
-    const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || io.gone || io.new || S.ui) }))
+    const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || io.gone || io.new || uiOpen()) }))
       : X.rows.map((g, gi) => ({ g: gi, type: g.type, ins: g.inputs.map(i => ({ archive: i.archive })) }));
     for (const grp of groups) {
       const gi = grp.g;
@@ -695,8 +712,8 @@
           const ks = changedRows(io, [], gin.variants);
           for (const k of ks) out.push(variantRowOf(at, all.get(k)));
           if (io.unchanged || io.unreached) {
-            out.push({ kind: 'vfold', g: gi, input, gi: gin, v: null, p: null, n: io.unchanged, u: io.unreached });
-            if (S.uv.has(io.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) out.push(variantRowOf(at, r));
+            if (!whole()) out.push({ kind: 'vfold', g: gi, input, gi: gin, v: null, p: null, n: io.unchanged, u: io.unreached });
+            if (uvOpen(io.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) out.push(variantRowOf(at, r));
           }
           continue;
         }
@@ -729,12 +746,12 @@
         const ks = changedRows(io, input.variants, gvs);
         for (const k of ks) variantRow(all.get(k));
         if (io.unchanged || io.unreached) {
-          out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged, u: io.unreached });
-          if (S.uv.has(input.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) variantRow(r);
+          if (!whole()) out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged, u: io.unreached });
+          if (uvOpen(input.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) variantRow(r);
         }
       }
     }
-    if (C && (C.unchanged.inputs || C.unreached.inputs)) out.push({ kind: 'ifold', g: -1, n: C.unchanged.inputs, u: C.unreached.inputs });
+    if (C && !whole() && (C.unchanged.inputs || C.unreached.inputs)) out.push({ kind: 'ifold', g: -1, n: C.unchanged.inputs, u: C.unreached.inputs });
     return out;
   }
 
@@ -1190,7 +1207,7 @@
     return `${MARKS[ch.mark]}: ${ch.kinds.map(k => `${k.n} ${k.kind}`).join(', ')}${t ? ` (cases: ${t})` : ''}`;
   }
   // outcomeHTML is an outcome as an entry shows it, from its file on one
-  // line: the verdict as a chip, and its detail, a stopped one's morphism
+  // line: the verdict as a word, and its detail, a stopped one's morphism
   // as a name; then the codes of the error it wrote, as names. It leaves
   // out the reads, which a case's reads entry gives.
   function outcomeHTML(o) {
@@ -1402,7 +1419,7 @@
       html += '</tr>';
     });
     html += '</tbody></table>';
-    if (C && !C.hypercases.length) html = `<p class="hint">No hypercase changed from ${side('before')} to ${side('after')}. The inputs and the tests fold below; each fold opens.</p>` + html;
+    if (C && !C.hypercases.length) html = `<p class="hint">No hypercase changed from ${side('before')} to ${side('after')}.${whole() ? '' : ' The inputs and the tests fold below; each fold opens.'}</p>` + html;
     if (S.mode === 'align' && !S.align) html = '<p class="hint">Pick a variant above: its row in every input that has it shows, aligned.</p>' + html;
     document.getElementById('matrix').innerHTML = html;
   }
@@ -1531,7 +1548,7 @@
     const dot = io && io.mark ? markDot(io.mark) : '';
     if (r.kind === 'goneinput') {
       const n = r.gi.variants.length;
-      const handle = expandable('v', input.archive) ? `<span class="axes"><button class="ax${r.vOpen ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="its variants before: those that changed, then a fold of the rest">${r.vOpen ? '▾' : '▸'} ${plural(n, 'variant')}</button></span>` : '';
+      const handle = expandable('v', input.archive) ? `<span class="axes"><button class="ax${r.vOpen ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="its variants before${whole() ? '' : ': those that changed, then a fold of the rest'}">${r.vOpen ? '▾' : '▸'} ${plural(n, 'variant')}</button></span>` : '';
       return `<th class="rh lvl0 gone${only('before').cls}"${only('before').title}>${dot}${nm(inputLabel(input))}${handle}</th>`;
     }
     if (r.kind === 'input') {
@@ -1571,7 +1588,11 @@
     const marks = C
       ? group('result after the change', ['failed', 'gap', 'passed'].map(m => item(dot(m), m, { failed: 'a case fails', gap: 'a known gap opened or moved, or a gap removed', passed: 'no case fails' }[m])))
       : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('gap'), 'gap', 'a known gap: a gap marks a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
+    // Before and after are the two revisions the page compares, which the
+    // header names.
     const deltas = C ? [group('what changed', [
+      item('', 'before', revTitle(C.base)),
+      item('', 'after', revTitle(M.rev)),
       item('<span class="kg dl-add">name</span>', '', 'added, or only after'),
       item('<span class="kg dl-del">name</span>', '', 'removed, or only before'),
       item('<span class="kg dl-chg">name</span>', '', 'changed'),
@@ -2899,8 +2920,8 @@
   document.addEventListener('mouseover', e => relate(e.target));
   document.addEventListener('focusin', e => relate(e.target));
 
-  // The chips in a split entry's gutter are as wide as the widest of the
-  // languages' chips, and no narrower than 40px.
+  // The languages' words in a split entry's gutter are as wide as the
+  // widest of them, and no narrower than 40px.
   {
     const probe = document.createElement('div');
     probe.style.cssText = 'position: absolute; visibility: hidden';

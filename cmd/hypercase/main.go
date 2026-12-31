@@ -302,8 +302,15 @@
 // that changed. Without --base, the page shows the one revision as it is. The
 // page carries its model as JSON, the files of its cases highlighted, and its
 // script, style sheet and icon inline, and loads nothing. It draws hypercase's
-// own words as chips, the project's names in monospace and its prose in a
+// own words as plain text, the project's names in monospace and its prose in a
 // serif, and whatever a click acts on in one color, which nothing else takes.
+// Its header has hypercase's mark, then names the view in words. Without
+// --base, that is the revision: the working tree, or the name --rev gives it, a
+// hash by its first 12 digits, with its commit's subject; then how many cases
+// the revision has, each language's counted apart, and how many hypercases,
+// below, each counted once whichever languages run its test, whether or not any
+// of its variants is a case; and the problems hypercase found with the corpus,
+// where there are any.
 // It opens on its matrix, and a switch shows lists of what a person has to do
 // instead, below, which the page's address then names. Its matrix has a row for
 // each input, an archive's base, grouped by its corpus's type, and runs across
@@ -496,12 +503,17 @@
 // header, and that language's line in the test's entries, with its change. A
 // hypercase only --base reaches stays where it was. A changed case shows each
 // file that changed as its diff from --base, with the input lines it comes
-// from, or that only its inputs file changed, and its other files closed. The
-// page's header counts the hypercases that changed by mark, an input's and a
-// test's once, whichever of the test's languages changed, and the variants that
-// changed by kind, each once, says what folds, and opens the corpus checks
-// whose findings changed, the cases report ranks that are in no hypercase, and
-// the problems with the corpus at --base.
+// from, or that only its inputs file changed, and its other files closed. A
+// switch shows instead the whole matrix: every input and every test either
+// revision has, in the same order, each fold open and each change marked. The
+// page's header names the changes from --base to --rev, or to the working tree,
+// each revision by the name it was given, a hash by its first 12 digits, then
+// counts the hypercases that changed by mark, an input's and a test's once,
+// whichever of the test's languages changed, and the variants that changed by
+// kind, each once, counts the inputs and the tests with no change, which the
+// changes fold, and opens the corpus checks whose findings changed, the cases
+// report ranks that are in no hypercase, and the problems with the corpus at
+// --base and at the other revision.
 //
 // The lists the switch shows are of what a person has to do about the revision,
 // or, with --base, about the change, each list only where it has an item, in

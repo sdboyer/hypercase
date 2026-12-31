@@ -2,8 +2,9 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The view's page: a [`Model`] rendered as one static HTML page, with the
-//! model embedded as JSON, the files of its cases highlighted, and the
-//! script and style sheet that render them, inline. The page loads
+//! model embedded as JSON, the files of its cases highlighted, the script
+//! and style sheet that render them, and hypercase's mark, as its icon and
+//! at the head of its header, inline. The page loads
 //! nothing, so it works opened from disk and kept as a CI artifact. It
 //! reads nothing but the model and the highlighting of the model's
 //! sections, which [`files`] derives from the model: another page or tool
@@ -115,7 +116,7 @@ fn write_in(
 {STYLE}{}</style>
 </head>
 <body>
-<header id="top"></header>
+<header>{}<div id="top"></div></header>
 <div id="controls"></div>
 <main id="app">
 <section id="todo-pane" aria-label="To do"><div id="todo"></div></section>
@@ -128,6 +129,7 @@ fn write_in(
             escape(&title),
             *crate::internal::brand::ICON_LINK,
             css(),
+            crate::internal::brand::SVG,
         )
         .as_bytes(),
     );

@@ -1710,19 +1710,19 @@ func TestVariantGapWord(t *testing.T) {
 	k, _ := json.Marshal(rowOf(t, m, "sheet/negative").Archive)
 	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
 	got := eval[[][]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh .fw.gap')].map(e => [e.closest('th').querySelector('.vname').textContent, e.innerText, e.title])`)
-	if want := [][]string{{"perturbation looped/go", "KNOWN GAP", "a gap marks the variant: " + gap}}; !slices.EqualFunc(got, want, slices.Equal) {
+	if want := [][]string{{"perturbation looped/go", "known gap", "a gap marks the variant: " + gap}}; !slices.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("the row headers that give a known gap are %q, want %q", got, want)
 	}
 }
 
 // TestVariantGapStates: a known gap that marks a perturbation's variant
-// itself counts once among the known gaps the page's header gives, apart
-// from the hypercases' cases, and is an item of the known gaps' list,
-// under the issue it names, naming the variant with its language, with no
-// test, whose disclosure shows the gap's text. Where its row says the gap is closed, the variant's header says
-// closed gap, and the gap is an item of the closed gaps' list, and no
-// known gap; where its row says the archive doesn't record the variant,
-// the header says unrecorded gap, and the gap is in neither list.
+// itself is an item of the known gaps' list, under the issue it names,
+// naming the variant with its language, with no test, whose disclosure
+// shows the gap's text. Where its row says the gap is closed, the
+// variant's header says closed gap, and the gap is an item of the
+// closed gaps' list, and no known gap; where its row says the archive
+// doesn't record the variant, the header says unrecorded gap, and the
+// gap is in neither list.
 func TestVariantGapStates(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -1749,16 +1749,6 @@ func TestVariantGapStates(t *testing.T) {
 	if row == nil || row.Gap == nil || row.GapClosed || row.GapUnrecorded {
 		t.Fatalf("the model's row of %s is %+v, and the test needs one a known gap marks", looped, row)
 	}
-	cases := 0
-	for _, gr := range m.Matrix.Rows {
-		for _, in := range gr.Inputs {
-			for _, h := range in.Hypercases {
-				if h.Unreached == "" {
-					cases += h.Gaps
-				}
-			}
-		}
-	}
 	// item returns the key of the variant's item in a to-do list, or "".
 	item := func(kind string) string {
 		for _, l := range m.Todo.Lists {
@@ -1778,11 +1768,10 @@ func TestVariantGapStates(t *testing.T) {
 		name               string
 		closed, unrecorded bool
 		word, list         string
-		known              int
 	}{
-		{"known", false, false, "KNOWN GAP", view.TodoGaps, cases + 1},
-		{"closed", true, false, "CLOSED GAP", view.TodoClosed, cases},
-		{"unrecorded", false, true, "UNRECORDED GAP", "", cases},
+		{"known", false, false, "known gap", view.TodoGaps},
+		{"closed", true, false, "closed gap", view.TodoClosed},
+		{"unrecorded", false, true, "unrecorded gap", ""},
 	} {
 		row.GapClosed, row.GapUnrecorded = tt.closed, tt.unrecorded
 		m.AddTodo()
@@ -1791,10 +1780,6 @@ func TestVariantGapStates(t *testing.T) {
 		words := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh')].filter(th => th.querySelector('.vname')?.textContent === 'perturbation looped/go').map(th => [...th.querySelectorAll('.fw[title^="a gap marks the variant"]')].map(e => e.innerText).join(' '))`)
 		if want := []string{tt.word}; !slices.Equal(words, want) {
 			t.Errorf("%s: the variant's header says %q, want %q", tt.name, words, want)
-		}
-		stat := eval[string](t, ctx, `document.querySelector('#top .stat').textContent`)
-		if want := fmt.Sprintf("%d known gap", tt.known); !strings.Contains(stat, want) {
-			t.Errorf("%s: the header says %q, want it to give %s", tt.name, stat, want)
 		}
 		for _, kind := range []string{view.TodoGaps, view.TodoClosed} {
 			if key := item(kind); (key != "") != (kind == tt.list) {
@@ -1816,7 +1801,7 @@ func TestVariantGapStates(t *testing.T) {
 		if tt.list == view.TodoGaps {
 			group = "sheets#3"
 		}
-		if len(got) != 4 || got[0] != "PERTURBATION looped/go" || got[1] != "" || got[2] != gap || !strings.HasPrefix(got[3], group) {
+		if len(got) != 4 || got[0] != "perturbation looped/go" || got[1] != "" || got[2] != gap || !strings.HasPrefix(got[3], group) {
 			t.Errorf("%s: the variant's item shows %q, want the variant, no test, the gap's text %q and the group %q", tt.name, got, gap, group)
 		}
 	}
@@ -1837,12 +1822,13 @@ const legendJS = `[...document.querySelectorAll('#legend .lg')].map(g => ({
 // TestLegendWords: the legend's groups are titled, and its entries say
 // what they mean, in plain words: of one revision, the result of a
 // hypercase and what the matrix shows; of a change, the result after it,
-// what changed, and what the matrix shows. No mark's dot has a title, which
-// would say other words than its entry's.
+// what changed, first naming the revisions the page calls before and
+// after, and what the matrix shows. No mark's dot has a title, which would
+// say other words than its entry's.
 func TestLegendWords(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
-	g.Commit("the toy")
+	commit := g.Commit("the toy")
 	const archive = "step11/testdata/csv/prices.txtar"
 	data := merged(t, g, archive)
 	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
@@ -1873,6 +1859,8 @@ func TestLegendWords(t *testing.T) {
 		t.Fatal("the view of the change has no changes")
 	}
 	changed := legendGroup{"what changed", [][]string{
+		{"before", "HEAD · the toy · " + commit[:12]},
+		{"after", "the working tree"},
 		{"", "added, or only after"},
 		{"", "removed, or only before"},
 		{"", "changed"},
@@ -4603,22 +4591,24 @@ func TestTestLanguagesOwnCrossChecksApart(t *testing.T) {
 }
 
 // TestSplitEntryGutter: in an entry that shows its languages' cases
-// apart, each line's language is a chip as wide as the gutter the page
-// measures as it loads, --lang-w: the widest of its languages' names, or
-// the stylesheet's --lang-w where that is wider, so every name is drawn
-// whole. Its name is centered, a rule right of the chips runs down the
-// entry's lines unbroken, and a line that wraps wraps right of the rule.
-// A language's chip in a test's header keeps the width of its name. How
-// wide a name is depends on the browser's fonts, so the test compares what
-// the page measures with each other, and never a width with a number of
-// its own. Here zig, whose update hasn't written its sections, joins
-// langsToy's tests, so parse's entry of negative's base shows go, rust and
-// zig apart; and then typescript, a name longer than go's, does.
+// apart, each line's language is a word as wide as the gutter the page
+// measures as it loads, --lang-w: the widest of its languages' names, as
+// the lines set them, or the stylesheet's --lang-w where that is wider, so
+// every name is drawn whole. Its name is centered, a rule right of the
+// words runs down the entry's lines unbroken, and a line that wraps wraps
+// right of the rule. A language's word in a test's header, which is bold,
+// keeps the width of its name. How wide a name is depends on the browser's
+// fonts, so the test compares what the page measures with each other, and
+// never a width with a number of its own. Here zig, whose update hasn't
+// written its sections, joins langsToy's tests, so parse's entry of
+// negative's base shows go, rust and zig apart; and then typescript, a
+// name longer than go's, does.
 func TestSplitEntryGutter(t *testing.T) {
 	t.Parallel()
 	type line struct {
 		Lang   string  `json:"lang"`
 		Width  float64 `json:"width"`
+		Name   float64 `json:"name"` // the width of the language's name, as the line sets it
 		Whole  bool    `json:"whole"`
 		Align  string  `json:"align"`
 		Rule   string  `json:"rule"`
@@ -4633,19 +4623,25 @@ func TestSplitEntryGutter(t *testing.T) {
 		return eval[[]line](t, ctx, `[...(`+x.entryJS(langsNegative, 1, "parse")+`).querySelectorAll('.side')].map(s => {
 			const chip = s.firstElementChild, c = chip.getBoundingClientRect(), r = s.getBoundingClientRect(), b = getComputedStyle(s, '::before');
 			const rule = r.left + parseFloat(b.left), words = chip.nextElementSibling.getBoundingClientRect();
-			return { lang: chip.textContent, width: c.width, whole: chip.scrollWidth <= chip.clientWidth, align: getComputedStyle(chip).textAlign, rule: b.borderLeftWidth + ' ' + b.borderLeftStyle,
+			const name = document.createRange();
+			name.selectNodeContents(chip);
+			return { lang: chip.textContent, width: c.width, name: name.getBoundingClientRect().width, whole: chip.scrollWidth <= chip.clientWidth, align: getComputedStyle(chip).textAlign, rule: b.borderLeftWidth + ' ' + b.borderLeftStyle,
 				before: rule - c.right, after: words.left - rule - parseFloat(b.borderLeftWidth), top: r.top, bottom: r.bottom, ruleY: b.top + ' ' + b.bottom };
 		})`)
 	}
-	// header is the width of each language's chip in parse's header, and
-	// whether its name is drawn whole.
-	type chip struct {
+	// header is the width of each language's word in parse's header, and
+	// the width of its name there.
+	type word struct {
 		Width float64 `json:"width"`
-		Whole bool    `json:"whole"`
+		Name  float64 `json:"name"`
 	}
-	header := func(ctx context.Context) map[string]chip {
+	header := func(ctx context.Context) map[string]word {
 		t.Helper()
-		return eval[map[string]chip](t, ctx, `Object.fromEntries([...`+headerJS("parse")+`.querySelectorAll(':scope > .fw.lang')].map(x => [x.textContent, { width: x.getBoundingClientRect().width, whole: x.scrollWidth <= x.clientWidth }]))`)
+		return eval[map[string]word](t, ctx, `Object.fromEntries([...`+headerJS("parse")+`.querySelectorAll(':scope > .fw.lang')].map(x => {
+			const name = document.createRange();
+			name.selectNodeContents(x);
+			return [x.textContent, { width: x.getBoundingClientRect().width, name: name.getBoundingClientRect().width }];
+		}))`)
 	}
 	// gutter is the gutter's width the page measured, and the stylesheet's.
 	gutter := func(ctx context.Context) (float64, float64) {
@@ -4655,24 +4651,20 @@ func TestSplitEntryGutter(t *testing.T) {
 	}
 	check := func(what string, ctx context.Context, x grid, langs []string) float64 {
 		t.Helper()
-		h := header(ctx)
 		measured, sheet := gutter(ctx)
+		got := lines(ctx, x)
 		want := sheet
-		for _, l := range langs {
-			if !h[l].Whole {
-				t.Errorf("%s: parse's header draws %s's chip, %+v, cut short", what, l, h[l])
-			}
-			want = max(want, math.Ceil(h[l].Width))
+		for _, l := range got {
+			want = max(want, math.Ceil(l.Name))
 		}
 		if measured != want {
-			t.Errorf("%s: the page measures the gutter %gpx wide, want %gpx: the stylesheet's %gpx, or the widest of the header's chips %v, rounded up", what, measured, want, sheet, h)
+			t.Errorf("%s: the page measures the gutter %gpx wide, want %gpx: the stylesheet's %gpx, or the widest of the lines' names %+v, rounded up", what, measured, want, sheet, got)
 		}
 		var names []string
-		got := lines(ctx, x)
 		for i, l := range got {
 			names = append(names, l.Lang)
-			if l.Width != measured || !l.Whole || l.Align != "center" || l.Rule != "2px solid" || l.RuleY != "0px 0px" || l.Before <= 0 || l.After <= 0 {
-				t.Errorf("%s: %s's line is %+v, want its chip as wide as the gutter, %gpx, its name whole and centered, and a 2px solid rule from its top to its bottom, apart from the chip and the words", what, l.Lang, l, measured)
+			if l.Width != measured || !l.Whole || l.Name > l.Width || l.Align != "center" || l.Rule != "2px solid" || l.RuleY != "0px 0px" || l.Before <= 0 || l.After <= 0 {
+				t.Errorf("%s: %s's line is %+v, want its word as wide as the gutter, %gpx, its name whole and centered, and a 2px solid rule from its top to its bottom, apart from the word and the line's other words", what, l.Lang, l, measured)
 			}
 			if i > 0 && got[i-1].Bottom != l.Top {
 				t.Errorf("%s: %s's line starts at %g, and the line above ends at %g, so the rule breaks between them", what, l.Lang, l.Top, got[i-1].Bottom)
@@ -4692,7 +4684,8 @@ func TestSplitEntryGutter(t *testing.T) {
 	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
 	check("go, rust and zig", ctx, x, []string{"go", "rust", "zig"})
 	// zig's line, narrowed until its words have a pixel's width beside the
-	// gutter, wraps them right of the rule.
+	// gutter, wraps them right of the rule: its words, no outcome, are
+	// plain text, which wraps as text does.
 	wrap := eval[[]float64](t, ctx, `(() => {
 		const s = [...(`+x.entryJS(langsNegative, 1, "parse")+`).querySelectorAll('.side')].find(s => s.firstElementChild.textContent === 'zig');
 		s.style.width = (parseFloat(getComputedStyle(s).paddingLeft) + 1) + 'px';
@@ -4713,10 +4706,17 @@ func TestSplitEntryGutter(t *testing.T) {
 	page, _ = serveAt(t, g, langsAt, "")
 	x.load(withMatrix(page, map[string]any{"vo": []string{langsNegative}}))
 	measured := check("go, rust and "+long, ctx, x, []string{"go", "rust", long})
-	// go's chip in the header is narrower than typescript's, a longer name,
-	// and so narrower than the gutter, which typescript's fits.
-	if h := header(ctx); h["go"].Width >= h[long].Width || h[long].Width > measured {
-		t.Errorf("parse's header has its languages' chips %v wide, and the gutter is %gpx; want each its name's width, go's narrower than %s's, and %s's within the gutter", h, measured, long, long)
+	// Each language's word in the header is its name's width, not the
+	// gutter's, so go's is narrower than typescript's, a longer name, and
+	// narrower than the gutter.
+	h := header(ctx)
+	for _, l := range []string{"go", "rust", long} {
+		if h[l].Width != h[l].Name {
+			t.Errorf("parse's header has %s's word %gpx wide, want its name's width, %gpx", l, h[l].Width, h[l].Name)
+		}
+	}
+	if h["go"].Width >= h[long].Width || h["go"].Width >= measured {
+		t.Errorf("parse's header has its languages' words %v wide, and the gutter is %gpx; want go's narrower than %s's, and than the gutter", h, measured, long)
 	}
 }
 
@@ -5208,5 +5208,495 @@ func TestPerturbationRowSince(t *testing.T) {
 	options := eval[[]string](t, ctx, `[...document.querySelectorAll('select[data-f="align"] option')].map(o => o.textContent)`)
 	if !slices.Contains(options, "perturbation looped (4)") {
 		t.Errorf("the align control offers %q, want perturbation looped (4), with no input that has its row only before", options)
+	}
+}
+
+// viewOf builds the view of the corpus root at dir in g, of the revision
+// rev, or of the working tree where rev is "", given a base or not, and
+// serves its page, as serveAt does.
+func viewOf(t *testing.T, g *gittest.Repo, dir, rev, base string) (string, *view.Model) {
+	t.Helper()
+	m, err := report.BuildView(report.ViewOptions{Dir: filepath.Join(g.Dir, filepath.FromSlash(dir)), Env: gittest.Env(), Rev: rev, Base: base})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return servePage(t, m), m
+}
+
+// markJS is a script whose value says what the page's header has before
+// what the page's script writes there: the mark's label, its width and
+// height, and the id of what follows it.
+const markJS = `(() => {
+	const h = document.querySelector('body > header'), s = h && h.firstElementChild;
+	if (!s || s.tagName !== 'svg') return h ? 'no mark: ' + h.innerHTML.slice(0, 80) : 'no header';
+	const r = s.getBoundingClientRect();
+	return [s.getAttribute('aria-label'), r.width, r.height, s.nextElementSibling ? s.nextElementSibling.id : ''].join(' ');
+})()`
+
+// topJS is a script whose value is what the page's script writes in the
+// header: each element, by its tag and its classes, then its words.
+const topJS = `[...document.querySelectorAll('#top > *')].map(e => [e.tagName.toLowerCase(), ...e.classList].join('.') + ' ' + e.textContent)`
+
+// tally returns what the header of one revision's page counts of a model:
+// the cases of every input's variants and every test, each language's
+// apart, and the hypercases, an input's and a test's of one name and type,
+// whichever languages run it, where the test reaches the input in some
+// language. So a test can see that its toy tells those counts from
+// others, it returns three more: every, the hypercases with those whose
+// test doesn't reach the input; apart, each language's reached hypercase
+// apart; and empty, the reached hypercases with no case.
+func tally(m *view.Model) (cases, hypercases, every, apart, empty int) {
+	key := map[string]string{}
+	for _, tg := range m.Matrix.TestGroups {
+		for _, mt := range tg.Tests {
+			for _, l := range mt.Langs {
+				key[l.Test] = tg.Type + "\x00" + mt.Name
+			}
+		}
+	}
+	for _, rg := range m.Matrix.Rows {
+		for _, in := range rg.Inputs {
+			reached, all := map[string]int{}, map[string]bool{}
+			for _, h := range in.Hypercases {
+				all[key[h.Test]] = true
+				if h.Unreached != "" {
+					continue
+				}
+				reached[key[h.Test]] += h.Cases
+				cases += h.Cases
+				apart++
+			}
+			hypercases += len(reached)
+			every += len(all)
+			for _, n := range reached {
+				if n == 0 {
+					empty++
+				}
+			}
+		}
+	}
+	return cases, hypercases, every, apart, empty
+}
+
+// plural is n and a word, as the page counts things: one, or many.
+func plural(n int, one string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %ss", n, one)
+}
+
+// TestHeaderOneRevision: the header of one revision's page is hypercase's
+// mark, then the revision, named in words, and how many cases and
+// hypercases it has, and nothing else but the problems with the corpus,
+// where there are any. The working tree reads as such; a revision given by
+// a name reads by that name and its commit's subject, and one given by its
+// hash by the hash's first 12 digits and the subject, the name titled with
+// which revision it is. The cases count in each language; a hypercase
+// counts once, whichever languages run its test, where the test reaches
+// the input, whether or not any of its variants is a case. The Go toy has
+// hypercases with no case, and inputs that tests don't reach; the toy in
+// both languages has tests both run.
+func TestHeaderOneRevision(t *testing.T) {
+	t.Parallel()
+	ctx := tab(t)
+	for _, tt := range []struct {
+		name             string
+		toy              func(*testing.T) *gittest.Repo
+		at               string
+		unreached, langs bool
+	}{
+		{"go", toy, "step11", true, false},
+		{"go and rust", langsToy, langsAt, false, true},
+	} {
+		g := tt.toy(t)
+		commit := g.Commit("the toy")
+		for _, rev := range []struct{ rev, name, title string }{
+			{"", "The working tree", ""},
+			{"HEAD", "HEAD the toy", "HEAD · the toy · " + commit[:12]},
+			{commit[:7], commit[:12] + " the toy", "the toy · " + commit[:12]},
+		} {
+			page, m := viewOf(t, g, tt.at, rev.rev, "")
+			cases, hc, every, apart, empty := tally(m)
+			if tt.unreached && (every == hc || empty == 0) || tt.langs && apart == hc {
+				t.Fatalf("%s at %q: the toy has %d hypercases, %d with those of a test that doesn't reach the input, %d with each language's apart, and %d with no case, and the test needs it to tell them apart", tt.name, rev.rev, hc, every, apart, empty)
+			}
+			do(t, ctx, load(page), chromedp.WaitReady(`#top h1`))
+			if got, want := eval[string](t, ctx, markJS), "hypercase 28 28 top"; got != want {
+				t.Errorf("%s at %q: the header starts with %q, want hypercase's mark, 28px square, then what the script writes", tt.name, rev.rev, got)
+			}
+			want := []string{"h1 " + rev.name, "span.stat " + plural(cases, "case") + " · " + plural(hc, "hypercase")}
+			if got := eval[[]string](t, ctx, topJS); !slices.Equal(got, want) {
+				t.Errorf("%s at %q: the header has %q, want %q", tt.name, rev.rev, got, want)
+			}
+			if got := eval[string](t, ctx, `(document.querySelector('#top h1 code') || {}).title || ''`); got != rev.title {
+				t.Errorf("%s at %q: the revision's name is titled %q, want %q", tt.name, rev.rev, got, rev.title)
+			}
+		}
+	}
+	g := toy(t)
+	const p = "step11/testdata/csv/prices.txtar"
+	data := merged(t, g, p)
+	wrote := strings.Replace(string(data), "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\n", 1)
+	if wrote == string(data) {
+		t.Fatalf("%s has no inputs of import's case to put error.txt before", p)
+	}
+	write(t, g, map[string]string{p: wrote})
+	page, m := serve(t, g, "")
+	if len(m.Problems) != 1 {
+		t.Fatalf("the working tree has problems %+v, and the test needs one", m.Problems)
+	}
+	cases, hc, _, _, _ := tally(m)
+	do(t, ctx, load(page), chromedp.WaitReady(`#top h1`))
+	want := []string{"h1 The working tree", "span.stat " + plural(cases, "case") + " · " + plural(hc, "hypercase"), "button.link 1 problem with the corpus in the working tree"}
+	if got := eval[[]string](t, ctx, topJS); !slices.Equal(got, want) {
+		t.Errorf("with a problem, the header has %q, want %q", got, want)
+	}
+}
+
+// TestHeaderChanges: the header of a page of the changes from one revision
+// to another is hypercase's mark, then the changes, named in words, from
+// the one to the other, each named as one revision's page names it and
+// titled with which revision it is, then what changed. It gives neither
+// the corpus root nor the registry format, and calls neither revision
+// before or after.
+func TestHeaderChanges(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	first := g.Commit("the toy")
+	const archive = "step11/testdata/csv/prices.txtar"
+	set := func(from, to string) {
+		t.Helper()
+		data := string(merged(t, g, archive))
+		was := fmt.Sprintf("-- %s --\n%s\n", calcStdout, from)
+		if !strings.Contains(data, was) {
+			t.Fatalf("%s has no %q, which the test changes", archive, was)
+		}
+		write(t, g, map[string]string{archive: strings.Replace(data, was, fmt.Sprintf("-- %s --\n%s\n", calcStdout, to), 1)})
+	}
+	set("4,6,10", "4,6,11")
+	second := g.Commit("prices totals 11")
+	set("4,6,11", "4,6,12")
+	ctx := tab(t)
+	for _, tt := range []struct {
+		rev, base, name string
+		titles          []string
+	}{
+		{"", "HEAD", "Changes from HEAD to the working tree", []string{"HEAD · prices totals 11 · " + second[:12]}},
+		{"HEAD", first, "Changes from " + first[:12] + " to HEAD", []string{"the toy · " + first[:12], "HEAD · prices totals 11 · " + second[:12]}},
+	} {
+		page, m := viewOf(t, g, "step11", tt.rev, tt.base)
+		do(t, ctx, load(page), chromedp.WaitReady(`#top h1`))
+		if got, want := eval[string](t, ctx, markJS), "hypercase 28 28 top"; got != want {
+			t.Errorf("from %s to %q: the header starts with %q, want hypercase's mark, 28px square, then what the script writes", tt.base, tt.rev, got)
+		}
+		got := eval[[]string](t, ctx, topJS)
+		if len(got) < 2 || got[0] != "h1 "+tt.name || !strings.HasPrefix(got[1], "span.stat 1 hypercase changed") {
+			t.Errorf("from %s to %q: the header has %q, want %q, then 1 hypercase changed", tt.base, tt.rev, got, tt.name)
+		}
+		for _, e := range got[min(len(got), 1):] {
+			if !strings.HasPrefix(e, "span.stat ") {
+				t.Errorf("from %s to %q: the header has %q, past what changed", tt.base, tt.rev, e)
+			}
+		}
+		if got := eval[[]string](t, ctx, `[...document.querySelectorAll('#top h1 code')].map(c => c.title)`); !slices.Equal(got, tt.titles) {
+			t.Errorf("from %s to %q: the revisions' names are titled %q, want %q", tt.base, tt.rev, got, tt.titles)
+		}
+		text := eval[string](t, ctx, `document.getElementById('top').textContent`)
+		for _, not := range []string{"corpus root", m.Root, "registry format", "before", "after"} {
+			if strings.Contains(text, not) {
+				t.Errorf("from %s to %q: the header, %q, says %q", tt.base, tt.rev, text, not)
+			}
+		}
+	}
+}
+
+// wordsJS is a script whose value is what is wrong with each of
+// hypercase's own words the page shows, and the kinds of word it shows:
+// an outcome's, by its class, a language's, a gap's, one a click acts on,
+// and any other.
+const wordsJS = `(() => {
+	const bad = [], kinds = new Set();
+	for (const e of document.querySelectorAll('.fw, button.fwact')) {
+		if (!e.getClientRects().length) continue;
+		const s = getComputedStyle(e), p = getComputedStyle(e.parentElement);
+		const say = what => bad.push(what + ': ' + e.outerHTML.slice(0, 160));
+		for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+			if (s['border' + side + 'Style'] !== 'none' && s['border' + side + 'Width'] !== '0px') say('a border at its ' + side);
+			if (s['padding' + side] !== '0px') say('padding at its ' + side);
+		}
+		if (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && !['dl-add', 'dl-del', 'dl-chg'].some(c => e.classList.contains(c))) say('the background ' + s.backgroundColor);
+		if (s.textTransform !== 'none') say('text-transform ' + s.textTransform);
+		if (s.letterSpacing !== 'normal') say('letter-spacing ' + s.letterSpacing);
+		for (const f of ['fontSize', 'fontWeight', 'fontFamily']) if (s[f] !== p[f]) say(f + ' ' + s[f] + ', where its parent has ' + p[f]);
+		const st = [...e.classList].find(c => c.startsWith('s-'));
+		if (st && !e.textContent.startsWith(st.slice(2))) say('the outcome ' + st.slice(2) + ' in other words');
+		kinds.add(st || ['fwact', 'lang', 'gap'].find(c => e.classList.contains(c)) || 'fw');
+	}
+	return { bad, kinds: [...kinds].sort() };
+})()`
+
+// TestPlainWordsDrawn: each of hypercase's own words the page shows, of
+// one revision and of a change, in the header, the controls, the matrix
+// with every input's variants open, the legend, a test's popover, the case
+// modal and the to-do view, is plain text: no border, no padding, no
+// background but a delta's shade, no capitals, no spacing of its letters,
+// and the font of the words around it. An outcome's word says the outcome
+// in words, whatever its color.
+func TestPlainWordsDrawn(t *testing.T) {
+	t.Parallel()
+	g := langsToy(t)
+	g.Commit("the toy")
+	rewrite(t, g, langsPrices, map[string]string{
+		"out/evaluate/go/table.txt": "  |    A    |    B    |\n--+---------+---------+\n1 | 4       | 6       |\n2 | 11      |         |\n",
+	})
+	ctx := tab(t)
+	x := grid{t, ctx}
+	type words struct {
+		Bad   []string `json:"bad"`
+		Kinds []string `json:"kinds"`
+	}
+	kinds := map[string]bool{}
+	check := func(what string) {
+		t.Helper()
+		w := eval[words](t, ctx, wordsJS)
+		for _, b := range w.Bad {
+			t.Errorf("%s: a word has %s", what, b)
+		}
+		for _, k := range w.Kinds {
+			kinds[k] = true
+		}
+	}
+	for _, base := range []string{"", "HEAD"} {
+		page, m := serveAt(t, g, langsAt, base)
+		var archives []string
+		for _, rg := range m.Matrix.Rows {
+			for _, in := range rg.Inputs {
+				archives = append(archives, in.Archive)
+			}
+		}
+		x.load(withMatrix(page, map[string]any{"vo": archives, "ui": true, "ut": true}))
+		check(fmt.Sprintf("with base %q, the matrix", base))
+		eval[bool](t, ctx, `(`+headerJS("parse")+`.querySelector('button.name').click(), true)`)
+		if !until(t, ctx, `document.getElementById('pop').matches(':popover-open')`) {
+			t.Fatalf("with base %q, parse's popover doesn't open", base)
+		}
+		check(fmt.Sprintf("with base %q, parse's popover", base))
+		x.load(link(page, "sheet/prices#"+goTest("evaluate"), "", ""))
+		if !shown(t, ctx).Open {
+			t.Fatalf("with base %q, the modal of prices's case of evaluate/go doesn't open", base)
+		}
+		check(fmt.Sprintf("with base %q, the modal", base))
+		do(t, ctx, load(todo(page)), chromedp.WaitReady(`#todo`))
+		check(fmt.Sprintf("with base %q, the to-do view", base))
+	}
+	for _, k := range []string{"fw", "fwact", "lang", "s-passed"} {
+		if !kinds[k] {
+			t.Errorf("the page showed no word of the kind %s, and the test needs one: it showed %v", k, slices.Sorted(maps.Keys(kinds)))
+		}
+	}
+}
+
+// matrixJS is a script whose value is the matrix a tab shows, but for its
+// folds: each row's header, then each entry's tests, its classes and its
+// words, leaving out each row that folds others, and each entry of the
+// fold of tests.
+const matrixJS = `(() => {
+	const names = [...document.querySelectorAll('#matrix th.test')].map(th => th.querySelector('button.name').textContent);
+	const words = e => e.textContent.trim().replace(/\s+/g, ' ');
+	return [...document.querySelectorAll('#matrix tbody tr')].filter(tr => !tr.querySelector(':scope > th.fold')).map(tr => {
+		const th = tr.querySelector(':scope > th');
+		return [th ? words(th) : '', ...[...tr.querySelectorAll(':scope > td.c:not(.fold)')].map(td => {
+			const c = Number(td.dataset.rc.split(',')[1]);
+			return names.slice(c, c + td.colSpan).join('+') + ' [' + td.className + '] ' + words(td);
+		})].join(' | ');
+	});
+})()`
+
+// foldsJS is a script whose value counts what the matrix folds by: the rows
+// that fold inputs, those that fold an input's rows of variants, the fold
+// of tests, and the handles that open or close a fold.
+const foldsJS = `[document.querySelectorAll('#matrix th.rh.lvl0.fold').length, document.querySelectorAll('#matrix th.rh.lvl1.fold').length, document.querySelectorAll('#matrix th.cgroup.fold').length, document.querySelectorAll('#matrix [data-fold]').length]`
+
+// TestChangesWhole: given a base, a switch shows the whole matrix: every
+// input and every test either revision has, in the order the changes lay
+// them out, with every fold open and no fold, and the changes still
+// marked, each entry as the changes show it with every fold open. It shows
+// so a test in Go alone, one in Rust alone and those in both, entries
+// that show the languages apart, those that show them once, and those
+// that stand under several tests; a corpus in Go alone, or in Rust alone;
+// and an input only the base has. The header says the same in either.
+// The switch shows the changes by default, the page's link keeps which it
+// shows, and neither one revision's page nor the to-do view has it.
+func TestChangesWhole(t *testing.T) {
+	t.Parallel()
+	const table = "  |    A    |    B    |\n--+---------+---------+\n1 | 4       | 6       |\n2 | 11      |         |\n"
+	out := func(test, l string) string {
+		return archive.InputID{}.Out(archive.NewTestID(test, l), "table.txt").String()
+	}
+	ctx := tab(t)
+	x := grid{t, ctx}
+	const loop = langsAt + "/testdata/sheet/loop.txtar"
+	for _, tt := range []struct {
+		name  string
+		langs []string
+		gone  bool // the head has no loop
+	}{
+		{"go and rust", []string{lang.Go, rust}, false},
+		{"go", []string{lang.Go}, false},
+		{"rust", []string{rust}, false},
+		{"go, with an input only the base has", []string{lang.Go}, true},
+	} {
+		g := langsToy(t)
+		switch {
+		case len(tt.langs) == 2:
+			withAudit(t, g, lang.Go)
+			withAuditAs(t, g, rust, "inspect")
+		case tt.langs[0] == lang.Go:
+			withoutLang(t, g, rust)
+		default:
+			withoutLang(t, g, lang.Go)
+		}
+		g.Commit("the toy")
+		// Go's evaluate of prices changes, and not Rust's; each language's
+		// evaluate-iterative of twice changes alike; audit, which Go alone
+		// runs, of prices changes; and inspect, which Rust alone runs, of
+		// twice.
+		prices, twice := map[string]string{out("evaluate", tt.langs[0]): table}, map[string]string{}
+		for _, l := range tt.langs {
+			twice[out("evaluate-iterative", l)] = table
+		}
+		if len(tt.langs) == 2 {
+			prices[out("audit", lang.Go)] = table
+			twice[out("inspect", rust)] = table
+		}
+		rewrite(t, g, langsPrices, prices)
+		rewrite(t, g, langsTwice, twice)
+		if tt.gone {
+			if err := os.Remove(filepath.Join(g.Dir, filepath.FromSlash(loop))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		page, m := serveAt(t, g, langsAt, "HEAD")
+		var archives, names, gone, tests []string
+		for _, ro := range m.Changes.Rows {
+			for _, io := range ro.Inputs {
+				archives = append(archives, io.Archive)
+				names = append(names, strings.TrimSuffix(path.Base(io.Archive), ".txtar"))
+				if io.Gone {
+					gone = append(gone, io.Archive)
+				}
+			}
+		}
+		if want := map[bool][]string{true: {loop}}[tt.gone]; !slices.Equal(gone, want) {
+			t.Fatalf("%s: the inputs only the base has are %q, and the test needs %q", tt.name, gone, want)
+		}
+		for _, tg := range m.Changes.TestGroups {
+			for _, to := range tg.Tests {
+				tests = append(tests, to.Name)
+			}
+		}
+		x.load(withMatrix(page, map[string]any{"vo": archives}))
+		// Without loop, every test changed, in loop's hypercases, so no
+		// test folds.
+		testFolds := map[bool]int{false: 1, true: 0}[tt.gone]
+		if got := eval[[]int](t, ctx, foldsJS); got[0] != 1 || got[1] == 0 || got[2] != testFolds {
+			t.Fatalf("%s: the changes have %v rows that fold inputs, rows that fold variants and folds of tests, and the test needs one, some and %d", tt.name, got, testFolds)
+		}
+		top := eval[[]string](t, ctx, topJS)
+		x.load(withMatrix(page, map[string]any{"vo": archives, "ui": true, "ut": true, "uv": archives}))
+		open := eval[[]string](t, ctx, matrixJS)
+		x.load(withMatrix(page, map[string]any{"vo": archives, "show": "whole"}))
+		if got := eval[[]int](t, ctx, foldsJS); !slices.Equal(got, []int{0, 0, 0, 0}) {
+			t.Errorf("%s: the whole matrix has %v rows that fold inputs, rows that fold variants, folds of tests and handles of folds, want none", tt.name, got)
+		}
+		if got := eval[[]string](t, ctx, matrixJS); !slices.Equal(got, open) {
+			t.Errorf("%s: the whole matrix shows\n%s\nwant the changes with every fold open, but the folds\n%s", tt.name, strings.Join(got, "\n"), strings.Join(open, "\n"))
+		}
+		if got := eval[[]string](t, ctx, topJS); !slices.Equal(got, top) {
+			t.Errorf("%s: with the whole matrix, the header has %q, want what it has with the changes, %q", tt.name, got, top)
+		}
+		if got := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh.lvl0:not(.fold):not(.grp)')].map(th => (th.querySelector('button.name') || th.querySelector('code')).textContent)`); !slices.Equal(got, names) {
+			t.Errorf("%s: the whole matrix's inputs are %q, want every input, as the changes lay them out, %q", tt.name, got, names)
+		}
+		if got := x.tests(); !slices.Equal(got, tests) {
+			t.Errorf("%s: the whole matrix's tests are %q, want every test, as the changes lay them out, %q", tt.name, got, tests)
+		}
+		// entry is the classes of an entry of the whole matrix, by its
+		// row and test, how many tests it stands under, and how many
+		// languages' lines it has.
+		entry := func(archive string, n int, test string) string {
+			return eval[string](t, ctx, `(() => {
+				try {
+					const td = `+x.entryJS(archive, n, test)+`;
+					return td.className + ' ' + td.colSpan + ' ' + td.querySelectorAll('.side').length;
+				} catch (e) {
+					return 'none';
+				}
+			})()`)
+		}
+		changed := func(e string) bool { return strings.Contains(" "+e+" ", " changed ") }
+		if e := entry(langsPrices, 0, "evaluate"); !changed(e) || strings.HasSuffix(e, " 0") != (len(tt.langs) == 1) {
+			t.Errorf("%s: the whole matrix's entry of prices under evaluate is %q, want it marked changed, with a line of each language where there are two", tt.name, e)
+		}
+		if e := entry(langsTwice, 0, "evaluate-iterative"); !changed(e) || !strings.HasSuffix(e, " 0") {
+			t.Errorf("%s: the whole matrix's entry of twice under evaluate-iterative is %q, want it marked changed, shown once", tt.name, e)
+		}
+		for _, archive := range archives {
+			if archive == langsPrices || archive == langsTwice || slices.Contains(gone, archive) {
+				continue
+			}
+			if e := entry(archive, 0, "parse"); changed(e) || e == "none" {
+				t.Errorf("%s: the whole matrix's entry of %s under parse is %q, want it unmarked, with no change", tt.name, archive, e)
+			}
+		}
+		if got := eval[int](t, ctx, `[...document.querySelectorAll('#matrix td.c')].filter(td => td.colSpan > 1).length`); got == 0 {
+			t.Errorf("%s: no entry of the whole matrix stands under several tests, and the test needs one", tt.name)
+		}
+		if len(tt.langs) == 2 {
+			if e := entry(langsPrices, 0, "audit"); !changed(e) {
+				t.Errorf("%s: the whole matrix's entry of prices under audit, in Go alone, is %q, want it marked changed", tt.name, e)
+			}
+			if e := entry(langsTwice, 0, "inspect"); !changed(e) {
+				t.Errorf("%s: the whole matrix's entry of twice under inspect, in Rust alone, is %q, want it marked changed", tt.name, e)
+			}
+		}
+		if tt.name != "go and rust" {
+			continue
+		}
+		show := func() []string {
+			return eval[[]string](t, ctx, `[...document.querySelectorAll('#controls [data-set="show"]')].map(b => b.textContent + (b.classList.contains('on') ? ' on' : ''))`)
+		}
+		x.load(page)
+		if got, want := show(), []string{"changes on", "whole matrix"}; !slices.Equal(got, want) {
+			t.Errorf("the switch reads %q, want %q", got, want)
+		}
+		do(t, ctx, chromedp.Click(`#controls [data-set="show"][data-v="whole"]`))
+		if got, want := show(), []string{"changes", "whole matrix on"}; !slices.Equal(got, want) {
+			t.Errorf("after a click on whole matrix, the switch reads %q, want %q", got, want)
+		}
+		x.load(eval[string](t, ctx, `location.href`))
+		if got, want := show(), []string{"changes", "whole matrix on"}; !slices.Equal(got, want) {
+			t.Errorf("at the page's link, after a click on whole matrix, the switch reads %q, want %q", got, want)
+		}
+		if got := eval[[]int](t, ctx, foldsJS); !slices.Equal(got, []int{0, 0, 0, 0}) {
+			t.Errorf("at the page's link, after a click on whole matrix, the matrix has %v rows that fold inputs, rows that fold variants, folds of tests and handles of folds, want none", got)
+		}
+		do(t, ctx, chromedp.Click(`#controls [data-set="show"][data-v="changes"]`))
+		if got := eval[[]int](t, ctx, foldsJS); got[0] != 1 || got[2] != 1 {
+			t.Errorf("after a click on changes, the matrix has %v rows that fold inputs, rows that fold variants, folds of tests and handles of folds, want a row that folds inputs and a fold of tests", got)
+		}
+		count := func() []int {
+			return eval[[]int](t, ctx, `[document.querySelectorAll('#controls [data-set="show"]').length, document.querySelectorAll('#controls [data-set="view"]').length]`)
+		}
+		do(t, ctx, load(todo(page)), chromedp.WaitReady(`#todo`))
+		if got, want := count(), []int{0, 2}; !slices.Equal(got, want) {
+			t.Errorf("the to-do view has %d of the switch's buttons and %d of the view's, want %v", got[0], got[1], want)
+		}
+		one, _ := serveAt(t, g, langsAt, "")
+		x.load(one)
+		if got, want := count(), []int{0, 2}; !slices.Equal(got, want) {
+			t.Errorf("one revision's page has %d of the switch's buttons and %d of the view's, want %v", got[0], got[1], want)
+		}
 	}
 }

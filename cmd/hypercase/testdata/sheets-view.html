@@ -37,7 +37,6 @@
   --flash: #b07800;
   --act: #1a55c4;
   --act-line: #9db6e6;
-  --fw-fg: #4f4e48;
   --fw-line: #c9c8c0;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --prose: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
@@ -73,21 +72,20 @@
     --flash: #8a6d00;
     --act: #8fb4ff;
     --act-line: #3f5a8f;
-    --fw-fg: #c9c7bd;
     --fw-line: #4a4a45;
     color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; height: 100vh; }
-/* Three layers, each drawn one way everywhere. The framework's own words are outlined chips; an outcome's chip is in its color. */
-.fw { display: inline-block; font: 600 9.5px/13px system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--fw-fg); background: none; border: 1px solid var(--fw-line); border-radius: 3px; padding: 0 4px; vertical-align: 1px; white-space: nowrap; font-style: normal; }
-.fw.bad, .fw.s-panicked { color: var(--s-panicked); border-color: currentColor; }
-.fw.gap { color: var(--gap); border-color: currentColor; }
-.fw.s-passed { color: var(--s-passed); border-color: currentColor; }
-.fw.s-failed { color: var(--s-failed); border-color: currentColor; }
-.fw.s-stopped { color: var(--s-stopped); border-style: dashed; }
-.fw.s-skipped { color: var(--s-skipped); border-style: dashed; }
+/* Three layers, each drawn one way everywhere. The framework's own words are plain text, with no box; an outcome's word is in its color, and says the outcome without it. */
+.fw { font-style: normal; }
+.fw.bad, .fw.s-panicked { color: var(--s-panicked); }
+.fw.gap { color: var(--gap); }
+.fw.s-passed { color: var(--s-passed); }
+.fw.s-failed { color: var(--s-failed); }
+.fw.s-stopped { color: var(--s-stopped); }
+.fw.s-skipped { color: var(--s-skipped); }
 /* The project's names are monospace; its prose is set in a serif. */
 code, pre { font-family: var(--mono); font-size: 12px; }
 .prose { font-family: var(--prose); font-size: 13.5px; }
@@ -96,8 +94,12 @@ a, button.link, button.name { color: var(--act); text-decoration: underline; tex
 button.link, button.name { background: none; border: 0; padding: 0; }
 button.name { font-family: var(--mono); font-size: 12px; }
 a:hover, button.link:hover, button.name:hover { text-decoration-color: var(--act); }
-button.ax, button.fwact { display: inline-block; font: 600 9.5px/13px system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--act); background: none; border: 1px solid var(--act-line); border-radius: 3px; padding: 0 4px; cursor: pointer; white-space: nowrap; vertical-align: 1px; }
-button.ax:hover, button.fwact:hover { border-color: var(--act); }
+/* A framework word a click acts on is plain text too, drawn as a link. */
+button.fwact { color: var(--act); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--act-line); text-underline-offset: 2px; }
+button.fwact:hover { text-decoration-color: var(--act); }
+/* An axis's handle is a button: it opens and closes the axis. */
+button.ax { display: inline-block; color: var(--act); background: none; border: 1px solid var(--act-line); border-radius: 3px; padding: 0 5px; cursor: pointer; white-space: nowrap; }
+button.ax:hover { border-color: var(--act); }
 button.ax.open { border-color: var(--act); box-shadow: inset 0 0 0 1px var(--act); }
 h3 { font-size: 15px; margin: 4px 0 8px; font-weight: 600; }
 h4 { font-size: 13px; margin: 14px 0 6px; font-weight: normal; }
@@ -110,10 +112,13 @@ button { font: inherit; color: inherit; }
 .removed { color: var(--muted); }
 .hint { color: var(--muted); }
 
-/* The page's header and controls */
-header { padding: 8px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+/* The page's header, hypercase's mark and then the view, named in words, and its overview; and the controls */
+header { padding: 8px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
+header > svg { flex: none; width: 28px; height: 28px; border-radius: 5px; }
+#top { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; min-width: 0; }
 header h1 { font-size: 15px; margin: 0; }
-/* A revision is named before or after, by the name it was given and its subject; its hash is secondary. */
+header h1 code { font-size: 14px; }
+/* A hash is secondary to the name a revision was given. */
 .hash { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 #controls { padding: 6px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
 #controls .ctl, #controls label { display: inline-flex; gap: 6px; align-items: center; }
@@ -174,12 +179,12 @@ table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
 table.hx tr.within > th.rh, table.hx td.within { border-bottom-style: dotted; }
 table.hx td.child1 { padding-left: 22px; }
 table.hx td.child2 { padding-left: 40px; }
-/* A test's languages are framework words, quiet. An entry that shows a test's languages apart shows each on a line of its own, after its language, in a gutter: each language's chip is as wide as the widest, --lang-w, its name centered, and a rule right of the chips runs down the entry's lines unbroken. A line that wraps wraps right of the rule. */
+/* A test's languages are framework words, quiet. An entry that shows a test's languages apart shows each on a line of its own, after its language, in a gutter: each language's word is as wide as the widest, --lang-w, centered, and a rule right of the words runs down the entry's lines unbroken. A line that wraps wraps right of the rule. */
 .fw.lang { color: var(--muted); }
 :root { --lang-w: 40px; }
 table.hx td .side { display: block; position: relative; padding-left: calc(var(--lang-w) + 16px); }
 table.hx td .side + .side { padding-top: 3px; }
-table.hx td .side > :first-child { width: var(--lang-w); margin-left: calc(-16px - var(--lang-w)); margin-right: 12px; text-align: center; }
+table.hx td .side > :first-child { display: inline-block; width: var(--lang-w); margin-left: calc(-16px - var(--lang-w)); margin-right: 12px; text-align: center; }
 table.hx td .side::before { content: ""; position: absolute; left: calc(var(--lang-w) + 6px); top: 0; bottom: 0; border-left: 2px solid var(--fw-line); }
 /* A cross-check: each of its tests names it under the test's name, and each of their entries carries its sign at the entry's right, in the standing's color. */
 table.hx th.test .crosscheck { font-weight: normal; margin-top: 3px; }
@@ -317,7 +322,7 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 #case details.sf > summary .sdesc { display: block; margin: 1px 0 0 1.1em; }
 /* A file morphism's stage names its product's files and its case's outputs, each group above its first file. */
 #case .sgroup { margin: 10px 0 0; }
-.fw.pair { background: none; border: 1px solid var(--hl); color: var(--hl); line-height: 13px; }
+.fw.pair { color: var(--hl); }
 #case .chroma, #case .gonebody pre { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 6px 0; overflow: auto; margin: 2px 0; white-space: pre; }
 #case .chroma .line { display: block; padding: 0 8px; }
 #case .chroma .ln { color: var(--muted); display: inline-block; min-width: 3ch; margin-right: 8px; text-align: right; user-select: none; }
@@ -356,9 +361,9 @@ code.dl-add, code.dl-del, code.dl-chg { padding: 0 3px; border-radius: 3px; }
 #case .dim .val .cl { display: block; }
 #case .dim .val .cl + .cl { margin-top: 4px; }
 #case .dim.d-input .val code { font-size: 15px; font-weight: 600; }
-#case .dim.d-problem .lab .fw { color: var(--bad); border-color: currentColor; }
+#case .dim.d-problem .lab .fw { color: var(--bad); }
 
-/* The to-do view: an index of the lists beside them; each list a section under a title; its groups under chips; a case a line, its columns aligned across the list. */
+/* The to-do view: an index of the lists beside them; each list a section under a title; its groups under headings; a case a line, its columns aligned across the list. */
 #app[data-view="todo"] #matrix-pane, #app[data-view="matrix"] #todo-pane { display: none; }
 #todo-pane { overflow: auto; }
 #todo { display: grid; grid-template-columns: 13.5em minmax(0, 1fr); gap: 0 32px; align-items: start; max-width: 1280px; }
@@ -575,7 +580,15 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
 </style>
 </head>
 <body>
-<header id="top"></header>
+<header><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="hypercase">
+<defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect width="120" height="120" fill="#0c0a1f"/>
+<g fill="none" stroke-linejoin="round" stroke-linecap="round">
+<g filter="url(#glow)"><g stroke="#ff3fd4" stroke-width="3.5" opacity=".5"><path d="M50 28.38V22.12Q50 19 53.12 19H66.88Q70 19 70 22.12V28.38" fill="none"/><rect x="32.5" y="28.38" width="55" height="40" rx="6.25" fill="#0c0a1f"/></g><g stroke="#ff3fd4" stroke-width="5"><path d="M50 36.88V30.62Q50 27.5 53.12 27.5H66.88Q70 27.5 70 30.62V36.88" fill="none"/><rect x="32.5" y="36.88" width="55" height="40" rx="6.25" fill="#0c0a1f"/></g><g stroke="#ff3fd4" stroke-width="3.5" opacity=".5"><path d="M50 62.38V56.12Q50 53 53.12 53H66.88Q70 53 70 56.12V62.38" fill="none"/><rect x="32.5" y="62.38" width="55" height="40" rx="6.25" fill="#0c0a1f"/></g><g stroke="#ff3fd4" stroke-width="5"><path d="M50 53.88V47.62Q50 44.5 53.12 44.5H66.88Q70 44.5 70 47.62V53.88" fill="none"/><rect x="32.5" y="53.88" width="55" height="40" rx="6.25" fill="#0c0a1f"/></g><g stroke="#2ef2ff" stroke-width="3.5" opacity=".5"><path d="M30 45.38V39.12Q30 36 33.12 36H46.88Q50 36 50 39.12V45.38" fill="none"/><rect x="12.5" y="45.38" width="55" height="40" rx="6.25" fill="#0c0a1f"/></g><g stroke="#2ef2ff" stroke-width="5"><path d="M40 45.38V39.12Q40 36 43.12 36H56.88Q60 36 60 39.12V45.38" fill="none"/><rect x="22.5" y="45.38" width="55" height="40" rx="6.25" fill="#0c0a1f"/></g><g stroke="#2ef2ff" stroke-width="3.5" opacity=".5"><path d="M70 45.38V39.12Q70 36 73.12 36H86.88Q90 36 90 39.12V45.38" fill="none"/><rect x="52.5" y="45.38" width="55" height="40" rx="6.25" fill="#0c0a1f"/></g><g stroke="#2ef2ff" stroke-width="5"><path d="M60 45.38V39.12Q60 36 63.12 36H76.88Q80 36 80 39.12V45.38" fill="none"/><rect x="42.5" y="45.38" width="55" height="40" rx="6.25" fill="#0c0a1f"/></g></g>
+<g stroke="#efeaff" stroke-width="6.5"><path d="M50 45.38V39.12Q50 36 53.12 36H66.88Q70 36 70 39.12V45.38" fill="none"/><rect x="32.5" y="45.38" width="55" height="40" rx="6.25" fill="#0c0a1f"/></g>
+</g>
+</svg>
+<div id="top"></div></header>
 <div id="controls"></div>
 <main id="app">
 <section id="todo-pane" aria-label="To do"><div id="todo"></div></section>
@@ -598,7 +611,9 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
 // the page starts from what changed since it: it shows the inputs and
 // the tests with a changed hypercase, most significant first,
 // as the model orders them, and those with none fold into one summary per
-// axis; the side pane shows a changed case's diff.
+// axis; the side pane shows a changed case's diff. A switch shows instead
+// the whole matrix: every input and every test either revision has, in the
+// same order, with every fold open, and no fold, and the changes marked.
 // The page opens on the matrix. The other view, a switch away, is the
 // to-do view: the model's lists of what to do about the revision, or the
 // change, a case a line.
@@ -638,9 +653,10 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // dl lists pairs, each a framework word, or a key's HTML, and a value.
   const dl = pairs => '<dl>' + pairs.filter(p => p).map(([k, v]) => `<dt>${typeof k === 'string' ? fw(k) : k.html}</dt><dd>${v}</dd>`).join('') + '</dl>';
   // The page draws its three layers apart: fw is a word of hypercase's
-  // own, a chip; nm is a name from the project, monospace; prose is the
-  // project's prose. Whatever a click acts on takes the act color, from
-  // whichever layer it comes, and nothing else does.
+  // own, plain text, with no box; nm is a name from the project,
+  // monospace; prose is the project's prose. Whatever a click acts on
+  // takes the act color, from whichever layer it comes, and nothing else
+  // does.
   const fw = (t, cls, title) => `<span class="fw${cls ? ' ' + cls : ''}"${title ? ` title="${esc(title)}"` : ''}>${esc(t)}</span>`;
   const nm = t => `<code>${esc(t)}</code>`;
   const prose = h => h ? `<span class="prose">${h}</span>` : '';
@@ -862,13 +878,15 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     }
   }
   if ([...inputAxes.keys(), ...goneInputs.keys()].some(k => expandable('v', k))) levelAxes.add('v');
-  // The page names the two revisions it compares before and after, never
-  // by a hash: revTitle says which revision each is, by the name it was
-  // given, unless that is its commit's hash, its commit's subject and its
-  // hash's first digits; revLabel says it in the header, the hash muted.
+  // The page calls the two revisions it compares before and after:
+  // revTitle says which revision each is, by the name it was given, unless
+  // that is its commit's hash, its commit's subject and its hash's first
+  // digits. revName names a revision in the header's words: the working
+  // tree, or by the name it was given, or, where that is its commit's hash,
+  // by the hash's first 12 digits, titled with revTitle.
   const isHash = r => !!r.name && /^[0-9a-f]+$/i.test(r.name) && r.commit.startsWith(r.name.toLowerCase());
   const revTitle = r => r.commit ? [isHash(r) ? '' : r.name, r.subject, r.commit.slice(0, 12)].filter(Boolean).join(' · ') : 'the working tree';
-  const revLabel = r => r.commit ? `${isHash(r) ? '' : nm(r.name) + ' '}${r.subject ? prose(esc(r.subject)) + ' ' : ''}<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : fw('working tree');
+  const revName = r => r.commit ? `<code title="${esc(revTitle(r))}">${esc(isHash(r) ? r.commit.slice(0, 12) : r.name)}</code>` : 'the working tree';
   const REV = { before: C ? C.base : null, after: M.rev };
   const side = s => fw(s, 'rev', revTitle(REV[s]));
   // problemsAt says how many problems hypercase found with the corpus at a
@@ -1005,7 +1023,9 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
 
   // ---- state, kept in the location's hash ----
   // ui and ut show the inputs and the tests with no change, and uv each
-  // input's variants with none, where a base is given.
+  // input's variants with none, where a base is given; show is what the
+  // matrix shows there, the changes, with those folded, or the whole
+  // matrix, with every fold open.
   // sel is the case the modal shows, as [archive, input, test], test ""
   // for a variant's input view; l and r the stages its handles are at, by
   // ID, null for the path's last two; dm the diff the reader picked for
@@ -1013,7 +1033,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // view is the view the page shows, todo or matrix; tp are the to-do
   // items whose prose shows, by key, and tw the to-do lists whose
   // explanation does.
-  const S = { view: 'matrix', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
+  const S = { view: 'matrix', show: 'changes', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
   let act = null; // a click the hash asks the page to make once, as it loads
   // The hash is a query: view, matrix where the page shows the matrix;
   // case, the modal's case by its address, l and r its handles' stages, dm
@@ -1026,7 +1046,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   try {
     const h = S.view === 'matrix' ? JSON.parse(Q.get('m') || 'null') : null;
     if (h) {
-      if (C) { S.ui = h.ui === true; S.ut = h.ut === true; if (Array.isArray(h.uv)) S.uv = new Set(h.uv.filter(a => inputOrder.has(a))); }
+      if (C) { S.ui = h.ui === true; S.ut = h.ut === true; if (Array.isArray(h.uv)) S.uv = new Set(h.uv.filter(a => inputOrder.has(a))); if (h.show === 'changes' || h.show === 'whole') S.show = h.show; }
       if (h.mode === 'expand' || h.mode === 'align') S.mode = h.mode;
       if (['expand', 'drill'].includes(h.click)) S.click = h.click;
       // An axis is kept open only where it opens: for an input or a test
@@ -1056,7 +1076,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   if (!isShown(S.sel)) S.sel = null;
   const remember = () => {
     const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], align: S.align, pop: S.pop };
-    if (C) Object.assign(h, { ui: S.ui, ut: S.ut, uv: [...S.uv] });
+    if (C) Object.assign(h, { show: S.show, ui: S.ui, ut: S.ut, uv: [...S.uv] });
     const q = [];
     if (S.view === 'todo') q.push('view=todo');
     // Only a case the model gives an address goes in the link.
@@ -1069,32 +1089,19 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     if (S.view === 'matrix') q.push('m=' + encodeURIComponent(JSON.stringify(h)));
     try { history.replaceState(null, '', '#' + q.join('&')); } catch (e) { /* history this page can't write */ }
   };
+  // whole reports whether the matrix shows the whole matrix, where a base
+  // is given: every fold open, and no fold. uiOpen, utOpen and
+  // uvOpen report whether the matrix shows what a fold folds: the inputs
+  // with no change, the tests with none, and an input's rows of variants
+  // with none, by its archive.
+  const whole = () => !!C && S.show === 'whole';
+  const uiOpen = () => S.ui || whole(), utOpen = () => S.ut || whole(), uvOpen = k => S.uv.has(k) || whole();
 
-  // ---- the page's header: the revision and its overview ----
+  // ---- the page's header: the view, in words, and its overview ----
+  // The header names the view: one revision as it is, by its name and its
+  // subject, or the changes from one revision to another, by their names.
   function renderTop() {
-    let nInputs = 0, hc = 0, withCases = 0, cases = 0, na = 0, failed = 0, gaps = 0;
-    for (const g of X.rows) for (const i of g.inputs) {
-      nInputs++;
-      // A known gap that marks a perturbation's variant itself counts
-      // once, apart from its cases.
-      for (const v of i.variants) {
-        const r = rows.get(v.input);
-        if (r && r.gap && !r.gapClosed && !r.gapUnrecorded) gaps++;
-      }
-      // A hypercase is an input's and a test's, whichever languages run
-      // the test: reached where some language's part is, and with cases
-      // where some part has one. Cases count in each language.
-      const of = new Map(); // a test's key → whether reached, whether with cases
-      i.hypercases.forEach((h, ti) => {
-        const k = laneOf.get(X.tests[ti]).k, o = of.get(k) || { reached: false, cases: false };
-        of.set(k, o);
-        if (h.unreached) return;
-        o.reached = true; o.cases = o.cases || !!h.cases;
-        cases += h.cases; na += h.na;
-        failed += h.failed; gaps += h.gaps;
-      });
-      for (const o of of.values()) if (o.reached) { hc++; if (o.cases) withCases++; }
-    }
+    const problems = M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '';
     if (C) {
       // Given a base, the header says what changed: the hypercases, by
       // mark and by kind, as the model counts them, what folds, the corpus
@@ -1109,22 +1116,37 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       const folded = [[C.unchanged, fw('unchanged')], [C.unreached, fw('unreached', '', why)]]
         .filter(([o]) => o.inputs || o.tests).map(([o, w]) => `${axes(o)} ${w}`);
       document.getElementById('top').innerHTML =
-        `<h1>hypercase view</h1><span class="revs">${side('before')} ${revLabel(C.base)} → ${side('after')} ${revLabel(M.rev)}</span>` +
-        `<span>${fw('corpus root')} ${nm(M.root)}</span><span>${fw('registry format')} ${M.format}</span>` +
+        `<h1>Changes from ${revName(C.base)} to ${revName(M.rev)}</h1>` +
         `<span class="stat">${count(changed, 'hypercase')} ${fw('changed')}${changed ? ` · ${byMark} · ${byKind}` : ''}</span>` +
         (folded.length ? `<span class="stat">${folded.join(' · ')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
         (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed case')} in no hypercase</button>` : '') +
         (C.problems.length ? `<button class="link" ${data('pop', ['problems', 'base'])} title="${esc(PROBLEMS + '\n' + revTitle(C.base))}">${problemsAt(C.base, C.problems.length)}</button>` : '') +
-        (M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '');
+        problems;
       return;
     }
+    // A case is where a variant of an input, its base or another, meets a
+    // test, in one language, as each hypercase counts its cases: not one
+    // the test's probe skipped, one where the input stopped at a morphism,
+    // or one with no outcome. Each language's cases count apart. A
+    // hypercase is an input's and a test's, whichever languages run the
+    // test, where the test reaches the input in some language, as the model
+    // says: the test's type is reached from the input's corpus's, and the
+    // test runs over the corpus. It counts whether or not any of its
+    // variants is a case.
+    let hc = 0, cases = 0;
+    for (const g of X.rows) for (const i of g.inputs) {
+      const reached = new Set(); // the keys of the tests that reach the input
+      i.hypercases.forEach((h, ti) => {
+        if (h.unreached) return;
+        reached.add(laneOf.get(X.tests[ti]).k);
+        cases += h.cases;
+      });
+      hc += reached.size;
+    }
+    const name = M.rev.commit ? revName(M.rev) + (M.rev.subject ? ' ' + prose(esc(M.rev.subject)) : '') : 'The working tree';
     document.getElementById('top').innerHTML =
-      `<h1>hypercase view</h1><span class="revs">${revLabel(M.rev)}</span>` +
-      `<span>${fw('corpus root')} ${nm(M.root)}</span><span>${fw('registry format')} ${M.format}</span>` +
-      `<span class="stat">${count(nInputs, 'input')} × ${count(tests.length, 'test')} · ${count(hc, 'hypercase')} · ${withCases} ${fw('with cases')} · ${count(cases, 'case')}${na ? ` · ${na} ${fw('n/a')}` : ''}` +
-      ` · ${failed ? `<b class="bad">${failed}</b> ${fw('failed', 'bad')}` : `0 ${fw('failed')}`} · ${count(gaps, 'known gap')}</span>` +
-      (M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '');
+      `<h1>${name}</h1><span class="stat">${count(cases, 'case')} · ${count(hc, 'hypercase')}</span>` + problems;
   }
 
   // ---- the controls: modes, what a click does, and the level controls ----
@@ -1162,6 +1184,12 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   function renderControls() {
     let html = `<span class="ctl">${fw('view')} ${seg('view', S.view, [['matrix', 'matrix', 'every input against every test'], ['todo', 'to do', 'what to do, a case a line']])}</span>`;
     if (S.view !== 'matrix') { document.getElementById('controls').innerHTML = html; return; }
+    // Given a base, the matrix shows the changes, or the whole matrix of the
+    // later revision.
+    if (C) html += `<span class="ctl">${fw('show')} ${seg('show', S.show, [
+      ['changes', 'changes', 'what changed; the inputs and the tests with no change fold'],
+      ['whole', 'whole matrix', 'every input and every test, with every fold open, and the changes marked'],
+    ])}</span>`;
     html += `<span class="ctl">${fw('rows')} ${seg('mode', S.mode, [['expand', 'inputs', 'expand inputs'], ['align', 'align', 'align a variant']])}</span>`;
     if (S.mode === 'align') {
       html += `<label>${fw('variant')} <select data-f="align"><option value="">pick one</option>` + alignOptions().map(o =>
@@ -1205,8 +1233,9 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // test only the base has, in every language, shows on its own, gone.
   // testShown reports whether the matrix shows a test's display test,
   // as the model lays it out: given a base, one that changed or that only
-  // one revision has in some language, or, where ut shows them, any.
-  const testShown = to => !!(to.mark || to.langs.some(l => l.gone || l.new) || S.ut);
+  // one revision has in some language, or, where ut shows them, any. The
+  // whole matrix shows every test, and no fold of them.
+  const testShown = to => !!(to.mark || to.langs.some(l => l.gone || l.new) || utOpen());
   function displayTests() {
     const out = [], groups = [];
     const push = (tg, gi, type, t, lanes, order) => {
@@ -1232,7 +1261,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
         else push(tg, co.group, co.type, X.testGroups[co.group].tests.find(t => t.name === to.name), lanes, to);
       }
     }
-    if (C.unchanged.tests || C.unreached.tests) {
+    if (!whole() && (C.unchanged.tests || C.unreached.tests)) {
       groups.push({ fold: true });
       out.push({ tg: groups.length - 1, g: -1, test: '', name: '', tv: null, fold: true });
     }
@@ -1249,8 +1278,9 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // only the base has; an input's rows of variants are those with a
   // variant that changed, then a row, vfold, that folds those with none,
   // which follow it where uv shows them; and a last row, ifold, folds the
-  // inputs with no change, where there are any. dtests are the display
-  // tests the matrix shows.
+  // inputs with no change, where there are any. The whole matrix shows
+  // every input and every row of variants, and no fold. dtests are the
+  // display tests the matrix shows.
   const variantRowOf = (at, r) => {
     const h = r.parts.find(p => !p.gone);
     return h ? { kind: 'variant', ...at, v: h.v, p: null, rk: r.rk, parts: r.parts } : { kind: 'gone', ...at, gone: r.parts[0].gone, rk: r.rk, parts: r.parts };
@@ -1261,7 +1291,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   const changedRows = (io, vs, gvs) => [...new Set(io.variants.map(c => vs.find(v => v.input === c) || gvs.find(v => v.input === c)).filter(Boolean).map(rowKey))];
   function displayRows(dtests) {
     const out = [];
-    const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || io.gone || io.new || S.ui) }))
+    const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || io.gone || io.new || uiOpen()) }))
       : X.rows.map((g, gi) => ({ g: gi, type: g.type, ins: g.inputs.map(i => ({ archive: i.archive })) }));
     for (const grp of groups) {
       const gi = grp.g;
@@ -1284,8 +1314,8 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
           const ks = changedRows(io, [], gin.variants);
           for (const k of ks) out.push(variantRowOf(at, all.get(k)));
           if (io.unchanged || io.unreached) {
-            out.push({ kind: 'vfold', g: gi, input, gi: gin, v: null, p: null, n: io.unchanged, u: io.unreached });
-            if (S.uv.has(io.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) out.push(variantRowOf(at, r));
+            if (!whole()) out.push({ kind: 'vfold', g: gi, input, gi: gin, v: null, p: null, n: io.unchanged, u: io.unreached });
+            if (uvOpen(io.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) out.push(variantRowOf(at, r));
           }
           continue;
         }
@@ -1318,12 +1348,12 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
         const ks = changedRows(io, input.variants, gvs);
         for (const k of ks) variantRow(all.get(k));
         if (io.unchanged || io.unreached) {
-          out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged, u: io.unreached });
-          if (S.uv.has(input.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) variantRow(r);
+          if (!whole()) out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged, u: io.unreached });
+          if (uvOpen(input.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) variantRow(r);
         }
       }
     }
-    if (C && (C.unchanged.inputs || C.unreached.inputs)) out.push({ kind: 'ifold', g: -1, n: C.unchanged.inputs, u: C.unreached.inputs });
+    if (C && !whole() && (C.unchanged.inputs || C.unreached.inputs)) out.push({ kind: 'ifold', g: -1, n: C.unchanged.inputs, u: C.unreached.inputs });
     return out;
   }
 
@@ -1779,7 +1809,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     return `${MARKS[ch.mark]}: ${ch.kinds.map(k => `${k.n} ${k.kind}`).join(', ')}${t ? ` (cases: ${t})` : ''}`;
   }
   // outcomeHTML is an outcome as an entry shows it, from its file on one
-  // line: the verdict as a chip, and its detail, a stopped one's morphism
+  // line: the verdict as a word, and its detail, a stopped one's morphism
   // as a name; then the codes of the error it wrote, as names. It leaves
   // out the reads, which a case's reads entry gives.
   function outcomeHTML(o) {
@@ -1991,7 +2021,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       html += '</tr>';
     });
     html += '</tbody></table>';
-    if (C && !C.hypercases.length) html = `<p class="hint">No hypercase changed from ${side('before')} to ${side('after')}. The inputs and the tests fold below; each fold opens.</p>` + html;
+    if (C && !C.hypercases.length) html = `<p class="hint">No hypercase changed from ${side('before')} to ${side('after')}.${whole() ? '' : ' The inputs and the tests fold below; each fold opens.'}</p>` + html;
     if (S.mode === 'align' && !S.align) html = '<p class="hint">Pick a variant above: its row in every input that has it shows, aligned.</p>' + html;
     document.getElementById('matrix').innerHTML = html;
   }
@@ -2120,7 +2150,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     const dot = io && io.mark ? markDot(io.mark) : '';
     if (r.kind === 'goneinput') {
       const n = r.gi.variants.length;
-      const handle = expandable('v', input.archive) ? `<span class="axes"><button class="ax${r.vOpen ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="its variants before: those that changed, then a fold of the rest">${r.vOpen ? '▾' : '▸'} ${plural(n, 'variant')}</button></span>` : '';
+      const handle = expandable('v', input.archive) ? `<span class="axes"><button class="ax${r.vOpen ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="its variants before${whole() ? '' : ': those that changed, then a fold of the rest'}">${r.vOpen ? '▾' : '▸'} ${plural(n, 'variant')}</button></span>` : '';
       return `<th class="rh lvl0 gone${only('before').cls}"${only('before').title}>${dot}${nm(inputLabel(input))}${handle}</th>`;
     }
     if (r.kind === 'input') {
@@ -2160,7 +2190,11 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     const marks = C
       ? group('result after the change', ['failed', 'gap', 'passed'].map(m => item(dot(m), m, { failed: 'a case fails', gap: 'a known gap opened or moved, or a gap removed', passed: 'no case fails' }[m])))
       : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('gap'), 'gap', 'a known gap: a gap marks a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
+    // Before and after are the two revisions the page compares, which the
+    // header names.
     const deltas = C ? [group('what changed', [
+      item('', 'before', revTitle(C.base)),
+      item('', 'after', revTitle(M.rev)),
       item('<span class="kg dl-add">name</span>', '', 'added, or only after'),
       item('<span class="kg dl-del">name</span>', '', 'removed, or only before'),
       item('<span class="kg dl-chg">name</span>', '', 'changed'),
@@ -3488,8 +3522,8 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   document.addEventListener('mouseover', e => relate(e.target));
   document.addEventListener('focusin', e => relate(e.target));
 
-  // The chips in a split entry's gutter are as wide as the widest of the
-  // languages' chips, and no narrower than 40px.
+  // The languages' words in a split entry's gutter are as wide as the
+  // widest of them, and no narrower than 40px.
   {
     const probe = document.createElement('div');
     probe.style.cssText = 'position: absolute; visibility: hidden';

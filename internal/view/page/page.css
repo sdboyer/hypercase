@@ -29,7 +29,6 @@
   --flash: #b07800;
   --act: #1a55c4;
   --act-line: #9db6e6;
-  --fw-fg: #4f4e48;
   --fw-line: #c9c8c0;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --prose: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
@@ -65,21 +64,20 @@
     --flash: #8a6d00;
     --act: #8fb4ff;
     --act-line: #3f5a8f;
-    --fw-fg: #c9c7bd;
     --fw-line: #4a4a45;
     color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; height: 100vh; }
-/* Three layers, each drawn one way everywhere. The framework's own words are outlined chips; an outcome's chip is in its color. */
-.fw { display: inline-block; font: 600 9.5px/13px system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--fw-fg); background: none; border: 1px solid var(--fw-line); border-radius: 3px; padding: 0 4px; vertical-align: 1px; white-space: nowrap; font-style: normal; }
-.fw.bad, .fw.s-panicked { color: var(--s-panicked); border-color: currentColor; }
-.fw.gap { color: var(--gap); border-color: currentColor; }
-.fw.s-passed { color: var(--s-passed); border-color: currentColor; }
-.fw.s-failed { color: var(--s-failed); border-color: currentColor; }
-.fw.s-stopped { color: var(--s-stopped); border-style: dashed; }
-.fw.s-skipped { color: var(--s-skipped); border-style: dashed; }
+/* Three layers, each drawn one way everywhere. The framework's own words are plain text, with no box; an outcome's word is in its color, and says the outcome without it. */
+.fw { font-style: normal; }
+.fw.bad, .fw.s-panicked { color: var(--s-panicked); }
+.fw.gap { color: var(--gap); }
+.fw.s-passed { color: var(--s-passed); }
+.fw.s-failed { color: var(--s-failed); }
+.fw.s-stopped { color: var(--s-stopped); }
+.fw.s-skipped { color: var(--s-skipped); }
 /* The project's names are monospace; its prose is set in a serif. */
 code, pre { font-family: var(--mono); font-size: 12px; }
 .prose { font-family: var(--prose); font-size: 13.5px; }
@@ -88,8 +86,12 @@ a, button.link, button.name { color: var(--act); text-decoration: underline; tex
 button.link, button.name { background: none; border: 0; padding: 0; }
 button.name { font-family: var(--mono); font-size: 12px; }
 a:hover, button.link:hover, button.name:hover { text-decoration-color: var(--act); }
-button.ax, button.fwact { display: inline-block; font: 600 9.5px/13px system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--act); background: none; border: 1px solid var(--act-line); border-radius: 3px; padding: 0 4px; cursor: pointer; white-space: nowrap; vertical-align: 1px; }
-button.ax:hover, button.fwact:hover { border-color: var(--act); }
+/* A framework word a click acts on is plain text too, drawn as a link. */
+button.fwact { color: var(--act); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--act-line); text-underline-offset: 2px; }
+button.fwact:hover { text-decoration-color: var(--act); }
+/* An axis's handle is a button: it opens and closes the axis. */
+button.ax { display: inline-block; color: var(--act); background: none; border: 1px solid var(--act-line); border-radius: 3px; padding: 0 5px; cursor: pointer; white-space: nowrap; }
+button.ax:hover { border-color: var(--act); }
 button.ax.open { border-color: var(--act); box-shadow: inset 0 0 0 1px var(--act); }
 h3 { font-size: 15px; margin: 4px 0 8px; font-weight: 600; }
 h4 { font-size: 13px; margin: 14px 0 6px; font-weight: normal; }
@@ -102,10 +104,13 @@ button { font: inherit; color: inherit; }
 .removed { color: var(--muted); }
 .hint { color: var(--muted); }
 
-/* The page's header and controls */
-header { padding: 8px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+/* The page's header, hypercase's mark and then the view, named in words, and its overview; and the controls */
+header { padding: 8px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
+header > svg { flex: none; width: 28px; height: 28px; border-radius: 5px; }
+#top { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; min-width: 0; }
 header h1 { font-size: 15px; margin: 0; }
-/* A revision is named before or after, by the name it was given and its subject; its hash is secondary. */
+header h1 code { font-size: 14px; }
+/* A hash is secondary to the name a revision was given. */
 .hash { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 #controls { padding: 6px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
 #controls .ctl, #controls label { display: inline-flex; gap: 6px; align-items: center; }
@@ -166,12 +171,12 @@ table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
 table.hx tr.within > th.rh, table.hx td.within { border-bottom-style: dotted; }
 table.hx td.child1 { padding-left: 22px; }
 table.hx td.child2 { padding-left: 40px; }
-/* A test's languages are framework words, quiet. An entry that shows a test's languages apart shows each on a line of its own, after its language, in a gutter: each language's chip is as wide as the widest, --lang-w, its name centered, and a rule right of the chips runs down the entry's lines unbroken. A line that wraps wraps right of the rule. */
+/* A test's languages are framework words, quiet. An entry that shows a test's languages apart shows each on a line of its own, after its language, in a gutter: each language's word is as wide as the widest, --lang-w, centered, and a rule right of the words runs down the entry's lines unbroken. A line that wraps wraps right of the rule. */
 .fw.lang { color: var(--muted); }
 :root { --lang-w: 40px; }
 table.hx td .side { display: block; position: relative; padding-left: calc(var(--lang-w) + 16px); }
 table.hx td .side + .side { padding-top: 3px; }
-table.hx td .side > :first-child { width: var(--lang-w); margin-left: calc(-16px - var(--lang-w)); margin-right: 12px; text-align: center; }
+table.hx td .side > :first-child { display: inline-block; width: var(--lang-w); margin-left: calc(-16px - var(--lang-w)); margin-right: 12px; text-align: center; }
 table.hx td .side::before { content: ""; position: absolute; left: calc(var(--lang-w) + 6px); top: 0; bottom: 0; border-left: 2px solid var(--fw-line); }
 /* A cross-check: each of its tests names it under the test's name, and each of their entries carries its sign at the entry's right, in the standing's color. */
 table.hx th.test .crosscheck { font-weight: normal; margin-top: 3px; }
@@ -309,7 +314,7 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 #case details.sf > summary .sdesc { display: block; margin: 1px 0 0 1.1em; }
 /* A file morphism's stage names its product's files and its case's outputs, each group above its first file. */
 #case .sgroup { margin: 10px 0 0; }
-.fw.pair { background: none; border: 1px solid var(--hl); color: var(--hl); line-height: 13px; }
+.fw.pair { color: var(--hl); }
 #case .chroma, #case .gonebody pre { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 6px 0; overflow: auto; margin: 2px 0; white-space: pre; }
 #case .chroma .line { display: block; padding: 0 8px; }
 #case .chroma .ln { color: var(--muted); display: inline-block; min-width: 3ch; margin-right: 8px; text-align: right; user-select: none; }
@@ -348,9 +353,9 @@ code.dl-add, code.dl-del, code.dl-chg { padding: 0 3px; border-radius: 3px; }
 #case .dim .val .cl { display: block; }
 #case .dim .val .cl + .cl { margin-top: 4px; }
 #case .dim.d-input .val code { font-size: 15px; font-weight: 600; }
-#case .dim.d-problem .lab .fw { color: var(--bad); border-color: currentColor; }
+#case .dim.d-problem .lab .fw { color: var(--bad); }
 
-/* The to-do view: an index of the lists beside them; each list a section under a title; its groups under chips; a case a line, its columns aligned across the list. */
+/* The to-do view: an index of the lists beside them; each list a section under a title; its groups under headings; a case a line, its columns aligned across the list. */
 #app[data-view="todo"] #matrix-pane, #app[data-view="matrix"] #todo-pane { display: none; }
 #todo-pane { overflow: auto; }
 #todo { display: grid; grid-template-columns: 13.5em minmax(0, 1fr); gap: 0 32px; align-items: start; max-width: 1280px; }
