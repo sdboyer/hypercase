@@ -14,7 +14,7 @@
   --line: #deddd8;
   --hl: #b0289f;
   --side-r: #3d3d39;
-  /* A background shades a delta, and nothing else does: added, removed, or changed in both directions. */
+  /* A background shades a delta, added, removed, or changed in both directions, or an entry's height, and nothing else does. */
   --d-add: #dcf1dc;
   --d-add-fg: #1d5c25;
   --d-del: #fce8e8;
@@ -39,7 +39,19 @@
   --act-line: #9db6e6;
   --fw-fg: #4f4e48;
   --fw-line: #c9c8c0;
-  --stack-line: #bdbcb4;
+  /* An entry's height, a step at a time: the white its surface takes over the page, lit from above, lighter at its top than at its end; the offset, blur and spread of the shadow it casts down and right onto lower neighbours, which no shadow passes above or left of it; and the shadow's color. */
+  --raised-1-top: #ffffff73;
+  --raised-1-end: #ffffff26;
+  --raised-1-drop: 4px 4px 6px -2px;
+  --raised-1-shade: #1d1d1b29;
+  --raised-2-top: #ffffffba;
+  --raised-2-end: #ffffff6e;
+  --raised-2-drop: 7px 7px 10px -3px;
+  --raised-2-shade: #1d1d1b33;
+  --raised-3-top: #ffffffff;
+  --raised-3-end: #ffffffbd;
+  --raised-3-drop: 10px 10px 14px -4px;
+  --raised-3-shade: #1d1d1b3d;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --prose: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   color-scheme: light;
@@ -76,7 +88,18 @@
     --act-line: #3f5a8f;
     --fw-fg: #c9c7bd;
     --fw-line: #4a4a45;
-    --stack-line: #5c5c56;
+    --raised-1-top: #ffffff0f;
+    --raised-1-end: #ffffff08;
+    --raised-1-drop: 4px 4px 6px -2px;
+    --raised-1-shade: #00000080;
+    --raised-2-top: #ffffff17;
+    --raised-2-end: #ffffff0f;
+    --raised-2-drop: 7px 7px 10px -3px;
+    --raised-2-shade: #00000099;
+    --raised-3-top: #ffffff1f;
+    --raised-3-end: #ffffff17;
+    --raised-3-drop: 10px 10px 14px -4px;
+    --raised-3-shade: #000000b3;
     color-scheme: dark;
   }
 }
@@ -141,7 +164,7 @@ main > section { padding: 10px 16px; min-width: 0; }
 /* The matrix is centered in its pane; one wider than the pane starts at its left edge, so the pane scrolls to all of it. */
 table.hx { border-collapse: separate; border-spacing: 0; margin: 0 auto; }
 table.hx th, table.hx td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 3px 7px; text-align: left; white-space: nowrap; }
-table.hx thead { position: sticky; top: 0; z-index: 3; }
+table.hx thead { position: sticky; top: 0; z-index: calc(var(--z-head) + 1); }
 table.hx thead th { background: var(--bg); border-top: 1px solid var(--line); font-weight: 600; vertical-align: top; }
 table.hx th.corner { position: sticky; left: 0; z-index: 4; font-weight: normal; border-left: 1px solid var(--line); vertical-align: bottom; }
 table.hx th.cgroup { font-weight: normal; text-align: center; }
@@ -151,7 +174,7 @@ table.hx th.tv.total { font-style: italic; }
 table.hx th.test button.ax { margin-top: 3px; }
 
 /* Row headers, at the left, indented by level */
-table.hx th.rh { position: sticky; left: 0; z-index: 1; background: var(--bg); font-weight: normal; border-left: 1px solid var(--line); }
+table.hx th.rh { position: sticky; left: 0; z-index: var(--z-head); background: var(--bg); font-weight: normal; border-left: 1px solid var(--line); }
 table.hx th.rh > button.name { display: inline-block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 table.hx th.rh .axes { margin-left: 8px; }
 table.hx th.rh .axes button.ax { margin-right: 4px; }
@@ -176,15 +199,14 @@ table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
 table.hx tr.within > th.rh, table.hx td.within { border-bottom-style: dotted; }
 table.hx td.child1 { padding-left: 22px; }
 table.hx td.child2 { padding-left: 40px; }
-/* An entry's height, how many derivation steps it is from its base address, is a stack of cards: the entry a card, outlined, and behind it, for each step, one more card's edge, a line offset down and right by --step, so the steps can be counted without color. An entry of height 0 lies flat. */
-:root { --step: 3px; }
-table.hx td.stacked { position: relative; padding-right: calc(7px + var(--step) * var(--h)); padding-bottom: calc(3px + var(--step) * var(--h)); }
-table.hx td.stacked > .stack, #legend .stack-key > .stack { position: absolute; top: 2px; left: 2px; right: calc(2px + var(--step) * var(--h)); bottom: calc(2px + var(--step) * var(--h)); border: 1px solid var(--stack-line); border-radius: 3px; pointer-events: none; }
-table.hx td.stacked > .stack span, #legend .stack-key > .stack span { position: absolute; top: calc(var(--step) - 1px); left: calc(var(--step) - 1px); right: calc(-1px - var(--step)); bottom: calc(-1px - var(--step)); border: 1px solid transparent; border-right-color: var(--stack-line); border-bottom-color: var(--stack-line); border-radius: 0 0 3px 0; }
-/* An entry with no change fades its stack with its body. */
-table.hx td.dim > .stack { opacity: .4; }
-/* The legend's key is an entry's stack of height 1, with no words. */
-#legend .stack-key { display: inline-block; position: relative; width: 24px; height: 16px; vertical-align: -3px; --h: 1; }
+/* An entry's height, how many derivation steps it is from its base address, is shading: an entry stands a step up from the page for each, its surface lighter, lit from above, and it casts a shadow down and right onto each lower neighbour, deeper and longer for each step. A higher entry paints over a lower neighbour, so its shadow lies over the lower one's surface and words, and an entry paints over a neighbour of its height left of it or above it, so a level neighbour takes no shadow: the page gives each raised entry its order. No line draws it. An entry of height 0 is the page itself, and one of height 3 or more stands as 3. An entry with no change fades its shading, and its shadow, with its body, to .4. The legend's key is an entry of height 1. The head and the row headers stand over every entry, raised or not, from --z-head, which the page gives the matrix. */
+table.hx td.c[data-h], #legend .raised-key[data-h] { --raised-top: var(--raised-3-top); --raised-end: var(--raised-3-end); --raised-drop: var(--raised-3-drop); --raised-shade: var(--raised-3-shade); }
+table.hx td.c[data-h="1"], #legend .raised-key[data-h="1"] { --raised-top: var(--raised-1-top); --raised-end: var(--raised-1-end); --raised-drop: var(--raised-1-drop); --raised-shade: var(--raised-1-shade); }
+table.hx td.c[data-h="2"], #legend .raised-key[data-h="2"] { --raised-top: var(--raised-2-top); --raised-end: var(--raised-2-end); --raised-drop: var(--raised-2-drop); --raised-shade: var(--raised-2-shade); }
+table.hx td.c[data-h], #legend .raised-key[data-h] { position: relative; background-color: var(--bg); background-image: linear-gradient(var(--raised-top), var(--raised-end)); box-shadow: var(--raised-drop) var(--raised-shade); }
+table.hx td.c.dim[data-h] { background-image: linear-gradient(color-mix(in srgb, var(--raised-top) 40%, transparent), color-mix(in srgb, var(--raised-end) 40%, transparent)); box-shadow: var(--raised-drop) color-mix(in srgb, var(--raised-shade) 40%, transparent); }
+table.hx td.act[data-h]:hover { box-shadow: inset 0 0 0 1px var(--act), var(--raised-drop) var(--raised-shade); }
+#legend .raised-key { display: inline-block; width: 24px; height: 14px; vertical-align: -2px; }
 /* A test's languages are framework words, quiet. An entry that shows a test's languages apart shows each on a line of its own, after its language, in a gutter: each language's chip is as wide as the widest, --lang-w, its name centered, and a rule right of the chips runs down the entry's lines unbroken. A line that wraps wraps right of the rule. */
 .fw.lang { color: var(--muted); }
 :root { --lang-w: 40px; }
@@ -1855,10 +1877,10 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     : `${fw(standText(m.from))}${m.fromOutcome ? ' ' + nm(m.fromOutcome) : ''}`;
 
   // ---- the matrix ----
-  // stack draws an entry's height, h, as a stack of cards: the entry a card
-  // in front, and one card's edge behind it for each step, each a line, so
-  // the steps can be counted without color. An entry of height 0 has none.
-  const stack = h => h ? `<span class="stack" aria-hidden="true">${'<span>'.repeat(h)}${'</span>'.repeat(h)}</span>` : '';
+  // raised is the attributes that draw an entry's height, h, by its
+  // shading, as the style sheet gives it, and the order, z, it paints in:
+  // none for height 0, which lies flat.
+  const raised = (h, z) => h ? ` data-h="${h}"${z ? ` style="z-index:${z}"` : ''}` : '';
   let layout = null; // the rows, display tests and entries last rendered
   function renderMatrix() {
     const { dtests: dtests, groups: tgroups } = displayTests();
@@ -1900,6 +1922,36 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
         span[i][j] = { rs: hgt, cs: w, row: drows[i], rows: drows.slice(i, i + hgt), dtests: dtests.slice(j, j + w), langs };
       }
     }
+    // over is the order the raised entries paint in, by row and display
+    // test, from 1: an entry paints over each neighbour lower than it, and
+    // over each of its height left of it or above it, so the shadow it
+    // casts down and right lies on a lower neighbour, and under a level
+    // one, whichever row a neighbour starts in. Flat entries paint under
+    // them all, and the row headers and the head over them all, from zHead.
+    const over = new Map(), owner = drows.map(() => dtests.map(() => null));
+    span.forEach((row, i) => row.forEach((sp, j) => { if (sp) for (let a = i; a < i + sp.rs; a++) for (let b = j; b < j + sp.cs; b++) owner[a][b] = `${i},${j}`; }));
+    const heightAt = at => { const [i, j] = at.split(',').map(Number); return grid[i][j].height || 0; };
+    const before = []; // [a, b]: a paints before b
+    span.forEach((row, i) => row.forEach((sp, j) => {
+      if (!sp) return;
+      const at = `${i},${j}`, h = heightAt(at);
+      // Its neighbours right of it, below it, and at its lower right.
+      const next = new Set([
+        ...Array.from({ length: sp.rs }, (_, a) => owner[i + a][j + sp.cs]),
+        ...Array.from({ length: sp.cs }, (_, b) => i + sp.rs < drows.length ? owner[i + sp.rs][j + b] : null),
+        i + sp.rs < drows.length ? owner[i + sp.rs][j + sp.cs] : null,
+      ].filter(Boolean));
+      for (const n of next) {
+        const hn = heightAt(n);
+        if (h || hn) before.push(hn < h ? [n, at] : [at, n]);
+      }
+      if (h) over.set(at, 1);
+    }));
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const [a, b] of before) if (over.has(a) && over.has(b) && over.get(b) <= over.get(a)) { over.set(b, over.get(a) + 1); moved = true; }
+    }
+    const zHead = Math.max(0, ...over.values()) + 1;
     // rel is the relations each entry is in, by the entry's row and
     // display test, for the pointer to find, and variantRows the rows of
     // each variant the matrix shows in a row of variants, by its input, where
@@ -1909,7 +1961,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       for (const k of r.kind === 'variant' ? rowInputs(r) : []) layout.variantRows.set(k, [...(layout.variantRows.get(k) || []), i]);
     });
 
-    let html = '<table class="hx"><thead><tr>';
+    let html = `<table class="hx" style="--z-head:${zHead}"><thead><tr>`;
     const hrows = anyTV ? 3 : 2;
     html += `<th class="corner" rowspan="${hrows}">${fw('inputs')} ╲ ${fw('tests')}</th>`;
     tgroups.forEach((g, ci) => {
@@ -2012,7 +2064,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
         // The entry's signs stand at its right, centered against the whole
         // entry, each line of a split one included.
         const inside = lk.html ? `<div class="lkw"><div class="lkb">${body}</div>${lk.html}</div>` : body;
-        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}${c.height ? ' stacked' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''}${c.height ? ` style="--h:${c.height}"` : ''} title="${esc(title)}">${stack(c.height)}${inside}</td>`;
+        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''}${raised(c.height, over.get(`${i},${j}`))} title="${esc(title)}">${inside}</td>`;
       });
       html += '</tr>';
     });
@@ -2203,7 +2255,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
       item('', 'n/a', 'skipped by the test’s probe, not counted'),
       item('<span class="u-key">why</span>', 'unreached', 'why no test reaches the input'),
       item('<b class="sub-key">n</b>', 'total', 'the total of the entries below it or beside it'),
-      item(`<span class="stack-key">${stack(1)}</span>`, '', 'an edge behind an entry for each derivation step from the input’s base: a variant’s entries have one'),
+      item(`<span class="raised-key"${raised(1)}></span>`, '', 'a step up from the page for each derivation step from the input’s base: lighter, lit from above, and casting a shadow down and right onto lower entries; a variant’s entries are a step up'),
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
       ...(langs.length ? [
         item(fw(langs[0], 'lang'), '', `a line of each of a test’s languages, as ${andList(langs)}, where their cases of the input differ, a gap marks one, or the cross-checks each language registers mark them otherwise; where they agree, the entry shows once`),

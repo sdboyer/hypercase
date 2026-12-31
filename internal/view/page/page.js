@@ -1255,10 +1255,10 @@
     : `${fw(standText(m.from))}${m.fromOutcome ? ' ' + nm(m.fromOutcome) : ''}`;
 
   // ---- the matrix ----
-  // stack draws an entry's height, h, as a stack of cards: the entry a card
-  // in front, and one card's edge behind it for each step, each a line, so
-  // the steps can be counted without color. An entry of height 0 has none.
-  const stack = h => h ? `<span class="stack" aria-hidden="true">${'<span>'.repeat(h)}${'</span>'.repeat(h)}</span>` : '';
+  // raised is the attributes that draw an entry's height, h, by its
+  // shading, as the style sheet gives it, and the order, z, it paints in:
+  // none for height 0, which lies flat.
+  const raised = (h, z) => h ? ` data-h="${h}"${z ? ` style="z-index:${z}"` : ''}` : '';
   let layout = null; // the rows, display tests and entries last rendered
   function renderMatrix() {
     const { dtests: dtests, groups: tgroups } = displayTests();
@@ -1300,6 +1300,36 @@
         span[i][j] = { rs: hgt, cs: w, row: drows[i], rows: drows.slice(i, i + hgt), dtests: dtests.slice(j, j + w), langs };
       }
     }
+    // over is the order the raised entries paint in, by row and display
+    // test, from 1: an entry paints over each neighbour lower than it, and
+    // over each of its height left of it or above it, so the shadow it
+    // casts down and right lies on a lower neighbour, and under a level
+    // one, whichever row a neighbour starts in. Flat entries paint under
+    // them all, and the row headers and the head over them all, from zHead.
+    const over = new Map(), owner = drows.map(() => dtests.map(() => null));
+    span.forEach((row, i) => row.forEach((sp, j) => { if (sp) for (let a = i; a < i + sp.rs; a++) for (let b = j; b < j + sp.cs; b++) owner[a][b] = `${i},${j}`; }));
+    const heightAt = at => { const [i, j] = at.split(',').map(Number); return grid[i][j].height || 0; };
+    const before = []; // [a, b]: a paints before b
+    span.forEach((row, i) => row.forEach((sp, j) => {
+      if (!sp) return;
+      const at = `${i},${j}`, h = heightAt(at);
+      // Its neighbours right of it, below it, and at its lower right.
+      const next = new Set([
+        ...Array.from({ length: sp.rs }, (_, a) => owner[i + a][j + sp.cs]),
+        ...Array.from({ length: sp.cs }, (_, b) => i + sp.rs < drows.length ? owner[i + sp.rs][j + b] : null),
+        i + sp.rs < drows.length ? owner[i + sp.rs][j + sp.cs] : null,
+      ].filter(Boolean));
+      for (const n of next) {
+        const hn = heightAt(n);
+        if (h || hn) before.push(hn < h ? [n, at] : [at, n]);
+      }
+      if (h) over.set(at, 1);
+    }));
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const [a, b] of before) if (over.has(a) && over.has(b) && over.get(b) <= over.get(a)) { over.set(b, over.get(a) + 1); moved = true; }
+    }
+    const zHead = Math.max(0, ...over.values()) + 1;
     // rel is the relations each entry is in, by the entry's row and
     // display test, for the pointer to find, and variantRows the rows of
     // each variant the matrix shows in a row of variants, by its input, where
@@ -1309,7 +1339,7 @@
       for (const k of r.kind === 'variant' ? rowInputs(r) : []) layout.variantRows.set(k, [...(layout.variantRows.get(k) || []), i]);
     });
 
-    let html = '<table class="hx"><thead><tr>';
+    let html = `<table class="hx" style="--z-head:${zHead}"><thead><tr>`;
     const hrows = anyTV ? 3 : 2;
     html += `<th class="corner" rowspan="${hrows}">${fw('inputs')} ╲ ${fw('tests')}</th>`;
     tgroups.forEach((g, ci) => {
@@ -1412,7 +1442,7 @@
         // The entry's signs stand at its right, centered against the whole
         // entry, each line of a split one included.
         const inside = lk.html ? `<div class="lkw"><div class="lkb">${body}</div>${lk.html}</div>` : body;
-        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}${c.height ? ' stacked' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''}${c.height ? ` style="--h:${c.height}"` : ''} title="${esc(title)}">${stack(c.height)}${inside}</td>`;
+        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''}${raised(c.height, over.get(`${i},${j}`))} title="${esc(title)}">${inside}</td>`;
       });
       html += '</tr>';
     });
@@ -1603,7 +1633,7 @@
       item('', 'n/a', 'skipped by the test’s probe, not counted'),
       item('<span class="u-key">why</span>', 'unreached', 'why no test reaches the input'),
       item('<b class="sub-key">n</b>', 'total', 'the total of the entries below it or beside it'),
-      item(`<span class="stack-key">${stack(1)}</span>`, '', 'an edge behind an entry for each derivation step from the input’s base: a variant’s entries have one'),
+      item(`<span class="raised-key"${raised(1)}></span>`, '', 'a step up from the page for each derivation step from the input’s base: lighter, lit from above, and casting a shadow down and right onto lower entries; a variant’s entries are a step up'),
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
       ...(langs.length ? [
         item(fw(langs[0], 'lang'), '', `a line of each of a test’s languages, as ${andList(langs)}, where their cases of the input differ, a gap marks one, or the cross-checks each language registers mark them otherwise; where they agree, the entry shows once`),
