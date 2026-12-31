@@ -878,19 +878,25 @@ fn test_run_second_target() {
     );
 
     // cp makes the copy, so that no process of this test binary has it
-    // open for writing: Linux refuses to run a file a process has open for
-    // writing, and a process another test's thread starts while this one
-    // has the file open keeps it open until it runs its own program. A
-    // hard link writes nothing, but the copy's directory and Cargo's
-    // target directory may be on two file systems, as they are in a
-    // container whose target directory is a volume.
+    // open for writing. Made by std::fs::copy, the copy failed to run at
+    // random on Linux with "Text file busy" (hypercase#313). Linux refuses
+    // to run a file a process has open for writing; that a process another
+    // test's thread starts keeps the copy open is untested. A hard link
+    // writes nothing, but the copy's directory and Cargo's target
+    // directory may be on two file systems, as they are in a container
+    // whose target directory is a volume.
     let second = s.temp_dir().join("second_target");
     let copied = std::process::Command::new("cp")
         .arg(CHILD)
         .arg(&second)
-        .status()
+        .output()
         .unwrap_or_else(|err| panic!("copying the child: {err}"));
-    assert!(copied.success(), "copying the child: cp {copied}");
+    assert!(
+        copied.status.success(),
+        "copying the child: cp {}: {}",
+        copied.status,
+        String::from_utf8_lossy(&copied.stderr)
+    );
     s.set_child(&second);
     let want = format!(
         "{reg} was written by the run of the test target hypercase-selftest-child, and this run is of second_target, a test target of the crate of Cargo.toml. A crate has one test target that calls hypercase::main, so the run writes nothing.\nWhere hypercase-selftest-child is another target of the crate, call hypercase::main from one of the two alone. Where second_target is hypercase-selftest-child renamed, give it its name hypercase-selftest-child again, or delete {}/ and run {FIXTURE_UPDATE}=1 {} to write it again.",
