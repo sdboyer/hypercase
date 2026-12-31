@@ -19,7 +19,7 @@ crates are under `rust/`:
 
 - `crates/hypercase`: the framework, the `hypercase` crate.
 - `crates/hypercase-cli`: the `hypercase` command, with `find`, `report`,
-  `strip` and `view`.
+  `sections`, `strip` and `view`.
 - `crates/hypercase-selftest`: hypercase's self-tests. They run the Go
   implementation's test fixtures and compare each run with the transcript
   of the same test's run in Go. Its `corpus` test target runs Rust's

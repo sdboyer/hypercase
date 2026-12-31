@@ -1,6 +1,10 @@
 // Package archive reads and writes hypercase's archives. An archive is one
-// txtar file of an input, its base: its description, its in/ files, its
-// variants, and the goldens of every case of them.
+// txtar file of an input, its base, as people write it: its description,
+// its in/ files, what it states and its hand-written variants. What updates
+// write for it, the goldens of every case and each perturbation's variant,
+// is in its packed files, in harness directories under testdata/hypercase/,
+// so an archive read alone has none of it. snapshot.ReadMerged reads an
+// archive merged with its packed files, as a run reads it.
 //
 // The package doesn't import testing, so commands and a project's own code
 // can read and write archives the way a test does.
@@ -37,7 +41,11 @@ type Section struct {
 // Parse parses an archive. txtar has no syntax errors, so Parse always
 // succeeds; [Archive.Check] reports problems of the archive's form. The
 // comment and the sections' data share data's bytes, each clipped to its
-// length, so an append to one never writes over the next.
+// length, so an append to one never writes over the next. An archive's
+// file has only what people write, so the Archive Parse returns has no
+// case's out/ or via/ files, and [Archive.Variants] lists none of the
+// perturbations' variants: snapshot.ReadMerged reads the archive with
+// them.
 func Parse(data []byte) *Archive {
 	ta := txtar.Parse(data)
 	a := &Archive{Comment: slices.Clip(ta.Comment)}

@@ -14,8 +14,8 @@ use crate::archive::LOCK_FILE;
 use crate::internal::osfs;
 use crate::toolchain::{
     AUTOTESTS, EDITION, EDITION_2015, IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, NESTED_WHY,
-    PACKAGE_TABLE, PACKAGE_WORKSPACE, ROOT, TEST_FILES, TEST_NAME, TEST_PATH, TEST_TABLE,
-    WORKSPACE_TABLE,
+    PACKAGE_TABLE, PACKAGE_WORKSPACE, ROOT, ROOT_MODIFIER, TEST_FILES, TEST_NAME, TEST_PATH,
+    TEST_TABLE, WORKSPACE_TABLE,
 };
 
 /// The directory, in a package's directory and in a corpus root, of
@@ -1184,6 +1184,16 @@ impl CorpusRoot {
     /// itself. Go: String.
     pub fn as_str(&self) -> &str {
         &self.dir
+    }
+
+    /// The corpus root in a message, as a run names it: the workspace-root
+    /// corpus, or the corpus root and its path relative to the workspace
+    /// root. Go: Named.
+    pub fn named(&self) -> String {
+        if *self == CorpusRoot::workspace_root() {
+            return format!("the {} corpus", ROOT_MODIFIER.rust);
+        }
+        format!("the corpus root {}", self.dir)
     }
 
     /// The corpus root's `testdata/`, a slash path from the workspace root.

@@ -489,12 +489,12 @@ func TestViewCorpusDirRefused(t *testing.T) {
 	}
 }
 
-// TestViewLock: the view of the working tree, and find, which reads it as
-// the view does, read each archive's files in the harness directories
-// under the corpus root's lock, shared, so each waits while an update,
-// which takes it exclusively, writes them: while the test has the lock
-// exclusively, each is still running a second later, and finishes once
-// the test releases it. A view of a commit, whose files no update writes,
+// TestViewLock: the view of the working tree, find, which reads it as the
+// view does, and sections read each archive's files in the harness
+// directories under the corpus root's lock, shared, so each waits while an
+// update, which takes it exclusively, writes them: while the test has the
+// lock exclusively, each is still running a second later, and finishes
+// once the test releases it. A view of a commit, whose files no update writes,
 // takes no lock, and finishes while the test has it.
 func TestViewLock(t *testing.T) {
 	t.Parallel()
@@ -502,7 +502,7 @@ func TestViewLock(t *testing.T) {
 	write(t, g, module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"}))
 	g.Commit("x")
 	lock := root.LockIn(g.Dir)
-	for _, args := range [][]string{{"view", "--json"}, {"find", "sheet/x"}} {
+	for _, args := range [][]string{{"view", "--json"}, {"find", "sheet/x"}, {"sections", "testdata/sheet/x.txtar"}} {
 		release, err := rootlock.Exclusive(lock)
 		if err != nil {
 			t.Fatal(err)

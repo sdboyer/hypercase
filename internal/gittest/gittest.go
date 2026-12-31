@@ -5,6 +5,8 @@
 package gittest
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -114,4 +116,26 @@ func (r *Repo) Commit(msg string) string {
 	r.Git("add", "-A")
 	r.Git("commit", "-q", "--allow-empty", "-m", msg)
 	return strings.TrimSpace(r.Git("rev-parse", "HEAD"))
+}
+
+// InNoRepo fails the test unless dir is in no git repository, by the rule
+// hypercase finds a repository with: no directory, from dir upward, has a
+// .git. A test of a directory in no repository depends on what is above
+// the temp dir, which a .git there breaks, as of a home directory kept in
+// git that has the temp dir in it, so it checks that first.
+func InNoRepo(t testing.TB, dir string) {
+	t.Helper()
+	for d := dir; ; d = filepath.Dir(d) {
+		switch _, err := os.Lstat(filepath.Join(d, ".git")); {
+		case err == nil:
+			t.Fatalf("%s has a .git, so %s is in a git repository, and this test needs a directory in none.\nRun the tests with the temp dir, $TMPDIR, outside every git repository.", d, dir)
+			return
+		case !errors.Is(err, fs.ErrNotExist):
+			t.Fatal(err)
+			return
+		}
+		if filepath.Dir(d) == d {
+			return
+		}
+	}
 }

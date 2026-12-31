@@ -30,7 +30,10 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/rootlock"
 	"github.com/sdboyer/hypercase/internal/tempwrite"
+	"github.com/sdboyer/hypercase/internal/walk"
 )
 
 // ChecksDir is the directory of a harness directory's findings, one file
@@ -372,4 +375,317 @@ func Prune(dir string, dirs map[string]bool) error {
 		}
 	}
 	return nil
+}
+
+// ReadArchive returns the archive at file, on disk, of the given name in
+// the corpus, under the corpus root dir, on disk, merged with the members
+// of its packed files that the registries of the corpus root's repository
+// say each package's update writes, as ReadDeclared reads them: the archive
+// the run's root-package check, its corpus checks and the report read, with
+// every section an update writes in its place, in every language. It
+// checks the corpus root's testdata/, then reads the registries from the
+// top of the repository on disk, as a reader of the repository's tree reads
+// them, once before it takes the corpus root's lock, whose file, in
+// testdata/, a testdata/ that is a symbolic link never gets, nor a
+// directory the registries refuse, or don't name as a corpus root; then the
+// registries again, the archive's corpus directory, the archive and its
+// packed files, all under the lock, shared, as rootlock says, so that it
+// reads the packed files as one update left them. The archive it reads is
+// the file of file's name in the corpus directory it lists, where file's
+// directory is that one, through symbolic links or not, so that what it
+// reads is in the directory it lists. It never returns an archive without a
+// member of its packed files: a member no update writes, by the registries
+// it reads, fails it. An update writes its package's registry outside the
+// lock, by a temp file it then renames, before it takes the lock to rewrite
+// the packed files, so a read while an update runs can fail on that temp
+// file, or on members that update is about to remove.
+//
+// It returns no archive where a run would fail, and fails with the run's
+// message: on a registry the set refuses, as refused says it; on registries
+// that disagree; on a language none of whose registries records the
+// root-package check; on a symbolic link in place of the corpus root's
+// testdata/ or of the archive's corpus directory, or anywhere in that
+// directory, the archive among them, and on an entry of the directory
+// walk.Inputs refuses, as where the archive is no regular file; and on a
+// packed file it can't read, one with git's conflict markers among them, or
+// a symbolic link in a harness directory. It fails too where a run fails in
+// another way: on a member of a packed file no update writes, by the
+// registries, a perturbation's declined member that isn't UTF-8 among them,
+// on which the run of the package whose harness directory has it fails; and
+// on an archive that, merged with its packed files, has problems of form,
+// as where one member's file is another's directory, which no run reads as
+// it is. And it fails on a corpus root no registry names, a corpus no
+// registry declares, and an archive with problems of form: an update writes
+// no file of any of them, so the archive alone would pass for one with no
+// outputs. It fails too on a file whose directory isn't the archive's
+// corpus directory, which it doesn't read, as where that directory doesn't
+// exist and its path isn't the corpus directory's. Where it fails because
+// there is no archive at file, as where the corpus root's testdata/, the
+// corpus directory or the file doesn't exist, its error wraps the one that
+// says so, which errors.Is(err, fs.ErrNotExist) finds, and its message
+// gives that error's reason, not the path on disk it names. Its messages
+// name the corpus root rootName, and a registry, a package or a member by
+// its path relative to base, a directory on disk, as the run's name them
+// relative to the module root; the archive, by its path in the corpus
+// directory, relative to base, once it finds file there, and before, by
+// file's path, relative to base; and a packed file it can't read by its
+// slash path from the repository's top, as the run's messages do too.
+func ReadArchive(dir, corpus, name, file, rootName, base string) (*archive.Archive, error) {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return nil, fmt.Errorf("finding %s: %v", file, err)
+	}
+	shownFile := root.Rel(base, abs)
+	top, rel, err := root.RepoOnDisk(dir)
+	if errors.As(err, new(*root.NoRepoError)) {
+		return nil, fmt.Errorf("%s has no registry: %v, and a repository's registries are at its top, so no update writes the files of %s.\nRead the archive in a git checkout of its repository.", rootName, err, shownFile)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("finding the repository of %s: %v", rootName, err)
+	}
+	at, err := root.ParseRepoDir(rel)
+	if err != nil {
+		return nil, fmt.Errorf("finding the repository of %s: %v", rootName, err)
+	}
+	shown := func(p string) string { return root.Rel(base, filepath.Join(top, filepath.FromSlash(p))) }
+	fsys := os.DirFS(top)
+	// declared reads the registries, and fails where a run would on them,
+	// or where they don't declare the archive's corpus.
+	declared := func() (*registry.Declared, error) {
+		d, err := registry.ReadDeclared(fsys, at, false)
+		var errs registry.SetErrors
+		var ds registry.Disagreements
+		switch {
+		case errors.As(err, &errs):
+			var msgs []string
+			for _, e := range errs {
+				msgs = append(msgs, refused(e, shown))
+			}
+			return nil, errors.New(strings.Join(msgs, "\n"))
+		case errors.As(err, &ds):
+			var msgs []string
+			for _, e := range ds {
+				msgs = append(msgs, fmt.Sprintf("the registries of %s disagree: %s\n%s", rootName, e.Fact, e.Fix))
+			}
+			return nil, errors.New(strings.Join(msgs, "\n"))
+		case err != nil:
+			return nil, fmt.Errorf("reading the registries of %s: %v", rootName, err)
+		}
+		if len(d.Regs) == 0 {
+			return nil, fmt.Errorf("no registry names %s as its corpus root, so no update writes the files of %s.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.", rootName, shownFile)
+		}
+		if u := d.Unchecked(); len(u) > 0 {
+			var msgs []string
+			for _, e := range u {
+				msgs = append(msgs, fmt.Sprintf("for %s, %v.\n%s", rootName, e, e.Fix()))
+			}
+			return nil, errors.New(strings.Join(msgs, "\n"))
+		}
+		if d.Corpus(corpus) == nil {
+			return nil, fmt.Errorf("no registry of %s declares the directory %s/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of %s.\nName an archive of a corpus that a package of the corpus root registers.", rootName, root.Corpus(corpus), shownFile)
+		}
+		return d, nil
+	}
+	td := root.TestdataIn(filepath.Join(top, filepath.FromSlash(at.Dir())))
+	cdir := filepath.Join(td, corpus)
+	// notIn refuses file, whose directory isn't cdir.
+	notIn := func() error {
+		return fmt.Errorf("%s isn't in %s/, the directory of its corpus under %s.\nName the archive by its path in that directory.", shownFile, root.Rel(base, cdir), rootName)
+	}
+	// absent is the failure where file's directory, or td, doesn't exist,
+	// which err says: no archive is there, where file names one in cdir by
+	// its text, and else file isn't in cdir.
+	absent := func(err error) error {
+		if filepath.Dir(abs) != cdir {
+			return notIn()
+		}
+		return Missing(shownFile, err)
+	}
+	// linkError is the run's refusal of the symbolic links links, in td.
+	linkError := func(links []string) error {
+		reason, it := walk.LinkReason(td, links, func(p string) string { return root.Rel(base, p) })
+		return fmt.Errorf("%s.\n"+walk.LinkFix+".", reason, it)
+	}
+	// testdataLink refuses a testdata/ that is a symbolic link, dangling or
+	// not, as the run does.
+	testdataLink := func() error {
+		if fi, err := os.Lstat(td); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			return linkError([]string{td})
+		}
+		return nil
+	}
+	// listed lists the archive's corpus directory as the run lists it: a
+	// symbolic link in place of testdata/ or of the directory, or anywhere
+	// in it, fails it, and then an entry walk.Inputs refuses, each in the
+	// run's words.
+	listed := func() error {
+		if err := testdataLink(); err != nil {
+			return err
+		}
+		if _, err := os.Lstat(cdir); !errors.Is(err, fs.ErrNotExist) {
+			links, err := walk.Links(cdir)
+			if err != nil {
+				return fmt.Errorf("reading %s: %v", root.Rel(base, cdir), err)
+			}
+			if len(links) > 0 {
+				return linkError(links)
+			}
+		}
+		var entry *walk.EntryError
+		switch _, err := walk.Inputs(fsys, path.Join(at.Dir(), root.Corpus(corpus)), false); {
+		case errors.As(err, &entry):
+			return errors.New(entry.Message(shown(entry.Path)))
+		case err != nil:
+			return fmt.Errorf("reading %s: %v", root.Rel(base, cdir), err)
+		}
+		return nil
+	}
+	// Taking the lock makes its file, in testdata/, which a directory the
+	// registries refuse, or don't name as a corpus root, never gets, and
+	// nor does a testdata/ the run refuses: one that is a symbolic link
+	// would have the file made where it links to, or fail the lock, where
+	// it links to nothing. testdata/ is checked before the registries are
+	// read, so that a testdata/ that is a symbolic link fails the read in
+	// the run's words, whatever corpus the archive's path names. The
+	// corpus's directory is listed under the lock alone, so a read lists
+	// it once.
+	if err := testdataLink(); err != nil {
+		return nil, err
+	}
+	// A corpus root with no testdata/ has no archive, nor a place for the
+	// lock's file.
+	if _, err := os.Lstat(td); errors.Is(err, fs.ErrNotExist) {
+		return nil, absent(err)
+	}
+	if _, err := declared(); err != nil {
+		return nil, err
+	}
+	release, err := rootlock.Shared(root.LockIn(dir))
+	if err != nil {
+		return nil, fmt.Errorf("taking the lock of %s: %v", rootName, err)
+	}
+	defer release()
+	d, err := declared()
+	if err != nil {
+		return nil, err
+	}
+	if err := listed(); err != nil {
+		return nil, err
+	}
+	// The archive is the file of its name in the corpus's directory, as
+	// listed, where file's directory is that one, through symbolic links
+	// or not, so that the archive read is in the directory listed. From
+	// here on, the messages name it by its path in that directory, as the
+	// run's do.
+	in, err := os.Stat(filepath.Dir(abs))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, absent(err)
+	case err != nil:
+		return nil, fmt.Errorf("reading %s: %w.\nName an archive that exists, and that can be read.", shownFile, err)
+	}
+	if fi, err := os.Stat(cdir); err != nil || !os.SameFile(in, fi) {
+		return nil, notIn()
+	}
+	file = filepath.Join(cdir, filepath.Base(abs))
+	shownFile = root.Rel(base, file)
+	data, err := os.ReadFile(file)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, Missing(shownFile, err)
+	case err != nil:
+		return nil, fmt.Errorf("reading %s: %w.\nName an archive that exists, and that can be read.", shownFile, err)
+	}
+	a := archive.Parse(data)
+	if ps := a.Check(); len(ps) > 0 {
+		return nil, fmt.Errorf("%s has problems of form, so none of its cases run, and no update writes their files:\n%s\nFix the archive by hand.", shownFile, problemLines(ps))
+	}
+	// Of the members Read has no place for, a perturbation's declined
+	// member is one whose bytes aren't UTF-8, by its location, as
+	// ReadDeclared lists the members it leaves out.
+	notText := map[string]bool{}
+	merged, left, err := ReadDeclaredWith(func(dir, lang string) (*Files, error) {
+		f, err := Read(fsys, dir, lang, corpus, name)
+		if err == nil {
+			for _, u := range f.Unknown {
+				if m, err := archive.ParseHarnessPath(lang, u); err == nil && m.Top() == archive.Declined {
+					notText[path.Join(dir, PackedFile(corpus, name))+"/"+u] = true
+				}
+			}
+		}
+		return f, err
+	}, d, corpus, name, a)
+	if err != nil {
+		return nil, fmt.Errorf("reading the files of %s in the harness directories: %v", shownFile, err)
+	}
+	if len(left) > 0 {
+		msgs := make([]string, len(left))
+		for i, p := range left {
+			if notText[p] {
+				msgs[i] = fmt.Sprintf("%s is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base.\nDelete it, or run hypercase strip, which removes it.", shown(p))
+				continue
+			}
+			msgs[i] = fmt.Sprintf("%s is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.", shown(p))
+		}
+		return nil, errors.New(strings.Join(msgs, "\n"))
+	}
+	if ps := merged.CheckWithWritten(); len(ps) > 0 {
+		return nil, fmt.Errorf("%s, merged with its packed files, has problems of form:\n%s\nFix the packed files by hand.", shownFile, problemLines(ps))
+	}
+	return merged, nil
+}
+
+// Missing is the failure on an archive that isn't there, which err, an
+// error that fs.ErrNotExist is, says, named shown: its message gives err's
+// reason alone, and not the path on disk err may name, and it wraps that
+// reason, so that errors.Is finds fs.ErrNotExist in it.
+func Missing(shown string, err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		err = pe.Err
+	}
+	return fmt.Errorf("reading %s: %w.\nName an archive that exists, and that can be read.", shown, err)
+}
+
+// problemLines lists problems of form, one a line, each indented, as the
+// run lists them.
+func problemLines(ps []archive.Problem) string {
+	lines := make([]string, len(ps))
+	for i, p := range ps {
+		lines[i] = "  " + p.String()
+	}
+	return strings.Join(lines, "\n")
+}
+
+// refused says what a registry the set refuses is and how to end it, in
+// the words of the run's message on it, for a reader that is no package's
+// run: the run formats each of its messages at its own site, so the reader
+// repeats them. shown names a slash path from the repository's top.
+func refused(e *registry.SetError, shown func(string) string) string {
+	reg := shown(e.Path)
+	// dir is the harness directory of a refused registry, whose other
+	// files go with it.
+	dir := shown(path.Dir(e.Path)) + "/"
+	ce := (*conflict.Error)(nil)
+	switch {
+	case errors.As(e.Err, &ce):
+		return fmt.Sprintf("%s has git's conflict markers at byte %d. %s", reg, ce.Offset, conflict.Procedure)
+	case errors.As(e.Err, new(*registry.StaleError)):
+		return fmt.Sprintf("%s is a registry, and %v.\nDelete its harness directory, %s, or restore its package's tests.", reg, e.Err, dir)
+	case errors.As(e.Err, new(*registry.TempError)):
+		return fmt.Sprintf("%s is a temp file left by a write that was cut short.\nDelete it.", reg)
+	case errors.As(e.Err, new(*registry.LinkError)):
+		return fmt.Sprintf("%s is a registry, and %v.\nDelete its harness directory, %s, and run its package's tests by the package's real path.", reg, e.Err, dir)
+	case errors.As(e.Err, new(*registry.OutsideError)):
+		return fmt.Sprintf("%s is a registry, and %v.\nDelete its harness directory, %s, and pass hypercase.Root, in its package, a corpus root in the package's repository.", reg, e.Err, dir)
+	case errors.As(e.Err, new(*registry.RootError)):
+		return fmt.Sprintf("%s is a registry, and %v.\nDelete its harness directory, %s, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.", reg, e.Err, dir)
+	case errors.As(e.Err, new(*registry.NoRegistryError)):
+		return fmt.Sprintf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nDelete it, or run the update that writes its %s.", reg, e.Err, root.RegistryFile)
+	case e.Unowned && path.Base(e.Path) == root.RegistryFile:
+		return fmt.Sprintf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete its harness directory, %s.", reg, e.Err, dir)
+	case e.Unowned:
+		return fmt.Sprintf("%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
+	}
+	return fmt.Sprintf("%s can't be read: %v.\nRun the update of the %s package in %s to write it.", reg, e.Err, e.Lang, shown(e.Package.Dir()))
 }
