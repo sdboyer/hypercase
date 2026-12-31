@@ -2451,9 +2451,10 @@ fn test_compare_decline_added_removed() {
     }
 }
 
-/// Go: TestCompareGoneUnchanged. A variant only the base has that changed
-/// in no hypercase, a perturbation that declined its input in hypercases
-/// the head doesn't have, counts among its input's variants with no change.
+/// Go: TestCompareGoneUnchanged. A variant only the base has, with no
+/// change under any test, a perturbation that declined its input under
+/// tests the head's corpus doesn't reach, counts among its input's variants
+/// with no change.
 #[test]
 fn test_compare_gone_unchanged() {
     let mut head = without_renamed(sheets(), false);

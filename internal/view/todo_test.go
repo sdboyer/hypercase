@@ -390,8 +390,8 @@ func TestTodoUnplaced(t *testing.T) {
 }
 
 // TestTodoProblemsKept: the problems list leaves out only the problems of
-// the gaps the misplaced list takes: a problem that names a case no
-// list takes, as one in no hypercase, stays.
+// the gaps the misplaced list takes: a problem that names a hypercase no
+// list takes, as one of an input the matrix doesn't show, stays.
 func TestTodoProblemsKept(t *testing.T) {
 	t.Parallel()
 	m := sheetsTodo()

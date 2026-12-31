@@ -160,9 +160,13 @@ fn write_in(
 /// What names a revision in a page's title: the name it was given, but
 /// where that is its commit's hash, or a prefix of it, which says nothing
 /// of what the revision is, its commit's subject, or, for a commit with
-/// none, the hash's first 12 digits. Go: Label.
+/// none, the hash's first 12 digits. With no commit, it is the files on
+/// disk, as the page names them. Go: Label.
 pub fn label(r: &Rev) -> String {
-    if r.commit.is_empty() || !is_hash(&r.name, &r.commit) {
+    if r.commit.is_empty() {
+        return "the files on disk".to_owned();
+    }
+    if !is_hash(&r.name, &r.commit) {
         return r.name.clone();
     }
     if !r.subject.is_empty() {

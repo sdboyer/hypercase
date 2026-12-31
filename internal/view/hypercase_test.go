@@ -1246,9 +1246,9 @@ func TestCompareDeclineAddedRemoved(t *testing.T) {
 	}
 }
 
-// TestCompareGoneUnchanged: a variant only the base has that changed in no
-// hypercase, a perturbation that declined its input in hypercases the head
-// doesn't have, counts among its input's variants with no change.
+// TestCompareGoneUnchanged: a variant only the base has, with no change under
+// any test, a perturbation that declined its input under tests the head's
+// corpus doesn't reach, counts among its input's variants with no change.
 func TestCompareGoneUnchanged(t *testing.T) {
 	head := sheets()
 	sheet := &head.Corpora[2]

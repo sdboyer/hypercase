@@ -125,9 +125,13 @@ func write(w io.Writer, m *view.Model, bound time.Duration) error {
 // Label names a revision in a page's title: by the name it was given, but
 // where that is its commit's hash, or a prefix of it, which says nothing of
 // what the revision is: then by its commit's subject, or, for a commit
-// with none, the hash's first 12 digits.
+// with none, the hash's first 12 digits. With no commit, it is the files
+// on disk, as the page names them.
 func Label(r view.Rev) string {
-	if r.Commit == "" || !isHash(r.Name, r.Commit) {
+	if r.Commit == "" {
+		return "the files on disk"
+	}
+	if !isHash(r.Name, r.Commit) {
 		return r.Name
 	}
 	if r.Subject != "" {

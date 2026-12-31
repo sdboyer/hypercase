@@ -534,8 +534,8 @@ fn test_todo_unplaced() {
 }
 
 /// Go: TestTodoProblemsKept. The problems list leaves out only the problems
-/// of the gaps the misplaced list takes: a problem that names a case
-/// no list takes, as one in no hypercase, stays.
+/// of the gaps the misplaced list takes: a problem that names a hypercase
+/// no list takes, as one of an input the matrix doesn't show, stays.
 #[test]
 fn test_todo_problems_kept() {
     let mut m = sheets_todo();

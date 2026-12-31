@@ -1860,7 +1860,7 @@ func TestLegendWords(t *testing.T) {
 	}
 	changed := legendGroup{"what changed", [][]string{
 		{"before", "HEAD · the toy · " + commit[:12]},
-		{"after", "the working tree"},
+		{"after", "the files on disk"},
 		{"", "added, or only after"},
 		{"", "removed, or only before"},
 		{"", "changed"},
@@ -4207,7 +4207,7 @@ func TestTestLanguagesSince(t *testing.T) {
 	withUnwritten(t, g)
 	page, _ := serveAt(t, g, langsAt, "HEAD")
 	x.load(page)
-	if got, want := chips(), []string{"go", "rust", "zig added: only the working tree has it"}; !slices.Equal(got, want) {
+	if got, want := chips(), []string{"go", "rust", "zig added: only the files on disk have it"}; !slices.Equal(got, want) {
 		t.Errorf("where zig joins, evaluate's header names the languages %q, want %q", got, want)
 	}
 	if got := lane(langsPrices, "evaluate", zig); !strings.HasPrefix(got, "zig: ") {
@@ -4807,9 +4807,9 @@ func TestLegendLayout(t *testing.T) {
 // are problems with the corpus, and at which revision, by the name it was
 // given, or its hash's first digits where that name is its hash. For the
 // files on disk, a page of one revision names no revision, and a page of
-// changes says now, apart from the base's. Each one's popover is headed
-// as its button reads, and says what they are, as the to-do list of them
-// does. Here an inputs file that doesn't map a file of its case is a
+// changes says on disk, apart from the base's. Each one's popover is
+// headed as its button reads, and says what they are, as the to-do list of
+// them does. Here an inputs file that doesn't map a file of its case is a
 // problem: one at the commit, and two on disk.
 func TestProblemsWords(t *testing.T) {
 	t.Parallel()
@@ -4843,8 +4843,8 @@ func TestProblemsWords(t *testing.T) {
 	}{
 		{"", "", []button{{"2 problems with the corpus", what}}},
 		{"HEAD", "", []button{atHEAD}},
-		{"", "HEAD", []button{atHEAD, {"2 problems with the corpus now", what}}},
-		{"", commit, []button{atHash, {"2 problems with the corpus now", what}}},
+		{"", "HEAD", []button{atHEAD, {"2 problems with the corpus on disk", what}}},
+		{"", commit, []button{atHash, {"2 problems with the corpus on disk", what}}},
 		{"HEAD", commit, []button{atHash, atHEAD}},
 	} {
 		page, m := viewOf(t, g, "step11", tt.rev, tt.base)
@@ -4872,6 +4872,66 @@ func TestProblemsWords(t *testing.T) {
 	do(t, ctx, load(todo(page)), chromedp.Click(chromedp.CSS(`#tl-problems .twhy`)))
 	if got, want := eval[[]string](t, ctx, `[document.querySelector('#tl-problems .tt').textContent, document.querySelector('#tl-problems .tw').textContent]`), []string{"problems with the corpus", what}; !slices.Equal(got, want) {
 		t.Errorf("the to-do list of the problems reads %q, want %q", got, want)
+	}
+}
+
+// TestFilesOnDiskWords: a page names the files on disk one way, the
+// files on disk, wherever it names them: nothing a page of them shows or
+// titles, in its matrix, in either of its modes, its legend, its popover
+// of the problems or its to-do view, nor its title, calls them the working
+// tree. Here the files on disk have an input HEAD doesn't, a changed
+// output and a problem, so the page of the changes since HEAD says only
+// the files on disk have the input, and names the problems on disk.
+func TestFilesOnDiskWords(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const prices, loop = "step11/testdata/csv/prices.txtar", "step11/testdata/csv/loop.txtar"
+	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
+	data := string(merged(t, g, prices))
+	changed := strings.Replace(data, was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)
+	ld := string(merged(t, g, loop))
+	unmapped := strings.Replace(ld, "-- out/import/go/inputs --\n", "-- out/import/go/error.txt --\nno such line\n-- out/import/go/inputs --\n", 1)
+	if changed == data || unmapped == ld {
+		t.Fatalf("%s has no %q, or %s no inputs of import's case, which the test changes", prices, was, loop)
+	}
+	write(t, g, map[string]string{prices: changed, "step11/testdata/csv/fresh.txtar": changed, loop: unmapped})
+	// wordsJS is every word the page shows, every title and accessible
+	// name in it, and its title.
+	const wordsJS = `[document.title, document.body.innerText, ...[...document.querySelectorAll('[title]')].map(e => e.title), ...[...document.querySelectorAll('[aria-label]')].map(e => e.ariaLabel)].join('\n')`
+	const problemsJS = `[...document.querySelectorAll("#top button[data-pop^='[\"problems\"']")].pop()`
+	ctx := tab(t)
+	for _, base := range []string{"", "HEAD"} {
+		page, _ := viewOf(t, g, "step11", "", base)
+		do(t, ctx, load(page))
+		words := []string{eval[string](t, ctx, wordsJS)}
+		if !eval[bool](t, ctx, `(b => !!b && (b.click(), true))(`+problemsJS+`)`) {
+			t.Fatalf("with base %q, the header has no problems button", base)
+		}
+		words = append(words, eval[string](t, ctx, wordsJS))
+		if base != "" {
+			do(t, ctx, chromedp.Click(`#controls [data-set="show"][data-v="whole"]`))
+			words = append(words, eval[string](t, ctx, wordsJS))
+		}
+		do(t, ctx, load(todo(page)))
+		words = append(words, eval[string](t, ctx, wordsJS))
+		all := strings.Join(words, "\n")
+		seen := map[string]bool{}
+		for _, line := range strings.Split(all, "\n") {
+			if strings.Contains(line, "working tree") && !seen[line] {
+				seen[line] = true
+				t.Errorf("with base %q, the page reads %q, which names the working tree", base, line)
+			}
+		}
+		want := []string{"hypercase view: the files on disk", "1 problem with the corpus"}
+		if base != "" {
+			want = []string{"hypercase view: HEAD to the files on disk", "1 problem with the corpus on disk", "only the files on disk have it", "the files on disk"}
+		}
+		for _, w := range want {
+			if !strings.Contains(all, w) {
+				t.Errorf("with base %q, the page doesn't read %q", base, w)
+			}
+		}
 	}
 }
 

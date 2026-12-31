@@ -844,7 +844,8 @@ fn test_highlight_where() {
 }
 
 /// Go: TestLabel. A page's title names a revision by the name it was
-/// given, unless that is its commit's hash, which names it by its subject.
+/// given, unless that is its commit's hash, which names it by its subject,
+/// and names the files on disk so.
 #[test]
 fn test_label() {
     let c = "8c1f0e2a9b7d4c3e5f6a1b2c3d4e5f6a7b8c9d0e";
@@ -861,7 +862,7 @@ fn test_label() {
         (rev(&c[..7], c, ""), &c[..12]),
         // A name of hex digits that isn't the commit's hash is a name.
         (rev("deadbeef", c, "Add a sheet"), "deadbeef"),
-        (rev("the working tree", "", ""), "the working tree"),
+        (rev("the working tree", "", ""), "the files on disk"),
     ] {
         assert_eq!(label(&r), want, "label({r:?})");
     }

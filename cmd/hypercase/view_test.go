@@ -318,7 +318,7 @@ func TestViewBase(t *testing.T) {
 	if in := m.Changes.Rows[0].Inputs; len(in) == 0 || in[0].Archive != "step11/testdata/sheet/fresh.txtar" || m.Changes.Rows[0].Changed != 1 {
 		t.Errorf("the first row group %+v, want fresh, alone changed, first", m.Changes.Rows[0])
 	}
-	if page := ok(t, g, "step11", "view", "--base", "HEAD"); !strings.Contains(page, "<title>hypercase view: HEAD to the working tree</title>") {
+	if page := ok(t, g, "step11", "view", "--base", "HEAD"); !strings.Contains(page, "<title>hypercase view: HEAD to the files on disk</title>") {
 		t.Errorf("the page's title doesn't name both revisions:\n%.400s", page)
 	}
 }

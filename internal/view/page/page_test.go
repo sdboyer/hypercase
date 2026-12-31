@@ -730,7 +730,8 @@ func TestHighlightDevicetreeDrops(t *testing.T) {
 }
 
 // TestLabel: a page's title names a revision by the name it was given,
-// unless that is its commit's hash, which names it by its subject.
+// unless that is its commit's hash, which names it by its subject, and
+// names the files on disk so.
 func TestLabel(t *testing.T) {
 	t.Parallel()
 	const c = "8c1f0e2a9b7d4c3e5f6a1b2c3d4e5f6a7b8c9d0e"
@@ -745,7 +746,7 @@ func TestLabel(t *testing.T) {
 		{view.Rev{Name: c[:7], Commit: c}, c[:12]},
 		// A name of hex digits that isn't the commit's hash is a name.
 		{view.Rev{Name: "deadbeef", Commit: c, Subject: "Add a sheet"}, "deadbeef"},
-		{view.Rev{Name: "the working tree"}, "the working tree"},
+		{view.Rev{Name: "the working tree"}, "the files on disk"},
 	} {
 		if got := Label(tt.rev); got != tt.want {
 			t.Errorf("Label(%+v) = %q, want %q", tt.rev, got, tt.want)

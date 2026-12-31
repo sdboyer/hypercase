@@ -279,24 +279,26 @@
   // The page calls the two revisions it compares before and after:
   // revTitle says which revision each is, by the name it was given, unless
   // that is its commit's hash, its commit's subject and its hash's first
-  // digits. revName names a commit in the header's words: by the name it
-  // was given, or, where that is its hash, by the hash's first 12 digits,
-  // titled with revTitle.
+  // digits, or, with no commit, the files on disk. revName names a commit
+  // in the header's words: by the name it was given, or, where that is its
+  // hash, by the hash's first 12 digits, titled with revTitle. onlyHas says
+  // that only one revision has something.
   const isHash = r => !!r.name && /^[0-9a-f]+$/i.test(r.name) && r.commit.startsWith(r.name.toLowerCase());
-  const revTitle = r => r.commit ? [isHash(r) ? '' : r.name, r.subject, r.commit.slice(0, 12)].filter(Boolean).join(' · ') : 'the working tree';
+  const revTitle = r => r.commit ? [isHash(r) ? '' : r.name, r.subject, r.commit.slice(0, 12)].filter(Boolean).join(' · ') : 'the files on disk';
   const revName = r => `<code title="${esc(revTitle(r))}">${esc(isHash(r) ? r.commit.slice(0, 12) : r.name)}</code>`;
+  const onlyHas = r => `only ${revTitle(r)} ${r.commit ? 'has' : 'have'} it`;
   const REV = { before: C ? C.base : null, after: M.rev };
   const side = s => fw(s, 'rev', revTitle(REV[s]));
   // problemsAt says how many problems hypercase found with the corpus at a
   // revision, and which revision: at the name it was given, or its hash's
   // first digits, or, for the files on disk, nothing, or, beside the
-  // base's, now; its title says what they are.
+  // base's, on disk; its title says what they are.
   const PROBLEMS = 'What hypercase found wrong with the corpus as it read it. The view shows what it can of each.';
-  const revAt = r => r.commit ? ` at ${isHash(r) ? `<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : nm(r.name)}` : C ? ' now' : '';
+  const revAt = r => r.commit ? ` at ${isHash(r) ? `<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : nm(r.name)}` : C ? ' on disk' : '';
   const problemsAt = (r, n) => `${plural(n, 'problem')} with the corpus${revAt(r)}`;
   // only shades an input, a test or a variant only one revision has, as a
   // diff shades a line, removed or added: its class and its title.
-  const only = s => ({ cls: s === 'after' ? ' dl-add' : ' dl-del', title: ` title="only ${esc(revTitle(REV[s]))} has it"` });
+  const only = s => ({ cls: s === 'after' ? ' dl-add' : ' dl-del', title: ` title="${esc(onlyHas(REV[s]))}"` });
   // Given a base, the inputs whose row group has more than one corpus:
   // the head's corpora of the group, and those of its inputs only the base
   // has.
@@ -1321,7 +1323,7 @@
     const shownTests = [...new Map(dtests.filter(c => !c.fold).map(c => [c.k, c])).values()];
     const langChips = dtest => !manyLangs ? '' : ' ' + dtest.lanes.map(l => {
       const o = l.gone ? only('before') : l.new ? only('after') : null;
-      return fw(l.lang, 'lang' + (o ? o.cls : ''), o ? `only ${revTitle(REV[l.gone ? 'before' : 'after'])} has it` : '');
+      return fw(l.lang, 'lang' + (o ? o.cls : ''), o ? onlyHas(REV[l.gone ? 'before' : 'after']) : '');
     }).join(' ');
     for (const dtest of shownTests) {
       const to = dtest.order;
@@ -1525,7 +1527,7 @@
     const ps = r.parts.map(p => ({ p, v: partVariant(r, p), row: p.gone ? null : rows.get(input.variants[p.v].input) }));
     const NONE = { declined: 'it declined the base', missing: 'its variant is missing', unrecorded: 'it has no variant and no recorded decline' };
     const langs = ps.map(({ p, v, row }) => {
-      if (p.gone) return fw(p.lang, 'lang' + (r.kind === 'gone' ? '' : only('before').cls), `${variantLabel(v)}: only ${revTitle(REV.before)} has it`);
+      if (p.gone) return fw(p.lang, 'lang' + (r.kind === 'gone' ? '' : only('before').cls), `${variantLabel(v)}: ${onlyHas(REV.before)}`);
       const chip = made(v) ? `<button class="fwact" ${data('open', [input.archive, v.input, ''])} title="${esc(variantLabel(v))}: its input">${esc(p.lang)}</button>`
         : fw(p.lang, 'lang', `${variantLabel(v)}: ${NONE[v.declined ? 'declined' : v.missing ? 'missing' : 'unrecorded']}`);
       return chip + gapChip(row);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hypercase view: the working tree</title>
+<title>hypercase view: the files on disk</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20120%20120%22%20role=%22img%22%20aria-label=%22hypercase%22%3E%0A%3Cdefs%3E%3Cfilter%20id=%22glow%22%20x=%22-20%25%22%20y=%22-20%25%22%20width=%22140%25%22%20height=%22140%25%22%3E%3CfeGaussianBlur%20stdDeviation=%22.8%22%20result=%22b%22/%3E%3CfeMerge%3E%3CfeMergeNode%20in=%22b%22/%3E%3CfeMergeNode%20in=%22SourceGraphic%22/%3E%3C/feMerge%3E%3C/filter%3E%3C/defs%3E%0A%3Crect%20width=%22120%22%20height=%22120%22%20fill=%22%230c0a1f%22/%3E%0A%3Cg%20fill=%22none%22%20stroke-linejoin=%22round%22%20stroke-linecap=%22round%22%3E%0A%3Cg%20filter=%22url(%23glow)%22%3E%3Cg%20stroke=%22%23ff3fd4%22%20stroke-width=%223.5%22%20opacity=%22.5%22%3E%3Cpath%20d=%22M50%2028.38V22.12Q50%2019%2053.12%2019H66.88Q70%2019%2070%2022.12V28.38%22%20fill=%22none%22/%3E%3Crect%20x=%2232.5%22%20y=%2228.38%22%20width=%2255%22%20height=%2240%22%20rx=%226.25%22%20fill=%22%230c0a1f%22/%3E%3C/g%3E%3Cg%20stroke=%22%23ff3fd4%22%20stroke-width=%225%22%3E%3Cpath%20d=%22M50%2036.88V30.62Q50%2027.5%2053.12%2027.5H66.88Q70%2027.5%2070%2030.62V36.88%22%20fill=%22none%22/%3E%3Crect%20x=%2232.5%22%20y=%2236.88%22%20width=%2255%22%20height=%2240%22%20rx=%226.25%22%20fill=%22%230c0a1f%22/%3E%3C/g%3E%3Cg%20stroke=%22%23ff3fd4%22%20stroke-width=%223.5%22%20opacity=%22.5%22%3E%3Cpath%20d=%22M50%2062.38V56.12Q50%2053%2053.12%2053H66.88Q70%2053%2070%2056.12V62.38%22%20fill=%22none%22/%3E%3Crect%20x=%2232.5%22%20y=%2262.38%22%20width=%2255%22%20height=%2240%22%20rx=%226.25%22%20fill=%22%230c0a1f%22/%3E%3C/g%3E%3Cg%20stroke=%22%23ff3fd4%22%20stroke-width=%225%22%3E%3Cpath%20d=%22M50%2053.88V47.62Q50%2044.5%2053.12%2044.5H66.88Q70%2044.5%2070%2047.62V53.88%22%20fill=%22none%22/%3E%3Crect%20x=%2232.5%22%20y=%2253.88%22%20width=%2255%22%20height=%2240%22%20rx=%226.25%22%20fill=%22%230c0a1f%22/%3E%3C/g%3E%3Cg%20stroke=%22%232ef2ff%22%20stroke-width=%223.5%22%20opacity=%22.5%22%3E%3Cpath%20d=%22M30%2045.38V39.12Q30%2036%2033.12%2036H46.88Q50%2036%2050%2039.12V45.38%22%20fill=%22none%22/%3E%3Crect%20x=%2212.5%22%20y=%2245.38%22%20width=%2255%22%20height=%2240%22%20rx=%226.25%22%20fill=%22%230c0a1f%22/%3E%3C/g%3E%3Cg%20stroke=%22%232ef2ff%22%20stroke-width=%225%22%3E%3Cpath%20d=%22M40%2045.38V39.12Q40%2036%2043.12%2036H56.88Q60%2036%2060%2039.12V45.38%22%20fill=%22none%22/%3E%3Crect%20x=%2222.5%22%20y=%2245.38%22%20width=%2255%22%20height=%2240%22%20rx=%226.25%22%20fill=%22%230c0a1f%22/%3E%3C/g%3E%3Cg%20stroke=%22%232ef2ff%22%20stroke-width=%223.5%22%20opacity=%22.5%22%3E%3Cpath%20d=%22M70%2045.38V39.12Q70%2036%2073.12%2036H86.88Q90%2036%2090%2039.12V45.38%22%20fill=%22none%22/%3E%3Crect%20x=%2252.5%22%20y=%2245.38%22%20width=%2255%22%20height=%2240%22%20rx=%226.25%22%20fill=%22%230c0a1f%22/%3E%3C/g%3E%3Cg%20stroke=%22%232ef2ff%22%20stroke-width=%225%22%3E%3Cpath%20d=%22M60%2045.38V39.12Q60%2036%2063.12%2036H76.88Q80%2036%2080%2039.12V45.38%22%20fill=%22none%22/%3E%3Crect%20x=%2242.5%22%20y=%2245.38%22%20width=%2255%22%20height=%2240%22%20rx=%226.25%22%20fill=%22%230c0a1f%22/%3E%3C/g%3E%3C/g%3E%0A%3Cg%20stroke=%22%23efeaff%22%20stroke-width=%226.5%22%3E%3Cpath%20d=%22M50%2045.38V39.12Q50%2036%2053.12%2036H66.88Q70%2036%2070%2039.12V45.38%22%20fill=%22none%22/%3E%3Crect%20x=%2232.5%22%20y=%2245.38%22%20width=%2255%22%20height=%2240%22%20rx=%226.25%22%20fill=%22%230c0a1f%22/%3E%3C/g%3E%0A%3C/g%3E%0A%3C/svg%3E%0A">
 <style>
 :root {
@@ -881,24 +881,26 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // The page calls the two revisions it compares before and after:
   // revTitle says which revision each is, by the name it was given, unless
   // that is its commit's hash, its commit's subject and its hash's first
-  // digits. revName names a commit in the header's words: by the name it
-  // was given, or, where that is its hash, by the hash's first 12 digits,
-  // titled with revTitle.
+  // digits, or, with no commit, the files on disk. revName names a commit
+  // in the header's words: by the name it was given, or, where that is its
+  // hash, by the hash's first 12 digits, titled with revTitle. onlyHas says
+  // that only one revision has something.
   const isHash = r => !!r.name && /^[0-9a-f]+$/i.test(r.name) && r.commit.startsWith(r.name.toLowerCase());
-  const revTitle = r => r.commit ? [isHash(r) ? '' : r.name, r.subject, r.commit.slice(0, 12)].filter(Boolean).join(' · ') : 'the working tree';
+  const revTitle = r => r.commit ? [isHash(r) ? '' : r.name, r.subject, r.commit.slice(0, 12)].filter(Boolean).join(' · ') : 'the files on disk';
   const revName = r => `<code title="${esc(revTitle(r))}">${esc(isHash(r) ? r.commit.slice(0, 12) : r.name)}</code>`;
+  const onlyHas = r => `only ${revTitle(r)} ${r.commit ? 'has' : 'have'} it`;
   const REV = { before: C ? C.base : null, after: M.rev };
   const side = s => fw(s, 'rev', revTitle(REV[s]));
   // problemsAt says how many problems hypercase found with the corpus at a
   // revision, and which revision: at the name it was given, or its hash's
   // first digits, or, for the files on disk, nothing, or, beside the
-  // base's, now; its title says what they are.
+  // base's, on disk; its title says what they are.
   const PROBLEMS = 'What hypercase found wrong with the corpus as it read it. The view shows what it can of each.';
-  const revAt = r => r.commit ? ` at ${isHash(r) ? `<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : nm(r.name)}` : C ? ' now' : '';
+  const revAt = r => r.commit ? ` at ${isHash(r) ? `<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : nm(r.name)}` : C ? ' on disk' : '';
   const problemsAt = (r, n) => `${plural(n, 'problem')} with the corpus${revAt(r)}`;
   // only shades an input, a test or a variant only one revision has, as a
   // diff shades a line, removed or added: its class and its title.
-  const only = s => ({ cls: s === 'after' ? ' dl-add' : ' dl-del', title: ` title="only ${esc(revTitle(REV[s]))} has it"` });
+  const only = s => ({ cls: s === 'after' ? ' dl-add' : ' dl-del', title: ` title="${esc(onlyHas(REV[s]))}"` });
   // Given a base, the inputs whose row group has more than one corpus:
   // the head's corpora of the group, and those of its inputs only the base
   // has.
@@ -1923,7 +1925,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     const shownTests = [...new Map(dtests.filter(c => !c.fold).map(c => [c.k, c])).values()];
     const langChips = dtest => !manyLangs ? '' : ' ' + dtest.lanes.map(l => {
       const o = l.gone ? only('before') : l.new ? only('after') : null;
-      return fw(l.lang, 'lang' + (o ? o.cls : ''), o ? `only ${revTitle(REV[l.gone ? 'before' : 'after'])} has it` : '');
+      return fw(l.lang, 'lang' + (o ? o.cls : ''), o ? onlyHas(REV[l.gone ? 'before' : 'after']) : '');
     }).join(' ');
     for (const dtest of shownTests) {
       const to = dtest.order;
@@ -2127,7 +2129,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     const ps = r.parts.map(p => ({ p, v: partVariant(r, p), row: p.gone ? null : rows.get(input.variants[p.v].input) }));
     const NONE = { declined: 'it declined the base', missing: 'its variant is missing', unrecorded: 'it has no variant and no recorded decline' };
     const langs = ps.map(({ p, v, row }) => {
-      if (p.gone) return fw(p.lang, 'lang' + (r.kind === 'gone' ? '' : only('before').cls), `${variantLabel(v)}: only ${revTitle(REV.before)} has it`);
+      if (p.gone) return fw(p.lang, 'lang' + (r.kind === 'gone' ? '' : only('before').cls), `${variantLabel(v)}: ${onlyHas(REV.before)}`);
       const chip = made(v) ? `<button class="fwact" ${data('open', [input.archive, v.input, ''])} title="${esc(variantLabel(v))}: its input">${esc(p.lang)}</button>`
         : fw(p.lang, 'lang', `${variantLabel(v)}: ${NONE[v.declined ? 'declined' : v.missing ? 'missing' : 'unrecorded']}`);
       return chip + gapChip(row);
