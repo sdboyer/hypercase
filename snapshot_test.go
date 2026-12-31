@@ -423,3 +423,28 @@ func TestReadMergedRefusesAsTheRun(t *testing.T) {
 		})
 	}
 }
+
+// TestRunNoDirectory records the message of a normal run where the corpus
+// root's testdata/, or the directory of a corpus its package reads, is a
+// regular file: the error alone, which names the directory on disk, or by
+// its path from the corpus root. What is right is a message of its own, as
+// snapshot.ReadMerged gives: hypercase#323.
+func TestRunNoDirectory(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ name, path, want string }{
+		{"the corpus root's testdata", "corp/testdata", "reading corp/testdata/script: lstat $SANDBOX/corp/testdata/script: not a directory"},
+		{"the corpus's directory", "corp/testdata/script", "reading corp/testdata/script: open testdata/script: not a directory"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			s := newSandbox(t, "shared")
+			s.write("corp/testdata/script/twice.txtar", s.read(twice), "a corpus under the root corp")
+			s.passes(s.update("corp-a"))
+			if err := os.RemoveAll(s.path(tt.path)); err != nil {
+				t.Fatal(err)
+			}
+			s.write(tt.path, []byte("x\n"), "a regular file where a directory belongs")
+			s.fails(s.normal("corp-a"), tt.want)
+		})
+	}
+}

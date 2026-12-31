@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use hypercase::archive::Section;
+use hypercase::archive::{self, Section};
 use hypercase::internal::conflict;
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{
@@ -16,7 +16,7 @@ use hypercase::internal::registry::{
     TypeName, Update,
 };
 use hypercase::internal::root::top_dir;
-use hypercase::internal::{base64, diff, subtree};
+use hypercase::internal::{base64, diff, osfs, subtree};
 use hypercase::root;
 use hypercase::snapshot;
 use hypercase::toolchain::{LANG, MANIFEST, TEST_COMMAND};
@@ -24,8 +24,9 @@ use jenny::fs;
 
 use crate::main_test::{
     WORKSPACE_MANIFEST, cases, dir_at, golden, hypercase, m_sheet, m_update, ok, reg_in, reg_path,
-    stale_why, type_name, with_tests, write,
+    run_in, stale_why, temp_dir, type_name, with_tests, write,
 };
+use crate::sections::read_sections;
 use crate::usage_test::usage_of;
 
 /// The archive of the sections fixture, as a person writes it. Go:
@@ -339,12 +340,8 @@ fn test_sections_go_alone() {
 /// member no update writes, a corpus no registry declares, read from the
 /// corpus root and from below it, a corpus root in no git repository, which
 /// it names by its path on disk, and one no registry names, where it leaves
-/// no lock file; an archive or a corpus's directory that is a symbolic
-/// link, and a directory in the archive's place, in the run's words; and a
-/// corpus root that isn't the workspace's whose `testdata/` is a symbolic
-/// link, dangling or not, in the run's words, where it leaves no lock file
-/// where the link links to, and one with no `testdata/`, which has no
-/// archive to read.
+/// no lock file. [`test_readers_on_paths`] has its refusals of each
+/// component of the archive's path.
 #[test]
 fn test_sections_refuses() {
     const USAGE: &str = "usage: hypercase sections [--json] <archive>\n";
@@ -353,31 +350,6 @@ fn test_sections_refuses() {
         "{}/sheet/loop.hypercase",
         registry::dir_of(LANG.rust, &dir_at("r"))
     );
-    // A corpus root that isn't the workspace's, with its registry, and its
-    // archive in other.real/, where its testdata/ links to.
-    let other = || {
-        let reg = Registry {
-            update: m_update(),
-            root_package: true,
-            types: vec![Type {
-                dir: "sheet".to_owned(),
-                description: "A spreadsheet.".to_owned(),
-                r#type: type_name("other::Sheet", "other::Sheet"),
-                ..Type::default()
-            }],
-            ..Registry::default()
-        };
-        let mut files = BTreeMap::from([
-            (reg_path("other"), reg_in("other", &reg)),
-            (
-                "other.real/sheet/loop.txtar".to_owned(),
-                SECTIONS_ARCHIVE.to_owned(),
-            ),
-        ]);
-        with_tests(&mut files, "other");
-        files.into_iter().collect::<Vec<_>>()
-    };
-    const LINKED_TESTDATA: &str = "hypercase sections: other/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.\n";
     struct Case {
         name: &'static str,
         /// Added to the fixture's files.
@@ -386,9 +358,6 @@ fn test_sections_refuses() {
         drop: String,
         /// The repository's .git removed.
         no_git: bool,
-        /// Changes the repository, at the directory given, before the
-        /// command runs.
-        setup: Option<fn(&str)>,
         /// A lock file, relative to the repository, that the refusal leaves
         /// missing.
         no_lock: &'static str,
@@ -402,7 +371,6 @@ fn test_sections_refuses() {
         files: Vec::new(),
         drop: String::new(),
         no_git: false,
-        setup: None,
         no_lock: "",
         dir: "",
         args,
@@ -464,57 +432,6 @@ fn test_sections_refuses() {
             ..usage("a corpus root no registry names", &["sections", "other/testdata/sheet/loop.txtar"], "")
         },
         Case {
-            setup: Some(|dir| {
-                std::fs::rename(fs::join(&[dir, "testdata/sheet/loop.txtar"]), fs::join(&[dir, "loop.real"])).unwrap_or_else(|err| panic!("{err}"));
-                std::os::unix::fs::symlink("../../loop.real", fs::join(&[dir, "testdata/sheet/loop.txtar"])).unwrap_or_else(|err| panic!("{err}"));
-            }),
-            code: 1,
-            want: "hypercase sections: testdata/ holds no symbolic links: testdata/sheet/loop.txtar is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n".to_owned(),
-            ..usage("an archive that is a symbolic link", &["sections", "testdata/sheet/loop.txtar"], "")
-        },
-        Case {
-            setup: Some(|dir| {
-                std::fs::rename(fs::join(&[dir, "testdata/sheet"]), fs::join(&[dir, "sheet.real"])).unwrap_or_else(|err| panic!("{err}"));
-                std::os::unix::fs::symlink("../sheet.real", fs::join(&[dir, "testdata/sheet"])).unwrap_or_else(|err| panic!("{err}"));
-            }),
-            code: 1,
-            want: "hypercase sections: testdata/ holds no symbolic links: testdata/sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n".to_owned(),
-            ..usage("a corpus's directory that is a symbolic link", &["sections", "testdata/sheet/loop.txtar"], "")
-        },
-        Case {
-            setup: Some(|dir| {
-                let p = fs::join(&[dir, "testdata/sheet/loop.txtar"]);
-                std::fs::remove_file(&p).unwrap_or_else(|err| panic!("{err}"));
-                std::fs::create_dir(&p).unwrap_or_else(|err| panic!("{err}"));
-            }),
-            code: 1,
-            want: "hypercase sections: testdata/sheet/loop.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.\n".to_owned(),
-            ..usage("a directory in the archive's place", &["sections", "testdata/sheet/loop.txtar"], "")
-        },
-        Case {
-            files: other(),
-            setup: Some(|dir| std::os::unix::fs::symlink("../other.real", fs::join(&[dir, "other/testdata"])).unwrap_or_else(|err| panic!("{err}"))),
-            code: 1,
-            no_lock: "other.real/.hypercase.lock",
-            want: LINKED_TESTDATA.to_owned(),
-            ..usage("a corpus root whose testdata/ is a symbolic link", &["sections", "other/testdata/sheet/loop.txtar"], "")
-        },
-        Case {
-            files: other(),
-            setup: Some(|dir| std::os::unix::fs::symlink("../other.gone", fs::join(&[dir, "other/testdata"])).unwrap_or_else(|err| panic!("{err}"))),
-            code: 1,
-            no_lock: "other.gone/.hypercase.lock",
-            want: LINKED_TESTDATA.to_owned(),
-            ..usage("a corpus root whose testdata/ is a dangling symbolic link", &["sections", "other/testdata/sheet/loop.txtar"], "")
-        },
-        Case {
-            files: other(),
-            code: 1,
-            no_lock: "other/testdata/.hypercase.lock",
-            want: "hypercase sections: reading other/testdata/sheet/loop.txtar: no such file or directory.\nName an archive that exists, and that can be read.\n".to_owned(),
-            ..usage("a corpus root with no testdata/", &["sections", "other/testdata/sheet/loop.txtar"], "")
-        },
-        Case {
             no_git: true,
             dir: "testdata/sheet",
             code: 1,
@@ -536,9 +453,6 @@ fn test_sections_refuses() {
                 std::fs::remove_dir_all(fs::join(&[g.dir.as_str(), ".git"]))
                     .unwrap_or_else(|err| panic!("{err}"));
                 gittest::in_no_repo(&g.dir);
-            }
-            if let Some(setup) = tt.setup {
-                setup(&g.dir);
             }
             let r = hypercase(&g, tt.dir, tt.args);
             let want = tt.want.replace("$DIR", &g.dir);
@@ -563,6 +477,385 @@ fn test_sections_refuses() {
         });
         (name, f)
     }));
+}
+
+/// The fixture of [`test_readers_on_paths`]: a workspace at the top of its
+/// repository, whose corpus root is corp, with the registry of the package
+/// at the root, which declares the corpus sheet, and the archive loop in the
+/// directory of the corpus given: sheet, or notes, which no registry
+/// declares. Go: pathsFiles.
+fn paths_files(corpus: &str) -> BTreeMap<String, String> {
+    let reg = Registry {
+        update: m_update(),
+        root_package: true,
+        types: vec![Type {
+            dir: "sheet".to_owned(),
+            description: "A spreadsheet.".to_owned(),
+            r#type: m_sheet(),
+            ..Type::default()
+        }],
+        ..Registry::default()
+    };
+    let mut files = BTreeMap::from([
+        (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
+        (reg_path("."), reg_in("corp", &reg)),
+        (
+            format!("corp/testdata/{corpus}/loop.txtar"),
+            "A1 is a number.\n-- in/sheet/A1 --\n4\n".to_owned(),
+        ),
+    ]);
+    with_tests(&mut files, ".");
+    files
+}
+
+/// [`snapshot::read_merged`] and sections give the same result for each
+/// condition of each component of the archive's path, the corpus root's
+/// `testdata/`, the corpus's directory and the archive: present, missing, a
+/// dangling symbolic link, a link that resolves, and a regular file where a
+/// directory belongs, or a directory where the archive belongs; and for an
+/// archive's name that breaks the rule, under a missing `testdata/`. Each
+/// condition is a row for the archive's own path and for its path through a
+/// link to the top of the repository, which both readers read as the
+/// archive's own path, and for a corpus the registries declare and one they
+/// don't. Each row checks the exact message, which both give; whether
+/// [`jenny::Error::is_not_exist`] is true of the error of each, and, where it
+/// is, that no error in its source chain names a path on disk; and whether
+/// the lock file is in `testdata/` after each. The order of the readers'
+/// checks decides each row: a failure they find before they read the
+/// registries, on the path's name or on a `testdata/` that is missing, a link
+/// or no directory, is the same for a corpus no registry declares, and comes
+/// before the lock; every other row of a corpus no registry declares fails as
+/// that corpus's refusal, before the lock; and every other row of a declared
+/// corpus takes the lock, whose file is then in `testdata/`. Each row has a
+/// repository of its own. Go: TestReadersOnPaths.
+#[test]
+fn test_readers_on_paths() {
+    const MISSING: &str = "reading corp/testdata/$C/loop.txtar: no such file or directory.\nName an archive that exists, and that can be read.";
+    const LINK_FIX: &str =
+        "\nRemove it, or replace it with a copy of what it names, if it names anything.";
+    let td_link = format!(
+        "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.{LINK_FIX}"
+    );
+    let cdir_link =
+        format!("testdata/ holds no symbolic links: corp/testdata/$C is one.{LINK_FIX}");
+    let file_link =
+        format!("testdata/ holds no symbolic links: corp/testdata/$C/loop.txtar is one.{LINK_FIX}");
+    let symlink = |target: &str, name: &str| {
+        std::os::unix::fs::symlink(target, name).unwrap_or_else(|err| panic!("{err}"))
+    };
+    let rename =
+        |from: &str, to: &str| std::fs::rename(from, to).unwrap_or_else(|err| panic!("{err}"));
+    let remove_all = |p: &str| osfs::remove_all(p).unwrap_or_else(|err| panic!("{err}"));
+    let write_at = |p: &str| std::fs::write(p, "x\n").unwrap_or_else(|err| panic!("{err}"));
+    // Each condition changes the corpus root's testdata/, td, whose
+    // corpus's directory, cdir, has the archive, file, linking only to out,
+    // a directory outside the repository.
+    type Change<'a> = Box<dyn Fn(&str, &str, &str, &str) + 'a>;
+    struct Cond<'a> {
+        name: &'static str,
+        set: Option<Change<'a>>,
+        /// The archive's file name in the path given, if not loop.txtar.
+        file: &'static str,
+        /// The message on the declared corpus, $C its directory's name and
+        /// $P the path given, or "" where both readers read the archive.
+        want: String,
+        not_exist: bool,
+        /// The readers fail before they read the registries, and take no
+        /// lock; else a declared corpus has the lock file in testdata/
+        /// after each reader.
+        before: bool,
+    }
+    fn cond<'a>(name: &'static str, set: Change<'a>, want: &str) -> Cond<'a> {
+        Cond {
+            name,
+            set: Some(set),
+            file: "",
+            want: want.to_owned(),
+            not_exist: false,
+            before: false,
+        }
+    }
+    let table = vec![
+        Cond {
+            name: "every component present",
+            set: None,
+            file: "",
+            want: String::new(),
+            not_exist: false,
+            before: false,
+        },
+        Cond {
+            not_exist: true,
+            before: true,
+            ..cond(
+                "no testdata/",
+                Box::new(|td, _, _, _| remove_all(td)),
+                MISSING,
+            )
+        },
+        Cond {
+            before: true,
+            ..cond(
+                "testdata/ a dangling symbolic link",
+                Box::new(|td, _, _, out| {
+                    remove_all(td);
+                    symlink(&fs::join(&[out, "gone"]), td);
+                }),
+                &td_link,
+            )
+        },
+        Cond {
+            before: true,
+            ..cond(
+                "testdata/ a symbolic link that resolves",
+                Box::new(|td, _, _, out| {
+                    rename(td, &fs::join(&[out, "testdata"]));
+                    symlink(&fs::join(&[out, "testdata"]), td);
+                }),
+                &td_link,
+            )
+        },
+        Cond {
+            before: true,
+            ..cond(
+                "testdata/ a regular file",
+                Box::new(|td, _, _, _| {
+                    remove_all(td);
+                    write_at(td);
+                }),
+                "corp/testdata is not a directory, and a corpus root's testdata/ is one.\nRename it, or delete it.",
+            )
+        },
+        Cond {
+            not_exist: true,
+            ..cond(
+                "no corpus's directory",
+                Box::new(|_, cdir, _, _| remove_all(cdir)),
+                MISSING,
+            )
+        },
+        cond(
+            "the corpus's directory a dangling symbolic link",
+            Box::new(|_, cdir, _, out| {
+                remove_all(cdir);
+                symlink(&fs::join(&[out, "gone"]), cdir);
+            }),
+            &cdir_link,
+        ),
+        cond(
+            "the corpus's directory a symbolic link that resolves",
+            Box::new(|_, cdir, _, out| {
+                rename(cdir, &fs::join(&[out, "corpus"]));
+                symlink(&fs::join(&[out, "corpus"]), cdir);
+            }),
+            &cdir_link,
+        ),
+        cond(
+            "the corpus's directory a regular file",
+            Box::new(|_, cdir, _, _| {
+                remove_all(cdir);
+                write_at(cdir);
+            }),
+            "corp/testdata/$C is not a directory, and a corpus's directory, testdata/<corpus>/, is one.\nRename it, or delete it.",
+        ),
+        Cond {
+            not_exist: true,
+            ..cond(
+                "no archive",
+                Box::new(|_, _, file, _| remove_all(file)),
+                MISSING,
+            )
+        },
+        cond(
+            "the archive a dangling symbolic link",
+            Box::new(|_, _, file, out| {
+                remove_all(file);
+                symlink(&fs::join(&[out, "gone"]), file);
+            }),
+            &file_link,
+        ),
+        cond(
+            "the archive a symbolic link that resolves",
+            Box::new(|_, _, file, out| {
+                rename(file, &fs::join(&[out, "loop.txtar"]));
+                symlink(&fs::join(&[out, "loop.txtar"]), file);
+            }),
+            &file_link,
+        ),
+        cond(
+            "the archive a directory",
+            Box::new(|_, _, file, _| {
+                remove_all(file);
+                std::fs::create_dir(file).unwrap_or_else(|err| panic!("{err}"));
+            }),
+            "corp/testdata/$C/loop.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.",
+        ),
+        Cond {
+            file: "Loop.txtar",
+            before: true,
+            ..cond(
+                "a name that breaks the rule, and no testdata/",
+                Box::new(|td, _, _, _| remove_all(td)),
+                &format!(
+                    "$P: the archive's name, \"Loop\", breaks the naming rule: {}, so none of its cases run, and no update writes its files, so no run reads it as an input.\nRename the archive.",
+                    archive::NAME_RULE
+                ),
+            )
+        },
+    ];
+    let mut rows: Vec<(String, Box<dyn FnOnce() + '_>)> = Vec::new();
+    for c in &table {
+        for declared in [true, false] {
+            for through in [false, true] {
+                let mut name = format!(
+                    "{}/{}",
+                    c.name,
+                    if declared { "declared" } else { "undeclared" }
+                );
+                if through {
+                    name.push_str("/through a link");
+                }
+                let f: Box<dyn FnOnce() + '_> = Box::new(move || {
+                    let corpus = if declared { "sheet" } else { "notes" };
+                    let g = Repo::new();
+                    write(&g, &paths_files(corpus));
+                    let td = fs::join(&[g.dir.as_str(), "corp/testdata"]);
+                    let cdir = fs::join(&[td.as_str(), corpus]);
+                    let out = Repo { dir: temp_dir() };
+                    if let Some(set) = &c.set {
+                        set(
+                            &td,
+                            &cdir,
+                            &fs::join(&[cdir.as_str(), "loop.txtar"]),
+                            &out.dir,
+                        );
+                    }
+                    // dir is the directory sections runs in, and the top of
+                    // the repository the path given goes through.
+                    let links = Repo { dir: temp_dir() };
+                    let dir = if through {
+                        let dir = fs::join(&[links.dir.as_str(), "link"]);
+                        symlink(&g.dir, &dir);
+                        dir
+                    } else {
+                        g.dir.clone()
+                    };
+                    let file = if c.file.is_empty() {
+                        "loop.txtar"
+                    } else {
+                        c.file
+                    };
+                    let p = fs::join(&[dir.as_str(), "corp/testdata", corpus, file]);
+                    let (mut want, mut not_exist) = (c.want.clone(), c.not_exist);
+                    let lock = declared && !c.before;
+                    if !declared && !c.before {
+                        want = "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.".to_owned();
+                        not_exist = false;
+                    }
+                    let want = want.replace("$C", corpus).replace("$P", &p);
+                    let resolved = std::fs::canonicalize(&g.dir)
+                        .unwrap_or_else(|err| panic!("{err}"))
+                        .to_string_lossy()
+                        .into_owned();
+                    let on_disk = [g.dir.clone(), resolved, dir.clone(), out.dir.clone()];
+                    let lock_file = fs::join(&[td.as_str(), ".hypercase.lock"]);
+                    let mut failed = Vec::new();
+                    // Checks that reader left the lock file in testdata/
+                    // where it takes the lock, and none elsewhere, then
+                    // removes it, for the next reader.
+                    let check_lock = |reader: &str, failed: &mut Vec<String>| {
+                        let got = std::fs::symlink_metadata(&lock_file).is_ok();
+                        if got != lock {
+                            failed.push(format!(
+                                "after {reader}, the lock file {lock_file} is there: {got}, want {lock}"
+                            ));
+                        }
+                        if got && lock {
+                            std::fs::remove_file(&lock_file).unwrap_or_else(|err| panic!("{err}"));
+                        }
+                    };
+                    let check_err = |reader: &str, err: &jenny::Error, failed: &mut Vec<String>| {
+                        if err.is_not_exist() != not_exist {
+                            failed.push(format!(
+                                "for {reader}'s error, is_not_exist is {}, want {not_exist}:\n{err}",
+                                err.is_not_exist()
+                            ));
+                        }
+                        if !not_exist {
+                            return;
+                        }
+                        let mut e: Option<&(dyn std::error::Error + 'static)> = Some(err);
+                        while let Some(cur) = e {
+                            for d in &on_disk {
+                                if cur.to_string().contains(d.as_str()) {
+                                    failed.push(format!(
+                                        "{reader}'s error wraps one that names the path on disk {d}:\n{cur}"
+                                    ));
+                                }
+                            }
+                            e = cur.source();
+                        }
+                    };
+
+                    let corp = root::find(&g.dir, "corp").unwrap_or_else(|err| panic!("{err}"));
+                    let merged = snapshot::read_merged(&corp, &p);
+                    match &merged {
+                        Err(err) if want.is_empty() => {
+                            failed.push(format!("read_merged fails:\n{err}"))
+                        }
+                        Err(err) => {
+                            if err.to_string() != want {
+                                failed.push(format!("read_merged gives {err}, want:\n{want}"));
+                            }
+                            check_err("read_merged", err, &mut failed);
+                        }
+                        Ok(_) if !want.is_empty() => {
+                            failed.push(format!("read_merged reads the archive, want:\n{want}"))
+                        }
+                        Ok(_) => {}
+                    }
+                    check_lock("read_merged", &mut failed);
+
+                    let r = run_in(&dir, "", Some(&gittest::env()), &["sections", &p]);
+                    if want.is_empty() {
+                        let names: String = merged.as_ref().map_or(String::new(), |a| {
+                            a.archive()
+                                .sections
+                                .iter()
+                                .map(|s| format!("{}\n", s.name))
+                                .collect()
+                        });
+                        if r.code != 0 || !r.stderr.is_empty() || r.stdout != names {
+                            failed.push(format!(
+                                "sections: exit {}, stderr {:?}, stdout {:?}, want the names of the sections read_merged reads:\n{names}",
+                                r.code, r.stderr, r.stdout
+                            ));
+                        }
+                    } else {
+                        let w = format!("hypercase sections: {want}\n");
+                        if r.code != 1 || !r.stdout.is_empty() || r.stderr != w {
+                            failed.push(format!(
+                                "sections: exit {}, stdout {:?}, stderr (-want +got):\n{}",
+                                r.code,
+                                r.stdout,
+                                diff::lines(w.as_bytes(), r.stderr.as_bytes())
+                            ));
+                        }
+                    }
+                    check_lock("sections", &mut failed);
+                    if !want.is_empty() {
+                        match read_sections(&dir, &p) {
+                            Err(err) => check_err("sections", &err, &mut failed),
+                            Ok(_) => failed.push("sections reads the archive".to_owned()),
+                        }
+                    }
+                    assert!(failed.is_empty(), "{}", failed.join("\n"));
+                });
+                rows.push((name, f));
+            }
+        }
+    }
+    cases(rows);
 }
 
 /// Each section's name and bytes, escaped, a line each. Go: quoted.

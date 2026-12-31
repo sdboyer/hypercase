@@ -236,7 +236,8 @@
 // takes it to read them, so it waits for an update that writes them. It
 // checks the corpus root's testdata/, and reads the registries, once before
 // it takes the lock too, so that a directory whose testdata/ is a symbolic
-// link, or that the registries refuse, or don't name as a corpus root, gets
+// link or no directory, or that the registries refuse, or don't name as a
+// corpus root, or whose registries don't declare the archive's corpus, gets
 // no lock file, and so that a corpus root with no testdata/ fails as an
 // archive that doesn't exist does. An update writes its package's registry
 // before it takes the lock, by a temp file it then renames, so sections, run
@@ -271,13 +272,27 @@
 // it exits 1 where no update writes the archive's files: a path that is no
 // archive of a corpus root, a corpus root in no git repository or that no
 // registry names, a corpus no registry declares, and an archive with
-// problems of form; and where it can't read the archive. Its messages name
-// the corpus root by its path from the top of its git repository, the same
-// from every directory, or, in no repository, by its path on disk; and each
-// other path relative to the current directory, but a packed file it can't
-// read, by its path from the repository's top. It exits 2 for a usage error:
-// an unknown flag, --json given twice, no archive or more than one, or an
-// empty path.
+// problems of form; and where it can't read the archive. It exits 1 on a
+// corpus root's testdata/, or a corpus's directory, that is no directory,
+// with a message of its own, which the run, whose message there is the error
+// alone, doesn't give: hypercase#323. It checks in this order, and fails on
+// the first check that fails: the path's name, by the rule of an archive's
+// path; the corpus root's git repository; its testdata/, which is no
+// symbolic link, exists, and is a directory; the registries, which name the
+// corpus root, record the root-package check, and declare the corpus; then,
+// under the lock, the registries again; the corpus's directory, which is no
+// symbolic link, has none in it, and, where it exists, is a directory of
+// entries a run reads; and the archive, which exists, then its form and its
+// packed files. So a corpus no registry declares fails as one, whatever its
+// directory and the archive are, and a corpus root with no testdata/ fails
+// as a missing archive, whatever the registries say, as in
+// snapshot.ReadMerged and snapshot::read_merged. Its messages name the
+// corpus root by its path from the top of its git repository, the same from
+// every directory, or, in no repository, by its path on disk; and each other
+// path relative to the current directory, but a packed file it can't read,
+// by its path from the repository's top. It exits 2 for a usage error: an
+// unknown flag, --json given twice, no archive or more than one, or an empty
+// path.
 //
 // strip removes the files updates wrote for a corpus root: those of the
 // harness directory of each package whose registry names the corpus root,

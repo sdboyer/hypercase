@@ -209,33 +209,17 @@ func TestSectionsRustAlone(t *testing.T) {
 // update writes, a corpus no registry declares, read from the corpus root
 // and from below it, a corpus root in no git repository, which it names by
 // its path on disk, and one no registry names, where it leaves no lock
-// file; an archive or a corpus's directory that is a symbolic link, and a
-// directory in the archive's place, in the run's words; and a corpus root
-// that isn't the module's whose testdata/ is a symbolic link, dangling or
-// not, in the run's words, where it leaves no lock file where the link
-// links to, and one with no testdata/, which has no archive to read.
+// file. TestReadersOnPaths has its refusals of each component of the
+// archive's path.
 func TestSectionsRefuses(t *testing.T) {
 	t.Parallel()
 	const usage = "usage: hypercase sections [--json] <archive>\n"
 	cobraUsage := usageOf(t, []string{"sections"})
-	// other is a corpus root that isn't the module's, with its registry,
-	// and its archive in other.real/, where its testdata/ links to.
-	other := map[string]string{
-		regPath("other"): regIn("other", registry.Registry{Update: mUpdate, RootPackage: true, Types: []registry.Type{{
-			Dir: "sheet", Description: "A spreadsheet.",
-			Type: registry.TypeName{Spelling: "other.Sheet", Path: "example.com/m/other.Sheet"},
-		}}}),
-		"other/other_test.go":         "package other\n",
-		"other.real/sheet/loop.txtar": sectionsArchive,
-	}
-	const linkedTestdata = "hypercase sections: other/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.\n"
 	for _, tt := range []struct {
 		name  string
 		files map[string]string // added to the fixture's
 		drop  string            // the prefix of the fixture's files left out
 		noGit bool              // the repository's .git removed
-		// setup changes the repository at dir before the command runs.
-		setup func(t *testing.T, dir string)
 		// noLock is a lock file, relative to the repository, that the
 		// refusal leaves missing.
 		noLock string
@@ -297,67 +281,6 @@ func TestSectionsRefuses(t *testing.T) {
 			want:   "hypercase sections: no registry names the corpus root other as its corpus root, so no update writes the files of other/testdata/sheet/loop.txtar.\nRun the update of each package whose tests read the archive: it writes the package's registry, then the archive's files.\n",
 		},
 		{
-			name: "an archive that is a symbolic link",
-			setup: func(t *testing.T, dir string) {
-				rename(t, filepath.Join(dir, "testdata/sheet/loop.txtar"), filepath.Join(dir, "loop.real"))
-				symlink(t, "../../loop.real", filepath.Join(dir, "testdata/sheet/loop.txtar"))
-			},
-			args: []string{"sections", "testdata/sheet/loop.txtar"},
-			code: 1,
-			want: "hypercase sections: testdata/ holds no symbolic links: testdata/sheet/loop.txtar is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n",
-		},
-		{
-			name: "a corpus's directory that is a symbolic link",
-			setup: func(t *testing.T, dir string) {
-				rename(t, filepath.Join(dir, "testdata/sheet"), filepath.Join(dir, "sheet.real"))
-				symlink(t, "../sheet.real", filepath.Join(dir, "testdata/sheet"))
-			},
-			args: []string{"sections", "testdata/sheet/loop.txtar"},
-			code: 1,
-			want: "hypercase sections: testdata/ holds no symbolic links: testdata/sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n",
-		},
-		{
-			name: "a directory in the archive's place",
-			setup: func(t *testing.T, dir string) {
-				p := filepath.Join(dir, "testdata/sheet/loop.txtar")
-				if err := os.Remove(p); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Mkdir(p, 0o755); err != nil {
-					t.Fatal(err)
-				}
-			},
-			args: []string{"sections", "testdata/sheet/loop.txtar"},
-			code: 1,
-			want: "hypercase sections: testdata/sheet/loop.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.\n",
-		},
-		{
-			name:   "a corpus root whose testdata/ is a symbolic link",
-			files:  other,
-			setup:  func(t *testing.T, dir string) { symlink(t, "../other.real", filepath.Join(dir, "other/testdata")) },
-			args:   []string{"sections", "other/testdata/sheet/loop.txtar"},
-			code:   1,
-			noLock: "other.real/.hypercase.lock",
-			want:   linkedTestdata,
-		},
-		{
-			name:   "a corpus root whose testdata/ is a dangling symbolic link",
-			files:  other,
-			setup:  func(t *testing.T, dir string) { symlink(t, "../other.gone", filepath.Join(dir, "other/testdata")) },
-			args:   []string{"sections", "other/testdata/sheet/loop.txtar"},
-			code:   1,
-			noLock: "other.gone/.hypercase.lock",
-			want:   linkedTestdata,
-		},
-		{
-			name:   "a corpus root with no testdata/",
-			files:  other,
-			args:   []string{"sections", "other/testdata/sheet/loop.txtar"},
-			code:   1,
-			noLock: "other/testdata/.hypercase.lock",
-			want:   "hypercase sections: reading other/testdata/sheet/loop.txtar: no such file or directory.\nName an archive that exists, and that can be read.\n",
-		},
-		{
 			name:  "a corpus root in no git repository",
 			noGit: true,
 			dir:   "testdata/sheet",
@@ -385,9 +308,6 @@ func TestSectionsRefuses(t *testing.T) {
 				}
 				gittest.InNoRepo(t, g.Dir)
 			}
-			if tt.setup != nil {
-				tt.setup(t, g.Dir)
-			}
 			r := hypercase(t, g, tt.dir, tt.args...)
 			want := strings.ReplaceAll(tt.want, "$DIR", g.Dir)
 			if r.code != tt.code || r.stdout != "" || r.stderr != want {
@@ -399,6 +319,329 @@ func TestSectionsRefuses(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// pathsFiles is the fixture of TestReadersOnPaths: a module at the top of
+// its repository, whose corpus root is corp, with the registry of the root
+// package, which declares the corpus sheet, and the archive loop in the
+// directory of the corpus given: sheet, or notes, which no registry
+// declares.
+func pathsFiles(corpus string) map[string]string {
+	reg := registry.Registry{Update: mUpdate, RootPackage: true, Types: []registry.Type{{
+		Dir: "sheet", Description: "A spreadsheet.",
+		Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"},
+	}}}
+	return map[string]string{
+		"go.mod":     "module example.com/m\n\ngo 1.27\n",
+		"m_test.go":  "package m\n",
+		regPath("."): regIn("corp", reg),
+		"corp/testdata/" + corpus + "/loop.txtar": "A1 is a number.\n-- in/sheet/A1 --\n4\n",
+	}
+}
+
+// TestReadersOnPaths: snapshot.ReadMerged and sections give the same result
+// for each condition of each component of the archive's path, the corpus
+// root's testdata/, the corpus's directory and the archive: present,
+// missing, a dangling symbolic link, a link that resolves, and a regular
+// file where a directory belongs, or a directory where the archive belongs;
+// and for an archive's name that breaks the rule, under a missing testdata/.
+// Each condition is a row for the archive's own path and for its path
+// through a link to the top of the repository, which both readers read as
+// the archive's own path, and for a corpus the registries declare and one
+// they don't. Each row checks the exact message, which both give; whether
+// the error of each wraps fs.ErrNotExist, and, where it does, that no error
+// it wraps names a path on disk; and whether the lock file is in testdata/
+// after each. The order of the readers' checks decides each row: a failure
+// they find before they read the registries, on the path's name or on a
+// testdata/ that is missing, a link or no directory, is the same for a
+// corpus no registry declares, and comes before the lock; every other row of
+// a corpus no registry declares fails as that corpus's refusal, before the
+// lock; and every other row of a declared corpus takes the lock, whose file
+// is then in testdata/. Each row has a repository of its own.
+func TestReadersOnPaths(t *testing.T) {
+	t.Parallel()
+	const (
+		missing  = "reading corp/testdata/$C/loop.txtar: no such file or directory.\nName an archive that exists, and that can be read."
+		linkFix  = "\nRemove it, or replace it with a copy of what it names, if it names anything."
+		tdLink   = "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none." + linkFix
+		cdirLink = "testdata/ holds no symbolic links: corp/testdata/$C is one." + linkFix
+		fileLink = "testdata/ holds no symbolic links: corp/testdata/$C/loop.txtar is one." + linkFix
+	)
+	// Each condition changes the corpus root's testdata/, td, whose
+	// corpus's directory, cdir, has the archive, file, linking only to out,
+	// a directory outside the repository.
+	type change func(t *testing.T, td, cdir, file, out string)
+	removeAll := func(t *testing.T, p string) {
+		if err := os.RemoveAll(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeAt := func(t *testing.T, p string) {
+		if err := os.WriteFile(p, []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, cond := range []struct {
+		name string
+		set  change
+		file string // the archive's file name in the path given, if not loop.txtar
+		// want is the message on the declared corpus, $C its directory's
+		// name and $P the path given, or "" where both readers read the
+		// archive.
+		want     string
+		notExist bool
+		// before says the readers fail before they read the registries,
+		// and take no lock; else a declared corpus has the lock file in
+		// testdata/ after each reader.
+		before bool
+	}{
+		{name: "every component present"},
+		{
+			name:     "no testdata/",
+			set:      func(t *testing.T, td, cdir, file, out string) { removeAll(t, td) },
+			want:     missing,
+			notExist: true,
+			before:   true,
+		},
+		{
+			name: "testdata/ a dangling symbolic link",
+			set: func(t *testing.T, td, cdir, file, out string) {
+				removeAll(t, td)
+				symlink(t, filepath.Join(out, "gone"), td)
+			},
+			want:   tdLink,
+			before: true,
+		},
+		{
+			name: "testdata/ a symbolic link that resolves",
+			set: func(t *testing.T, td, cdir, file, out string) {
+				rename(t, td, filepath.Join(out, "testdata"))
+				symlink(t, filepath.Join(out, "testdata"), td)
+			},
+			want:   tdLink,
+			before: true,
+		},
+		{
+			name: "testdata/ a regular file",
+			set: func(t *testing.T, td, cdir, file, out string) {
+				removeAll(t, td)
+				writeAt(t, td)
+			},
+			want:   "corp/testdata is not a directory, and a corpus root's testdata/ is one.\nRename it, or delete it.",
+			before: true,
+		},
+		{
+			name:     "no corpus's directory",
+			set:      func(t *testing.T, td, cdir, file, out string) { removeAll(t, cdir) },
+			want:     missing,
+			notExist: true,
+		},
+		{
+			name: "the corpus's directory a dangling symbolic link",
+			set: func(t *testing.T, td, cdir, file, out string) {
+				removeAll(t, cdir)
+				symlink(t, filepath.Join(out, "gone"), cdir)
+			},
+			want: cdirLink,
+		},
+		{
+			name: "the corpus's directory a symbolic link that resolves",
+			set: func(t *testing.T, td, cdir, file, out string) {
+				rename(t, cdir, filepath.Join(out, "corpus"))
+				symlink(t, filepath.Join(out, "corpus"), cdir)
+			},
+			want: cdirLink,
+		},
+		{
+			name: "the corpus's directory a regular file",
+			set: func(t *testing.T, td, cdir, file, out string) {
+				removeAll(t, cdir)
+				writeAt(t, cdir)
+			},
+			want: "corp/testdata/$C is not a directory, and a corpus's directory, testdata/<corpus>/, is one.\nRename it, or delete it.",
+		},
+		{
+			name:     "no archive",
+			set:      func(t *testing.T, td, cdir, file, out string) { removeAll(t, file) },
+			want:     missing,
+			notExist: true,
+		},
+		{
+			name: "the archive a dangling symbolic link",
+			set: func(t *testing.T, td, cdir, file, out string) {
+				removeAll(t, file)
+				symlink(t, filepath.Join(out, "gone"), file)
+			},
+			want: fileLink,
+		},
+		{
+			name: "the archive a symbolic link that resolves",
+			set: func(t *testing.T, td, cdir, file, out string) {
+				rename(t, file, filepath.Join(out, "loop.txtar"))
+				symlink(t, filepath.Join(out, "loop.txtar"), file)
+			},
+			want: fileLink,
+		},
+		{
+			name: "the archive a directory",
+			set: func(t *testing.T, td, cdir, file, out string) {
+				removeAll(t, file)
+				if err := os.Mkdir(file, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			},
+			want: "corp/testdata/$C/loop.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.",
+		},
+		{
+			name:   "a name that breaks the rule, and no testdata/",
+			set:    func(t *testing.T, td, cdir, file, out string) { removeAll(t, td) },
+			file:   "Loop.txtar",
+			want:   "$P: the archive's name, \"Loop\", breaks the naming rule: " + archive.NameRule + ", so none of its cases run, and no update writes its files, so no run reads it as an input.\nRename the archive.",
+			before: true,
+		},
+	} {
+		for _, declared := range []bool{true, false} {
+			for _, through := range []bool{false, true} {
+				name := cond.name + "/declared"
+				if !declared {
+					name = cond.name + "/undeclared"
+				}
+				if through {
+					name += "/through a link"
+				}
+				t.Run(name, func(t *testing.T) {
+					t.Parallel()
+					corpus := "sheet"
+					if !declared {
+						corpus = "notes"
+					}
+					g := gittest.New(t)
+					write(t, g, pathsFiles(corpus))
+					td := filepath.Join(g.Dir, "corp", "testdata")
+					cdir := filepath.Join(td, corpus)
+					out := t.TempDir()
+					if cond.set != nil {
+						cond.set(t, td, cdir, filepath.Join(cdir, "loop.txtar"), out)
+					}
+					// dir is the directory sections runs in, and the top
+					// of the repository the path given goes through.
+					dir := g.Dir
+					if through {
+						dir = filepath.Join(t.TempDir(), "link")
+						symlink(t, g.Dir, dir)
+					}
+					file := cond.file
+					if file == "" {
+						file = "loop.txtar"
+					}
+					p := filepath.Join(dir, "corp", "testdata", corpus, file)
+					want, notExist, lock := cond.want, cond.notExist, declared && !cond.before
+					if !declared && !cond.before {
+						want, notExist = "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.", false
+					}
+					want = strings.NewReplacer("$C", corpus, "$P", p).Replace(want)
+					resolved, err := filepath.EvalSymlinks(g.Dir)
+					if err != nil {
+						t.Fatal(err)
+					}
+					onDisk := []string{g.Dir, resolved, dir, out}
+					lockFile := filepath.Join(td, ".hypercase.lock")
+					// checkLock checks that reader left the lock file in
+					// testdata/ where it takes the lock, and none
+					// elsewhere, then removes it, for the next reader.
+					checkLock := func(reader string) {
+						t.Helper()
+						_, err := os.Lstat(lockFile)
+						got := err == nil
+						if got != lock {
+							t.Errorf("after %s, the lock file %s is there: %v, want %v", reader, lockFile, got, lock)
+						}
+						if got && lock {
+							if err := os.Remove(lockFile); err != nil {
+								t.Fatal(err)
+							}
+						}
+					}
+					checkErr := func(reader string, err error) {
+						t.Helper()
+						if got := errors.Is(err, fs.ErrNotExist); got != notExist {
+							t.Errorf("for %s's error, errors.Is(err, fs.ErrNotExist) is %v, want %v:\n%v", reader, got, notExist, err)
+						}
+						if !notExist {
+							return
+						}
+						for e := range errorChain(err) {
+							for _, d := range onDisk {
+								if strings.Contains(e.Error(), d) {
+									t.Errorf("%s's error wraps one that names the path on disk %s:\n%v", reader, d, e)
+								}
+							}
+						}
+					}
+
+					c, err := pubroot.Find(g.Dir, "corp")
+					if err != nil {
+						t.Fatal(err)
+					}
+					a, err := snapshot.ReadMerged(c, p)
+					switch {
+					case want == "" && err != nil:
+						t.Errorf("ReadMerged fails:\n%v", err)
+					case want != "" && (err == nil || err.Error() != want):
+						t.Errorf("ReadMerged gives %v, want:\n%s", err, want)
+					}
+					if want != "" {
+						checkErr("ReadMerged", err)
+					}
+					checkLock("ReadMerged")
+
+					var stdout, stderr strings.Builder
+					code := run(dir, gittest.Env(), []string{"sections", p}, &stdout, &stderr)
+					if want == "" {
+						var names strings.Builder
+						if a != nil {
+							for _, s := range a.Sections {
+								names.WriteString(s.Name + "\n")
+							}
+						}
+						if code != 0 || stderr.Len() > 0 || stdout.String() != names.String() {
+							t.Errorf("sections: exit %d, stderr %q, stdout %q, want the names of the sections ReadMerged reads:\n%s", code, stderr.String(), stdout.String(), names.String())
+						}
+					} else if w := "hypercase sections: " + want + "\n"; code != 1 || stdout.Len() > 0 || stderr.String() != w {
+						t.Errorf("sections: exit %d, stdout %q, stderr (-want +got):\n%s", code, stdout.String(), diff.Lines([]byte(w), []byte(stderr.String())))
+					}
+					checkLock("sections")
+					if want != "" {
+						_, err := readSections(dir, p)
+						checkErr("sections", err)
+					}
+				})
+			}
+		}
+	}
+}
+
+// errorChain yields err and each error it wraps, depth first.
+func errorChain(err error) func(yield func(error) bool) {
+	return func(yield func(error) bool) {
+		stack := []error{err}
+		for len(stack) > 0 {
+			e := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if e == nil {
+				continue
+			}
+			if !yield(e) {
+				return
+			}
+			switch u := e.(type) {
+			case interface{ Unwrap() error }:
+				stack = append(stack, u.Unwrap())
+			case interface{ Unwrap() []error }:
+				stack = append(stack, u.Unwrap()...)
+			}
+		}
 	}
 }
 

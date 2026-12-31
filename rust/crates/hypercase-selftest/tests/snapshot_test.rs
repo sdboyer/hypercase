@@ -707,3 +707,42 @@ fn test_read_merged_refuses_as_the_run() {
         assert!(failed.is_empty(), "{}", failed.join("\n\n"));
     });
 }
+
+/// Records the message of a normal run where the corpus root's
+/// `testdata/`, or the directory of a corpus its package reads, is a
+/// regular file: the error alone, which names the directory on disk, or by
+/// its path from the corpus root. What is right is a message of its own, as
+/// read_merged gives: hypercase#323. Go: TestRunNoDirectory.
+#[test]
+fn test_run_no_directory() {
+    run("TestRunNoDirectory", || {
+        let table = [
+            (
+                "the corpus root's testdata",
+                "corp/testdata",
+                "reading corp/testdata/script: lstat $SANDBOX/corp/testdata/script: not a directory",
+            ),
+            (
+                "the corpus's directory",
+                "corp/testdata/script",
+                "reading corp/testdata/script: open testdata/script: not a directory",
+            ),
+        ];
+        for (name, path, want) in table {
+            let mut s = sandbox(&format!("TestRunNoDirectory/{name}"), "shared");
+            let twice = s.read("testdata/script/twice.txtar");
+            s.write(
+                "corp/testdata/script/twice.txtar",
+                &twice,
+                "a corpus under the root corp",
+            );
+            let r = s.update("corp-a", &[]);
+            s.passes(&r);
+            osfs::remove_all(&s.path(path).to_string_lossy()).unwrap_or_else(|e| panic!("{e}"));
+            s.write(path, b"x\n", "a regular file where a directory belongs");
+            let r = s.normal("corp-a", &[]);
+            s.fails(&r, &[want]);
+            s.finish();
+        }
+    });
+}
