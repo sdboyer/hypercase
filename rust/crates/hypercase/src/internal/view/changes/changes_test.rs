@@ -1200,9 +1200,9 @@ fn test_compare_mark_undeclared() {
     );
 }
 
-/// Go: TestCompareUnplaced. A change of a case in no hypercase, of a case
-/// neither revision has or under a test its corpus doesn't reach, is
-/// unplaced.
+/// Go: TestCompareUnplaced. A changed hypercase the matrix doesn't show,
+/// of an input neither revision has or under a test its corpus doesn't
+/// reach, is unplaced.
 #[test]
 fn test_compare_unplaced() {
     let changes = [

@@ -1156,10 +1156,10 @@ func TestTodoArrows(t *testing.T) {
 	}
 }
 
-// TestTodoUnplaced: given a base, the report's changes of cases in no
-// hypercase are a list of the to-do view, each line its input, its test,
-// its rank and its files, so a change that only they have doesn't read as
-// nothing to do.
+// TestTodoUnplaced: given a base, the report's changed hypercases that
+// the matrix doesn't show are a list of the to-do view, each line its
+// input, its test, its rank and its files, so a change that only they
+// have doesn't read as nothing to do.
 func TestTodoUnplaced(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -1181,7 +1181,7 @@ func TestTodoUnplaced(t *testing.T) {
 	}
 	got := eval[list](t, ctx, `({ lines: [...document.querySelectorAll('#tl-unplaced .it')].map(e => [...e.children].map(c => c.textContent.trim()).filter(x => x).join(' | ')), none: !!document.querySelector('#todo .tnone') })`)
 	if want := []string{fmt.Sprintf("sheet/ghost | %s | bytes changed stdout.txt", goTest("calc"))}; got.None || !slices.Equal(got.Lines, want) {
-		t.Errorf("the to-do view says nothing to do: %v, and lists the changes in no hypercase as %q; want %q", got.None, got.Lines, want)
+		t.Errorf("the to-do view says nothing to do: %v, and lists the changed hypercases the matrix doesn't show as %q; want %q", got.None, got.Lines, want)
 	}
 }
 
@@ -4805,12 +4805,12 @@ func TestLegendLayout(t *testing.T) {
 // TestProblemsWords: the header's buttons that open the problems
 // hypercase found with the corpus each say how many there are, that they
 // are problems with the corpus, and at which revision, by the name it was
-// given, or its hash's first digits where that name is its hash, but the
-// files on disk, which the header never names. Each one's popover is
-// headed so, the files on disk named the working tree, and says what they
-// are, as the to-do list of them does. Here an inputs file that doesn't
-// map a file of its case is a problem: one at the commit, and two in the
-// working tree.
+// given, or its hash's first digits where that name is its hash. For the
+// files on disk, a page of one revision names no revision, and a page of
+// changes says now, apart from the base's. Each one's popover is headed
+// as its button reads, and says what they are, as the to-do list of them
+// does. Here an inputs file that doesn't map a file of its case is a
+// problem: one at the commit, and two on disk.
 func TestProblemsWords(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -4833,33 +4833,28 @@ func TestProblemsWords(t *testing.T) {
 	type button struct {
 		Text  string `json:"text"`
 		Title string `json:"title"`
-		pop   string // the popover's heading
 	}
-	buttons := func(ctx context.Context) []button {
-		t.Helper()
-		got := eval[[]button](t, ctx, problemsJS+`.map(b => ({ text: b.textContent, title: b.title }))`)
-		for i := range got {
-			got[i].pop = eval[string](t, ctx, fmt.Sprintf(`(() => { `+problemsJS+`[%d].click(); return document.getElementById('pop').querySelector('h3').textContent; })()`, i))
-		}
-		return got
-	}
+	atHEAD := button{"1 problem with the corpus at HEAD", what + "\nHEAD · one problem · " + commit[:12]}
+	atHash := button{"1 problem with the corpus at " + commit[:12], what + "\none problem · " + commit[:12]}
 	ctx := tab(t)
 	for _, tt := range []struct {
-		base string
-		want []button
+		rev, base string
+		want      []button
 	}{
-		{"", []button{{"2 problems with the corpus", what, "2 problems with the corpus in the working tree"}}},
-		{"HEAD", []button{{"1 problem with the corpus at HEAD", what + "\nHEAD · one problem · " + commit[:12], "1 problem with the corpus at HEAD"}, {"2 problems with the corpus", what, "2 problems with the corpus in the working tree"}}},
-		{commit, []button{{"1 problem with the corpus at " + commit[:12], what + "\none problem · " + commit[:12], "1 problem with the corpus at " + commit[:12]}, {"2 problems with the corpus", what, "2 problems with the corpus in the working tree"}}},
+		{"", "", []button{{"2 problems with the corpus", what}}},
+		{"HEAD", "", []button{atHEAD}},
+		{"", "HEAD", []button{atHEAD, {"2 problems with the corpus now", what}}},
+		{"", commit, []button{atHash, {"2 problems with the corpus now", what}}},
+		{"HEAD", commit, []button{atHash, atHEAD}},
 	} {
-		page, m := serve(t, g, tt.base)
-		if len(m.Problems) != 2 {
-			t.Fatalf("with base %q, the working tree has problems %+v, and the test needs two", tt.base, m.Problems)
+		page, m := viewOf(t, g, "step11", tt.rev, tt.base)
+		if n := 2 - min(len(tt.rev), 1); len(m.Problems) != n {
+			t.Fatalf("at %q with base %q, the model has problems %+v, and the test needs %d", tt.rev, tt.base, m.Problems, n)
 		}
 		do(t, ctx, load(page))
-		got := buttons(ctx)
+		got := eval[[]button](t, ctx, problemsJS+`.map(b => ({ text: b.textContent, title: b.title }))`)
 		if !slices.Equal(got, tt.want) {
-			t.Errorf("with base %q, the header's problems buttons are %+v, want %+v", tt.base, got, tt.want)
+			t.Errorf("at %q with base %q, the header's problems buttons are %+v, want %+v", tt.rev, tt.base, got, tt.want)
 			continue
 		}
 		for i, b := range got {
@@ -4868,8 +4863,8 @@ func TestProblemsWords(t *testing.T) {
 				const p = document.getElementById('pop');
 				return [p.querySelector('h3').textContent, (p.querySelector('.note') || {}).textContent || ''];
 			})()`, i))
-			if want := []string{b.pop, what}; !slices.Equal(pop, want) {
-				t.Errorf("with base %q, the popover of %q reads %q, want %q", tt.base, b.Text, pop, want)
+			if want := []string{b.Text, what}; !slices.Equal(pop, want) {
+				t.Errorf("at %q with base %q, the popover of %q reads %q, want %q", tt.rev, tt.base, b.Text, pop, want)
 			}
 		}
 	}
@@ -5470,8 +5465,11 @@ const wordsJS = `(() => {
 // matrix doesn't show read alike in the header, in their popover and in
 // their to-do list. Nothing it shows or titles calls the one a hypercase
 // or the others cases, as it did. The Go toy has known gaps; with a change
-// since HEAD, a change to approve; and with no change but one the report
-// ranks that the matrix doesn't show, nothing that changed in the matrix.
+// since HEAD, a change to approve; and with no change but two the report
+// ranks, one of an input neither revision has and one under a test the
+// input's corpus doesn't reach, nothing that changed in the matrix, which
+// shows neither, though the whole matrix shows the second's input and
+// test, unreached.
 func TestPageWords(t *testing.T) {
 	t.Parallel()
 	// wordsJS is every word of the page's parts, a list's meaning among
@@ -5532,7 +5530,26 @@ func TestPageWords(t *testing.T) {
 	if len(m.Changes.Hypercases) != 0 {
 		t.Fatalf("the toy changed in %d hypercases since HEAD, and the test needs none", len(m.Changes.Hypercases))
 	}
-	m.Changes.Unplaced = []view.CaseChange{{Input: "sheet/ghost", Test: goTest("calc"), Rank: view.KindBytes, Files: []view.FileChange{{Path: "stdout.txt", How: "changed"}}}}
+	var in *view.Input
+	var test string
+	for gi := range m.Matrix.Rows {
+		for ii := range m.Matrix.Rows[gi].Inputs {
+			for _, h := range m.Matrix.Rows[gi].Inputs[ii].Hypercases {
+				if in == nil && h.Unreached != "" {
+					in, test = &m.Matrix.Rows[gi].Inputs[ii], h.Test
+				}
+			}
+		}
+	}
+	if in == nil {
+		t.Fatal("every test of the toy reaches every input, and the test needs one that doesn't")
+	}
+	id, err := archive.ParseTestID(test)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := []view.FileChange{{Path: "stdout.txt", How: "changed"}}
+	m.Changes.Unplaced = []view.CaseChange{{Input: "sheet/ghost", Test: goTest("calc"), Rank: view.KindBytes, Files: files}, {Input: in.Variants[0].Input, Test: test, Rank: view.KindBytes, Files: files}}
 	m.AddTodo()
 	page = servePage(t, m)
 	do(t, ctx, load(page))
@@ -5544,12 +5561,20 @@ func TestPageWords(t *testing.T) {
 		if (!b) return [];
 		b.click();
 		const h = document.querySelector('#pop h3 .fw');
-		return [b.textContent, h ? h.textContent + ': ' + h.title : ''];
-	})()`), []string{"1 changed hypercase not in the matrix", "changed hypercases not in the matrix: hypercases the report ranks that the matrix doesn’t show: of an input neither revision has, or under a test their corpus doesn’t reach"}; !slices.Equal(got, want) {
-		t.Errorf("the header's button of the changes the matrix doesn't show, and its popover's heading, read %q, want %q", got, want)
+		return [b.textContent, h ? h.textContent + ': ' + h.title : '', String(document.querySelectorAll('#pop li').length)];
+	})()`), []string{"2 changed hypercases the matrix doesn’t show", "changed hypercases the matrix doesn’t show: what the report ranks as changed, of an input neither revision has, or under a test their corpus doesn’t reach", "2"}; !slices.Equal(got, want) {
+		t.Errorf("the header's button of the changes the matrix doesn't show, its popover's heading, and how many it lists, read %q, want %q", got, want)
 	}
 	words = append(words, eval[string](t, ctx, wordsJS))
-	lists(page, "changed, not in the matrix: Hypercases the report ranks as changed that the matrix doesn’t show: of an input neither revision has, or under a test their corpus doesn’t reach. None opens; each shows the files that changed.")
+	do(t, ctx, chromedp.Click(`#controls [data-set="show"][data-v="whole"]`))
+	if got, want := eval[[]any](t, ctx, fmt.Sprintf(`[
+		document.querySelectorAll('#matrix td.c.changed').length,
+		[...document.querySelectorAll('#matrix td.c.u')].some(td => (td.title.includes(%[1]q) || td.title.includes(%[2]q)) && td.title.includes(%[3]q)),
+		[...document.querySelectorAll('#matrix th')].some(th => th.textContent.includes('ghost')),
+	]`, in.Name, in.Address, id.Name())), []any{0.0, true, false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the whole matrix has [changed entries, an unreached entry of %s × %s, a row of sheet/ghost] %v, want %v", in.Address, id.Name(), got, want)
+	}
+	lists(page, "changed hypercases the matrix doesn’t show: What the report ranks as changed, of an input neither revision has, or under a test their corpus doesn’t reach. None opens; each shows the files that changed.")
 
 	const archive = "step11/testdata/csv/prices.txtar"
 	data := merged(t, g, archive)
@@ -5562,7 +5587,7 @@ func TestPageWords(t *testing.T) {
 	lists(page, "to approve: What changed since before. Each hypercase opens with the left pane on what its test received and the right on its output, to judge the one against the other.")
 
 	all := strings.Join(words, "\n")
-	for _, old := range []string{"a click on a hypercase", "lists its cases", "a case a line", "Each case", "No hypercase changed", "the number of cases", "no case under", "nearest cases", "in no hypercase", "in no case", "hypercase changed", "hypercases changed"} {
+	for _, old := range []string{"a click on a hypercase", "lists its cases", "a case a line", "Each case", "No hypercase changed", "the number of cases", "no case under", "nearest cases", "in no hypercase", "in no case", "hypercase changed", "hypercases changed", "not in the matrix"} {
 		if strings.Contains(all, old) {
 			t.Errorf("the page reads %q, as it did", old)
 		}

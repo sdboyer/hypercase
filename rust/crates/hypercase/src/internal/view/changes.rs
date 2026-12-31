@@ -52,10 +52,10 @@ pub struct Changes {
     /// significance, ties in the head's order of row groups, inputs and
     /// tests, then those only the base has, in its.
     pub hypercases: Vec<HypercaseChange>,
-    /// How many hypercases have a change of each mark, an input's and a
-    /// test's once, whichever of the test's languages changed, by their
-    /// most significant member's mark, in [`CHANGE_MARKS`]' order, a mark
-    /// with none left out.
+    /// How many cases have a change of each mark, an input's and a test's
+    /// once, whichever of the test's languages changed, by their most
+    /// significant member's mark, in [`CHANGE_MARKS`]' order, a mark with
+    /// none left out.
     pub marks: Vec<MarkCount>,
     /// How many variants have a change of each kind, each once, whichever
     /// hypercases it changed in, in [`KINDS`]' order, a kind with none left
@@ -100,8 +100,8 @@ pub struct Changes {
     /// The problems with the corpus at the base, as the model's problems are
     /// the head's.
     pub problems: Vec<Problem>,
-    /// The report's changes of cases in no hypercase, in the report's
-    /// order, so a page can show them apart.
+    /// The report's changed hypercases that the matrix doesn't show,
+    /// in the report's order, so a page can show them apart.
     pub unplaced: Vec<CaseChange>,
 }
 
@@ -182,7 +182,7 @@ pub struct KindCount {
     pub n: usize,
 }
 
-/// How many hypercases have a change of one mark.
+/// How many cases have a change of one mark.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct MarkCount {
@@ -921,7 +921,7 @@ impl ReachedAt<'_> {
 }
 
 impl Changes {
-    /// Counts the hypercases with a change of each mark, each input's and
+    /// Counts the cases with a change of each mark, each input's and
     /// test's once, by its most significant change in any of the test's
     /// languages, and the variants with a change of each kind, each once.
     /// `of` gives each language's test its test of the matrix. Go:

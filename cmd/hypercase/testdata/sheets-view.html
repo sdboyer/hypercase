@@ -881,20 +881,21 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // The page calls the two revisions it compares before and after:
   // revTitle says which revision each is, by the name it was given, unless
   // that is its commit's hash, its commit's subject and its hash's first
-  // digits. revName names a revision in the header's words: the working
-  // tree, or by the name it was given, or, where that is its commit's hash,
-  // by the hash's first 12 digits, titled with revTitle.
+  // digits. revName names a commit in the header's words: by the name it
+  // was given, or, where that is its hash, by the hash's first 12 digits,
+  // titled with revTitle.
   const isHash = r => !!r.name && /^[0-9a-f]+$/i.test(r.name) && r.commit.startsWith(r.name.toLowerCase());
   const revTitle = r => r.commit ? [isHash(r) ? '' : r.name, r.subject, r.commit.slice(0, 12)].filter(Boolean).join(' · ') : 'the working tree';
-  const revName = r => r.commit ? `<code title="${esc(revTitle(r))}">${esc(isHash(r) ? r.commit.slice(0, 12) : r.name)}</code>` : 'the working tree';
+  const revName = r => `<code title="${esc(revTitle(r))}">${esc(isHash(r) ? r.commit.slice(0, 12) : r.name)}</code>`;
   const REV = { before: C ? C.base : null, after: M.rev };
   const side = s => fw(s, 'rev', revTitle(REV[s]));
   // problemsAt says how many problems hypercase found with the corpus at a
-  // revision, and which revision: in the working tree, or at the name it
-  // was given, or its hash's first digits; its title says what they are.
+  // revision, and which revision: at the name it was given, or its hash's
+  // first digits, or, for the files on disk, nothing, or, beside the
+  // base's, now; its title says what they are.
   const PROBLEMS = 'What hypercase found wrong with the corpus as it read it. The view shows what it can of each.';
-  const revAt = r => r.commit ? `at ${isHash(r) ? `<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : nm(r.name)}` : 'in the working tree';
-  const problemsAt = (r, n) => `${plural(n, 'problem')} with the corpus ${revAt(r)}`;
+  const revAt = r => r.commit ? ` at ${isHash(r) ? `<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : nm(r.name)}` : C ? ' now' : '';
+  const problemsAt = (r, n) => `${plural(n, 'problem')} with the corpus${revAt(r)}`;
   // only shades an input, a test or a variant only one revision has, as a
   // diff shades a line, removed or added: its class and its title.
   const only = s => ({ cls: s === 'after' ? ' dl-add' : ' dl-del', title: ` title="only ${esc(revTitle(REV[s]))} has it"` });
@@ -1103,9 +1104,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // default, which it never names: it names a revision only where one was
   // given, by its name, its subject and its hash in its title.
   function renderTop() {
-    const problems = !M.problems.length ? '' : M.rev.commit
-      ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>`
-      : `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS)}">${plural(M.problems.length, 'problem')} with the corpus</button>`;
+    const problems = M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + (M.rev.commit ? '\n' + revTitle(M.rev) : ''))}">${problemsAt(M.rev, M.problems.length)}</button>` : '';
     if (C) {
       // Given a base, the header says what changed: the cases, by mark and
       // by kind, as the model counts them, what folds, the corpus checks'
@@ -1125,7 +1124,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
         `<span class="stat">${count(changed, 'case')} ${fw('changed')}${changed ? ` · ${byMark} · ${byKind}` : ''}</span>` +
         (folded.length ? `<span class="stat">${folded.join(' · ')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
-        (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed hypercase')} not in the matrix</button>` : '') +
+        (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed hypercase')} the matrix doesn’t show</button>` : '') +
         (C.problems.length ? `<button class="link" ${data('pop', ['problems', 'base'])} title="${esc(PROBLEMS + '\n' + revTitle(C.base))}">${problemsAt(C.base, C.problems.length)}</button>` : '') +
         problems;
       return;
@@ -2247,7 +2246,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // it, which shows on demand.
   const TODO = {
     approve: ['to approve', 'What changed since before. Each hypercase opens with the left pane on what its test received and the right on its output, to judge the one against the other.'],
-    unplaced: ['changed, not in the matrix', 'Hypercases the report ranks as changed that the matrix doesn’t show: of an input neither revision has, or under a test their corpus doesn’t reach. None opens; each shows the files that changed.'],
+    unplaced: ['changed hypercases the matrix doesn’t show', 'What the report ranks as changed, of an input neither revision has, or under a test their corpus doesn’t reach. None opens; each shows the files that changed.'],
     findings: ['findings to approve', 'The corpus checks whose committed findings changed since before.'],
     failed: ['failing', 'The run fails these hypercases as they are committed. Fix the code, or record a known gap in the archive’s gaps.'],
     closed: ['closed gaps', 'A gap marks each, and its test passed, or, for a perturbation’s variant, the other languages’ variants are the same as it, so the gap is closed. The run fails until the gap is removed.'],
@@ -2548,7 +2547,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   // unplacedPop lists the changed hypercases the report ranks that the
   // matrix doesn't show.
   function unplacedPop() {
-    return `<h3>${fw('changed hypercases not in the matrix', '', 'hypercases the report ranks that the matrix doesn’t show: of an input neither revision has, or under a test their corpus doesn’t reach')}</h3><ul>` +
+    return `<h3>${fw('changed hypercases the matrix doesn’t show', '', 'what the report ranks as changed, of an input neither revision has, or under a test their corpus doesn’t reach')}</h3><ul>` +
       C.unplaced.map(c => `<li>${glyph(c.rank)} ${nm(c.input)} × ${nm(c.test)} ${fw(c.rank)}${c.files.length ? ' ' + c.files.map(f => nm(f.path)).join(', ') : ''}</li>`).join('') + '</ul>';
   }
   // problemsPop lists the problems hypercase found with the corpus at the

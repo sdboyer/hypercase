@@ -96,12 +96,12 @@ what matters.
   morphism's hypercase to its test's outputs, two side by side, each
   file on the right marked by the files and lines on the left it comes from. A
   switch shows instead lists of what the change leaves a person to do, one line
-  to each item: the hypercases to approve, new ones first, and the changes the
-  matrix doesn't show; the corpus checks whose findings changed; the hypercases
-  the run fails, the gaps to remove or fix, and what an update has yet to write;
-  the problems hypercase found with the corpus; and the known gaps by their
-  issue. A hypercase opened from the lists starts at what its test received and
-  what it wrote. Without `--base`, it shows one revision as it is.
+  to each item: the hypercases to approve, new ones first, and the changed
+  hypercases the matrix doesn't show; the corpus checks whose findings changed;
+  the hypercases the run fails, the gaps to remove or fix, and what an update
+  has yet to write; the problems hypercase found with the corpus; and the known
+  gaps by their issue. A hypercase opened from the lists starts at what its test
+  received and what it wrote. Without `--base`, it shows one revision as it is.
 
 Each one's reference is the command's package documentation,
 `go doc ./cmd/hypercase`, and `hypercase <command> --help` lists its flags.

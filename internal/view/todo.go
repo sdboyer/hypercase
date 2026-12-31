@@ -36,8 +36,8 @@ const (
 	// test received, then those with a change no output records. Its
 	// groups are the kinds of change, in TodoKinds' order.
 	TodoApprove = "approve"
-	// TodoUnplaced is, given Changes, the report's changes of cases in no
-	// hypercase (Changes.Unplaced), which a page opens no case of.
+	// TodoUnplaced is, given Changes, the report's changed hypercases that the
+	// matrix doesn't show (Changes.Unplaced), none of which a page opens.
 	TodoUnplaced = "unplaced"
 	// TodoFindings is, given Changes, the corpus checks whose findings
 	// changed, which a person approves as a case's outputs.

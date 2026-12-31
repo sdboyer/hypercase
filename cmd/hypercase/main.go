@@ -307,11 +307,12 @@
 // else takes. Its header has hypercase's mark, then names the view in words.
 // Without --base, that is the current state, of the files on disk, which the
 // header never names, or, with --rev, the state at --rev, by the name it was
-// given, a hash by its first 12 digits, its title giving its commit's subject;
-// then how many cases it has, every input against every test, whether or not
-// the test reaches the input, and how many hypercases, each a test's result in
-// one language on one of an input's variants, its base or another; and the
-// problems hypercase found with the corpus, where there are any.
+// given, a hash by its first 12 digits, with its title giving the name, unless
+// that is a hash, its commit's subject and its hash's first 12 digits; then how
+// many cases it has, every input against every test, whether or not the test
+// reaches the input, and how many hypercases, each a test's result in one
+// language on one of an input's variants, its base or another; and the problems
+// hypercase found with the corpus, where there are any.
 // It opens on its matrix, and a switch shows lists of what a person has to do
 // instead, below, which the page's address then names. Its matrix has a row for
 // each input, an archive's base, grouped by its corpus's type, and runs across
