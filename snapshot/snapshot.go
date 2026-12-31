@@ -574,13 +574,15 @@ func Extract(path, variant, dir string) error {
 // not, a path with no archive to read, a corpus root no registry names, a
 // corpus no registry declares, and an archive with problems of form: no
 // update writes the files of any of them, so the archive alone would pass
-// for one with no outputs. Where it fails on reading the archive because
-// there is none at path, the error wraps the one that says so, which
-// errors.Is(err, fs.ErrNotExist) finds; it fails on what it checks before
-// that read first, such as the registries and the corpus's directory. A
-// message names the archive, a registry and a member by its path from c's
-// module root, as a run's does, and a packed file that can't be read by its
-// path from the top of the repository.
+// for one with no outputs. Where it fails because there is no archive at
+// path, its error wraps the one that says so, which errors.Is(err,
+// fs.ErrNotExist) finds. A directory on the way to path that doesn't
+// exist, c's testdata/ among them, it finds before anything else, unless
+// c's testdata/ is a symbolic link; a missing file, only once what it
+// checks before it reads the archive passes, such as the registries and
+// the corpus's directory. A message names the archive, a registry and a
+// member by its path from c's module root, as a run's does, and a packed
+// file that can't be read by its path from the top of the repository.
 func ReadMerged(c root.Corpus, path string) (*archive.Archive, error) {
 	if c == (root.Corpus{}) {
 		return nil, noCorpus("ReadMerged")
@@ -593,8 +595,13 @@ func ReadMerged(c root.Corpus, path string) (*archive.Archive, error) {
 	// refuses it in the run's words, so inCorpus, whose stat follows the
 	// link or fails on it, doesn't judge the path. Whatever is at path, a
 	// link, an entry that isn't a regular file or nothing, is ReadArchive's
-	// to refuse too: inCorpus doesn't look at it.
+	// to refuse too: inCorpus doesn't look at it. A directory on the way to
+	// path that doesn't exist, c's testdata/ among them, means no archive is
+	// there, as opening path would say, not a path outside c.
 	if fi, err := os.Lstat(under(c, corpusRoot(c).Testdata())); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+		if _, err := os.Stat(filepath.Dir(abs)); errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("reading %s: %w.\nName an archive that exists, and that can be read.", introot.Rel(c.Module(), abs), err)
+		}
 		if err := inCorpus(c, path, abs); err != nil {
 			return nil, err
 		}

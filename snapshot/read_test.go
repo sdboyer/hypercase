@@ -487,12 +487,14 @@ func TestReadArchiveCorpusDir(t *testing.T) {
 	}
 }
 
-// TestReadMergedNotExist: ReadMerged's error on a path with no archive,
-// in the corpus's directory or in one that doesn't exist, wraps
-// fs.ErrNotExist, so that errors.Is tells it apart; and its error on a
-// failure of another kind doesn't, though no archive is at the path: in a
-// corpus no registry declares, or where a dangling symbolic link is in
-// the archive's place.
+// TestReadMergedNotExist: ReadMerged's error on a path with no archive
+// is the message on a missing archive, and wraps fs.ErrNotExist, so that
+// errors.Is tells it apart: where the file is missing from the corpus's
+// directory, and where a directory on the way to it is missing, as the
+// corpus's directory, c's testdata/, or directories of a path outside c.
+// Its error on a failure of another kind doesn't wrap it, though no
+// archive is at the path: in the directory of a corpus no registry
+// declares, or where a dangling symbolic link is in the archive's place.
 func TestReadMergedNotExist(t *testing.T) {
 	c, path := mergedCorpus(t)
 	for _, tt := range []struct {
@@ -507,7 +509,13 @@ func TestReadMergedNotExist(t *testing.T) {
 		},
 		{
 			name: "a corpus no registry declares",
-			path: func(t *testing.T) string { return filepath.Join(c.Dir(), "testdata", "notes", "gone.txtar") },
+			path: func(t *testing.T) string {
+				dir := filepath.Join(c.Dir(), "testdata", "notes")
+				if err := os.Mkdir(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				return filepath.Join(dir, "gone.txtar")
+			},
 		},
 		{
 			name: "a dangling symbolic link in the archive's place",
@@ -520,9 +528,26 @@ func TestReadMergedNotExist(t *testing.T) {
 			},
 		},
 		{
+			name: "a path outside c whose directories are missing",
+			path: func(t *testing.T) string {
+				return filepath.Join(t.TempDir(), "gone", "testdata", "sheet", "loop.txtar")
+			},
+			want: true,
+		},
+		{
 			name: "no corpus's directory",
 			path: func(t *testing.T) string {
 				if err := os.RemoveAll(filepath.Dir(path)); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+			want: true,
+		},
+		{
+			name: "no testdata/ in c",
+			path: func(t *testing.T) string {
+				if err := os.RemoveAll(filepath.Join(c.Dir(), "testdata")); err != nil {
 					t.Fatal(err)
 				}
 				return path
@@ -537,6 +562,10 @@ func TestReadMergedNotExist(t *testing.T) {
 			}
 			if got := errors.Is(err, fs.ErrNotExist); got != tt.want {
 				t.Errorf("errors.Is(err, fs.ErrNotExist) is %v, want %v, for the error:\n%v", got, tt.want, err)
+			}
+			const missing = ": no such file or directory.\nName an archive that exists, and that can be read."
+			if tt.want && (!strings.HasPrefix(err.Error(), "reading ") || !strings.HasSuffix(err.Error(), missing)) {
+				t.Errorf("the error is:\n%v\nwant the message on a missing archive, reading <path>: <error>%s", err, missing)
 			}
 		})
 	}

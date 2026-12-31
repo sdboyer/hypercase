@@ -705,12 +705,15 @@ fn test_read_archive_corpus_dir() {
     );
 }
 
-/// read_merged's error on a path with no archive, in the corpus's
-/// directory or in one that doesn't exist, wraps the error that says so,
-/// and [`jenny::Error::is_not_exist`] is true of it; and it is false of its
-/// error on a failure of another kind, though no archive is at the path:
-/// in a corpus no registry declares, or where a dangling symbolic link is
-/// in the archive's place. Go: TestReadMergedNotExist.
+/// read_merged's error on a path with no archive is the message on a
+/// missing archive, and wraps the error that says so, so that
+/// [`jenny::Error::is_not_exist`] is true of it: where the file is missing
+/// from the corpus's directory, and where a directory on the way to it is
+/// missing, as the corpus's directory, `c`'s `testdata/`, or directories of
+/// a path outside `c`. is_not_exist is false of its error on a failure of
+/// another kind, though no archive is at the path: in the directory of a
+/// corpus no registry declares, or where a dangling symbolic link is in the
+/// archive's place. Go: TestReadMergedNotExist.
 #[test]
 fn test_read_merged_not_exist() {
     let t = Temps::default();
@@ -724,7 +727,11 @@ fn test_read_merged_not_exist() {
         ),
         (
             "a corpus no registry declares",
-            Box::new(|| join(&c.dir(), "testdata/notes/gone.txtar")),
+            Box::new(|| {
+                let dir = join(&c.dir(), "testdata/notes");
+                std::fs::create_dir(&dir).unwrap_or_else(|err| panic!("{err}"));
+                join(&dir, "gone.txtar")
+            }),
             false,
         ),
         (
@@ -738,6 +745,11 @@ fn test_read_merged_not_exist() {
             false,
         ),
         (
+            "a path outside c whose directories are missing",
+            Box::new(|| join(&t.dir(), "gone/testdata/sheet/loop.txtar")),
+            true,
+        ),
+        (
             "no corpus's directory",
             Box::new(|| {
                 std::fs::remove_dir_all(&corpus_dir).unwrap_or_else(|err| panic!("{err}"));
@@ -745,7 +757,18 @@ fn test_read_merged_not_exist() {
             }),
             true,
         ),
+        (
+            "no testdata/ in c",
+            Box::new(|| {
+                std::fs::remove_dir_all(join(&c.dir(), "testdata"))
+                    .unwrap_or_else(|err| panic!("{err}"));
+                path.clone()
+            }),
+            true,
+        ),
     ];
+    const MISSING: &str =
+        ": no such file or directory.\nName an archive that exists, and that can be read.";
     let mut failed = Vec::new();
     for (name, at, want) in table {
         match read_merged(&c, &at()) {
@@ -756,6 +779,15 @@ fn test_read_merged_not_exist() {
                 "{name}: is_not_exist is {}, want {want}, for the error:\n{err}",
                 err.is_not_exist()
             )),
+            Err(err)
+                if want
+                    && !(err.to_string().starts_with("reading ")
+                        && err.to_string().ends_with(MISSING)) =>
+            {
+                failed.push(format!(
+                    "{name}: the error is:\n{err}\nwant the message on a missing archive, reading <path>: <error>{MISSING}"
+                ))
+            }
             Err(_) => {}
         }
     }
