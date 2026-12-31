@@ -511,9 +511,9 @@ fn test_todo_approve_taken() {
     }
 }
 
-/// Go: TestTodoUnplaced. Given a base, the report's changes of cases in no
-/// hypercase are a list of their own, after the cases to approve, so a
-/// change that only they have still leaves something to do.
+/// Go: TestTodoUnplaced. Given a base, the report's changed hypercases that the
+/// matrix doesn't show are a list of their own, after the cases to approve, so
+/// a change that only they have still leaves something to do.
 #[test]
 fn test_todo_unplaced() {
     let (base, mut head) = (sheets(), sheets());
@@ -529,13 +529,13 @@ fn test_todo_unplaced() {
     let got = outline(&todo_of(head));
     assert!(
         got.starts_with(&want),
-        "the to-do lists given a change in no hypercase\n got {got:?}\nwant them to start {want:?}"
+        "the to-do lists given a changed hypercase the matrix doesn't show\n got {got:?}\nwant them to start {want:?}"
     );
 }
 
 /// Go: TestTodoProblemsKept. The problems list leaves out only the problems
-/// of the gaps the misplaced list takes: a problem that names a case
-/// no list takes, as one in no hypercase, stays.
+/// of the gaps the misplaced list takes: a problem that names a hypercase
+/// no list takes, as one of an input the matrix doesn't show, stays.
 #[test]
 fn test_todo_problems_kept() {
     let mut m = sheets_todo();

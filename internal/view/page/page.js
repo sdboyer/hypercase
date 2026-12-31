@@ -9,7 +9,9 @@
 // the page starts from what changed since it: it shows the inputs and
 // the tests with a changed hypercase, most significant first,
 // as the model orders them, and those with none fold into one summary per
-// axis; the side pane shows a changed case's diff.
+// axis; the side pane shows a changed case's diff. A switch shows instead
+// the whole matrix: every input and every test either revision has, in the
+// same order, with every fold open, and no fold, and the changes marked.
 // The page opens on the matrix. The other view, a switch away, is the
 // to-do view: the model's lists of what to do about the revision, or the
 // change, a case a line.
@@ -49,9 +51,10 @@
   // dl lists pairs, each a framework word, or a key's HTML, and a value.
   const dl = pairs => '<dl>' + pairs.filter(p => p).map(([k, v]) => `<dt>${typeof k === 'string' ? fw(k) : k.html}</dt><dd>${v}</dd>`).join('') + '</dl>';
   // The page draws its three layers apart: fw is a word of hypercase's
-  // own, a chip; nm is a name from the project, monospace; prose is the
-  // project's prose. Whatever a click acts on takes the act color, from
-  // whichever layer it comes, and nothing else does.
+  // own, plain text, with no box; nm is a name from the project,
+  // monospace; prose is the project's prose. Whatever a click acts on
+  // takes the act color, from whichever layer it comes, and nothing else
+  // does.
   const fw = (t, cls, title) => `<span class="fw${cls ? ' ' + cls : ''}"${title ? ` title="${esc(title)}"` : ''}>${esc(t)}</span>`;
   const nm = t => `<code>${esc(t)}</code>`;
   const prose = h => h ? `<span class="prose">${h}</span>` : '';
@@ -121,13 +124,13 @@
   // entry of a test whose case a gap marks, which it leaves out. MARKED says
   // why a built-in cross-check leaves out a case a gap marks.
   const LINK = { agrees: '=', differs: '≠', unpaired: '?' };
-  const MARKED = 'a gap marks the case, or the variant of the case, which says its files are wrong, so it isn’t compared';
-  const LINK_WORDS = { agrees: 'the tests commit the same files', differs: 'some file differs', unpaired: 'only some of the tests have a case', exempt: 'gaps leave fewer than two cases to compare: a gap marks a test’s case, or the variant of its case, which says its files are wrong, so it isn’t compared' };
+  const MARKED = 'a gap marks the hypercase, or its variant, which says its files are wrong, so it isn’t compared';
+  const LINK_WORDS = { agrees: 'the tests commit the same files', differs: 'some file differs', unpaired: 'only some of the tests have a hypercase', exempt: 'gaps leave fewer than two hypercases to compare: a gap marks a test’s hypercase, or its variant, which says its files are wrong, so it isn’t compared' };
   const linkMark = (standing, title, ci) => `<span class="lk lk-${standing}"${ci === undefined ? '' : ` data-ci="${ci}"`}${title ? ` title="${esc(title)}"` : ''}>${LINK[standing]}</span>`;
   const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
   // BUILT_IN says what a built-in cross-check compares, and crossName names
   // a cross-check, as built in where it is.
-  const BUILT_IN = 'a test of one name is one test, which each language runs, so each of its cases commits the same files in every language that runs it';
+  const BUILT_IN = 'a test of one name is one test, which each language runs, so on each variant it commits the same files in every language that runs it';
   const crossName = cl => `${cl.builtIn ? 'built-in cross-check' : 'cross-check'} ${cl.name}`;
   // inputsOf names the inputs of an input's relation: the one input of its
   // tests' cases, or each language's variant, which a built-in cross-check
@@ -142,7 +145,7 @@
   const markedOf = x => x.standing === 'exempt' ? x.detail : x.marked;
   const gapMarks = (x, ts, name) => {
     const own = ts.filter(t => !x.byVariant.includes(t)), byVariant = ts.filter(t => x.byVariant.includes(t));
-    return [own.length ? `${fw('a gap marks the case under')} ${own.map(name).join(', ')}` : '', byVariant.length ? `${fw('a gap marks the variant of the case under')} ${byVariant.map(name).join(', ')}` : ''].filter(Boolean).join(' ');
+    return [own.length ? `${fw('a gap marks the hypercase under')} ${own.map(name).join(', ')}` : '', byVariant.length ? `${fw('a gap marks the variant of the hypercase under')} ${byVariant.map(name).join(', ')}` : ''].filter(Boolean).join(' ');
   };
   // crossCheckStanding is a cross-check's standing over rows, of the cases of
   // the tests ts: a row of variants gives its variants, and an input's row
@@ -165,8 +168,8 @@
     const compared = cl.tests.filter(t => !got[0].marked.includes(t)), out = got[0].marked.length ? `; a gap leaves out ${andList(got[0].marked)}` : '';
     if (got.length > 1) title = `of ${plural(got.length, 'variant')}: ${[n('agrees') && `${n('agrees')} agree`, n('differs') && `${n('differs')} differ`, n('unpaired') && `${n('unpaired')} unpaired`].filter(Boolean).join(', ')}`;
     else if (standing === 'agrees') title = `${andList(compared)} commit the same files for ${inputsOf(got[0])}` + out;
-    else if (standing === 'differs') title = `${andList(compared.filter(t => !got[0].unwritten.includes(t)))} differ for ${inputsOf(got[0])}: ${filesOf(got[0]).join(', ')}` + (got[0].unwritten.length ? `; ${andList(got[0].unwritten)} ${got[0].unwritten.length === 1 ? 'has' : 'have'} no case` : '') + out;
-    else title = `${andList(got[0].detail)} ${got[0].detail.length === 1 ? 'has' : 'have'} no case of ${inputsOf(got[0])}` + out;
+    else if (standing === 'differs') title = `${andList(compared.filter(t => !got[0].unwritten.includes(t)))} differ for ${inputsOf(got[0])}: ${filesOf(got[0]).join(', ')}` + (got[0].unwritten.length ? `; ${andList(got[0].unwritten)} ${got[0].unwritten.length === 1 ? 'has' : 'have'} no hypercase` : '') + out;
+    else title = `${andList(got[0].detail)} ${got[0].detail.length === 1 ? 'has' : 'have'} no hypercase of ${inputsOf(got[0])}` + out;
     const partners = [...new Set(got.flatMap(x => x.inputs.filter((_, k) => !x.marked.includes(cl.tests[k]))))].filter(i => !ins.has(i));
     return { standing, partners, title: `${crossName(cl)}: ${title}` };
   }
@@ -273,24 +276,29 @@
     }
   }
   if ([...inputAxes.keys(), ...goneInputs.keys()].some(k => expandable('v', k))) levelAxes.add('v');
-  // The page names the two revisions it compares before and after, never
-  // by a hash: revTitle says which revision each is, by the name it was
-  // given, unless that is its commit's hash, its commit's subject and its
-  // hash's first digits; revLabel says it in the header, the hash muted.
+  // The page calls the two revisions it compares before and after:
+  // revTitle says which revision each is, by the name it was given, unless
+  // that is its commit's hash, its commit's subject and its hash's first
+  // digits, or, with no commit, the files on disk. revName names a commit
+  // in the header's words: by the name it was given, or, where that is its
+  // hash, by the hash's first 12 digits, titled with revTitle. onlyHas says
+  // that only one revision has something.
   const isHash = r => !!r.name && /^[0-9a-f]+$/i.test(r.name) && r.commit.startsWith(r.name.toLowerCase());
-  const revTitle = r => r.commit ? [isHash(r) ? '' : r.name, r.subject, r.commit.slice(0, 12)].filter(Boolean).join(' · ') : 'the working tree';
-  const revLabel = r => r.commit ? `${isHash(r) ? '' : nm(r.name) + ' '}${r.subject ? prose(esc(r.subject)) + ' ' : ''}<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : fw('working tree');
+  const revTitle = r => r.commit ? [isHash(r) ? '' : r.name, r.subject, r.commit.slice(0, 12)].filter(Boolean).join(' · ') : 'the files on disk';
+  const revName = r => `<code title="${esc(revTitle(r))}">${esc(isHash(r) ? r.commit.slice(0, 12) : r.name)}</code>`;
+  const onlyHas = r => `only ${revTitle(r)} ${r.commit ? 'has' : 'have'} it`;
   const REV = { before: C ? C.base : null, after: M.rev };
   const side = s => fw(s, 'rev', revTitle(REV[s]));
   // problemsAt says how many problems hypercase found with the corpus at a
-  // revision, and which revision: in the working tree, or at the name it
-  // was given, or its hash's first digits; its title says what they are.
+  // revision, and which revision: at the name it was given, or its hash's
+  // first digits, or, for the files on disk, nothing, or, beside the
+  // base's, on disk; its title says what they are.
   const PROBLEMS = 'What hypercase found wrong with the corpus as it read it. The view shows what it can of each.';
-  const revAt = r => r.commit ? `at ${isHash(r) ? `<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : nm(r.name)}` : 'in the working tree';
-  const problemsAt = (r, n) => `${plural(n, 'problem')} with the corpus ${revAt(r)}`;
+  const revAt = r => r.commit ? ` at ${isHash(r) ? `<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : nm(r.name)}` : C ? ' on disk' : '';
+  const problemsAt = (r, n) => `${plural(n, 'problem')} with the corpus${revAt(r)}`;
   // only shades an input, a test or a variant only one revision has, as a
   // diff shades a line, removed or added: its class and its title.
-  const only = s => ({ cls: s === 'after' ? ' dl-add' : ' dl-del', title: ` title="only ${esc(revTitle(REV[s]))} has it"` });
+  const only = s => ({ cls: s === 'after' ? ' dl-add' : ' dl-del', title: ` title="${esc(onlyHas(REV[s]))}"` });
   // Given a base, the inputs whose row group has more than one corpus:
   // the head's corpora of the group, and those of its inputs only the base
   // has.
@@ -315,7 +323,7 @@
   const glyph = (k, n, all) => `<span class="kg ${KIND_DL(k)} ${KIND_CLASS(k)}" title="${esc(n ? `${n} ${n === 1 ? 'variant' : 'variants'}: ${k}` : k)}">${KINDS[k] || '?'}${n > 1 || all && n ? n : ''}</span>`;
   const glyphs = (ks, counted, all) => ks.map(k => counted ? glyph(k.kind, k.n, all) : glyph(k)).join('');
   // The marks of a change: how its case stands at the head.
-  const MARKS = { failed: 'failed: the run fails the case', gap: 'a known gap opened or moved, or a gap removed', passed: 'passed' };
+  const MARKS = { failed: 'failed: the run fails the hypercase', gap: 'a known gap opened or moved, or a gap removed', passed: 'passed' };
   const markDot = (mark, titled = true) => `<i class="dot m-${mark}"${titled ? ` title="${esc(MARKS[mark] || mark)}"` : ''}></i>`;
   const KIND = { base: 'base', variant: 'hand-written variant', perturbation: 'perturbation' };
   const KIND_SHORT = { base: 'base', variant: 'hand-written', perturbation: 'perturbation' };
@@ -416,7 +424,9 @@
 
   // ---- state, kept in the location's hash ----
   // ui and ut show the inputs and the tests with no change, and uv each
-  // input's variants with none, where a base is given.
+  // input's variants with none, where a base is given; show is what the
+  // matrix shows there, the changes, with those folded, or the whole
+  // matrix, with every fold open.
   // sel is the case the modal shows, as [archive, input, test], test ""
   // for a variant's input view; l and r the stages its handles are at, by
   // ID, null for the path's last two; dm the diff the reader picked for
@@ -424,7 +434,7 @@
   // view is the view the page shows, todo or matrix; tp are the to-do
   // items whose prose shows, by key, and tw the to-do lists whose
   // explanation does.
-  const S = { view: 'matrix', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
+  const S = { view: 'matrix', show: 'changes', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
   let act = null; // a click the hash asks the page to make once, as it loads
   // The hash is a query: view, matrix where the page shows the matrix;
   // case, the modal's case by its address, l and r its handles' stages, dm
@@ -437,7 +447,7 @@
   try {
     const h = S.view === 'matrix' ? JSON.parse(Q.get('m') || 'null') : null;
     if (h) {
-      if (C) { S.ui = h.ui === true; S.ut = h.ut === true; if (Array.isArray(h.uv)) S.uv = new Set(h.uv.filter(a => inputOrder.has(a))); }
+      if (C) { S.ui = h.ui === true; S.ut = h.ut === true; if (Array.isArray(h.uv)) S.uv = new Set(h.uv.filter(a => inputOrder.has(a))); if (h.show === 'changes' || h.show === 'whole') S.show = h.show; }
       if (h.mode === 'expand' || h.mode === 'align') S.mode = h.mode;
       if (['expand', 'drill'].includes(h.click)) S.click = h.click;
       // An axis is kept open only where it opens: for an input or a test
@@ -467,7 +477,7 @@
   if (!isShown(S.sel)) S.sel = null;
   const remember = () => {
     const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], align: S.align, pop: S.pop };
-    if (C) Object.assign(h, { ui: S.ui, ut: S.ut, uv: [...S.uv] });
+    if (C) Object.assign(h, { show: S.show, ui: S.ui, ut: S.ut, uv: [...S.uv] });
     const q = [];
     if (S.view === 'todo') q.push('view=todo');
     // Only a case the model gives an address goes in the link.
@@ -480,36 +490,26 @@
     if (S.view === 'matrix') q.push('m=' + encodeURIComponent(JSON.stringify(h)));
     try { history.replaceState(null, '', '#' + q.join('&')); } catch (e) { /* history this page can't write */ }
   };
+  // whole reports whether the matrix shows the whole matrix, where a base
+  // is given: every fold open, and no fold. uiOpen, utOpen and
+  // uvOpen report whether the matrix shows what a fold folds: the inputs
+  // with no change, the tests with none, and an input's rows of variants
+  // with none, by its archive.
+  const whole = () => !!C && S.show === 'whole';
+  const uiOpen = () => S.ui || whole(), utOpen = () => S.ut || whole(), uvOpen = k => S.uv.has(k) || whole();
 
-  // ---- the page's header: the revision and its overview ----
+  // ---- the page's header: the view, in words, and its overview ----
+  // The header names the view: one revision's state, or the changes since
+  // one revision, or from one to another. The files on disk are the
+  // default, which it never names: it names a revision only where one was
+  // given, by its name, its subject and its hash in its title.
   function renderTop() {
-    let nInputs = 0, hc = 0, withCases = 0, cases = 0, na = 0, failed = 0, gaps = 0;
-    for (const g of X.rows) for (const i of g.inputs) {
-      nInputs++;
-      // A known gap that marks a perturbation's variant itself counts
-      // once, apart from its cases.
-      for (const v of i.variants) {
-        const r = rows.get(v.input);
-        if (r && r.gap && !r.gapClosed && !r.gapUnrecorded) gaps++;
-      }
-      // A hypercase is an input's and a test's, whichever languages run
-      // the test: reached where some language's part is, and with cases
-      // where some part has one. Cases count in each language.
-      const of = new Map(); // a test's key → whether reached, whether with cases
-      i.hypercases.forEach((h, ti) => {
-        const k = laneOf.get(X.tests[ti]).k, o = of.get(k) || { reached: false, cases: false };
-        of.set(k, o);
-        if (h.unreached) return;
-        o.reached = true; o.cases = o.cases || !!h.cases;
-        cases += h.cases; na += h.na;
-        failed += h.failed; gaps += h.gaps;
-      });
-      for (const o of of.values()) if (o.reached) { hc++; if (o.cases) withCases++; }
-    }
+    const problems = M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + (M.rev.commit ? '\n' + revTitle(M.rev) : ''))}">${problemsAt(M.rev, M.problems.length)}</button>` : '';
     if (C) {
-      // Given a base, the header says what changed: the hypercases, by
-      // mark and by kind, as the model counts them, what folds, the corpus
-      // checks' findings, and the problems with the corpus at the base.
+      // Given a base, the header says what changed: the cases, by mark and
+      // by kind, as the model counts them, what folds, the corpus checks'
+      // findings, the changed hypercases the matrix doesn't show, and the
+      // problems with the corpus at the base and at the later revision.
       const changed = C.marks.reduce((n, m) => n + m.n, 0);
       const byMark = C.marks.map(m => `${markDot(m.mark)}${m.n} ${fw(m.mark, m.mark === 'failed' ? 'bad' : m.mark === 'gap' ? 'gap' : '')}`).join(' ');
       const byKind = glyphs(C.kinds, true, true);
@@ -520,22 +520,28 @@
       const folded = [[C.unchanged, fw('unchanged')], [C.unreached, fw('unreached', '', why)]]
         .filter(([o]) => o.inputs || o.tests).map(([o, w]) => `${axes(o)} ${w}`);
       document.getElementById('top').innerHTML =
-        `<h1>hypercase view</h1><span class="revs">${side('before')} ${revLabel(C.base)} → ${side('after')} ${revLabel(M.rev)}</span>` +
-        `<span>${fw('corpus root')} ${nm(M.root)}</span><span>${fw('registry format')} ${M.format}</span>` +
-        `<span class="stat">${count(changed, 'hypercase')} ${fw('changed')}${changed ? ` · ${byMark} · ${byKind}` : ''}</span>` +
+        `<h1>${M.rev.commit ? `Changes from ${revName(C.base)} to ${revName(M.rev)}` : `Changes since ${revName(C.base)}`}</h1>` +
+        `<span class="stat">${count(changed, 'case')} ${fw('changed')}${changed ? ` · ${byMark} · ${byKind}` : ''}</span>` +
         (folded.length ? `<span class="stat">${folded.join(' · ')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
-        (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed case')} in no hypercase</button>` : '') +
+        (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed hypercase')} the matrix doesn’t show</button>` : '') +
         (C.problems.length ? `<button class="link" ${data('pop', ['problems', 'base'])} title="${esc(PROBLEMS + '\n' + revTitle(C.base))}">${problemsAt(C.base, C.problems.length)}</button>` : '') +
-        (M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '');
+        problems;
       return;
     }
+    // A case is where an input meets a test: every input, by its base,
+    // against every test, a test of one name being one test whichever
+    // languages run it, whether or not the test reaches the input. A
+    // hypercase is a test's result, in one language, on one of an input's
+    // variants, its base or another: each member a hypercase of the model
+    // counts in its cases, so not one the test's probe skipped, one where
+    // the input stopped at a morphism, one a perturbation declined or is
+    // missing, or one with no outcome.
+    const cases = X.rows.reduce((n, g) => n + g.inputs.length, 0) * X.testGroups.reduce((n, g) => n + g.tests.length, 0);
+    let hypercases = 0;
+    for (const g of X.rows) for (const i of g.inputs) for (const h of i.hypercases) hypercases += h.cases;
     document.getElementById('top').innerHTML =
-      `<h1>hypercase view</h1><span class="revs">${revLabel(M.rev)}</span>` +
-      `<span>${fw('corpus root')} ${nm(M.root)}</span><span>${fw('registry format')} ${M.format}</span>` +
-      `<span class="stat">${count(nInputs, 'input')} × ${count(tests.length, 'test')} · ${count(hc, 'hypercase')} · ${withCases} ${fw('with cases')} · ${count(cases, 'case')}${na ? ` · ${na} ${fw('n/a')}` : ''}` +
-      ` · ${failed ? `<b class="bad">${failed}</b> ${fw('failed', 'bad')}` : `0 ${fw('failed')}`} · ${count(gaps, 'known gap')}</span>` +
-      (M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + '\n' + revTitle(M.rev))}">${problemsAt(M.rev, M.problems.length)}</button>` : '');
+      `<h1>${M.rev.commit ? `State at ${revName(M.rev)}` : 'Current state'}</h1><span class="stat">${count(cases, 'case')} · ${count(hypercases, 'hypercase')}</span>` + problems;
   }
 
   // ---- the controls: modes, what a click does, and the level controls ----
@@ -571,16 +577,22 @@
       .sort((a, b) => order[a.v.kind] - order[b.v.kind] || (a.k < b.k ? -1 : 1));
   }
   function renderControls() {
-    let html = `<span class="ctl">${fw('view')} ${seg('view', S.view, [['matrix', 'matrix', 'every input against every test'], ['todo', 'to do', 'what to do, a case a line']])}</span>`;
+    let html = `<span class="ctl">${fw('view')} ${seg('view', S.view, [['matrix', 'matrix', 'every input against every test'], ['todo', 'to do', 'what to do, a hypercase a line']])}</span>`;
     if (S.view !== 'matrix') { document.getElementById('controls').innerHTML = html; return; }
+    // Given a base, the matrix shows the changes, or the whole matrix:
+    // every input and every test either revision has.
+    if (C) html += `<span class="ctl">${fw('show')} ${seg('show', S.show, [
+      ['changes', 'changes', 'what changed; the inputs and the tests with no change fold'],
+      ['whole', 'whole matrix', 'every input and every test, with every fold open, and the changes marked'],
+    ])}</span>`;
     html += `<span class="ctl">${fw('rows')} ${seg('mode', S.mode, [['expand', 'inputs', 'expand inputs'], ['align', 'align', 'align a variant']])}</span>`;
     if (S.mode === 'align') {
       html += `<label>${fw('variant')} <select data-f="align"><option value="">pick one</option>` + alignOptions().map(o =>
         `<option value="${esc(o.k)}"${o.k === S.align ? ' selected' : ''}>${esc(o.label)} (${o.made}${o.declined || o.missing || o.unrecorded ? `, ${noVariantN(o.declined, o.missing, o.unrecorded)}` : ''}${o.gone ? `, ${o.gone} only before` : ''})</option>`).join('') + '</select></label>';
     } else {
-      html += `<span class="ctl">${fw('a click on a hypercase')} ${seg('click', S.click, [
+      html += `<span class="ctl">${fw('a click on a case')} ${seg('click', S.click, [
         ['expand', 'expand', 'Opens or closes the input’s variants and paths, for every test, and the test’s variants, for every input.'],
-        ['drill', 'cases', 'As a pivot table does: headers expand, and a click on a hypercase lists its cases.'],
+        ['drill', 'hypercases', 'As a pivot table does: headers expand, and a click on a case lists its hypercases.'],
       ])}</span>`;
       // A level control is there for each axis that opens somewhere.
       const level = (axis, label) => levelAxes.has(axis[0]) ? `<span class="level">${fw(label)} <button data-level="${axis}" data-v="1">expand all</button><button data-level="${axis}" data-v="0">collapse all</button></span>` : '';
@@ -616,8 +628,9 @@
   // test only the base has, in every language, shows on its own, gone.
   // testShown reports whether the matrix shows a test's display test,
   // as the model lays it out: given a base, one that changed or that only
-  // one revision has in some language, or, where ut shows them, any.
-  const testShown = to => !!(to.mark || to.langs.some(l => l.gone || l.new) || S.ut);
+  // one revision has in some language, or, where ut shows them, any. The
+  // whole matrix shows every test, and no fold of them.
+  const testShown = to => !!(to.mark || to.langs.some(l => l.gone || l.new) || utOpen());
   function displayTests() {
     const out = [], groups = [];
     const push = (tg, gi, type, t, lanes, order) => {
@@ -643,7 +656,7 @@
         else push(tg, co.group, co.type, X.testGroups[co.group].tests.find(t => t.name === to.name), lanes, to);
       }
     }
-    if (C.unchanged.tests || C.unreached.tests) {
+    if (!whole() && (C.unchanged.tests || C.unreached.tests)) {
       groups.push({ fold: true });
       out.push({ tg: groups.length - 1, g: -1, test: '', name: '', tv: null, fold: true });
     }
@@ -660,8 +673,9 @@
   // only the base has; an input's rows of variants are those with a
   // variant that changed, then a row, vfold, that folds those with none,
   // which follow it where uv shows them; and a last row, ifold, folds the
-  // inputs with no change, where there are any. dtests are the display
-  // tests the matrix shows.
+  // inputs with no change, where there are any. The whole matrix shows
+  // every input and every row of variants, and no fold. dtests are the
+  // display tests the matrix shows.
   const variantRowOf = (at, r) => {
     const h = r.parts.find(p => !p.gone);
     return h ? { kind: 'variant', ...at, v: h.v, p: null, rk: r.rk, parts: r.parts } : { kind: 'gone', ...at, gone: r.parts[0].gone, rk: r.rk, parts: r.parts };
@@ -672,7 +686,7 @@
   const changedRows = (io, vs, gvs) => [...new Set(io.variants.map(c => vs.find(v => v.input === c) || gvs.find(v => v.input === c)).filter(Boolean).map(rowKey))];
   function displayRows(dtests) {
     const out = [];
-    const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || io.gone || io.new || S.ui) }))
+    const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || io.gone || io.new || uiOpen()) }))
       : X.rows.map((g, gi) => ({ g: gi, type: g.type, ins: g.inputs.map(i => ({ archive: i.archive })) }));
     for (const grp of groups) {
       const gi = grp.g;
@@ -695,8 +709,8 @@
           const ks = changedRows(io, [], gin.variants);
           for (const k of ks) out.push(variantRowOf(at, all.get(k)));
           if (io.unchanged || io.unreached) {
-            out.push({ kind: 'vfold', g: gi, input, gi: gin, v: null, p: null, n: io.unchanged, u: io.unreached });
-            if (S.uv.has(io.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) out.push(variantRowOf(at, r));
+            if (!whole()) out.push({ kind: 'vfold', g: gi, input, gi: gin, v: null, p: null, n: io.unchanged, u: io.unreached });
+            if (uvOpen(io.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) out.push(variantRowOf(at, r));
           }
           continue;
         }
@@ -729,12 +743,12 @@
         const ks = changedRows(io, input.variants, gvs);
         for (const k of ks) variantRow(all.get(k));
         if (io.unchanged || io.unreached) {
-          out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged, u: io.unreached });
-          if (S.uv.has(input.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) variantRow(r);
+          if (!whole()) out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged, u: io.unreached });
+          if (uvOpen(input.archive)) for (const r of all.values()) if (!ks.includes(r.rk)) variantRow(r);
         }
       }
     }
-    if (C && (C.unchanged.inputs || C.unreached.inputs)) out.push({ kind: 'ifold', g: -1, n: C.unchanged.inputs, u: C.unreached.inputs });
+    if (C && !whole() && (C.unchanged.inputs || C.unreached.inputs)) out.push({ kind: 'ifold', g: -1, n: C.unchanged.inputs, u: C.unreached.inputs });
     return out;
   }
 
@@ -1153,7 +1167,7 @@
     const lines = en.sides.map(x => {
       const e = entryHTML(r, x.ld, x.c, sp, x.lane.lang);
       const cs = laneCase(r, x);
-      const lang = cs !== null ? `<button class="fwact" ${data('open', [r.input.archive, cs, x.ld.test])} title="its case in ${esc(x.lane.lang)}">${esc(x.lane.lang)}</button>` : fw(x.lane.lang, 'lang');
+      const lang = cs !== null ? `<button class="fwact" ${data('open', [r.input.archive, cs, x.ld.test])} title="its hypercase in ${esc(x.lane.lang)}">${esc(x.lane.lang)}</button>` : fw(x.lane.lang, 'lang');
       const out = rel.marked.has(x.ld.test) ? ' ' + fw('not compared', '', MARKED) : '';
       return { e, html: `<div class="side ${e.cls}" title="${esc(e.title)}">${lang} ${e.body}${out}${lk.lines.get(x.lane.lang) || ''}</div>` };
     });
@@ -1165,20 +1179,20 @@
     const found = [...new Set(ts.flatMap(t => crossChecksOf.get(t) || []))].filter(ci => CROSS[ci].builtIn)
       .map(ci => crossCheckStanding(rs, ci, ts.filter(t => CROSS[ci].tests.includes(t)))).filter(st => st && st.standing !== 'agrees').map(st => st.title);
     const out = cased.filter(x => rel.gapped.has(x.ld.test)).map(x => x.lane.lang);
-    if (out.length) found.push(`the built-in cross-check leaves out ${andList(out)}, as a gap marks ${out.length === 1 ? 'its case' : 'each one’s case'}, or its variant`);
-    if (new Set(cased.map(x => ownSigns(rs, x))).size > 1) found.push('the cross-checks each language registers mark its case otherwise');
+    if (out.length) found.push(`the built-in cross-check leaves out ${andList(out)}, as a gap marks ${out.length === 1 ? 'its hypercase' : 'each one’s hypercase'}, or its variant`);
+    if (new Set(cased.map(x => ownSigns(rs, x))).size > 1) found.push('the cross-checks each language registers mark its hypercase otherwise');
     if (!found.length) found.push(`${andList(langs)} differ here`);
     const x0 = en.sides[0];
     const changed = lines.some(l => /\bchanged\b/.test(l.e.cls));
     return { cls: 'split' + (changed ? ' changed' : ''), body: lines.map(l => l.html).join(''), title: `${entryTitle(sp, x0.c, x0.ld)} · ${found.join('; ')}\n${lines.map(l => l.e.title).join('\n')}` };
   }
-  const STAND = { case: 'case', na: 'n/a', stopped: 'stopped', nooutcome: 'no outcome', declined: 'declined', missing: 'missing', unrecorded: 'no variant', none: 'absent', unreached: 'unreached' };
+  const STAND = { case: 'hypercase', na: 'n/a', stopped: 'stopped', nooutcome: 'no outcome', declined: 'declined', missing: 'missing', unrecorded: 'no variant', none: 'absent', unreached: 'unreached' };
   const standText = s => STAND[s] || s;
   function totalHTML(h) {
-    return count(h.cases, 'case') + (h.gaps ? ` · ${h.gaps} ${fw(h.gaps === 1 ? 'known gap' : 'known gaps', 'gap')}` : '') + (h.failed ? ` · ${h.failed} ${fw('failed', 'bad')}` : '') + (h.na ? ` · ${h.na} ${fw('n/a')} ${fw('not counted')}` : '');
+    return count(h.cases, 'hypercase') + (h.gaps ? ` · ${h.gaps} ${fw(h.gaps === 1 ? 'known gap' : 'known gaps', 'gap')}` : '') + (h.failed ? ` · ${h.failed} ${fw('failed', 'bad')}` : '') + (h.na ? ` · ${h.na} ${fw('n/a')} ${fw('not counted')}` : '');
   }
   function totalTitle(h) {
-    return `: ${plural(h.cases, 'case')}` + (h.gaps ? ` · ${plural(h.gaps, 'known gap')}` : '') + (h.failed ? ` · ${h.failed} failed` : '') + (h.na ? ` · ${h.na} n/a, not counted` : '');
+    return `: ${plural(h.cases, 'hypercase')}` + (h.gaps ? ` · ${plural(h.gaps, 'known gap')}` : '') + (h.failed ? ` · ${h.failed} failed` : '') + (h.na ? ` · ${h.na} n/a, not counted` : '');
   }
   // totalChange draws a hypercase's change: its mark, and its members'
   // kinds, each with how many members have it; totalWords says it, with
@@ -1186,11 +1200,11 @@
   // alone, at both and at neither.
   const totalChange = ch => `${markDot(ch.mark)}${glyphs(ch.kinds, true)}`;
   function totalWords(ch) {
-    const t = [ch.added && `${ch.added} added`, ch.removed && `${ch.removed} removed`, ch.changed && `${ch.changed} changed`, ch.other && `${plural(ch.other, 'variant')} no case at either revision`].filter(Boolean).join(', ');
-    return `${MARKS[ch.mark]}: ${ch.kinds.map(k => `${k.n} ${k.kind}`).join(', ')}${t ? ` (cases: ${t})` : ''}`;
+    const t = [ch.added && `${ch.added} added`, ch.removed && `${ch.removed} removed`, ch.changed && `${ch.changed} changed`, ch.other && `${plural(ch.other, 'variant')} no hypercase at either revision`].filter(Boolean).join(', ');
+    return `${MARKS[ch.mark]}: ${ch.kinds.map(k => `${k.n} ${k.kind}`).join(', ')}${t ? ` (hypercases: ${t})` : ''}`;
   }
   // outcomeHTML is an outcome as an entry shows it, from its file on one
-  // line: the verdict as a chip, and its detail, a stopped one's morphism
+  // line: the verdict as a word, and its detail, a stopped one's morphism
   // as a name; then the codes of the error it wrote, as names. It leaves
   // out the reads, which a case's reads entry gives.
   function outcomeHTML(o) {
@@ -1309,7 +1323,7 @@
     const shownTests = [...new Map(dtests.filter(c => !c.fold).map(c => [c.k, c])).values()];
     const langChips = dtest => !manyLangs ? '' : ' ' + dtest.lanes.map(l => {
       const o = l.gone ? only('before') : l.new ? only('after') : null;
-      return fw(l.lang, 'lang' + (o ? o.cls : ''), o ? `only ${revTitle(REV[l.gone ? 'before' : 'after'])} has it` : '');
+      return fw(l.lang, 'lang' + (o ? o.cls : ''), o ? onlyHas(REV[l.gone ? 'before' : 'after']) : '');
     }).join(' ');
     for (const dtest of shownTests) {
       const to = dtest.order;
@@ -1402,7 +1416,7 @@
       html += '</tr>';
     });
     html += '</tbody></table>';
-    if (C && !C.hypercases.length) html = `<p class="hint">No hypercase changed from ${side('before')} to ${side('after')}. The inputs and the tests fold below; each fold opens.</p>` + html;
+    if (C && !C.hypercases.length) html = `<p class="hint">No case changed from ${side('before')} to ${side('after')}.${whole() ? '' : ' The inputs and the tests fold below; each fold opens.'}</p>` + html;
     if (S.mode === 'align' && !S.align) html = '<p class="hint">Pick a variant above: its row in every input that has it shows, aligned.</p>' + html;
     document.getElementById('matrix').innerHTML = html;
   }
@@ -1513,7 +1527,7 @@
     const ps = r.parts.map(p => ({ p, v: partVariant(r, p), row: p.gone ? null : rows.get(input.variants[p.v].input) }));
     const NONE = { declined: 'it declined the base', missing: 'its variant is missing', unrecorded: 'it has no variant and no recorded decline' };
     const langs = ps.map(({ p, v, row }) => {
-      if (p.gone) return fw(p.lang, 'lang' + (r.kind === 'gone' ? '' : only('before').cls), `${variantLabel(v)}: only ${revTitle(REV.before)} has it`);
+      if (p.gone) return fw(p.lang, 'lang' + (r.kind === 'gone' ? '' : only('before').cls), `${variantLabel(v)}: ${onlyHas(REV.before)}`);
       const chip = made(v) ? `<button class="fwact" ${data('open', [input.archive, v.input, ''])} title="${esc(variantLabel(v))}: its input">${esc(p.lang)}</button>`
         : fw(p.lang, 'lang', `${variantLabel(v)}: ${NONE[v.declined ? 'declined' : v.missing ? 'missing' : 'unrecorded']}`);
       return chip + gapChip(row);
@@ -1531,7 +1545,7 @@
     const dot = io && io.mark ? markDot(io.mark) : '';
     if (r.kind === 'goneinput') {
       const n = r.gi.variants.length;
-      const handle = expandable('v', input.archive) ? `<span class="axes"><button class="ax${r.vOpen ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="its variants before: those that changed, then a fold of the rest">${r.vOpen ? '▾' : '▸'} ${plural(n, 'variant')}</button></span>` : '';
+      const handle = expandable('v', input.archive) ? `<span class="axes"><button class="ax${r.vOpen ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="its variants before${whole() ? '' : ': those that changed, then a fold of the rest'}">${r.vOpen ? '▾' : '▸'} ${plural(n, 'variant')}</button></span>` : '';
       return `<th class="rh lvl0 gone${only('before').cls}"${only('before').title}>${dot}${nm(inputLabel(input))}${handle}</th>`;
     }
     if (r.kind === 'input') {
@@ -1569,9 +1583,13 @@
     // title, from MARKS, is a change's.
     const dot = m => markDot(m, false);
     const marks = C
-      ? group('result after the change', ['failed', 'gap', 'passed'].map(m => item(dot(m), m, { failed: 'a case fails', gap: 'a known gap opened or moved, or a gap removed', passed: 'no case fails' }[m])))
-      : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('gap'), 'gap', 'a known gap: a gap marks a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
+      ? group('result after the change', ['failed', 'gap', 'passed'].map(m => item(dot(m), m, { failed: 'a hypercase fails', gap: 'a known gap opened or moved, or a gap removed', passed: 'no hypercase fails' }[m])))
+      : group('result', [item(dot('failed'), 'failed', 'a hypercase fails'), item(dot('gap'), 'gap', 'a known gap: a gap marks a hypercase whose test fails'), item(dot('passed'), 'passed', 'every hypercase passes')]);
+    // Before and after are the two revisions the page compares, which the
+    // header names.
     const deltas = C ? [group('what changed', [
+      item('', 'before', revTitle(C.base)),
+      item('', 'after', revTitle(M.rev)),
       item('<span class="kg dl-add">name</span>', '', 'added, or only after'),
       item('<span class="kg dl-del">name</span>', '', 'removed, or only before'),
       item('<span class="kg dl-chg">name</span>', '', 'changed'),
@@ -1584,14 +1602,14 @@
     for (const l of laneOf.values()) langsOf.set(l.k, new Set([...(langsOf.get(l.k) || []), l.lang]));
     const langs = [...new Set([...langsOf.values()].flatMap(ls => ls.size > 1 ? [...ls] : []))];
     const shows = group('what the matrix shows', [
-      item('<b>n</b>', 'cases', 'the number of cases'),
+      item('<b>n</b>', 'hypercases', 'the number of hypercases'),
       item('', 'n/a', 'skipped by the test’s probe, not counted'),
       item('<span class="u-key">why</span>', 'unreached', 'why no test reaches the input'),
       item('<b class="sub-key">n</b>', 'total', 'the total of the entries below it or beside it'),
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
       ...(langs.length ? [
-        item(fw(langs[0], 'lang'), '', `a line of each of a test’s languages, as ${andList(langs)}, where their cases of the input differ, a gap marks one, or the cross-checks each language registers mark them otherwise; where they agree, the entry shows once`),
-        item(fw('not compared'), '', 'a gap marks the language’s case, or its variant, so the built-in cross-check leaves it out'),
+        item(fw(langs[0], 'lang'), '', `a line of each of a test’s languages, as ${andList(langs)}, where their hypercases of the input differ, a gap marks one, or the cross-checks each language registers mark them otherwise; where they agree, the entry shows once`),
+        item(fw('not compared'), '', 'a gap marks the language’s hypercase, or its variant, so the built-in cross-check leaves it out'),
       ] : []),
     ]);
     // The signs of a cross-check show where the revision has one, and what
@@ -1627,15 +1645,15 @@
   // TODO names each list, in framework words, and says what to do about
   // it, which shows on demand.
   const TODO = {
-    approve: ['to approve', 'What changed since before. Each case opens with the left pane on what its test received and the right on its output, to judge the one against the other.'],
-    unplaced: ['changed, in no hypercase', 'Cases the report ranks as changed that no hypercase places: of an input neither revision has, or under a test their corpus doesn’t reach. No case opens; each shows the files that changed.'],
+    approve: ['to approve', 'What changed since before. Each hypercase opens with the left pane on what its test received and the right on its output, to judge the one against the other.'],
+    unplaced: ['changed hypercases the matrix doesn’t show', 'What the report ranks as changed, of an input neither revision has, or under a test their corpus doesn’t reach. None opens; each shows the files that changed.'],
     findings: ['findings to approve', 'The corpus checks whose committed findings changed since before.'],
-    failed: ['failing', 'The run fails these cases as they are committed. Fix the code, or record a known gap in the archive’s gaps.'],
+    failed: ['failing', 'The run fails these hypercases as they are committed. Fix the code, or record a known gap in the archive’s gaps.'],
     closed: ['closed gaps', 'A gap marks each, and its test passed, or, for a perturbation’s variant, the other languages’ variants are the same as it, so the gap is closed. The run fails until the gap is removed.'],
-    misplaced: ['misplaced gaps', 'Each case ran nothing, so no gap belongs on it, and the run refuses the gap.'],
+    misplaced: ['misplaced gaps', 'Each marks where its test ran nothing, so no gap belongs there, and the run refuses the gap.'],
     nooutcome: ['no outcome', 'An update writes these, unless their test is gone.'],
     problems: ['problems with the corpus', PROBLEMS],
-    gaps: ['known gaps', 'Each case’s test fails, and a gap marks it, or a gap marks a perturbation’s variant itself, by the issue the gap names.'],
+    gaps: ['known gaps', 'Each hypercase’s test fails, and a gap marks it, or a gap marks a perturbation’s variant itself, by the issue the gap names.'],
   };
   // openTodo opens a to-do case in the modal at its handles.
   function openTodo(c) {
@@ -1754,7 +1772,7 @@
   function renderTodo() {
     const el = document.getElementById('todo');
     if (!T.lists.length) {
-      el.innerHTML = `<p class="tnone">${fw('nothing to do')} <span class="what">${C ? 'Nothing changed since before, and the run fails nothing.' : 'The run fails nothing, and no gap marks a case.'}</span></p>`;
+      el.innerHTML = `<p class="tnone">${fw('nothing to do')} <span class="what">${C ? 'Nothing changed since before, and the run fails nothing.' : 'The run fails nothing, and no gap marks a hypercase.'}</span></p>`;
       return;
     }
     const legend = `<div class="tlegend"><h4>${fw('shading')}</h4><ul>` +
@@ -1799,7 +1817,7 @@
     const consumers = M.tests.filter(x => (x.paths || []).some(p => p.morphisms.includes(name))).map(x => x.name);
     let probe = '';
     if (c.kind === 'morphism') probe = fw('none', '', 'a morphism has none');
-    else probe = c.probe ? fw('yes', '', 'a case it says isn’t for the test is n/a') : fw('none');
+    else probe = c.probe ? fw('yes', '', 'a variant it says isn’t for the test is n/a') : fw('none');
     // The reasons the probe gave, each with how many cases it skipped for
     // it.
     const reasons = new Map();
@@ -1906,17 +1924,17 @@
     const cases = x => cl.tests.map(t => kase(x, t)).join(' ');
     const marks = x => x.marked.length ? ' ' + gapMarks(x, x.marked, t => kase(x, t)) : '';
     const list = (st, line) => of(st).length ? `<h4>${fw(st)}</h4><ul class="drill">` + of(st).map(line).join('') + '</ul>' : '';
-    return `<h3>${nm(cl.name)} ${fw('cross-check', '', 'tests whose cases of each input commit the same files')}${cl.builtIn ? ' ' + fw('built in', '', BUILT_IN) : ''}</h3>` +
-      (cl.builtIn ? `<p class="what">hypercase has it built in: ${esc(BUILT_IN)}. A normal run fails where they differ, leaving out each case a gap marks, or whose variant a gap marks.</p>` : plain(cl.description) ? `<p>${prose(text(cl.description))}</p>` : '') +
+    return `<h3>${nm(cl.name)} ${fw('cross-check', '', 'tests whose hypercases of each input commit the same files')}${cl.builtIn ? ' ' + fw('built in', '', BUILT_IN) : ''}</h3>` +
+      (cl.builtIn ? `<p class="what">hypercase has it built in: ${esc(BUILT_IN)}. A normal run fails where they differ, leaving out each hypercase a gap marks, or whose variant a gap marks.</p>` : plain(cl.description) ? `<p>${prose(text(cl.description))}</p>` : '') +
       dl([
         cl.builtIn ? null : ['owner', nm(cl.package)],
         ...(cl.given[0].includes('*') ? [['patterns', cl.given.map(nm).join(', ')]] : []),
         ['tests', cl.tests.map(nm).join(', ')],
-        ['compares', cl.files.length ? cl.files.map(nm).join(', ') : fw('every file', '', cl.builtIn ? 'each file a case commits, its outcome, its inputs file and a file morphism’s product among them' : 'each file a case commits, its outcome and its inputs file among them')],
+        ['compares', cl.files.length ? cl.files.map(nm).join(', ') : fw('every file', '', cl.builtIn ? 'each file a hypercase commits, its outcome, its inputs file and a file morphism’s product among them' : 'each file a hypercase commits, its outcome and its inputs file among them')],
         ['inputs', counts],
       ]) +
-      list('differs', x => `<li>${linkMark('differs')} ${nm(inputsOf(x))} ${fw('in')} ${filesOf(x).map(nm).join(', ')}${x.unwritten.length ? ` ${fw('no case under')} ${x.unwritten.map(nm).join(', ')}` : ''}${marks(x)}<div class="since">${cases(x)}</div></li>`) +
-      list('unpaired', x => `<li>${linkMark('unpaired')} ${nm(inputsOf(x))} ${fw('no case under')} ${x.detail.map(nm).join(', ')}${marks(x)}</li>`) +
+      list('differs', x => `<li>${linkMark('differs')} ${nm(inputsOf(x))} ${fw('in')} ${filesOf(x).map(nm).join(', ')}${x.unwritten.length ? ` ${fw('no hypercase under')} ${x.unwritten.map(nm).join(', ')}` : ''}${marks(x)}<div class="since">${cases(x)}</div></li>`) +
+      list('unpaired', x => `<li>${linkMark('unpaired')} ${nm(inputsOf(x))} ${fw('no hypercase under')} ${x.detail.map(nm).join(', ')}${marks(x)}</li>`) +
       list('exempt', x => `<li>${nm(inputsOf(x))} ${gapMarks(x, x.detail, t => kase(x, t))}</li>`);
   }
   // findingsPop lists the corpus checks whose findings changed, each with
@@ -1926,9 +1944,10 @@
       `<h4>${nm(f.check)} ${fw('of')} ${nm(f.package)}</h4>${plain(f.description) ? `<p>${prose(text(f.description))}</p>` : ''}<pre class="diff">` +
       f.disappeared.map(x => `<span class="d-del">- ${esc(x)}</span>`).join('') + f.appeared.map(x => `<span class="d-add">+ ${esc(x)}</span>`).join('') + '</pre>').join('');
   }
-  // unplacedPop lists the report's changes of cases in no hypercase.
+  // unplacedPop lists the changed hypercases the report ranks that the
+  // matrix doesn't show.
   function unplacedPop() {
-    return `<h3>${fw('changed cases in no hypercase', '', 'cases the report ranks that are in no hypercase of the matrix')}</h3><ul>` +
+    return `<h3>${fw('changed hypercases the matrix doesn’t show', '', 'what the report ranks as changed, of an input neither revision has, or under a test their corpus doesn’t reach')}</h3><ul>` +
       C.unplaced.map(c => `<li>${glyph(c.rank)} ${nm(c.input)} × ${nm(c.test)} ${fw(c.rank)}${c.files.length ? ' ' + c.files.map(f => nm(f.path)).join(', ') : ''}</li>`).join('') + '</ul>';
   }
   // problemsPop lists the problems hypercase found with the corpus at the
@@ -2044,7 +2063,7 @@
     const sel = [archive, inputName, test], listed = inLists(sel);
     return `<div class="chead">${CLOSE}${listed ? compassHTML(sel) : ''}` + dims([
       inputLine(name, mc), ['test', testLine(test)],
-      ['outcome', mc.fromOutcome ? `<s class="was">${outcomeHTML(mc.fromOutcome)}</s> <span class="what">before; after, no case</span>` : `${fw(standText(mc.from))} <span class="what">before; after, no case</span>`],
+      ['outcome', mc.fromOutcome ? `<s class="was">${outcomeHTML(mc.fromOutcome)}</s> <span class="what">before; after, no hypercase</span>` : `${fw(standText(mc.from))} <span class="what">before; after, no hypercase</span>`],
       [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]) + '</div><div class="gonebody">' +
       (mc.files.length ? mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`) + '</div>' +
@@ -2091,9 +2110,9 @@
     const n = path.length;
     const nodes = path.map((s, i) => {
       const cls = ['node', 'k-' + s.kind, s.opaque ? 'opaque' : '', i === h.l ? 'at-l' : '', i === h.r ? 'at-r' : ''].filter(Boolean).join(' ');
-      const err = s.error ? ' ' + fw('error', 'bad', 'its case wrote an error.txt') : '';
+      const err = s.error ? ' ' + fw('error', 'bad', 'its hypercase wrote an error.txt') : '';
       const name = s.name && s.kind !== 'variant' ? ' ' + nm(s.name) : s.kind === 'variant' ? ' ' + nm(row.name) : '';
-      const what = s.opaque && !s.files.length ? ' ' + fw('wrote no files', '', 'its product is a Go value, and its case wrote no file of its own') : ` <span class="nfiles">${plural(s.files.length, 'file')}</span>`;
+      const what = s.opaque && !s.files.length ? ' ' + fw('wrote no files', '', 'its product is a Go value, and its hypercase wrote no file of its own') : ` <span class="nfiles">${plural(s.files.length, 'file')}</span>`;
       return `<button class="${cls}" data-node="${i}" title="${esc(s.id)}">${stageWord(row, s)}${name}${stageState(row, s)}${err}${what}</button>`;
     }).join('');
     const track = side => Array.from({ length: n }, (_, i) => {
@@ -2118,7 +2137,7 @@
   function paneHTML(row, s, sideName, opts) {
     const { mode, pairs, lr } = opts;
     const head = `<div class="phead">${stageWord(row, s)}${s.name ? ' ' + nm(s.kind === 'variant' ? row.name : s.name) : ''}${stageState(row, s)} <span class="nfiles">${plural(s.files.length, 'file')}</span></div>`;
-    if (s.opaque && !s.files.length) return head + `<p class="hint">${fw('wrote no files', '', 'its product is a Go value no archive commits, and its case wrote no file of its own')}</p>`;
+    if (s.opaque && !s.files.length) return head + `<p class="hint">${fw('wrote no files', '', 'its product is a Go value no archive commits, and its hypercase wrote no file of its own')}</p>`;
     const { removed: removedHere, lost: lostHere, both } = shownFiles(s, sideName, opts);
     // The files on the left that a file on the right comes from are named
     // as the left pane names them.
@@ -2165,7 +2184,7 @@
     // each group's files the stage has, then those it lacks.
     const items = [...files, ...gone, ...lost];
     const ordered = both ? [...items.filter(x => x.product), ...items.filter(x => !x.product)] : items;
-    const group = (x, i) => !both || (i && ordered[i - 1].product === x.product) ? '' : `<div class="sgroup">${x.product ? fw('product', '', `the morphism’s product, under ${decls.get(s.test).productDir}, which the tests past it read`) : fw('outputs', '', 'what the morphism’s case wrote of its own')}</div>`;
+    const group = (x, i) => !both || (i && ordered[i - 1].product === x.product) ? '' : `<div class="sgroup">${x.product ? fw('product', '', `the morphism’s product, under ${decls.get(s.test).productDir}, which the tests past it read`) : fw('outputs', '', 'what the morphism’s hypercase wrote of its own')}</div>`;
     return head + (ordered.map((x, i) => group(x, i) + x.html).join('') || `<p class="hint">${fw('no files')}</p>`);
   }
   // shownFiles are the files the pane of a stage s on the side sideName
@@ -2242,8 +2261,8 @@
       ['outcome', outcomeWords(kase, ran, test)],
       crossCheckLines(archive, row.input, test),
       kase.gap && (kase.misplaced
-        ? ['misplaced gap', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gap belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
-        : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
+        ? ['misplaced gap', `${prose(text(kase.gap))} <span class="what">The test ran nothing here, so no gap belongs here, and the run refuses this one: ${problem}.</span>`, 'd-problem']
+        : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s hypercase whose failure is the base’s</span>' : '')]),
       ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">none of the flaws the input states</span>'],
       h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.morphisms)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
@@ -2275,8 +2294,8 @@
       const gaps = marked.length ? ' ' + gapMarks(x, marked, t => t === test ? nm(t) : link(t)) : '';
       const says = out ? fw('not compared', '', marked.includes(test) ? MARKED : LINK_WORDS.exempt)
         : x.standing === 'agrees' ? `${fw('the same files as')} ${others.map(link).join(', ')}`
-        : x.standing === 'differs' ? `${filesOf(x).map(nm).join(', ')} ${fw(compared.length === 1 ? 'differs from' : 'differs among this test and')} ${compared.map(link).join(', ')}` + (x.unwritten.length ? ` ${fw('no case under')} ${x.unwritten.map(nm).join(', ')}` : '')
-        : `${fw('no case under')} ${x.detail.map(nm).join(', ')}` + (has.length ? ` ${fw('a case under')} ${has.map(link).join(', ')}` : '');
+        : x.standing === 'differs' ? `${filesOf(x).map(nm).join(', ')} ${fw(compared.length === 1 ? 'differs from' : 'differs among this test and')} ${compared.map(link).join(', ')}` + (x.unwritten.length ? ` ${fw('no hypercase under')} ${x.unwritten.map(nm).join(', ')}` : '')
+        : `${fw('no hypercase under')} ${x.detail.map(nm).join(', ')}` + (has.length ? ` ${fw('a hypercase under')} ${has.map(link).join(', ')}` : '');
       const sign = out ? '' : linkMark(x.standing, LINK_WORDS[x.standing], ci) + ' ';
       return `<span class="cl">${sign}<button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button>${cl.builtIn ? ' ' + fw('built in', '', BUILT_IN) : ''} ${says}${gaps}</span>`;
     }).filter(Boolean);
@@ -2291,13 +2310,13 @@
     const todo = inLists(sel);
     const label = a => { const s = byAddress.get(a); if (!s) return a; const f = inputs.get(s[0]); const v = f && f.input.variants.find(x => x.input === s[1]); return `${f ? inputLabel(f.input) : s[0]} · ${v ? variantLabel(v) : s[1]} × ${s[2]}`; };
     // Given a base, the matrix's neighbours are only cases that changed.
-    const none = todo ? 'no case' : C ? 'no changed case' : 'no case';
+    const none = todo ? 'no hypercase' : C ? 'no changed hypercase' : 'no hypercase';
     const b = (i, glyph, where) => n[i] ? `<button class="go g${i}" data-go="${esc(n[i])}" title="${esc(where + ': ' + label(n[i]))}">${glyph}</button>` : `<span class="go g${i} none" title="${none} ${where}">${glyph}</span>`;
-    if (todo) return `<nav class="compass todo" aria-label="the cases before and after in the to-do lists">${b(0, '↑', 'before it to do')}${b(1, '↓', 'after it to do')}</nav>`;
-    return `<nav class="compass" aria-label="${C ? 'nearest changed cases' : 'nearest cases'}">${b(0, '↑', 'above')}${b(2, '←', 'before')}${b(3, '→', 'after')}${b(1, '↓', 'below')}</nav>`;
+    if (todo) return `<nav class="compass todo" aria-label="the hypercases before and after in the to-do lists">${b(0, '↑', 'before it to do')}${b(1, '↓', 'after it to do')}</nav>`;
+    return `<nav class="compass" aria-label="${C ? 'nearest changed hypercases' : 'nearest hypercases'}">${b(0, '↑', 'above')}${b(2, '←', 'before')}${b(3, '→', 'after')}${b(1, '↓', 'below')}</nav>`;
   }
   // keysHTML says which keys a case's modal answers to.
-  const keysHTML = sel => `<p class="keys">${fw('keys')} ${inLists(sel) ? '↑↓ the cases before and after it to do' : C ? '←↑↓→ the nearest cases that changed' : '←↑↓→ the nearest cases'}, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
+  const keysHTML = sel => `<p class="keys">${fw('keys')} ${inLists(sel) ? '↑↓ the hypercases before and after it to do' : C ? '←↑↓→ the nearest hypercases that changed' : '←↑↓→ the nearest hypercases'}, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
   // inLists reports whether a case steps through the to-do lists: in the
   // to-do view, where it is one of their cases.
   const inLists = sel => S.view === 'todo' && !!sel && todoBy.has(addressOf(sel));
@@ -2328,10 +2347,10 @@
     const v = f && f.input.variants.find(x => x.input === inputName);
     const mc = C && test ? memberChanges.get(hkey(archive, test) + '\u0000' + inputName) : null;
     if ((!row || !v || test && (!kase || !testAt.has(test))) && mc) return goneCaseHTML(archive, inputName, test, mc);
-    if (!row || !v || test && (!kase || !testAt.has(test))) return `<div class="chead">${CLOSE}<p>${fw('no such case')}</p></div>`;
+    if (!row || !v || test && (!kase || !testAt.has(test))) return `<div class="chead">${CLOSE}<p>${fw('no such hypercase')}</p></div>`;
     const path = pathOf(row, test);
     const head = `<div class="chead">${CLOSE}${compassHTML([archive, inputName, test])}${caseHead(archive, row, kase, test, v, f)}</div>`;
-    if (!path.length) return head + `<p class="hint">${fw('no stages', '', 'the model gives this case none')}</p>`;
+    if (!path.length) return head + `<p class="hint">${fw('no stages', '', 'the model gives this hypercase none')}</p>`;
     const h = handles(path);
     const L = path[h.l], R = path[h.r];
     const modes = diffModes(L, R);
@@ -2899,8 +2918,8 @@
   document.addEventListener('mouseover', e => relate(e.target));
   document.addEventListener('focusin', e => relate(e.target));
 
-  // The chips in a split entry's gutter are as wide as the widest of the
-  // languages' chips, and no narrower than 40px.
+  // The languages' words in a split entry's gutter are as wide as the
+  // widest of them, and no narrower than 40px.
   {
     const probe = document.createElement('div');
     probe.style.cssText = 'position: absolute; visibility: hidden';

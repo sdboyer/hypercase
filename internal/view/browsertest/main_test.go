@@ -451,6 +451,12 @@ func withUnwrittenAs(t *testing.T, g *gittest.Repo, l string) []string {
 // evaluate's, as l's update would write them.
 func withAudit(t *testing.T, g *gittest.Repo, l string) {
 	t.Helper()
+	withAuditAs(t, g, l, "audit")
+}
+
+// withAuditAs is withAudit with the test named name.
+func withAuditAs(t *testing.T, g *gittest.Repo, l, name string) {
+	t.Helper()
 	pkg, err := introot.ParsePackage(map[string]string{lang.Go: langsAt, rust: langsRust}[l])
 	if err != nil {
 		t.Fatal(err)
@@ -469,11 +475,11 @@ func withAudit(t *testing.T, g *gittest.Repo, l string) {
 		t.Fatalf("%s lists no suite evaluate", p)
 	}
 	audit := reg.Suites[i]
-	audit.Name, audit.Description = "audit", "audit evaluates a sheet, as evaluate does, in one language alone."
+	audit.Name, audit.Description = name, name+" evaluates a sheet, as evaluate does, in one language alone."
 	reg.Suites = append(reg.Suites, audit)
 	g.Write(map[string]string{p: string(reg.Marshal())})
 	files := map[string]string{}
-	evaluate, of := archive.NewTestID("evaluate", l), archive.NewTestID("audit", l)
+	evaluate, of := archive.NewTestID("evaluate", l), archive.NewTestID(name, l)
 	matches, err := filepath.Glob(filepath.Join(g.Dir, filepath.FromSlash(langsAt), "testdata", "sheet", "*.txtar"))
 	if err != nil {
 		t.Fatal(err)

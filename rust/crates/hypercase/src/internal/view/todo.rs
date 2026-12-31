@@ -46,9 +46,9 @@ pub struct Todo {
 /// with a change no output records. Its groups are the kinds of change, in
 /// [`TODO_KINDS`]' order. Go: TodoApprove.
 pub const TODO_APPROVE: &str = "approve";
-/// Given changes, the report's changes of cases in no hypercase
-/// ([`Changes::unplaced`](super::Changes::unplaced)), which a page opens
-/// no case of. Go: TodoUnplaced.
+/// Given changes, the report's changed hypercases that the matrix
+/// doesn't show ([`Changes::unplaced`](super::Changes::unplaced)), none
+/// of which a page opens. Go: TodoUnplaced.
 pub const TODO_UNPLACED: &str = "unplaced";
 /// Given changes, the corpus checks whose findings changed, which a person
 /// approves as a case's outputs. Go: TodoFindings.

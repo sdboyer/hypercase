@@ -24,6 +24,7 @@ import (
 	"golang.org/x/tools/txtar"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/view"
 )
@@ -729,7 +730,8 @@ func TestHighlightDevicetreeDrops(t *testing.T) {
 }
 
 // TestLabel: a page's title names a revision by the name it was given,
-// unless that is its commit's hash, which names it by its subject.
+// unless that is its commit's hash, which names it by its subject, and
+// names the files on disk so.
 func TestLabel(t *testing.T) {
 	t.Parallel()
 	const c = "8c1f0e2a9b7d4c3e5f6a1b2c3d4e5f6a7b8c9d0e"
@@ -744,7 +746,7 @@ func TestLabel(t *testing.T) {
 		{view.Rev{Name: c[:7], Commit: c}, c[:12]},
 		// A name of hex digits that isn't the commit's hash is a name.
 		{view.Rev{Name: "deadbeef", Commit: c, Subject: "Add a sheet"}, "deadbeef"},
-		{view.Rev{Name: "the working tree"}, "the working tree"},
+		{view.Rev{Name: "the working tree"}, "the files on disk"},
 	} {
 		if got := Label(tt.rev); got != tt.want {
 			t.Errorf("Label(%+v) = %q, want %q", tt.rev, got, tt.want)
@@ -816,14 +818,14 @@ func TestFiles(t *testing.T) {
 
 // TestStyleContrast: in each theme, the page's marks meet WCAG's
 // contrast: the act color, which draws whatever a click acts on, 4.5:1 on
-// the page, the panel and each delta's shade; a chip's text, each
-// outcome's and the gap mark's too, 4.5:1 on the page and the panel;
+// the page, the panel and each delta's shade; each outcome's word and the
+// gap mark's, 4.5:1 on the page and the panel;
 // the text and the muted text 4.5:1 on each delta's shade, and a diff
 // line's own color on its shade; a mark's glyph and a selected or flashed
 // matrix entry's outline 3:1, the selection's 60° of hue at least from the act
 // color; and each handle's color 4.5:1 on the panel. The rules draw them
-// with those colors, chips in capitals, an open or picked control with a
-// heavier line and no fill; no rule draws in the act color what a click
+// with those colors, an open or picked control with a heavier line and no
+// fill; no rule draws in the act color what a click
 // doesn't act on; a matrix entry a click acts on outlines in the act color
 // under the pointer, and has no mark of it at rest; and a dimmed matrix
 // entry fades its body alone, so no opacity fades its outline.
@@ -847,7 +849,7 @@ func TestStyleContrast(t *testing.T) {
 			min    float64
 		}{
 			{"act", "bg", 4.5}, {"act", "panel", 4.5}, {"act", "d-add", 4.5}, {"act", "d-del", 4.5}, {"act", "d-chg", 4.5},
-			{"fw-fg", "bg", 4.5}, {"fw-fg", "panel", 4.5}, {"gap", "bg", 4.5}, {"gap", "panel", 4.5},
+			{"gap", "bg", 4.5}, {"gap", "panel", 4.5},
 			{"bad", "bg", 4.5}, {"bad", "panel", 4.5},
 			{"s-passed", "bg", 4.5}, {"s-failed", "bg", 4.5}, {"s-stopped", "bg", 4.5}, {"s-skipped", "bg", 4.5}, {"s-panicked", "bg", 4.5},
 			{"s-passed", "panel", 4.5}, {"s-failed", "panel", 4.5}, {"s-stopped", "panel", 4.5}, {"s-skipped", "panel", 4.5}, {"s-panicked", "panel", 4.5},
@@ -866,7 +868,6 @@ func TestStyleContrast(t *testing.T) {
 		{"button.ax.open {", "box-shadow: inset 0 0 0 1px var(--act)", "background"},
 		{".toggle button.on {", "box-shadow: inset 0 -2px 0 var(--act)", "background"},
 		{"table.hx td.flash {", "var(--flash)", ""},
-		{".fw {", "text-transform: uppercase", ""},
 		{".fw.gap {", "color: var(--gap)", "background"},
 		{"table.hx td.act:hover {", "box-shadow: inset 0 0 0 1px var(--act)", "background"},
 		{"table.hx td.dim > .cb {", "opacity: .4", ""},
@@ -907,6 +908,63 @@ func TestStyleContrast(t *testing.T) {
 				t.Errorf("%s draws in the act color, and a click doesn't act on it", sel)
 			}
 		}
+	}
+}
+
+// TestPlainWords: the page draws hypercase's own words as plain text, with
+// no box: no rule that draws a framework word, as .fw or as button.fwact,
+// one a click acts on, gives it a border, a background, capitals, spacing
+// between its letters or a font of its own. An outcome's word keeps its
+// color, which it says in words too.
+func TestPlainWords(t *testing.T) {
+	t.Parallel()
+	word := regexp.MustCompile(`\.fw\b|button\.fwact\b`)
+	boxed := regexp.MustCompile(`(?:^|;)\s*(border(?:-[a-z]+)*|background(?:-color)?|text-transform|letter-spacing|font(?:-size|-weight|-family)?)\s*:\s*([^;]+)`)
+	n := 0
+	for _, m := range regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`).FindAllStringSubmatch(style, -1) {
+		sels := m[1]
+		if i := strings.LastIndex(sels, "*/"); i >= 0 {
+			sels = sels[i+2:]
+		}
+		for _, sel := range strings.Split(sels, ",") {
+			sel = strings.TrimSpace(sel)
+			// The rule draws the word itself, not what it is in.
+			last := sel[strings.LastIndexAny(sel, " >")+1:]
+			if !word.MatchString(last) {
+				continue
+			}
+			n++
+			for _, d := range boxed.FindAllStringSubmatch(m[2], -1) {
+				if v := strings.TrimSpace(d[2]); v != "none" && v != "0" && v != "inherit" {
+					t.Errorf("%s draws a framework word with %s: %s, and the page draws them as plain text", sel, d[1], v)
+				}
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("no rule draws a framework word")
+	}
+	if !strings.Contains(style, "\n.fw.s-failed { color: var(--s-failed); }") {
+		t.Error("the style sheet no longer draws a failed outcome's word in its color")
+	}
+}
+
+// TestHeaderMark: the page's header has hypercase's mark, as it is,
+// before the element the page's script writes the header into, and the
+// page has the mark there alone, but for its icon's link, which has it as
+// a data URL.
+func TestHeaderMark(t *testing.T) {
+	t.Parallel()
+	var b strings.Builder
+	if err := Write(&b, &view.Model{}); err != nil {
+		t.Fatal(err)
+	}
+	page := b.String()
+	if want := "\n<body>\n<header>" + brand.SVG + `<div id="top"></div></header>` + "\n"; !strings.Contains(page, want) {
+		t.Errorf("the page's body doesn't start with a header of the mark, then the element the script writes into:\n%.600s", page[strings.Index(page, "<body>"):])
+	}
+	if n := strings.Count(page, brand.SVG); n != 1 {
+		t.Errorf("the page has the mark %d times, want once", n)
 	}
 }
 

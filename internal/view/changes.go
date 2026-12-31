@@ -30,10 +30,10 @@ type Changes struct {
 	// apart, by significance, ties in the head's order of row groups,
 	// inputs and tests, then those only the base has, in its.
 	Hypercases []HypercaseChange `json:"hypercases"`
-	// Marks count the hypercases with a change of each mark, an input's
-	// and a test's once, whichever of the test's languages changed, by
-	// their most significant member's mark, in ChangeMarks' order; Kinds
-	// count the variants with a change of each kind, each once, whichever
+	// Marks count the cases with a change of each mark, an input's and a
+	// test's once, whichever of the test's languages changed, by their
+	// most significant member's mark, in ChangeMarks' order; Kinds count
+	// the variants with a change of each kind, each once, whichever
 	// hypercases it changed in, in Kinds' order. Each leaves out a mark or
 	// a kind with none.
 	Marks []MarkCount `json:"marks"`
@@ -73,8 +73,8 @@ type Changes struct {
 	// Problems are the problems with the corpus at the base, as the model's
 	// Problems are the head's.
 	Problems []Problem `json:"problems"`
-	// Unplaced are the report's changes of cases in no hypercase, in the
-	// report's order, so a page can show them apart.
+	// Unplaced are the report's changed hypercases that the matrix doesn't
+	// show, in the report's order, so a page can show them apart.
 	Unplaced []CaseChange `json:"unplaced"`
 }
 
@@ -134,7 +134,7 @@ type KindCount struct {
 	N    int    `json:"n"`
 }
 
-// A MarkCount is how many hypercases have a change of one mark.
+// A MarkCount is how many cases have a change of one mark.
 type MarkCount struct {
 	Mark string `json:"mark"`
 	N    int    `json:"n"`
@@ -688,7 +688,7 @@ func (r reachedAt) reaches(archive, test, variant string) bool {
 	return false
 }
 
-// count counts the hypercases with a change of each mark, each input's and
+// count counts the cases with a change of each mark, each input's and
 // test's once, by its most significant change in any of the test's
 // languages, and the variants with a change of each kind, each once. of
 // gives each language's test its test of the matrix.

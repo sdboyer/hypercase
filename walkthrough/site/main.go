@@ -1721,7 +1721,7 @@ func (g *gen) renderView(s *step) (view, error) {
 		}
 		v.how = "one revision: the step's files as committed"
 	}
-	page = bytes.Replace(page, []byte("</head>"), []byte("<style>#top, #controls { display: none; } .hc-hl { outline: 2px solid #6b46c1 !important; outline-offset: -2px; background: rgba(107, 70, 193, .16) !important; } :root[data-theme=\"dark\"] .hc-hl { outline-color: #b794f4 !important; background: rgba(183, 148, 244, .22) !important; } @media (prefers-color-scheme: dark) { :root:not([data-theme=\"light\"]) .hc-hl { outline-color: #b794f4 !important; background: rgba(183, 148, 244, .22) !important; } }</style>\n</head>"), 1)
+	page = bytes.Replace(page, []byte("</head>"), []byte("<style>body > header, #controls { display: none; } .hc-hl { outline: 2px solid #6b46c1 !important; outline-offset: -2px; background: rgba(107, 70, 193, .16) !important; } :root[data-theme=\"dark\"] .hc-hl { outline-color: #b794f4 !important; background: rgba(183, 148, 244, .22) !important; } @media (prefers-color-scheme: dark) { :root:not([data-theme=\"light\"]) .hc-hl { outline-color: #b794f4 !important; background: rgba(183, 148, 244, .22) !important; } }</style>\n</head>"), 1)
 	return v, os.WriteFile(filepath.Join(g.out, filepath.FromSlash(v.page)), page, 0o644)
 }
 

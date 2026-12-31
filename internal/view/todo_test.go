@@ -373,9 +373,9 @@ func TestTodoApproveTaken(t *testing.T) {
 	todoCase(t, td, "sheet/divide/variant/broken#resolve/go")
 }
 
-// TestTodoUnplaced: given a base, the report's changes of cases in no
-// hypercase are a list of their own, after the cases to approve, so a
-// change that only they have still leaves something to do.
+// TestTodoUnplaced: given a base, the report's changed hypercases that the
+// matrix doesn't show are a list of their own, after the cases to approve,
+// so a change that only they have still leaves something to do.
 func TestTodoUnplaced(t *testing.T) {
 	t.Parallel()
 	base, head := sheets(), sheets()
@@ -385,13 +385,13 @@ func TestTodoUnplaced(t *testing.T) {
 		"  sheet/ghost#calc/go " + KindBytes,
 	}
 	if got := outline(todoOf(head)); len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
-		t.Errorf("the to-do lists given a change in no hypercase\n got %q\nwant them to start %q", got, want)
+		t.Errorf("the to-do lists given a changed hypercase the matrix doesn't show\n got %q\nwant them to start %q", got, want)
 	}
 }
 
 // TestTodoProblemsKept: the problems list leaves out only the problems of
-// the gaps the misplaced list takes: a problem that names a case no
-// list takes, as one in no hypercase, stays.
+// the gaps the misplaced list takes: a problem that names a hypercase no
+// list takes, as one of an input the matrix doesn't show, stays.
 func TestTodoProblemsKept(t *testing.T) {
 	t.Parallel()
 	m := sheetsTodo()

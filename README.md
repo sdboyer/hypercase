@@ -77,37 +77,39 @@ what matters.
   to write again.
 - `hypercase view --base <a>` writes one HTML page of what changed in a corpus
   root since revision `<a>`: a matrix of the inputs against the tests, grouped
-  by type, that keeps only the inputs and the tests with a hypercase that
+  by type, that keeps only the inputs and the tests with a case that
   changed, and those only one revision has, most significant first, and folds
-  the rest. Each changed hypercase shows how its variants changed, and each
-  changed case its files' diffs and the input lines they come from. Its inputs
-  expand into their variants and its tests into theirs, where there is more than
-  one, and every variant that is no case says why. A test of one name is one
-  test, whichever languages run it, and where the matrix's tests are in more
-  than one language, each test's header names its languages. Where a test's
-  languages' cases of an input agree, and the cross-checks each language
-  registers mark them alike, the input's entry shows them once, and where they
-  don't, it shows each language's case on a line of its own. Under each test's
-  name are its cross-checks: those the project registers, and, for a test whose
-  name more than one language runs, the one hypercase has built in, which
-  compares the test's cases in each language, as a normal run does. A
-  cross-check the project registers marks each case it compares = where the
-  tests' cases commit the same files, ≠ where some file differs, and ? where
-  only some of the tests have a case, and the built-in one marks a case only ≠
-  or ?, as an entry that shows the languages' cases once says they agree. The
-  variants a perturbation of one name makes in more than one language share a
-  row, whose entries show each language's case of its own variant as an input's
-  entries do, marked =, ≠ or ? in the same way, by whether the languages'
-  variants are alike. A case opens to the stages of its path, from its input
-  through each morphism's case to its test's outputs, two side by side, each
+  the rest, or, at a switch, shows the whole matrix, with what only the earlier
+  revision has, and the changes marked. Each changed case shows how its variants
+  changed, and each changed hypercase its files' diffs and the input lines they
+  come from. Its inputs expand into their variants and its tests into theirs,
+  where there is more than one, and every variant with no hypercase says why. A
+  test of one name is one test, whichever languages run it, and where the
+  matrix's tests are in more than one language, each test's header names its
+  languages. Where a test's languages' hypercases of an input agree, and the
+  cross-checks each language registers mark them alike, the input's entry shows
+  them once, and where they don't, it shows each language's hypercase on a line
+  of its own. Under each test's name are its cross-checks: those the project
+  registers, and, for a test whose name more than one language runs, the one
+  hypercase has built in, which compares the test's hypercases in each language,
+  as a normal run does. A cross-check the project registers marks each hypercase
+  it compares = where the tests' hypercases commit the same files, ≠ where some
+  file differs, and ? where only some of the tests have a hypercase, and the
+  built-in one marks a hypercase only ≠ or ?, as an entry that shows the
+  languages' hypercases once says they agree. The variants a perturbation of one
+  name makes in more than one language share a row, whose entries show each
+  language's hypercase of its own variant as an input's entries do, marked =, ≠
+  or ? in the same way, by whether the languages' variants are alike. A
+  hypercase opens to the stages of its path, from its input through each
+  morphism's hypercase to its test's outputs, two side by side, each
   file on the right marked by the files and lines on the left it comes from. A
   switch shows instead lists of what the change leaves a person to do, one line
-  to each item: the cases to approve, new ones first, and the changes no
-  hypercase places; the corpus checks whose findings changed; the cases the run
-  fails, the gaps to remove or fix, and what an update has yet to write; the
-  problems hypercase found with the corpus; and the known gaps by their issue. A
-  case opened from the lists starts at what its test received and what it wrote.
-  Without `--base`, it shows one revision as it is.
+  to each item: the hypercases to approve, new ones first, and the changed
+  hypercases the matrix doesn't show; the corpus checks whose findings changed;
+  the hypercases the run fails, the gaps to remove or fix, and what an update
+  has yet to write; the problems hypercase found with the corpus; and the known
+  gaps by their issue. A hypercase opened from the lists starts at what its test
+  received and what it wrote. Without `--base`, it shows one revision as it is.
 
 Each one's reference is the command's package documentation,
 `go doc ./cmd/hypercase`, and `hypercase <command> --help` lists its flags.

@@ -420,7 +420,7 @@ fn test_view_base() {
     );
     let page = ok(&g, "step11", &["view", "--base", "HEAD"]);
     assert!(
-        page.contains("<title>hypercase view: HEAD to the working tree</title>"),
+        page.contains("<title>hypercase view: HEAD to the files on disk</title>"),
         "the page's title doesn't name both revisions:\n{}",
         head(&page, 400)
     );

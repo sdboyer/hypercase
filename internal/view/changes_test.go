@@ -703,9 +703,9 @@ func TestCompareMarkUndeclared(t *testing.T) {
 	}
 }
 
-// TestCompareUnplaced: a change of a case in no hypercase, of a
-// case neither revision has or under a test its corpus doesn't reach, is
-// unplaced.
+// TestCompareUnplaced: a changed hypercase the matrix doesn't show, of
+// an input neither revision has or under a test its corpus doesn't
+// reach, is unplaced.
 func TestCompareUnplaced(t *testing.T) {
 	changes := slices.Concat(ranked(KindBytes, "sheet/ghost", "calc"), ranked(KindBytes, "csv/prices", "resolve"), ranked(KindBytes, "csv/prices", "calc"))
 	ch := Compare(sheets(), sheets(), changes)

@@ -2,8 +2,9 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The view's page: a [`Model`] rendered as one static HTML page, with the
-//! model embedded as JSON, the files of its cases highlighted, and the
-//! script and style sheet that render them, inline. The page loads
+//! model embedded as JSON, the files of its cases highlighted, the script
+//! and style sheet that render them, and hypercase's mark, as its icon and
+//! at the head of its header, inline. The page loads
 //! nothing, so it works opened from disk and kept as a CI artifact. It
 //! reads nothing but the model and the highlighting of the model's
 //! sections, which [`files`] derives from the model: another page or tool
@@ -115,19 +116,20 @@ fn write_in(
 {STYLE}{}</style>
 </head>
 <body>
-<header id="top"></header>
+<header>{}<div id="top"></div></header>
 <div id="controls"></div>
 <main id="app">
 <section id="todo-pane" aria-label="To do"><div id="todo"></div></section>
-<section id="matrix-pane" aria-label="Hypercases"><div id="matrix"></div><div id="legend"></div></section>
+<section id="matrix-pane" aria-label="Cases"><div id="matrix"></div><div id="legend"></div></section>
 </main>
-<dialog id="case" aria-label="A case" tabindex="-1"><div id="case-body"></div></dialog>
+<dialog id="case" aria-label="A hypercase" tabindex="-1"><div id="case-body"></div></dialog>
 <div id="pop" popover></div>
 <noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view --json writes the model as JSON.</p></noscript>
 <script type="application/json" id="{MODEL_ID}">"#,
             escape(&title),
             *crate::internal::brand::ICON_LINK,
             css(),
+            crate::internal::brand::SVG,
         )
         .as_bytes(),
     );
@@ -158,9 +160,13 @@ fn write_in(
 /// What names a revision in a page's title: the name it was given, but
 /// where that is its commit's hash, or a prefix of it, which says nothing
 /// of what the revision is, its commit's subject, or, for a commit with
-/// none, the hash's first 12 digits. Go: Label.
+/// none, the hash's first 12 digits. With no commit, it is the files on
+/// disk, as the page names them. Go: Label.
 pub fn label(r: &Rev) -> String {
-    if r.commit.is_empty() || !is_hash(&r.name, &r.commit) {
+    if r.commit.is_empty() {
+        return "the files on disk".to_owned();
+    }
+    if !is_hash(&r.name, &r.commit) {
         return r.name.clone();
     }
     if !r.subject.is_empty() {

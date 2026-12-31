@@ -6,8 +6,8 @@
 // TestHighlightEmbedded, TestHighlightLoops, TestHighlightDevicetreeDrops
 // and TestHighlightNoMatchTimeout. Nor has TestHighlightLexerOnce, since
 // choosing a lexer here matches the extension against two lexers' and
-// reads no lexer's configuration. TestStyleContrast and
-// TestBackgroundsAreDeltas read only page.css and page.js, the Go
+// reads no lexer's configuration. TestStyleContrast, TestBackgroundsAreDeltas
+// and TestPlainWords read only page.css and page.js, the Go
 // implementation's own files, which this module includes, so Go's tests
 // of them cover this module's page too. The tests of Go's that name a file
 // whose extension has a lexer in chroma, but none here, check here that
@@ -844,7 +844,8 @@ fn test_highlight_where() {
 }
 
 /// Go: TestLabel. A page's title names a revision by the name it was
-/// given, unless that is its commit's hash, which names it by its subject.
+/// given, unless that is its commit's hash, which names it by its subject,
+/// and names the files on disk so.
 #[test]
 fn test_label() {
     let c = "8c1f0e2a9b7d4c3e5f6a1b2c3d4e5f6a7b8c9d0e";
@@ -861,10 +862,38 @@ fn test_label() {
         (rev(&c[..7], c, ""), &c[..12]),
         // A name of hex digits that isn't the commit's hash is a name.
         (rev("deadbeef", c, "Add a sheet"), "deadbeef"),
-        (rev("the working tree", "", ""), "the working tree"),
+        (rev("the working tree", "", ""), "the files on disk"),
     ] {
         assert_eq!(label(&r), want, "label({r:?})");
     }
+}
+
+/// Go: TestHeaderMark. The page's header has hypercase's mark, as it is,
+/// before the element the page's script writes the header into, and the
+/// page has the mark there alone, but for its icon's link, which has it as
+/// a data URL.
+#[test]
+fn test_header_mark() {
+    let mut b = Vec::new();
+    write(&mut b, &Model::default()).unwrap();
+    let page = String::from_utf8(b).unwrap();
+    let want = format!(
+        "\n<body>\n<header>{}<div id=\"top\"></div></header>\n",
+        crate::internal::brand::SVG
+    );
+    assert!(
+        page.contains(&want),
+        "the page's body doesn't start with a header of the mark, then the element the script writes into:\n{}",
+        &page[page.find("<body>").unwrap_or(0)..]
+            .chars()
+            .take(600)
+            .collect::<String>()
+    );
+    assert_eq!(
+        page.matches(crate::internal::brand::SVG).count(),
+        1,
+        "the page has the mark more than once, or not at all"
+    );
 }
 
 /// Go: TestFiles. The files a page has are each variant's input files and

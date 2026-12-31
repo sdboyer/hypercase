@@ -694,7 +694,8 @@ func TestFocus(t *testing.T) {
 // TestViews: a step whose package has a registry has a view of its corpus
 // root, of the working tree where it has no report test, and where it has
 // one, a view of the change the test reports on, from main's commit to the
-// branch's, beside the test's report page. A step without one has no view.
+// branch's, beside the test's report page, each with no header or controls
+// of its own. A step without one has no view.
 func TestViews(t *testing.T) {
 	_, out := site(t)
 	views := 0
@@ -716,6 +717,12 @@ func TestViews(t *testing.T) {
 		}
 		src := frames[0].attr["src"]
 		m := viewModel(t, filepath.Join(out, filepath.FromSlash(src)))
+		// The pane leaves out the page's header and its controls: the
+		// page's body starts with its header, and the site's style sheet
+		// hides both first.
+		if data := readFile(t, filepath.Join(out, filepath.FromSlash(src))); !bytes.Contains(data, []byte("\n<body>\n<header>")) || !bytes.Contains(data, []byte("<style>body > header, #controls { display: none; }")) {
+			t.Errorf("%s's view shows the page's header or its controls", name)
+		}
 		tabs := p.find(func(n *node) bool { return n.hasClass("vtab") })
 		if !exists(t, filepath.Join(dir, "report_test.go")) {
 			if m.Changes != nil || m.Rev.Commit != "" || m.Root != stepDir(k) {

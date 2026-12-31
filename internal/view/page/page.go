@@ -1,6 +1,7 @@
 // Package page renders a view's model as one static HTML page: the model
 // embedded as JSON, the files of its cases highlighted, the script and
-// style sheet that render them, and hypercase's mark as its icon, inline.
+// style sheet that render them, and hypercase's mark, as its icon and at
+// the head of its header, inline.
 // The page loads nothing, so it works opened from disk and kept as a CI
 // artifact. It reads nothing but the model and the highlighting of the
 // model's sections, which Files derives from the model: another page or
@@ -97,13 +98,13 @@ func write(w io.Writer, m *view.Model, bound time.Duration) error {
 ` + style + CSS() + `</style>
 </head>
 <body>
-<header id="top"></header>
+<header>` + brand.SVG + `<div id="top"></div></header>
 <div id="controls"></div>
 <main id="app">
 <section id="todo-pane" aria-label="To do"><div id="todo"></div></section>
-<section id="matrix-pane" aria-label="Hypercases"><div id="matrix"></div><div id="legend"></div></section>
+<section id="matrix-pane" aria-label="Cases"><div id="matrix"></div><div id="legend"></div></section>
 </main>
-<dialog id="case" aria-label="A case" tabindex="-1"><div id="case-body"></div></dialog>
+<dialog id="case" aria-label="A hypercase" tabindex="-1"><div id="case-body"></div></dialog>
 <div id="pop" popover></div>
 <noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view --json writes the model as JSON.</p></noscript>
 <script type="application/json" id="` + ModelID + `">`)
@@ -124,9 +125,13 @@ func write(w io.Writer, m *view.Model, bound time.Duration) error {
 // Label names a revision in a page's title: by the name it was given, but
 // where that is its commit's hash, or a prefix of it, which says nothing of
 // what the revision is: then by its commit's subject, or, for a commit
-// with none, the hash's first 12 digits.
+// with none, the hash's first 12 digits. With no commit, it is the files
+// on disk, as the page names them.
 func Label(r view.Rev) string {
-	if r.Commit == "" || !isHash(r.Name, r.Commit) {
+	if r.Commit == "" {
+		return "the files on disk"
+	}
+	if !isHash(r.Name, r.Commit) {
 		return r.Name
 	}
 	if r.Subject != "" {
