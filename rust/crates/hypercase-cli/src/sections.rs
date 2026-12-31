@@ -64,7 +64,7 @@ fn run_sections(ctx: &mut Context<'_>, _: &str, parsed: &Parsed) -> Result<(), F
 /// name the corpus root by its path from the top of its git repository,
 /// the same from every directory, or, in no repository, by its path on
 /// disk; and each other path relative to `dir`. Go: readSections.
-fn read_sections(dir: &str, p: &str) -> Result<CheckedArchive, jenny::Error> {
+pub(crate) fn read_sections(dir: &str, p: &str) -> Result<CheckedArchive, jenny::Error> {
     let dir = osfs::abs(dir).map_err(|err| {
         jenny::Error::new(format!(
             "finding the current directory failed: {err}.\nRun sections from a directory that exists."
@@ -89,7 +89,6 @@ fn read_sections(dir: &str, p: &str) -> Result<CheckedArchive, jenny::Error> {
         &corpus_root,
         jenny::fs::base(&jenny::fs::dir(&abs)),
         name,
-        &abs,
         &root_name,
         &dir,
     )

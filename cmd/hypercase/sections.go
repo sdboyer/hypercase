@@ -88,7 +88,7 @@ func readSections(dir, p string) (*archive.Archive, error) {
 		rootName = "the corpus root " + rel
 	}
 	name, _ := root.ArchiveName(filepath.Base(abs))
-	return subtree.ReadArchive(corpusRoot, filepath.Base(filepath.Dir(abs)), name, abs, rootName, dir)
+	return subtree.ReadArchive(corpusRoot, filepath.Base(filepath.Dir(abs)), name, rootName, dir)
 }
 
 // writeSections writes the name of each of the archive's sections, a line

@@ -376,14 +376,14 @@ func TestReadMergedListsUnderLock(t *testing.T) {
 	}
 }
 
-// TestReadMergedLinkedTestdata: a corpus root whose testdata/ is a
-// symbolic link fails ReadMerged with the run's message before it takes
-// the corpus root's lock, whose file is in testdata/: no lock file is left
-// where the link links to, outside the repository. The archive's path
-// through the link's target, as filepath.EvalSymlinks gives it, fails with
-// the same message, and so does a path unrelated to the corpus root, in a
-// corpus no registry declares; and where the link links to nothing, it
-// fails with the same message, not on the lock.
+// TestReadMergedLinkedTestdata: where c's testdata/ is a symbolic link,
+// or no directory, ReadMerged refuses it whatever path it is given: the
+// archive's path through the link's target, as filepath.EvalSymlinks
+// gives it, and a path unrelated to the corpus root, in a corpus no
+// registry declares, fail with the message on the archive's own path, and
+// leave no lock file where the link links to, outside the repository. The
+// cases of the archive's own path are TestReadersOnPaths', in
+// cmd/hypercase.
 func TestReadMergedLinkedTestdata(t *testing.T) {
 	c, path := mergedCorpus(t)
 	td := filepath.Join(c.Dir(), "testdata")
@@ -395,34 +395,40 @@ func TestReadMergedLinkedTestdata(t *testing.T) {
 		t.Fatal(err)
 	}
 	const want = "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything."
-	_, err := ReadMerged(c, path)
-	is(t, err, want)
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = ReadMerged(c, resolved)
 	is(t, err, want)
-	_, err = ReadMerged(c, filepath.Join(t.TempDir(), "testdata", "notes", "loop.txtar"))
+	unrelated := filepath.Join(t.TempDir(), "testdata", "notes", "loop.txtar")
+	_, err = ReadMerged(c, unrelated)
 	is(t, err, want)
 	lock := filepath.Join(target, filepath.Base(introot.LockIn(c.Dir())))
 	if _, err := os.Lstat(lock); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("ReadMerged leaves a lock file where the corpus root's testdata/ links to, %s: %v", lock, err)
 	}
-	if err := os.RemoveAll(target); err != nil {
+	if err := os.Remove(td); err != nil {
 		t.Fatal(err)
 	}
-	_, err = ReadMerged(c, path)
-	is(t, err, want)
+	writeFile(t, td, []byte("x\n"))
+	_, err = ReadMerged(c, unrelated)
+	is(t, err, "corp/testdata is not a directory, and a corpus root's testdata/ is one.\nRename it, or delete it.")
 }
 
 // TestReadMergedThroughLink: an archive's path through a symbolic link to
 // the corpus root's testdata/, from outside the corpus root, names an
 // archive in a corpus's directory under it, so ReadMerged reads it as it
 // reads the archive's own path; and where the archive has problems of
-// form, or is in a corpus no registry declares, ReadMerged's message on
-// the path through the link names it as its message on the archive's own
-// path does, by its path from c's module root.
+// form, is in a corpus no registry declares, or is in a corpus's directory
+// that doesn't exist, ReadMerged's message on the path through the link
+// names it as its message on the archive's own path does, by its path from
+// c's module root. Where c has no testdata/, the link dangles, and
+// ReadMerged's message on the path through it is the message on a missing
+// archive, which names that path, from c's module root, not the archive's
+// path under c. hypercase sections, which takes the corpus root a path
+// gives, reads no such path as c's, so TestReadersOnPaths gives both readers
+// a path through a link to the top of the repository instead.
 func TestReadMergedThroughLink(t *testing.T) {
 	c, path := mergedCorpus(t)
 	alias := filepath.Join(t.TempDir(), "testdata")
@@ -458,144 +464,69 @@ func TestReadMergedThroughLink(t *testing.T) {
 	}
 	_, err = ReadMerged(c, filepath.Join(alias, "notes", "loop.txtar"))
 	is(t, err, ownErr.Error())
-}
-
-// TestReadArchiveCorpusDir: subtree.ReadArchive reads the archive from the
-// corpus's directory it lists, under the lock. A file of the archive's
-// name in another directory, which passes every check before that read,
-// fails it, with a message that names the file and the corpus's
-// directory, and so does a path in a directory that doesn't exist; a path
-// through a symbolic link to the corpus's directory names the archive in
-// it, which ReadArchive reads as it reads the archive's own path; and
-// with the corpus's directory gone, the archive's own path gets the
-// message on a missing archive, which wraps fs.ErrNotExist.
-func TestReadArchiveCorpusDir(t *testing.T) {
-	c, path := mergedCorpus(t)
-	read := func(file string) (*archive.Archive, error) {
-		return subtree.ReadArchive(c.Dir(), "sheet", "loop", file, corpusRoot(c).Named(), c.Module())
-	}
-	elsewhere := filepath.Join(t.TempDir(), "sheet", "loop.txtar")
-	writeFile(t, elsewhere, []byte(loopArchive))
-	a, err := read(elsewhere)
-	if a != nil {
-		t.Errorf("ReadArchive reads %s, in no corpus's directory", elsewhere)
-	}
-	const notIn = " isn't in corp/testdata/sheet/, the directory of its corpus under the corpus root corp.\nName the archive by its path in that directory."
-	is(t, err, introot.Rel(c.Module(), elsewhere)+notIn)
-	nowhere := filepath.Join(t.TempDir(), "gone", "sheet", "loop.txtar")
-	_, err = read(nowhere)
-	is(t, err, introot.Rel(c.Module(), nowhere)+notIn)
-	alias := filepath.Join(t.TempDir(), "sheet")
-	if err := os.Symlink(filepath.Dir(path), alias); err != nil {
-		t.Fatal(err)
-	}
-	a, err = read(filepath.Join(alias, "loop.txtar"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	own, err := read(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := sectionLines(a.Sections), sectionLines(own.Sections); got != want || !bytes.Equal(a.Comment, own.Comment) {
-		t.Errorf("through the link, ReadArchive reads:\n%s\nwant what it reads by the archive's own path:\n%s", got, want)
-	}
 	if err := os.RemoveAll(filepath.Dir(path)); err != nil {
 		t.Fatal(err)
 	}
-	_, err = read(path)
-	is(t, err, "reading corp/testdata/sheet/loop.txtar: no such file or directory.\nName an archive that exists, and that can be read.")
-	if !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("errors.Is(err, fs.ErrNotExist) is false, for the error:\n%v", err)
+	_, ownErr = ReadMerged(c, path)
+	const missing = "reading corp/testdata/sheet/loop.txtar: no such file or directory.\nName an archive that exists, and that can be read."
+	if ownErr == nil || ownErr.Error() != missing {
+		t.Fatalf("by the archive's own path, ReadMerged's error is:\n%v\nwant:\n%s", ownErr, missing)
 	}
+	_, err = ReadMerged(c, through)
+	is(t, err, missing)
+	if err := os.RemoveAll(filepath.Join(c.Dir(), "testdata")); err != nil {
+		t.Fatal(err)
+	}
+	_, err = ReadMerged(c, path)
+	is(t, err, missing)
+	_, err = ReadMerged(c, through)
+	is(t, err, "reading "+introot.Rel(c.Module(), through)+": no such file or directory.\nName an archive that exists, and that can be read.")
 }
 
-// TestReadMergedNotExist: ReadMerged's error on a path with no archive
-// is the message on a missing archive, which names the path from c's
-// module root and no path on disk, and wraps fs.ErrNotExist, so that
-// errors.Is tells it apart: where the file is missing from the corpus's
-// directory, and where a directory on the way to it is missing, as the
-// corpus's directory, c's testdata/, or directories of a path outside c.
-// Its error on a failure of another kind doesn't wrap it, though no
-// archive is at the path: in the directory of a corpus no registry
-// declares, or where a dangling symbolic link is in the archive's place.
-// Each case has a corpus of its own.
+// TestReadMergedNotExist: a path whose directory two up doesn't exist,
+// and whose directory three up isn't c's, has no archive, as opening it
+// would say, so ReadMerged's error is the message on a missing archive,
+// which names the path from c's module root, and wraps fs.ErrNotExist:
+// where its directories outside c are missing, and where it goes through a
+// symbolic link in testdata/'s place to c's testdata/, which c doesn't have,
+// so that the link dangles, and the message names the path through the link,
+// not the archive's path under c. The cases of a path under c, or through a
+// link to the top of its repository, are TestReadersOnPaths', in
+// cmd/hypercase. Each case has a corpus of its own.
 func TestReadMergedNotExist(t *testing.T) {
-	const missing = ": no such file or directory.\nName an archive that exists, and that can be read."
 	for _, tt := range []struct {
 		name string
-		// path changes c, whose archive is at path, and returns the path
-		// ReadMerged is given.
-		path func(t *testing.T, c root.Corpus, path string) string
-		want bool
+		// path changes c and returns the path ReadMerged is given.
+		path func(t *testing.T, c root.Corpus) string
 	}{
 		{
-			name: "no archive in the corpus's directory",
-			path: func(t *testing.T, c root.Corpus, path string) string {
-				return filepath.Join(filepath.Dir(path), "gone.txtar")
-			},
-			want: true,
-		},
-		{
-			name: "a corpus no registry declares",
-			path: func(t *testing.T, c root.Corpus, path string) string {
-				dir := filepath.Join(c.Dir(), "testdata", "notes")
-				if err := os.Mkdir(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				return filepath.Join(dir, "gone.txtar")
-			},
-		},
-		{
-			name: "a dangling symbolic link in the archive's place",
-			path: func(t *testing.T, c root.Corpus, path string) string {
-				p := filepath.Join(filepath.Dir(path), "dangling.txtar")
-				if err := os.Symlink("dangling.gone", p); err != nil {
-					t.Fatal(err)
-				}
-				return p
-			},
-		},
-		{
 			name: "a path outside c whose directories are missing",
-			path: func(t *testing.T, c root.Corpus, path string) string {
+			path: func(t *testing.T, c root.Corpus) string {
 				return filepath.Join(t.TempDir(), "gone", "testdata", "sheet", "loop.txtar")
 			},
-			want: true,
 		},
 		{
-			name: "no corpus's directory",
-			path: func(t *testing.T, c root.Corpus, path string) string {
-				if err := os.RemoveAll(filepath.Dir(path)); err != nil {
+			name: "a path through a symbolic link to c's testdata/, which c doesn't have",
+			path: func(t *testing.T, c root.Corpus) string {
+				td := filepath.Join(c.Dir(), "testdata")
+				if err := os.RemoveAll(td); err != nil {
 					t.Fatal(err)
 				}
-				return path
-			},
-			want: true,
-		},
-		{
-			name: "no testdata/ in c",
-			path: func(t *testing.T, c root.Corpus, path string) string {
-				if err := os.RemoveAll(filepath.Join(c.Dir(), "testdata")); err != nil {
+				alias := filepath.Join(t.TempDir(), "testdata")
+				if err := os.Symlink(td, alias); err != nil {
 					t.Fatal(err)
 				}
-				return path
+				return filepath.Join(alias, "sheet", "loop.txtar")
 			},
-			want: true,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			c, path := mergedCorpus(t)
-			p := tt.path(t, c, path)
+			c, _ := mergedCorpus(t)
+			p := tt.path(t, c)
 			_, err := ReadMerged(c, p)
-			if err == nil {
-				t.Fatal("ReadMerged reads an archive where there is none")
-			}
-			if got := errors.Is(err, fs.ErrNotExist); got != tt.want {
-				t.Errorf("errors.Is(err, fs.ErrNotExist) is %v, want %v, for the error:\n%v", got, tt.want, err)
-			}
-			if tt.want {
-				is(t, err, "reading "+introot.Rel(c.Module(), p)+missing)
+			is(t, err, "reading "+introot.Rel(c.Module(), p)+": no such file or directory.\nName an archive that exists, and that can be read.")
+			if !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("errors.Is(err, fs.ErrNotExist) is false, for the error:\n%v", err)
 			}
 		})
 	}
@@ -657,20 +588,19 @@ func TestReadMergedMidUpdate(t *testing.T) {
 // message where a run fails, wherever a run would fail or no update writes
 // the archive's files: a registry the run refuses, as stale or for git's
 // conflict markers; registries that disagree; a language none of whose
-// registries records the root-package check; a symbolic link in place of
-// the archive, of its corpus's directory or of testdata/, dangling or not;
-// an entry of the corpus's directory that is no archive, as a directory in
-// the archive's place, or a temp file, which no write the lock lets run
-// can be making; a packed file that can't be
-// read, or that has git's conflict markers; a symbolic link in a harness
-// directory; a member of a packed file no update writes, by the
-// registries, a perturbation's declined member that isn't UTF-8 among
-// them; an archive outside a corpus's directory, or none; a corpus root no
-// registry names; a corpus no registry declares; an archive with problems
-// of form; and an archive that, merged with its packed files, has problems
-// of form, as where one member's file is another's directory. A message
-// names a registry and a member by its path from the module root, and a
-// packed file that can't be read by its path from the top.
+// registries records the root-package check; an entry of the corpus's
+// directory that is no archive, as a directory beside the archive, or a
+// temp file, which no write the lock lets run can be making; a packed file
+// that can't be read, or that has git's conflict markers; a symbolic link
+// in a harness directory; a member of a packed file no update writes, by
+// the registries, a perturbation's declined member that isn't UTF-8 among
+// them; an archive outside a corpus's directory; a corpus no registry
+// declares; an archive with problems of form; and an archive that, merged
+// with its packed files, has problems of form, as where one member's file is
+// another's directory. A message names a registry and a member by its path
+// from the module root, and a packed file that can't be read by its path
+// from the top. The refusals of each component of the archive's path are
+// TestReadersOnPaths', in cmd/hypercase.
 func TestReadMergedRefuses(t *testing.T) {
 	const archivePath = "corp/testdata/sheet/loop.txtar"
 	goDir := registry.DirOf(lang.Go, introot.TopDir())
@@ -751,48 +681,6 @@ func TestReadMergedRefuses(t *testing.T) {
 			want: "reading the files of " + archivePath + " in the harness directories: testdata/hypercase/go/_top/sheet/loop.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to",
 		},
 		{
-			name: "an archive that is a symbolic link",
-			change: func(t *testing.T, c root.Corpus, path string) string {
-				real := filepath.Join(c.Dir(), "loop.real")
-				if err := os.Rename(path, real); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Symlink("../../loop.real", path); err != nil {
-					t.Fatal(err)
-				}
-				return path
-			},
-			want: "testdata/ holds no symbolic links: " + archivePath + " is one.\nRemove it, or replace it with a copy of what it names, if it names anything.",
-		},
-		{
-			name: "a corpus directory that is a symbolic link",
-			change: func(t *testing.T, c root.Corpus, path string) string {
-				dir := filepath.Dir(path)
-				if err := os.Rename(dir, filepath.Join(c.Dir(), "sheet.real")); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Symlink("../sheet.real", dir); err != nil {
-					t.Fatal(err)
-				}
-				return path
-			},
-			want: "testdata/ holds no symbolic links: corp/testdata/sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything.",
-		},
-		{
-			name: "a testdata/ that is a symbolic link",
-			change: func(t *testing.T, c root.Corpus, path string) string {
-				td := filepath.Join(c.Dir(), "testdata")
-				if err := os.Rename(td, filepath.Join(c.Dir(), "testdata.real")); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Symlink("testdata.real", td); err != nil {
-					t.Fatal(err)
-				}
-				return path
-			},
-			want: "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.",
-		},
-		{
 			name: "an entry of the corpus's directory that is no archive",
 			change: func(t *testing.T, c root.Corpus, path string) string {
 				if err := os.Mkdir(filepath.Join(filepath.Dir(path), "extra.txtar"), 0o755); err != nil {
@@ -801,46 +689,6 @@ func TestReadMergedRefuses(t *testing.T) {
 				return path
 			},
 			want: "corp/testdata/sheet/extra.txtar is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.",
-		},
-		{
-			name: "an archive that is a dangling symbolic link",
-			change: func(t *testing.T, c root.Corpus, path string) string {
-				if err := os.Remove(path); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Symlink("loop.gone", path); err != nil {
-					t.Fatal(err)
-				}
-				return path
-			},
-			want: "testdata/ holds no symbolic links: " + archivePath + " is one.\nRemove it, or replace it with a copy of what it names, if it names anything.",
-		},
-		{
-			name: "a testdata/ that is a dangling symbolic link",
-			change: func(t *testing.T, c root.Corpus, path string) string {
-				td := filepath.Join(c.Dir(), "testdata")
-				if err := os.RemoveAll(td); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Symlink("testdata.gone", td); err != nil {
-					t.Fatal(err)
-				}
-				return path
-			},
-			want: "corp/testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.\nRemove it, or replace it with a copy of what it names, if it names anything.",
-		},
-		{
-			name: "a directory in the archive's place",
-			change: func(t *testing.T, c root.Corpus, path string) string {
-				if err := os.Remove(path); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Mkdir(path, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				return path
-			},
-			want: archivePath + " is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.",
 		},
 		{
 			name: "a temp file in the corpus's directory",
@@ -882,13 +730,6 @@ func TestReadMergedRefuses(t *testing.T) {
 				return p
 			},
 			want: "isn't in a corpus's directory under ",
-		},
-		{
-			name: "no archive",
-			change: func(t *testing.T, c root.Corpus, path string) string {
-				return filepath.Join(filepath.Dir(path), "gone.txtar")
-			},
-			want: "gone.txtar: no such file or directory.\nName an archive that exists, and that can be read.",
 		},
 		{
 			name: "a corpus no registry declares",

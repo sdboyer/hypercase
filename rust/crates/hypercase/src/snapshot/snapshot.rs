@@ -881,24 +881,30 @@ pub fn rewrite_inputs(
 /// `c` is as [`root::find`](crate::root::find) finds it, and `path` is an
 /// archive in a corpus's directory under it,
 /// `testdata/<corpus>/<name>.txtar`: one whose directory two up is `c`'s
-/// `testdata/`, through symbolic links or not. A path through a link to
-/// `c`'s `testdata/`, or to a directory above it, names an archive in it,
-/// and read_merged reads that archive as it reads it by its path under
-/// `c`, and names it the same way. read_merged reads the registries from
-/// the top of `c`'s git repository, then the archive's corpus directory,
-/// the archive and its packed files, all under the corpus root's lock,
-/// `testdata/.hypercase.lock` under `c`, shared, as a run takes it to read
-/// them, so that it reads the packed files as one update left them; it
-/// checks `c`'s `testdata/`, and reads the registries, once before it takes
-/// the lock too, so that a corpus root whose `testdata/` is a symbolic
-/// link, or that the registries refuse, or don't name, gets no lock file.
-/// An update writes its package's registry outside the lock, by a temp file
-/// it then renames, before it takes the lock to rewrite the packed files,
-/// so a read while an update runs can fail on that temp file, or on members
-/// that update is about to remove. A caller that has the corpus root's
-/// lock, as the function [`archive::modify`](crate::archive::modify) calls
-/// with that lock has it, waits forever in read_merged, which waits for the
-/// lock to be released.
+/// `testdata/`, through symbolic links or not, or, where that directory
+/// doesn't exist, whose directory three up is `c`'s directory, through
+/// symbolic links or not. A path through a link to `c`'s `testdata/`, or to
+/// a directory above it, names an archive in it, and read_merged reads that
+/// archive as it reads it by its path under `c`, and names it the same way.
+/// Where `c` has no `testdata/`, a link in `testdata/`'s place to `c`'s
+/// `testdata/` dangles, and a path through it has no archive, as opening it
+/// would say: read_merged names it by the path through the link, from `c`'s
+/// workspace root, before it checks `c`'s repository and registries.
+/// read_merged reads the registries from the top of `c`'s git repository,
+/// then the archive's corpus directory, the archive and its packed files,
+/// all under the corpus root's lock, `testdata/.hypercase.lock` under `c`,
+/// shared, as a run takes it to read them, so that it reads the packed files
+/// as one update left them; it checks `c`'s `testdata/`, and reads the
+/// registries, once before it takes the lock too, so that a corpus root
+/// whose `testdata/` is a symbolic link or no directory, or that the
+/// registries refuse, or don't name, or whose registries don't declare the
+/// corpus, gets no lock file. An update writes its package's registry
+/// outside the lock, by a temp file it then renames, before it takes the
+/// lock to rewrite the packed files, so a read while an update runs can fail
+/// on that temp file, or on members that update is about to remove. A caller
+/// that has the corpus root's lock, as the function
+/// [`archive::modify`](crate::archive::modify) calls with that lock has it,
+/// waits forever in read_merged, which waits for the lock to be released.
 ///
 /// It returns no archive where a run would fail, and fails with the run's
 /// message: on a registry the run refuses; on registries that disagree; on
@@ -915,44 +921,66 @@ pub fn rewrite_inputs(
 /// links or not, a path with no archive to read, a corpus root no registry
 /// names, a corpus no registry declares, and an archive with problems of
 /// form: no update writes the files of any of them, so the archive alone
-/// would pass for one with no outputs. Where it fails because there is no
-/// archive at `path`, its error wraps the one that says so, and
-/// [`jenny::Error::is_not_exist`] is true of it. A directory on the way to
-/// `path` that doesn't exist, `c`'s `testdata/` among them, it finds before
-/// anything else, unless `c`'s `testdata/` is a symbolic link; a missing
-/// file, only once what it checks before it reads the archive passes, such
-/// as the registries and the corpus's directory. A message names the
-/// archive, a registry and a member by its path from `c`'s workspace root,
-/// as a run's does, and a packed file that can't be read by its path from
-/// the top of the repository. Go: ReadMerged, which returns the
-/// `*archive.Archive` whose Variants lists the variants, and whose error
-/// wraps fs.ErrNotExist where is_not_exist is true of this one's.
+/// would pass for one with no outputs. Where `c`'s `testdata/`, or the
+/// corpus's directory, is no directory, it fails with a message of its own,
+/// which the run, whose message there is the error alone, doesn't give:
+/// hypercase#323. Where it fails because there is no archive at `path`,
+/// its error wraps the reason, and [`jenny::Error::is_not_exist`] is true
+/// of it, and neither its message nor any error it wraps names a path on
+/// disk.
+///
+/// It checks in this order, and fails on the first check that fails: `path`'s
+/// name, by the rule of an archive's path; that `path` is in a corpus's
+/// directory under `c`, which it doesn't check where `c`'s `testdata/` is a
+/// symbolic link or no directory, since a later check refuses that `testdata/`
+/// whatever `path` is, and where `path`'s directory two up doesn't exist and
+/// isn't `c`'s `testdata/`, `path` has no archive, as opening it would say;
+/// `c`'s git repository; `c`'s `testdata/`, which is no symbolic link, exists,
+/// and is a directory; the registries, which name `c`, record the root-package
+/// check, and declare the corpus; then, under the lock, the registries again;
+/// the corpus's directory, which is no symbolic link, has none in it, and,
+/// where it exists, is a directory of entries a run reads; and the archive,
+/// which exists, then its form and its packed files. So a corpus no registry
+/// declares fails as one, whatever its directory and the archive are, and a `c`
+/// with no `testdata/` fails as a missing archive, whatever the registries say.
+/// `hypercase sections` checks in the same order, but for whether `path` is
+/// under `c`: it reads the corpus root `path` gives. A message names the
+/// archive, a registry and a member by its path from `c`'s workspace root, as a
+/// run's does, and a packed file that can't be read by its path from the top of
+/// the repository. Go: ReadMerged, which returns the `*archive.Archive` whose
+/// Variants lists the variants, and whose error wraps fs.ErrNotExist where
+/// is_not_exist is true of this one's.
 pub fn read_merged(c: &Corpus, path: &str) -> Result<CheckedArchive, jenny::Error> {
     if *c == Corpus::default() {
         return Err(no_corpus("ReadMerged"));
     }
     let abs = check_path(path)?;
-    // Where c's testdata/ is a symbolic link, dangling or not, read_archive
-    // refuses it in the run's words, so in_corpus, whose stat follows the
-    // link or fails on it, doesn't judge the path. Whatever is at path, a
-    // link, an entry that isn't a regular file or nothing, is
-    // read_archive's to refuse too: in_corpus doesn't look at it. A
-    // directory on the way to path that doesn't exist, c's testdata/ among
-    // them, means no archive is there, as opening path would say, not a
-    // path outside c.
+    // Where c's testdata/ is a symbolic link, dangling or not, or is no
+    // directory, read_archive refuses it, so in_corpus, whose stat follows
+    // the link or fails on it, doesn't judge the path. Whatever is at path,
+    // a link, an entry that isn't a regular file or nothing, is
+    // read_archive's to refuse too, as is a corpus's directory that is
+    // missing, a link or no directory: in_corpus looks at neither. Where
+    // path's testdata/ doesn't exist, path names the archive under c where
+    // the directory above that testdata/ is c's, through links or not, as
+    // where c has no testdata/, which read_archive refuses as a missing
+    // archive; and otherwise path has no archive, as opening it would say.
     let td = under(c, &c.corpus_root().testdata());
-    if !osfs::lstat(&td).is_ok_and(|fi| (fi.mode() & FileMode::SYMLINK).0 != 0) {
-        if let Err(err) = osfs::stat(&jenny::fs::dir(&abs))
-            && err.is_not_exist()
-        {
-            return Err(subtree::missing(&introot::rel(c.workspace(), &abs), err));
+    if !osfs::lstat(&td).is_ok_and(|fi| !fi.is_dir()) {
+        let ptd = jenny::fs::dir(&jenny::fs::dir(&abs));
+        match osfs::stat(&ptd) {
+            Err(err) if err.is_not_exist() => {
+                let up = jenny::fs::dir(&ptd);
+                if up != c.dir() && !same_file(&up, &c.dir()) {
+                    return Err(subtree::missing(&introot::rel(c.workspace(), &abs), err));
+                }
+            }
+            _ => in_corpus(c, path, &abs)?,
         }
-        in_corpus(c, path, &abs)?;
     }
-    // read_archive reads the archive by its path under c, which in_corpus
-    // finds path names, so that every message names it as the run does,
-    // whatever links path goes through. Where c's testdata/ is a symbolic
-    // link, read_archive refuses it, and reads nothing.
+    // read_archive reads the archive of path's name in the corpus of path's
+    // directory, under c, so that every message names it by its path under
+    // c, as the run does, whatever links path goes through.
     let corpus_dir = jenny::fs::dir(&abs);
     let corpus = jenny::fs::base(&corpus_dir);
     let file = jenny::fs::base(&abs);
@@ -961,7 +989,6 @@ pub fn read_merged(c: &Corpus, path: &str) -> Result<CheckedArchive, jenny::Erro
         &c.dir(),
         corpus,
         name,
-        &jenny::fs::join(&[td.as_str(), corpus, file]),
         &c.corpus_root().named(),
         c.workspace(),
     )
