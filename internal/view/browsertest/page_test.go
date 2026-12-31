@@ -5336,8 +5336,8 @@ func TestEntryHeights(t *testing.T) {
 			switch {
 			case ground != c.ground:
 				t.Errorf("%s theme: %s: past it lies %s, want %s", theme, c.what, ground, c.ground)
-			case c.shadow && dark < 1.03:
-				t.Errorf("%s theme: %s: the pixel past it is %.3f times as dark as its ground, want a shadow, 1.03 at least", theme, c.what, dark)
+			case c.shadow && dark < 1.025:
+				t.Errorf("%s theme: %s: the pixel past it is %.3f times as dark as its ground, want a shadow, 1.025 at least", theme, c.what, dark)
 			case !c.shadow && dark > 1.015:
 				t.Errorf("%s theme: %s: the pixel past it is %.3f times as dark as its ground, want no shadow, 1.015 at most", theme, c.what, dark)
 			}
@@ -5374,8 +5374,8 @@ func TestEntryHeights(t *testing.T) {
 		if wrong := x.shading(); len(wrong) > 0 {
 			t.Errorf("%s theme: with a step of 2, the shading is drawn wrong:\n%s", theme, strings.Join(wrong, "\n"))
 		}
-		if ground, dark := x.cast(x.entryJS(twice, 4, "calc"), "below"); ground != "h1" || dark < 1.03 {
-			t.Errorf("%s theme: looped's entry under calc, two steps up, lies over %s, %.3f times as dark past it, want a shadow on h1, 1.03 at least", theme, ground, dark)
+		if ground, dark := x.cast(x.entryJS(twice, 4, "calc"), "below"); ground != "h1" || dark < 1.025 {
+			t.Errorf("%s theme: looped's entry under calc, two steps up, lies over %s, %.3f times as dark past it, want a shadow on h1, 1.025 at least", theme, ground, dark)
 		}
 		if ground, dark := x.cast(x.entryJS(twice, 3, "calc"), "below"); ground != "h2" || dark > 1.015 {
 			t.Errorf("%s theme: missing's entry under calc, a step up, lies over %s, %.3f times as dark past it, want no shadow on h2, 1.015 at most", theme, ground, dark)

@@ -828,9 +828,10 @@ func TestFiles(t *testing.T) {
 // under the pointer, and has no mark of it at rest; a dimmed matrix
 // entry fades its body alone, so no opacity fades its outline. On the
 // surface of each step of an entry's height, at its top and at its end,
-// the text, the muted text, the act color and each chip's text keep 4.5:1;
-// in the shadow a step casts, at its deepest, the text keeps 4.5:1 and
-// the muted text 3:1.
+// the text, the muted text, the act color and each chip's text keep 4.5:1.
+// The shadow a step casts lies over a lower neighbour's words and its
+// ground alike, the page or a lower step's surface: where it is darkest
+// on the words, the text keeps 4.5:1, and every other color of words 3:1.
 func TestStyleContrast(t *testing.T) {
 	themes := themeTokens(t)
 	for name, tk := range themes {
@@ -879,6 +880,13 @@ func TestStyleContrast(t *testing.T) {
 	if m := regexp.MustCompile(`td\.dim[^>{}]*\{[^}]*opacity[^}]*\}`).FindString(style); m != "" {
 		t.Errorf("%s: an opacity on a dimmed matrix entry fades its outline too", m)
 	}
+	m := regexp.MustCompile(`\ntable\.hx th, table\.hx td \{[^}]*padding: (\d+)px (\d+)px;`).FindStringSubmatch(style)
+	if m == nil {
+		t.Fatal("the style sheet gives a matrix entry no padding of two lengths in px")
+	}
+	pv, _ := strconv.ParseFloat(m[1], 64)
+	ph, _ := strconv.ParseFloat(m[2], 64)
+	pad, drops := min(pv, ph), raisedDrops(t)
 	for name, tk := range themes {
 		for step := 1; step <= 3; step++ {
 			for _, at := range []string{"top", "end"} {
@@ -890,14 +898,36 @@ func TestStyleContrast(t *testing.T) {
 					}
 				}
 			}
+			// The shadow reaches past the entry by its offset and its
+			// spread, and fades out from there as a Gaussian whose
+			// deviation is half its blur, as CSS draws a blur: it is
+			// darkest on a neighbour's words where they come nearest the
+			// entry, at a matrix entry's least padding from its edge.
+			d, ok := drops[name][step]
+			if !ok {
+				continue // TestRaisedSteps reports it
+			}
+			x, y, blur, spread := d[0], d[1], d[2], d[3]
 			tok := fmt.Sprintf("raised-%d-shade", step)
-			shadow := over(t, tk[tok], tk["bg"])
-			for _, c := range []struct {
-				fg  string
-				min float64
-			}{{"fg", 4.5}, {"muted", 3}} {
-				if r := contrast(t, tk[c.fg], shadow); r < c.min {
-					t.Errorf("%s theme: --%s (%s) in --%s (%s) over --bg, %s, is %.2f:1, want %.1f:1", name, c.fg, tk[c.fg], tok, tk[tok], shadow, r, c.min)
+			a, _ := strconv.ParseUint(tk[tok][7:], 16, 8)
+			k := (1 + math.Erf((max(x, y)+spread-pad)/(blur/2)/math.Sqrt2)) / 2
+			shade := fmt.Sprintf("%s%02x", tk[tok][:7], int(math.Round(float64(a)*k)))
+			grounds := map[string]string{"--bg": tk["bg"]}
+			for below := 1; below < step; below++ {
+				for _, at := range []string{"top", "end"} {
+					g := fmt.Sprintf("raised-%d-%s", below, at)
+					grounds["--"+g+" over --bg"] = over(t, tk[g], tk["bg"])
+				}
+			}
+			for ground, g := range grounds {
+				for _, fg := range []string{"fg", "muted", "act", "fw-fg", "gap", "bad", "s-passed", "s-failed", "s-stopped", "s-skipped", "s-panicked"} {
+					want := 3.0
+					if fg == "fg" {
+						want = 4.5
+					}
+					if r := contrast(t, over(t, shade, tk[fg]), over(t, shade, g)); r < want {
+						t.Errorf("%s theme: --%s (%s) on %s, under --%s (%s) at %.2f of its alpha, %s, is %.2f:1, want %.1f:1", name, fg, tk[fg], ground, tok, tk[tok], k, shade, r, want)
+					}
 				}
 			}
 		}
@@ -963,6 +993,30 @@ func over(t *testing.T, a, b string) string {
 	return out
 }
 
+// raisedDrops are the offsets, blur and spread, in px, of the shadow each
+// step of an entry's height casts, by step, in each theme, light and dark.
+func raisedDrops(t *testing.T) map[string]map[int][4]float64 {
+	t.Helper()
+	light, dark, ok := strings.Cut(style, "@media (prefers-color-scheme: dark) {")
+	if !ok {
+		t.Fatal("the style sheet has no dark theme")
+	}
+	dark, _, _ = strings.Cut(dark, "\n}\n")
+	out := map[string]map[int][4]float64{}
+	for name, block := range map[string]string{"light": light[:strings.Index(light, "}")], "dark": dark} {
+		out[name] = map[int][4]float64{}
+		for _, m := range regexp.MustCompile(`--raised-(\d)-drop:\s*(-?\d+)px (-?\d+)px (-?\d+)px (-?\d+)px;`).FindAllStringSubmatch(block, -1) {
+			var d [4]float64
+			for i := range d {
+				d[i], _ = strconv.ParseFloat(m[i+2], 64)
+			}
+			step, _ := strconv.Atoi(m[1])
+			out[name][step] = d
+		}
+	}
+	return out
+}
+
 // TestRaisedSteps: in each theme, each step of an entry's height stands
 // higher than the step below it, the page itself below the first. Its
 // surface, lit from above, is lighter at its top than at its end, and is
@@ -972,19 +1026,9 @@ func over(t *testing.T, a, b string) string {
 // negative spread together reach its blur. No rule that draws a height
 // draws a line.
 func TestRaisedSteps(t *testing.T) {
-	themes := themeTokens(t)
-	light, dark, _ := strings.Cut(style, "@media (prefers-color-scheme: dark) {")
-	blocks := map[string]string{"light": light[:strings.Index(light, "}")], "dark": dark}
+	themes, drops := themeTokens(t), raisedDrops(t)
 	lum := func(c string) float64 { return contrast(t, c, "#000000")*0.05 - 0.05 }
 	for name, tk := range themes {
-		drops := map[string][4]float64{}
-		for _, m := range regexp.MustCompile(`--(raised-\d-drop):\s*(-?\d+)px (-?\d+)px (-?\d+)px (-?\d+)px;`).FindAllStringSubmatch(blocks[name], -1) {
-			var d [4]float64
-			for i := range d {
-				d[i], _ = strconv.ParseFloat(m[i+2], 64)
-			}
-			drops[m[1]] = d
-		}
 		below, belowShade, belowReach, belowBlur := lum(tk["bg"]), 0.0, 0.0, 0.0
 		for step := 1; step <= 3; step++ {
 			top, end := over(t, tk[fmt.Sprintf("raised-%d-top", step)], tk["bg"]), over(t, tk[fmt.Sprintf("raised-%d-end", step)], tk["bg"])
@@ -1002,7 +1046,7 @@ func TestRaisedSteps(t *testing.T) {
 				t.Errorf("%s theme: step %d's shadow, %s, is no darker than the step below's", name, step, shade)
 			}
 			belowShade = float64(a)
-			d, ok := drops[fmt.Sprintf("raised-%d-drop", step)]
+			d, ok := drops[name][step]
 			if !ok {
 				t.Errorf("%s theme: no --raised-%d-drop of four lengths in px", name, step)
 				continue
