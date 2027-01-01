@@ -1594,7 +1594,8 @@ func goRun(fn func()) (e runEnd) {
 // deferred function that recovers the panic, while the panicking frames
 // are still on the stack. The name is the function's alone, with no file,
 // line or address, so it reads the same on every machine, and an inlined
-// function is named as if it weren't. It returns "" where it finds no
+// function is named as if it weren't. A closure is named by the function
+// it is written in, as enclosing names it. It returns "" where it finds no
 // such frame.
 func panicSite() string {
 	pcs := make([]uintptr, 64)
@@ -1606,7 +1607,7 @@ func panicSite() string {
 		case f.Function == "runtime.gopanic":
 			below = true
 		case below && f.Function != "" && !inRuntime(f.Function):
-			return f.Function
+			return enclosing(f.Function)
 		}
 		if !more {
 			return ""
@@ -1619,6 +1620,30 @@ func panicSite() string {
 // internal packages, under internal/runtime/.
 func inRuntime(function string) bool {
 	return strings.HasPrefix(function, "runtime.") || strings.HasPrefix(function, "internal/runtime/")
+}
+
+// enclosing names the function a closure is written in, from the closure's
+// name, and returns any other function's name as it is. The compiler names
+// the first closure written in F F.func1, the first in a copy of F inlined
+// into another function F.1, and a closure in a closure after both, so
+// which name a closure has depends on what the compiler inlined. A
+// closure in a package-level variable's initializer is the package's init
+// function's.
+func enclosing(function string) string {
+	for {
+		i := strings.LastIndexByte(function, '.')
+		if i < 0 {
+			return function
+		}
+		n := strings.TrimPrefix(function[i+1:], "func")
+		// What remains names a function in a package, not the package
+		// alone: a function may be named func1 itself.
+		pkg := strings.LastIndexByte(function[:i], '/') + 1
+		if n == "" || strings.Trim(n, "0123456789") != "" || !strings.Contains(function[pkg:i], ".") {
+			return function
+		}
+		function = function[:i]
+	}
 }
 
 // panicError is a panicked case's error.txt: the panic's value, as %v

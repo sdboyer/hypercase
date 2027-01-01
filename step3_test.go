@@ -2,6 +2,7 @@ package hypercase_test
 
 import (
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -104,6 +105,22 @@ func TestPanicFailsItsCase(t *testing.T) {
 		t.Errorf("two processes wrote different files:\n%q\nand:\n%q", a, b)
 	}
 	s.passes(s.normal("echo"))
+	// A gap whose error.txt has the panic's value alone, as hypercase
+	// wrote it before error.txt named the function: the file differs
+	// from the run's, so the gap fails, and the update leaves it.
+	// Deleting the case's files lets the update write them again.
+	s.write(boomDir+"/out/echo/error.txt", []byte("index out of range\n"), "the panic's value alone")
+	valueAlone := "Its committed files record today's behavior, and the run now produces different ones:\nout/echo/error.txt differs (-committed +got):\n  index out of range\n+ in github.com/sdboyer/hypercase_test.runSteered\n"
+	s.fails(s.normal("echo"), "--- FAIL: TestCorpus/script/boom/echo", valueAlone)
+	s.fails(s.update("echo"), "--- FAIL: TestCorpus/script/boom/echo", valueAlone)
+	s.bytesAre(boomDir+"/out/echo/error.txt", "index out of range\n")
+	for _, m := range slices.Sorted(maps.Keys(s.packed(boomDir))) {
+		if strings.HasPrefix(m, "out/echo/") {
+			s.remove(boomDir+"/"+m, "delete the case's files")
+		}
+	}
+	s.passes(s.update("echo"))
+	s.bytesAre(boomDir+"/out/echo/error.txt", recorded)
 	// The same value, panicked from another function: error.txt differs,
 	// and the gap fails, in a normal run and in the update, which leaves
 	// the file as it was.

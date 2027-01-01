@@ -79,7 +79,10 @@ pub struct Project {
     /// view, so it can quote the input the error points at, and the error,
     /// and what it returns ends with a newline. Without it, error.txt is
     /// the error's text and a newline. A panic's error.txt is never
-    /// rendered: it is the panic value.
+    /// rendered: it is the panic's value, then the function the panic came
+    /// from, where hypercase finds one, on a line of its own, as
+    /// `in <function>`. The function is named as the panic's backtrace names
+    /// it, so a release build can name another (hypercase#332).
     pub render_error: Option<RenderErrorFn>,
     /// The codes of an error that a test wrote or a morphism returned, for
     /// the codes line of the case's outcome, sorted, each once. A code is

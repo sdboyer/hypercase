@@ -2507,14 +2507,19 @@ impl Called {
 thread_local! {
     /// How many calls of [`catching`] are running on the thread.
     static IN_CALL: Cell<usize> = const { Cell::new(0) };
-    /// The backtrace of the last panic a call caught.
+    /// The backtrace of the last panic the panic hook saw in the innermost
+    /// call of [`catching`] running on the thread.
     static STACK: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 /// Runs `f`, catching a panic. A panic it catches prints nothing, as Go's
-/// recover leaves nothing printed, and leaves its backtrace in [`STACK`];
-/// any other goes to the panic hook that was in place.
-fn catching<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
+/// recover leaves nothing printed, and comes with the backtrace of the
+/// last panic the panic hook saw during the call, or none: a panic resumed
+/// through `std::panic::resume_unwind` reaches no hook. Any other panic
+/// goes to the panic hook that was in place. What the hook saw in one call
+/// stays in it: a call starts with no backtrace, and gives back to the
+/// call it runs in the one that call had.
+fn catching<R>(f: impl FnOnce() -> R) -> Result<R, (Box<dyn Any + Send>, String)> {
     static HOOK: Once = Once::new();
     HOOK.call_once(|| {
         let prev = panic::take_hook();
@@ -2527,10 +2532,12 @@ fn catching<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
             prev(info);
         }));
     });
+    let outer = STACK.with(|s| s.borrow_mut().take());
     IN_CALL.with(|n| n.set(n.get() + 1));
     let ran = panic::catch_unwind(AssertUnwindSafe(f));
     IN_CALL.with(|n| n.set(n.get() - 1));
-    ran
+    let stack = STACK.with(|s| std::mem::replace(&mut *s.borrow_mut(), outer));
+    ran.map_err(|payload| (payload, stack.unwrap_or_default()))
 }
 
 /// Whether a call of [`catching`] is running on the thread, so that a
@@ -2543,11 +2550,11 @@ pub(crate) fn catching_now() -> bool {
 /// call.
 pub(crate) fn call(f: impl FnOnce(&mut Called)) -> Called {
     let mut c = Called::default();
-    if let Err(payload) = catching(|| f(&mut c)) {
+    if let Err((payload, stack)) = catching(|| f(&mut c)) {
         c.panicked = true;
         c.panic_value = panic_text(&*payload);
-        c.stack = STACK.with(|s| s.borrow_mut().take()).unwrap_or_default();
-        c.panic_site = panic_site(&c.stack);
+        c.panic_site = panic_site(&stack);
+        c.stack = stack;
     }
     c
 }
@@ -2629,20 +2636,17 @@ struct RunEnd {
 fn go_run(f: impl FnOnce()) -> RunEnd {
     match catching(f) {
         Ok(()) => RunEnd::default(),
-        Err(payload) if payload.is::<Goexit>() => RunEnd {
+        Err((payload, _)) if payload.is::<Goexit>() => RunEnd {
             exited: true,
             ..RunEnd::default()
         },
-        Err(payload) => {
-            let stack = STACK.with(|s| s.borrow_mut().take()).unwrap_or_default();
-            RunEnd {
-                panicked: true,
-                value: panic_text(&*payload),
-                site: panic_site(&stack),
-                stack,
-                ..RunEnd::default()
-            }
-        }
+        Err((payload, stack)) => RunEnd {
+            panicked: true,
+            value: panic_text(&*payload),
+            site: panic_site(&stack),
+            stack,
+            ..RunEnd::default()
+        },
     }
 }
 
@@ -2654,11 +2658,12 @@ fn go_run(f: impl FnOnce()) -> RunEnd {
 /// operations, as an `unwrap` of `None` or an index out of bounds, from
 /// frames of their own. The name is the function's alone, as the
 /// backtrace gives it, with no file, line, address or hash, so it reads
-/// the same on every machine. A frame inlined away, as a release build
-/// may inline one, is missing from the backtrace, so a build that inlines
-/// may name another function. It returns "" where it finds no such frame,
-/// as for a panic resumed through `std::panic::resume_unwind`, which no
-/// panic hook sees. Go: panicSite, which passes over the runtime's frames.
+/// the same on every machine, and a closure is named by the function it is
+/// written in, as [`enclosing`] names it. The backtrace follows how the code
+/// was built, so a release build, which inlines, or a build whose symbols
+/// are mangled the legacy way, names another function, or spells it
+/// otherwise (hypercase#332). It returns "" where it finds no such frame, or
+/// no backtrace. Go: panicSite, which passes over the runtime's frames.
 pub(crate) fn panic_site(stack: &str) -> String {
     let mut below = false;
     for line in stack.lines() {
@@ -2676,10 +2681,28 @@ pub(crate) fn panic_site(stack: &str) -> String {
         if name.starts_with("std::panicking::") {
             below = true;
         } else if below && !in_std(name) {
-            return name.to_owned();
+            return enclosing(name).to_owned();
         }
     }
     String::new()
+}
+
+/// Names the function a closure is written in, from the closure's name,
+/// and returns any other function's name as it is. A backtrace names the
+/// first closure written in `f` `f::{closure#0}`, and a closure in a
+/// closure after both, so a closure's number moves when a closure is
+/// written before it. Go: enclosing.
+fn enclosing(mut name: &str) -> &str {
+    while let Some((outer, last)) = name.rsplit_once("::")
+        && let Some(n) = last
+            .strip_prefix("{closure#")
+            .and_then(|n| n.strip_suffix('}'))
+        && !n.is_empty()
+        && n.bytes().all(|b| b.is_ascii_digit())
+    {
+        name = outer;
+    }
+    name
 }
 
 /// Whether a function, named as a backtrace names it, is the standard
@@ -4642,14 +4665,40 @@ mod tests {
         panic::resume_unwind(Box::new("resumed"));
     }
 
+    /// Catches the panic of [`explicit`], then resumes it, as code that
+    /// cleans up after a panic does.
+    fn caught_and_resumed() {
+        if let Err(p) = panic::catch_unwind(explicit) {
+            panic::resume_unwind(p);
+        }
+    }
+
+    /// Catches the panic of [`explicit`], and goes on.
+    fn caught() {
+        let _ = panic::catch_unwind(explicit);
+    }
+
+    /// Indexes past its slice's end in a closure.
+    fn summed(cells: &[i32]) -> i32 {
+        let at = |i: usize| cells[i];
+        at(0) + at(std::hint::black_box(5))
+    }
+
+    /// Panics in a closure in a closure.
+    fn nested() {
+        (|| (|| panic!("a cycle through A1"))())();
+    }
+
     /// A caught panic records the function it came from, by name alone,
     /// the innermost frame outside the standard library: core's own
     /// frames, which raise an `unwrap` of `None`, an index out of bounds or
     /// a RefCell borrowed twice, are passed over, and a panic raised in a
     /// dependency, as serde_json raises one, names the dependency's
     /// function. Two panics of one value, from two functions, differ by it.
-    /// A panic resumed with no hook to see it names none. A panic in a
-    /// test's run records it as a call does. Go: TestPanicSite.
+    /// A closure's panic names the function the closure is written in. A
+    /// panic resumed with no hook to see it names none, unless the call's
+    /// code caught one before, as when it resumes what it caught. A panic
+    /// in a test's run records it as a call does. Go: TestPanicSite.
     #[test]
     fn panic_site_names_the_function() {
         const M: &str = "hypercase::run::tests::";
@@ -4694,6 +4743,19 @@ mod tests {
                 format!("{M}repanicked"),
             ),
             ("resumed", resumed, String::new()),
+            (
+                "caught, then resumed",
+                caught_and_resumed,
+                format!("{M}explicit"),
+            ),
+            (
+                "in a closure",
+                || {
+                    summed(&[1]);
+                },
+                format!("{M}summed"),
+            ),
+            ("in a closure in a closure", nested, format!("{M}nested")),
         ];
         for (name, f, site) in cases {
             let c = call(|_| f());
@@ -4703,6 +4765,30 @@ mod tests {
             assert!(e.panicked, "{name}: go_run panicked");
             assert_eq!(e.site, site, "{name}: go_run");
         }
+    }
+
+    /// What the panic hook saw in one call stays in it: a panic the call's
+    /// code caught, and didn't resume, names nothing in a later call,
+    /// where a panic is resumed with no hook to see it, nor in the call
+    /// that runs it, which gets back what it saw once the inner call ends.
+    #[test]
+    fn panic_site_is_the_calls_own() {
+        assert!(!call(|_| caught()).panicked);
+        assert_eq!(call(|_| resumed()).panic_site, "", "a later call");
+        assert!(!go_run(caught).panicked);
+        assert_eq!(go_run(resumed).site, "", "a later go_run");
+        let outer = call(|_| {
+            let _ = panic::catch_unwind(explicit);
+            let inner = call(|_| {
+                let _ = panic::catch_unwind(borrowed);
+            });
+            assert!(!inner.panicked);
+            resumed();
+        });
+        assert_eq!(
+            outer.panic_site, "hypercase::run::tests::explicit",
+            "the outer call's own"
+        );
     }
 
     /// The site is read from a backtrace as std prints it: past the
@@ -4728,6 +4814,74 @@ mod tests {
         assert_eq!(panic_site(stack), "<sheets::Evaluator>::eval");
         assert_eq!(panic_site(""), "");
         assert_eq!(panic_site("   0: sheets::main\n"), "", "no panicking frame");
+    }
+
+    /// Today the site follows how the code was built (hypercase#332). A
+    /// release build with no debuginfo leaves out a function inlined into
+    /// its caller, so the caller is named; with line tables, it names the
+    /// inlined function without its path; and legacy mangling spells a
+    /// method otherwise than v0, the mangling of the dev profile CI runs.
+    #[test]
+    fn panic_site_follows_the_build() {
+        let head = "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: __rustc::rust_begin_unwind
+   5: core::panicking::panic_fmt
+   6: core::panicking::panic
+   7: core::option::unwrap_failed
+";
+        for (build, rest, want) in [
+            (
+                "dev",
+                "   8: <core::option::Option<i32>>::unwrap\n   9: <sheets::Evaluator>::eval\n  10: sheets::main::{closure#3}\n",
+                "<sheets::Evaluator>::eval",
+            ),
+            (
+                "release",
+                "   8: sheets::main::{closure#3}\n   9: sheets::main\n",
+                "sheets::main",
+            ),
+            (
+                "release, with line tables",
+                "   8: unwrap<i32>\n      eval\n      {closure#3}\n",
+                "unwrap<i32>",
+            ),
+            (
+                "legacy mangling",
+                "   8: core::option::Option<T>::unwrap\n   9: sheets::Evaluator::eval\n  10: sheets::main::{{closure}}\n",
+                "sheets::Evaluator::eval",
+            ),
+        ] {
+            assert_eq!(panic_site(&format!("{head}{rest}")), want, "{build}");
+        }
+    }
+
+    /// A closure's name gives the function it is written in, and any other
+    /// name is kept as it is. Go: TestEnclosing.
+    #[test]
+    fn enclosing_names_a_closures_function() {
+        for (name, want) in [
+            ("sheets::eval", "sheets::eval"),
+            ("sheets::eval::{closure#0}", "sheets::eval"),
+            ("sheets::eval::{closure#1}::{closure#0}", "sheets::eval"),
+            (
+                "<sheets::Evaluator>::eval::{closure#2}",
+                "<sheets::Evaluator>::eval",
+            ),
+            (
+                "sheets::catching::<()>::{closure#0}",
+                "sheets::catching::<()>",
+            ),
+            (
+                "<sheets::eval::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+                "<sheets::eval::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+            ),
+            ("sheets::{closure#}", "sheets::{closure#}"),
+        ] {
+            assert_eq!(enclosing(name), want, "{name}");
+        }
     }
 
     /// A function is the standard library's by its crate; a method of a

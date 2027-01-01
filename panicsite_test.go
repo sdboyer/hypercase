@@ -40,14 +40,35 @@ func repanicked() {
 	explicit()
 }
 
+// summed indexes past its slice's end in a closure, in a function the
+// compiler inlines, with its closure, into its caller.
+func summed(cells []int) int {
+	at := func(i int) int { return cells[i] }
+	return at(0) + at(5)
+}
+
+// nested panics in a closure in a closure.
+func nested() {
+	func() {
+		func() { panic("a cycle through A1") }()
+	}()
+}
+
+// parsed panics in a closure in a package-level variable's initializer.
+var parsed = func() { panic("a cycle through A1") }
+
+// func1 is named as the compiler names a closure, and is none.
+func func1() { panic("a cycle through A1") }
+
 // TestPanicSite: a recovered panic records the function it came from,
 // by name alone, the innermost frame outside the runtime: the runtime's
 // own frames, which raise a nil dereference, an index out of range or an
 // assignment to a nil map, are passed over, and a panic raised in a
 // dependency, as strings raises one, names the dependency's function.
-// Two panics of one value, from two functions, differ by it. A panic in a
-// test's run, which runs on a goroutine of its own, records it as a call
-// does.
+// Two panics of one value, from two functions, differ by it. A closure's
+// panic names the function the closure is written in, whatever the
+// compiler inlined. A panic in a test's run, which runs on a goroutine of
+// its own, records it as a call does.
 func TestPanicSite(t *testing.T) {
 	t.Parallel()
 	const pkg = "github.com/sdboyer/hypercase."
@@ -62,7 +83,11 @@ func TestPanicSite(t *testing.T) {
 		{"index out of range", func() { indexed(2) }, pkg + "indexed"},
 		{"nil map", assigned, pkg + "assigned"},
 		{"in a dependency", func() { repeated() }, "strings.Repeat"},
-		{"panicked again, in a deferred function", repanicked, pkg + "repanicked.func1"},
+		{"panicked again, in a deferred function", repanicked, pkg + "repanicked"},
+		{"in a closure, inlined", func() { summed([]int{1}) }, pkg + "summed"},
+		{"in a closure in a closure", nested, pkg + "nested"},
+		{"in a package-level closure", parsed, pkg + "init"},
+		{"named as a closure", func1, pkg + "func1"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -73,6 +98,30 @@ func TestPanicSite(t *testing.T) {
 				t.Errorf("goRun: panicked %v, at %q; want at %q", got.panicked, got.site, c.site)
 			}
 		})
+	}
+}
+
+// TestEnclosing: a closure's name gives the function it is written in,
+// and any other name is kept as it is.
+func TestEnclosing(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, want string }{
+		{"example.com/sheets.(*evaluator).eval", "example.com/sheets.(*evaluator).eval"},
+		{"example.com/sheets.(*evaluator).eval.func1", "example.com/sheets.(*evaluator).eval"},
+		{"example.com/sheets.eval.1", "example.com/sheets.eval"},
+		{"example.com/sheets.eval.func1.2", "example.com/sheets.eval"},
+		{"example.com/sheets.eval.func1.func2", "example.com/sheets.eval"},
+		{"example.com/sheets.init.func3", "example.com/sheets.init"},
+		{"example.com/sheets.func1", "example.com/sheets.func1"},
+		{"example.com/sheets.Map[...].func1", "example.com/sheets.Map[...]"},
+		{"example.com/sheets.Sheet.Eval-fm", "example.com/sheets.Sheet.Eval-fm"},
+		{"example.com/sheets%2ev2.eval.func1", "example.com/sheets%2ev2.eval"},
+		{"main.main.func1", "main.main"},
+		{"strings.Repeat", "strings.Repeat"},
+	} {
+		if got := enclosing(c.name); got != c.want {
+			t.Errorf("enclosing(%q) is %q; want %q", c.name, got, c.want)
+		}
 	}
 }
 

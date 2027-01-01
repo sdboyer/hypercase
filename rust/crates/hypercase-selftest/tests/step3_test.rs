@@ -159,8 +159,9 @@ fn test_panic_fails_its_case() {
         s.passes(&r);
         s.cat_input("testdata/script/boom.txtar");
         let boom_dir = format!("{}script/boom.hypercase", rust_harness("."));
+        let error_txt = format!("{boom_dir}/out/echo/error.txt");
         const RECORDED: &str = "index out of range\nin hypercase_selftest::fixtures::run_steered\n";
-        s.bytes_are(&format!("{boom_dir}/out/echo/error.txt"), RECORDED);
+        s.bytes_are(&error_txt, RECORDED);
         let mut again = sandbox("TestPanicFailsItsCase", "panic");
         again.write(
             "testdata/script/boom.txtar",
@@ -177,6 +178,31 @@ fn test_panic_fails_its_case() {
         again.finish();
         let r = s.normal("echo", &[]);
         s.passes(&r);
+        // A gap whose error.txt has the panic's value alone, as hypercase
+        // wrote it before error.txt named the function: the file differs
+        // from the run's, so the gap fails, and the update leaves it.
+        // Deleting the case's files lets the update write them again.
+        s.write(
+            &error_txt,
+            b"index out of range\n",
+            "the panic's value alone",
+        );
+        let value_alone = "Its committed files record today's behavior, and the run now produces different ones:\nout/echo/error.txt differs (-committed +got):\n  index out of range\n+ in hypercase_selftest::fixtures::run_steered\n";
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &[value_alone]);
+        s.result(&r, "script/boom/echo", Status::Fail);
+        let r = s.update("echo", &[]);
+        s.fails(&r, &[value_alone]);
+        s.result(&r, "script/boom/echo", Status::Fail);
+        s.bytes_are(&error_txt, "index out of range\n");
+        for m in s.packed(&boom_dir).into_keys() {
+            if m.starts_with("out/echo/") {
+                s.remove(&format!("{boom_dir}/{m}"), "delete the case's files");
+            }
+        }
+        let r = s.update("echo", &[]);
+        s.passes(&r);
+        s.bytes_are(&error_txt, RECORDED);
         // The same value, panicked from another function: error.txt
         // differs, and the gap fails, in a normal run and in the update,
         // which leaves the file as it was.
@@ -195,7 +221,7 @@ fn test_panic_fails_its_case() {
         let r = s.update("echo", &[]);
         s.fails(&r, &[moved]);
         s.result(&r, "script/boom/echo", Status::Fail);
-        s.bytes_are(&format!("{boom_dir}/out/echo/error.txt"), RECORDED);
+        s.bytes_are(&error_txt, RECORDED);
         s.done();
     });
 }
