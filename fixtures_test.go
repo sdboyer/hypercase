@@ -60,6 +60,7 @@ var (
 //	<tree>/stdout          written to stdout
 //	<tree>/stderr          written to stderr
 //	<tree>/error           written as the error, less its final newline
+//	<tree>/input-fault     written as a decl.InputFault, wrapped, less its final newline
 //	<tree>/panic           panicked with, less its final newline
 //	<tree>/fatal           given to t.Fatal
 //	<tree>/errorf          given to t.Errorf, less its final newline
@@ -242,8 +243,9 @@ func steeredErrOf(t *hypercase.T) error {
 }
 
 // runSteered runs the instructions of an input's tree, by the file under it
-// each is in: out/<path> writes <path>, error writes the error, errorf
-// fails the case with its text, and fail-on fails it where a file that
+// each is in: out/<path> writes <path>, error writes the error,
+// input-fault writes a decl.InputFault of its text, wrapped, as the error,
+// errorf fails the case with its text, and fail-on fails it where a file that
 // out/ writes contains its text, as a perturbation's variant may where the
 // base doesn't; fail-on/<test> does so only in that test's case.
 // concurrent fails with its text, reads circular and writes to stderr
@@ -316,6 +318,10 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			fmt.Fprint(t.Stderr(), string(data))
 		case "error":
 			err := errors.New(text)
+			steeredErrs.Store(t, err)
+			t.WriteError(err)
+		case "input-fault":
+			err := fmt.Errorf("reading the view: %w", &decl.InputFault{Err: errors.New(text)})
 			steeredErrs.Store(t, err)
 			t.WriteError(err)
 		case "panic":
@@ -787,6 +793,7 @@ var fixturePackages = map[string][]fixturePkg{
 	"ladder":          {{".", "ladder"}},
 	"morphism-errors": {{".", "ladder"}},
 	"render":          {{".", "ladder-render"}},
+	"input-fault":     {{".", "ladder-render"}},
 	"params":          {{".", "calc-only"}},
 	"two-types":       {{".", "two-types"}},
 	"shared-ladder":   {{".", "ladder-a"}, {"b", "ladder-b"}},

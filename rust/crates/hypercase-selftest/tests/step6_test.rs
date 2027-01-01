@@ -349,6 +349,87 @@ fn test_render_error() {
     });
 }
 
+/// An error that is a decl::InputFault, itself or wrapped, says the case's
+/// input can't be judged, whether a morphism returns it or a suite's test
+/// writes it. The case fails with one note, which quotes the error and says
+/// to fix the input, in every run, whatever flaws the input states and
+/// whether or not a gap marks it. render_error never receives the error,
+/// and the test's own failure, where it judged the error, isn't reported.
+/// The update writes nothing for the case, and the cases past the morphism
+/// stop there, as on any error.
+#[test]
+fn test_input_fault() {
+    run("TestInputFault", || {
+        let mut s = sandbox("TestInputFault", "input-fault");
+        let no_tree = "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this case.";
+        let faults = [
+            (
+                "calc-fault",
+                "calc",
+                "calc says the input can't be judged: reading the view: the view has two index files\nFix the input. An update writes nothing for this case.",
+            ),
+            ("flawed-fault", "parse", no_tree),
+            ("gapped-fault", "parse", no_tree),
+            ("parse-fault", "parse", no_tree),
+        ];
+        for update in [true, false] {
+            let r = s.run("", "ladder-render", update, &[]);
+            for (a, _, note) in faults {
+                s.fails(&r, &[&format!("script/{a}: "), note]);
+            }
+            s.lacks(
+                &r,
+                &[
+                    "The project's RenderError",
+                    "Fix RenderError",
+                    "failed:",
+                    "gaps, line 1, marks the case",
+                ],
+            );
+            for a in ["parse-fault", "flawed-fault", "gapped-fault"] {
+                s.contains(
+                    &r,
+                    &[&format!("script/{a}: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.")],
+                );
+            }
+            s.result(&r, "script/parse-fault/calc", Status::Pass);
+            s.result(&r, "script/flawed-fault/calc", Status::Pass);
+            s.result(&r, "script/calc-fault/parse", Status::Pass);
+        }
+        // The update wrote nothing for the faulted cases, and the rest as on
+        // any input: the cases past parse stopped there.
+        for (a, test, _) in faults {
+            let rel = format!("testdata/script/{a}.txtar");
+            s.cat_input(&rel);
+            let prefix = format!("out/{test}/");
+            let written: Vec<String> = s
+                .merged(&rel)
+                .sections
+                .iter()
+                .filter(|sec| sec.name.starts_with(&prefix))
+                .map(|sec| sec.name.clone())
+                .collect();
+            for name in written {
+                s.error(format!(
+                    "{rel} holds {name}, which the update should not write"
+                ));
+            }
+        }
+        s.has_sections(
+            "testdata/script/gapped-fault.txtar",
+            &[
+                (
+                    "gaps",
+                    "parse/rust A view with no sheet/ tree can't be judged. Waits on sheets#6.\n",
+                ),
+                ("out/evaluate/rust/outcome", "stopped parse\n"),
+            ],
+            &[],
+        );
+        s.done();
+    });
+}
+
 /// There is exactly one path to each type a test consumes, or the run
 /// fails before any case runs.
 #[test]

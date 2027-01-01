@@ -1593,6 +1593,14 @@ func (c *called) none() bool {
 	return c.panicked || c.err != nil || c.noProduct || c.fatal || c.skipped || c.misused || c.goexit
 }
 
+// inputFault reports whether the error a case's test wrote, or its
+// morphism returned, says the case's input can't be judged: whether a
+// *decl.InputFault is in its tree.
+func inputFault(out *called) bool {
+	var f *decl.InputFault
+	return out.err != nil && errors.As(out.err, &f)
+}
+
 // setRan records whether an input's subtest ran, under the runner's lock.
 func (r *runner) setRan(input string, ran bool) {
 	r.mu.Lock()
@@ -1705,6 +1713,13 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	} else {
 		files, unjudged, writable = r.verdict(&ns, c, test, in, from, out, nil)
 	}
+	if inputFault(out) {
+		// The input can't be judged, as the verdict's one note says: the
+		// case has nothing to compare, and a gap that marks it changes
+		// nothing.
+		report(t, header, ns, stg)
+		return
+	}
 	// A file morphism's case includes its product. A fault of its jenny
 	// leaves the product uncompared: the fault comes first.
 	var product map[string][]byte
@@ -1806,8 +1821,14 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 // for it, with its outcome and its inputs file, the files left unjudged,
 // and whether an update may write the case, its gap aside. It adds what
 // is wrong to ns. from is the case's input view, and lr the run of a file
-// morphism's case, nil for any other test.
+// morphism's case, nil for any other test. A case whose error says its
+// input can't be judged has no files, whatever else its run did, and one
+// note, which says so.
 func (r *runner) verdict(ns *notes, c *anInput, test *aTest, in any, from *origin, out *called, lr *morphismRun) (files map[string][]byte, unjudged map[string]bool, writable bool) {
+	if inputFault(out) {
+		ns.add(aboutFault, fmt.Sprintf("%s says the input can't be judged: %v", test.name, out.err), closing{"Fix the input.", claims{Nothing: true}})
+		return map[string][]byte{}, map[string]bool{}, false
+	}
 	files, unjudged, writable = r.outputs(ns, c, test, from.view, out)
 	if o, ok := r.outcome(ns, test, in, out, files); ok {
 		files[outcomeFile] = o.Format()

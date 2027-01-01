@@ -22,6 +22,7 @@ import (
 // input view's <morphism>/:
 //
 //	<morphism>/error          returned as the error, less its final newline
+//	<morphism>/input-fault    returned as a decl.InputFault, less its final newline
 //	<morphism>/errorf         failed the case with, less its final newline
 //	<morphism>/fatal          given to t.Fatal, less its final newline
 //	<morphism>/panic          panicked with, less its final newline
@@ -90,10 +91,11 @@ var writtenFrom = decl.InputsFunc(func(in fs.FS, p string) ([]decl.Range, error)
 // code that recovers around a callback has; failnow calls t.FailNow; goexit
 // calls runtime.Goexit, as the testing.TB T embeds does on FailNow; panic
 // panics; errorf fails the case with its text, and then fail with no
-// message, before every other instruction; and error is the error the
-// morphism returns. cleanup logs whether t.Context is canceled, and
-// registers a cleanup that logs it again, then fails the case, which
-// panics, since the morphism's run has returned.
+// message, before every other instruction; input-fault is the reason of
+// the decl.InputFault the morphism returns; and error is the error it
+// returns where it has no input-fault. cleanup logs whether t.Context is
+// canceled, and registers a cleanup that logs it again, then fails the
+// case, which panics, since the morphism's run has returned.
 func steerMorphism(t *hypercase.T, name string, in fs.FS) error {
 	logRun("%s ran on %s", name, t.Archive())
 	if data, err := fs.ReadFile(in, name+"/errorf"); err == nil {
@@ -140,6 +142,9 @@ func steerMorphism(t *hypercase.T, name string, in fs.FS) error {
 	}
 	if data, err := fs.ReadFile(in, name+"/panic"); err == nil {
 		panic(strings.TrimSuffix(string(data), "\n"))
+	}
+	if data, err := fs.ReadFile(in, name+"/input-fault"); err == nil {
+		return &decl.InputFault{Err: errors.New(strings.TrimSuffix(string(data), "\n"))}
 	}
 	if data, err := fs.ReadFile(in, name+"/error"); err == nil {
 		return errors.New(strings.TrimSuffix(string(data), "\n"))

@@ -230,7 +230,9 @@ impl T {
     /// and the codes of its outcome from the project's codes. Writing an
     /// error doesn't fail the test. A test writes at most one error. A
     /// morphism's error is the one its run returns, so a morphism calls
-    /// none. Go: WriteError.
+    /// none. An error that says the input can't be judged at all is a
+    /// [`decl::InputFault`](crate::decl::InputFault), which fails the case.
+    /// Go: WriteError.
     pub fn write_error(&self, err: impl Into<Error>) {
         let mut st = self.lock("a call of WriteError");
         if self.is_morphism {

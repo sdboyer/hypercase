@@ -26,7 +26,8 @@ type Project struct {
 	// receives the case's input view, so it can quote the input the error
 	// points at, and what it returns ends with a newline. Without it,
 	// error.txt is the error's text and a newline. A panic's error.txt is
-	// never rendered: it is the panic value.
+	// never rendered: it is the panic value. An InputFault is never
+	// rendered either: its case has no error.txt.
 	RenderError func(in fs.FS, err error) []byte
 	// Codes gives the codes of an error that a test wrote or a morphism
 	// returned, for the codes line of the case's outcome, sorted, each
@@ -172,6 +173,26 @@ type Flaw struct {
 	// Description says what the fact is. It is required.
 	Description string
 }
+
+// An InputFault is an error that says a case's input can't be judged at
+// all: its view lacks what the test reads, such as the sheet/ tree every
+// sheet has, or holds two files where the test reads one. That is the
+// input's fault, not a verdict of the code under test, and no flaw states
+// it. A morphism's Run returns one, or a test writes one with
+// T.WriteError, itself or wrapped, and hypercase finds it with errors.As.
+// The case then fails in every run, with the error's text, whether or not
+// a gap marks it, and an update writes nothing for it. The project's
+// RenderError, Codes and Positions never receive it.
+type InputFault struct {
+	// Err says what the input lacks: no sheet/ tree.
+	Err error
+}
+
+// Error returns Err's text.
+func (f *InputFault) Error() string { return f.Err.Error() }
+
+// Unwrap returns Err.
+func (f *InputFault) Unwrap() error { return f.Err }
 
 // A Property is a named fact about an input that a hypothesis classifies
 // inputs by, such as circular: a sheet in which some formula refers back

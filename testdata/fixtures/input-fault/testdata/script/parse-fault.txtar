@@ -1,0 +1,5 @@
+parse finds no tree it reads, which no flaw states, and RenderError would refuse the error as the input's fault.
+-- in/parse/input-fault --
+the view has no sheet/ tree
+-- in/render/panic --
+RenderError: the input is at fault

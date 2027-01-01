@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        2038,
+        2039,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        756,
+        757,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -608,14 +608,14 @@ pub const RULES: &[Rule] = &[
         from: SANDBOX_TEST_FILES_JSON.go,
         to: SANDBOX_TEST_FILES_JSON.rust,
         why: SANDBOX_TEST_FILES_WHY,
-        fires: 68,
+        fires: 69,
     },
     // The command of the update each fixture's registry records.
     Rule::fact(
         "testdata/fixtures/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        68,
+        69,
     ),
     Rule {
         scope: "testdata/hypercase/go/walkthrough~sheets~tutorial~step06/registry.json",
@@ -774,7 +774,7 @@ pub const RULES: &[Rule] = &[
         "hypercase_test.Script",
         fixtures::SCRIPT_SPELLING,
         SPELLING,
-        179
+        182
     ),
     spelled!(
         "testdata/",
@@ -802,14 +802,14 @@ pub const RULES: &[Rule] = &[
         "*hypercase_test.Parsed",
         fixtures::morphisms::PARSED_SPELLING,
         STAGE_SPELLING,
-        44
+        47
     ),
     spelled!(
         "testdata/",
         "*hypercase_test.Graph",
         fixtures::morphisms::GRAPH_SPELLING,
         STAGE_SPELLING,
-        28
+        30
     ),
     spelled!(
         "testdata/",
@@ -875,7 +875,7 @@ pub const RULES: &[Rule] = &[
         from: "github.com/sdboyer/hypercase_test.Script",
         to: fixtures::SCRIPT_TYPE,
         why: TYPE_NAME,
-        fires: 145,
+        fires: 148,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -892,14 +892,14 @@ pub const RULES: &[Rule] = &[
         from: "*github.com/sdboyer/hypercase_test.Parsed",
         to: fixtures::morphisms::PARSED_TYPE,
         why: STAGE_TYPE_NAME,
-        fires: 33,
+        fires: 36,
     },
     Rule {
         scope: "testdata/fixtures/",
         from: "*github.com/sdboyer/hypercase_test.Graph",
         to: fixtures::morphisms::GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
-        fires: 20,
+        fires: 22,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1721,7 +1721,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 5019,
+        fires: 5044,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1742,7 +1742,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 387,
+        fires: 388,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1840,7 +1840,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 52,
+        fires: 53,
     },
     Rule {
         scope: "testdata/fixtures/",

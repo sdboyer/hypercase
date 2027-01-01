@@ -21,6 +21,44 @@ use crate::archive::{Name, View};
 /// A perturbation's jenny returns jenny's error type.
 pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 
+/// An error that says a case's input can't be judged at all: its view
+/// lacks what the test reads, such as the sheet/ tree every sheet has, or
+/// holds two files where the test reads one. That is the input's fault,
+/// not a verdict of the code under test, and no flaw states it. A
+/// morphism's run returns one, or a test writes one with
+/// [`T::write_error`](crate::T::write_error), itself or wrapped, and
+/// hypercase finds it through `source`, as Go's errors.As finds Go's, and
+/// inside jenny's error with [`jenny::Error::find`]. The case then fails in
+/// every run, with the error's text, whether or not a gap marks it, and an
+/// update writes nothing for it. The project's `render_error`, `codes` and
+/// `positions` never receive it. Go: InputFault.
+///
+/// ```
+/// use hypercase::decl::InputFault;
+///
+/// let err: hypercase::Error = InputFault { err: "no sheet/ tree".into() }.into();
+/// assert_eq!(err.to_string(), "no sheet/ tree");
+/// ```
+#[derive(Debug)]
+pub struct InputFault {
+    /// What the input lacks: no sheet/ tree.
+    pub err: Error,
+}
+
+/// Its text is `err`'s. Go: Error.
+impl std::fmt::Display for InputFault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(&self.err, f)
+    }
+}
+
+/// Its source is `err`. Go: Unwrap.
+impl std::error::Error for InputFault {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&*self.err)
+    }
+}
+
 /// What a project supplies to hypercase. Every package that registers
 /// with hypercase registers its project.
 ///
@@ -79,7 +117,8 @@ pub struct Project {
     /// view, so it can quote the input the error points at, and the error,
     /// and what it returns ends with a newline. Without it, error.txt is
     /// the error's text and a newline. A panic's error.txt is never
-    /// rendered: it is the panic value.
+    /// rendered: it is the panic value. An [`InputFault`] is never rendered
+    /// either: its case has no error.txt.
     pub render_error: Option<RenderErrorFn>,
     /// The codes of an error that a test wrote or a morphism returned, for
     /// the codes line of the case's outcome, sorted, each once. A code is

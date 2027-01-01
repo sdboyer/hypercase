@@ -13,6 +13,7 @@
 //!
 //! ```text
 //! <morphism>/error          returned as the error, less its final newline
+//! <morphism>/input-fault    returned as a decl::InputFault, less its final newline
 //! <morphism>/errorf         failed the case with, less its final newline
 //! <morphism>/fatal          given to t.fatal, less its final newline
 //! <morphism>/panic          panicked with, less its final newline
@@ -31,7 +32,9 @@ use std::io::Write;
 use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Inputs, InputsFn, Output, Project, Range, Type};
+use hypercase::decl::{
+    CorpusType, CorpusView, InputFault, Inputs, InputsFn, Output, Project, Range, Type,
+};
 use hypercase::{
     Error, Morphism, RegisterOption, Registration, Suite, T, root, root_package, r#use,
 };
@@ -197,10 +200,11 @@ pub fn written_from() -> InputsFn {
 /// write-error is given to t.write_error, write/<path> is written as
 /// <path>, fatal is given to t.fatal, and recover-fatal too, under a
 /// catch_unwind, as code that recovers around a callback has; failnow calls
-/// t.fail_now; panic panics, errorf fails the case with its text, and error
-/// is the error the morphism returns. cleanup registers a cleanup that
-/// logs its run, then fails the case, which panics, since the morphism's
-/// run has returned.
+/// t.fail_now; panic panics, errorf fails the case with its text,
+/// input-fault is the reason of the decl::InputFault the morphism returns,
+/// and error is the error it returns where it has no input-fault. cleanup
+/// registers a cleanup that logs its run, then fails the case, which
+/// panics, since the morphism's run has returned.
 ///
 /// Go's cleanup also logs whether t.Context is canceled, in the run and in
 /// the cleanup: hypercase's T has no Context, so this logs neither, which
@@ -248,6 +252,12 @@ pub fn steer_morphism(t: &T, name: &str, input: &View) -> Result<(), Error> {
     }
     if let Some(data) = read("panic") {
         panic!("{}", trimmed(&data));
+    }
+    if let Some(data) = read("input-fault") {
+        return Err(InputFault {
+            err: trimmed(&data).into(),
+        }
+        .into());
     }
     if let Some(data) = read("error") {
         return Err(trimmed(&data).into());

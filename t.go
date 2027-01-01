@@ -165,7 +165,8 @@ func (t *T) WriteFile(path string, data []byte) {
 // states decl.FromPositions, and the codes of its outcome from the
 // project's Codes. Writing an error doesn't fail the test. A test writes at
 // most one error, and never a nil one. A morphism's error is the one its
-// Run returns, so a morphism calls none.
+// Run returns, so a morphism calls none. An error that says the input
+// can't be judged at all is a decl.InputFault, which fails the case.
 func (t *T) WriteError(err error) {
 	t.lock("a call of WriteError")
 	defer t.mu.Unlock()

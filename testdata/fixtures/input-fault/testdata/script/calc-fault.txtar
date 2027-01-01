@@ -1,0 +1,3 @@
+calc, a suite over the raw trees, finds two files where it reads one, and writes that as the input's fault, wrapped. The input states no flaw calc reads.
+-- in/calc/input-fault --
+the view has two index files

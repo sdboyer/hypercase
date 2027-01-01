@@ -1,0 +1,207 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-render
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/calc-fault: calc, a suite over the raw trees, finds two files where it reads one, and writes that as the input's fault, wrapped. The input states no flaw calc reads.
+        calc: Does what the input's calc/ tree says.
+        calc says the input can't be judged: reading the view: the view has two index files
+        Fix the input. An update writes nothing for this case.
+    script/flawed-fault: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    script/flawed-fault: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/flawed-fault: parse finds no tree it reads, and the input states malformed, the flaw parse reads, which changes nothing of that. calc errs on malformed, as it should.
+        parse: Parses the script, as its parse/ tree says.
+        parse says the input can't be judged: the view has no sheet/ tree
+        Fix the input. An update writes nothing for this case.
+    script/flawed-fault: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    script/gapped-fault: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    script/gapped-fault: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/gapped-fault: parse finds no tree it reads, and a gap marks its case, which changes nothing of that.
+        parse: Parses the script, as its parse/ tree says.
+        parse says the input can't be judged: the view has no sheet/ tree
+        Fix the input. An update writes nothing for this case.
+    script/gapped-fault: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    script/parse-fault: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    script/parse-fault: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/parse-fault: parse finds no tree it reads, which no flaw states, and RenderError would refuse the error as the input's fault.
+        parse: Parses the script, as its parse/ tree says.
+        parse says the input can't be judged: the view has no sheet/ tree
+        Fix the input. An update writes nothing for this case.
+    script/parse-fault: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    what ran, in order:
+        calc ran on calc-fault
+        parse ran on calc-fault
+        resolve ran on calc-fault
+        evaluate's probe ran
+        evaluate ran on calc-fault
+        format's probe ran
+        format ran on calc-fault
+        calc ran on flawed-fault
+        parse ran on flawed-fault
+        calc ran on gapped-fault
+        parse ran on gapped-fault
+        calc ran on parse-fault
+        parse ran on parse-fault
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/calc-fault
+            --- FAIL: TestCorpus/script/calc-fault/calc
+            --- PASS: TestCorpus/script/calc-fault/evaluate
+            --- PASS: TestCorpus/script/calc-fault/format
+            --- PASS: TestCorpus/script/calc-fault/parse
+            --- PASS: TestCorpus/script/calc-fault/resolve
+        --- FAIL: TestCorpus/script/flawed-fault
+            --- PASS: TestCorpus/script/flawed-fault/calc
+            --- SKIP: TestCorpus/script/flawed-fault/evaluate
+            --- SKIP: TestCorpus/script/flawed-fault/format
+            --- FAIL: TestCorpus/script/flawed-fault/parse
+            --- SKIP: TestCorpus/script/flawed-fault/resolve
+        --- FAIL: TestCorpus/script/gapped-fault
+            --- PASS: TestCorpus/script/gapped-fault/calc
+            --- SKIP: TestCorpus/script/gapped-fault/evaluate
+            --- SKIP: TestCorpus/script/gapped-fault/format
+            --- FAIL: TestCorpus/script/gapped-fault/parse
+            --- SKIP: TestCorpus/script/gapped-fault/resolve
+        --- FAIL: TestCorpus/script/parse-fault
+            --- PASS: TestCorpus/script/parse-fault/calc
+            --- SKIP: TestCorpus/script/parse-fault/evaluate
+            --- SKIP: TestCorpus/script/parse-fault/format
+            --- FAIL: TestCorpus/script/parse-fault/parse
+            --- SKIP: TestCorpus/script/parse-fault/resolve
+FAIL
+[exit 1]
+$ go test  # ladder-render
+    script/calc-fault: calc, a suite over the raw trees, finds two files where it reads one, and writes that as the input's fault, wrapped. The input states no flaw calc reads.
+        calc: Does what the input's calc/ tree says.
+        calc says the input can't be judged: reading the view: the view has two index files
+        Fix the input. An update writes nothing for this case.
+    script/flawed-fault: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    script/flawed-fault: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/flawed-fault: parse finds no tree it reads, and the input states malformed, the flaw parse reads, which changes nothing of that. calc errs on malformed, as it should.
+        parse: Parses the script, as its parse/ tree says.
+        parse says the input can't be judged: the view has no sheet/ tree
+        Fix the input. An update writes nothing for this case.
+    script/flawed-fault: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    script/gapped-fault: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    script/gapped-fault: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/gapped-fault: parse finds no tree it reads, and a gap marks its case, which changes nothing of that.
+        parse: Parses the script, as its parse/ tree says.
+        parse says the input can't be judged: the view has no sheet/ tree
+        Fix the input. An update writes nothing for this case.
+    script/gapped-fault: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    script/parse-fault: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
+    script/parse-fault: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/parse-fault: parse finds no tree it reads, which no flaw states, and RenderError would refuse the error as the input's fault.
+        parse: Parses the script, as its parse/ tree says.
+        parse says the input can't be judged: the view has no sheet/ tree
+        Fix the input. An update writes nothing for this case.
+    script/parse-fault: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
+    what ran, in order:
+        calc ran on calc-fault
+        parse ran on calc-fault
+        resolve ran on calc-fault
+        evaluate's probe ran
+        evaluate ran on calc-fault
+        format's probe ran
+        format ran on calc-fault
+        calc ran on flawed-fault
+        parse ran on flawed-fault
+        calc ran on gapped-fault
+        parse ran on gapped-fault
+        calc ran on parse-fault
+        parse ran on parse-fault
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/calc-fault
+            --- FAIL: TestCorpus/script/calc-fault/calc
+            --- PASS: TestCorpus/script/calc-fault/evaluate
+            --- PASS: TestCorpus/script/calc-fault/format
+            --- PASS: TestCorpus/script/calc-fault/parse
+            --- PASS: TestCorpus/script/calc-fault/resolve
+        --- FAIL: TestCorpus/script/flawed-fault
+            --- PASS: TestCorpus/script/flawed-fault/calc
+            --- SKIP: TestCorpus/script/flawed-fault/evaluate
+            --- SKIP: TestCorpus/script/flawed-fault/format
+            --- FAIL: TestCorpus/script/flawed-fault/parse
+            --- SKIP: TestCorpus/script/flawed-fault/resolve
+        --- FAIL: TestCorpus/script/gapped-fault
+            --- PASS: TestCorpus/script/gapped-fault/calc
+            --- SKIP: TestCorpus/script/gapped-fault/evaluate
+            --- SKIP: TestCorpus/script/gapped-fault/format
+            --- FAIL: TestCorpus/script/gapped-fault/parse
+            --- SKIP: TestCorpus/script/gapped-fault/resolve
+        --- FAIL: TestCorpus/script/parse-fault
+            --- PASS: TestCorpus/script/parse-fault/calc
+            --- SKIP: TestCorpus/script/parse-fault/evaluate
+            --- SKIP: TestCorpus/script/parse-fault/format
+            --- FAIL: TestCorpus/script/parse-fault/parse
+            --- SKIP: TestCorpus/script/parse-fault/resolve
+FAIL
+[exit 1]
+$ cat testdata/script/calc-fault.txtar
+calc, a suite over the raw trees, finds two files where it reads one, and writes that as the input's fault, wrapped. The input states no flaw calc reads.
+-- in/calc/input-fault --
+the view has two index files
+$ cat testdata/hypercase/go/_top/script/calc-fault.hypercase/out/evaluate/inputs
+$ cat testdata/hypercase/go/_top/script/calc-fault.hypercase/out/evaluate/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/calc-fault.hypercase/out/format/inputs
+trail.txt
+$ cat testdata/hypercase/go/_top/script/calc-fault.hypercase/out/format/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/calc-fault.hypercase/out/format/trail.txt
+parse
+$ cat testdata/hypercase/go/_top/script/calc-fault.hypercase/out/parse/inputs
+$ cat testdata/hypercase/go/_top/script/calc-fault.hypercase/out/parse/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/calc-fault.hypercase/out/resolve/inputs
+$ cat testdata/hypercase/go/_top/script/calc-fault.hypercase/out/resolve/outcome
+passed
+$ cat testdata/script/flawed-fault.txtar
+parse finds no tree it reads, and the input states malformed, the flaw parse reads, which changes nothing of that. calc errs on malformed, as it should.
+-- in/parse/input-fault --
+the view has no sheet/ tree
+-- in/calc/error --
+D1: not a number
+-- flaws --
+malformed
+$ cat testdata/hypercase/go/_top/script/flawed-fault.hypercase/out/calc/error.txt
+rendered: D1: not a number
+$ cat testdata/hypercase/go/_top/script/flawed-fault.hypercase/out/calc/inputs
+error.txt
+$ cat testdata/hypercase/go/_top/script/flawed-fault.hypercase/out/calc/outcome
+passed
+reads malformed
+$ cat testdata/hypercase/go/_top/script/flawed-fault.hypercase/out/evaluate/outcome
+stopped parse
+$ cat testdata/hypercase/go/_top/script/flawed-fault.hypercase/out/format/outcome
+stopped parse
+$ cat testdata/hypercase/go/_top/script/flawed-fault.hypercase/out/resolve/outcome
+stopped parse
+$ cat testdata/script/gapped-fault.txtar
+parse finds no tree it reads, and a gap marks its case, which changes nothing of that.
+-- in/parse/input-fault --
+the view has no sheet/ tree
+-- gaps --
+parse/go A view with no sheet/ tree can't be judged. Waits on sheets#6.
+$ cat testdata/hypercase/go/_top/script/gapped-fault.hypercase/out/calc/inputs
+$ cat testdata/hypercase/go/_top/script/gapped-fault.hypercase/out/calc/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/gapped-fault.hypercase/out/evaluate/outcome
+stopped parse
+$ cat testdata/hypercase/go/_top/script/gapped-fault.hypercase/out/format/outcome
+stopped parse
+$ cat testdata/hypercase/go/_top/script/gapped-fault.hypercase/out/resolve/outcome
+stopped parse
+$ cat testdata/script/parse-fault.txtar
+parse finds no tree it reads, which no flaw states, and RenderError would refuse the error as the input's fault.
+-- in/parse/input-fault --
+the view has no sheet/ tree
+-- in/render/panic --
+RenderError: the input is at fault
+$ cat testdata/hypercase/go/_top/script/parse-fault.hypercase/out/calc/inputs
+$ cat testdata/hypercase/go/_top/script/parse-fault.hypercase/out/calc/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/parse-fault.hypercase/out/evaluate/outcome
+stopped parse
+$ cat testdata/hypercase/go/_top/script/parse-fault.hypercase/out/format/outcome
+stopped parse
+$ cat testdata/hypercase/go/_top/script/parse-fault.hypercase/out/resolve/outcome
+stopped parse

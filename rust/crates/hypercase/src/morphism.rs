@@ -58,7 +58,9 @@ pub struct Morphism<In: 'static, Out: 'static> {
     /// that the input has no product: it is the case's error.txt, and every
     /// test past the morphism is stopped there. Whether erring was right
     /// is the morphism's own call, made through its T, as a suite's test
-    /// makes it. A [`T::fatal`], or any other end of its run but a return,
+    /// makes it. A [`decl::InputFault`](crate::decl::InputFault) says
+    /// instead that the input can't be judged at all, which fails the
+    /// case. A [`T::fatal`], or any other end of its run but a return,
     /// is a fault, as a panic is: the input has no product, and the
     /// morphism's case fails. The tests that read its product get it by
     /// reference, read-only.

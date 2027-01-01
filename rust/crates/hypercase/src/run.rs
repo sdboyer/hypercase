@@ -22,7 +22,9 @@ use crate::closing::{
     Claims, Closing, NoteKind, Notes, observing, report, skipped as skipped_outcome,
     stopped as stopped_outcome,
 };
-use crate::decl::{CodesFn, Flaw, IssueLink, PositionsFn, Property, Range, RenderErrorFn};
+use crate::decl::{
+    CodesFn, Flaw, InputFault, IssueLink, PositionsFn, Property, Range, RenderErrorFn,
+};
 use crate::harness::{self, CaseRun, NodeRun, Plan, Selection, Steps};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
@@ -2501,6 +2503,27 @@ impl Called {
     }
 }
 
+/// Whether the error a case's test wrote, or its morphism returned, says the
+/// case's input can't be judged: whether an [`InputFault`] is in its tree,
+/// the error itself or one it wraps through `source`, or, in jenny's error,
+/// one [`jenny::Error::find`] finds. Go: inputFault.
+pub(crate) fn input_fault(out: &Called) -> bool {
+    let Some(err) = &out.err else {
+        return false;
+    };
+    let mut at: Option<&(dyn std::error::Error + 'static)> = Some(&**err);
+    while let Some(e) = at {
+        if e.is::<InputFault>()
+            || e.downcast_ref::<jenny::Error>()
+                .is_some_and(|je| je.find::<InputFault>().is_some())
+        {
+            return true;
+        }
+        at = e.source();
+    }
+    false
+}
+
 thread_local! {
     /// How many calls of [`catching`] are running on the thread.
     static IN_CALL: Cell<usize> = const { Cell::new(0) };
@@ -2772,6 +2795,13 @@ impl Runner {
             }
             _ => self.verdict(&self.hooks, &mut ns, c, test, &input, &from, &out, None),
         };
+        if input_fault(&out) {
+            // The input can't be judged, as the verdict's one note says:
+            // the case has nothing to compare, and a gap that marks it
+            // changes nothing.
+            t.fail(report(&header, ns, &mut stg));
+            return;
+        }
         // A file morphism's case includes its product. A fault of its
         // jenny leaves the product uncompared: the fault comes first.
         let (product, held) = match &lr {
@@ -2912,8 +2942,9 @@ impl Runner {
     /// whether an update may write the case, its gap aside. It adds what
     /// is wrong to `ns`. `from` is the case's input view, `lr` the run of a
     /// file morphism's case, none for any other test, and `hooks` the
-    /// project's, or a bare Project's. Go: verdict, of the runner or of its
-    /// bare copy.
+    /// project's, or a bare Project's. A case whose error says its input
+    /// can't be judged has no files, whatever else its run did, and one
+    /// note, which says so. Go: verdict, of the runner or of its bare copy.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn verdict(
         &self,
@@ -2926,6 +2957,16 @@ impl Runner {
         out: &Called,
         lr: Option<&MorphismRun>,
     ) -> (BTreeMap<String, Vec<u8>>, BTreeSet<String>, bool) {
+        if let Some(err) = &out.err
+            && input_fault(out)
+        {
+            ns.add(
+                NoteKind::Fault,
+                format!("{} says the input can't be judged: {err}", test.name),
+                Closing::new("Fix the input.", nothing()),
+            );
+            return (BTreeMap::new(), BTreeSet::new(), false);
+        }
         let (mut files, mut unjudged, mut writable) =
             self.outputs(hooks, ns, c, test, &from.view, out);
         match self.outcome(hooks, ns, test, input, out, &files) {
@@ -4416,6 +4457,59 @@ mod tests {
         fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
             Some(&self.0)
         }
+    }
+
+    /// An error whose text leaves out the error it wraps, which `source`
+    /// gives: any error, as Go's fmt.Errorf wraps one with %w.
+    #[derive(Debug)]
+    struct Around(crate::Error);
+
+    impl fmt::Display for Around {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("reading the view")
+        }
+    }
+
+    impl std::error::Error for Around {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&*self.0)
+        }
+    }
+
+    /// An input fault is found where Go's errors.As finds Go's: the error
+    /// itself, one it wraps through `source`, and one inside jenny's error,
+    /// where a file morphism's generator returned it. An error with none in
+    /// its tree is no input fault.
+    #[test]
+    fn input_fault_is_found_as_errors_as_finds_it() {
+        let fault = || InputFault {
+            err: "the view has no sheet/ tree".into(),
+        };
+        let cases: Vec<(crate::Error, bool)> = vec![
+            (fault().into(), true),
+            (Box::new(Around(fault().into())), true),
+            (Box::new(Around(Box::new(Around(fault().into())))), true),
+            (
+                jenny::Error::wrap("sheet: generating", jenny::Error::typed(fault())).into(),
+                true,
+            ),
+            (Box::new(Around(jenny::Error::typed(fault()).into())), true),
+            ("A1: cycle".into(), false),
+            (
+                Box::new(Reading(std::io::Error::other("permission denied"))),
+                false,
+            ),
+            (jenny::Error::new("sheet: generating").into(), false),
+        ];
+        for (err, want) in cases {
+            let text = err.to_string();
+            let out = Called {
+                err: Some(SharedError::from(err)),
+                ..Called::default()
+            };
+            assert_eq!(input_fault(&out), want, "{text}");
+        }
+        assert!(!input_fault(&Called::default()), "no error");
     }
 
     /// With no RenderError, error.txt holds the error's text and a newline:

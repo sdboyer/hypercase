@@ -2,6 +2,8 @@ package hypercase_test
 
 import (
 	"bytes"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -223,6 +225,53 @@ func TestRenderError(t *testing.T) {
 	for a, files := range before {
 		s.sameFiles("testdata/script/"+a+".txtar", files)
 	}
+	s.done()
+}
+
+// TestInputFault: an error that is a decl.InputFault, itself or wrapped,
+// says the case's input can't be judged, whether a morphism returns it or
+// a suite's test writes it. The case fails with one note, which quotes the
+// error and says to fix the input, in every run, whatever flaws the input
+// states and whether or not a gap marks it. RenderError never receives
+// the error, and the test's own failure, where it judged the error, isn't
+// reported. The update writes nothing for the case, and the cases past the
+// morphism stop there, as on any error.
+func TestInputFault(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "input-fault")
+	faults := map[string]string{
+		"parse-fault":  "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this case.",
+		"calc-fault":   "calc says the input can't be judged: reading the view: the view has two index files\nFix the input. An update writes nothing for this case.",
+		"flawed-fault": "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this case.",
+		"gapped-fault": "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this case.",
+	}
+	faulted := map[string]string{"parse-fault": "parse", "calc-fault": "calc", "flawed-fault": "parse", "gapped-fault": "parse"}
+	for _, update := range []bool{true, false} {
+		r := s.run("", "ladder-render", update)
+		for _, a := range slices.Sorted(maps.Keys(faults)) {
+			s.fails(r, "script/"+a+": ", faults[a])
+		}
+		s.lacks(r, "The project's RenderError", "Fix RenderError", "failed:", "gaps, line 1, marks the case")
+		for _, a := range []string{"parse-fault", "flawed-fault", "gapped-fault"} {
+			s.contains(r, "script/"+a+": the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.")
+		}
+		s.contains(r, "--- PASS: TestCorpus/script/parse-fault/calc", "--- PASS: TestCorpus/script/flawed-fault/calc", "--- PASS: TestCorpus/script/calc-fault/parse")
+	}
+	// The update wrote nothing for the faulted cases, and the rest as on
+	// any input: the cases past parse stopped there.
+	for _, a := range slices.Sorted(maps.Keys(faulted)) {
+		rel := "testdata/script/" + a + ".txtar"
+		s.catInput(rel)
+		for _, sec := range s.merged(rel).Sections {
+			if strings.HasPrefix(sec.Name, "out/"+faulted[a]+"/") {
+				t.Errorf("%s holds %s, which the update should not write", rel, sec.Name)
+			}
+		}
+	}
+	s.hasSections("testdata/script/gapped-fault.txtar", map[string]string{
+		"gaps":                    "parse/go A view with no sheet/ tree can't be judged. Waits on sheets#6.\n",
+		"out/evaluate/go/outcome": "stopped parse\n",
+	})
 	s.done()
 }
 

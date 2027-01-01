@@ -15,7 +15,9 @@ use std::io::Write;
 use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Flaw, Inputs, InputsFn, Output, Project, Range};
+use hypercase::decl::{
+    CorpusType, CorpusView, Flaw, InputFault, Inputs, InputsFn, Output, Project, Range,
+};
 use hypercase::decl::{Type, UpdateVar};
 use hypercase::internal::osfs;
 use hypercase::{Error, Registration, Suite, T, root, root_package};
@@ -164,6 +166,7 @@ pub fn later_type() -> Type<Later> {
 /// <tree>/stdout          written to stdout
 /// <tree>/stderr          written to stderr
 /// <tree>/error           written as the error, less its final newline
+/// <tree>/input-fault     written as a decl::InputFault, wrapped, less its final newline
 /// <tree>/panic           panicked with, less its final newline
 /// <tree>/fatal           given to t.fatal, which ends the run
 /// <tree>/errorf          given to t.error, less its final newline
@@ -427,19 +430,21 @@ fn as_test<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
 }
 
 /// Runs the instructions of an input's tree, by the file under it each is
-/// in: out/<path> writes <path>, error writes the error, errorf fails the
-/// case with its text, and fail-on fails it where a file that out/ writes
-/// contains its text, as a perturbation's variant may where the base
-/// doesn't; fail-on/<test> does so only in that test's case. concurrent
-/// fails with its text, reads circular and writes to stderr from threads
-/// of the run's own, 1024 times in all; has asks t.has of a flaw named
-/// by its text, which no package registers; and cleanup fails with its text
-/// from a cleanup. The other cleanup- instructions register cleanups that
-/// write to stderr: cleanup-order three, which number themselves;
-/// cleanup-fatal and cleanup-panic one, before the run calls t.fatal, or
-/// panics, with its text; and cleanup-failnow two, the first to run
-/// calling t.fatal with its text. cleanup-panics registers a cleanup that
-/// panics, then panics, each with its text.
+/// in: out/<path> writes <path>, error writes the error, input-fault
+/// writes a decl::InputFault of its text as the error, wrapped in jenny's
+/// error as Go's fmt.Errorf wraps it, errorf fails the case with its text,
+/// and fail-on fails it where a file that out/ writes contains its text,
+/// as a perturbation's variant may where the base doesn't; fail-on/<test>
+/// does so only in that test's case. concurrent fails with its text, reads
+/// circular and writes to stderr from threads of the run's own, 1024 times
+/// in all; has asks t.has of a flaw named by its text, which no package
+/// registers; and cleanup fails with its text from a cleanup. The other
+/// cleanup- instructions register cleanups that write to stderr:
+/// cleanup-order three, which number themselves; cleanup-fatal and
+/// cleanup-panic one, before the run calls t.fatal, or panics, with its
+/// text; and cleanup-failnow two, the first to run calling t.fatal with
+/// its text. cleanup-panics registers a cleanup that panics, then panics,
+/// each with its text.
 ///
 /// Go's goroutines are threads here, scoped to the run, since T is
 /// borrowed for it. Go's late, which fails from a goroutine the run
@@ -505,6 +510,14 @@ pub fn run_steered(t: &T, tree: &str, input: &View) {
             "error" => {
                 STEERED_ERR.with(|e| *e.borrow_mut() = Some(text.clone()));
                 t.write_error(text);
+            }
+            "input-fault" => {
+                let msg = format!("reading the view: {text}");
+                STEERED_ERR.with(|e| *e.borrow_mut() = Some(msg.clone()));
+                t.write_error(jenny::Error::wrap(
+                    msg,
+                    jenny::Error::typed(InputFault { err: text.into() }),
+                ));
             }
             "panic" => panic!("{text}"),
             "fatal" => t.fatal(text),
@@ -1290,6 +1303,7 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
     ("ladder", &[pkg(".", "ladder")]),
     ("morphism-errors", &[pkg(".", "ladder")]),
     ("render", &[pkg(".", "ladder-render")]),
+    ("input-fault", &[pkg(".", "ladder-render")]),
     ("params", &[pkg(".", "calc-only")]),
     ("two-types", &[pkg(".", "two-types")]),
     (
