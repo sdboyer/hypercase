@@ -46,13 +46,13 @@ func TestJoinedClaims(t *testing.T) {
 	}
 }
 
-// textStaging is a staging that renders a closing's claims as a case's
+// textStaging is a staging that renders a closing's claims as a hypercase's
 // note in a package with the update variable v: of the test echo, in a
 // variant of the perturbation tr, which the package doesn't own.
 func textStaging(v string) *staging {
 	return &staging{
 		r:    &runner{updateVar: v},
-		c:    &anInput{name: archive.NewCaseID("corpus", "twice", archive.PerturbationID("tr", lang.Go), archive.TestID{}).String(), id: archive.PerturbationID("tr", lang.Go), tr: &perturbation{name: "tr"}},
+		c:    &anInput{name: archive.NewHypercaseID("corpus", "twice", archive.PerturbationID("tr", lang.Go), archive.TestID{}).String(), id: archive.PerturbationID("tr", lang.Go), tr: &perturbation{name: "tr"}},
 		test: &aTest{name: "echo"},
 	}
 }
@@ -126,7 +126,7 @@ func TestBrokenClaims(t *testing.T) {
 	t.Parallel()
 	st := textStaging("FIXTURE_UPDATE_GOLDEN")
 	got := st.does(claims{Does: fateBroken + " l2", Reruns: "l2", Unwritten: "l2"})
-	want := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for echo: it reruns l2, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism l2, on echo's path."
+	want := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for echo: it reruns l2, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism l2, on echo's path."
 	if got != want {
 		t.Errorf("a broken fate's sentence is\n%q\nwant\n%q", got, want)
 	}

@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
-	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/crosscheck/langs"
+	"github.com/sdboyer/hypercase/internal/hypercases"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	introot "github.com/sdboyer/hypercase/internal/root"
@@ -23,7 +23,7 @@ import (
 )
 
 // A snapshot is a corpus root as one revision commits it: its registries,
-// and the inputs and cases of the archives in the corpora they declare.
+// and the inputs and hypercases of the archives in the corpora they declare.
 type snapshot struct {
 	// cmd is the command that loads it, report or view, which its
 	// problems name, and compares records that the command compares the
@@ -56,18 +56,18 @@ type snapshot struct {
 	// fileMorphisms is what the registries say of the tests over each
 	// corpus, as registry.Declared.FileMorphisms reads them, as hypercase
 	// strip and the root-package check read them: whether each is a file
-	// morphism, whose case commits a product under via/<morphism>/<lang>/.
+	// morphism, whose hypercase commits a product under via/<morphism>/<lang>/.
 	fileMorphisms map[string]map[archive.TestID]bool
 	inputs        map[inputKey]*inputAt
-	cases         map[caseKey]*caseAt
+	hypercases    map[hypercaseKey]*hypercaseAt
 	// usedMorphisms are the morphisms packages only use, which no
 	// package owns, which skip nothing, as every morphism.
 	usedMorphisms map[archive.TestID]bool
-	gaps          map[caseKey]string // the text of the gap that marks a case
-	gapAt         map[caseKey]string // where that gap is, as a problem names it
-	// shared holds the hand-written variants' cases that a variant/* line
+	gaps          map[hypercaseKey]string // the text of the gap that marks a hypercase
+	gapAt         map[hypercaseKey]string // where that gap is, as a problem names it
+	// shared holds the hand-written variants' hypercases that a variant/* line
 	// of the base's marks.
-	shared map[caseKey]bool
+	shared map[hypercaseKey]bool
 	// sections holds each archive's sections, by their whole names, which
 	// a range names, and archives each archive as parsed, its sections in
 	// their order.
@@ -77,11 +77,11 @@ type snapshot struct {
 	// out, each with a problem that says why, by name.
 	dropped  map[archiveKey]map[string]bool
 	problems []Problem
-	// leftOut records the cases whose product the report leaves out: those
+	// leftOut records the hypercases whose product the report leaves out: those
 	// with a member under via/<morphism>/ in a packed file that no
 	// update writes, as a revision whose registries declare no file
 	// morphism of that name over the corpus has.
-	leftOut map[caseKey]bool
+	leftOut map[hypercaseKey]bool
 	// checks holds the description of each corpus check a registry lists,
 	// findings each check's findings, as its findings file holds them, and
 	// unread the checks whose findings the report can't read: a listed
@@ -130,11 +130,11 @@ type inputKey struct {
 }
 
 // id is the input's address.
-func (k inputKey) id() archive.CaseID {
-	return archive.NewCaseID(k.corpus, k.archive, k.in, archive.TestID{})
+func (k inputKey) id() archive.HypercaseID {
+	return archive.NewHypercaseID(k.corpus, k.archive, k.in, archive.TestID{})
 }
 
-// String is the input's address, as a case's name has it.
+// String is the input's address, as a hypercase's name has it.
 func (k inputKey) String() string { return k.id().String() }
 
 // compare orders inputs by corpus, then archive, then as
@@ -148,18 +148,18 @@ func (k inputKey) compare(o inputKey) int {
 	)
 }
 
-type caseKey struct {
+type hypercaseKey struct {
 	c    inputKey
 	test archive.TestID
 }
 
-func (k caseKey) compare(o caseKey) int {
+func (k hypercaseKey) compare(o hypercaseKey) int {
 	return cmp.Or(k.c.compare(o.c), k.test.Compare(o.test))
 }
 
-// id is the case's address.
-func (k caseKey) id() archive.CaseID {
-	return archive.NewCaseID(k.c.corpus, k.c.archive, k.c.in, k.test)
+// id is the hypercase's address.
+func (k hypercaseKey) id() archive.HypercaseID {
+	return archive.NewHypercaseID(k.c.corpus, k.c.archive, k.c.in, k.test)
 }
 
 type inputAt struct {
@@ -186,29 +186,29 @@ const (
 	Kept  = "kept"  // the perturbation keeps it, and the base states it
 )
 
-// A caseAt is a case's committed files: its outcome, its inputs file, the
+// A hypercaseAt is a hypercase's committed files: its outcome, its inputs file, the
 // rest of its files under out/<test>/<lang>/, and, for a file morphism's
-// case, its product under via/<test>/<lang>/. A case exists at a revision
+// hypercase, its product under via/<test>/<lang>/. A hypercase exists at a revision
 // when its outcome file does.
-type caseAt struct {
-	// known records that the case's outcome file is read. addArchive
-	// leaves no case without one in the snapshot.
+type hypercaseAt struct {
+	// known records that the hypercase's outcome file is read. addArchive
+	// leaves no hypercase without one in the snapshot.
 	known   bool
 	outcome archive.Outcome
 	line    string            // the outcome file, less its newline
 	files   map[string][]byte // by path under out/<test>/<lang>/, less outcome and inputs
 	product map[string][]byte // by path under via/<test>/<lang>/
-	// inputs is the case's inputs file, or nil where it has none.
+	// inputs is the hypercase's inputs file, or nil where it has none.
 	inputs *inputsFile
 }
 
-// An inputsFile is a case's inputs file: its bytes, and its reverse maps,
+// An inputsFile is a hypercase's inputs file: its bytes, and its reverse maps,
 // by the file each maps, a product's file as via/<test>/<lang>/<path>:
-// in maps, each as revmap.File.Resolve resolves it in the case's language,
+// in maps, each as revmap.File.Resolve resolves it in the hypercase's language,
 // naming the sections the archive commits, which the report shows, and in
 // written, each as the file writes it, its ranges in the same order. maps
 // and written are nil where the report shows none of them: where the file
-// doesn't parse, or the case didn't run.
+// doesn't parse, or the hypercase didn't run.
 type inputsFile struct {
 	data          []byte
 	maps, written map[string]revmap.File
@@ -231,9 +231,9 @@ func (in *inputsFile) less(prefix string) []byte {
 	return revmap.Format(files)
 }
 
-// ran reports whether the case ran: whether it is passed, failed or
+// ran reports whether the hypercase ran: whether it is passed, failed or
 // panicked, and so has an inputs file.
-func (c *caseAt) ran() bool {
+func (c *hypercaseAt) ran() bool {
 	return c.outcome.State != archive.Skipped && c.outcome.State != archive.Stopped
 }
 
@@ -247,39 +247,39 @@ func (s *snapshot) noProbe(id archive.TestID) bool {
 	return s.usedMorphisms[id]
 }
 
-// runs reports whether a run runs a case: one that ran, or one whose
+// runs reports whether a run runs a hypercase: one that ran, or one whose
 // outcome says skipped under a test that skips nothing, which the run runs
 // and whose outcome it fails.
-func (s *snapshot) runs(ck caseKey, c *caseAt) bool {
+func (s *snapshot) runs(ck hypercaseKey, c *hypercaseAt) bool {
 	return c.ran() || (c.outcome.State == archive.Skipped && s.noProbe(ck.test))
 }
 
-// A verdict is how the run judges a case as committed. The view's model,
+// A verdict is how the run judges a hypercase as committed. The view's model,
 // the report's matrix and its changes all read it, so they agree.
 type verdict struct {
-	// fails records that the run fails the case: its outcome says failed
+	// fails records that the run fails the hypercase: its outcome says failed
 	// or panicked, the test's own verdict, and no gap marks it; it
 	// says skipped under a test that skips nothing, which the run runs and
 	// which can't keep that outcome, whether or not a gap marks it;
 	// or it is closed.
 	fails bool
-	// closed records that a gap marks the case and its test passed,
-	// so the gap is closed, and the run fails the case until the gap is removed.
+	// closed records that a gap marks the hypercase and its test passed,
+	// so the gap is closed, and the run fails the hypercase until the gap is removed.
 	closed bool
-	// knownGap records that the case is a known gap: a gap marks a
-	// case the run runs, and judges failed, its test's failure known to be
+	// knownGap records that the hypercase is a known gap: a gap marks a
+	// hypercase the run runs, and judges failed, its test's failure known to be
 	// wrong.
 	knownGap bool
-	// misplaced records that a gap marks a case that ran nothing,
+	// misplaced records that a gap marks a hypercase that ran nothing,
 	// which the run refuses: one the probe skipped, or where the input
-	// stopped. Such a gap neither fails the case nor makes it a known gap.
+	// stopped. Such a gap neither fails the hypercase nor makes it a known gap.
 	misplaced bool
 }
 
-// judge returns how the run judges a case as the snapshot commits it, or
-// no verdict for a case that isn't.
-func (s *snapshot) judge(ck caseKey) verdict {
-	c := s.cases[ck]
+// judge returns how the run judges a hypercase as the snapshot commits it, or
+// no verdict for a hypercase that isn't.
+func (s *snapshot) judge(ck hypercaseKey) verdict {
+	c := s.hypercases[ck]
 	if c == nil {
 		return verdict{}
 	}
@@ -288,7 +288,7 @@ func (s *snapshot) judge(ck caseKey) verdict {
 		if !s.runs(ck, c) {
 			return verdict{misplaced: true}
 		}
-		// A case the run runs that says skipped is under a test with no
+		// A hypercase the run runs that says skipped is under a test with no
 		// probe.
 		closed := state == archive.Passed
 		fails := closed || state == archive.Skipped
@@ -303,13 +303,13 @@ func (s *snapshot) judge(ck caseKey) verdict {
 	return verdict{}
 }
 
-// mapOf returns the reverse map of one of the case's files, by its path
+// mapOf returns the reverse map of one of the hypercase's files, by its path
 // under out/<test>/<lang>/, or as via/<test>/<lang>/<path> for its
 // product's, or nil
-// where the case's inputs file gives none: where the case has none, the
-// report shows none of its maps, or it doesn't map the file. The case may
+// where the hypercase's inputs file gives none: where the hypercase has none, the
+// report shows none of its maps, or it doesn't map the file. The hypercase may
 // be nil. Its ranges name the sections the archive commits them in.
-func (c *caseAt) mapOf(path string) *revmap.File {
+func (c *hypercaseAt) mapOf(path string) *revmap.File {
 	if c == nil || c.inputs == nil {
 		return nil
 	}
@@ -320,9 +320,9 @@ func (c *caseAt) mapOf(path string) *revmap.File {
 	return &f
 }
 
-// writtenOf returns the reverse map of the case's file as mapOf does, but
+// writtenOf returns the reverse map of the hypercase's file as mapOf does, but
 // as the inputs file writes it, with no language in its names.
-func (c *caseAt) writtenOf(path string) *revmap.File {
+func (c *hypercaseAt) writtenOf(path string) *revmap.File {
 	if c.mapOf(path) == nil {
 		return nil
 	}
@@ -494,14 +494,14 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 		fileMorphisms: map[string]map[archive.TestID]bool{},
 		usedMorphisms: map[archive.TestID]bool{},
 		inputs:        map[inputKey]*inputAt{},
-		cases:         map[caseKey]*caseAt{},
-		gaps:          map[caseKey]string{},
-		gapAt:         map[caseKey]string{},
-		shared:        map[caseKey]bool{},
+		hypercases:    map[hypercaseKey]*hypercaseAt{},
+		gaps:          map[hypercaseKey]string{},
+		gapAt:         map[hypercaseKey]string{},
+		shared:        map[hypercaseKey]bool{},
 		sections:      map[archiveKey]map[string][]byte{},
 		archives:      map[archiveKey]*archive.Archive{},
 		dropped:       map[archiveKey]map[string]bool{},
-		leftOut:       map[caseKey]bool{},
+		leftOut:       map[hypercaseKey]bool{},
 		checks:        map[checkKey]string{},
 		findings:      map[checkKey][]string{},
 		unread:        map[checkKey]bool{},
@@ -637,21 +637,21 @@ func (s *snapshot) readHarnessDirs(tree fs.FS, d *registry.Declared, read map[st
 // harness directory that no reader reads.
 const harnessFix = "Delete it, or run hypercase strip, which removes it."
 
-// productOf returns the case whose product the member f of a harness
+// productOf returns the hypercase whose product the member f of a harness
 // directory, by its packed file's path from the top of the repository, a
 // slash and its name, would be a file of, if it is one: a member under
 // via/<morphism>/ of the given archive's packed file.
-func (s *snapshot) productOf(corpus, name, f string) (caseKey, bool) {
+func (s *snapshot) productOf(corpus, name, f string) (hypercaseKey, bool) {
 	for _, g := range s.declared.Regs {
 		rel, ok := strings.CutPrefix(f, path.Join(registry.DirOf(g.Lang, g.Dir), subtree.PackedFile(corpus, name))+"/")
 		if !ok {
 			continue
 		}
 		if m, err := archive.ParseHarnessPath(g.Lang, rel); err == nil && m.Top() == archive.Via {
-			return caseKey{c: inputKey{corpus: corpus, archive: name, in: m.Input()}, test: m.Test()}, true
+			return hypercaseKey{c: inputKey{corpus: corpus, archive: name, in: m.Input()}, test: m.Test()}, true
 		}
 	}
-	return caseKey{}, false
+	return hypercaseKey{}, false
 }
 
 // also returns what, where the command compares the revision with
@@ -663,7 +663,7 @@ func (s *snapshot) also(what string) string {
 	return what
 }
 
-// addArchive reads the inputs and cases of the archive at p, whose bytes
+// addArchive reads the inputs and hypercases of the archive at p, whose bytes
 // are data, merged with the members of its packed files in harness
 // directories in tree, as subtree.ReadDeclared reads them: those the
 // registries say each package's update writes. A section of the archive an
@@ -671,14 +671,14 @@ func (s *snapshot) also(what string) string {
 // and so is each member of a packed file it leaves out. It places each
 // section by its name: an input's in/ sections and its other hand-written
 // sections, and a perturbation's in/ and delete, belong to the input, its
-// out/<test>/<lang>/ sections to its cases, and its via/<morphism>/<lang>/
-// sections, a file morphism's product, to the morphism's case. A
+// out/<test>/<lang>/ sections to its hypercases, and its via/<morphism>/<lang>/
+// sections, a file morphism's product, to the morphism's hypercase. A
 // perturbation's declined section says why the perturbation declines the
 // base, and it places it in no input: the report doesn't show it. A
-// section it can't place is a problem, and so is a case with no outcome
+// section it can't place is a problem, and so is a hypercase with no outcome
 // file, which doesn't exist. It reads what an input states and what a
-// case's outcome is with the archive package's parsers, and fails on a
-// section of those it can't read. A problem names a case's file by its
+// hypercase's outcome is with the archive package's parsers, and fails on a
+// section of those it can't read. A problem names a hypercase's file by its
 // member's name in the archive's packed file in a harness directory.
 func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) error {
 	parsed := archive.Parse(data)
@@ -732,10 +732,10 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 		// name over the corpus, is the members of the packed file in the
 		// harness directory of the package that owns it, which ReadDeclared
 		// read: a member it leaves out, in another, takes nothing from the
-		// case.
+		// hypercase.
 		if k, ok := s.productOf(corpus, name, f); ok && !s.fileMorphisms[corpus][k.test] {
 			s.leftOut[k] = true
-			also = s.also(", and doesn't compare its case's product")
+			also = s.also(", and doesn't compare its hypercase's product")
 		}
 		why := "no update writes the member, by what the registries say"
 		if notText[f] {
@@ -746,7 +746,7 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 	baseKey := inputKey{corpus: corpus, archive: name}
 	s.inputs[baseKey] = &inputAt{path: p, description: strings.TrimSpace(string(a.Comment))}
 	var perturbations []inputKey // the archive's perturbations' variants
-	var inArchive []caseKey      // the archive's cases, in the order found
+	var inArchive []hypercaseKey // the archive's hypercases, in the order found
 	var marking []inputKey       // the variants a gap marks
 	inputOf := func(k inputKey) *inputAt {
 		if s.inputs[k] == nil {
@@ -764,13 +764,13 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 	}
 	cantPlace := func(section string) {
 		dropped[section] = true
-		s.problem(p+", "+section, "the "+s.cmd+" can't place the section in an input or a case, and leaves it out.")
+		s.problem(p+", "+section, "the "+s.cmd+" can't place the section in an input or a hypercase, and leaves it out.")
 	}
-	caseOf := func(ck caseKey) *caseAt {
-		c := s.cases[ck]
+	hypercaseOf := func(ck hypercaseKey) *hypercaseAt {
+		c := s.hypercases[ck]
 		if c == nil {
-			c = &caseAt{files: map[string][]byte{}, product: map[string][]byte{}}
-			s.cases[ck] = c
+			c = &hypercaseAt{files: map[string][]byte{}, product: map[string][]byte{}}
+			s.hypercases[ck] = c
 			inArchive = append(inArchive, ck)
 		}
 		return c
@@ -792,17 +792,17 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 		switch m.Top() {
 		case archive.Out:
 			inputOf(k)
-			c := caseOf(caseKey{c: k, test: m.Test()})
+			c := hypercaseOf(hypercaseKey{c: k, test: m.Test()})
 			switch file := m.Path(); file {
 			case revmap.Name:
 				c.inputs = &inputsFile{data: sec.Data}
 				parsed, err := revmap.Parse(sec.Data)
 				if err != nil {
-					s.problem(p+", "+m.HarnessPath(), fmt.Sprintf("the inputs file can't be read: %v. So the "+s.cmd+" shows no ranges for the case's files.", err))
+					s.problem(p+", "+m.HarnessPath(), fmt.Sprintf("the inputs file can't be read: %v. So the "+s.cmd+" shows no ranges for the hypercase's files.", err))
 					continue
 				}
 				c.inputs.maps, c.inputs.written = map[string]revmap.File{}, map[string]revmap.File{}
-				product := cases.Product(m.Test(), s.fileMorphisms[corpus])
+				product := hypercases.Product(m.Test(), s.fileMorphisms[corpus])
 				for _, f := range parsed {
 					r := f.Resolve(m.Test(), product)
 					c.inputs.maps[r.Path], c.inputs.written[r.Path] = r, f
@@ -820,9 +820,9 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 			c.known, c.outcome, c.line = true, o, o.Line()
 		case archive.Via:
 			// A file of a file morphism's product, which belongs to the
-			// morphism's case.
+			// morphism's hypercase.
 			inputOf(k)
-			caseOf(caseKey{c: k, test: m.Test()}).product[m.Path()] = sec.Data
+			hypercaseOf(hypercaseKey{c: k, test: m.Test()}).product[m.Path()] = sec.Data
 		case archive.In, archive.Delete:
 			// An input, or a variant's deleted inputs.
 			inputOf(k)
@@ -860,14 +860,14 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 			inputOf(k)
 			for _, g := range gaps {
 				if g.Variants {
-					// The line marks hand-written variants' cases by their
+					// The line marks hand-written variants' hypercases by their
 					// failure files, which sharedGaps reads once every
 					// section is placed. The base's own line for its test
 					// names the test too.
 					continue
 				}
 				where := fmt.Sprintf("%s, %s, line %d", p, sec.Name, g.Line)
-				ck := caseKey{c: k, test: g.Test}
+				ck := hypercaseKey{c: k, test: g.Test}
 				if g.MarksVariant() {
 					// The line marks the perturbation's variant itself,
 					// which is shown even where it has no sections.
@@ -880,7 +880,7 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 					continue
 				}
 				if !g.Perturbation.IsBase() {
-					// The line is the base's, and marks a case of the
+					// The line is the base's, and marks a hypercase of the
 					// perturbation's variant, which is shown even where the
 					// variant has no sections.
 					ck.c = inputKey{corpus: corpus, archive: name, in: g.Perturbation}
@@ -898,11 +898,11 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 		}
 	}
 	for _, ck := range inArchive {
-		c := s.cases[ck]
+		c := s.hypercases[ck]
 		if c.known {
 			continue
 		}
-		// The case's files are under out/<test>/<lang>/, and a file
+		// The hypercase's files are under out/<test>/<lang>/, and a file
 		// morphism's product under via/<test>/<lang>/.
 		var dirs []string
 		has := "files"
@@ -911,12 +911,12 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 		}
 		if len(c.product) > 0 {
 			dirs = append(dirs, viaDir(ck))
-			has = "files and its product,"
+			has = "files and a product,"
 			if len(c.files) == 0 && c.inputs == nil {
-				has = "its product"
+				has = "a product"
 			}
 		}
-		s.problem(p+", "+strings.Join(dirs, " and "), "the case has "+has+" and no outcome file. A case exists where its outcome file does, so the "+s.cmd+" shows no case here.")
+		s.problem(p+", "+strings.Join(dirs, " and "), "the archive commits "+has+" and no outcome file. A hypercase exists where its outcome file does, so the "+s.cmd+" shows no hypercase here.")
 		for f := range c.files {
 			dropped[ck.c.in.Out(ck.test, f).String()] = true
 		}
@@ -926,10 +926,10 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 		for f := range c.product {
 			dropped[ck.c.in.Via(ck.test, f).String()] = true
 		}
-		delete(s.cases, ck)
+		delete(s.hypercases, ck)
 	}
 	for _, ck := range inArchive {
-		if c := s.cases[ck]; c != nil {
+		if c := s.hypercases[ck]; c != nil {
 			s.checkInputs(p, ck, c)
 		}
 	}
@@ -977,21 +977,21 @@ func (s *snapshot) judgeVariantGaps(corpus, name string, a *archive.Archive, mar
 	}
 }
 
-// sharedGaps records the cases of an archive's hand-written variants that
-// the base's variant/* lines mark, as cases.Marks reads them from the
+// sharedGaps records the hypercases of an archive's hand-written variants that
+// the base's variant/* lines mark, as hypercases.Marks reads them from the
 // failure files the archive commits, and a problem for each such line that
 // marks none, which the run fails. p is the archive's path.
 func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
-	marked := map[int]bool{} // the lines of the base's gaps that mark a variant's case
-	marks := cases.Marks(a)
+	marked := map[int]bool{} // the lines of the base's gaps that mark a variant's hypercase
+	marks := hypercases.Marks(a)
 	for c, m := range marks {
 		if c.Input.Kind() != archive.Variant || m.Gaps != archive.Gaps {
 			continue
 		}
 		marked[m.Line] = true
-		ck := caseKey{c: inputKey{corpus: corpus, archive: name, in: c.Input}, test: c.Test}
-		if _, ok := s.cases[ck]; !ok {
-			// The report leaves the case out, as one with files and no
+		ck := hypercaseKey{c: inputKey{corpus: corpus, archive: name, in: c.Input}, test: c.Test}
+		if _, ok := s.hypercases[ck]; !ok {
+			// The report leaves the hypercase out, as one with files and no
 			// outcome, so it shows no gap on it.
 			continue
 		}
@@ -1003,50 +1003,50 @@ func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
 		if !g.Variants || marked[g.Line] {
 			continue
 		}
-		why := fmt.Sprintf("no hand-written variant's case of %s that the variant's own gaps don't mark commits the base's failure", g.Test)
+		why := fmt.Sprintf("no hand-written variant's hypercase of %s that the variant's own gaps don't mark commits the base's failure", g.Test)
 		base, ok := a.Section(archive.InputID{}.Out(g.Test, archive.FailureFile).String())
 		switch {
 		case !ok:
-			why = fmt.Sprintf("the base's case of %s commits no failure", g.Test)
+			why = fmt.Sprintf("the base's hypercase of %s commits no failure", g.Test)
 		case slices.ContainsFunc(a.Variants(), func(v archive.VariantInput) bool {
-			_, own := marks[cases.Case{Input: v.ID, Test: g.Test}]
+			_, own := marks[hypercases.Hypercase{Input: v.ID, Test: g.Test}]
 			got, has := a.Section(v.ID.Out(g.Test, archive.FailureFile).String())
-			return v.ID.Kind() == archive.Variant && !own && has && bytes.Equal(got, base) && cases.CommitsPanic(a, v.ID, g.Test)
+			return v.ID.Kind() == archive.Variant && !own && has && bytes.Equal(got, base) && hypercases.CommitsPanic(a, v.ID, g.Test)
 		}):
-			why = fmt.Sprintf("each hand-written variant's case of %s that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark", g.Test)
+			why = fmt.Sprintf("each hand-written variant's hypercase of %s that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark", g.Test)
 		}
-		s.problem(fmt.Sprintf("%s, %s, line %d", p, archive.Gaps, g.Line), fmt.Sprintf("the line marks the case of %s in each hand-written variant whose failure is the base's, and it marks none: %s. The run fails such a line.", g.Test, why))
+		s.problem(fmt.Sprintf("%s, %s, line %d", p, archive.Gaps, g.Line), fmt.Sprintf("the line marks the hypercase of %s in each hand-written variant whose failure is the base's, and it marks none: %s. The run fails such a line.", g.Test, why))
 	}
 }
 
-// checkInputs records a problem for each way a case's inputs file
-// disagrees with the case: a case the run runs (snapshot.runs) and has
-// none; one beside a case it doesn't run, whose maps the report shows none
-// of; and, in one the report reads, each file it maps that the case lacks,
-// each of the case's files it doesn't map but its failure file, which no
+// checkInputs records a problem for each way a hypercase's inputs file
+// disagrees with the hypercase: a hypercase the run runs (snapshot.runs) and has
+// none; one beside a hypercase it doesn't run, whose maps the report shows none
+// of; and, in one the report reads, each file it maps that the hypercase lacks,
+// each of the hypercase's files it doesn't map but its failure file, which no
 // inputs file maps, and each range that names a section the archive
 // doesn't hold, or lines past its last. A product's files are mapped as
 // revmap.Product names them. Each problem names a file and a section as
 // the inputs file names them, with no language in the name, and a file of
-// the case it doesn't map as revmap.Product names a product's; one an
+// the hypercase it doesn't map as revmap.Product names a product's; one an
 // inputs file names as it did before registry format 22, with a language
 // in the name, which resolves to no file or section, has a problem that
-// says how to name it, as a case a gap marks keeps such a file, which no
+// says how to name it, as a hypercase a gap marks keeps such a file, which no
 // update rewrites. p is the archive's path.
-func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
+func (s *snapshot) checkInputs(p string, ck hypercaseKey, c *hypercaseAt) {
 	dir := p + ", " + outDir(ck)
 	switch {
 	case c.inputs == nil && s.runs(ck, c):
 		if !c.ran() {
-			s.problem(dir, fmt.Sprintf("the case is %s, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State))
+			s.problem(dir, fmt.Sprintf("the hypercase is %s, under a test that skips no input, so a run runs it, and it has no inputs file, which every hypercase a run runs has. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State))
 			return
 		}
-		s.problem(dir, fmt.Sprintf("the case is %s, and has no inputs file, which every case that ran has. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State))
+		s.problem(dir, fmt.Sprintf("the hypercase is %s, and has no inputs file, which every hypercase that ran has. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State))
 		return
 	case c.inputs == nil:
 		return
 	case !s.runs(ck, c):
-		s.problem(dir+revmap.Name, fmt.Sprintf("the case is %s, and a case that didn't run has no inputs file, so the "+s.cmd+" shows no ranges from it.", c.outcome.State))
+		s.problem(dir+revmap.Name, fmt.Sprintf("the hypercase is %s, and a hypercase that didn't run has no inputs file, so the "+s.cmd+" shows no ranges from it.", c.outcome.State))
 		s.dropped[archiveKey{corpus: ck.c.corpus, archive: ck.c.archive}][ck.c.in.Out(ck.test, revmap.Name).String()] = true
 		c.inputs.maps, c.inputs.written = nil, nil
 		return
@@ -1055,7 +1055,7 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	}
 	// An inputs file maps a product's files by the base's via/ names,
 	// which resolve to the base's sections. files names each file of the
-	// case by the section it resolves to, as the inputs file names it.
+	// hypercase by the section it resolves to, as the inputs file names it.
 	via := archive.InputID{}.ViaDir(ck.test)
 	files := map[string]string{}
 	for f := range c.files {
@@ -1076,10 +1076,10 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 		case files[f] != "":
 		case ok && w.Path != f && files[w.Path] != "":
 			old[w.Path] = true
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, which names the case's file as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no ranges for it. %s, name the file %s.", w.Path, keptInputs, revmap.Product(archive.InputID{}, ck.test.Name(), p)))
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, which names the hypercase's file as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no ranges for it. %s, name the file %s.", w.Path, keptInputs, revmap.Product(archive.InputID{}, ck.test.Name(), p)))
 		case s.leftOut[ck] && strings.HasPrefix(w.Path, productPrefix(ck.test)):
 		default:
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the case has no such file.", w.Path))
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the hypercase has no such file.", w.Path))
 		}
 		for i, r := range c.inputs.maps[f].Ranges {
 			why := badRange(r, w.Ranges[i].Section, sections)
@@ -1100,23 +1100,23 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	}
 	for _, f := range slices.Sorted(maps.Keys(files)) {
 		if _, ok := c.inputs.maps[f]; !ok && !old[f] {
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file doesn't map %s, a file of the case, so the "+s.cmd+" shows no ranges for it.", files[f]))
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file doesn't map %s, a file of the hypercase, so the "+s.cmd+" shows no ranges for it.", files[f]))
 		}
 	}
 }
 
 // keptInputs starts the fix of a problem of a name an inputs file writes
 // as it did before registry format 22.
-const keptInputs = "An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file"
+const keptInputs = "An update doesn't rewrite the inputs file of a hypercase a gap marks: in the inputs file"
 
-// outDir and viaDir are the directories of a case's files and of its
+// outDir and viaDir are the directories of a hypercase's files and of its
 // product, in its archive's packed file in a harness directory, as a
 // problem names them: <prefix>out/<test>/ and <prefix>via/<test>/.
-func outDir(ck caseKey) string {
+func outDir(ck hypercaseKey) string {
 	return ck.c.in.HarnessPrefix() + archive.Out + "/" + ck.test.Name() + "/"
 }
 
-func viaDir(ck caseKey) string {
+func viaDir(ck hypercaseKey) string {
 	return ck.c.in.HarnessPrefix() + archive.Via + "/" + ck.test.Name() + "/"
 }
 

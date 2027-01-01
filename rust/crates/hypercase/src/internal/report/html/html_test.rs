@@ -5,7 +5,7 @@ use super::super::{Change, Rank, Report, Segment, Text};
 use super::diff_line;
 use crate::internal::diff;
 
-/// Go: TestHTMLChangeGap. A changed case that a gap marks shows the gap
+/// Go: TestHTMLChangeGap. A changed hypercase that a gap marks shows the gap
 /// under the change, marked as a known gap, with its issue linked.
 #[test]
 fn test_html_change_gap() {
@@ -120,9 +120,9 @@ fn test_diff_line() {
     }
 }
 
-/// Go: TestHTMLChangeGapLabel. A changed case's gap is labelled as
-/// the view labels it: a closed gap where the case's test passed, which the
-/// run fails until the gap is removed; a misplaced gap where the case ran
+/// Go: TestHTMLChangeGapLabel. A changed hypercase's gap is labelled as
+/// the view labels it: a closed gap where the hypercase's test passed, which the
+/// run fails until the gap is removed; a misplaced gap where the hypercase ran
 /// nothing, which the run refuses; and a known gap otherwise.
 #[test]
 fn test_html_change_gap_label() {

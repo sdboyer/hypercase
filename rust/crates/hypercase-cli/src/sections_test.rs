@@ -55,7 +55,7 @@ const RUST_ERROR: &[u8] = b"cycle: A1 \xff B1\n";
 /// The sections fixture: a workspace at the top of its repository, whose
 /// corpus root is its root, with the archive loop of the corpus sheet, as a
 /// person writes it, and the members of its packed files, as the updates
-/// of the Go root package and of the Rust package r write them: the cases
+/// of the Go root package and of the Rust package r write them: the hypercases
 /// of evaluate in each language, a hand-written variant's, extra, the
 /// variant of the perturbation looped, and the decline of the perturbation
 /// emptied. The base's Go error.txt has no final newline, and looped's has
@@ -697,7 +697,7 @@ fn test_readers_on_paths() {
                 "a name that breaks the rule, and no testdata/",
                 Box::new(|td, _, _, _| remove_all(td)),
                 &format!(
-                    "$P: the archive's name, \"Loop\", breaks the naming rule: {}, so none of its cases run, and no update writes its files, so no run reads it as an input.\nRename the archive.",
+                    "$P: the archive's name, \"Loop\", breaks the naming rule: {}, so no test runs on it, and no update writes its files, so no run reads it as an input.\nRename the archive.",
                     archive::NAME_RULE
                 ),
             )

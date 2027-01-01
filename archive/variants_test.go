@@ -93,8 +93,8 @@ func TestVariantsWellFormed(t *testing.T) {
 	if len(gaps) != 1 || gaps[0].Perturbation != PerturbationID("renamed", lang.Go) || gaps[0].Test != NewTestID("evaluate", lang.Go) || gaps[0].Text != "A2 prints as 6.0. Waits on sheets#9." {
 		t.Errorf("the base's gaps are %+v", gaps)
 	}
-	if got := gaps[0].Case(); got != "perturbation/renamed/go evaluate/go" {
-		t.Errorf("the gap's case is %q", got)
+	if got := gaps[0].Hypercase(); got != "perturbation/renamed/go evaluate/go" {
+		t.Errorf("the gap's hypercase is %q", got)
 	}
 
 	views := map[string]map[string]string{
@@ -265,7 +265,7 @@ func TestVariantProblems(t *testing.T) {
 		{"output with no test", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/x --\n1\n", []string{"variant/cycle/out/x: an output belongs under its test and the language of the hypercase that ran it, as variant/cycle/out/<test>/<lang>/<file>"}},
 		{"bad flaws", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/flaws --\nCircular\n", []string{`variant/cycle/flaws, line 1: "Circular" is not one flaw's name`}},
 		{"empty flaws", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/flaws --\n", []string{"variant/cycle/flaws: the section is empty"}},
-		{"perturbation line in a variant's gaps", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped/go calc/go x. Waits on sheets#1.\n", []string{"variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own cases"}},
+		{"perturbation line in a variant's gaps", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped/go calc/go x. Waits on sheets#1.\n", []string{"variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own hypercases"}},
 		{"delete a missing path", "-- variant/missing/delete --\nsheet/C1\n", []string{"variant/missing/delete, line 1: the base has no sheet/C1 to remove"}},
 		{"delete a bad path", "-- variant/missing/delete --\n/sheet/B1\n", []string{`variant/missing/delete, line 1: "/sheet/B1" is not a path in the input view`}},
 		{"delete twice", "-- variant/missing/delete --\nsheet/B1\nsheet/B1\n", []string{"variant/missing/delete, line 2: sheet/B1 is listed twice, on lines 1 and 2"}},
@@ -288,9 +288,9 @@ func TestVariantProblems(t *testing.T) {
 		// A perturbation's variant whose inputs an update removed leaves its
 		// outputs, which are orphans, not a problem of form.
 		{"perturbation leftovers", "-- perturbation/looped/go/out/calc/go/error.txt --\nx\n", nil},
-		// The hypercase that makes a perturbation's variant runs its cases,
+		// The hypercase that makes a perturbation's variant runs its hypercases,
 		// so no test of another language has one there.
-		{"perturbation output of another language", "-- perturbation/looped/go/out/calc/rust/error.txt --\nx\n", []string{"perturbation/looped/go/out/calc/rust/error.txt: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust"}},
+		{"perturbation output of another language", "-- perturbation/looped/go/out/calc/rust/error.txt --\nx\n", []string{"perturbation/looped/go/out/calc/rust/error.txt: the hypercase that makes a perturbation's variant runs its hypercases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust"}},
 		// Update-written sections between an input's hand-written ones don't
 		// split it.
 		{"variant around outputs", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/calc/go/x --\n1\n-- variant/cycle/flaws --\ncircular\n", nil},
@@ -318,15 +318,15 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 	if len(ps) > 0 {
 		t.Fatal(ps)
 	}
-	var cases []string
+	var hypercases []string
 	for _, g := range gaps {
-		cases = append(cases, g.Case()+": "+g.Text)
+		hypercases = append(hypercases, g.Hypercase()+": "+g.Text)
 	}
-	if want := []string{"calc/go: x. Waits on sheets#1.", "perturbation/looped/go calc/go: y. Waits on sheets#2.", "perturbation/renamed/rust calc/rust: z."}; !slices.Equal(cases, want) {
-		t.Errorf("the cases are %q, want %q", cases, want)
+	if want := []string{"calc/go: x. Waits on sheets#1.", "perturbation/looped/go calc/go: y. Waits on sheets#2.", "perturbation/renamed/rust calc/rust: z."}; !slices.Equal(hypercases, want) {
+		t.Errorf("the hypercases are %q, want %q", hypercases, want)
 	}
 	for _, tt := range []struct{ data, want string }{
-		{"perturbation/looped/go calc/go x.\nperturbation/looped/go calc/go y.\n", "gaps, line 2: lines 1 and 2 both mark the case of perturbation/looped/go calc/go"},
+		{"perturbation/looped/go calc/go x.\nperturbation/looped/go calc/go y.\n", "gaps, line 2: lines 1 and 2 both mark the hypercase of perturbation/looped/go calc/go"},
 		{"perturbation/Looped/go calc/go x.\n", `gaps, line 1: the line starts with "perturbation/Looped/go", which is not perturbation/<name>/<lang> for a perturbation's name`},
 		{"perturbation/looped/ calc/go x.\n", `gaps, line 1: the line starts with "perturbation/looped/", which is not perturbation/<name>/<lang> for a perturbation's name`},
 		{"perturbation/looped calc/go x.\n", `gaps, line 1: the line starts with "perturbation/looped", which is not perturbation/<name>/<lang> for a perturbation's name`},
@@ -335,14 +335,14 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 		{"perturbation/looped/go calc x.\n", `gaps, line 1: the line names perturbation/looped/go, then "calc", which is not a test: one is written <name>/<lang>`},
 		{"perturbation/looped/go calc/go\n", "gaps, line 1: the line names perturbation/looped/go calc/go and has no text"},
 		{"perturbation/looped/go\n", `gaps, line 1: the line names perturbation/looped/go, then "", which is not a test: one is written <name>/<lang>`},
-		{"perturbation/looped/rust calc/go x.\n", "gaps, line 1: the line names perturbation/looped/rust, then calc/go, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is calc/rust"},
+		{"perturbation/looped/rust calc/go x.\n", "gaps, line 1: the line names perturbation/looped/rust, then calc/go, a test of another language: the hypercase that makes a perturbation's variant runs its hypercases, so the test is calc/rust"},
 	} {
 		_, ps := ParseGaps([]byte(tt.data))
 		if len(ps) != 1 || ps[0].String() != tt.want && !strings.HasPrefix(ps[0].String(), tt.want) {
 			t.Errorf("ParseGaps(%q) = %v, want %q", tt.data, ps, tt.want)
 		}
 	}
-	// The base's cases and a perturbation's are distinct.
+	// The base's hypercases and a perturbation's are distinct.
 	if _, ps := ParseGaps([]byte("calc/go x.\nperturbation/looped/go calc/go x.\n")); len(ps) > 0 {
 		t.Errorf("a base line and a perturbation line for one test: %v", ps)
 	}
@@ -351,9 +351,9 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 // TestBaseGapsMarkVariants: a line of the base's gaps that names a
 // perturbation's variant, then *, marks the variant itself, whatever the
 // test, in the language of the hypercase that made it. A line whose next
-// word is a test of the variant's language marks that case on the variant,
+// word is a test of the variant's language marks that hypercase on the variant,
 // apart from the variant's own line; one whose next word is neither, a
-// test's name with a typo among them, is a problem. Each line is its Case,
+// test's name with a typo among them, is a problem. Each line is its Hypercase,
 // one space and its text.
 func TestBaseGapsMarkVariants(t *testing.T) {
 	gaps, ps := ParseGaps([]byte("perturbation/looped/go * looped declines the base. Waits on sheets#11.\nperturbation/looped/go calc/go y.\nperturbation/renamed/rust * calc/go is the wrong word. Waits on sheets#12.\n"))
@@ -362,9 +362,9 @@ func TestBaseGapsMarkVariants(t *testing.T) {
 	}
 	var got []string
 	for _, g := range gaps {
-		got = append(got, fmt.Sprintf("%s %v %s: %s", g.Case(), g.MarksVariant(), g.Lang(), g.Text))
-		if line := g.Case() + " " + g.Text; line != g.Raw {
-			t.Errorf("line %d is %q, and its Case and text are %q", g.Line, g.Raw, line)
+		got = append(got, fmt.Sprintf("%s %v %s: %s", g.Hypercase(), g.MarksVariant(), g.Lang(), g.Text))
+		if line := g.Hypercase() + " " + g.Text; line != g.Raw {
+			t.Errorf("line %d is %q, and its Hypercase and text are %q", g.Line, g.Raw, line)
 		}
 	}
 	if want := []string{
@@ -383,7 +383,7 @@ func TestBaseGapsMarkVariants(t *testing.T) {
 		{"perturbation/looped/go * \n", "gaps, line 1: the line names perturbation/looped/go * and has no text: say what is right, and the issue it waits on"},
 		{"perturbation/looped/go *  x.\n", "gaps, line 1: the * is followed by more than one space"},
 		{"perturbation/looped/go calc z.\n", `gaps, line 1: the line names perturbation/looped/go, then "calc", which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go; or *, which marks the variant itself`},
-		{"perturbation/looped/go calc/rust x.\n", "gaps, line 1: the line names perturbation/looped/go, then calc/rust, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is calc/go"},
+		{"perturbation/looped/go calc/rust x.\n", "gaps, line 1: the line names perturbation/looped/go, then calc/rust, a test of another language: the hypercase that makes a perturbation's variant runs its hypercases, so the test is calc/go"},
 		{"variant/* * x.\n", `gaps, line 1: the line names variant/*, then "*", which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go`},
 	} {
 		_, ps := ParseGaps([]byte(tt.data))
@@ -391,16 +391,16 @@ func TestBaseGapsMarkVariants(t *testing.T) {
 			t.Errorf("ParseGaps(%q) = %v, want %q", tt.data, ps, tt.want)
 		}
 	}
-	// A hand-written variant's gaps mark its own cases, and no
+	// A hand-written variant's gaps mark its own hypercases, and no
 	// perturbation's variant.
 	_, ps = ParseGapsIn("variant/cycle/gaps", []byte("perturbation/looped/go * x.\n"))
-	if want := "variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own cases. A known gap in a perturbation's variant is a line of the base's gaps"; len(ps) != 1 || ps[0].String() != want {
+	if want := "variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own hypercases. A known gap in a perturbation's variant is a line of the base's gaps"; len(ps) != 1 || ps[0].String() != want {
 		t.Errorf("a variant's line for a perturbation's variant: %v, want %q", ps, want)
 	}
 }
 
 // TestBaseGapsWithVariants: a variant/* line of the base's gaps names a
-// test, whose base's case a line of its own must mark, wherever that line
+// test, whose base's hypercase a line of its own must mark, wherever that line
 // is. It reads apart from a test's name and from a perturbation's line, and
 // a hand-written variant's gaps hold none.
 func TestBaseGapsWithVariants(t *testing.T) {
@@ -410,19 +410,19 @@ func TestBaseGapsWithVariants(t *testing.T) {
 	}
 	var got []string
 	for _, g := range gaps {
-		got = append(got, fmt.Sprintf("%s %v: %s", g.Case(), g.Variants, g.Text))
+		got = append(got, fmt.Sprintf("%s %v: %s", g.Hypercase(), g.Variants, g.Text))
 	}
 	if want := []string{"variant/* calc/go true: x. Waits on sheets#1.", "calc/go false: x. Waits on sheets#1.", "perturbation/looped/go calc/go false: y."}; !slices.Equal(got, want) {
-		t.Errorf("the cases are %q, want %q", got, want)
+		t.Errorf("the hypercases are %q, want %q", got, want)
 	}
 	for _, tt := range []struct{ data, want string }{
-		{"variant/* calc/go x.\n", "gaps, line 1: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's case of calc/go. Add the base's line, or remove this one"},
-		{"perturbation/looped/go calc/go y.\nvariant/* calc/go x.\n", "gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's case of calc/go"},
+		{"variant/* calc/go x.\n", "gaps, line 1: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's hypercase of calc/go. Add the base's line, or remove this one"},
+		{"perturbation/looped/go calc/go y.\nvariant/* calc/go x.\n", "gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's hypercase of calc/go"},
 		// The base's line is a test in one language, and marks no other
-		// language's case.
-		{"calc/rust x.\nvariant/* calc/go x.\n", "gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's case of calc/go"},
+		// language's hypercase.
+		{"calc/rust x.\nvariant/* calc/go x.\n", "gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's hypercase of calc/go"},
 		{"calc/go x.\nvariant/* calc/go x.\nvariant/* calc/go y.\n", "gaps, line 3: lines 2 and 3 are both variant/* calc/go"},
-		{"calc/go x.\nvariant/cycle calc/go x.\n", `gaps, line 2: the line starts with "variant/cycle", which is not variant/*: a hand-written variant's own gaps mark its cases`},
+		{"calc/go x.\nvariant/cycle calc/go x.\n", `gaps, line 2: the line starts with "variant/cycle", which is not variant/*: a hand-written variant's own gaps mark its hypercases`},
 		{"calc/go x.\nvariant/* Calc/go x.\n", `gaps, line 2: the line names variant/*, then "Calc/go", which is not a test: one is written <name>/<lang>`},
 		{"calc/go x.\nvariant/* calc/go\n", "gaps, line 2: the line names variant/* calc/go and has no text"},
 		{"calc/go x.\nvariant/*  calc/go x.\n", `gaps, line 2: the line names variant/*, then "", which is not a test: one is written <name>/<lang>`},
@@ -442,9 +442,9 @@ func TestBaseGapsWithVariants(t *testing.T) {
 	if len(ps) != 2 || ps[0].Line != 1 || ps[1].Line != 2 {
 		t.Errorf("the problems are %v, want one on line 1, then one on line 2", ps)
 	}
-	// A hand-written variant's gaps mark its own cases.
+	// A hand-written variant's gaps mark its own hypercases.
 	_, ps = ParseGapsIn("variant/cycle/gaps", []byte("variant/* calc/go x.\n"))
-	if want := "variant/cycle/gaps, line 1: the line starts with variant/*, and a hand-written variant's gaps mark its own cases. A gap the base's hand-written variants share is a line of the base's gaps"; len(ps) != 1 || ps[0].String() != want {
+	if want := "variant/cycle/gaps, line 1: the line starts with variant/*, and a hand-written variant's gaps mark its own hypercases. A gap the base's hand-written variants share is a line of the base's gaps"; len(ps) != 1 || ps[0].String() != want {
 		t.Errorf("a variant's variant/* line: %v, want %q", ps, want)
 	}
 }

@@ -133,7 +133,7 @@ fn raw_form_pair(p: &Pair) {
     let update = format!("{FIXTURE_UPDATE}=1");
     let update: &[&str] = &[&update];
     let mut errors = Vec::new();
-    // The raw form's registries: an update that runs no case writes them,
+    // The raw form's registries: an update that runs no hypercase writes them,
     // in a sandbox of their own, since it deletes the stale files of its
     // harness directory too, and raw's takes them alone.
     for pkg in &p.raw {

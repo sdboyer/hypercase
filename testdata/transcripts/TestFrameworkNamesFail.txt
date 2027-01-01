@@ -2,15 +2,15 @@ $ go test  # echo
     script/names: The run returns an output at each name the framework owns.
         echo: Does what the input's do/ tree says.
         The test wrote a file at error.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this case.
+        Rename the file. An update writes nothing for this hypercase.
         The test wrote a file at inputs, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this case.
+        Rename the file. An update writes nothing for this hypercase.
         The test wrote a file at outcome, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this case.
+        Rename the file. An update writes nothing for this hypercase.
         The test wrote a file at stderr.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this case.
+        Rename the file. An update writes nothing for this hypercase.
         The test wrote a file at stdout.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this case.
+        Rename the file. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/names
@@ -22,15 +22,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     script/names: The run returns an output at each name the framework owns.
         echo: Does what the input's do/ tree says.
         The test wrote a file at error.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this case.
+        Rename the file. An update writes nothing for this hypercase.
         The test wrote a file at inputs, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this case.
+        Rename the file. An update writes nothing for this hypercase.
         The test wrote a file at outcome, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this case.
+        Rename the file. An update writes nothing for this hypercase.
         The test wrote a file at stderr.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this case.
+        Rename the file. An update writes nothing for this hypercase.
         The test wrote a file at stdout.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this case.
+        Rename the file. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/names

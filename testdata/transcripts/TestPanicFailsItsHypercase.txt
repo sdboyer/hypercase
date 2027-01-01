@@ -2,7 +2,7 @@ $ go test  # echo
     script/boom: The code panics on this sheet.
         echo: Does what the input's do/ tree says.
         echo panicked: index out of range
-        Fix the code. An update writes nothing for this case.
+        Fix the code. An update writes nothing for this hypercase.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -17,7 +17,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     script/boom: The code panics on this sheet.
         echo: Does what the input's do/ tree says.
         echo panicked: index out of range
-        Fix the code. An update writes nothing for this case.
+        Fix the code. An update writes nothing for this hypercase.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -27,7 +27,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
             --- PASS: TestCorpus/script/calm/echo
 FAIL
 [exit 1]
-$ edit testdata/script/boom.txtar  # mark the case as a known gap
+$ edit testdata/script/boom.txtar  # mark the hypercase as a known gap
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus

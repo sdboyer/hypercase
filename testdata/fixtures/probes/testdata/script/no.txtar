@@ -1,4 +1,4 @@
-The probe says no, and the case is skipped, though the input states a flaw echo's test reads.
+The probe says no, and the hypercase is skipped, though the input states a flaw echo's test reads.
 -- in/do/probe --
 already serves 4
 -- flaws --

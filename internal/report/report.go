@@ -2,17 +2,17 @@
 // between two git revisions, read from the repository's object store.
 //
 // It reads registries, archives and corpus checks' findings files, never Go
-// source, and works from the cases' committed outcomes alone: a case exists at
+// source, and works from the hypercases' committed outcomes alone: a hypercase exists at
 // a revision when its outcome file does. It shows each corpus check whose
 // findings changed, and each perturbation's variant whose own gap changed, and
-// ranks the changes: changed outcomes first, then cases that disappeared, then
-// cases whose files changed under the same outcome, then cases whose inputs
-// file alone changed, then cases that appeared, each with a line diff of its
+// ranks the changes: changed outcomes first, then hypercases that disappeared, then
+// hypercases whose files changed under the same outcome, then hypercases whose inputs
+// file alone changed, then hypercases that appeared, each with a line diff of its
 // files, what changed in their reverse maps, and the input lines they come
 // from, and the known gap the change closed, where it closed one. It shows the
 // matrix of each corpus at the second revision, each input with the flaws it
 // states, and, for a perturbation's variant, the gap that marks it, each known
-// gap on the case it marks, linked to its issue, and each case as the run
+// gap on the hypercase it marks, linked to its issue, and each hypercase as the run
 // judges it, as the view does; the descriptions of what the registries and
 // archives declare; and the problems it found, where it doesn't pick. It writes
 // the report as an HTML page, as plain text, or as Markdown for a comment on a
@@ -84,7 +84,7 @@ type Report struct {
 	// VariantGaps are the perturbations' variants whose own gap changed,
 	// by input.
 	VariantGaps []VariantGapChange
-	// Changes are the cases that changed, in rank order, and within a rank
+	// Changes are the hypercases that changed, in rank order, and within a rank
 	// by input, then test.
 	Changes []Change
 	// Matrices are the corpora at B, by name.
@@ -106,22 +106,22 @@ type Problem struct {
 	// the repository, or "" for the corpus root as a whole.
 	Where string
 	Msg   string
-	// Case is, for a gap that marks a case that ran nothing, the
-	// case's address, as the view names it; "" for any other problem.
-	Case string
+	// Hypercase is, for a gap that marks a hypercase that ran nothing, the
+	// hypercase's address, as the view names it; "" for any other problem.
+	Hypercase string
 }
 
-// A Rank is a class of change to a case. The ranks go in the order a
-// report lists them: first the changes to cases that existed at A, then
-// the cases that appeared.
+// A Rank is a class of change to a hypercase. The ranks go in the order a
+// report lists them: first the changes to hypercases that existed at A, then
+// the hypercases that appeared.
 type Rank int
 
 const (
-	OutcomeChanged Rank = iota // the case's outcome differs
-	Disappeared                // the case is only at A
+	OutcomeChanged Rank = iota // the hypercase's outcome differs
+	Disappeared                // the hypercase is only at A
 	BytesChanged               // another of its files differs, under the same outcome
 	RangesChanged              // its inputs file alone differs, under the same outcome
-	Appeared                   // the case is only at B
+	Appeared                   // the hypercase is only at B
 )
 
 // rankNames are the ranks' names, by rank, one for each.
@@ -131,46 +131,46 @@ func (r Rank) String() string {
 	return rankNames[r]
 }
 
-// A Change is one case's change.
+// A Change is one hypercase's change.
 type Change struct {
 	Rank  Rank
 	Input string
-	// Test is the case's test, written <name>/<lang>, and testID the
+	// Test is the hypercase's test, written <name>/<lang>, and testID the
 	// same, as the loader built it.
 	Test   string
 	testID archive.TestID
 	// Before and After are the outcome at A and at B, as the outcome file
-	// holds it less its newline, or "" where the case isn't.
+	// holds it less its newline, or "" where the hypercase isn't.
 	Before, After string
-	// Files are the case's other files that were added, changed or removed,
+	// Files are the hypercase's other files that were added, changed or removed,
 	// or whose reverse maps alone changed, by path, then, for a file
-	// morphism's case, its product's, by path. Its inputs file is none of
+	// morphism's hypercase, its product's, by path. Its inputs file is none of
 	// them.
 	Files []FileChange
 	// Inputs is how its inputs file changed, as a file's How says: added,
-	// changed or removed, or "" where it didn't. Of a file morphism's case
+	// changed or removed, or "" where it didn't. Of a file morphism's hypercase
 	// whose product the report leaves out, its product's maps aren't
 	// compared.
 	Inputs string
-	// Flaws are what the input states, at B, or at A for a case that
+	// Flaws are what the input states, at B, or at A for a hypercase that
 	// disappeared.
 	Flaws []Flaw
-	// Gap is the text of the gap that marks the case, at the same
-	// revision, or nil. GapClosed records that the case's test passed
-	// there, so the gap is closed, and the run fails the case until the
-	// gap is removed (verdict.closed); GapMisplaced, that the case ran nothing
+	// Gap is the text of the gap that marks the hypercase, at the same
+	// revision, or nil. GapClosed records that the hypercase's test passed
+	// there, so the gap is closed, and the run fails the hypercase until the
+	// gap is removed (verdict.closed); GapMisplaced, that the test ran nothing
 	// there, so the run refuses the gap (verdict.misplaced); GapShared,
 	// that the gap is a variant/* gap of the base's, which marks the
-	// case of a hand-written variant whose failure is the base's.
+	// hypercase of a hand-written variant whose failure is the base's.
 	Gap          Text
 	GapClosed    bool
 	GapMisplaced bool
 	GapShared    bool
-	// Closed is the text of the gap that marked the case as a known
-	// gap at A, where the change closed the gap: no gap marks the case at
+	// Closed is the text of the gap that marked the hypercase as a known
+	// gap at A, where the change closed the gap: no gap marks the hypercase at
 	// B, and its outcome there says passed. It is nil otherwise, as it is
-	// for a gap at A that marked no known gap: on no case, on a case that
-	// ran nothing, or on one the run failed, as one whose test passed.
+	// for a gap at A that marked no known gap: on no hypercase, where the test ran
+	// nothing, or on a hypercase the run failed, as one whose test passed.
 	// ClosedShared records that the gap was a variant/* gap of the base's.
 	Closed       Text
 	ClosedShared bool
@@ -239,14 +239,14 @@ func variantGapChanges(a, b *snapshot, links *linker) []VariantGapChange {
 	return out
 }
 
-// A FileChange is one file of a case that changed, by its path under the
+// A FileChange is one file of a hypercase that changed, by its path under the
 // test's directory, or, for a file of a file morphism's product, by its
 // path from the input's via/, as via/<morphism>/<lang>/<path>: its bytes, with a
 // line diff from A to B, or its reverse map alone.
 type FileChange struct {
-	// Path is the file's path in its case's out/ directory, or, for a
-	// file of the case's product, Product, its path under via/, which
-	// starts with via/, the case's test and the test's language.
+	// Path is the file's path in its hypercase's out/ directory, or, for a
+	// file of the hypercase's product, Product, its path under via/, which
+	// starts with via/, the hypercase's test and the test's language.
 	Path    string
 	Product bool
 	How     string // added, changed or removed, or RangesOnly
@@ -480,24 +480,24 @@ func locate(root introot.RepoDir) located { return located{dir: root} }
 // repository.
 func (l located) at(rel string) string { return path.Join(l.dir.Dir(), rel) }
 
-// changes compares every case of the two snapshots, and ranks those that
-// changed. A case whose product either revision leaves out has no product
-// to compare. A case whose files are the same ranks on its inputs file,
+// changes compares every hypercase of the two snapshots, and ranks those that
+// changed. A hypercase whose product either revision leaves out has no product
+// to compare. A hypercase whose files are the same ranks on its inputs file,
 // byte for byte, less the maps of a product either revision leaves out.
 // flaws holds each flaw's description.
 func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
-	keys := map[caseKey]bool{}
-	for k := range a.cases {
+	keys := map[hypercaseKey]bool{}
+	for k := range a.hypercases {
 		keys[k] = true
 	}
-	for k := range b.cases {
+	for k := range b.hypercases {
 		keys[k] = true
 	}
-	sorted := slices.SortedFunc(maps.Keys(keys), caseKey.compare)
+	sorted := slices.SortedFunc(maps.Keys(keys), hypercaseKey.compare)
 
 	var out []Change
 	for _, k := range sorted {
-		ca, cb := a.cases[k], b.cases[k]
+		ca, cb := a.hypercases[k], b.hypercases[k]
 		ch := Change{Input: k.c.String(), Test: k.test.String(), testID: k.test}
 		at := b
 		switch {
@@ -523,7 +523,7 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		}
 		// An inputs file maps a product's files under productPrefix,
 		// which a revision that leaves the product out reads as no
-		// file of the case.
+		// file of the hypercase.
 		var product string
 		if leftOut {
 			product = productPrefix(k.test)
@@ -551,7 +551,7 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 	return out
 }
 
-// inputsChange returns how a case's inputs file changed from a to b, as
+// inputsChange returns how a hypercase's inputs file changed from a to b, as
 // a file's How says, or "" where it didn't: where both are absent, or
 // both present with the same bytes, less the maps of the files under
 // product, where product isn't "".
@@ -569,15 +569,15 @@ func inputsChange(a, b *inputsFile, product string) string {
 	return "changed"
 }
 
-// fileChanges returns a case's files, other than its outcome and its inputs
+// fileChanges returns a hypercase's files, other than its outcome and its inputs
 // file, that differ between two revisions, or whose reverse maps alone
 // do, by path, then its product's, by path, each with its diff and its
 // input lines, when products says to compare them. snaps are the
-// revisions, either of which may lack the case.
-func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
-	cases := [2]*caseAt{snaps[0].cases[k], snaps[1].cases[k]}
+// revisions, either of which may lack the hypercase.
+func fileChanges(snaps [2]*snapshot, k hypercaseKey, products bool) []FileChange {
+	hypercases := [2]*hypercaseAt{snaps[0].hypercases[k], snaps[1].hypercases[k]}
 	var files, product [2]map[string][]byte
-	for i, c := range cases {
+	for i, c := range hypercases {
 		if c != nil {
 			files[i], product[i] = c.files, c.product
 		}
@@ -585,7 +585,7 @@ func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
 	if !products {
 		product = [2]map[string][]byte{}
 	}
-	return append(changedFiles(snaps, cases, k, files, false), changedFiles(snaps, cases, k, product, true)...)
+	return append(changedFiles(snaps, hypercases, k, files, false), changedFiles(snaps, hypercases, k, product, true)...)
 }
 
 // productPrefix is what the path of a file of a file morphism's product
@@ -596,8 +596,8 @@ func productPrefix(morphism archive.TestID) string {
 	return revmap.Product(archive.InputID{}, morphism.Name(), "")
 }
 
-// mapKey is the path a case's inputs file maps the changed file fc under,
-// in the case's reverse maps: its path, or for a file of its product, the
+// mapKey is the path a hypercase's inputs file maps the changed file fc under,
+// in the hypercase's reverse maps: its path, or for a file of its product, the
 // name of the base's via/<morphism>/<lang>/ section that commits it.
 func mapKey(fc FileChange, test archive.TestID) string {
 	if !fc.Product {
@@ -607,12 +607,12 @@ func mapKey(fc FileChange, test archive.TestID) string {
 }
 
 // changedFiles returns the files that differ between two revisions' sets
-// of a case's files, or of its product's, as product says, or whose
+// of a hypercase's files, or of its product's, as product says, or whose
 // reverse maps alone do, by path, each with its diff, what changed in its
 // map and its input lines. A product's file's path is under
-// productPrefix. Either case may be nil.
-func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[string][]byte, product bool) []FileChange {
-	ca, cb := cases[0], cases[1]
+// productPrefix. Either hypercase may be nil.
+func changedFiles(snaps [2]*snapshot, hypercases [2]*hypercaseAt, k hypercaseKey, set [2]map[string][]byte, product bool) []FileChange {
+	ca, cb := hypercases[0], hypercases[1]
 	fa, fb := set[0], set[1]
 	paths := map[string]bool{}
 	for p := range fa {
@@ -647,7 +647,7 @@ func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[st
 		if fc.How != RangesOnly {
 			fc.Diff, fc.Added, fc.Removed, fc.Unaligned = lineDiff(da, db)
 		}
-		fc.Inputs = inputsOf(snaps, cases, k, fc, [2]bool{inA, inB})
+		fc.Inputs = inputsOf(snaps, hypercases, k, fc, [2]bool{inA, inB})
 		out = append(out, fc)
 	}
 	return out

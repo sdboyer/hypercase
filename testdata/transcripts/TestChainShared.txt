@@ -230,7 +230,7 @@ $ go test ./b  # chain-b
 FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar and its files  # restore it
-$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's case has no committed outcome
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's hypercase has no committed outcome
 $ go test ./b  # chain-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.

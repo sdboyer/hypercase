@@ -18,7 +18,7 @@ import (
 // step 11, read from the working tree, is testdata/sheets-find.txt, and,
 // with --json, testdata/sheets-find.json: negative's gaps, the base's and
 // its variants', each with its issue, and the inputs whose parse or calc
-// records S101, each with those cases.
+// records S101, each with those hypercases.
 func TestFindGolden(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -28,7 +28,7 @@ func TestFindGolden(t *testing.T) {
 
 // TestFindModel: find finds what view.Model.Find finds in the model of
 // hypercase view, for each filter given once or more. A test given by its
-// name and language finds that test's cases.
+// name and language finds that test's hypercases.
 func TestFindModel(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -210,7 +210,7 @@ func TestFirstSentence(t *testing.T) {
 }
 
 // TestWriteFound: each part of the text find writes. A closed and a misplaced
-// gap say so, as does a gap the run fails, and a case with no outcome. A gap
+// gap say so, as does a gap the run fails, and a hypercase with no outcome. A gap
 // that marks a perturbation's variant says it marks the variant, and says so
 // where it is a closed gap or the archive doesn't record the variant. The
 // problems come last, each with its place where it has one. A link whose text
@@ -235,7 +235,7 @@ func TestWriteFound(t *testing.T) {
 		},
 		Inputs: []view.FoundInput{
 			{Input: "sheet/twice/variant/cycle", Description: "B1 refers back to A1,\nso the sheet has a cycle; see sheets#3. It has two cells.", Issues: []view.Segment{issue}, Flaws: []view.Stated{{Name: "circular"}, {Name: "dangling"}}},
-			{Input: "sheet/twice/perturbation/renamed/go", Flaws: []view.Stated{{Name: "circular", How: "kept"}}, Cases: []view.FoundCase{
+			{Input: "sheet/twice/perturbation/renamed/go", Flaws: []view.Stated{{Name: "circular", How: "kept"}}, Hypercases: []view.FoundHypercase{
 				{Test: "parse/go", Outcome: "passed"},
 				{Test: "calc/go"},
 			}},
@@ -290,7 +290,7 @@ problems
 
 // TestFindProblems: find lists the problems the loader found, whatever it
 // is asked, after the items: here, that a gap names a test no registry
-// claims, which find lists as a gap on a case with no outcome.
+// claims, which find lists as a gap on a hypercase with no outcome.
 func TestFindProblems(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)

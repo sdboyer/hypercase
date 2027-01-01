@@ -3,11 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::super::hypercase::hypercase_test::{
-    address, go_case, go_id, go_name, go_names, go_test, ranked, sheets,
+use super::super::case::case_test::{
+    address, go_hypercase, go_id, go_name, go_names, go_test, ranked, sheets,
 };
 use super::super::{
-    Archive, BASE, Case, Changes, Corpus, FileDiff, GoneVariant, HAND_VARIANT, HypercaseChange,
+    Archive, BASE, CaseChange, Changes, Corpus, FileDiff, GoneVariant, HAND_VARIANT, Hypercase,
     InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff, MORPHISM, Map,
     MemberChange, Model, Output, PERTURBATION_VARIANT, Package, Path, Range, Removed, Row,
     RowOrder, STAGE_MORPHISM, STAGE_TEST, SUITE, Section, Segment, Source, Stage, StageDiff, Test,
@@ -62,10 +62,10 @@ fn map_of(path: &str, ranges: Vec<Range>) -> Map {
     }
 }
 
-/// A case that passed, with its files, its product and its reverse maps.
-/// Go: layouts' kase.
-fn passed(test: &str, files: &[&str], product: &[&str], maps: Vec<Map>) -> Case {
-    go_case(Case {
+/// A hypercase that passed, with its files, its product and its reverse maps.
+/// Go: layouts' hypercase.
+fn passed(test: &str, files: &[&str], product: &[&str], maps: Vec<Map>) -> Hypercase {
+    go_hypercase(Hypercase {
         test: test.to_owned(),
         present: true,
         outcome: "passed".to_owned(),
@@ -73,7 +73,7 @@ fn passed(test: &str, files: &[&str], product: &[&str], maps: Vec<Map>) -> Case 
         files: strs(files),
         product: strs(product),
         inputs: (!maps.is_empty()).then_some(maps),
-        ..Case::default()
+        ..Hypercase::default()
     })
 }
 
@@ -97,8 +97,15 @@ fn sheet_test(name: &str, kind: &str, morphisms: &[&str]) -> Test {
     })
 }
 
-/// A row of an archive, with its cases.
-fn row(input: &str, archive: &str, prefix: &str, kind: &str, name: &str, cases: Vec<Case>) -> Row {
+/// A row of an archive, with its hypercases.
+fn row(
+    input: &str,
+    archive: &str,
+    prefix: &str,
+    kind: &str,
+    name: &str,
+    hypercases: Vec<Hypercase>,
+) -> Row {
     Row {
         input: input.to_owned(),
         id: address(input),
@@ -106,7 +113,7 @@ fn row(input: &str, archive: &str, prefix: &str, kind: &str, name: &str, cases: 
         prefix: prefix.to_owned(),
         kind: kind.to_owned(),
         name: name.to_owned(),
-        cases,
+        hypercases,
         ..Row::default()
     }
 }
@@ -348,10 +355,10 @@ fn file_diff(path: &str, how: &str, diff: LineDiff) -> FileDiff {
     }
 }
 
-/// Go: TestStagePaths. A case's path is its row's stages from the archive's
+/// Go: TestStagePaths. A hypercase's path is its row's stages from the archive's
 /// input to its test's: the variant's, then each morphism's on the test's
 /// path, farthest first, one stage to each morphism, a file morphism's
-/// with its product and its case's own files alike, as one run writes them.
+/// with its product and its hypercase's own files alike, as one run writes them.
 #[test]
 fn test_stage_paths() {
     let mut m = layouts();
@@ -359,7 +366,7 @@ fn test_stage_paths() {
     let rows = &m.corpora[0].rows;
     let mut got: BTreeMap<String, Vec<Vec<String>>> = BTreeMap::new();
     for r in rows {
-        for c in &r.cases {
+        for c in &r.hypercases {
             got.insert(c.address.clone(), c.paths.clone());
         }
     }
@@ -399,7 +406,7 @@ fn test_stage_paths() {
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
     .collect();
-    assert_eq!(got, want, "the cases' paths");
+    assert_eq!(got, want, "the hypercases' paths");
     let kinds: Vec<String> = rows[0]
         .stages
         .iter()
@@ -416,13 +423,13 @@ fn test_stage_paths() {
         ]),
         "divide's stages"
     );
-    // A value morphism's stage whose case wrote nothing of its own is
+    // A value morphism's stage whose hypercase wrote nothing of its own is
     // opaque, as is one that wrote only its error, which the stage names. A
     // file morphism's stage isn't, as its product is its files: those of
-    // its product first, marked so, then those its case wrote, as an
+    // its product first, marked so, then those its hypercase wrote, as an
     // error.txt.
     let mut m = layouts();
-    m.corpora[0].rows[0].cases[1].files = strs(&["stderr.txt"]);
+    m.corpora[0].rows[0].hypercases[1].files = strs(&["stderr.txt"]);
     m.archives[0]
         .sections
         .push(section("out/layout/go/stderr.txt", "laid out\n"));
@@ -495,7 +502,7 @@ fn test_stage_paths() {
 /// whole file where its source there is one; a range the view shows no
 /// lines of is no source; a value morphism's files, which no inputs map
 /// names, are sources where they meet a later file at the morphism's
-/// input; and a file that comes from all of its case's input comes from
+/// input; and a file that comes from all of its hypercase's input comes from
 /// each file of the input view its test reads.
 #[test]
 fn test_stage_sources() {
@@ -582,18 +589,18 @@ fn test_stage_sources() {
 }
 
 /// Go: TestStageFileMorphism. A file morphism's stage has its product and
-/// its case's own files, a product's file and an own file of one path being
+/// its hypercase's own files, a product's file and an own file of one path being
 /// two, each compared apart since the base. A test past the morphism reads
-/// the product alone, so a file of its case that comes from all of its
+/// the product alone, so a file of its hypercase that comes from all of its
 /// input comes from each of the product's files, and from none of the
-/// morphism's case's own.
+/// morphism's hypercase's own.
 #[test]
 fn test_stage_file_morphism() {
     let model = |own: &str| {
         let mut m = layouts();
         let r = &mut m.corpora[0].rows[0];
-        r.cases[1].files = strs(&["grid.txt"]);
-        r.cases[3].inputs = Some(vec![Map {
+        r.hypercases[1].files = strs(&["grid.txt"]);
+        r.hypercases[3].inputs = Some(vec![Map {
             all: true,
             ..map_of("page.txt", vec![])
         }]);
@@ -637,7 +644,7 @@ fn test_stage_file_morphism() {
 }
 
 /// Go: TestStageFileMorphismMeets. A later file that comes from a file
-/// morphism's product also comes from each of the morphism's case's own
+/// morphism's product also comes from each of the morphism's hypercase's own
 /// files whose sources at the morphism's input view overlap its own
 /// there. Here layout also wrote warnings.txt, from A1's line 1, and
 /// stderr.txt, from C1's; render's page.txt comes from grid.txt's line 2,
@@ -646,7 +653,7 @@ fn test_stage_file_morphism() {
 #[test]
 fn test_stage_file_morphism_meets() {
     let mut m = layouts();
-    let layout = &mut m.corpora[0].rows[0].cases[1];
+    let layout = &mut m.corpora[0].rows[0].hypercases[1];
     layout.files = strs(&["stderr.txt", "warnings.txt"]);
     let maps = layout.inputs.get_or_insert_with(Vec::new);
     maps.push(map_of("stderr.txt", vec![lines_of("in/sheet/C1", 1, 1)]));
@@ -683,10 +690,10 @@ fn test_stage_file_morphism_meets() {
 /// Go: TestStageProductsSame. Of two file morphisms' stages on a path,
 /// each with its product, the later records how its files differ from the
 /// earlier's where their products' files have the same paths, whatever else
-/// each case wrote, and the diff has every file of either. Here relayout, a
+/// each hypercase wrote, and the diff has every file of either. Here relayout, a
 /// file morphism from Grid to Grid on render's path past layout, makes
 /// grid.txt as layout does, a line of it otherwise, and writes stderr.txt
-/// besides, which layout's case doesn't.
+/// besides, which layout's hypercase doesn't.
 #[test]
 fn test_stage_products_same() {
     let mut m = layouts();
@@ -704,9 +711,12 @@ fn test_stage_products_same() {
     m.tests[render].paths.as_mut().unwrap()[0].morphisms =
         go_names(&["relayout", "layout", "parse"]);
     m.corpora[0].tests.push(go_name("relayout"));
-    m.corpora[0].rows[0]
-        .cases
-        .push(passed("relayout", &["stderr.txt"], &["grid.txt"], vec![]));
+    m.corpora[0].rows[0].hypercases.push(passed(
+        "relayout",
+        &["stderr.txt"],
+        &["grid.txt"],
+        vec![],
+    ));
     m.archives[0].sections.extend([
         section("via/relayout/go/grid.txt", "A1\nB2\n"),
         section("out/relayout/go/stderr.txt", "relaid\n"),
@@ -730,7 +740,7 @@ fn test_stage_products_same() {
     assert_eq!(*got, want, "relayout's diffs");
 }
 
-/// A file of a file morphism's case's own that comes from all of its case's
+/// A file of a file morphism's hypercase's own that comes from all of its hypercase's
 /// input view comes from the input view the morphism reads: layout's
 /// error.txt comes from the whole of each of divide's input files, and
 /// meets parse's parsed.txt there, but comes from none of layout's
@@ -738,7 +748,7 @@ fn test_stage_products_same() {
 #[test]
 fn test_stage_file_morphism_own_sources() {
     let mut m = layouts();
-    let layout = &mut m.corpora[0].rows[0].cases[1];
+    let layout = &mut m.corpora[0].rows[0].hypercases[1];
     layout.files = strs(&["error.txt"]);
     layout.inputs.get_or_insert_default().push(Map {
         all: true,
@@ -759,13 +769,13 @@ fn test_stage_file_morphism_own_sources() {
     assert_eq!(got, Some(want), "divide's out/layout's error.txt: from");
 }
 
-/// A file whose case's inputs map names lines of a section, and after them
+/// A file whose hypercase's inputs map names lines of a section, and after them
 /// the whole section, comes from the whole file: divide's formulas.txt,
 /// from line 1 of in/sheet/A1 and then all of it. Not in Go's tests.
 #[test]
 fn test_stage_sources_whole_after_lines() {
     let mut m = layouts();
-    m.corpora[0].rows[0].cases[2].inputs = Some(vec![map_of(
+    m.corpora[0].rows[0].hypercases[2].inputs = Some(vec![map_of(
         "formulas.txt",
         vec![lines_of("in/sheet/A1", 1, 1), lines_of("in/sheet/A1", 0, 0)],
     )]);
@@ -847,7 +857,7 @@ fn diffs_of(s: &Stage) -> Vec<String> {
 #[test]
 fn test_stage_layouts() {
     let mut m = layouts();
-    let parse = &mut m.corpora[0].rows[0].cases[0];
+    let parse = &mut m.corpora[0].rows[0].hypercases[0];
     parse.files = strs(&["input"]);
     parse.inputs = Some(vec![Map {
         all: true,
@@ -866,11 +876,11 @@ fn test_stage_layouts() {
     );
 
     // parse's stage and layout's, after it on layout's path, have no
-    // files: layout's case has no product.
+    // files: layout's hypercase has no product.
     let mut m = layouts();
-    let parse = &mut m.corpora[0].rows[0].cases[0];
+    let parse = &mut m.corpora[0].rows[0].hypercases[0];
     (parse.files, parse.inputs) = (Vec::new(), None);
-    m.corpora[0].rows[0].cases[1].product = Vec::new();
+    m.corpora[0].rows[0].hypercases[1].product = Vec::new();
     m.add_stages();
     let r = &m.corpora[0].rows[0];
     let n = stage_of(r, "out/parse/go").files.len() + stage_of(r, "out/layout/go").files.len();
@@ -928,15 +938,15 @@ fn test_stage_layouts() {
     }
 }
 
-/// Go: TestStagesWithoutCases. A row with no cases has its input view's
+/// Go: TestStagesWithoutHypercases. A row with no hypercases has its input view's
 /// stages still, the input's and its variant's, as a page shows its input
-/// view. A value morphism's stage whose case's only file is an inputs file
+/// view. A value morphism's stage whose hypercase's only file is an inputs file
 /// the run doesn't run beside it is opaque, as the morphism wrote none.
 #[test]
-fn test_stages_without_cases() {
+fn test_stages_without_hypercases() {
     let mut m = layouts();
-    m.corpora[0].rows[1].cases = Vec::new();
-    m.corpora[0].rows[0].cases[0].files = strs(&["inputs"]);
+    m.corpora[0].rows[1].hypercases = Vec::new();
+    m.corpora[0].rows[0].hypercases[0].files = strs(&["inputs"]);
     m.add_stages();
     let ids: Vec<&str> = m.corpora[0].rows[1]
         .stages
@@ -966,8 +976,8 @@ fn test_stages_without_cases() {
 fn test_stage_since() {
     let (mut base, mut head) = (layouts(), layouts());
     let divide = &mut head.corpora[0].rows[0];
-    divide.cases[2].files = Vec::new(); // format's formulas.txt, gone
-    divide.cases[3].files = strs(&["extra.txt", "page.txt"]); // render's extra.txt, added
+    divide.hypercases[2].files = Vec::new(); // format's formulas.txt, gone
+    divide.hypercases[3].files = strs(&["extra.txt", "page.txt"]); // render's extra.txt, added
     let mut secs = Vec::new();
     for mut sec in head.archives[0].sections.clone() {
         match sec.name.as_str() {
@@ -1136,12 +1146,12 @@ fn test_line_diff() {
     );
 }
 
-/// A case of the grid model, which passed with no files.
-fn grid_case(test: &str) -> Case {
+/// A hypercase of the grid model, which passed with no files.
+fn grid_hypercase(test: &str) -> Hypercase {
     passed(test, &[], &[], vec![])
 }
 
-/// A model of one corpus whose cases open in some of three suites' tests:
+/// A model of one corpus whose hypercases open in some of three suites' tests:
 /// x's base opens in a and c, its variant v in a and b, and y's base in b
 /// and c. Go: grid.
 pub(crate) fn grid() -> Model {
@@ -1173,7 +1183,7 @@ pub(crate) fn grid() -> Model {
                     "",
                     BASE,
                     "",
-                    vec![grid_case("a"), grid_case("c")],
+                    vec![grid_hypercase("a"), grid_hypercase("c")],
                 ),
                 row(
                     "sheet/x/variant/v",
@@ -1181,7 +1191,7 @@ pub(crate) fn grid() -> Model {
                     "variant/v/",
                     HAND_VARIANT,
                     "v",
-                    vec![grid_case("a"), grid_case("b")],
+                    vec![grid_hypercase("a"), grid_hypercase("b")],
                 ),
                 row(
                     "sheet/y",
@@ -1189,7 +1199,7 @@ pub(crate) fn grid() -> Model {
                     "",
                     BASE,
                     "",
-                    vec![grid_case("b"), grid_case("c")],
+                    vec![grid_hypercase("b"), grid_hypercase("c")],
                 ),
             ],
             ..Corpus::default()
@@ -1210,7 +1220,7 @@ pub(crate) fn grid() -> Model {
     }
 }
 
-/// Each case's neighbours, by address, once the model has its matrix, its
+/// Each hypercase's neighbours, by address, once the model has its matrix, its
 /// stages and its neighbours.
 fn neighbours(mut m: Model) -> BTreeMap<String, Option<Vec<String>>> {
     m.matrix = Some(new_matrix(&m));
@@ -1218,7 +1228,7 @@ fn neighbours(mut m: Model) -> BTreeMap<String, Option<Vec<String>>> {
     m.navigate();
     let mut got = BTreeMap::new();
     for r in &m.corpora[0].rows {
-        for c in &r.cases {
+        for c in &r.hypercases {
             got.insert(c.address.clone(), c.neighbours.clone());
         }
     }
@@ -1233,10 +1243,10 @@ fn want_neighbours(entries: &[(&str, [&str; 4])]) -> BTreeMap<String, Option<Vec
         .collect()
 }
 
-/// A hypercase's change of one member, whose bytes changed, under a test of
+/// A case's change of one member, whose bytes changed, under a test of
 /// the Go registries' name.
-fn bytes_changed(archive: &str, test: &str, input: &str) -> HypercaseChange {
-    HypercaseChange {
+fn bytes_changed(archive: &str, test: &str, input: &str) -> CaseChange {
+    CaseChange {
         archive: archive.to_owned(),
         test: go_name(test),
         members: vec![MemberChange {
@@ -1244,7 +1254,7 @@ fn bytes_changed(archive: &str, test: &str, input: &str) -> HypercaseChange {
             kinds: strs(&[KIND_BYTES]),
             ..MemberChange::default()
         }],
-        ..HypercaseChange::default()
+        ..CaseChange::default()
     }
 }
 
@@ -1275,7 +1285,7 @@ fn test_order(name: &str, gone: bool) -> TestOrder {
     }
 }
 
-/// Go: TestNavigate. A case's neighbours are the nearest cases a page opens
+/// Go: TestNavigate. A hypercase's neighbours are the nearest hypercases a page opens
 /// above it, below it, before it and after it, past those it doesn't, in
 /// the matrix's order, or, given changes, in theirs.
 #[test]
@@ -1304,10 +1314,10 @@ fn test_navigate() {
     // Given changes, y comes first, then x's variant v, which changed,
     // then x's base; and the tests c, a, b. Only y's c and b and v's b
     // changed, so the neighbours are only those, the nearest that changed;
-    // a case that didn't change has them too.
+    // a hypercase that didn't change has them too.
     let mut m = grid();
     m.changes = Some(Changes {
-        hypercases: vec![
+        cases: vec![
             bytes_changed("testdata/sheet/y.txtar", "c", "sheet/y"),
             bytes_changed("testdata/sheet/y.txtar", "b", "sheet/y"),
             bytes_changed("testdata/sheet/x.txtar", "b", "sheet/x/variant/v"),
@@ -1359,15 +1369,15 @@ fn test_navigate() {
         ..m.tests[1].clone()
     });
     m.corpora[0].tests.push(rb.to_string());
-    m.corpora[0].rows[2].cases.push(Case {
+    m.corpora[0].rows[2].hypercases.push(Hypercase {
         test: rb.to_string(),
         test_id: rb.clone(),
-        ..grid_case("b")
+        ..grid_hypercase("b")
     });
     let mut rust_b = bytes_changed("testdata/sheet/y.txtar", "b", "sheet/y");
     rust_b.test = rb.to_string();
     m.changes = Some(Changes {
-        hypercases: vec![
+        cases: vec![
             bytes_changed("testdata/sheet/y.txtar", "b", "sheet/y"),
             rust_b,
             bytes_changed("testdata/sheet/y.txtar", "c", "sheet/y"),
@@ -1422,7 +1432,7 @@ fn test_navigate() {
             "given changes of a test in two languages, {address}'s neighbours"
         );
     }
-    // Given changes where no hypercase changed, no case has a neighbour.
+    // Given changes where no case changed, no hypercase has a neighbour.
     let mut m = grid();
     m.changes = Some(Changes {
         rows: vec![RowOrder {
@@ -1454,10 +1464,10 @@ fn test_navigate() {
 }
 
 /// Go: TestNavigateLanguages. A perturbation's variants of every language
-/// are one row, as a page draws them, so before and after a case of one
-/// language's variant is the case of another language's variant beside it,
+/// are one row, as a page draws them, so before and after a hypercase of one
+/// language's variant is the hypercase of another language's variant beside it,
 /// as on the base's row. Here y's perturbation p made a variant in Go,
-/// which a and c have cases of, and one in Rust, which Rust's b has a case
+/// which a and c have hypercases of, and one in Rust, which Rust's b has a hypercase
 /// of, and the matrix orders Rust's b between Go's b and c.
 #[test]
 fn test_navigate_languages() {
@@ -1469,23 +1479,23 @@ fn test_navigate_languages() {
         ..m.tests[1].clone()
     });
     m.corpora[0].tests.push(rb.to_string());
-    let variant = |lang: &str, cases: Vec<Case>| {
+    let variant = |lang: &str, hypercases: Vec<Hypercase>| {
         row(
             &format!("sheet/y/perturbation/p/{lang}"),
             "testdata/sheet/y.txtar",
             &format!("perturbation/p/{lang}/"),
             PERTURBATION_VARIANT,
             "p",
-            cases,
+            hypercases,
         )
     };
-    let rust_b = Case {
+    let rust_b = Hypercase {
         test: rb.to_string(),
         test_id: rb.clone(),
-        ..grid_case("b")
+        ..grid_hypercase("b")
     };
     m.corpora[0].rows.extend([
-        variant("go", vec![grid_case("a"), grid_case("c")]),
+        variant("go", vec![grid_hypercase("a"), grid_hypercase("c")]),
         variant("rust", vec![rust_b]),
     ]);
     let got = neighbours(m);
@@ -1538,7 +1548,7 @@ fn test_navigate_gone_variant() {
         "perturbation/p/go/",
         PERTURBATION_VARIANT,
         "p",
-        vec![grid_case("c")],
+        vec![grid_hypercase("c")],
     ));
     let member = |input: &str| MemberChange {
         input: input.to_owned(),
@@ -1546,11 +1556,11 @@ fn test_navigate_gone_variant() {
         ..MemberChange::default()
     };
     m.changes = Some(Changes {
-        hypercases: vec![HypercaseChange {
+        cases: vec![CaseChange {
             archive: archive.to_owned(),
             test: go_name("c"),
             members: vec![member("sheet/y"), member(input)],
-            ..HypercaseChange::default()
+            ..CaseChange::default()
         }],
         rows: vec![RowOrder {
             group: 0,
@@ -1597,14 +1607,14 @@ fn test_navigate_gone_variant() {
     }
 }
 
-/// Go: TestNavigateChanged. Given a base, every neighbour of every case is
-/// a case that changed, over the sheets' matrix and changes of four of the
-/// report's ranks; and a case that didn't change has neighbours too, those
+/// Go: TestNavigateChanged. Given a base, every neighbour of every hypercase is
+/// a hypercase that changed, over the sheets' matrix and changes of four of the
+/// report's ranks; and a hypercase that didn't change has neighbours too, those
 /// that did. test_navigate tests that each is the nearest.
 #[test]
 fn test_navigate_changed() {
     let (base, mut head) = (sheets(), sheets());
-    let cases = [
+    let hypercases = [
         ranked(KIND_BYTES, "csv/prices", &["calc"]),
         ranked(KIND_OUTCOME, "sheet/loop", &["calc"]),
         ranked(KIND_APPEARED, "sheet/divide", &["parse"]),
@@ -1615,19 +1625,19 @@ fn test_navigate_changed() {
         ),
     ]
     .concat();
-    head.changes = Some(compare(&base, &head, &cases));
+    head.changes = Some(compare(&base, &head, &hypercases));
     head.matrix = Some(new_matrix(&head));
     head.add_stages();
     head.navigate();
     let mut changed = BTreeSet::new();
-    for hc in head.changes.iter().flat_map(|ch| &ch.hypercases) {
-        for mc in &hc.members {
-            changed.insert(format!("{}#{}", mc.input, hc.test));
+    for cc in head.changes.iter().flat_map(|ch| &ch.cases) {
+        for mc in &cc.members {
+            changed.insert(format!("{}#{}", mc.input, cc.test));
         }
     }
     let (mut reached, mut from_unchanged) = (0, 0);
     let rows = head.corpora.iter().flat_map(|cp| &cp.rows);
-    for c in rows.flat_map(|r| &r.cases) {
+    for c in rows.flat_map(|r| &r.hypercases) {
         for n in c.neighbours.iter().flatten() {
             if n.is_empty() {
                 continue;
@@ -1645,18 +1655,18 @@ fn test_navigate_changed() {
     }
     assert!(
         reached > 0 && from_unchanged > 0,
-        "the neighbours reach {reached} cases, {from_unchanged} of them from a case that didn't change; the test needs some of each"
+        "the neighbours reach {reached} hypercases, {from_unchanged} of them from a hypercase that didn't change; the test needs some of each"
     );
 }
 
 /// Given changes, a test they mark gone has no place across, though the
-/// matrix has it: its cases open nowhere, so they have no neighbours and
-/// are no case's, even x × a, whose change is recorded. Not in Go's tests.
+/// matrix has it: its hypercases open nowhere, so they have no neighbours and
+/// are no hypercase's, even x × a, whose change is recorded. Not in Go's tests.
 #[test]
 fn test_navigate_gone_test() {
     let mut m = grid();
     m.changes = Some(Changes {
-        hypercases: vec![
+        cases: vec![
             bytes_changed("testdata/sheet/y.txtar", "c", "sheet/y"),
             bytes_changed("testdata/sheet/x.txtar", "a", "sheet/x"),
         ],
@@ -1690,16 +1700,16 @@ fn test_navigate_gone_test() {
     assert_eq!(neighbours(m), want, "the neighbours, a marked gone");
 }
 
-/// Given changes, a page opens a case whose change is recorded though its
+/// Given changes, a page opens a hypercase whose change is recorded though its
 /// member doesn't say it opens: y × c, stopped with no files, opens nowhere
-/// without changes, so it has no neighbours and is no case's; given its
-/// change, it opens, and is the neighbour of the cases beside it. Not in
+/// without changes, so it has no neighbours and is no hypercase's; given its
+/// change, it opens, and is the neighbour of the hypercases beside it. Not in
 /// Go's tests.
 #[test]
 fn test_navigate_changed_opens() {
     let stopped = || {
         let mut m = grid();
-        let c = &mut m.corpora[0].rows[2].cases[1];
+        let c = &mut m.corpora[0].rows[2].hypercases[1];
         (c.outcome, c.state) = ("stopped".to_owned(), "stopped".to_owned());
         m
     };
@@ -1723,7 +1733,7 @@ fn test_navigate_changed_opens() {
     assert_eq!(neighbours(stopped()), want, "the neighbours, y × c stopped");
     let mut m = stopped();
     m.changes = Some(Changes {
-        hypercases: vec![HypercaseChange {
+        cases: vec![CaseChange {
             archive: "testdata/sheet/y.txtar".to_owned(),
             test: go_name("c"),
             members: vec![MemberChange {
@@ -1731,7 +1741,7 @@ fn test_navigate_changed_opens() {
                 kinds: strs(&[KIND_OUTCOME]),
                 ..MemberChange::default()
             }],
-            ..HypercaseChange::default()
+            ..CaseChange::default()
         }],
         rows: vec![RowOrder {
             group: 0,

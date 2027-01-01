@@ -1,16 +1,16 @@
 $ go test  # picked
     script/marked: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.
-    script/marked: pick returns no product, and a gap marks its case.
+    script/marked: pick returns no product, and a gap marks its hypercase.
         pick: Picks the script's view, as its pick/ tree says.
-        pick returned no product and no error, so the case has no outcome.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        pick returned no product and no error, so the hypercase has no outcome.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/marked: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.
     script/marked: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: pick returns no product.
         pick: Picks the script's view, as its pick/ tree says.
-        pick returned no product and no error, so the case has no outcome.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        pick returned no product and no error, so the hypercase has no outcome.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/none: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.
     what ran, in order:
@@ -43,17 +43,17 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # picked
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/marked: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.
-    script/marked: pick returns no product, and a gap marks its case.
+    script/marked: pick returns no product, and a gap marks its hypercase.
         pick: Picks the script's view, as its pick/ tree says.
-        pick returned no product and no error, so the case has no outcome.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        pick returned no product and no error, so the hypercase has no outcome.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/marked: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.
     script/marked: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: pick returns no product.
         pick: Picks the script's view, as its pick/ tree says.
-        pick returned no product and no error, so the case has no outcome.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        pick returned no product and no error, so the hypercase has no outcome.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/none: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.
     what ran, in order:
@@ -83,20 +83,20 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # picked
             --- PASS: TestCorpus/script/some/walk
 FAIL
 [exit 1]
-$ edit testdata/hypercase/go/_top/script/marked.hypercase/out/pick/outcome  # commit an outcome for the marked case
+$ edit testdata/hypercase/go/_top/script/marked.hypercase/out/pick/outcome  # commit an outcome for the marked hypercase
 $ go test  # picked
     script/marked: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.
-    script/marked: pick returns no product, and a gap marks its case.
+    script/marked: pick returns no product, and a gap marks its hypercase.
         pick: Picks the script's view, as its pick/ tree says.
-        pick returned no product and no error, so the case has no outcome.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        pick returned no product and no error, so the hypercase has no outcome.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/marked: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.
     script/marked: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: pick returns no product.
         pick: Picks the script's view, as its pick/ tree says.
-        pick returned no product and no error, so the case has no outcome.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        pick returned no product and no error, so the hypercase has no outcome.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/none: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.
     what ran, in order:
@@ -129,17 +129,17 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # picked
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/marked: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.
-    script/marked: pick returns no product, and a gap marks its case.
+    script/marked: pick returns no product, and a gap marks its hypercase.
         pick: Picks the script's view, as its pick/ tree says.
-        pick returned no product and no error, so the case has no outcome.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        pick returned no product and no error, so the hypercase has no outcome.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/marked: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.
     script/marked: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: pick returns no product.
         pick: Picks the script's view, as its pick/ tree says.
-        pick returned no product and no error, so the case has no outcome.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        pick returned no product and no error, so the hypercase has no outcome.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/none: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.
     script/none: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.
     what ran, in order:

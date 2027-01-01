@@ -27,17 +27,17 @@ import (
 // Strip's tests run hypercase strip as a person does, from the command
 // built from ./cmd/hypercase, over the fixture strip: a module of two
 // packages over one corpus root. The root package owns import, parse and
-// resolve, and the check cases; ./b uses them, and owns evaluate, list,
+// resolve, and the check hypercases; ./b uses them, and owns evaluate, list,
 // the perturbation louder and the check products. Its archives hold only
 // hand-written sections: an export, prices, with the hand-written variant
 // doubled, which import makes a script of, and a script, plain, with the
 // hand-written variant more.
 
 var stripRegistrations = map[string]func(){
-	"strip-a": func() { chain(project, exportType, own(importMorphism, parse, resolve, casesCheck)) },
+	"strip-a": func() { chain(project, exportType, own(importMorphism, parse, resolve, hypercasesCheck)) },
 	"strip-b": func() { stripB(exportType, own(evaluate, list, louder, exportCheck)) },
 	// louder dropped from the export type, as both packages register it.
-	"strip-a-plain": func() { chain(project, plainExportType, own(importMorphism, parse, resolve, casesCheck)) },
+	"strip-a-plain": func() { chain(project, plainExportType, own(importMorphism, parse, resolve, hypercasesCheck)) },
 	"strip-b-plain": func() { stripB(plainExportType, own(evaluate, list, exportCheck)) },
 	// A corpus root inside the module-root corpus's testdata/, with its own
 	// root-package check.
@@ -214,16 +214,16 @@ func TestStripRegenerates(t *testing.T) {
 }
 
 // TestStripGaps: list's test fails on prices, where a gap marks its
-// case, which the update writes as a known gap. A known gap whose
+// hypercase, which the update writes as a known gap. A known gap whose
 // committed files differ from what the code now produces keeps them
 // through strip and the update, and fails as a known gap. With --gaps,
 // strip removes them, and the update writes what the code produces, as in
-// the fresh copy. The gap stays, and the case it still marks, whose
+// the fresh copy. The gap stays, and the hypercase it still marks, whose
 // test still fails, is a known gap again, with files that match.
 func TestStripGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
-	s.edit(prices, "a known gap marks list's case, whose test fails on prices, and only on prices", func(a *archive.Archive) {
+	s.edit(prices, "a known gap marks list's hypercase, whose test fails on prices, and only on prices", func(a *archive.Archive) {
 		insert("gaps", "list/go Lists one file too few. Waits on sheets#1.\n", "variant/")(a)
 		// list fails where another file of its view contains a1 3, as
 		// evaluate/out/values.txt does in prices and in doubled, which
@@ -238,12 +238,12 @@ func TestStripGaps(t *testing.T) {
 	s.hasSections(prices, map[string]string{"out/list/go/outcome": "failed\n", "out/list/go/failure": "evaluate/out/values.txt contains a1 3\n"})
 	fresh := s.snapshot()
 	s.edit(prices, "the committed files of list's known gap record an older behavior", set("out/list/go/files.txt", "2 files\n"))
-	const known = "gaps, line 1, marks the case: \"list/go Lists one file too few. Waits on sheets#1.\""
+	const known = "gaps, line 1, marks the hypercase: \"list/go Lists one file too few. Waits on sheets#1.\""
 	s.fails(s.run("b", "strip-b", false), known)
 
 	r := s.strip()
 	s.passes(r)
-	s.contains(r, "testdata/export/prices.txtar: left the case list/go, which the gap on line 1 of gaps marks; hypercase strip --test list/go --gaps strips it, and list/go's other marked cases\n")
+	s.contains(r, "testdata/export/prices.txtar: left the hypercase list/go, which the gap on line 1 of gaps marks; hypercase strip --test list/go --gaps strips it, and list/go's other marked hypercases\n")
 	s.settle(stripModule...)
 	s.hasSections(prices, map[string]string{"out/list/go/files.txt": "2 files\n"})
 	s.fails(s.run("b", "strip-b", false), known)
@@ -260,15 +260,15 @@ func TestStripGaps(t *testing.T) {
 
 // TestStaleViaKnownGap: files under via/ no file morphism makes in the
 // root package's harness directory: via/nobody/…, of no test, and
-// via/parse/…, of parse, a morphism whose product is a stage, whose case
+// via/parse/…, of parse, a morphism whose product is a stage, whose hypercase
 // a gap marks. Each is a stale entry, which a normal run fails on, naming
-// the update, and which the update deletes. The gap keeps parse's case's
+// the update, and which the update deletes. The gap keeps parse's hypercase's
 // files, its outcome among them, and not the via/, which is part of no
-// case.
+// hypercase.
 func TestStaleViaKnownGap(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
-	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, false) })
+	s.edit(prices, "a known gap in parse's hypercase, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, false) })
 	s.settle(stripModule...)
 	const dir = "testdata/hypercase/go/_top/export/prices.hypercase/"
 	s.write(dir+"via/nobody/quote/A1", []byte("3\n"), "a product of no test")
@@ -287,14 +287,14 @@ func TestStaleViaKnownGap(t *testing.T) {
 }
 
 // viaDisputed sets up TestStripDisagree and TestStripUntestedRegistry: a
-// via/parse/… in the root package's harness directory, in parse's case,
+// via/parse/… in the root package's harness directory, in parse's hypercase,
 // which a gap marks, as in TestStaleViaKnownGap, and a registry at reg, a
 // copy of ./b's, the registry of the package its harness directory's name
 // gives, that records parse, which ./b uses, as a file morphism, where the
 // root package, its owner, records none.
 func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	s := newSandbox(t, "strip")
-	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, variant) })
+	s.edit(prices, "a known gap in parse's hypercase, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, variant) })
 	s.settle(stripModule...)
 	const b = "testdata/hypercase/go/b/registry.json"
 	g, err := registry.Parse(s.read(b))
@@ -307,14 +307,14 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	}
 	g.Morphisms[i].File = true
 	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a file morphism")
-	s.write("testdata/hypercase/go/_top/export/prices.hypercase/via/parse/quote/A1", []byte("3\n"), "a product parse doesn't make, in parse's case, which a gap marks")
+	s.write("testdata/hypercase/go/_top/export/prices.hypercase/via/parse/quote/A1", []byte("3\n"), "a product parse doesn't make, in parse's hypercase, which a gap marks")
 	return s
 }
 
 // markParse makes parse's test fail on prices and on louder's variant of
-// it, through the parse/errorf of import's product, and marks both cases
+// it, through the parse/errorf of import's product, and marks both hypercases
 // with a known gap. With variant, it marks the hand-written variant
-// doubled's case too, which inherits the instruction; without, doubled
+// doubled's hypercase too, which inherits the instruction; without, doubled
 // deletes it.
 func markParse(a *archive.Archive, variant bool) {
 	insert("gaps", viaGaps, "variant/")(a)
@@ -326,7 +326,7 @@ func markParse(a *archive.Archive, variant bool) {
 	}
 }
 
-// viaGap is the gap that marks parse's case.
+// viaGap is the gap that marks parse's hypercase.
 const viaGap = "parse/go Parses every quote. Waits on sheets#2.\n"
 
 // viaGaps is the base's gaps section markParse writes: viaGap, and its
@@ -415,7 +415,7 @@ func TestUpdateDisagreeingRegistries(t *testing.T) {
 // TestStripUntestedRegistry: c, a package with no tests, has a harness
 // directory whose registry records parse as a file morphism
 // (viaDisputed), and the hand-written variant doubled has a via/parse/…
-// too, in its parse case, which its own gap marks. Every run refuses c's
+// too, in its parse hypercase, which its own gap marks. Every run refuses c's
 // registry, saying to delete it, and strip, which reads every registry,
 // refuses it too, and removes nothing. With c's harness directory deleted,
 // the via/parse/… files are stale entries, which the normal run fails on
@@ -426,7 +426,7 @@ func TestStripUntestedRegistry(t *testing.T) {
 	const c = "testdata/hypercase/go/c/registry.json"
 	s := viaDisputed(t, c, true)
 	const variant = "testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/via/parse/quote/A1"
-	s.write(variant, []byte("6\n"), "a product parse doesn't make, in the variant's parse case, which its gap marks")
+	s.write(variant, []byte("6\n"), "a product parse doesn't make, in the variant's parse hypercase, which its gap marks")
 	s.fails(s.normal("strip-a"), untestedRefusal(c))
 	before := s.snapshot()
 	r := s.strip("--test", archive.NewTestID("parse", lang.Go).String())
@@ -491,9 +491,9 @@ func TestStaleRefusedNames(t *testing.T) {
 }
 
 // TestStripRefusedArchive: an archive whose name breaks the naming rule,
-// Bad.txtar, fails the run before any case runs, and hypercase strip
+// Bad.txtar, fails the run before any hypercase runs, and hypercase strip
 // refuses it in the same words, and removes nothing. Renamed, it is an
-// archive, whose cases the update writes.
+// archive, whose hypercases the update writes.
 func TestStripRefusedArchive(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
@@ -502,14 +502,14 @@ func TestStripRefusedArchive(t *testing.T) {
 	s.write(bad, s.read(prices), "a copy of prices, under a name that breaks the naming rule")
 	const refused = `testdata/export/Bad.txtar is no archive a run reads: the archive's name, "Bad", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter`
 	r := s.normal("strip-a")
-	s.fails(r, refused+", so none of its cases run, and no update writes its files.\nRename the archive.")
+	s.fails(r, refused+", so no test runs on it, and no update writes its files.\nRename the archive.")
 	s.lacks(r, "hypercase strip")
 	before := s.snapshot()
 	r = s.strip()
 	if r.code != 1 {
 		t.Errorf("hypercase strip exited %d, not 1, where a corpus has an archive it refuses:\n%s", r.code, r.out)
 	}
-	s.contains(r, "hypercase strip: "+refused+", so none of its cases run, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.")
+	s.contains(r, "hypercase strip: "+refused+", so no test runs on it, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.")
 	s.unchanged(before)
 
 	s.write(renamed, s.read(bad), "the archive renamed, as the message says")
@@ -518,7 +518,7 @@ func TestStripRefusedArchive(t *testing.T) {
 		s.passes(r)
 	}
 	if !s.exists("testdata/hypercase/go/_top/export/copy.hypercase/out/parse/outcome") {
-		t.Errorf("the update wrote no outcome of parse's case of %s", renamed)
+		t.Errorf("the update wrote no outcome of parse's hypercase of %s", renamed)
 	}
 	s.passes(s.normal("strip-a"))
 	s.done()
@@ -526,14 +526,14 @@ func TestStripRefusedArchive(t *testing.T) {
 
 // TestStripFailingMorphism: import's jenny now fails on prices, an error
 // on an export that states no flaw import reads, so import's test fails the
-// case, and the case still has the files it wrote when its test passed.
-// No update writes a case whose test fails, so the update leaves them.
+// hypercase, and the hypercase still has the files it wrote when its test passed.
+// No update writes a hypercase whose test fails, so the update leaves them.
 // hypercase strip --test import/go removes them, and the update then writes
-// nothing for import's case: its outcome and product are gone. The cases
+// nothing for import's hypercase: its outcome and product are gone. The hypercases
 // past it, whose committed outcomes the strip left, fail: parse's in the
 // update, which writes nothing for them either, and evaluate's and list's
 // in ./b; a normal run finds no committed outcome of import's. This is
-// regeneration as it should be, a case, not a known gap: what an update
+// regeneration as it should be, a hypercase, not a known gap: what an update
 // writes depends only on the inputs and the code, and the code fails.
 func TestStripFailingMorphism(t *testing.T) {
 	t.Parallel()
@@ -549,12 +549,12 @@ func TestStripFailingMorphism(t *testing.T) {
 	a := s.merged(prices)
 	for _, name := range []string{"out/import/go/outcome", "via/import/go/quote/A1"} {
 		if _, ok := a.Section(name); ok {
-			t.Errorf("the update wrote %s for import's failing case:\n%s", name, s.read(prices))
+			t.Errorf("the update wrote %s for import's failing hypercase:\n%s", name, s.read(prices))
 		}
 	}
 	s.fails(rs[0], "import failed:\n  an error, and the input states none of unterminated: import: the generator's error\n",
-		"The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it.")
-	s.fails(rs[1], "The case of the morphism import, on evaluate's path, has a problem", "The case of the morphism import, on list's path, has a problem")
+		"The hypercase of the morphism import, on parse's path, has a problem, which that hypercase reports, in the package that owns it.")
+	s.fails(rs[1], "The hypercase of the morphism import, on evaluate's path, has a problem", "The hypercase of the morphism import, on list's path, has a problem")
 	s.fails(s.normal("strip-a"), "out/parse/outcome differs (-golden +got):\n- passed\n+ stopped import\n")
 	s.fails(s.run("b", "strip-b", false),
 		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
@@ -670,7 +670,7 @@ func TestRootCheckLinks(t *testing.T) {
 // directory would go through such a link, outside it or in the link's
 // place. So the update refuses at its start, the root package's and
 // another's alike, whatever the link names and whatever the update has to
-// write: a case's file, the package's registry, or nothing. It fails with
+// write: a hypercase's file, the package's registry, or nothing. It fails with
 // the check's reason, and leaves the tree and the link's target as they
 // were. A link in another package's harness directory is in no place
 // the update writes, but a run that reads that package's files refuses it
@@ -871,7 +871,7 @@ func TestUpdateUnreadTestdata(t *testing.T) {
 // TestGoModInCorpusDir: a go.mod in a corpus's directory makes the
 // directory a nested module's root to the walk the root-package check,
 // hypercase strip and the update share, which skips it. It is no archive,
-// so a run fails on it before any case runs, a normal run and an update,
+// so a run fails on it before any hypercase runs, a normal run and an update,
 // which writes nothing, and the check and strip refuse it as the run does.
 func TestGoModInCorpusDir(t *testing.T) {
 	t.Parallel()

@@ -4,8 +4,8 @@
 //! made only through their choke points: a value of a corpus type only from
 //! a [`CorpusView`](crate::decl::CorpusView) hypercase made, a
 //! [`CheckedArchive`](crate::archive::CheckedArchive) only by
-//! [`Archive::check`](crate::archive::Archive::check), and a case's failure
-//! only by `report`, from the case's notes. Each snippet fails for that one
+//! [`Archive::check`](crate::archive::Archive::check), and a hypercase's failure
+//! only by `report`, from the hypercase's notes. Each snippet fails for that one
 //! reason.
 //!
 //! A CorpusView has no public constructor:
@@ -29,22 +29,22 @@
 //! let c = CheckedArchive { archive: Archive::default() };
 //! ```
 //!
-//! A case's failure, the one way a case's notes fail it, has no public
+//! A hypercase's failure, the one way a hypercase's notes fail it, has no public
 //! constructor:
 //!
 //! ```compile_fail,E0451
-//! let f = hypercase::CaseFailure { text: String::new() };
+//! let f = hypercase::HypercaseFailure { text: String::new() };
 //! ```
 //!
 //! nor a Default:
 //!
 //! ```compile_fail,E0277
-//! let f: hypercase::CaseFailure = Default::default();
+//! let f: hypercase::HypercaseFailure = Default::default();
 //! ```
 //!
-//! and the harness's tests' constructor, which fails a case with a text no
+//! and the harness's tests' constructor, which fails a hypercase with a text no
 //! notes give, is in their build alone:
 //!
 //! ```compile_fail,E0599
-//! let f = hypercase::CaseFailure::of_text("script/twice: shout fails");
+//! let f = hypercase::HypercaseFailure::of_text("script/twice: shout fails");
 //! ```

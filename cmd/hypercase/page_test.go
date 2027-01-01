@@ -30,8 +30,8 @@ func section(t *testing.T, page, start, end string) string {
 }
 
 // matrixRow returns the head of an input's row in a corpus's matrix, and
-// its cases, one per test.
-func matrixRow(t *testing.T, page, corpus, name string) (head string, cases []string) {
+// its hypercases, one per test.
+func matrixRow(t *testing.T, page, corpus, name string) (head string, hypercases []string) {
 	t.Helper()
 	m := section(t, page, `<section class="matrix" id="corpus-`+corpus+`">`, "</section>")
 	row := section(t, m, `<th scope="row"><span class="input">`+name+`</span>`, "</tr>")
@@ -39,7 +39,7 @@ func matrixRow(t *testing.T, page, corpus, name string) (head string, cases []st
 	return parts[0], parts[1:]
 }
 
-// change returns the entry in the ranked changes of a case of the Go test
+// change returns the entry in the ranked changes of a hypercase of the Go test
 // named test.
 func change(t *testing.T, page, name, test string) string {
 	t.Helper()
@@ -102,7 +102,7 @@ func TestPage(t *testing.T) {
 }
 
 // TestPageMatrix: the page shows the matrix of each corpus at b: its
-// tests, its inputs, and each case's outcome, with the cases that changed
+// tests, its inputs, and each hypercase's outcome, with the hypercases that changed
 // marked by how. An input only at a is not in it.
 func TestPageMatrix(t *testing.T) {
 	t.Parallel()
@@ -125,16 +125,16 @@ func TestPageMatrix(t *testing.T) {
 		t.Errorf("the matrix's rows are %q, want %q", rows, want)
 	}
 
-	_, cases := matrixRow(t, page, "sheet", "sheet/loop")
-	holds(t, "loop's calc", cases[0], `class="case s-passed bytes-changed"`, "passed; codes S201")
-	holds(t, "loop's evaluate", cases[1], `class="case s-stopped"`, "stopped resolve")
-	_, cases = matrixRow(t, page, "sheet", "sheet/div")
-	holds(t, "div's evaluate", cases[1], `class="case s-passed outcome-changed"`, "passed div-zero")
-	holds(t, "div's format", cases[2], `class="case s-empty"`)
-	_, cases = matrixRow(t, page, "sheet", "sheet/ratio")
-	holds(t, "ratio's parse", cases[3], `class="case s-passed appeared"`)
-	_, cases = matrixRow(t, page, "sheet", "sheet/twice")
-	lacks(t, "twice's calc", cases[0], "changed", "appeared")
+	_, hypercases := matrixRow(t, page, "sheet", "sheet/loop")
+	holds(t, "loop's calc", hypercases[0], `class="hypercase s-passed bytes-changed"`, "passed; codes S201")
+	holds(t, "loop's evaluate", hypercases[1], `class="hypercase s-stopped"`, "stopped resolve")
+	_, hypercases = matrixRow(t, page, "sheet", "sheet/div")
+	holds(t, "div's evaluate", hypercases[1], `class="hypercase s-passed outcome-changed"`, "passed div-zero")
+	holds(t, "div's format", hypercases[2], `class="hypercase s-empty"`)
+	_, hypercases = matrixRow(t, page, "sheet", "sheet/ratio")
+	holds(t, "ratio's parse", hypercases[3], `class="hypercase s-passed appeared"`)
+	_, hypercases = matrixRow(t, page, "sheet", "sheet/twice")
+	lacks(t, "twice's calc", hypercases[0], "changed", "appeared")
 	lacks(t, "the matrix", m, "sheet/blank")
 	holds(t, "the matrix", m, `<p class="desc">A sheet: one file per cell, under sheet/, named for the cell.</p>`)
 
@@ -297,48 +297,48 @@ func TestPagePerturbationFlaws(t *testing.T) {
 	}
 }
 
-// TestPageGaps: each gap is shown on the case it marks, linked to
-// its issue, and marks as a known gap a case the run runs and judges
+// TestPageGaps: each gap is shown on the hypercase it marks, linked to
+// its issue, and marks as a known gap a hypercase the run runs and judges
 // failed, but not one whose test passed, a gap that is closed, which the
 // page marks as one the run fails, as it marks one that panicked. A base's
-// gap marks the base's case, never a variant's, and a perturbation's gap,
-// in its base's gaps, marks the perturbation's variant's case.
+// gap marks the base's hypercase, never a variant's, and a perturbation's gap,
+// in its base's gaps, marks the perturbation's variant's hypercase.
 func TestPageGaps(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
 	page := ok(t, g, "step09", "report", a, b)
-	_, cases := matrixRow(t, page, "sheet", "sheet/negative")
-	lacks(t, "negative's evaluate", cases[1], "fails")
-	holds(t, "negative's evaluate", cases[1], "known gap", `<div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
-	holds(t, "negative's calc", cases[0], `class="case s-empty"`, `<div class="gap">A negative number is valid. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
-	lacks(t, "negative's calc", cases[0], "known gap")
-	lacks(t, "negative's format", cases[2], "gap")
-	_, cases = matrixRow(t, page, "sheet", "sheet/negative/variant/positive")
-	holds(t, "negative/variant/positive's evaluate", cases[1], `class="case s-passed"`)
-	lacks(t, "negative/variant/positive's evaluate", cases[1], "known gap", "gap", "fails")
-	holds(t, "negative/variant/positive's calc", cases[0], `class="case s-panicked fails"`, `<span class="badge fails">fails</span>`)
+	_, hypercases := matrixRow(t, page, "sheet", "sheet/negative")
+	lacks(t, "negative's evaluate", hypercases[1], "fails")
+	holds(t, "negative's evaluate", hypercases[1], "known gap", `<div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
+	holds(t, "negative's calc", hypercases[0], `class="hypercase s-empty"`, `<div class="gap">A negative number is valid. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
+	lacks(t, "negative's calc", hypercases[0], "known gap")
+	lacks(t, "negative's format", hypercases[2], "gap")
+	_, hypercases = matrixRow(t, page, "sheet", "sheet/negative/variant/positive")
+	holds(t, "negative/variant/positive's evaluate", hypercases[1], `class="hypercase s-passed"`)
+	lacks(t, "negative/variant/positive's evaluate", hypercases[1], "known gap", "gap", "fails")
+	holds(t, "negative/variant/positive's calc", hypercases[0], `class="hypercase s-panicked fails"`, `<span class="badge fails">fails</span>`)
 
-	_, cases = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped/go")
-	holds(t, "twice/perturbation/looped's format", cases[2], `class="case s-passed fails"`, `<span class="badge fails">fails</span>`, `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
-	lacks(t, "twice/perturbation/looped's format", cases[2], "known gap")
-	_, cases = matrixRow(t, page, "sheet", "sheet/twice")
-	lacks(t, "twice's format", cases[2], "known gap", "gap")
-	_, cases = matrixRow(t, page, "sheet", "sheet/twice/variant/cycle")
-	lacks(t, "twice/variant/cycle's format", cases[2], "known gap", "gap")
+	_, hypercases = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped/go")
+	holds(t, "twice/perturbation/looped's format", hypercases[2], `class="hypercase s-passed fails"`, `<span class="badge fails">fails</span>`, `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
+	lacks(t, "twice/perturbation/looped's format", hypercases[2], "known gap")
+	_, hypercases = matrixRow(t, page, "sheet", "sheet/twice")
+	lacks(t, "twice's format", hypercases[2], "known gap", "gap")
+	_, hypercases = matrixRow(t, page, "sheet", "sheet/twice/variant/cycle")
+	lacks(t, "twice/variant/cycle's format", hypercases[2], "known gap", "gap")
 }
 
-// TestPageGapWithoutCase: a gap is shown on the case it marks even
-// where the case, or its input, has no sections.
-func TestPageGapWithoutCase(t *testing.T) {
+// TestPageGapWithoutHypercase: a gap is shown on the hypercase it marks even
+// where the hypercase, or its input, has no sections.
+func TestPageGapWithoutHypercase(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(map[string]string{
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled/go evaluate/go Waits on sheets#5.\n-- out/calc/go/outcome --\npassed\n",
 	}))
 	page := ok(t, g, "", "report", c[0], c[1])
-	_, cases := matrixRow(t, page, "sheet", "sheet/x/perturbation/doubled/go")
-	holds(t, "x/perturbation/doubled's evaluate", cases[1], `class="case s-empty"`, `Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>.`)
-	lacks(t, "x/perturbation/doubled's evaluate", cases[1], "known gap")
+	_, hypercases := matrixRow(t, page, "sheet", "sheet/x/perturbation/doubled/go")
+	holds(t, "x/perturbation/doubled's evaluate", hypercases[1], `class="hypercase s-empty"`, `Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>.`)
+	lacks(t, "x/perturbation/doubled's evaluate", hypercases[1], "known gap")
 }
 
 // TestPageLinks: text that matches a link pattern, in a gap or a
@@ -380,10 +380,10 @@ func TestPageTwoTrackers(t *testing.T) {
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
-	head, cases := matrixRow(t, page, "sheet", "sheet/x")
+	head, hypercases := matrixRow(t, page, "sheet", "sheet/x")
 	holds(t, "x's description", head, `Waits on <a href="https://example.com/sheets/issues/1">sheets#1</a> and <a href="https://example.com/calc-lib/pull/2">calc-lib#2</a>, and not on other#3.`)
-	holds(t, "x's calc", cases[0], `<div class="gap">Waits on <a href="https://example.com/calc-lib/pull/4">calc-lib#4</a>.</div>`)
-	holds(t, "x's evaluate", cases[1], `<div class="gap">Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>, not other#6.</div>`)
+	holds(t, "x's calc", hypercases[0], `<div class="gap">Waits on <a href="https://example.com/calc-lib/pull/4">calc-lib#4</a>.</div>`)
+	holds(t, "x's evaluate", hypercases[1], `<div class="gap">Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>, not other#6.</div>`)
 	holds(t, "calc's description", page, `<dt>calc/go</dt><dd>Runs calc, which <a href="https://example.com/calc-lib/pull/2">calc-lib#2</a> changes.</dd>`)
 	for _, m := range regexp.MustCompile(`<a href="([^"]*)">([^<]*)</a>`).FindAllStringSubmatch(page, -1) {
 		if strings.HasPrefix(m[2], "other#") {

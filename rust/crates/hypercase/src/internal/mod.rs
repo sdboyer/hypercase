@@ -5,7 +5,6 @@
 pub mod base64;
 pub mod brand;
 pub mod bytepath;
-pub mod cases;
 pub mod conflict;
 pub mod crosscheck;
 pub mod diff;
@@ -16,6 +15,7 @@ pub mod gitfs;
 #[cfg(any(test, feature = "testkit"))]
 pub mod gittest;
 pub mod hooks;
+pub mod hypercases;
 pub mod json;
 pub mod osfs;
 pub(crate) mod pattern;

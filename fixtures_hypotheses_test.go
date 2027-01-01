@@ -435,7 +435,7 @@ var hypothesisRegistrations = map[string]func(){
 	// The same, and first-row-empty, which predicts show and classifies
 	// no input, since no input states first-row-empty, and the corpus
 	// type of testdata/grid/, which no test runs over, so that its
-	// archives are inputs of no case.
+	// archives are inputs of no hypercase.
 	"hyp-unsettled-none": func() {
 		unsettledHypotheses(gridType, hypFirstRowEmpty, hypercase.Hypothesis{
 			Name:        "first-row-empty",
@@ -461,7 +461,7 @@ var hypothesisRegistrations = map[string]func(){
 		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "calc", P: "passed"}, hypercase.Prediction{Test: "resolve", P: "stopped format"}))
 	},
 	// A test the package registers over a corpus with no archive, so no
-	// case is of it.
+	// hypercase is of it.
 	"hyp-own-unknown": func() {
 		hypotheses(hypBreaks{}, hypercase.Suite[fs.FS]{
 			Name:        "tally",

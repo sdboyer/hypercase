@@ -20,8 +20,8 @@ const layoutA = "testdata/sheet/divide.txtar"
 // layout and parse, and format one of Parsed, through parse. divide has a
 // hand-written variant, wide, which replaces B1 and adds D1.
 func layouts() *Model {
-	kase := func(test string, files []string, product []string, maps ...Map) Case {
-		return goCase(Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: files, Product: product, Inputs: maps})
+	hc := func(test string, files []string, product []string, maps ...Map) Hypercase {
+		return goHypercase(Hypercase{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: files, Product: product, Inputs: maps})
 	}
 	in := func(section string, start, end int) Range { return Range{Section: section, Start: start, End: end} }
 	path := func(morphisms ...string) []Path {
@@ -41,15 +41,15 @@ func layouts() *Model {
 			Name: "sheet", Type: "Sheet", Perturbations: []Perturbation{},
 			Tests: goNames("parse", "layout", "format", "render"),
 			Rows: []Row{
-				{Input: "sheet/divide", ID: address("sheet/divide"), Archive: layoutA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
-					kase("parse", []string{"parsed.txt"}, []string{}, Map{Path: "parsed.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 1, 1), in("in/sheet/C1", 1, 1)}}),
-					kase("layout", []string{}, []string{"grid.txt"}, Map{Path: "via/layout/grid.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 0, 0)}}),
-					kase("format", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), {Section: "in/sheet/A1", Start: 4, End: 4, Bad: "the section has 1 line"}}}),
-					kase("render", []string{"page.txt"}, []string{}, Map{Path: "page.txt", Ranges: []Range{in("via/layout/go/grid.txt", 2, 2)}}),
+				{Input: "sheet/divide", ID: address("sheet/divide"), Archive: layoutA, Kind: Base, Flaws: []Stated{}, Hypercases: []Hypercase{
+					hc("parse", []string{"parsed.txt"}, []string{}, Map{Path: "parsed.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 1, 1), in("in/sheet/C1", 1, 1)}}),
+					hc("layout", []string{}, []string{"grid.txt"}, Map{Path: "via/layout/grid.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 0, 0)}}),
+					hc("format", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), {Section: "in/sheet/A1", Start: 4, End: 4, Bad: "the section has 1 line"}}}),
+					hc("render", []string{"page.txt"}, []string{}, Map{Path: "page.txt", Ranges: []Range{in("via/layout/go/grid.txt", 2, 2)}}),
 				}},
-				{Input: "sheet/divide/variant/wide", ID: address("sheet/divide/variant/wide"), Archive: layoutA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
-					kase("parse", []string{"error.txt"}, []string{}, Map{Path: "error.txt", All: true}),
-					kase("format", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("variant/wide/in/sheet/B1", 1, 1)}}),
+				{Input: "sheet/divide/variant/wide", ID: address("sheet/divide/variant/wide"), Archive: layoutA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Hypercases: []Hypercase{
+					hc("parse", []string{"error.txt"}, []string{}, Map{Path: "error.txt", All: true}),
+					hc("format", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("variant/wide/in/sheet/B1", 1, 1)}}),
 				}},
 			},
 		}},
@@ -93,10 +93,10 @@ func fromOf(t *testing.T, s Stage, path string) map[string][]Source {
 	return nil
 }
 
-// TestStagePaths: a case's path is its row's stages from the archive's
+// TestStagePaths: a hypercase's path is its row's stages from the archive's
 // input to its test's: the variant's, then each morphism's on the test's
 // path, farthest first, one stage to each morphism, a file morphism's
-// with its product and its case's own files alike, as one run writes them.
+// with its product and its hypercase's own files alike, as one run writes them.
 func TestStagePaths(t *testing.T) {
 	t.Parallel()
 	m := layouts()
@@ -104,7 +104,7 @@ func TestStagePaths(t *testing.T) {
 	rows := m.Corpora[0].Rows
 	got := map[string][][]string{}
 	for _, r := range rows {
-		for _, c := range r.Cases {
+		for _, c := range r.Hypercases {
 			got[c.Address] = c.Paths
 		}
 	}
@@ -117,7 +117,7 @@ func TestStagePaths(t *testing.T) {
 		"sheet/divide/variant/wide#format/go": {{"in", "variant/wide", "out/parse/go", "out/format/go"}},
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("the cases' paths\n got %v\nwant %v", got, want)
+		t.Errorf("the hypercases' paths\n got %v\nwant %v", got, want)
 	}
 	var kinds []string
 	for _, s := range rows[0].Stages {
@@ -126,13 +126,13 @@ func TestStagePaths(t *testing.T) {
 	if want := []string{"in input", "out/parse/go morphism", "out/layout/go morphism", "out/format/go test", "out/render/go test"}; !slices.Equal(kinds, want) {
 		t.Errorf("divide's stages %v, want %v", kinds, want)
 	}
-	// A value morphism's stage whose case wrote nothing of its own is
+	// A value morphism's stage whose hypercase wrote nothing of its own is
 	// opaque, as is one that wrote only its error, which the stage names. A
 	// file morphism's stage isn't, as its product is its files: those of
-	// its product first, marked so, then those its case wrote, as an
+	// its product first, marked so, then those its hypercase wrote, as an
 	// error.txt.
 	m = layouts()
-	layout := &m.Corpora[0].Rows[0].Cases[1]
+	layout := &m.Corpora[0].Rows[0].Hypercases[1]
 	layout.Files = []string{"stderr.txt"}
 	m.Archives[0].Sections = append(m.Archives[0].Sections, Section{Name: "out/layout/go/stderr.txt", Data: "laid out\n"})
 	m.AddStages()
@@ -171,7 +171,7 @@ func TestStagePaths(t *testing.T) {
 // file where its source there is one; a range the view shows no lines of
 // is no source; a value morphism's files, which no inputs map names, are
 // sources where they meet a later file at the morphism's input; and a file
-// that comes from all of its case's input comes from each file of the
+// that comes from all of its hypercase's input comes from each file of the
 // input view its test reads.
 func TestStageSources(t *testing.T) {
 	t.Parallel()
@@ -220,18 +220,18 @@ func TestStageSources(t *testing.T) {
 }
 
 // TestStageFileMorphism: a file morphism's stage has its product and
-// its case's own files, a product's file and an own file of one path being
+// its hypercase's own files, a product's file and an own file of one path being
 // two, each compared apart since the base. A test past the morphism reads
-// the product alone, so a file of its case that comes from all of its
+// the product alone, so a file of its hypercase that comes from all of its
 // input comes from each of the product's files, and from none of the
-// morphism's case's own.
+// morphism's hypercase's own.
 func TestStageFileMorphism(t *testing.T) {
 	t.Parallel()
 	model := func(own string) *Model {
 		m := layouts()
 		r := &m.Corpora[0].Rows[0]
-		r.Cases[1].Files = []string{"grid.txt"}
-		r.Cases[3].Inputs = []Map{{Path: "page.txt", All: true}}
+		r.Hypercases[1].Files = []string{"grid.txt"}
+		r.Hypercases[3].Inputs = []Map{{Path: "page.txt", All: true}}
 		m.Archives[0].Sections = append(m.Archives[0].Sections, Section{Name: "out/layout/go/grid.txt", Data: own})
 		m.AddStages()
 		return m
@@ -266,7 +266,7 @@ func TestStageFileMorphism(t *testing.T) {
 }
 
 // TestStageFileMorphismMeets: a later file that comes from a file
-// morphism's product also comes from each of the morphism's case's own
+// morphism's product also comes from each of the morphism's hypercase's own
 // files whose sources at the morphism's input view overlap its own there.
 // Here layout also wrote warnings.txt, from A1's line 1, and stderr.txt,
 // from C1's; render's page.txt comes from grid.txt's line 2, so from A1's
@@ -274,7 +274,7 @@ func TestStageFileMorphism(t *testing.T) {
 func TestStageFileMorphismMeets(t *testing.T) {
 	t.Parallel()
 	m := layouts()
-	layout := &m.Corpora[0].Rows[0].Cases[1]
+	layout := &m.Corpora[0].Rows[0].Hypercases[1]
 	layout.Files = []string{"stderr.txt", "warnings.txt"}
 	layout.Inputs = append(layout.Inputs,
 		Map{Path: "stderr.txt", Ranges: []Range{{Section: "in/sheet/C1", Start: 1, End: 1}}},
@@ -300,10 +300,10 @@ func TestStageFileMorphismMeets(t *testing.T) {
 // TestStageProductsSame: of two file morphisms' stages on a path, each
 // with its product, the later records how its files differ from the
 // earlier's where their products' files have the same paths, whatever else
-// each case wrote, and the diff has every file of either. Here relayout, a
+// each hypercase wrote, and the diff has every file of either. Here relayout, a
 // file morphism from Grid to Grid on render's path past layout, makes
 // grid.txt as layout does, a line of it otherwise, and writes stderr.txt
-// besides, which layout's case doesn't.
+// besides, which layout's hypercase doesn't.
 func TestStageProductsSame(t *testing.T) {
 	t.Parallel()
 	m := layouts()
@@ -312,7 +312,7 @@ func TestStageProductsSame(t *testing.T) {
 	m.Tests[render].Paths[0].Morphisms = goNames("relayout", "layout", "parse")
 	m.Corpora[0].Tests = append(m.Corpora[0].Tests, goName("relayout"))
 	r := &m.Corpora[0].Rows[0]
-	r.Cases = append(r.Cases, goCase(Case{Test: "relayout", Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{"stderr.txt"}, Product: []string{"grid.txt"}}))
+	r.Hypercases = append(r.Hypercases, goHypercase(Hypercase{Test: "relayout", Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{"stderr.txt"}, Product: []string{"grid.txt"}}))
 	m.Archives[0].Sections = append(m.Archives[0].Sections,
 		Section{Name: "via/relayout/go/grid.txt", Data: "A1\nB2\n"},
 		Section{Name: "out/relayout/go/stderr.txt", Data: "relaid\n"})
@@ -367,7 +367,7 @@ func TestStageSame(t *testing.T) {
 func TestStageLayouts(t *testing.T) {
 	t.Parallel()
 	m := layouts()
-	parse := &m.Corpora[0].Rows[0].Cases[0]
+	parse := &m.Corpora[0].Rows[0].Hypercases[0]
 	parse.Files, parse.Inputs = []string{"input"}, []Map{{Path: "input", All: true}}
 	m.Archives[0].Sections = append(m.Archives[0].Sections, Section{Name: "out/parse/go/input", Data: "A1\n"})
 	m.AddStages()
@@ -377,11 +377,11 @@ func TestStageLayouts(t *testing.T) {
 	}
 
 	// parse's stage and layout's, after it on layout's path, have no
-	// files: layout's case has no product.
+	// files: layout's hypercase has no product.
 	m = layouts()
-	parse = &m.Corpora[0].Rows[0].Cases[0]
+	parse = &m.Corpora[0].Rows[0].Hypercases[0]
 	parse.Files, parse.Inputs = []string{}, nil
-	m.Corpora[0].Rows[0].Cases[1].Product = []string{}
+	m.Corpora[0].Rows[0].Hypercases[1].Product = []string{}
 	m.AddStages()
 	r := m.Corpora[0].Rows[0]
 	if n := len(stageOf(t, r, "out/parse/go").Files) + len(stageOf(t, r, "out/layout/go").Files); n != 0 {
@@ -434,14 +434,14 @@ func TestStageLayouts(t *testing.T) {
 	}
 }
 
-// TestStagesWithoutCases: a row with no cases has its input view's stages
+// TestStagesWithoutHypercases: a row with no hypercases has its input view's stages
 // still, the input's and its variant's, as a page shows its input view. A
-// value morphism's stage whose case's only file is an inputs file the run
+// value morphism's stage whose hypercase's only file is an inputs file the run
 // doesn't run beside it is opaque, as the morphism wrote none.
-func TestStagesWithoutCases(t *testing.T) {
+func TestStagesWithoutHypercases(t *testing.T) {
 	m := layouts()
-	m.Corpora[0].Rows[1].Cases = []Case{}
-	m.Corpora[0].Rows[0].Cases[0].Files = []string{"inputs"}
+	m.Corpora[0].Rows[1].Hypercases = []Hypercase{}
+	m.Corpora[0].Rows[0].Hypercases[0].Files = []string{"inputs"}
 	m.AddStages()
 	var ids []string
 	for _, s := range m.Corpora[0].Rows[1].Stages {
@@ -468,8 +468,8 @@ func TestStageSince(t *testing.T) {
 	t.Parallel()
 	base, head := layouts(), layouts()
 	divide := &head.Corpora[0].Rows[0]
-	divide.Cases[2].Files = []string{}                        // format's formulas.txt, gone
-	divide.Cases[3].Files = []string{"extra.txt", "page.txt"} // render's extra.txt, added
+	divide.Hypercases[2].Files = []string{}                        // format's formulas.txt, gone
+	divide.Hypercases[3].Files = []string{"extra.txt", "page.txt"} // render's extra.txt, added
 	secs := []Section{}
 	for _, sec := range head.Archives[0].Sections {
 		switch sec.Name {
@@ -561,12 +561,12 @@ func TestLineDiff(t *testing.T) {
 	}
 }
 
-// grid is a model of one corpus whose cases open in some of three suites'
+// grid is a model of one corpus whose hypercases open in some of three suites'
 // tests: x's base opens in a and c, its variant v in a and b, and y's
 // base in b and c.
 func grid() *Model {
-	kase := func(test string) Case {
-		return goCase(Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
+	hc := func(test string) Hypercase {
+		return goHypercase(Hypercase{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
 	}
 	suite := func(name string) Test {
 		return goTest(Test{Name: name, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Morphisms: []string{}}}})
@@ -578,9 +578,9 @@ func grid() *Model {
 		Corpora: []Corpus{{
 			Name: "sheet", Type: "Sheet", Perturbations: []Perturbation{}, Tests: goNames("a", "b", "c"),
 			Rows: []Row{
-				{Input: "sheet/x", ID: address("sheet/x"), Archive: "testdata/sheet/x.txtar", Kind: Base, Flaws: []Stated{}, Cases: []Case{kase("a"), kase("c")}},
-				{Input: "sheet/x/variant/v", ID: address("sheet/x/variant/v"), Archive: "testdata/sheet/x.txtar", Prefix: "variant/v/", Kind: HandVariant, Name: "v", Flaws: []Stated{}, Cases: []Case{kase("a"), kase("b")}},
-				{Input: "sheet/y", ID: address("sheet/y"), Archive: "testdata/sheet/y.txtar", Kind: Base, Flaws: []Stated{}, Cases: []Case{kase("b"), kase("c")}},
+				{Input: "sheet/x", ID: address("sheet/x"), Archive: "testdata/sheet/x.txtar", Kind: Base, Flaws: []Stated{}, Hypercases: []Hypercase{hc("a"), hc("c")}},
+				{Input: "sheet/x/variant/v", ID: address("sheet/x/variant/v"), Archive: "testdata/sheet/x.txtar", Prefix: "variant/v/", Kind: HandVariant, Name: "v", Flaws: []Stated{}, Hypercases: []Hypercase{hc("a"), hc("b")}},
+				{Input: "sheet/y", ID: address("sheet/y"), Archive: "testdata/sheet/y.txtar", Kind: Base, Flaws: []Stated{}, Hypercases: []Hypercase{hc("b"), hc("c")}},
 			},
 		}},
 		Archives: []Archive{
@@ -590,7 +590,7 @@ func grid() *Model {
 	}
 }
 
-// TestNavigate: a case's neighbours are the nearest cases a page opens
+// TestNavigate: a hypercase's neighbours are the nearest hypercases a page opens
 // above it, below it, before it and after it, past those it doesn't, in
 // the matrix's order, or, given changes, in theirs.
 func TestNavigate(t *testing.T) {
@@ -601,7 +601,7 @@ func TestNavigate(t *testing.T) {
 		m.Navigate()
 		got := map[string][]string{}
 		for _, r := range m.Corpora[0].Rows {
-			for _, c := range r.Cases {
+			for _, c := range r.Hypercases {
 				got[c.Address] = c.Neighbours
 			}
 		}
@@ -621,14 +621,14 @@ func TestNavigate(t *testing.T) {
 	// Given changes, y comes first, then x's variant v, which changed,
 	// then x's base; and the tests c, a, b. Only y's c and b and v's b
 	// changed, so the neighbours are only those, the nearest that changed;
-	// a case that didn't change has them too.
+	// a hypercase that didn't change has them too.
 	// order is the layout of a test of Go alone, by its name.
 	order := func(name string, gone bool) TestOrder {
 		return TestOrder{Name: name, Langs: []TestLangOrder{{TestLang: TestLang{Lang: "go", Test: goName(name)}, Gone: gone}}, Gone: gone}
 	}
 	m := grid()
 	m.Changes = &Changes{
-		Hypercases: []HypercaseChange{
+		Cases: []CaseChange{
 			{Archive: "testdata/sheet/y.txtar", Test: goName("c"), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
 			{Archive: "testdata/sheet/y.txtar", Test: goName("b"), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
 			{Archive: "testdata/sheet/x.txtar", Test: goName("b"), Members: []MemberChange{{Input: "sheet/x/variant/v", Kinds: []string{KindBytes}}}},
@@ -659,9 +659,9 @@ func TestNavigate(t *testing.T) {
 	m.Tests = append(m.Tests, Test{Name: rb.String(), ID: rb, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Morphisms: []string{}}}})
 	m.Corpora[0].Tests = append(m.Corpora[0].Tests, rb.String())
 	y := &m.Corpora[0].Rows[2]
-	y.Cases = append(y.Cases, Case{Test: rb.String(), TestID: rb, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
+	y.Hypercases = append(y.Hypercases, Hypercase{Test: rb.String(), TestID: rb, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
 	m.Changes = &Changes{
-		Hypercases: []HypercaseChange{
+		Cases: []CaseChange{
 			{Archive: "testdata/sheet/y.txtar", Test: goName("b"), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
 			{Archive: "testdata/sheet/y.txtar", Test: rb.String(), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
 			{Archive: "testdata/sheet/y.txtar", Test: goName("c"), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
@@ -682,7 +682,7 @@ func TestNavigate(t *testing.T) {
 			t.Errorf("given changes of a test in two languages, %s has the neighbours %q, want %q", address, got[address], want)
 		}
 	}
-	// Given changes where no hypercase changed, no case has a neighbour.
+	// Given changes where no case changed, no hypercase has a neighbour.
 	m = grid()
 	m.Changes = &Changes{Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{{Archive: "testdata/sheet/x.txtar"}, {Archive: "testdata/sheet/y.txtar"}}}}, TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{order("a", false), order("b", false), order("c", false)}}}}
 	for address, n := range neighbours(m) {
@@ -693,10 +693,10 @@ func TestNavigate(t *testing.T) {
 }
 
 // TestNavigateLanguages: a perturbation's variants of every language are
-// one row, as a page draws them, so before and after a case of one
-// language's variant is the case of another language's variant beside it,
+// one row, as a page draws them, so before and after a hypercase of one
+// language's variant is the hypercase of another language's variant beside it,
 // as on the base's row. Here y's perturbation p made a variant in Go, which
-// a and c have cases of, and one in Rust, which Rust's b has a case of, and
+// a and c have hypercases of, and one in Rust, which Rust's b has a hypercase of, and
 // the matrix orders Rust's b between Go's b and c.
 func TestNavigateLanguages(t *testing.T) {
 	t.Parallel()
@@ -707,9 +707,9 @@ func TestNavigateLanguages(t *testing.T) {
 	cp.Tests = append(cp.Tests, rb.String())
 	variant := func(lang string, tests ...archive.TestID) Row {
 		in := "sheet/y/perturbation/p/" + lang
-		r := Row{Input: in, ID: address(in), Archive: "testdata/sheet/y.txtar", Prefix: "perturbation/p/" + lang + "/", Kind: PerturbationVariant, Name: "p", Flaws: []Stated{}, Cases: []Case{}}
+		r := Row{Input: in, ID: address(in), Archive: "testdata/sheet/y.txtar", Prefix: "perturbation/p/" + lang + "/", Kind: PerturbationVariant, Name: "p", Flaws: []Stated{}, Hypercases: []Hypercase{}}
 		for _, id := range tests {
-			r.Cases = append(r.Cases, Case{Test: id.String(), TestID: id, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
+			r.Hypercases = append(r.Hypercases, Hypercase{Test: id.String(), TestID: id, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
 		}
 		return r
 	}
@@ -719,7 +719,7 @@ func TestNavigateLanguages(t *testing.T) {
 	m.Navigate()
 	got := map[string][]string{}
 	for _, r := range cp.Rows {
-		for _, c := range r.Cases {
+		for _, c := range r.Hypercases {
 			got[c.Address] = c.Neighbours
 		}
 	}
@@ -745,14 +745,14 @@ func TestNavigateGoneVariant(t *testing.T) {
 	t.Parallel()
 	m := grid()
 	const in, archive = "sheet/y/perturbation/p/go", "testdata/sheet/y.txtar"
-	m.Corpora[0].Rows = append(m.Corpora[0].Rows, Row{Input: in, ID: address(in), Archive: archive, Prefix: "perturbation/p/go/", Kind: PerturbationVariant, Name: "p", Flaws: []Stated{}, Cases: []Case{
+	m.Corpora[0].Rows = append(m.Corpora[0].Rows, Row{Input: in, ID: address(in), Archive: archive, Prefix: "perturbation/p/go/", Kind: PerturbationVariant, Name: "p", Flaws: []Stated{}, Hypercases: []Hypercase{
 		{Test: goName("c"), TestID: goID("c"), Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}},
 	}})
 	order := func(name string) TestOrder {
 		return TestOrder{Name: name, Langs: []TestLangOrder{{TestLang: TestLang{Lang: "go", Test: goName(name)}}}}
 	}
 	m.Changes = &Changes{
-		Hypercases: []HypercaseChange{
+		Cases: []CaseChange{
 			{Archive: archive, Test: goName("c"), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}, {Input: in, Kinds: []string{KindBytes}}}},
 		},
 		Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{
@@ -767,7 +767,7 @@ func TestNavigateGoneVariant(t *testing.T) {
 	m.Navigate()
 	got := map[string][]string{}
 	for _, r := range m.Corpora[0].Rows {
-		for _, c := range r.Cases {
+		for _, c := range r.Hypercases {
 			got[c.Address] = c.Neighbours
 		}
 	}
@@ -781,9 +781,9 @@ func TestNavigateGoneVariant(t *testing.T) {
 	}
 }
 
-// TestNavigateChanged: given a base, every neighbour of every case is a
-// case that changed, over the sheets' matrix and changes of four of the
-// report's ranks; and a case that didn't change has neighbours too,
+// TestNavigateChanged: given a base, every neighbour of every hypercase is a
+// hypercase that changed, over the sheets' matrix and changes of four of the
+// report's ranks; and a hypercase that didn't change has neighbours too,
 // those that did. TestNavigate tests that each is the nearest.
 func TestNavigateChanged(t *testing.T) {
 	t.Parallel()
@@ -798,15 +798,15 @@ func TestNavigateChanged(t *testing.T) {
 	head.AddStages()
 	head.Navigate()
 	changed := map[string]bool{}
-	for _, hc := range head.Changes.Hypercases {
-		for _, mc := range hc.Members {
-			changed[mc.Input+"#"+hc.Test] = true
+	for _, cc := range head.Changes.Cases {
+		for _, mc := range cc.Members {
+			changed[mc.Input+"#"+cc.Test] = true
 		}
 	}
 	reached, fromUnchanged := 0, 0
 	for _, cp := range head.Corpora {
 		for _, r := range cp.Rows {
-			for _, c := range r.Cases {
+			for _, c := range r.Hypercases {
 				for _, n := range c.Neighbours {
 					if n == "" {
 						continue
@@ -823,7 +823,7 @@ func TestNavigateChanged(t *testing.T) {
 		}
 	}
 	if reached == 0 || fromUnchanged == 0 {
-		t.Errorf("the neighbours reach %d cases, %d of them from a case that didn't change; the test needs some of each", reached, fromUnchanged)
+		t.Errorf("the neighbours reach %d hypercases, %d of them from a hypercase that didn't change; the test needs some of each", reached, fromUnchanged)
 	}
 }
 

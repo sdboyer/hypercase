@@ -35,9 +35,9 @@ import (
 
 // TestClosings: every closing a run gives says what the update then does.
 // Each grid takes a fixture whose archive one update has written, and runs
-// scenarios on it: an edit of what a morphism or the case makes now (the
+// scenarios on it: an edit of what a morphism or the hypercase makes now (the
 // code's side, F) crossed with an edit of what the archive commits for a
-// file morphism, a perturbation's variant or a case (the committed side,
+// file morphism, a perturbation's variant or a hypercase (the committed side,
 // C). The hand-picked grids, closingGrids, each take one fixture's chain of
 // morphisms and its packages. The topology grids, topologyGrids, take
 // every chain of up to maxChain morphisms, file morphisms or stages, with
@@ -48,36 +48,36 @@ import (
 // variant, on which the perturbation makes the stage before the file
 // morphism fail. Each scenario runs a normal run, then an update, of each
 // of the grid's packages, as go test ./... runs them, in children that
-// record each case's fate and files and whether its test failed, each run
+// record each hypercase's fate and files and whether its test failed, each run
 // of a morphism's function, and each note's closing and what it claims, in
 // both runs. A packed grid's scenarios, every topology grid's but
 // perturbationGrid's, are variants of one archive, which each run reads at
-// once. Where a note is of a known gap with cases past it, or its closing
+// once. Where a note is of a known gap with hypercases past it, or its closing
 // claims what normal runs after the update do, the scenario runs one. Then
 // every note's closing must hold:
 //
 //   - In a normal run, a default closing, the note's own, only where the
-//     update does with the case what the normal run does: its fate, its
+//     update does with the hypercase what the normal run does: its fate, its
 //     files and its product are the normal run's, and it writes them or
 //     doesn't alike.
 //   - In a normal run, a staged closing, which says what the update does,
 //     only where the update does otherwise, with the fate the update then
-//     has, in words that name it: it runs the case, on another value than
+//     has, in words that name it: it runs the hypercase, on another value than
 //     the normal run's or not, stops the input before it at the morphism
-//     that fails, writes nothing for it past a morphism whose case it
+//     that fails, writes nothing for it past a morphism whose hypercase it
 //     writes nothing for, skips it for the probe's reason, or fails it with
 //     the probe's fault.
 //   - In a normal run, a closing that says the package can't tell only in a
-//     package that doesn't own a file morphism on the case's path, where
-//     every closing of such a case says so.
+//     package that doesn't own a file morphism on the hypercase's path, where
+//     every closing of such a hypercase says so.
 //   - Each of its claims, which give every sentence it says of the update,
 //     holds of what the update did (claimChecks): the outcome it writes, a
-//     file it writes, removes or leaves in place, nothing for the case, the
-//     morphism it reruns, the cases past a known gap's morphism that then
+//     file it writes, removes or leaves in place, nothing for the hypercase, the
+//     morphism it reruns, the hypercases past a known gap's morphism that then
 //     fail, a variant's inputs it writes, rewrites or removes. An update's
 //     own notes close on their defaults, and each claim one of them makes
 //     is checked as a normal run's is.
-//   - A note of a variant about no one case closes on its default.
+//   - A note of a variant about no one hypercase closes on its default.
 //   - No note's body mentions the update, which is its closing's to name:
 //     not the update command, its variable, or the word "update", in any
 //     case. This reads only the bodies the grids' fixtures give, which are
@@ -85,14 +85,14 @@ import (
 //     corpus holds where that holds the word: TestOneClosing checks the
 //     constants that make every body.
 //
-// In each run, a case's test fails just where the run gives notes of the
-// case. What each update record says it wrote is checked against the
+// In each run, a hypercase's test fails just where the run gives notes of the
+// hypercase. What each update record says it wrote is checked against the
 // archive after the update, and what it didn't write is unchanged. The
 // grids together must reach every pair of a note's kind and the form of its
 // closing that a note can give (closingPairs), every field of a closing's
 // claims, set in some note and unset in another, and a closing in which the
 // update stages a perturbation's variant on what the perturbation makes and
-// the input stops at a morphism before every file morphism on the case's
+// the input stops at a morphism before every file morphism on the hypercase's
 // path, where the closing names no file morphism.
 func TestClosings(t *testing.T) {
 	t.Parallel()
@@ -185,9 +185,9 @@ func TestClosings(t *testing.T) {
 		}
 	}
 	if restaged == "" {
-		t.Errorf("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and the input stops at a morphism before every file morphism on the case's path.\nAdd a scenario that does to perturbationGrid.")
+		t.Errorf("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and the input stops at a morphism before every file morphism on the hypercase's path.\nAdd a scenario that does to perturbationGrid.")
 	} else {
-		t.Logf("the update stages a perturbation's variant, and the input stops at a morphism before every file morphism on a case's path, first in %s", restaged)
+		t.Logf("the update stages a perturbation's variant, and the input stops at a morphism before every file morphism on a hypercase's path, first in %s", restaged)
 	}
 }
 
@@ -203,7 +203,7 @@ func claimFields() []string {
 // A closingPair is a note's kind, and the form of its closing: default,
 // cantTell, or, for a staged closing, the first word of the update's fate,
 // as fateWords words it, and runs-another for a fate of runs on another
-// value than the normal run's, which ran the case on one.
+// value than the normal run's, which ran the hypercase on one.
 type closingPair struct{ kind, form string }
 
 func comparePairs(a, b closingPair) int {
@@ -230,15 +230,15 @@ func closingPairs(t *testing.T, kinds map[int]string) []closingPair {
 		forms []string
 		why   string
 	}{
-		{"fault", []string{"runs"}, "a fault is of a case the normal run ran on a value, which the update doesn't run as a case that ran nothing"},
-		{"file", []string{"runs"}, "a file is one the normal run's run of the case made, so the case ran on a value"},
-		{"knownGap", []string{"runs"}, "a known gap's note is of its run on a value, or its committed files, which a case that ran nothing has none of"},
-		{"closed", []string{"runs"}, "a closed gap's note is of a case whose test ran on a value and passed, which the update doesn't run as a case that ran nothing"},
-		{"gap", []string{"runs-another"}, "a gap's note is of a case that ran nothing, which the update never runs on another value"},
-		{"probeFault", []string{"runs-another"}, "a probe's fault is of a case that ran nothing, which the update never runs on another value"},
+		{"fault", []string{"runs"}, "a fault is of a hypercase the normal run ran on a value, which the update doesn't run as a hypercase that ran nothing"},
+		{"file", []string{"runs"}, "a file is one the normal run's run of the hypercase made, so the hypercase ran on a value"},
+		{"knownGap", []string{"runs"}, "a known gap's note is of its run on a value, or its committed files, which a hypercase that ran nothing has none of"},
+		{"closed", []string{"runs"}, "a closed gap's note is of a hypercase whose test ran on a value and passed, which the update doesn't run as a hypercase that ran nothing"},
+		{"gap", []string{"runs-another"}, "a gap's note is of a hypercase that ran nothing, which the update never runs on another value"},
+		{"probeFault", []string{"runs-another"}, "a probe's fault is of a hypercase that ran nothing, which the update never runs on another value"},
 		{"productOrphan", []string{"skipped", "panicked", "fault"}, "a file morphism's product is a morphism's, which has no probe to skip it or fail it"},
-		{"inputs", staged, "a note of a variant's inputs is about no one case, so it closes on its default"},
-		{"variantsGap", staged, "a variant/* line that marks no case is about no one case, so it closes on its default"},
+		{"inputs", staged, "a note of a variant's inputs is about no one hypercase, so it closes on its default"},
+		{"variantsGap", staged, "a variant/* line that marks no hypercase is about no one hypercase, so it closes on its default"},
 	}
 	names := slices.Sorted(maps.Values(kinds))
 	out := map[string][]string{}
@@ -319,22 +319,22 @@ func seq(fns ...func(a *archive.Archive)) func(a *archive.Archive) {
 	}
 }
 
-// A gap marks a test's case of a grid's base in the
-// grid's prep, before the first update, which writes the case, a known
+// A gap marks a test's hypercase of a grid's base in the
+// grid's prep, before the first update, which writes the hypercase, a known
 // gap: its test fails on the base, through the fail-on instruction at the
 // section at, whose text a file the test reads contains. The instruction
 // goes before the first section whose name starts with before. A variant
 // that changes what the text is found in passes the test.
 type gap struct{ test, at, text, before string }
 
-// prep returns the grid's prep that marks the case, in archive, after
+// prep returns the grid's prep that marks the hypercase, in archive, after
 // first, if it isn't nil.
 func (gp gap) prep(archive string, first func(*sandbox)) func(*sandbox) {
 	return func(s *sandbox) {
 		if first != nil {
 			first(s)
 		}
-		s.edit(archive, "mark "+gp.test+"'s case, whose test fails on the base", seq(
+		s.edit(archive, "mark "+gp.test+"'s hypercase, whose test fails on the base", seq(
 			insert("gaps", fmt.Sprintf("%s The importer reads quoted fields. Waits on sheets#9.\n", goTest(gp.test)), "in/"),
 			insert(gp.at, gp.text+"\n", gp.before)))
 	}
@@ -343,7 +343,7 @@ func (gp gap) prep(archive string, first func(*sandbox)) func(*sandbox) {
 // A closingGrid is a fixture, the packages that run over it, and the
 // scenarios run on its archive. A packed grid's scenarios are hand-written
 // variants of its archive, which its prep writes and the first update
-// writes the cases of, each named for its scenario and then edited by it,
+// writes the hypercases of, each named for its scenario and then edited by it,
 // so that each run reads them all at once, and each update writes the
 // archive once: an update's every write of an archive syncs it to disk.
 type closingGrid struct {
@@ -378,7 +378,7 @@ func (g closingGrid) clean(t *testing.T) *sandbox {
 // recording what it observes to observe, then its index, if observe isn't
 // "". What each child wrote is left as it wrote it, for the caller to
 // show on a failure: the grids read the records, and a packed grid's
-// children write a line for each of its scenarios' cases.
+// children write a line for each of its scenarios' hypercases.
 func (g closingGrid) runAll(s *sandbox, update bool, observe string) []rawResult {
 	results := make([]rawResult, len(g.pkgs))
 	var wg sync.WaitGroup
@@ -402,7 +402,7 @@ func (g closingGrid) runAll(s *sandbox, update bool, observe string) []rawResult
 // fields of the claims some note sets, and some note leaves unset, and
 // whether a normal run's closing says the update stages a perturbation's
 // variant on what the perturbation makes and the input stops at a
-// morphism before every file morphism on the case's path, where it names
+// morphism before every file morphism on the hypercase's path, where it names
 // no file morphism: restaged.
 type reach struct {
 	pairs      []closingPair
@@ -435,9 +435,9 @@ func (g closingGrid) run(t *testing.T, clean map[string][]byte, sc gridScenario,
 	j := &judge{g: g, t: t, kinds: kinds, before: before}
 	j.normal = runs("normal", false)
 	j.update = runs("update", true)
-	j.u = &updated{after: index(s.merged(g.archive)), cases: cases(j.update), morphisms: morphismRuns(j.update, false), owners: g.owners(t, s), normal: cases(j.normal), normalMorphisms: morphismRuns(j.normal, true)}
+	j.u = &updated{after: index(s.merged(g.archive)), hypercases: hypercases(j.update), morphisms: morphismRuns(j.update, false), owners: g.owners(t, s), normal: hypercases(j.normal), normalMorphisms: morphismRuns(j.normal, true)}
 	if j.needsPost() {
-		j.u.post = cases(runs("post", false))
+		j.u.post = hypercases(runs("post", false))
 	}
 	j.judge()
 	if t.Failed() {
@@ -468,7 +468,7 @@ func (ls childLogs) log(t *testing.T, s *sandbox) {
 // variant, as run judges its one, and returns what the notes of each that
 // ran reach, by its name. It runs them in s, the clean fixture's sandbox,
 // which no other scenario uses: a packed grid's archive has a file in its
-// harness directories for each case of every scenario, thousands in the
+// harness directories for each hypercase of every scenario, thousands in the
 // largest grids, so the grid runs where its first update wrote them,
 // rather than in a copy.
 func (g closingGrid) runPacked(t *testing.T, s *sandbox, kinds map[int]string) map[string]reach {
@@ -550,8 +550,8 @@ func (g closingGrid) runPacked(t *testing.T, s *sandbox, kinds map[int]string) m
 	for i, c := range inputNames {
 		j := &judge{g: g, kinds: kinds, before: before, normal: normal[c], update: update[c]}
 		ju := u
-		ju.cases, ju.morphisms = cases(j.update), morphismRuns(j.update, false)
-		ju.normal, ju.normalMorphisms = cases(j.normal), morphismRuns(j.normal, true)
+		ju.hypercases, ju.morphisms = hypercases(j.update), morphismRuns(j.update, false)
+		ju.normal, ju.normalMorphisms = hypercases(j.normal), morphismRuns(j.normal, true)
 		j.u = &ju
 		post = post || j.needsPost()
 		judges[i] = j
@@ -559,7 +559,7 @@ func (g closingGrid) runPacked(t *testing.T, s *sandbox, kinds map[int]string) m
 	if post {
 		obs := runs("post", false)
 		for i, c := range inputNames {
-			judges[i].u.post = cases(obs[c])
+			judges[i].u.post = hypercases(obs[c])
 		}
 	}
 	// The base is judged as each scenario is, and what its notes reach is
@@ -628,11 +628,11 @@ func (g closingGrid) owners(t *testing.T, s *sandbox) map[string]bool {
 	return out
 }
 
-// marked reports whether a gap marks a case, by its input's prefix
+// marked reports whether a gap marks a hypercase, by its input's prefix
 // and its test, as the judge reads the gaps itself, apart from the
-// archive package: the base's gaps marks the base's cases and, with lines
+// archive package: the base's gaps marks the base's hypercases and, with lines
 // that start with perturbation/<name>/<lang>, a perturbation's variant's, and a
-// hand-written variant's own gaps mark its cases.
+// hand-written variant's own gaps mark its hypercases.
 func marked(x *indexed, prefix, test string) bool {
 	section, lead := "gaps", fmt.Sprintf("%s ", goTest(test))
 	switch id := inputAt(prefix); id.Kind() {
@@ -684,30 +684,30 @@ type judge struct {
 }
 
 // updated is what the runs did, which a claim's check observes: every
-// case's record in the update, and the note's case's, the archive after it,
+// hypercase's record in the update, and the note's hypercase's, the archive after it,
 // the morphisms whose functions it ran, the perturbations the registries
-// it wrote record a package owns, and each case's record in the normal run
+// it wrote record a package owns, and each hypercase's record in the normal run
 // after it, where the scenario runs one; and of the normal run before it,
-// each case's record and the morphisms whose functions it ran, in its
+// each hypercase's record and the morphisms whose functions it ran, in its
 // staging of an input as its update stages it too.
 type updated struct {
-	kase            hypercase.Observed
-	cases           map[caseKey]hypercase.Observed
+	hc              hypercase.Observed
+	hypercases      map[hypercaseKey]hypercase.Observed
 	after           *indexed
 	morphisms       map[morphismKey]bool
 	owners          map[string]bool
-	post            map[caseKey]hypercase.Observed
-	normal          map[caseKey]hypercase.Observed
+	post            map[hypercaseKey]hypercase.Observed
+	normal          map[hypercaseKey]hypercase.Observed
 	normalMorphisms map[morphismKey]bool
 }
 
-type caseKey struct{ pkg, c, prefix, test string }
+type hypercaseKey struct{ pkg, c, prefix, test string }
 
-func cases(obs []hypercase.Observed) map[caseKey]hypercase.Observed {
-	m := map[caseKey]hypercase.Observed{}
+func hypercases(obs []hypercase.Observed) map[hypercaseKey]hypercase.Observed {
+	m := map[hypercaseKey]hypercase.Observed{}
 	for _, o := range obs {
-		if o.Record == "case" {
-			m[caseKey{o.Pkg, o.Input, o.Prefix, o.Test}] = o
+		if o.Record == "hypercase" {
+			m[hypercaseKey{o.Pkg, o.Input, o.Prefix, o.Test}] = o
 		}
 	}
 	return m
@@ -731,24 +731,24 @@ func morphismRuns(obs []hypercase.Observed, asUpdate bool) map[morphismKey]bool 
 }
 
 // needsPost reports whether the scenario's claims need a normal run after
-// the update: for a known gap's note of a case with cases past it, whose
+// the update: for a known gap's note of a hypercase with hypercases past it, whose
 // closing says whether they fail in normal runs, or a note that claims
 // they do.
 func (j *judge) needsPost() bool {
 	for _, n := range slices.Concat(j.normal, j.update) {
-		if n.Record == "note" && (n.Claims.PastFresh || j.kinds[n.Kind] == "knownGap" && len(past(j.u.cases, n)) > 0) {
+		if n.Record == "note" && (n.Claims.PastFresh || j.kinds[n.Kind] == "knownGap" && len(past(j.u.hypercases, n)) > 0) {
 			return true
 		}
 	}
 	return false
 }
 
-// past returns the cases past a note's case, in its package and input, by
-// the update's records: those whose path holds the case's test.
-func past(cases map[caseKey]hypercase.Observed, n hypercase.Observed) []caseKey {
-	var out []caseKey
-	for _, k := range slices.SortedFunc(maps.Keys(cases), compareCases) {
-		if n.Test != "" && k.pkg == n.Pkg && k.c == n.Input && slices.Contains(cases[k].Path, n.Test) {
+// past returns the hypercases past a note's hypercase, in its package and input, by
+// the update's records: those whose path holds the hypercase's test.
+func past(hypercases map[hypercaseKey]hypercase.Observed, n hypercase.Observed) []hypercaseKey {
+	var out []hypercaseKey
+	for _, k := range slices.SortedFunc(maps.Keys(hypercases), compareHypercases) {
+		if n.Test != "" && k.pkg == n.Pkg && k.c == n.Input && slices.Contains(hypercases[k].Path, n.Test) {
 			out = append(out, k)
 		}
 	}
@@ -758,34 +758,34 @@ func past(cases map[caseKey]hypercase.Observed, n hypercase.Observed) []caseKey 
 func (j *judge) judge() {
 	t := j.t
 	t.Helper()
-	nc := cases(j.normal)
+	nc := hypercases(j.normal)
 	fields := claimFields()
 	j.reach.set, j.reach.unset = map[string]bool{}, map[string]bool{}
 	for _, n := range slices.Concat(j.normal, j.update) {
 		if n.Record != "note" {
 			continue
 		}
-		key := caseKey{n.Pkg, n.Input, n.Prefix, n.Test}
+		key := hypercaseKey{n.Pkg, n.Input, n.Prefix, n.Test}
 		u := *j.u
 		c := &noteCheck{g: j.g, n: n, cl: inMergedNames(*n.Claims), kind: j.kinds[n.Kind], before: j.before}
 		var nr hypercase.Observed
 		bad := func(format string, args ...any) {
-			t.Errorf("%s, %s, in %s, in the %s: %s\nthe note: %s\n%s\nits claims: %+v\nthe normal run's case: %+v\nthe update's: %+v", n.Input, n.Test, n.Pkg, runName(n.Update), fmt.Sprintf(format, args...), n.Body, n.Closing, *n.Claims, nr, u.kase)
+			t.Errorf("%s, %s, in %s, in the %s: %s\nthe note: %s\n%s\nits claims: %+v\nthe normal run's hypercase: %+v\nthe update's: %+v", n.Input, n.Test, n.Pkg, runName(n.Update), fmt.Sprintf(format, args...), n.Body, n.Closing, *n.Claims, nr, u.hc)
 		}
 		if n.Test != "" {
-			// A normal run's note is of a case both runs record, and an
+			// A normal run's note is of a hypercase both runs record, and an
 			// update's of one the update records: a normal run that finds a
-			// variant's inputs invalid runs none of its cases.
+			// variant's inputs invalid runs none of its hypercases.
 			var nok, uok bool
 			nr, nok = nc[key]
-			u.kase, uok = j.u.cases[key]
+			u.hc, uok = j.u.hypercases[key]
 			if !uok || !nok && !n.Update {
-				bad("the normal run recorded the case: %v, the update: %v", nok, uok)
+				bad("the normal run recorded the hypercase: %v, the update: %v", nok, uok)
 				continue
 			}
-			c.kase, c.this = true, map[bool]hypercase.Observed{false: nr, true: u.kase}[n.Update]
+			c.hc, c.this = true, map[bool]hypercase.Observed{false: nr, true: u.hc}[n.Update]
 			if c.this.Fate != n.This {
-				bad("the note's staging has this run's fate as %q, and the case's is %q", n.This, c.this.Fate)
+				bad("the note's staging has this run's fate as %q, and the hypercase's is %q", n.This, c.this.Fate)
 			}
 		}
 		if how := updateInBody(n.Body); how != "" {
@@ -829,16 +829,16 @@ func (j *judge) judge() {
 			continue
 		}
 		if n.Test == "" && form != "default" {
-			bad("a variant's note about no one case has a %s closing", form)
+			bad("a variant's note about no one hypercase has a %s closing", form)
 		}
-		if c.cl.Variant != "" && strings.HasPrefix(c.cl.Does, "stopped ") && c.cl.Reruns == "" && len(u.kase.Path) > 0 {
+		if c.cl.Variant != "" && strings.HasPrefix(c.cl.Does, "stopped ") && c.cl.Reruns == "" && len(u.hc.Path) > 0 {
 			j.reach.restaged = true
 		}
 		if n.Declined {
 			// The update declines the variant too.
-			for k := range j.u.cases {
+			for k := range j.u.hypercases {
 				if k.pkg == n.Pkg && k.c == n.Input {
-					bad("the update runs %s's case of the variant the normal run finds declined", k.test)
+					bad("the update runs %s's hypercase of the variant the normal run finds declined", k.test)
 				}
 			}
 		}
@@ -868,25 +868,25 @@ func updateInBody(body string) string {
 	return ""
 }
 
-// failedWithNotes checks that, in each run, a case's test fails where the
-// run gives notes of the case, which report closes, and only there.
+// failedWithNotes checks that, in each run, a hypercase's test fails where the
+// run gives notes of the hypercase, which report closes, and only there.
 func (j *judge) failedWithNotes() {
 	for _, run := range [][]hypercase.Observed{j.normal, j.update} {
-		noted := map[caseKey]bool{}
+		noted := map[hypercaseKey]bool{}
 		for _, o := range run {
 			if o.Record == "note" && o.Test != "" {
-				noted[caseKey{o.Pkg, o.Input, o.Prefix, o.Test}] = true
+				noted[hypercaseKey{o.Pkg, o.Input, o.Prefix, o.Test}] = true
 			}
 		}
 		for _, o := range run {
-			if o.Record != "case" {
+			if o.Record != "hypercase" {
 				continue
 			}
-			switch k := (caseKey{o.Pkg, o.Input, o.Prefix, o.Test}); {
+			switch k := (hypercaseKey{o.Pkg, o.Input, o.Prefix, o.Test}); {
 			case o.Failed && !noted[k]:
-				j.t.Errorf("%s, %s, in %s: the case's test fails in the %s with no note of the case: %+v", o.Input, o.Test, o.Pkg, runName(o.Update), o)
+				j.t.Errorf("%s, %s, in %s: the hypercase's test fails in the %s with no note of the hypercase: %+v", o.Input, o.Test, o.Pkg, runName(o.Update), o)
 			case !o.Failed && noted[k]:
-				j.t.Errorf("%s, %s, in %s: the %s gives notes of the case, and its test passes: %+v", o.Input, o.Test, o.Pkg, runName(o.Update), o)
+				j.t.Errorf("%s, %s, in %s: the %s gives notes of the hypercase, and its test passes: %+v", o.Input, o.Test, o.Pkg, runName(o.Update), o)
 			}
 		}
 	}
@@ -901,10 +901,10 @@ func runName(update bool) string {
 
 // A noteCheck is what a claim's check reads of the run that gave the
 // note: the note, what its closing claims, the note's kind, as NoteKinds
-// names it, the archive before the runs, and, for a note of a case, this
-// run's record of the case: the normal run's, or, for an update's note, the
+// names it, the archive before the runs, and, for a note of a hypercase, this
+// run's record of the hypercase: the normal run's, or, for an update's note, the
 // update's.
-// What the runs did, the update and the normal run's records of the cases
+// What the runs did, the update and the normal run's records of the hypercases
 // and morphisms, is the check's other argument, so a check that observes
 // nothing of them names no such argument.
 type noteCheck struct {
@@ -912,7 +912,7 @@ type noteCheck struct {
 	n      hypercase.Observed
 	cl     hypercase.Claims
 	kind   string
-	kase   bool
+	hc     bool
 	this   hypercase.Observed
 	before *indexed
 }
@@ -949,7 +949,7 @@ func section(x *indexed, name string) (string, bool) {
 }
 
 // goTest is the test of the name that the Go hypercase runs, which runs
-// every case of the closings' fixtures.
+// every hypercase of the closings' fixtures.
 func goTest(name string) archive.TestID { return archive.NewTestID(name, lang.Go) }
 
 // inputAt is the input whose sections' names start with prefix, as the
@@ -959,7 +959,7 @@ func inputAt(prefix string) archive.InputID {
 	return id
 }
 
-// out names a file of the note's case, by its path under out/<test>/<lang>/.
+// out names a file of the note's hypercase, by its path under out/<test>/<lang>/.
 func (c *noteCheck) out(p string) string {
 	return inputAt(c.n.Prefix).Out(goTest(c.n.Test), p).String()
 }
@@ -983,52 +983,52 @@ var checkNames = slices.Sorted(maps.Keys(claimChecks))
 var claimChecks = map[string]claimCheck{
 	"Does": {check: func(c *noteCheck, u *updated) string {
 		switch {
-		case !c.kase && c.cl.Does != "":
-			return "a variant's note about no one case says what the update does with a case"
+		case !c.hc && c.cl.Does != "":
+			return "a variant's note about no one hypercase says what the update does with a hypercase"
 		case c.n.Update && c.cl.Does != "":
 			return "an update's note says what the update does otherwise than itself"
-		case !c.kase || c.n.Update:
-		case c.cl.Does != "" && c.cl.Does != u.kase.Fate:
-			return fmt.Sprintf("the closing says the update's fate is %q, and it is %q", c.cl.Does, u.kase.Fate)
-		case c.cl.Does != "" && sameCase(c.this, u.kase):
-			return "the closing says the update does otherwise with the case than the normal run, and it does the same"
-		case !c.staged() && !sameCase(c.this, u.kase):
-			return "the closing is the note's default, and the update does otherwise with the case"
+		case !c.hc || c.n.Update:
+		case c.cl.Does != "" && c.cl.Does != u.hc.Fate:
+			return fmt.Sprintf("the closing says the update's fate is %q, and it is %q", c.cl.Does, u.hc.Fate)
+		case c.cl.Does != "" && sameHypercase(c.this, u.hc):
+			return "the closing says the update does otherwise with the hypercase than the normal run, and it does the same"
+		case !c.staged() && !sameHypercase(c.this, u.hc):
+			return "the closing is the note's default, and the update does otherwise with the hypercase"
 		}
 		return ""
 	}},
 	"Another": {check: func(c *noteCheck, u *updated) string {
-		want := c.kase && c.cl.Does == "runs" && c.this.OnValue
+		want := c.hc && c.cl.Does == "runs" && c.this.OnValue
 		switch {
 		case c.cl.Another != want:
-			return fmt.Sprintf("the closing says the update runs the case on another value: %v, and the update runs a case the normal run ran on a value: %v", c.cl.Another, want)
-		case c.cl.Another && maps.Equal(c.this.View, u.kase.View):
-			return "the closing says the update runs the case on another value, and it ran the case on the input view the normal run did"
+			return fmt.Sprintf("the closing says the update runs the hypercase on another value: %v, and the update runs a hypercase the normal run ran on a value: %v", c.cl.Another, want)
+		case c.cl.Another && maps.Equal(c.this.View, u.hc.View):
+			return "the closing says the update runs the hypercase on another value, and it ran the hypercase on the input view the normal run did"
 		}
 		return ""
 	}},
 	"Variant": {check: func(c *noteCheck, u *updated) string {
-		differs := c.kase && !maps.Equal(c.this.Root, u.kase.Root)
+		differs := c.hc && !maps.Equal(c.this.Root, u.hc.Root)
 		switch {
 		case !c.staged() && c.cl.Variant != "":
 			return "the note's default says the update stages the variant otherwise"
 		case !c.staged():
 		case (c.cl.Variant != "") != differs:
-			return fmt.Sprintf("the closing says the update stages the variant on what %q makes, and the update's input view of the case differs from the normal run's: %v", c.cl.Variant, differs)
+			return fmt.Sprintf("the closing says the update stages the variant on what %q makes, and the update's input view of the hypercase differs from the normal run's: %v", c.cl.Variant, differs)
 		case c.cl.Variant != "" && inputAt(c.n.Prefix) != archive.PerturbationID(c.cl.Variant, lang.Go):
 			return fmt.Sprintf("the closing names the perturbation %s, and the input is %s", c.cl.Variant, c.n.Input)
 		}
 		return ""
 	}},
 	// The morphism a closing says the update reruns is the last file
-	// morphism on the case's path whose function the package's update ran
+	// morphism on the hypercase's path whose function the package's update ran
 	// on the input, as its records of each run of a morphism show, and
 	// none where the closing says nothing of what the update does with the
-	// case: in its default, and where the package can't tell.
+	// hypercase: in its default, and where the package can't tell.
 	"Reruns": {check: func(c *noteCheck, u *updated) string {
 		var want string
 		if c.cl.Does != "" {
-			for _, l := range u.kase.Path {
+			for _, l := range u.hc.Path {
 				if u.morphisms[morphismKey{c.n.Pkg, c.n.Input, l}] {
 					want = l
 					break
@@ -1036,53 +1036,53 @@ var claimChecks = map[string]claimCheck{
 			}
 		}
 		if c.cl.Reruns != want {
-			return fmt.Sprintf("the closing says the update reruns %q, and the last file morphism on the case's path, %v, whose function the update ran on the input is %q", c.cl.Reruns, u.kase.Path, want)
+			return fmt.Sprintf("the closing says the update reruns %q, and the last file morphism on the hypercase's path, %v, whose function the update ran on the input is %q", c.cl.Reruns, u.hc.Path, want)
 		}
 		return ""
 	}},
-	// Where the closing says what the update does with the case, and the
-	// update stages no variant and runs no file morphism on the case's
+	// Where the closing says what the update does with the hypercase, and the
+	// update stages no variant and runs no file morphism on the hypercase's
 	// path, as its records of each run of a morphism show, the closing
-	// names the last of them, and this run's case took what the archive
+	// names the last of them, and this run's hypercase took what the archive
 	// commits for it. At an outcome other than passed or failed, or beside
-	// a committed error.txt, the input stops before the case, at the
+	// a committed error.txt, the input stops before the hypercase, at the
 	// morphism a stopped outcome names, or at the morphism itself. A
-	// passed or failed one gives its product, which is the case's input
+	// passed or failed one gives its product, which is the hypercase's input
 	// view, or which a morphism past it fails on: one that isn't a file
 	// morphism, and isn't the morphism the update fails before them.
 	"Reads": {check: func(c *noteCheck, u *updated) string {
 		var want string
-		reached := slices.ContainsFunc(u.kase.Path, func(l string) bool { return u.morphisms[morphismKey{c.n.Pkg, c.n.Input, l}] })
-		if c.cl.Does != "" && c.cl.Variant == "" && len(u.kase.Path) > 0 && !reached {
-			want = u.kase.Path[0]
+		reached := slices.ContainsFunc(u.hc.Path, func(l string) bool { return u.morphisms[morphismKey{c.n.Pkg, c.n.Input, l}] })
+		if c.cl.Does != "" && c.cl.Variant == "" && len(u.hc.Path) > 0 && !reached {
+			want = u.hc.Path[0]
 		}
 		switch {
 		case c.cl.Reads != want:
-			return fmt.Sprintf("the closing says a normal run reads %q's outcome and product, where the update reaches no file morphism on the case's path, and the last of %v, which the update reaches none of: %v, is %q", c.cl.Reads, u.kase.Path, !reached, want)
+			return fmt.Sprintf("the closing says a normal run reads %q's outcome and product, where the update reaches no file morphism on the hypercase's path, and the last of %v, which the update reaches none of: %v, is %q", c.cl.Reads, u.hc.Path, !reached, want)
 		case want == "":
 			return ""
 		}
-		return readsCommitted(c.before, c.n.Prefix, want, c.this, u.kase.Path, c.cl.Does)
+		return readsCommitted(c.before, c.n.Prefix, want, c.this, u.hc.Path, c.cl.Does)
 	}},
-	// Where the update writes nothing for a case past a file morphism
-	// whose case it writes nothing for, its fate there, a closing that says
-	// what the update does with the case names the morphism, as does the
-	// update's own note of the case. The update wrote neither case, as each
+	// Where the update writes nothing for a hypercase past a file morphism
+	// whose hypercase it writes nothing for, its fate there, a closing that says
+	// what the update does with the hypercase names the morphism, as does the
+	// update's own note of the hypercase. The update wrote neither hypercase, as each
 	// of its records of them, in every package, says, and the archive holds
 	// both as they were.
 	"Unwritten": {check: func(c *noteCheck, u *updated) string {
 		var want string
-		if l, ok := strings.CutPrefix(u.kase.Fate, "broken "); ok && c.kase && (c.n.Update || c.cl.Does != "") {
+		if l, ok := strings.CutPrefix(u.hc.Fate, "broken "); ok && c.hc && (c.n.Update || c.cl.Does != "") {
 			want = l
 		}
 		switch {
 		case c.cl.Unwritten != want:
-			return fmt.Sprintf("the closing says the update writes nothing for the case of the morphism %q, and the morphism whose case the update's fate of the case, %q, says it writes nothing for is %q", c.cl.Unwritten, u.kase.Fate, want)
+			return fmt.Sprintf("the closing says the update writes nothing for the hypercase of the morphism %q, and the morphism whose hypercase the update's fate of the hypercase, %q, says it writes nothing for is %q", c.cl.Unwritten, u.hc.Fate, want)
 		case want == "":
 			return ""
 		}
-		var recs []caseKey
-		for _, k := range slices.SortedFunc(maps.Keys(u.cases), compareCases) {
+		var recs []hypercaseKey
+		for _, k := range slices.SortedFunc(maps.Keys(u.hypercases), compareHypercases) {
 			if k.c == c.n.Input && k.prefix == c.n.Prefix && (k.test == want || k.test == c.n.Test && k.pkg == c.n.Pkg) {
 				recs = append(recs, k)
 			}
@@ -1090,82 +1090,82 @@ var claimChecks = map[string]claimCheck{
 		var morphism bool
 		for _, k := range recs {
 			morphism = morphism || k.test == want
-			if o := u.cases[k]; o.Ran && o.Writable {
-				return fmt.Sprintf("the closing says the update writes nothing for the case of the morphism %s, nor for %s, and the update of %s wrote %s's", want, c.n.Test, k.pkg, k.test)
+			if o := u.hypercases[k]; o.Ran && o.Writable {
+				return fmt.Sprintf("the closing says the update writes nothing for the hypercase of the morphism %s, nor for %s, and the update of %s wrote %s's", want, c.n.Test, k.pkg, k.test)
 			}
 		}
 		for _, test := range []string{want, c.n.Test} {
-			if !maps.Equal(caseSections(c.before, c.n.Prefix, test), caseSections(u.after, c.n.Prefix, test)) {
-				return fmt.Sprintf("the closing says the update writes nothing for the case of the morphism %s, nor for %s, and %s's changed", want, c.n.Test, test)
+			if !maps.Equal(hypercaseSections(c.before, c.n.Prefix, test), hypercaseSections(u.after, c.n.Prefix, test)) {
+				return fmt.Sprintf("the closing says the update writes nothing for the hypercase of the morphism %s, nor for %s, and %s's changed", want, c.n.Test, test)
 			}
 		}
 		if !morphism {
-			return fmt.Sprintf("the closing says the update writes nothing for the case of the morphism %s, and no package's update records the case", want)
+			return fmt.Sprintf("the closing says the update writes nothing for the hypercase of the morphism %s, and no package's update records the hypercase", want)
 		}
 		return ""
 	}},
 	// The file morphism a closing says the package can't tell past is the
-	// last on the case's path that the package doesn't own, as the grid's
+	// last on the hypercase's path that the package doesn't own, as the grid's
 	// registrations say. Only its owner runs it in a normal run: this
 	// package's normal run ran its function on the input nowhere, in its
 	// staging as the update stages it neither, and took what the archive
-	// commits for it, as its record of the case past the morphism, the
-	// next file morphism on the path or the case itself, shows.
+	// commits for it, as its record of the hypercase past the morphism, the
+	// next file morphism on the path or the hypercase itself, shows.
 	"CantTell": {check: func(c *noteCheck, u *updated) string {
 		var want string
-		if c.kase && !c.n.Update {
+		if c.hc && !c.n.Update {
 			want = c.g.unowned[c.n.Pkg+" "+c.n.Test]
 		}
 		switch {
 		case c.cl.CantTell != want:
-			return fmt.Sprintf("the closing says the package can't tell, as it doesn't own %q, and the file morphism on the case's path it doesn't own is %q", c.cl.CantTell, want)
+			return fmt.Sprintf("the closing says the package can't tell, as it doesn't own %q, and the file morphism on the hypercase's path it doesn't own is %q", c.cl.CantTell, want)
 		case want == "":
 			return ""
 		case u.normalMorphisms[morphismKey{c.n.Pkg, c.n.Input, want}]:
 			return fmt.Sprintf("the closing says only the package that owns %s runs it in a normal run, and this package's normal run ran it on the input", want)
 		}
-		i := slices.Index(u.kase.Path, want)
+		i := slices.Index(u.hc.Path, want)
 		if i < 0 {
-			return fmt.Sprintf("the closing names %s, which no file morphism on the case's path, %v, is", want, u.kase.Path)
+			return fmt.Sprintf("the closing names %s, which no file morphism on the hypercase's path, %v, is", want, u.hc.Path)
 		}
 		test := c.n.Test
 		if i > 0 {
-			test = u.kase.Path[i-1]
+			test = u.hc.Path[i-1]
 		}
-		r, ok := u.normal[caseKey{c.n.Pkg, c.n.Input, c.n.Prefix, test}]
+		r, ok := u.normal[hypercaseKey{c.n.Pkg, c.n.Input, c.n.Prefix, test}]
 		if !ok {
-			return fmt.Sprintf("the closing says a normal run reads %s's outcome and product, and the normal run recorded no case of %s, past it", want, test)
+			return fmt.Sprintf("the closing says a normal run reads %s's outcome and product, and the normal run recorded no hypercase of %s, past it", want, test)
 		}
-		return readsCommitted(c.before, c.n.Prefix, want, r, u.kase.Path, "")
+		return readsCommitted(c.before, c.n.Prefix, want, r, u.hc.Path, "")
 	}},
-	// The cases past a morphism whose case is a known gap fail in normal
+	// The hypercases past a morphism whose hypercase is a known gap fail in normal
 	// runs when the update writes them from what the morphism makes now,
 	// and a normal run reads the known gap's committed outcome and product,
 	// which the update leaves in place: a normal run after the update fails
-	// such a case, and gives it another fate, other files or another
-	// product than the update wrote. A known gap's note of a case with
-	// cases past it, closing on its default, says so just where they do. A
-	// staged closing says what the update does with the case, and to run it
-	// and fix what it reports: the update's own note of the case closes on
+	// such a hypercase, and gives it another fate, other files or another
+	// product than the update wrote. A known gap's note of a hypercase with
+	// hypercases past it, closing on its default, says so just where they do. A
+	// staged closing says what the update does with the hypercase, and to run it
+	// and fix what it reports: the update's own note of the hypercase closes on
 	// its default, and says it.
 	"PastFresh": {check: func(c *noteCheck, u *updated) string {
 		switch {
-		case !c.kase && c.cl.PastFresh:
-			return "a variant's note about no one case says the cases past it fail"
-		case !c.kase, !c.cl.PastFresh && (c.kind != "knownGap" || c.staged()):
+		case !c.hc && c.cl.PastFresh:
+			return "a variant's note about no one hypercase says the hypercases past it fail"
+		case !c.hc, !c.cl.PastFresh && (c.kind != "knownGap" || c.staged()):
 			return ""
-		case c.cl.PastFresh && !maps.Equal(caseSections(c.before, c.n.Prefix, c.n.Test), caseSections(u.after, c.n.Prefix, c.n.Test)):
-			return "the closing says the update leaves the case's committed outcome and product in place, and they changed"
+		case c.cl.PastFresh && !maps.Equal(hypercaseSections(c.before, c.n.Prefix, c.n.Test), hypercaseSections(u.after, c.n.Prefix, c.n.Test)):
+			return "the closing says the update leaves the hypercase's committed outcome and product in place, and they changed"
 		}
 		var parted []string
-		for _, k := range slices.SortedFunc(maps.Keys(u.cases), compareCases) {
-			uk := u.cases[k]
+		for _, k := range slices.SortedFunc(maps.Keys(u.hypercases), compareHypercases) {
+			uk := u.hypercases[k]
 			if k.pkg != c.n.Pkg || k.c != c.n.Input || !slices.Contains(uk.Path, c.n.Test) || !uk.Ran || !uk.Writable {
 				continue
 			}
 			pk, ok := u.post[k]
 			if !ok {
-				return fmt.Sprintf("the normal run after the update recorded no case of %s", k.test)
+				return fmt.Sprintf("the normal run after the update recorded no hypercase of %s", k.test)
 			}
 			if pk.Failed && (pk.Fate != uk.Fate || !maps.Equal(pk.Files, uk.Files) || !maps.Equal(pk.Product, uk.Product)) {
 				parted = append(parted, k.test)
@@ -1173,20 +1173,20 @@ var claimChecks = map[string]claimCheck{
 		}
 		switch {
 		case c.cl.PastFresh && len(parted) == 0:
-			return fmt.Sprintf("the closing says the cases past %s fail in normal runs, and a normal run after the update fails none the update wrote, giving it other than the update wrote", c.n.Test)
+			return fmt.Sprintf("the closing says the hypercases past %s fail in normal runs, and a normal run after the update fails none the update wrote, giving it other than the update wrote", c.n.Test)
 		case !c.cl.PastFresh && len(parted) > 0:
-			return fmt.Sprintf("the closing doesn't say the cases past %s fail in normal runs, and a normal run after the update fails %v, giving them other than the update wrote", c.n.Test, parted)
+			return fmt.Sprintf("the closing doesn't say the hypercases past %s fail in normal runs, and a normal run after the update fails %v, giving them other than the update wrote", c.n.Test, parted)
 		}
 		return ""
 	}},
 	"RunWrites": {check: func(c *noteCheck, u *updated) string {
-		if c.cl.RunWrites && (u.kase.Fate != "runs" || !u.kase.OnValue) {
-			return "the closing says what the update writes for the case is its run's, and the update didn't run it"
+		if c.cl.RunWrites && (u.hc.Fate != "runs" || !u.hc.OnValue) {
+			return "the closing says what the update writes for the hypercase is its run's, and the update didn't run it"
 		}
 		return ""
 	}},
 	// That the update's run may still write the file rests on the update
-	// running the case on another value than this run, which the check
+	// running the hypercase on another value than this run, which the check
 	// observes, so no update's note claims it. That it may is all the
 	// claim says: whether the run writes the file or not, no observation
 	// refutes it.
@@ -1195,8 +1195,8 @@ var claimChecks = map[string]claimCheck{
 		case c.cl.MayWrite == "":
 		case c.cl.MayWrite != c.n.File:
 			return fmt.Sprintf("the closing says the update's run may still write %s, and the note is about %s", c.cl.MayWrite, c.n.File)
-		case u.kase.Fate != "runs" || !u.kase.OnValue || maps.Equal(c.this.View, u.kase.View):
-			return fmt.Sprintf("the closing says the update's run of the case may still write the file, and the update didn't run the case on another value than this run: its fate is %q, on a value: %v, on this run's view: %v", u.kase.Fate, u.kase.OnValue, maps.Equal(c.this.View, u.kase.View))
+		case u.hc.Fate != "runs" || !u.hc.OnValue || maps.Equal(c.this.View, u.hc.View):
+			return fmt.Sprintf("the closing says the update's run of the hypercase may still write the file, and the update didn't run the hypercase on another value than this run: its fate is %q, on a value: %v, on this run's view: %v", u.hc.Fate, u.hc.OnValue, maps.Equal(c.this.View, u.hc.View))
 		}
 		return ""
 	}},
@@ -1215,8 +1215,8 @@ var claimChecks = map[string]claimCheck{
 		switch {
 		case c.cl.Outcome != "":
 			writes = c.cl.Outcome + "\n"
-		case c.cl.RunWrites && u.kase.Ran && u.kase.Writable:
-			writes = u.kase.Files["outcome"]
+		case c.cl.RunWrites && u.hc.Ran && u.hc.Writable:
+			writes = u.hc.Files["outcome"]
 		}
 		this, ok := c.this.Files["outcome"]
 		switch {
@@ -1231,13 +1231,13 @@ var claimChecks = map[string]claimCheck{
 		if !c.cl.Panic {
 			return ""
 		}
-		_, v, ok := strings.Cut(u.kase.Fate, "'s probe panics: ")
+		_, v, ok := strings.Cut(u.hc.Fate, "'s probe panics: ")
 		got, _ := section(u.after, c.out("error.txt"))
 		switch {
 		case c.cl.Outcome != "panicked":
 			return fmt.Sprintf("the closing says the update writes a panic, and the outcome %q", c.cl.Outcome)
 		case !ok:
-			return fmt.Sprintf("the closing says the update writes the probe's panic, and its fate is %q", u.kase.Fate)
+			return fmt.Sprintf("the closing says the update writes the probe's panic, and its fate is %q", u.hc.Fate)
 		case got != v+"\n":
 			return fmt.Sprintf("the closing says the update writes the panic %q in error.txt, and the archive has %q", v, got)
 		}
@@ -1246,31 +1246,31 @@ var claimChecks = map[string]claimCheck{
 	"Nothing": {check: func(c *noteCheck, u *updated) string {
 		switch {
 		case !c.cl.Nothing:
-		case !c.kase:
-			return "a variant's note about no one case says the update writes nothing for a case"
-		case u.kase.Ran && u.kase.Writable:
-			return "the closing says the update writes nothing for the case, and it records that it wrote it"
-		case !maps.Equal(caseSections(c.before, c.n.Prefix, c.n.Test), caseSections(u.after, c.n.Prefix, c.n.Test)):
-			return "the closing says the update writes nothing for the case, and it changed"
+		case !c.hc:
+			return "a variant's note about no one hypercase says the update writes nothing for a hypercase"
+		case u.hc.Ran && u.hc.Writable:
+			return "the closing says the update writes nothing for the hypercase, and it records that it wrote it"
+		case !maps.Equal(hypercaseSections(c.before, c.n.Prefix, c.n.Test), hypercaseSections(u.after, c.n.Prefix, c.n.Test)):
+			return "the closing says the update writes nothing for the hypercase, and it changed"
 		}
 		return ""
 	}},
-	// A case a gap marks, as the judge reads the gaps itself, that
+	// A hypercase a gap marks, as the judge reads the gaps itself, that
 	// has committed files: the update leaves each of them as it was.
 	"MarkedWithFiles": {check: func(c *noteCheck, u *updated) string {
 		if !c.cl.MarkedWithFiles {
 			return ""
 		}
-		was := caseSections(c.before, c.n.Prefix, c.n.Test)
+		was := hypercaseSections(c.before, c.n.Prefix, c.n.Test)
 		switch {
-		case !c.kase:
-			return "a variant's note about no one case says a gap marks a case"
+		case !c.hc:
+			return "a variant's note about no one hypercase says a gap marks a hypercase"
 		case !marked(c.before, c.n.Prefix, c.n.Test):
-			return "the closing says a gap marks the case, and none marks it"
+			return "the closing says a gap marks the hypercase, and none marks it"
 		case len(was) == 0:
-			return "the closing says a gap marks the case, which has committed files, and it has none"
-		case !maps.Equal(was, caseSections(u.after, c.n.Prefix, c.n.Test)):
-			return "the closing says a gap marks the case, which has committed files, and the update changed them"
+			return "the closing says a gap marks the hypercase, which has committed files, and it has none"
+		case !maps.Equal(was, hypercaseSections(u.after, c.n.Prefix, c.n.Test)):
+			return "the closing says a gap marks the hypercase, which has committed files, and the update changed them"
 		}
 		return ""
 	}},
@@ -1281,32 +1281,32 @@ var claimChecks = map[string]claimCheck{
 		got, ok := section(u.after, c.cl.Writes)
 		// Why the perturbation declines the base, as the note gives it: one
 		// line a declined section holds, where the update ran none of the
-		// variant's cases.
+		// variant's hypercases.
 		if c.n.Prefix != "" && c.cl.Writes == c.n.Prefix+archive.Declined {
 			_, why, found := strings.Cut(c.n.Body, " declines the base: ")
 			if !ok || !found || got != why+"\n" || archive.CheckDeclined(why) != nil {
 				return fmt.Sprintf("the closing says the update writes %s, with the reason the note gives, %q, and the archive has %q", c.cl.Writes, why, got)
 			}
 			var ran []string
-			for k, o := range u.cases {
+			for k, o := range u.hypercases {
 				if k.pkg == c.n.Pkg && k.c == c.n.Input && k.prefix == c.n.Prefix && o.Ran {
 					ran = append(ran, k.test)
 				}
 			}
 			if len(ran) > 0 {
 				slices.Sort(ran)
-				return fmt.Sprintf("the closing says the update writes %s, and the update ran the variant's cases of %v", c.cl.Writes, ran)
+				return fmt.Sprintf("the closing says the update writes %s, and the update ran the variant's hypercases of %v", c.cl.Writes, ran)
 			}
 			return ""
 		}
-		// A file of the case's, or of its file morphism's product.
+		// A file of the hypercase's, or of its file morphism's product.
 		want, made := "", false
 		if rel, ok := strings.CutPrefix(c.cl.Writes, inputAt(c.n.Prefix).OutDir(goTest(c.n.Test))); ok {
-			want, made = u.kase.Files[rel]
-		} else if rel, ok := strings.CutPrefix(c.cl.Writes, inputAt(c.n.Prefix).ViaDir(goTest(c.n.Test))); ok && u.kase.Via {
-			want, made = u.kase.Product[rel]
+			want, made = u.hc.Files[rel]
+		} else if rel, ok := strings.CutPrefix(c.cl.Writes, inputAt(c.n.Prefix).ViaDir(goTest(c.n.Test))); ok && u.hc.Via {
+			want, made = u.hc.Product[rel]
 		}
-		if !ok || !made || !u.kase.Ran || !u.kase.Writable || got != want {
+		if !ok || !made || !u.hc.Ran || !u.hc.Writable || got != want {
 			return fmt.Sprintf("the closing says the update writes %s, and the archive has %q", c.cl.Writes, got)
 		}
 		return ""
@@ -1315,17 +1315,17 @@ var claimChecks = map[string]claimCheck{
 		if len(c.cl.OnlyAdds) == 0 {
 			return ""
 		}
-		was, is := caseSections(c.before, c.n.Prefix, c.n.Test), caseSections(u.after, c.n.Prefix, c.n.Test)
+		was, is := hypercaseSections(c.before, c.n.Prefix, c.n.Test), hypercaseSections(u.after, c.n.Prefix, c.n.Test)
 		for _, s := range c.cl.OnlyAdds {
 			rel, ok := strings.CutPrefix(s, c.out(""))
 			_, had := was[s]
 			if !ok || had || !slices.Contains(upgraded, rel) {
-				return fmt.Sprintf("the closing says the update adds %v and changes nothing else of the case, and %s is no framework file of the case's that the upgrade adds, or the case had it: %v", c.cl.OnlyAdds, s, had)
+				return fmt.Sprintf("the closing says the update adds %v and changes nothing else of the hypercase, and %s is no framework file of the hypercase's that the upgrade adds, or the hypercase had it: %v", c.cl.OnlyAdds, s, had)
 			}
-			was[s] = u.kase.Files[rel]
+			was[s] = u.hc.Files[rel]
 		}
 		if !maps.Equal(was, is) {
-			return fmt.Sprintf("the closing says the update adds %v and changes nothing else of the case, and the case is %v", c.cl.OnlyAdds, is)
+			return fmt.Sprintf("the closing says the update adds %v and changes nothing else of the hypercase, and the hypercase is %v", c.cl.OnlyAdds, is)
 		}
 		return ""
 	}},
@@ -1406,7 +1406,7 @@ var claimChecks = map[string]claimCheck{
 
 // inputsMade checks that, after the update, the inputs the archive holds
 // for the note's variant, of the perturbation tr, give the input view the
-// update ran the variant's cases on: what the perturbation makes.
+// update ran the variant's hypercases on: what the perturbation makes.
 func inputsMade(c *noteCheck, u *updated, tr string) string {
 	if c.n.Prefix != archive.PerturbationID(tr, lang.Go).Prefix() {
 		return fmt.Sprintf("the closing names %s's inputs, and the note is of %s", tr, c.n.Input)
@@ -1429,8 +1429,8 @@ func inputsMade(c *noteCheck, u *updated, tr string) string {
 		return err.Error()
 	}
 	ran := false
-	for _, k := range slices.SortedFunc(maps.Keys(u.cases), compareCases) {
-		if uk := u.cases[k]; k.c == c.n.Input && uk.OnValue {
+	for _, k := range slices.SortedFunc(maps.Keys(u.hypercases), compareHypercases) {
+		if uk := u.hypercases[k]; k.c == c.n.Input && uk.OnValue {
 			ran = true
 			if !maps.Equal(uk.Root, files) {
 				return fmt.Sprintf("the closing says the update writes %s's inputs, which give %v, and it ran %s, in %s, on %v", tr, files, k.test, k.pkg, uk.Root)
@@ -1438,17 +1438,17 @@ func inputsMade(c *noteCheck, u *updated, tr string) string {
 		}
 	}
 	if !ran {
-		return fmt.Sprintf("the closing says the update writes %s's inputs, and it ran no case of the variant on a value", tr)
+		return fmt.Sprintf("the closing says the update writes %s's inputs, and it ran no hypercase of the variant on a value", tr)
 	}
 	return ""
 }
 
-// readsCommitted checks that r, a normal run's record of a case with no
+// readsCommitted checks that r, a normal run's record of a hypercase with no
 // file morphism between it and the file morphism l on its path, took what
 // the archive before the runs commits for l. At an outcome other than
 // passed or failed, or one with an error.txt, the input stops before the
-// case, at the morphism a stopped one names, or at l itself. Any other
-// gives its product, which is the case's input view, or which a morphism
+// hypercase, at the morphism a stopped one names, or at l itself. Any other
+// gives its product, which is the hypercase's input view, or which a morphism
 // past l fails on: one that isn't a file morphism on path, and whose stop
 // isn't the fate notFate. It returns what is wrong, or "".
 func readsCommitted(before *indexed, prefix, l string, r hypercase.Observed, path []string, notFate string) string {
@@ -1984,13 +1984,13 @@ func xtestTypes(t *testing.T) typedFiles {
 	return tf
 }
 
-// sameCase reports whether the update did with a case what the normal run
+// sameHypercase reports whether the update did with a hypercase what the normal run
 // did: the same fate, files and product, written alike, and where both ran
-// it, on the same input view. A probe that fails the case in both, alike,
+// it, on the same input view. A probe that fails the hypercase in both, alike,
 // fails it alike on any value. An update writes a known gap only to add
 // framework files it lacks, upgraded, which the normal run says, as the
 // normal run made them.
-func sameCase(n, u hypercase.Observed) bool {
+func sameHypercase(n, u hypercase.Observed) bool {
 	if n.Fate != u.Fate || n.MarkedWithFiles != u.MarkedWithFiles || !maps.Equal(n.Product, u.Product) || n.Via != u.Via || n.Ran != u.Ran {
 		return false
 	}
@@ -2012,34 +2012,34 @@ func sameCase(n, u hypercase.Observed) bool {
 // lacks them, by path under its test's directory.
 var upgraded = []string{"outcome", "inputs"}
 
-func compareCases(a, b caseKey) int {
+func compareHypercases(a, b hypercaseKey) int {
 	return strings.Compare(a.pkg+" "+a.c+" "+a.test, b.pkg+" "+b.c+" "+b.test)
 }
 
 // An indexed is an archive whose sections are indexed once: by name, by
-// the case whose files or product each is, and by the perturbation whose
+// the hypercase whose files or product each is, and by the perturbation whose
 // variant's inputs each is. A packed grid's judges read its one archive
 // for each of its scenarios, so a scan of every section at each look
 // would be quadratic in the grid.
 type indexed struct {
 	a      *archive.Archive
 	byName map[string]string
-	// cases holds each case's out/<test>/<lang>/ and via/<test>/<lang>/ sections, by
+	// hypercases holds each hypercase's out/<test>/<lang>/ and via/<test>/<lang>/ sections, by
 	// name, under its input's prefix and its test, and products its
 	// via/<test>/<lang>/ files, by their paths below it.
-	cases, products map[caseAt]map[string]string
+	hypercases, products map[hypercaseAt]map[string]string
 	// inputs holds each perturbation's variant's in/ and delete sections, by
 	// name, under the perturbation's name.
 	inputs map[string]map[string]string
 }
 
-// A caseAt is a case of an archive: its input's prefix, and its test.
-type caseAt struct{ prefix, test string }
+// A hypercaseAt is a hypercase of an archive: its input's prefix, and its test.
+type hypercaseAt struct{ prefix, test string }
 
 // index indexes an archive's sections.
 func index(a *archive.Archive) *indexed {
-	x := &indexed{a: a, byName: map[string]string{}, cases: map[caseAt]map[string]string{}, products: map[caseAt]map[string]string{}, inputs: map[string]map[string]string{}}
-	add := func(m map[caseAt]map[string]string, k caseAt, name, data string) {
+	x := &indexed{a: a, byName: map[string]string{}, hypercases: map[hypercaseAt]map[string]string{}, products: map[hypercaseAt]map[string]string{}, inputs: map[string]map[string]string{}}
+	add := func(m map[hypercaseAt]map[string]string, k hypercaseAt, name, data string) {
 		if m[k] == nil {
 			m[k] = map[string]string{}
 		}
@@ -2055,8 +2055,8 @@ func index(a *archive.Archive) *indexed {
 		id, top := m.Input(), m.Top()
 		switch {
 		case (top == archive.Out || top == archive.Via) && m.Test().Lang() == lang.Go:
-			k := caseAt{id.Prefix(), m.Test().Name()}
-			add(x.cases, k, s.Name, data)
+			k := hypercaseAt{id.Prefix(), m.Test().Name()}
+			add(x.hypercases, k, s.Name, data)
 			if top == archive.Via {
 				add(x.products, k, m.Path(), data)
 			}
@@ -2070,16 +2070,16 @@ func index(a *archive.Archive) *indexed {
 	return x
 }
 
-// caseSections returns a case's files and product in an archive, by
+// hypercaseSections returns a hypercase's files and product in an archive, by
 // section.
-func caseSections(x *indexed, prefix, test string) map[string]string {
-	return maps.Clone(x.cases[caseAt{prefix, test}])
+func hypercaseSections(x *indexed, prefix, test string) map[string]string {
+	return maps.Clone(x.hypercases[hypercaseAt{prefix, test}])
 }
 
-// product returns a file morphism's case's product in an archive, by its
+// product returns a file morphism's hypercase's product in an archive, by its
 // files' paths below via/<test>/<lang>/.
 func product(x *indexed, prefix, test string) map[string]string {
-	return maps.Clone(x.products[caseAt{prefix, test}])
+	return maps.Clone(x.products[hypercaseAt{prefix, test}])
 }
 
 // inputs returns a perturbation's variant's committed inputs in an archive,
@@ -2088,24 +2088,24 @@ func inputs(x *indexed, tr string) map[string]string {
 	return maps.Clone(x.inputs[tr])
 }
 
-// written checks each case the update records against the archive after it:
-// a case it wrote holds its files, and a file morphism's its product, and
-// a case it didn't write is as it was. Each range of an inputs file it
-// wrote names a section of the case's view's directories, which holds the
+// written checks each hypercase the update records against the archive after it:
+// a hypercase it wrote holds its files, and a file morphism's its product, and
+// a hypercase it didn't write is as it was. Each range of an inputs file it
+// wrote names a section of the hypercase's view's directories, which holds the
 // bytes the view had at the range's path, and lines of them (inputsHeld).
 func (j *judge) written() {
 	t := j.t
 	t.Helper()
-	for _, k := range slices.SortedFunc(maps.Keys(j.u.cases), func(a, b caseKey) int { return strings.Compare(a.c+" "+a.test, b.c+" "+b.test) }) {
-		ur := j.u.cases[k]
+	for _, k := range slices.SortedFunc(maps.Keys(j.u.hypercases), func(a, b hypercaseKey) int { return strings.Compare(a.c+" "+a.test, b.c+" "+b.test) }) {
+		ur := j.u.hypercases[k]
 		prefix := ur.Prefix
 		if !ur.Ran || !ur.Writable {
-			if !maps.Equal(caseSections(j.before, prefix, k.test), caseSections(j.u.after, prefix, k.test)) {
-				t.Errorf("%s, %s, in %s: the update records it wrote nothing for the case, and the case changed: %+v", k.c, k.test, k.pkg, ur)
+			if !maps.Equal(hypercaseSections(j.before, prefix, k.test), hypercaseSections(j.u.after, prefix, k.test)) {
+				t.Errorf("%s, %s, in %s: the update records it wrote nothing for the hypercase, and the hypercase changed: %+v", k.c, k.test, k.pkg, ur)
 			}
 			continue
 		}
-		if msg := caseWritten(j.u.after, ur); msg != "" {
+		if msg := hypercaseWritten(j.u.after, ur); msg != "" {
 			t.Errorf("%s, %s, in %s: %s", k.c, k.test, k.pkg, msg)
 		}
 		if _, ok := ur.Files["inputs"]; ok {
@@ -2116,25 +2116,25 @@ func (j *judge) written() {
 	}
 }
 
-// unowned reports whether a case is of a perturbation's variant that no
+// unowned reports whether a hypercase is of a perturbation's variant that no
 // package owns: no update rewrites the variant's inputs, so its own
-// sections keep the bytes they had, and the update ran the case on what
+// sections keep the bytes they had, and the update ran the hypercase on what
 // the perturbation makes.
 func (j *judge) unowned(ur hypercase.Observed) bool {
 	id, _ := archive.SplitInput(ur.Prefix)
 	return id.Kind() == archive.Perturbation && !j.u.owners[id.Name()]
 }
 
-// gapOnPath reports whether the last file morphism on a case's path, the
-// one whose product the case's ranges name, has a case that a gap marks and
+// gapOnPath reports whether the last file morphism on a hypercase's path, the
+// one whose product the hypercase's ranges name, has a hypercase that a gap marks and
 // that has committed files in the update, in any package: the archive then
-// keeps the morphism's committed product, and the case's view is what the
+// keeps the morphism's committed product, and the hypercase's view is what the
 // morphism made.
 func (j *judge) gapOnPath(ur hypercase.Observed) bool {
 	if len(ur.Path) == 0 {
 		return false
 	}
-	for k, o := range j.u.cases {
+	for k, o := range j.u.hypercases {
 		if k.c == ur.Input && k.prefix == ur.Prefix && k.test == ur.Path[0] && o.MarkedWithFiles {
 			return true
 		}
@@ -2142,14 +2142,14 @@ func (j *judge) gapOnPath(ur hypercase.Observed) bool {
 	return false
 }
 
-// inputsHeld says how the inputs file an update wrote for a case doesn't
-// map it into the case's view, or "". Each range names, as revmap's
-// File.Resolve resolves it in the case's language, a section under the
+// inputsHeld says how the inputs file an update wrote for a hypercase doesn't
+// map it into the hypercase's view, or "". Each range names, as revmap's
+// File.Resolve resolves it in the hypercase's language, a section under the
 // directory that commits the view's files: past a file morphism, the last
 // one's product's, <prefix>via/<morphism>/<lang>/; otherwise in/, or the input's
 // own <prefix>in/. The section holds the bytes the view had at its path,
 // and the range's lines are lines of them, unless the update left the
-// section as it was: past a file morphism whose case a gap marks while it
+// section as it was: past a file morphism whose hypercase a gap marks while it
 // has committed files, gapPast, or in the own in/ of a perturbation's
 // variant no package owns, unowned.
 func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string {
@@ -2172,7 +2172,7 @@ func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string
 				}
 			}
 			if !ok {
-				return fmt.Sprintf("the inputs file maps %s to the section %s, under none of %q, which commit the files of the case's view", f.Path, r.Section, dirs)
+				return fmt.Sprintf("the inputs file maps %s to the section %s, under none of %q, which commit the files of the hypercase's view", f.Path, r.Section, dirs)
 			}
 			if gapPast || unowned && ur.Prefix != "" && strings.HasPrefix(r.Section, ur.Prefix+"in/") {
 				continue
@@ -2185,9 +2185,9 @@ func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string
 			}
 			switch {
 			case !inView:
-				return fmt.Sprintf("the inputs file maps %s to the section %s, and the case's view has no file %s", f.Path, r.Section, p)
+				return fmt.Sprintf("the inputs file maps %s to the section %s, and the hypercase's view has no file %s", f.Path, r.Section, p)
 			case !held || got != view:
-				return fmt.Sprintf("the inputs file maps %s to the section %s, which holds %q, and the case's view had %q at %s", f.Path, r.Section, got, view, p)
+				return fmt.Sprintf("the inputs file maps %s to the section %s, which holds %q, and the hypercase's view had %q at %s", f.Path, r.Section, got, view, p)
 			case r.End > lines:
 				return fmt.Sprintf("the inputs file maps %s to lines %d to %d of the section %s, which has %d", f.Path, r.Start, r.End, r.Section, lines)
 			}
@@ -2196,9 +2196,9 @@ func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string
 	return ""
 }
 
-// caseWritten says how an archive doesn't hold what an update records it
-// wrote for a case: its files, and a file morphism's product, or "".
-func caseWritten(x *indexed, ur hypercase.Observed) string {
+// hypercaseWritten says how an archive doesn't hold what an update records it
+// wrote for a hypercase: its files, and a file morphism's product, or "".
+func hypercaseWritten(x *indexed, ur hypercase.Observed) string {
 	out := inputAt(ur.Prefix).OutDir(goTest(ur.Test))
 	for _, p := range slices.Sorted(maps.Keys(ur.Files)) {
 		data := ur.Files[p]
@@ -2269,7 +2269,7 @@ var (
 		{"C23 evaluate's files deleted", drop("out/evaluate/go/")},
 	}
 	// louderC edits louder's variant of prices: its committed inputs, and
-	// what its cases commit.
+	// what its hypercases commit.
 	louderC = []gridEdit{
 		{"V0 none", func(*archive.Archive) {}},
 		{"V1 inputs import/error", insert("perturbation/louder/go/in/import/error", "line 1\n", "perturbation/louder/go/in/import/out/")},
@@ -2368,7 +2368,7 @@ func closingGrids() []closingGrid {
 	// louder: the perturbation's variant past import, which it declines where
 	// evaluate makes no output.
 	add("louder", chain, cross(editsOf(chainF, "F0", "F1", "F5", "F9", "F12", "F14"), louderC))
-	// gap-<test>: a gap marks a case of import, or past it,
+	// gap-<test>: a gap marks a hypercase of import, or past it,
 	// whose test fails on the base's b1, which the doubled variant and
 	// louder's change.
 	chainGaps := map[string]gap{
@@ -2381,14 +2381,14 @@ func closingGrids() []closingGrid {
 		g.prep = chainGaps[test].prep(prices, nil)
 		add("gap-"+test, g, cross(editsOf(chainF, "F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"), editsOf(chainC, "C0", "C1", "C4", "C5", "C8", "C10", "C11", "C22", "C23")))
 	}
-	// gap-outcome-<test>: a gap marks a case that commits no
+	// gap-outcome-<test>: a gap marks a hypercase that commits no
 	// outcome.
 	for _, test := range []string{"evaluate", "import"} {
 		g := chain
 		g.prep = chainGaps[test].prep(prices, nil)
 		add("gap-outcome-"+test, g, cross([]gridEdit{{"no outcome", drop(archive.InputID{}.Out(goTest(test), archive.OutcomeFile).String())}}, editsOf(chainF, "F0", "F9")))
 	}
-	// variants-gap: a variant/* line for import, whose case fails on the
+	// variants-gap: a variant/* line for import, whose hypercase fails on the
 	// base's b1, marks none: doubled's import passes, and unclosed's errs as
 	// its flaw says.
 	{
@@ -2397,8 +2397,8 @@ func closingGrids() []closingGrid {
 		add("variants-gap", g, []gridScenario{{name: "variant/* import marks none", edits: []gridEdit{{"variant/* import", set("gaps", "import/go The importer reads quoted fields. Waits on sheets#9.\nvariant/* import/go The importer reads quoted fields. Waits on sheets#9.\n")}}}})
 	}
 	// chain-render: import errs on quoted, and the project's RenderError
-	// panics on its error, so the update writes nothing for import's case,
-	// or for the cases past it.
+	// panics on its error, so the update writes nothing for import's hypercase,
+	// or for the hypercases past it.
 	render := closingGrid{fixture: "chain-render", archive: "testdata/export/quoted.txtar", pkgs: []childRun{{pkg: "", registration: "chain-render"}}}
 	add("chain-render", render, cross([]gridEdit{
 		{"R0 none", func(*archive.Archive) {}},
@@ -2406,7 +2406,7 @@ func closingGrids() []closingGrid {
 	}))
 	// chain-twice: export, then import, two file morphisms in sequence.
 	add("chain-twice", twice, cross(twiceF, twiceC))
-	// chain-twice-gap-<test>: a gap marks a case of export,
+	// chain-twice-gap-<test>: a gap marks a hypercase of export,
 	// or past it, whose test fails on the grid's A1, which T7 changes.
 	twiceGaps := map[string]gap{
 		"export": {"export", "in/export/fail-on", "3", "in/export/out/"},
@@ -2439,7 +2439,7 @@ func closingGrids() []closingGrid {
 	}
 	csF, csC := editsOf(chainF, "F0", "F1", "F3", "F5", "F9", "F12"), slices.Concat(editsOf(chainC, "C0", "C1", "C4", "C5", "C10", "C13"), editsOf(louderC, "V1", "V5"))
 	add("chain-shared", cs, cross(csF, csC))
-	// chain-shared-gap-evaluate: a gap marks evaluate's case,
+	// chain-shared-gap-evaluate: a gap marks evaluate's hypercase,
 	// whose test fails on the base's a1.
 	csGap := cs
 	csGap.prep = gap{"evaluate", "in/import/out/evaluate/fail-on", "a1 3", "in/import/out/evaluate/out/"}.prep(prices, nil)

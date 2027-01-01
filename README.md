@@ -23,9 +23,11 @@ reference is its package documentation, `go doc` in `walkthrough/site`.
 ## The name
 
 `hyper` is for higher dimensions, and for hyperproperties: claims that
-relate several runs, where an ordinary test's claim is about one. `case` is
-the unit present at every step, from a row of a table test to one half of a
-pair.
+relate several runs, where an ordinary test's claim is about one. An input
+and a test name a `case`, as a row of a table test does, whether or not the
+test has run. A hypercase is a case taken into more dimensions: a result at
+an address that names more than the case, such as one of the input's
+variants or a language, where a run made one.
 
 ## The principle
 
@@ -49,7 +51,7 @@ what matters.
 
 - `hypercase find` answers whether a corpus root already knows about a
   failure. It lists the gaps and the inputs that match an error code, an
-  issue, a test or words: each gap with its case's outcome, or the
+  issue, a test or words: each gap with its hypercase's outcome, or the
   perturbation's variant it marks, its text and the issues the text links
   to, and each input with the first sentence of its description and the
   flaws it states. Then it lists the problems `hypercase view` shows, such
@@ -66,7 +68,7 @@ what matters.
   revisions and the details, folded.
 - `hypercase sections <archive>` writes the sections of one archive
   merged with what updates wrote for it: the archive's own, which people
-  write, and each case's outputs and each perturbation's variant, in their
+  write, and each hypercase's outputs and each perturbation's variant, in their
   places. It writes their names, or, with `--json`, the archive's comment
   and each section's name and bytes for a program, as text, or as base64
   where the bytes aren't UTF-8. A test that isn't written in Go or Rust

@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use super::{Claims, Closing, FATE_BROKEN, FATE_RUNS, FATE_VERBS, Note, NoteKind, Staging};
-use crate::archive::{self, Archive, CaseId, InputId, TestId};
+use crate::archive::{self, Archive, HypercaseId, InputId, TestId};
 use crate::perturbations::Perturbation;
 use crate::run::{AnInput, RAN_FILES, Runner, call};
 use crate::suite::{Test, Ty};
@@ -54,7 +54,7 @@ fn test_joined_claims() {
     }
 }
 
-/// What a staging that renders a closing's claims as a case's note reads:
+/// What a staging that renders a closing's claims as a hypercase's note reads:
 /// a package with the update variable v, and the test echo, in a variant
 /// of the perturbation tr, which the package doesn't own.
 /// Go: textStaging, whose staging holds them.
@@ -72,7 +72,7 @@ impl TextStaging {
                 ..Runner::default()
             },
             c: AnInput {
-                name: CaseId::new(
+                name: HypercaseId::new(
                     "corpus",
                     "twice",
                     &InputId::perturbation("tr", LANG.rust),
@@ -390,7 +390,7 @@ fn test_broken_claims() {
         unwritten: "l2".to_owned(),
         ..Claims::default()
     });
-    let want = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for echo: it reruns l2, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism l2, on echo's path.";
+    let want = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for echo: it reruns l2, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism l2, on echo's path.";
     assert_eq!(got, want, "a broken fate's sentence");
     for cl in [
         Claims {

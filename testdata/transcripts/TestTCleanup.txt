@@ -1,38 +1,38 @@
-$ edit testdata/script/leaky.txtar  # a case whose test has cleanups
-$ edit testdata/script/ordered.txtar  # a case whose test has cleanups
-$ edit testdata/script/timed.txtar  # a case whose test has cleanups
-$ edit testdata/script/fatal.txtar  # a case whose test has cleanups
-$ edit testdata/script/panicky.txtar  # a case whose test has cleanups
-$ edit testdata/script/stopper.txtar  # a case whose test has cleanups
-$ edit testdata/script/twopanics.txtar  # a case whose test has cleanups
-$ edit testdata/script/exitpanic.txtar  # a case whose test has cleanups
-$ edit testdata/script/tbexit.txtar  # a case whose test has cleanups
-$ edit testdata/script/misusepanic.txtar  # a case whose test has cleanups
-$ edit testdata/script/misusexit.txtar  # a case whose test has cleanups
-$ edit testdata/script/tbleak.txtar  # a case whose test has cleanups
-$ edit testdata/script/tbskip.txtar  # a case whose test has cleanups
-$ edit testdata/script/tbskipped.txtar  # a case whose test has cleanups
-$ edit testdata/script/tbpanic.txtar  # a case whose test has cleanups
+$ edit testdata/script/leaky.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/ordered.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/timed.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/fatal.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/panicky.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/stopper.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/twopanics.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/exitpanic.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/tbexit.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/misusepanic.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/misusexit.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/tbleak.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/tbskip.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/tbskipped.txtar  # a hypercase whose test has cleanups
+$ edit testdata/script/tbpanic.txtar  # a hypercase whose test has cleanups
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/leaky: A test whose cleanup finds a leak.
         echo: Does what the input's do/ tree says.
         echo failed:
           leaked
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     script/misusepanic: A test whose cleanup panics after the test called T.Parallel.
         echo: Does what the input's do/ tree says.
-        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.
-        Fix the test. An update writes nothing for this case.
+        The test called T.Parallel, and hypercase decides which hypercases run at once: an input's hypercases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.
+        Fix the test. An update writes nothing for this hypercase.
         echo panicked too: bang
-        Fix the code. An update writes nothing for this case.
+        Fix the code. An update writes nothing for this hypercase.
     stack of the panic: [stack]
     script/misusexit: A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.
         echo: Does what the input's do/ tree says.
-        The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.
-        Fix the test. An update writes nothing for this case.
+        The test called T.Parallel, and hypercase decides which hypercases run at once: an input's hypercases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.
+        Fix the test. An update writes nothing for this hypercase.
         echo panicked too: crash
-        Fix the code. An update writes nothing for this case.
+        Fix the code. An update writes nothing for this hypercase.
     stack of the panic: [stack]
     A cleanup of echo's run panicked: boom
     stack of the panic: [stack]
@@ -47,9 +47,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     script/twopanics: A test whose cleanup panics after the test panicked.
         echo: Does what the input's do/ tree says.
         A cleanup of echo's run panicked, after an earlier panic: cleanup: boom
-        Fix the code. An update writes nothing for this case.
+        Fix the code. An update writes nothing for this hypercase.
         echo panicked too: boom
-        Fix the code. An update writes nothing for this case.
+        Fix the code. An update writes nothing for this hypercase.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -87,7 +87,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
             --- FAIL: TestCorpus/script/twopanics/echo
 FAIL
 [exit 1]
-$ edit testdata/script/exits.txtar  # a case whose test's cleanup calls runtime.Goexit
+$ edit testdata/script/exits.txtar  # a hypercase whose test's cleanup calls runtime.Goexit
 $ go test -run=TestCorpus/script/exits/  # echo
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -96,7 +96,7 @@ $ go test -run=TestCorpus/script/exits/  # echo
 panic: test executed panic(nil) or runtime.Goexit
 [stack]
 [exit 2]
-$ edit testdata/script/exitfailed.txtar  # a case whose test fails, and whose cleanup calls runtime.Goexit
+$ edit testdata/script/exitfailed.txtar  # a hypercase whose test fails, and whose cleanup calls runtime.Goexit
 $ go test -run=TestCorpus/script/exitfailed/  # echo
     echo failed:
         wrong value
@@ -111,7 +111,7 @@ $ go test -run=TestCorpus/script/exitfailed/  # echo
 panic: test executed panic(nil) or runtime.Goexit
 [stack]
 [exit 2]
-$ edit testdata/script/tbfailed.txtar  # a case whose test fails through the testing.TB, and whose cleanups call runtime.Goexit and panic
+$ edit testdata/script/tbfailed.txtar  # a hypercase whose test fails through the testing.TB, and whose cleanups call runtime.Goexit and panic
 $ go test -run=TestCorpus/script/tbfailed/  # echo
     failed around T
     A cleanup of echo's run panicked: boom
@@ -123,7 +123,7 @@ $ go test -run=TestCorpus/script/tbfailed/  # echo
 panic: test executed panic(nil) or runtime.Goexit
 [stack]
 [exit 2]
-$ edit testdata/script/exitfail.txtar  # a case whose test fails with no message, and whose cleanup calls runtime.Goexit
+$ edit testdata/script/exitfail.txtar  # a hypercase whose test fails with no message, and whose cleanup calls runtime.Goexit
 $ go test -run=TestCorpus/script/exitfail/  # echo
     echo failed, with no message.
 --- FAIL: TestCorpus
@@ -133,7 +133,7 @@ $ go test -run=TestCorpus/script/exitfail/  # echo
 panic: test executed panic(nil) or runtime.Goexit
 [stack]
 [exit 2]
-$ edit testdata/script/exitfatal.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended
+$ edit testdata/script/exitfatal.txtar  # a hypercase whose test's cleanup calls runtime.Goexit after the run ended
 $ go test -run=TestCorpus/script/exitfatal/  # echo
     echo failed:
         ended
@@ -144,10 +144,10 @@ $ go test -run=TestCorpus/script/exitfatal/  # echo
 panic: test executed panic(nil) or runtime.Goexit
 [stack]
 [exit 2]
-$ edit testdata/script/exitskip.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended
+$ edit testdata/script/exitskip.txtar  # a hypercase whose test's cleanup calls runtime.Goexit after the run ended
 $ go test -run=TestCorpus/script/exitskip/  # echo
-    echo misused T: The test skipped its case: ended.
-        A test can't skip a case: a probe decides which inputs are for a suite.
+    echo misused T: The test skipped its hypercase: ended.
+        A test can't skip a hypercase: a probe decides which inputs are for a suite.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/exitskip

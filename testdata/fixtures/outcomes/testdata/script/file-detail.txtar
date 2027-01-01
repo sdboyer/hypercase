@@ -1,4 +1,4 @@
-The classifier reads the case's file.
+The classifier reads the hypercase's file.
 -- in/cl/file --
 values.txt
 -- in/do/out/values.txt --

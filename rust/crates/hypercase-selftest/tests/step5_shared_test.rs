@@ -114,8 +114,8 @@ fn test_shared_corpus() {
     });
 }
 
-/// An update reads each archive again before it writes its cases' files,
-/// and writes nothing for one whose bytes changed since its cases ran on
+/// An update reads each archive again before it writes its hypercases' files,
+/// and writes nothing for one whose bytes changed since its hypercases ran on
 /// them. A change to another package's files doesn't stop it.
 #[test]
 fn test_update_rereads() {
@@ -150,7 +150,7 @@ fn test_update_rereads() {
             let r = s.update("pkg-a", &[]);
             s.fails(
                 &r,
-                &["testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace again."],
+                &["testdata/script/twice.txtar changed while the update ran: its bytes differ from those its hypercases ran on, so the update wrote nothing for it.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace again."],
             );
             if s.exists(ECHO_VALUES) {
                 s.error(format!(

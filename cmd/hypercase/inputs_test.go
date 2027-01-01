@@ -12,10 +12,10 @@ import (
 	"github.com/sdboyer/hypercase/internal/revmap"
 )
 
-// caseOf returns the sections of a case of the Go test named test, under
+// hypercaseOf returns the sections of a hypercase of the Go test named test, under
 // the input prefix given: its inputs file, holding the maps given, its
 // outcome, and its files.
-func caseOf(prefix, test, outcome string, files [][2]string, maps ...revmap.File) string {
+func hypercaseOf(prefix, test, outcome string, files [][2]string, maps ...revmap.File) string {
 	in, _ := archive.SplitInput(prefix)
 	id := archive.NewTestID(test, lang.Go)
 	s := fmt.Sprintf("-- %s --\n%s-- %s --\n%s\n", in.Out(id, revmap.Name), revmap.Format(maps), in.Out(id, archive.OutcomeFile), outcome)
@@ -43,10 +43,10 @@ func lines(section string, start, end int) revmap.Range {
 // such. Ranges are shown into a hand variant's overlay, a perturbation's
 // variant's own inputs, a file morphism's product and a variant's product.
 //
-// Lines that may not be the ones the case read carry a note: past a file
-// morphism whose case a gap marks while it has committed files, in the
+// Lines that may not be the ones the hypercase read carry a note: past a file
+// morphism whose hypercase a gap marks while it has committed files, in the
 // base, a variant or a perturbation's variant. A gap that marks a morphism's
-// case the revision doesn't have gives no note. A range into a section the
+// hypercase the revision doesn't have gives no note. A range into a section the
 // archive doesn't hold, or past its last line, is a problem at its
 // revision, and the page shows no lines of it. The text list shows no
 // lines.
@@ -65,45 +65,45 @@ func TestInputLines(t *testing.T) {
 		return [2]string{strings.ReplaceAll(s, "V", "1"), strings.ReplaceAll(s, "V", "2")}
 	}
 	sheet := map[string][2]string{
-		"later": both("An input.\n" + w4 + caseOf("", "calc", "passed", out("V\n"), std(a1(1, 1), a1(3, 3)))),
+		"later": both("An input.\n" + w4 + hypercaseOf("", "calc", "passed", out("V\n"), std(a1(1, 1), a1(3, 3)))),
 		"gone": {
-			"An input.\n" + w4 + caseOf("", "calc", "passed", [][2]string{{"stderr.txt", "w\n"}, {"stdout.txt", "1\n"}}, revmap.File{Path: "stderr.txt", Ranges: []revmap.Range{a1(2, 2)}}, std()),
-			"An input.\n" + w4 + caseOf("", "calc", "passed", out("1\n"), std()),
+			"An input.\n" + w4 + hypercaseOf("", "calc", "passed", [][2]string{{"stderr.txt", "w\n"}, {"stdout.txt", "1\n"}}, revmap.File{Path: "stderr.txt", Ranges: []revmap.Range{a1(2, 2)}}, std()),
+			"An input.\n" + w4 + hypercaseOf("", "calc", "passed", out("1\n"), std()),
 		},
 		"edited": {
-			"An input.\n-- in/sheet/A1 --\n1\n2\n" + caseOf("", "calc", "passed", out("1\n"), std(a1(0, 0))),
-			"An input.\n-- in/sheet/A1 --\n1\n3\n" + caseOf("", "calc", "passed", out("2\n"), std(a1(0, 0))),
+			"An input.\n-- in/sheet/A1 --\n1\n2\n" + hypercaseOf("", "calc", "passed", out("1\n"), std(a1(0, 0))),
+			"An input.\n-- in/sheet/A1 --\n1\n3\n" + hypercaseOf("", "calc", "passed", out("2\n"), std(a1(0, 0))),
 		},
 		"marked": {
-			"An input.\n" + w4 + caseOf("", "calc", "passed", out("1\n"), std(a1(1, 2))),
-			"An input.\n" + w4 + caseOf("", "calc", "passed", out("1\n"), std(a1(2, 3))),
+			"An input.\n" + w4 + hypercaseOf("", "calc", "passed", out("1\n"), std(a1(1, 2))),
+			"An input.\n" + w4 + hypercaseOf("", "calc", "passed", out("1\n"), std(a1(2, 3))),
 		},
 		"shifted": {
-			"An input.\n-- in/sheet/A1 --\nw\nx\n" + caseOf("", "calc", "passed", out("1\n"), std(a1(2, 2))),
-			"An input.\n-- in/sheet/A1 --\nv\nw\nx\n" + caseOf("", "calc", "passed", out("1\n"), std(a1(3, 3))),
+			"An input.\n-- in/sheet/A1 --\nw\nx\n" + hypercaseOf("", "calc", "passed", out("1\n"), std(a1(2, 2))),
+			"An input.\n-- in/sheet/A1 --\nv\nw\nx\n" + hypercaseOf("", "calc", "passed", out("1\n"), std(a1(3, 3))),
 		},
-		"all":    both("An input.\n" + w4 + caseOf("", "calc", "passed", out("V\n"), revmap.File{Path: "stdout.txt", All: true})),
-		"allerr": both("An input.\n" + w4 + caseOf("", "calc", "failed\ncodes S201", [][2]string{{"error.txt", "V\n"}}, revmap.File{Path: "error.txt", All: true})),
-		"none":   both("An input.\n" + w4 + caseOf("", "calc", "passed", out("V\n"), std())),
-		"overlay": both("An input.\n-- in/sheet/A1 --\n1\n" + caseOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
+		"all":    both("An input.\n" + w4 + hypercaseOf("", "calc", "passed", out("V\n"), revmap.File{Path: "stdout.txt", All: true})),
+		"allerr": both("An input.\n" + w4 + hypercaseOf("", "calc", "failed\ncodes S201", [][2]string{{"error.txt", "V\n"}}, revmap.File{Path: "error.txt", All: true})),
+		"none":   both("An input.\n" + w4 + hypercaseOf("", "calc", "passed", out("V\n"), std())),
+		"overlay": both("An input.\n-- in/sheet/A1 --\n1\n" + hypercaseOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
 			"-- variant/v/about --\nA variant.\n-- variant/v/in/sheet/A1 --\n2\n" +
-			caseOf("variant/v/", "calc", "passed", out("V\n"), std(lines("variant/v/in/sheet/A1", 0, 0)))),
-		"owned": both("An input.\n-- in/sheet/A1 --\n1\n" + caseOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
+			hypercaseOf("variant/v/", "calc", "passed", out("V\n"), std(lines("variant/v/in/sheet/A1", 0, 0)))),
+		"owned": both("An input.\n-- in/sheet/A1 --\n1\n" + hypercaseOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
 			"-- perturbation/t/go/in/sheet/A1 --\n=A1\n" +
-			caseOf("perturbation/t/go/", "calc", "passed", out("V\n"), std(lines("perturbation/t/in/sheet/A1", 0, 0)))),
+			hypercaseOf("perturbation/t/go/", "calc", "passed", out("V\n"), std(lines("perturbation/t/in/sheet/A1", 0, 0)))),
 		"bad": {
-			"An input.\n" + w4 + caseOf("", "calc", "passed", out("1\n"), std(a1(1, 1))),
-			"An input.\n" + w4 + caseOf("", "calc", "passed", out("2\n"), std(a1(1, 1), a1(3, 9), lines("in/sheet/Z9", 0, 0))),
+			"An input.\n" + w4 + hypercaseOf("", "calc", "passed", out("1\n"), std(a1(1, 1))),
+			"An input.\n" + w4 + hypercaseOf("", "calc", "passed", out("2\n"), std(a1(1, 1), a1(3, 9), lines("in/sheet/Z9", 0, 0))),
 		},
 	}
-	// A CSV's case past its import reads the product import makes, which
+	// A CSV's hypercase past its import reads the product import makes, which
 	// its inputs file names without the language.
 	csv := func(prefix, gap string) string {
 		in, _ := archive.SplitInput(prefix)
 		via := prefix + "via/import/go/sheet/A1"
 		return "-- " + prefix + "in/csv/data --\na\n" + gap +
-			caseOf(prefix, "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) + "-- " + via + " --\n4\n" +
-			caseOf(prefix, "calc", "passed", out("V\n"), std(lines(revmap.Product(in, "import", "sheet/A1"), 0, 0)))
+			hypercaseOf(prefix, "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) + "-- " + via + " --\n4\n" +
+			hypercaseOf(prefix, "calc", "passed", out("V\n"), std(lines(revmap.Product(in, "import", "sheet/A1"), 0, 0)))
 	}
 	const variant = "-- variant/v/about --\nA variant.\n"
 	csvs := map[string][2]string{
@@ -113,10 +113,10 @@ func TestInputLines(t *testing.T) {
 		"vproduct": both("A CSV.\n" + csv("", "") + variant + csv("variant/v/", "")),
 		// A gap of the base marks import in perturbation t's variant.
 		"tgapped": both("A CSV.\n" + csv("", "-- gaps --\nperturbation/t/go import/go Waits on sheets#4.\n") + csv("perturbation/t/go/", "")),
-		// A gap marks import's case, and the archive holds its
-		// product but no outcome, so no such case.
+		// A gap marks import's hypercase, and the archive holds its
+		// product but no outcome, so no such hypercase.
 		"unborn": both("A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport/go Waits on sheets#4.\n-- via/import/go/sheet/A1 --\n4\n" +
-			caseOf("", "calc", "passed", out("V\n"), std(lines("via/import/sheet/A1", 0, 0)))),
+			hypercaseOf("", "calc", "passed", out("V\n"), std(lines("via/import/sheet/A1", 0, 0)))),
 		// A gap marks import at B alone, and calc's map changes.
 		"newgap": {
 			both("A CSV.\n" + csv("", ""))[0],
@@ -179,7 +179,7 @@ func TestInputLines(t *testing.T) {
 	lacks(t, "owned calc's change", owned, `<p class="note">`)
 
 	gapNote := func(morphism string) string {
-		return `<p class="note">The case of ` + morphism + ` that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what ` + morphism + ` makes now, and they may not be the lines this case read.</p></div>`
+		return `<p class="note">The hypercase of ` + morphism + ` that makes these lines has committed files, and a gap marks it, so they stay as committed while the hypercases past it run on what ` + morphism + ` makes now, and they may not be the lines this hypercase read.</p></div>`
 	}
 	via := change(t, page, "csv/via", "calc")
 	holds(t, "via calc's change", via, excerpt("via/import/go/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
@@ -207,11 +207,11 @@ func TestInputLines(t *testing.T) {
 	lacks(t, "bad calc's change", bad, "<code>in/sheet/Z9</code>", `  3  y`)
 	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
 	const x = "testdata/sheet/bad.txtar, out/calc/inputs: the inputs file maps stdout.txt to "
-	const unbornCase = "    testdata/csv/unborn.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n"
-	if want := "problems\n  at " + c[1] + "\n" + unbornCase +
+	const unbornHypercase = "    testdata/csv/unborn.txtar, via/import/: the archive commits a product and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.\n"
+	if want := "problems\n  at " + c[1] + "\n" + unbornHypercase +
 		"    " + x + "in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n" +
 		"    " + x + "in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n" +
-		"  at " + c[0] + "\n" + unbornCase; !strings.HasPrefix(text, want+"bytes changed\n") {
+		"  at " + c[0] + "\n" + unbornHypercase; !strings.HasPrefix(text, want+"bytes changed\n") {
 		t.Errorf("the text list is\n%s\nwant it to start with\n%s", text, want)
 	}
 	lacks(t, "the text list", text, "   1  w", "input lines")
@@ -219,7 +219,7 @@ func TestInputLines(t *testing.T) {
 
 // TestInputsOutputUnderVia: an output of a test that is no file morphism,
 // at a path under via/ and its test's name, as a file of a product is, is
-// the case's output, and its inputs file maps it by that path: the report
+// the hypercase's output, and its inputs file maps it by that path: the report
 // finds no problem in the map, and shows the output's ranges. No test
 // registers such an output, but an archive may commit one from before
 // hypercase refused it.
@@ -227,7 +227,7 @@ func TestInputsOutputUnderVia(t *testing.T) {
 	t.Parallel()
 	arc := func(v string) string {
 		return "A sheet.\n-- in/sheet/A1 --\nw\nx\n" +
-			caseOf("", "calc", "passed", [][2]string{{"via/calc/x", v + "\n"}}, revmap.File{Path: "via/calc/x", Ranges: []revmap.Range{lines("in/sheet/A1", 1, 1)}})
+			hypercaseOf("", "calc", "passed", [][2]string{{"via/calc/x", v + "\n"}}, revmap.File{Path: "via/calc/x", Ranges: []revmap.Range{lines("in/sheet/A1", 1, 1)}})
 	}
 	var revs [2]map[string]string
 	for i, v := range []string{"1", "2"} {
@@ -247,7 +247,7 @@ func TestInputsOutputUnderVia(t *testing.T) {
 // other files of the product were written before registry format 22:
 // via/import/go/sheet/A1 names go/sheet/A1 now, and named sheet/A1 then.
 // The report reads such a name only as it is written now, as a file of the
-// case and as a range's section alike, and finds no problem in it.
+// hypercase and as a range's section alike, and finds no problem in it.
 func TestInputsNamedTwoWays(t *testing.T) {
 	t.Parallel()
 	reg := productRegistry()
@@ -255,9 +255,9 @@ func TestInputsNamedTwoWays(t *testing.T) {
 	out := [][2]string{{"stdout.txt", "4\n"}}
 	arc := func(product, calc revmap.Range) string {
 		return "A CSV.\n-- in/csv/data --\na\n" +
-			caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1", Ranges: []revmap.Range{product}}, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}) +
+			hypercaseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1", Ranges: []revmap.Range{product}}, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}) +
 			"-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n" +
-			caseOf("", "calc", "passed", out, revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{calc}})
+			hypercaseOf("", "calc", "passed", out, revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{calc}})
 	}
 	var revs [2]map[string]string
 	for i, a := range []string{
@@ -288,9 +288,9 @@ func TestInputsNamedTwoWaysPastEnd(t *testing.T) {
 	reg.Morphisms[0].ProductFiles = append(reg.Morphisms[0].ProductFiles, registry.Output{Pattern: "go/sheet/*", Description: "One file per cell, under go/.", Inputs: registry.InputsFunc})
 	out := [][2]string{{"stdout.txt", "4\n"}}
 	arc := "A CSV.\n-- in/csv/data --\na\n" +
-		caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}) +
+		hypercaseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("in/csv/data", 1, 1)}}) +
 		"-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n4\n" +
-		caseOf("", "calc", "passed", out, revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{lines("via/import/go/sheet/A1", 2, 2)}})
+		hypercaseOf("", "calc", "passed", out, revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{lines("via/import/go/sheet/A1", 2, 2)}})
 	var revs [2]map[string]string
 	for i := range revs {
 		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": fmt.Sprintf("package m\n\n// Revision %d.\n", i), regPath("."): regIn(".", reg), "testdata/csv/x.txtar": arc}
@@ -303,13 +303,13 @@ func TestInputsNamedTwoWaysPastEnd(t *testing.T) {
 	}
 }
 
-// TestInputsNamedWithLanguage: a case a gap marks keeps its inputs file,
+// TestInputsNamedWithLanguage: a hypercase a gap marks keeps its inputs file,
 // as no update rewrites it, and one written before registry format 22
-// names sections with a language in the name: a file of the case's own
+// names sections with a language in the name: a file of the hypercase's own
 // product, a range into a product, in the base and in a perturbation's
 // variant, and a range into a perturbation's variant's own inputs. Each
 // such name is a problem at its revision, which says so, and how to name
-// it, and the case's file it names is no second problem.
+// it, and the hypercase's file it names is no second problem.
 func TestInputsNamedWithLanguage(t *testing.T) {
 	t.Parallel()
 	reg := productRegistry()
@@ -320,21 +320,21 @@ func TestInputsNamedWithLanguage(t *testing.T) {
 		return revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{lines(section, 0, 0)}}
 	}
 	arc := "A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport/go Waits on sheets#4.\ncalc/go Waits on sheets#5.\nperturbation/t/go import/go Waits on sheets#4.\nperturbation/t/go calc/go Waits on sheets#5.\n" +
-		caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) + "-- via/import/go/sheet/A1 --\n4\n" +
-		caseOf("", "calc", "passed", out, std("via/import/go/sheet/A1")) +
+		hypercaseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) + "-- via/import/go/sheet/A1 --\n4\n" +
+		hypercaseOf("", "calc", "passed", out, std("via/import/go/sheet/A1")) +
 		"-- perturbation/t/go/in/csv/data --\nb\n" +
-		caseOf("perturbation/t/go/", "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("perturbation/t/go/in/csv/data", 1, 1)}}) +
+		hypercaseOf("perturbation/t/go/", "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1", Ranges: []revmap.Range{lines("perturbation/t/go/in/csv/data", 1, 1)}}) +
 		"-- perturbation/t/go/via/import/go/sheet/A1 --\n4\n" +
-		caseOf("perturbation/t/go/", "calc", "passed", out, std("perturbation/t/go/via/import/go/sheet/A1"))
+		hypercaseOf("perturbation/t/go/", "calc", "passed", out, std("perturbation/t/go/via/import/go/sheet/A1"))
 	var revs [2]map[string]string
 	for i := range revs {
 		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": fmt.Sprintf("package m\n\n// Revision %d.\n", i), regPath("."): regIn(".", reg), "testdata/csv/x.txtar": arc}
 	}
 	g := gittest.New(t)
 	c := revisions(t, g, revs[0], revs[1])
-	const fix = " An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file, name the "
+	const fix = " An update doesn't rewrite the inputs file of a hypercase a gap marks: in the inputs file, name the "
 	const x = "    testdata/csv/x.txtar, "
-	problems := x + "out/import/inputs: the inputs file maps via/import/go/sheet/A1, which names the case's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it." + fix + "file via/import/sheet/A1.\n" +
+	problems := x + "out/import/inputs: the inputs file maps via/import/go/sheet/A1, which names the hypercase's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it." + fix + "file via/import/sheet/A1.\n" +
 		x + "out/calc/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section via/import/sheet/A1.\n" +
 		x + "perturbation/t/out/import/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/in/csv/data.\n" +
 		x + "perturbation/t/out/calc/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/via/import/sheet/A1.\n"

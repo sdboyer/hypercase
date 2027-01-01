@@ -3,7 +3,7 @@ $ go test  # echo
     reading the files of testdata/script/twice.txtar in the harness directories: testdata/hypercase/go/_top/script/twice.hypercase, at byte 133: the line is no header: a header is == <name> <length in bytes> ==
     reading testdata/hypercase/go/_top/script: testdata/hypercase/go/_top/script/twice.hypercase, at byte 133: the line is no header: a header is == <name> <length in bytes> ==
     reading the files of testdata/script/twice.txtar: testdata/hypercase/go/_top/script/twice.hypercase, at byte 133: the line is no header: a header is == <name> <length in bytes> ==
-    the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+    the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -13,7 +13,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     reading testdata/hypercase/go/_top/script: testdata/hypercase/go/_top/script/twice.hypercase, at byte 133: the line is no header: a header is == <name> <length in bytes> ==
     reading the files of testdata/script/twice.txtar: testdata/hypercase/go/_top/script/twice.hypercase, at byte 133: the line is no header: a header is == <name> <length in bytes> ==
-    the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+    the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

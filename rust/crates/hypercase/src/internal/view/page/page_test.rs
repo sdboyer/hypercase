@@ -25,13 +25,13 @@ use std::time::Duration;
 use regex::Regex;
 use serde::Deserialize;
 
-use super::super::{Archive, Case, Corpus, KINDS, Model, Rev, Row, Section, new_matrix};
+use super::super::{Archive, Corpus, Hypercase, KINDS, Model, Rev, Row, Section, new_matrix};
 use super::{
     BOUND, CONTROL_CLASS, CSV, FILES_ID, Fail, File, Lexer, Lexing, SCRIPT, TOKEN_BUDGET, Token,
     Type, as_file, css, ext, files, files_in, highlight, highlight_in, is_file, label, lexer_for,
     lines, lines_in, run, write, write_in,
 };
-use crate::archive::{CaseId, InputId, TestId};
+use crate::archive::{HypercaseId, InputId, TestId};
 use crate::internal::txtar;
 use crate::toolchain::LANG;
 
@@ -897,9 +897,9 @@ fn test_header_mark() {
 }
 
 /// Go: TestFiles. The files a page has are each variant's input files and
-/// each case's outputs, under out/ and via/, but its outcome and inputs
+/// each hypercase's outputs, under out/ and via/, but its outcome and inputs
 /// files; no other section, and none that isn't UTF-8 or that the loader
-/// dropped. An inputs file a case lists among its files, beside a case the
+/// dropped. An inputs file a hypercase lists among its files, beside a hypercase the
 /// run doesn't run, is one, though the loader drops it.
 #[test]
 fn test_files() {
@@ -978,29 +978,29 @@ fn test_files() {
         section("out/calc/go/data.bin", "AAEC", true, false),
         section("out/calc/go/dropped.txt", "x\n", false, true),
     ];
-    // A case of a test of the Go registries, as the loader builds it.
-    let case = |test: &str, files: &[&str]| {
+    // A hypercase of a test of the Go registries, as the loader builds it.
+    let hypercase = |test: &str, files: &[&str]| {
         let id = TestId::new(test, LANG.go);
-        Case {
+        Hypercase {
             test: id.to_string(),
             test_id: id,
             files: files.iter().map(|f| (*f).to_owned()).collect(),
-            ..Case::default()
+            ..Hypercase::default()
         }
     };
-    // The skipped calc case of perturbation/renamed lists its inputs file;
-    // no case lists import's, nor the base's calc's, which ran.
+    // The skipped calc hypercase of perturbation/renamed lists its inputs file;
+    // no hypercase lists import's, nor the base's calc's, which ran.
     let rows = vec![
         Row {
             input: "sheet/a".to_owned(),
-            id: CaseId::new("sheet", "a", &InputId::BASE, &TestId::ZERO),
+            id: HypercaseId::new("sheet", "a", &InputId::BASE, &TestId::ZERO),
             archive: "testdata/sheet/a.txtar".to_owned(),
-            cases: vec![case("calc", &["stdout.txt"])],
+            hypercases: vec![hypercase("calc", &["stdout.txt"])],
             ..Row::default()
         },
         Row {
             input: "sheet/a/perturbation/renamed/go".to_owned(),
-            id: CaseId::new(
+            id: HypercaseId::new(
                 "sheet",
                 "a",
                 &InputId::perturbation("renamed", LANG.go),
@@ -1008,7 +1008,7 @@ fn test_files() {
             ),
             archive: "testdata/sheet/a.txtar".to_owned(),
             prefix: "perturbation/renamed/go/".to_owned(),
-            cases: vec![case("calc", &["inputs"]), case("import", &[])],
+            hypercases: vec![hypercase("calc", &["inputs"]), hypercase("import", &[])],
             ..Row::default()
         },
     ];

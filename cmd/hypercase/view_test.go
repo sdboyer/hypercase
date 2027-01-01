@@ -270,8 +270,8 @@ func TestViewWorkingTree(t *testing.T) {
 }
 
 // TestViewBase: with --base, the model holds what changed in each
-// hypercase since that revision, naming it: an input only the working tree
-// has gives its hypercase a case that appears, and is its row group's one
+// case since that revision, naming it: an input only the working tree
+// has gives its case a hypercase that appears, and is its row group's one
 // changed input, first. Without --base, the model
 // holds no changes, and the page's title names one revision.
 func TestViewBase(t *testing.T) {
@@ -281,7 +281,7 @@ func TestViewBase(t *testing.T) {
 	write(t, g, map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- via/parse/go/sheet/A1 --\n1\n"})
 	// The view compares the revisions only with --base, and its problems
 	// say so only then.
-	const compares = ", and doesn't compare its case's product. "
+	const compares = ", and doesn't compare its hypercase's product. "
 	said := func(m *view.Model) bool {
 		return slices.ContainsFunc(m.Problems, func(p view.Problem) bool { return strings.Contains(p.Msg, compares) })
 	}
@@ -299,7 +299,7 @@ func TestViewBase(t *testing.T) {
 		t.Errorf("the changes' base is %+v, want %+v", m.Changes.Base, want)
 	}
 	var found *view.MemberChange
-	for _, h := range m.Changes.Hypercases {
+	for _, h := range m.Changes.Cases {
 		if h.Archive != "step11/testdata/sheet/fresh.txtar" || h.Test != goTest("calc") {
 			continue
 		}
@@ -309,8 +309,8 @@ func TestViewBase(t *testing.T) {
 			}
 		}
 	}
-	if found == nil || found.From != view.StandNone || found.To != view.StandCase || found.ToOutcome != "passed" || !slices.Equal(found.Kinds, []string{view.KindAppeared}) {
-		t.Errorf("fresh × calc's change is %+v, want sheet/fresh appearing as a passed case", found)
+	if found == nil || found.From != view.StandNone || found.To != view.StandHypercase || found.ToOutcome != "passed" || !slices.Equal(found.Kinds, []string{view.KindAppeared}) {
+		t.Errorf("fresh × calc's change is %+v, want sheet/fresh appearing as a passed hypercase", found)
 	}
 	if want := []string{"step11/testdata/sheet/fresh.txtar"}; !slices.Equal(m.Changes.NewInputs, want) {
 		t.Errorf("the inputs only the working tree has %v, want %v", m.Changes.NewInputs, want)
@@ -325,7 +325,7 @@ func TestViewBase(t *testing.T) {
 
 // TestViewBaseNoModule: a base with no go.mod at the corpus root, from
 // before the module was created, has no registries and no corpus, so
-// every case of the revision shown appears since it.
+// every hypercase of the revision shown appears since it.
 func TestViewBaseNoModule(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -338,15 +338,15 @@ func TestViewBaseNoModule(t *testing.T) {
 		t.Errorf("the changes' base is %+v, want the commit %s", m.Changes.Base, c[0])
 	}
 	var found *view.MemberChange
-	for _, h := range m.Changes.Hypercases {
+	for _, h := range m.Changes.Cases {
 		for i := range h.Members {
 			if h.Archive == "testdata/sheet/x.txtar" && h.Test == goTest("calc") && h.Members[i].Input == "sheet/x" {
 				found = &h.Members[i]
 			}
 		}
 	}
-	if found == nil || found.From != view.StandNone || found.To != view.StandCase || found.ToOutcome != "passed" || !slices.Equal(found.Kinds, []string{view.KindAppeared}) {
-		t.Errorf("x × calc's change is %+v, want sheet/x appearing as a passed case", found)
+	if found == nil || found.From != view.StandNone || found.To != view.StandHypercase || found.ToOutcome != "passed" || !slices.Equal(found.Kinds, []string{view.KindAppeared}) {
+		t.Errorf("x × calc's change is %+v, want sheet/x appearing as a passed hypercase", found)
 	}
 	if want := []string{"testdata/sheet/x.txtar"}; !slices.Equal(m.Changes.NewInputs, want) {
 		t.Errorf("the inputs only the revision shown has %v, want %v", m.Changes.NewInputs, want)
@@ -354,8 +354,8 @@ func TestViewBaseNoModule(t *testing.T) {
 	ok(t, g, "", "view", "--base", c[0], "--rev", c[1])
 }
 
-// TestViewOutputUnderVia: an output of an input's case that sits in a
-// directory named via/ in its test's out/ directory is the case's output,
+// TestViewOutputUnderVia: an output of an input's hypercase that sits in a
+// directory named via/ in its test's out/ directory is the hypercase's output,
 // not a file of a product, so its change's section is in out/, whatever
 // its path: under via/ and the test's name too, as a product's is. A file
 // of a morphism's product is in via/.
@@ -376,7 +376,7 @@ func TestViewOutputUnderVia(t *testing.T) {
 	m := model(t, g, "step11", "--base", "HEAD")
 	sections := func(archive, test, c string) map[string]string {
 		got := map[string]string{}
-		for _, h := range m.Changes.Hypercases {
+		for _, h := range m.Changes.Cases {
 			for _, mc := range h.Members {
 				if h.Archive == archive && h.Test == test && mc.Input == c {
 					for _, f := range mc.Files {
@@ -441,7 +441,7 @@ func TestViewUsage(t *testing.T) {
 	older.Write(map[string]string{regPath("step11"): fmt.Sprintf(`{"format": %d, "harness": "."}`+"\n", registry.Format-1)})
 	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry format %d, and this hypercase reads format %d.\n", registry.Format-1, registry.Format))
 	bad := gittest.New(t)
-	write(t, bad, module(map[string]string{"bad": "An input whose case's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n"}))
+	write(t, bad, module(map[string]string{"bad": "An input whose hypercase's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n"}))
 	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/go/outcome: an outcome starts with its state")
 	g.Commit("a newer registry")
 	fails(t, g, "step11", 1, []string{"view", "--rev", "HEAD"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command")
@@ -575,14 +575,14 @@ var (
 func goNode(t registry.TypeName) string { return "go:" + t.Path }
 
 // oddModule makes a repository whose corpus holds what the registries don't
-// account for, and what the model must show as it is: a case's files of a
+// account for, and what the model must show as it is: a hypercase's files of a
 // test no registry declares, in a harness directory; a gap naming a test
-// none has; a section no input or case has; a section that isn't UTF-8; text that would end a script element, or open
-// an HTML comment, if it weren't escaped; cases whose outcomes contradict
-// what their cases state, both ways, and one a gap marks; an inputs file's
-// range past its section's end; a case with no outcome file, and one its
+// none has; a section no input or hypercase has; a section that isn't UTF-8; text that would end a script element, or open
+// an HTML comment, if it weren't escaped; hypercases whose outcomes contradict
+// what their inputs state, both ways, and one a gap marks; an inputs file's
+// range past its section's end; a hypercase with no outcome file, and one its
 // suite's probe skipped with an inputs file; and a cycle of morphisms, ab
-// and ba, which a run refuses but a registry records. Its suites have probes, so a case whose outcome says skipped ran
+// and ba, which a run refuses but a registry records. Its suites have probes, so a hypercase whose outcome says skipped ran
 // nothing.
 func oddModule(t *testing.T) *gittest.Repo {
 	t.Helper()
@@ -608,7 +608,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 		"refused":    "An input calc errs on and fails, though it states nothing.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nfailed\ncodes X3\n",
 		"loop-known": "A loop calc evaluates and fails on, as a known gap.\n-- in/sheet/A1 --\n=A1\n-- flaws --\ncircular\n-- gaps --\ncalc/go Errs on a loop. Waits on sheets#9.\n-- out/calc/go/failure --\nevaluated a loop\n-- out/calc/go/outcome --\nfailed\nreads circular\n",
 		"past-end":   "An inputs file whose range ends past its section's last line.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n-- out/calc/go/inputs --\nstdout.txt\n  in/sheet/A1:1-90\n",
-		"no-outcome": "An input whose case has a file and no outcome file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/stdout.txt --\n1\n",
+		"no-outcome": "An input with a file and no outcome file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/stdout.txt --\n1\n",
 		"idle":       "An input the probe skipped, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/inputs --\n",
 	})
 	files[regPath(".")] = regIn(".", reg)
@@ -620,12 +620,12 @@ func oddModule(t *testing.T) *gittest.Repo {
 // TestViewOdd: the odd module's model holds what its registries and
 // archives hold, as they hold it. On the cycle of morphisms, a type's
 // depth is what the walk from each type in turn, by ID, gives it. The run
-// fails a case whose test's verdict says failed, but where a gap
+// fails a hypercase whose test's verdict says failed, but where a gap
 // marks it. A file of a test no registry declares is one no update writes,
-// so the view leaves it out, and the test has no case.
+// so the view leaves it out, and the test has no hypercase.
 // A section that isn't UTF-8 is its bytes' base64, and those the loader
-// leaves out are dropped: one it can't place, a case's with no outcome
-// file, and the inputs file of a case that didn't run. A range past its section's end says why it
+// leaves out are dropped: one it can't place, a hypercase's with no outcome
+// file, and the inputs file of a hypercase that didn't run. A range past its section's end says why it
 // shows no lines. A problem says it is the view's.
 func TestViewOdd(t *testing.T) {
 	t.Parallel()
@@ -642,14 +642,14 @@ func TestViewOdd(t *testing.T) {
 	}
 	fails := map[string]bool{}
 	for _, r := range m.Corpora[0].Rows {
-		for _, c := range r.Cases {
+		for _, c := range r.Hypercases {
 			if c.Fails {
 				fails[r.Input+" "+c.Test] = true
 			}
 		}
 	}
 	if want := map[string]bool{fmt.Sprintf("sheet/loop-taken %s", goTest("calc")): true, fmt.Sprintf("sheet/refused %s", goTest("calc")): true}; !reflect.DeepEqual(fails, want) {
-		t.Errorf("the cases the run fails are %v, want %v", fails, want)
+		t.Errorf("the hypercases the run fails are %v, want %v", fails, want)
 	}
 	for _, a := range m.Archives {
 		for _, sec := range a.Sections {
@@ -678,7 +678,7 @@ func TestViewOdd(t *testing.T) {
 	}
 	var bad []string
 	for _, r := range m.Corpora[0].Rows {
-		for _, c := range r.Cases {
+		for _, c := range r.Hypercases {
 			for _, mp := range c.Inputs {
 				for _, rg := range mp.Ranges {
 					if rg.Bad != "" {
@@ -693,7 +693,7 @@ func TestViewOdd(t *testing.T) {
 	}
 	holds(t, "the problems", strings.Join(problems, "\n"),
 		"testdata/hypercase/go/_top/sheet/ghost.hypercase/out/ghost/outcome: no update writes the member, by what the registries say, so the view leaves it out.",
-		"testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a case, and leaves it out.",
+		"testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a hypercase, and leaves it out.",
 		"testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.")
 }
 
@@ -754,13 +754,13 @@ func TestViewFlawTwoLanguages(t *testing.T) {
 	checkReferences(t, m)
 }
 
-// TestViewReferences: every case of the model is of a test the model
+// TestViewReferences: every hypercase of the model is of a test the model
 // has and its corpus shows, in the corpus's test order, and its
 // outcome file, its files, its product's, its inputs file and the sections
 // its ranges point into are sections of its archive; every morphism
 // goes between types the model holds, every suite consumes one, and every
 // path names morphisms; every owner and user is a package; and each test's
-// end states count each of its cases once. It holds for the toy, the
+// end states count each of its hypercases once. It holds for the toy, the
 // report's sheets fixture, and a corpus with what no registry accounts for.
 func TestViewReferences(t *testing.T) {
 	t.Parallel()
@@ -803,7 +803,7 @@ func checkReferences(t *testing.T, m *view.Model) {
 			t.Errorf("%s is %s, which is no package of the model", what, dir)
 		}
 	}
-	present := map[string]int{} // test → its cases that exist
+	present := map[string]int{} // test → its hypercases that exist
 	for _, cp := range m.Corpora {
 		if cp.Type != "" && !types[cp.Type] {
 			t.Errorf("corpus %s is of the type %s, which the model doesn't hold", cp.Name, cp.Type)
@@ -824,38 +824,38 @@ func checkReferences(t *testing.T, m *view.Model) {
 				t.Errorf("input %s is in %s, which the model has no archive of", r.Input, r.Archive)
 			}
 			last := -1
-			for _, kase := range r.Cases {
-				i, ok := at[kase.Test]
+			for _, hc := range r.Hypercases {
+				i, ok := at[hc.Test]
 				switch {
 				case !ok:
-					t.Errorf("case %s %s is of a test corpus %s doesn't show", r.Input, kase.Test, cp.Name)
+					t.Errorf("hypercase %s %s is of a test corpus %s doesn't show", r.Input, hc.Test, cp.Name)
 				case i <= last:
-					t.Errorf("case %s %s is out of its corpus's test order", r.Input, kase.Test)
+					t.Errorf("hypercase %s %s is out of its corpus's test order", r.Input, hc.Test)
 				}
 				last = i
-				if !kase.Present {
+				if !hc.Present {
 					continue
 				}
-				present[kase.Test]++
-				out := r.Prefix + "out/" + kase.Test + "/"
+				present[hc.Test]++
+				out := r.Prefix + "out/" + hc.Test + "/"
 				want := []string{out + "outcome"}
-				for _, f := range kase.Files {
+				for _, f := range hc.Files {
 					want = append(want, out+f)
 				}
-				for _, f := range kase.Product {
-					want = append(want, r.Prefix+"via/"+kase.Test+"/"+f)
+				for _, f := range hc.Product {
+					want = append(want, r.Prefix+"via/"+hc.Test+"/"+f)
 				}
-				if kase.Inputs != nil {
+				if hc.Inputs != nil {
 					want = append(want, out+revmap.Name)
 				}
-				for _, mp := range kase.Inputs {
+				for _, mp := range hc.Inputs {
 					for _, rg := range mp.Ranges {
 						want = append(want, rg.Section)
 					}
 				}
 				for _, s := range want {
 					if !secs[s] {
-						t.Errorf("case %s %s names the section %s, which %s doesn't hold", r.Input, kase.Test, s, r.Archive)
+						t.Errorf("hypercase %s %s names the section %s, which %s doesn't hold", r.Input, hc.Test, s, r.Archive)
 					}
 				}
 			}
@@ -887,10 +887,10 @@ func checkReferences(t *testing.T, m *view.Model) {
 		}
 		n := 0
 		for _, es := range c.EndStates {
-			n += es.Cases
+			n += es.Hypercases
 		}
 		if n != present[c.Name] {
-			t.Errorf("test %s's end states count %d cases, and it has %d", c.Name, n, present[c.Name])
+			t.Errorf("test %s's end states count %d hypercases, and it has %d", c.Name, n, present[c.Name])
 		}
 	}
 }
@@ -987,7 +987,7 @@ func checkElements(t *testing.T, page string) {
 	if len(stack) > 0 {
 		t.Errorf("the page leaves %v open", stack)
 	}
-	for _, id := range []string{"top", "controls", "matrix", "legend", "case", "case-body", "pop", "model", "files"} {
+	for _, id := range []string{"top", "controls", "matrix", "legend", "hypercase", "hypercase-body", "pop", "model", "files"} {
 		if !ids[id] {
 			t.Errorf("the page has no element with the id %s", id)
 		}
@@ -1051,8 +1051,8 @@ func TestViewLockFile(t *testing.T) {
 // use, each over its own corpus, runs over both, with both packages' paths,
 // and its users, in their packages' order, list the rest of its
 // declaration alike. A package runs, writes and judges only the tests it
-// owns, so no update writes such a morphism's cases: it has none, and the
-// view predicts each end state it could reach with no case of it, stopped
+// owns, so no update writes such a morphism's hypercases: it has none, and the
+// view predicts each end state it could reach with no hypercase of it, stopped
 // at the morphism before it on one package's path among them.
 func TestViewUsedMorphism(t *testing.T) {
 	t.Parallel()
@@ -1111,16 +1111,16 @@ func TestViewUsedMorphism(t *testing.T) {
 	}
 	for _, corpus := range m.Corpora {
 		for _, row := range corpus.Rows {
-			for _, kase := range row.Cases {
-				if kase.Test == goTest("resolve") && kase.Present {
-					t.Errorf("%s has a case of resolve, which no update writes: %+v", row.Input, kase)
+			for _, hc := range row.Hypercases {
+				if hc.Test == goTest("resolve") && hc.Present {
+					t.Errorf("%s has a hypercase of resolve, which no update writes: %+v", row.Input, hc)
 				}
 			}
 		}
 	}
 	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Morphism == goTest("convert") })
-	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cases != 0 {
-		t.Errorf("resolve's end states are %+v, want stopped convert possible, with no case", c.EndStates)
+	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Hypercases != 0 {
+		t.Errorf("resolve's end states are %+v, want stopped convert possible, with no hypercase", c.EndStates)
 	}
 }
 
@@ -1155,7 +1155,7 @@ func TestViewStrayGap(t *testing.T) {
 			if in.Archive == divide {
 				want = ""
 			}
-			if got := in.Hypercases[at].Unreached; got != want {
+			if got := in.Cases[at].Unreached; got != want {
 				t.Errorf("%s × evalute: unreached %q, want %q", in.Name, got, want)
 			}
 		}
@@ -1201,9 +1201,9 @@ func TestViewUnownedMorphismNoCorpus(t *testing.T) {
 	}
 }
 
-// TestViewNotRunInputs: an inputs file an earlier run left beside a case
-// that didn't run is among the case's files, which the run fails, so the
-// page opens the case to show it.
+// TestViewNotRunInputs: an inputs file an earlier run left beside a hypercase
+// that didn't run is among the hypercase's files, which the run fails, so the
+// page opens the hypercase to show it.
 func TestViewNotRunInputs(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -1218,9 +1218,9 @@ func TestViewNotRunInputs(t *testing.T) {
 			if r.Input != "csv/open-quote" {
 				continue
 			}
-			for _, kase := range r.Cases {
-				if kase.Test == goTest("calc") && !slices.Contains(kase.Files, revmap.Name) {
-					t.Errorf("open-quote × calc's files %v, want its inputs file among them", kase.Files)
+			for _, hc := range r.Hypercases {
+				if hc.Test == goTest("calc") && !slices.Contains(hc.Files, revmap.Name) {
+					t.Errorf("open-quote × calc's files %v, want its inputs file among them", hc.Files)
 				}
 			}
 		}
@@ -1229,7 +1229,7 @@ func TestViewNotRunInputs(t *testing.T) {
 	for _, g := range m.Matrix.Rows {
 		for _, in := range g.Inputs {
 			if in.Archive == openQuote {
-				if mb := in.Hypercases[at].Members[0]; !mb.Opens || mb.Standing != view.StandStopped {
+				if mb := in.Cases[at].Members[0]; !mb.Opens || mb.Standing != view.StandStopped {
 					t.Errorf("open-quote × calc's base %+v, want stopped, and opened", mb)
 				}
 			}
@@ -1237,8 +1237,8 @@ func TestViewNotRunInputs(t *testing.T) {
 	}
 }
 
-// TestViewNoProbeSkippedNoInputs: a case whose outcome says skipped, in a
-// test that skips no case, and that has no inputs file, is reported as
+// TestViewNoProbeSkippedNoInputs: a hypercase whose outcome says skipped, in a
+// test that skips no hypercase, and that has no inputs file, is reported as
 // one a run runs, which has one, with why the run runs it.
 func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	t.Parallel()
@@ -1255,7 +1255,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	write(t, g, map[string]string{outcome: "skipped no formulas\n"})
 	removeMember(t, g, inputs)
 	m := model(t, g, "step11")
-	const want = "the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the view shows no ranges for its files."
+	const want = "the hypercase is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every hypercase a run runs has. So the view shows no ranges for its files."
 	for _, p := range m.Problems {
 		if p.Where == loop+", out/import/" && p.Msg == want {
 			return
@@ -1266,7 +1266,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 
 // TestViewNoProbeSkipped: an outcome that says skipped in a test with
 // no probe, a morphism or a suite whose registry records none, is one the run
-// runs and fails: the case is one the run fails, its member a case, and its inputs
+// runs and fails: the hypercase is one the run fails, its member a hypercase, and its inputs
 // file one the run reads, not a file it fails, whose maps the model
 // holds, and of which the loader records no problem.
 func TestViewNoProbeSkipped(t *testing.T) {
@@ -1293,28 +1293,28 @@ func TestViewNoProbeSkipped(t *testing.T) {
 			found := false
 			for _, c := range m.Corpora {
 				for _, r := range c.Rows {
-					for _, kase := range r.Cases {
-						if r.Archive == tt.archive && r.Prefix == "" && kase.Test == id.String() {
+					for _, hc := range r.Hypercases {
+						if r.Archive == tt.archive && r.Prefix == "" && hc.Test == id.String() {
 							found = true
-							if kase.State != "skipped" || !kase.Fails || slices.Contains(kase.Files, "inputs") || kase.Inputs == nil {
-								t.Errorf("%+v, want skipped, failed by the run, no inputs file among its files, and its inputs file's maps", kase)
+							if hc.State != "skipped" || !hc.Fails || slices.Contains(hc.Files, "inputs") || hc.Inputs == nil {
+								t.Errorf("%+v, want skipped, failed by the run, no inputs file among its files, and its inputs file's maps", hc)
 							}
 						}
 					}
 				}
 			}
 			if !found {
-				t.Fatal("no such case")
+				t.Fatal("no such hypercase")
 			}
 			for _, p := range m.Problems {
 				if strings.HasPrefix(p.Where, tt.archive+", ") && strings.Contains(p.Where, inputs) {
-					t.Errorf("the loader records a problem of the case's inputs file: %+v", p)
+					t.Errorf("the loader records a problem of the hypercase's inputs file: %+v", p)
 				}
 			}
 			for _, a := range m.Archives {
 				for _, sec := range a.Sections {
 					if a.Path == tt.archive && sec.Name == inputs && sec.Dropped {
-						t.Error("the loader drops the case's inputs file")
+						t.Error("the loader drops the hypercase's inputs file")
 					}
 				}
 			}
@@ -1322,8 +1322,8 @@ func TestViewNoProbeSkipped(t *testing.T) {
 			for _, g := range m.Matrix.Rows {
 				for _, in := range g.Inputs {
 					if in.Archive == tt.archive {
-						if h := in.Hypercases[at]; h.Members[0].Standing != view.StandCase || h.Failed != 1 || h.NA != 0 {
-							t.Errorf("its hypercase %+v, want a case the run fails", h)
+						if h := in.Cases[at]; h.Members[0].Standing != view.StandHypercase || h.Failed != 1 || h.NA != 0 {
+							t.Errorf("its hypercase %+v, want a hypercase the run fails", h)
 						}
 					}
 				}
@@ -1352,12 +1352,12 @@ const sharedNegative = "A1 is a negative number.\n-- in/sheet/A1 --\n=-3\n" +
 	"-- variant/moved/about --\nThe number is in B1.\n-- variant/moved/in/sheet/B1 --\n=-3\n-- variant/moved/delete --\nsheet/A1\n" +
 	"-- variant/moved/out/calc/go/failure --\ncalc failed: B1: unexpected \"-\"\n-- variant/moved/out/calc/go/inputs --\n-- variant/moved/out/calc/go/outcome --\nfailed\n"
 
-// TestViewSharedGaps: the model shows a hand-written variant's case that a
+// TestViewSharedGaps: the model shows a hand-written variant's hypercase that a
 // variant/* line of the base's marks as a known gap, with the line's text,
 // and the line the base's; one whose failure differs it shows
-// failing, with no gap; and a variant/* line that marks no case, which the
+// failing, with no gap; and a variant/* line that marks no hypercase, which the
 // run fails, is a problem, saying why: no variant commits the base's
-// failure, or the base commits none, its case passing. A variant's case
+// failure, or the base commits none, its hypercase passing. A variant's hypercase
 // the model leaves out, with files and no outcome, shows no gap, and the
 // line that marks it by its failure isn't one that marks none.
 func TestViewSharedGaps(t *testing.T) {
@@ -1371,7 +1371,7 @@ func TestViewSharedGaps(t *testing.T) {
 		// doubled commits the base's failure, and an outcome that says
 		// panicked, which the line doesn't mark.
 		"burst": strings.Replace(filtered(sharedNegative, "^variant/moved/"), "-- variant/doubled/out/calc/go/outcome --\nfailed\n", "-- variant/doubled/out/calc/go/outcome --\npanicked\n", 1),
-		// Today a variant's own line still shows its gap on a case left
+		// Today a variant's own line still shows its gap on a hypercase left
 		// out: #161.
 		"owned": strings.Replace(filtered(sharedNegative, "^variant/moved/|^variant/doubled/out/calc/go/outcome$"), "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc/go A negative number in B1 is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1),
 	})
@@ -1380,7 +1380,7 @@ func TestViewSharedGaps(t *testing.T) {
 	m := model(t, g, "")
 	got := map[string]string{}
 	for _, r := range m.Corpora[0].Rows {
-		for _, c := range r.Cases {
+		for _, c := range r.Hypercases {
 			if c.Test == goTest("calc") {
 				got[r.Input] = fmt.Sprintf("gap %q knownGap %v shared %v fails %v", plainGap(c.Gap), c.KnownGap, c.Shared, c.Fails)
 			}
@@ -1401,19 +1401,19 @@ func TestViewSharedGaps(t *testing.T) {
 		"sheet/owned/variant/doubled":    `gap "A negative number in B1 is valid. Waits on sheets#3." knownGap false shared false fails false`,
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("the calc cases are %v, want %v", got, want)
+		t.Errorf("the calc hypercases are %v, want %v", got, want)
 	}
 	var problems []string
 	for _, p := range m.Problems {
 		problems = append(problems, p.Where+": "+p.Msg)
 	}
 	if want := []string{
-		"testdata/sheet/burst.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of calc/go that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark. The run fails such a line.",
-		"testdata/sheet/dropped.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
-		"testdata/sheet/fixed.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of calc/go commits no failure. The run fails such a line.",
-		"testdata/sheet/lonely.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
-		"testdata/sheet/owned.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
-		"testdata/sheet/owned.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
+		"testdata/sheet/burst.txtar, gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's hypercase of calc/go that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark. The run fails such a line.",
+		"testdata/sheet/dropped.txtar, variant/doubled/out/calc/: the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the view shows no hypercase here.",
+		"testdata/sheet/fixed.txtar, gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and it marks none: the base's hypercase of calc/go commits no failure. The run fails such a line.",
+		"testdata/sheet/lonely.txtar, gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
+		"testdata/sheet/owned.txtar, variant/doubled/out/calc/: the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the view shows no hypercase here.",
+		"testdata/sheet/owned.txtar, gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
 	}; !reflect.DeepEqual(problems, want) {
 		t.Errorf("the problems are %q, want %q", problems, want)
 	}
@@ -1421,9 +1421,9 @@ func TestViewSharedGaps(t *testing.T) {
 
 // TestSharedGapMove: a gap that moves between a hand-written variant's own
 // line and the base's variant/* line, with the same text, is the same gap,
-// so the view counts no change to the case, either way; a change to the
+// so the view counts no change to the hypercase, either way; a change to the
 // gap's text it counts. The report's list of changes has no notion of a
-// change to a gap: it doesn't name the case even where the text
+// change to a gap: it doesn't name the hypercase even where the text
 // changes.
 func TestSharedGapMove(t *testing.T) {
 	t.Parallel()
@@ -1433,7 +1433,7 @@ func TestSharedGapMove(t *testing.T) {
 	negative := filtered(sharedNegative, "^variant/moved/")
 	own := strings.Replace(strings.Replace(negative, shared, "", 1), "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc/go A negative number is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1)
 	write(t, g, module(map[string]string{"negative": own}))
-	a := g.Commit("doubled's own line marks its case")
+	a := g.Commit("doubled's own line marks its hypercase")
 	write(t, g, module(map[string]string{"negative": negative}))
 	b := g.Commit("the base's variant/* line marks it")
 	write(t, g, module(map[string]string{"negative": strings.Replace(negative, shared, "variant/* calc/go A negative number is valid. Waits on sheets#4.\n", 1)}))
@@ -1444,7 +1444,7 @@ func TestSharedGapMove(t *testing.T) {
 		if m.Changes == nil {
 			t.Fatalf("the model from %s to %s has no changes", base, rev)
 		}
-		for _, h := range m.Changes.Hypercases {
+		for _, h := range m.Changes.Cases {
 			for i, mc := range h.Members {
 				if mc.Input == "sheet/negative/variant/doubled" && h.Test == goTest("calc") {
 					return &h.Members[i]
@@ -1454,16 +1454,16 @@ func TestSharedGapMove(t *testing.T) {
 		return nil
 	}
 	if mc := doubled(a, b); mc != nil {
-		t.Errorf("the view counts doubled's case of calc as changed, though its gap only moved to the base's variant/* line: %+v", *mc)
+		t.Errorf("the view counts doubled's hypercase of calc as changed, though its gap only moved to the base's variant/* line: %+v", *mc)
 	}
 	if mc := doubled(b, a); mc != nil {
-		t.Errorf("the view counts doubled's case of calc as changed, though its gap only moved to its own line: %+v", *mc)
+		t.Errorf("the view counts doubled's hypercase of calc as changed, though its gap only moved to its own line: %+v", *mc)
 	}
 	if mc := doubled(b, c); mc == nil || !slices.Contains(mc.Kinds, view.KindGap) {
 		t.Errorf("the view doesn't count the change to doubled's gap's text: %+v", mc)
 	}
 	if md := ok(t, g, "", "report", "--format", "markdown", b, c); strings.Contains(md, "sheet/negative/variant/doubled") {
-		t.Errorf("the Markdown report names doubled, whose case changed only in its gap's text:\n%s", md)
+		t.Errorf("the Markdown report names doubled, whose hypercase changed only in its gap's text:\n%s", md)
 	}
 }
 
@@ -1476,11 +1476,11 @@ func plainGap(t view.Text) string {
 	return b.String()
 }
 
-// TestReportSharedGap: the report shows a changed case of a hand-written
+// TestReportSharedGap: the report shows a changed hypercase of a hand-written
 // variant that a variant/* line of the base's marks as a known gap, by the
 // base's line, in Markdown and on its page, and the gap's closing by the
-// same line when the case passes; and, in Markdown's list of failing
-// cases, a case the line marks whose committed outcome says passed.
+// same line when the hypercase passes; and, in Markdown's list of failing
+// hypercases, a hypercase the line marks whose committed outcome says passed.
 func TestReportSharedGap(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -1496,21 +1496,21 @@ func TestReportSharedGap(t *testing.T) {
 		t.Errorf("the Markdown report lacks %q:\n%s", want, md)
 	}
 	if strings.Count(md, "(the base's `variant/*` line)") != 1 {
-		t.Errorf("the Markdown report labels other than doubled's case by the base's variant/* line:\n%s", md)
+		t.Errorf("the Markdown report labels other than doubled's hypercase by the base's variant/* line:\n%s", md)
 	}
 	page := ok(t, g, "", "report", a, b)
 	if !strings.Contains(page, `<span class="badge">known gap</span> <span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid.`) {
 		i := strings.Index(page, `class="gap"`)
 		t.Errorf("the report's page doesn't label doubled's known gap by the base's variant/* line:\n%s", page[max(i, 0):min(max(i, 0)+400, len(page))])
 	}
-	// The matrix labels doubled's case alone: the base's case is marked
+	// The matrix labels doubled's hypercase alone: the base's hypercase is marked
 	// by its own line, and moved's by moved's.
 	if cell := `<div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid.`; strings.Count(page, cell) != 1 {
 		i := strings.Index(page, `<table`)
-		t.Errorf("the report's matrix labels other than doubled's case by the base's variant/* line, or not doubled's:\n%s", page[max(i, 0):])
+		t.Errorf("the report's matrix labels other than doubled's hypercase by the base's variant/* line, or not doubled's:\n%s", page[max(i, 0):])
 	}
 
-	// At c, doubled's case passes, so the base's line no longer marks it.
+	// At c, doubled's hypercase passes, so the base's line no longer marks it.
 	passes := filtered(marked, "^variant/doubled/out/calc/")
 	passes = strings.Replace(passes, "-- variant/doubled/in/sheet/B1 --", "-- variant/doubled/out/calc/go/inputs --\n-- variant/doubled/out/calc/go/outcome --\npassed\n-- variant/doubled/in/sheet/B1 --", 1)
 	write(t, g, module(map[string]string{"negative": passes}))
@@ -1531,7 +1531,7 @@ func TestReportSharedGap(t *testing.T) {
 	}
 
 	// At d, doubled's outcome says passed beside the base's failure, so
-	// the line marks a case whose test passed, which fails.
+	// the line marks a hypercase whose test passed, which fails.
 	write(t, g, module(map[string]string{"negative": strings.Replace(marked, "-- variant/doubled/out/calc/go/outcome --\nfailed\n", "-- variant/doubled/out/calc/go/outcome --\npassed\n", 1)}))
 	d := g.Commit("d")
 	md = ok(t, g, "", "report", "--format", "markdown", b, d)

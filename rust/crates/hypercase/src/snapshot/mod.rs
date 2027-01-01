@@ -6,7 +6,7 @@
 //! archive's in/ sections, write a new archive, load its input back through
 //! its corpus type, extract an input view to a directory, rewrite an
 //! archive's in/ sections, and read an archive merged with what updates
-//! wrote for it, as the run reads it, with the cases its gaps mark. What it
+//! wrote for it, as the run reads it, with the hypercases its gaps mark. What it
 //! writes reads back as the runner reads it.
 //!
 //! Which real files make a good input is the project's to say, so the

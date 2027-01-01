@@ -265,7 +265,7 @@ func docCorpusRoot(src fs.FS, dir string) (*registry.Declared, error) {
 }
 
 // docMerged returns the archive at p in src, of the corpus root d's
-// registries, merged with the files of its cases in their harness
+// registries, merged with the files of its hypercases in their harness
 // directories, as a run reads it. p is <corpus root>/testdata/<corpus>/
 // <name>.txtar, and the archive has only what people write, as
 // archive.Check finds it.
@@ -302,7 +302,7 @@ func docArchiveRoot(p string) (string, error) {
 
 // docSections returns the sections of the archive at p that names match, in
 // the archive's order, as txtar writes them: of the archive merged with
-// the files of its cases in the harness directories, as a run reads it.
+// the files of its hypercases in the harness directories, as a run reads it.
 func docSections(src fs.FS, p string, names []string) ([]byte, error) {
 	dir, err := docArchiveRoot(p)
 	if err != nil {
@@ -329,11 +329,11 @@ func docSections(src fs.FS, p string, names []string) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// docMatrix returns the outcome of each case of the corpus root at dir, for
+// docMatrix returns the outcome of each hypercase of the corpus root at dir, for
 // the tests named: one row per input, each base followed by its variants in
 // the archive's order, and one entry per test. Each archive is read merged
-// with the files of its cases in the harness directories, as a run reads
-// it. A case with no outcome is "-", and one a gap marks says so. A
+// with the files of its hypercases in the harness directories, as a run reads
+// it. An entry with no outcome is "-", and one a gap marks says so. A
 // perturbation's variant that the perturbation declines, one with a
 // declined file and no inputs beside it, is "declined" for each test; the
 // reason is in the declined file. One with neither is one the update has
@@ -366,7 +366,7 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 			for i, pr := range ps {
 				msgs[i] = pr.String()
 			}
-			return nil, fmt.Errorf("%s, merged with the files of its cases, has problems of form:\n\t%s", p, strings.Join(msgs, "\n\t"))
+			return nil, fmt.Errorf("%s, merged with the files of its hypercases, has problems of form:\n\t%s", p, strings.Join(msgs, "\n\t"))
 		}
 		name := path.Base(path.Dir(p)) + "/" + strings.TrimSuffix(path.Base(p), ".txtar")
 		inputs := []archive.VariantInput{{}} // the base, whose prefix is ""
@@ -396,7 +396,7 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 				}
 				o, err := archive.ParseOutcome(data)
 				if err != nil {
-					return nil, fmt.Errorf("%s: %s's %s case: %v", p, label, test, err)
+					return nil, fmt.Errorf("%s: %s's %s hypercase: %v", p, label, test, err)
 				}
 				ran[i] = true
 				state := o.State
@@ -413,7 +413,7 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 	}
 	for i, test := range tests {
 		if !ran[i] {
-			return nil, fmt.Errorf("%s's corpus has no case of a test named %s", dir, test)
+			return nil, fmt.Errorf("%s's corpus has no hypercase of a test named %s", dir, test)
 		}
 	}
 	widths := make([]int, len(rows[0]))
@@ -436,7 +436,7 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// docMarked reports whether a gap marks the test's case of the input
+// docMarked reports whether a gap marks the test's hypercase of the input
 // v of the archive: a line of a hand-written variant's own gaps, or of the
 // base's, which also marks its perturbations' variants.
 func docMarked(a *archive.Archive, v archive.VariantInput, test string) bool {

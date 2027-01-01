@@ -17,8 +17,8 @@ use crate::internal::{diff, view};
 mod viewchanges_test;
 
 /// What changed from `bs`, the base's snapshot, to `hs`, the head's, as
-/// the view's model has it: the cases' changes as the report ranks them,
-/// each placed in its hypercase by [`view::compare`], the corpus checks'
+/// the view's model has it: the hypercases' changes as the report ranks them,
+/// each placed in its case by [`view::compare`], the corpus checks'
 /// findings changes and the base's problems, as its model gives them. `bm`
 /// and `hm` are the two snapshots' models. Go: viewChanges.
 pub(super) fn view_changes(
@@ -39,9 +39,9 @@ pub(super) fn view_changes(
         }
     }
     let base = InputId::BASE;
-    let mut cases = Vec::new();
+    let mut hypercases = Vec::new();
     for c in changes(bs, hs, &flaws, links) {
-        let mut cc = view::CaseChange {
+        let mut hc = view::HypercaseChange {
             input: c.input.clone(),
             test: c.test.clone(),
             rank: c.rank.to_string(),
@@ -51,11 +51,11 @@ pub(super) fn view_changes(
         // Go: a missing input is the zero InputID, the base.
         let input = ins.get(&c.input).unwrap_or(&base);
         for f in &c.files {
-            cc.files.push(view_file(f, input, &c.test_id));
+            hc.files.push(view_file(f, input, &c.test_id));
         }
-        cases.push(cc);
+        hypercases.push(hc);
     }
-    let mut ch = view::compare(bm, hm, &cases);
+    let mut ch = view::compare(bm, hm, &hypercases);
     hm.add_since(bm);
     for f in findings_changes(bs, hs, links) {
         ch.findings.push(view::FindingsChange {
@@ -70,7 +70,7 @@ pub(super) fn view_changes(
     ch
 }
 
-/// A changed file of a case of the input `input` as the model has it,
+/// A changed file of a hypercase of the input `input` as the model has it,
 /// with the archive section that contains it: the input's
 /// `out/<test>/<lang>/` member of it, or, for its product's, its
 /// `via/<test>/<lang>/` member. A product's file's path is under

@@ -17,7 +17,7 @@ import (
 
 // TestViewKinds: the view's kinds begin with every rank the report
 // names, by the names the report gives them, in its order, so a member
-// whose case the report ranks sorts as the report ranks the case, and no
+// whose hypercase the report ranks sorts as the report ranks the hypercase, and no
 // rank sorts as a kind the view doesn't know; and the view's names of
 // how a file and a line changed are the report's.
 func TestViewKinds(t *testing.T) {
@@ -40,7 +40,7 @@ func TestViewKinds(t *testing.T) {
 }
 
 // TestViewChanges: a view's changes have the report's change of each
-// case, in the member of its hypercase, its file with the section that
+// hypercase, in the member of its case, its file with the section that
 // contains it, its diff and its input lines; a known gap the change closes,
 // which the report shows none of (#51), as the member's; the base's
 // problems; and the findings changes.
@@ -72,11 +72,11 @@ func TestViewChanges(t *testing.T) {
 	b := at("b", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n", "")
 	links := b.linker()
 	ch := viewChanges(a, b, newModel(a, links), newModel(b, links), links)
-	// stray, which only the base has, is a hypercase too, after negative's.
-	if len(ch.Hypercases) != 2 || ch.Hypercases[0].Archive != "testdata/sheet/negative.txtar" || len(ch.Hypercases[0].Members) != 1 {
-		t.Fatalf("hypercases %+v, want negative × parse's, then stray's", ch.Hypercases)
+	// stray, which only the base has, is a case too, after negative's.
+	if len(ch.Cases) != 2 || ch.Cases[0].Archive != "testdata/sheet/negative.txtar" || len(ch.Cases[0].Members) != 1 {
+		t.Fatalf("cases %+v, want negative × parse's, then stray's", ch.Cases)
 	}
-	m := ch.Hypercases[0].Members[0]
+	m := ch.Cases[0].Members[0]
 	if want := []string{view.KindOutcome, view.KindGap}; m.Input != "sheet/negative" || !reflect.DeepEqual(m.Kinds, want) || m.Mark != view.MarkGap ||
 		plainText(m.FromGap) != "A negative number is valid. Waits on sheets#3." || len(m.FromGap) != 3 || m.FromGap[1].URL != "https://example.com/sheets/issues/3" {
 		t.Errorf("negative under parse: %+v, want outcome changed, its known gap closed, with its link, marked gap", m)
@@ -96,7 +96,7 @@ func TestViewChanges(t *testing.T) {
 		t.Errorf("negative under parse's files\n got %+v\nwant %+v", m.Files, want)
 	}
 	if len(ch.Problems) != 1 || ch.Problems[0].Where != "testdata/sheet/stray.txtar, out/parse/" {
-		t.Errorf("the base's problems %+v, want stray's case with no outcome file", ch.Problems)
+		t.Errorf("the base's problems %+v, want stray's hypercase with no outcome file", ch.Problems)
 	}
 	if want := []view.FindingsChange{{Package: ".", Check: "names", Description: view.Text{{Text: "Checks the names."}}, Disappeared: []string{"sheet/negative is negative"}, Appeared: []string{}}}; !reflect.DeepEqual(ch.Findings, want) {
 		t.Errorf("findings\n got %+v\nwant %+v", ch.Findings, want)

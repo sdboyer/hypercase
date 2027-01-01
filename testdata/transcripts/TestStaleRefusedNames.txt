@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -137,7 +137,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 FAIL
 [exit 1]
 $ hypercase strip --test Old/go
@@ -195,7 +195,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -280,7 +280,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ go test ./b  # strip-b
     what ran, in order:

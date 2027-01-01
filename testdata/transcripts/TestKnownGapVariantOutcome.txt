@@ -3,13 +3,13 @@ $ rm testdata/hypercase/go/_top/script/loop.hypercase/variant/neg/out/echo/outco
 $ go test  # check-gaps
     script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        variant/neg/gaps, line 1, marks the case: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
-        Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every case that ran has.
+        variant/neg/gaps, line 1, marks the hypercase: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every hypercase that ran has.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.
     script/loop/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "perturbation/looped/go echo/go A cycle's error starts with the cell where it starts. Waits on sheets#4."
-        Its committed files match the run, and it has no perturbation/looped/out/echo/outcome, which every case that ran has.
+        gaps, line 1, marks the hypercase: "perturbation/looped/go echo/go A cycle's error starts with the cell where it starts. Waits on sheets#4."
+        Its committed files match the run, and it has no perturbation/looped/out/echo/outcome, which every hypercase that ran has.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.
     script/negative/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/negative/perturbation/upper/go: upper declines the base: the base's do/ tree has no output

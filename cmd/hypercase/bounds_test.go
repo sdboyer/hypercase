@@ -13,7 +13,7 @@ import (
 
 // TestInputBounds: the page's input lines stay within their caps, over a
 // generated corpus whose changed outputs each map long sections that
-// changed. Each archive's one case has one or two outputs, each mapping
+// changed. Each archive's one hypercase has one or two outputs, each mapping
 // the first l lines of each of k sections, where l is about
 // report.MaxRangeLines or three times it, and k such ranges hold fewer
 // lines than report.MaxFileLines, as many, or more.
@@ -68,7 +68,7 @@ func TestInputBounds(t *testing.T) {
 				files = append(files, [2]string{o, fmt.Sprintf("%d\n", i)})
 				maps = append(maps, revmap.File{Path: o, Ranges: ranges})
 			}
-			revs[i]["testdata/sheet/"+name(c)+".txtar"] = s + caseOf("", "calc", "passed", files, maps...)
+			revs[i]["testdata/sheet/"+name(c)+".txtar"] = s + hypercaseOf("", "calc", "passed", files, maps...)
 		}
 		// Sections A to E of m lines each, of which E changed, and a file
 		// mapping all their lines beside one mapping E's first.
@@ -87,9 +87,9 @@ func TestInputBounds(t *testing.T) {
 		}
 		e := []revmap.Range{lines("in/sheet/E", 1, 1)}
 		v := fmt.Sprintf("%d\n", i)
-		revs[i]["testdata/sheet/shared-first.txtar"] = five + caseOf("", "calc", "passed", [][2]string{{"one.txt", v}, {"two.txt", v}},
+		revs[i]["testdata/sheet/shared-first.txtar"] = five + hypercaseOf("", "calc", "passed", [][2]string{{"one.txt", v}, {"two.txt", v}},
 			revmap.File{Path: "one.txt", Ranges: e}, revmap.File{Path: "two.txt", Ranges: all})
-		revs[i]["testdata/sheet/shared-last.txtar"] = five + caseOf("", "calc", "passed", [][2]string{{"one.txt", v}, {"two.txt", v}},
+		revs[i]["testdata/sheet/shared-last.txtar"] = five + hypercaseOf("", "calc", "passed", [][2]string{{"one.txt", v}, {"two.txt", v}},
 			revmap.File{Path: "one.txt", Ranges: all}, revmap.File{Path: "two.txt", Ranges: e})
 		// One section, whose ranges' first f lines end where the last of
 		// them leaves out lines past its first m.
@@ -99,7 +99,7 @@ func TestInputBounds(t *testing.T) {
 		}
 		ranges := []revmap.Range{lines("in/sheet/S", 1, m), lines("in/sheet/S", m+6, 2*m+5), lines("in/sheet/S", 2*m+11, 3*m+10),
 			lines("in/sheet/S", 3*m+16, 4*m+20), lines("in/sheet/S", 4*m+25, 4*m+26)}
-		revs[i]["testdata/sheet/cut-at-cap.txtar"] = s + caseOf("", "calc", "passed", [][2]string{{"one.txt", v}}, revmap.File{Path: "one.txt", Ranges: ranges})
+		revs[i]["testdata/sheet/cut-at-cap.txtar"] = s + hypercaseOf("", "calc", "passed", [][2]string{{"one.txt", v}}, revmap.File{Path: "one.txt", Ranges: ranges})
 	}
 	g := gittest.New(t)
 	c := revisions(t, g, revs[0], revs[1])

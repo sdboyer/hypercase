@@ -304,40 +304,40 @@ $ go test  # morphism-txt
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/stray.hypercase/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    script/both: The script is malformed and circular. parse errs on it, so the input stops before resolve's case, and resolve's test never runs on it.
+    script/both: The script is malformed and circular. parse errs on it, so the input stops before resolve's hypercase, and resolve's test never runs on it.
         parse: Parses the script, as its parse/ tree says.
         out/parse/error.txt matches two of parse's output declarations, error.txt and *.txt.
-        Change the patterns so that one declaration matches each file. An update writes nothing for this case.
+        Change the patterns so that one declaration matches each file. An update writes nothing for this hypercase.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
         parse failed too:
           an error, and the input states none of malformed: D1: not a number
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         out/parse/stderr.txt matches two of parse's output declarations, stderr.txt and *.txt.
-        Change the patterns so that one declaration matches each file. An update writes nothing for this case.
+        Change the patterns so that one declaration matches each file. An update writes nothing for this hypercase.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
     script/loop: resolve errs on the script, which states circular. format reads the parsed script, and runs.
         parse: Parses the script, as its parse/ tree says.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
     script/noisy: parse warns on stderr, and goes on.
         parse: Parses the script, as its parse/ tree says.
         out/parse/stderr.txt matches two of parse's output declarations, stderr.txt and *.txt.
-        Change the patterns so that one declaration matches each file. An update writes nothing for this case.
+        Change the patterns so that one declaration matches each file. An update writes nothing for this hypercase.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
     script/stray: parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
         parse: Parses the script, as its parse/ tree says.
         out/parse/error.txt matches two of parse's output declarations, error.txt and *.txt.
-        Change the patterns so that one declaration matches each file. An update writes nothing for this case.
+        Change the patterns so that one declaration matches each file. An update writes nothing for this hypercase.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
         parse failed too:
           an error, and the input states none of malformed: D1: not a number or a formula: "total"
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     what ran, in order:
         parse ran on both
         parse ran on fine

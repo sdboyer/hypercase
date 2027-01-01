@@ -13,19 +13,19 @@ use super::helpers_test::{
     Temps, corpus_in, fails, is, join, new_bare_module, read_file, sheet_type_name, write_file,
     write_registry_of,
 };
-use super::{Case, Mark, marks, read_merged};
+use super::{Hypercase, Mark, marks, read_merged};
 use crate::archive::{self, CheckedArchive, InputId, Section, TestId};
 use crate::internal::conflict;
 use crate::internal::registry::{self, Registry};
 use crate::internal::root as introot;
-use crate::internal::{cases, gittest, osfs, rootlock, subtree, tempwrite};
+use crate::internal::{gittest, hypercases, osfs, rootlock, subtree, tempwrite};
 use crate::root::Corpus;
 use crate::toolchain::LANG;
 
 /// The archive of the merged reader's tests, as a person writes it: a
 /// cycle, with a hand-written variant, extra, whose cycle is the same, and
-/// the gaps of a base's case, of the variant's case by `variant/*`, of a
-/// case of the variant of the perturbation looped, and of the variant of
+/// the gaps of a base's hypercase, of the variant's hypercase by `variant/*`, of a
+/// hypercase of the variant of the perturbation looped, and of the variant of
 /// the perturbation emptied itself. Go: loopArchive.
 fn loop_archive() -> String {
     format!(
@@ -55,7 +55,7 @@ perturbation/emptied/rust * Keeps a formula that refers to a cell the sheet has.
 
 /// The members of the archive's packed file in the Rust harness directory
 /// of the workspace's root package, by name, as its update writes them: the
-/// cases of evaluate in Rust, whose error.txt of the base has no final
+/// hypercases of evaluate in Rust, whose error.txt of the base has no final
 /// newline and whose error.txt of looped's variant has a line shaped like a
 /// txtar marker, which txtar can't carry; the variant of looped, its in/ and
 /// delete; and emptied's decline. Go: loopGo.
@@ -93,7 +93,7 @@ const LOOP_OWN: &[(&str, &[u8])] = &[
 ];
 
 /// The members of the archive's packed file in the Go harness directory of
-/// the package r: the base's case of evaluate in Go, whose error.txt has a
+/// the package r: the base's hypercase of evaluate in Go, whose error.txt has a
 /// byte that isn't UTF-8. Go: loopRust.
 const LOOP_OTHER: &[(&str, &[u8])] = &[
     ("out/evaluate/outcome", b"failed\n"),
@@ -414,9 +414,9 @@ fn test_read_merged() {
     );
 }
 
-/// marks of the merged archive is what the run reads with cases::marks: the
-/// base's case, the hand-written variant's that the `variant/*` gap marks,
-/// as its failure is the base's, looped's variant's case, and emptied's
+/// marks of the merged archive is what the run reads with hypercases::marks: the
+/// base's hypercase, the hand-written variant's that the `variant/*` gap marks,
+/// as its failure is the base's, looped's variant's hypercase, and emptied's
 /// variant itself. Of the archive's file alone, which has no failure files,
 /// the `variant/*` gap marks nothing. Go: TestMarks.
 #[test]
@@ -434,13 +434,13 @@ fn test_marks() {
         line,
         text: text.as_bytes().to_vec(),
     };
-    let case = |input: &InputId, test: &TestId| Case {
+    let hypercase = |input: &InputId, test: &TestId| Hypercase {
         input: input.clone(),
         test: test.clone(),
     };
     let want = BTreeMap::from([
         (
-            case(&InputId::BASE, &evaluate),
+            hypercase(&InputId::BASE, &evaluate),
             mark(
                 &InputId::BASE,
                 1,
@@ -448,7 +448,7 @@ fn test_marks() {
             ),
         ),
         (
-            case(&extra, &evaluate),
+            hypercase(&extra, &evaluate),
             mark(
                 &extra,
                 2,
@@ -456,7 +456,7 @@ fn test_marks() {
             ),
         ),
         (
-            case(&looped, &evaluate),
+            hypercase(&looped, &evaluate),
             mark(
                 &looped,
                 3,
@@ -464,7 +464,7 @@ fn test_marks() {
             ),
         ),
         (
-            case(&emptied, &TestId::ZERO),
+            hypercase(&emptied, &TestId::ZERO),
             mark(
                 &emptied,
                 4,
@@ -475,7 +475,7 @@ fn test_marks() {
     let got = marks(&a);
     let (s, w) = (mark_lines(&got), mark_lines(&want));
     assert!(s == w, "marks gives:\n{s}\nwant:\n{w}");
-    let run = cases::marks(&a);
+    let run = hypercases::marks(&a);
     let (s, w) = (mark_lines(&got), mark_lines(&run));
     assert!(s == w, "marks gives:\n{s}\nand the run reads:\n{w}");
     let alone = marks(
@@ -484,7 +484,7 @@ fn test_marks() {
             .unwrap_or_else(|ps| panic!("{ps:?}")),
     );
     assert!(
-        !alone.contains_key(&case(&extra, &evaluate)) && alone.len() == 3,
+        !alone.contains_key(&hypercase(&extra, &evaluate)) && alone.len() == 3,
         "marks of the archive's file alone gives:\n{}\nwant every mark but the variant's",
         mark_lines(&alone)
     );
@@ -1021,7 +1021,7 @@ fn test_read_merged_refuses() {
                 write_file(path, format!("{}-- notes --\nx\n", loop_archive()).as_bytes());
                 path.to_owned()
             },
-            format!("{ARCHIVE_PATH} has problems of form, so none of its cases run, and no update writes their files:\n  notes: "),
+            format!("{ARCHIVE_PATH} has problems of form, so no test runs on it, and no update writes its files:\n  notes: "),
         ),
     ];
     let mut failed = Vec::new();
@@ -1095,7 +1095,7 @@ fn variant_names(a: &CheckedArchive) -> Vec<String> {
 }
 
 /// Each mark, a line each, sorted. Go: markLines.
-fn mark_lines(m: &BTreeMap<Case, Mark>) -> String {
+fn mark_lines(m: &BTreeMap<Hypercase, Mark>) -> String {
     let mut lines: Vec<String> = m
         .iter()
         .map(|(c, mk)| {

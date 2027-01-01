@@ -12,14 +12,14 @@ import (
 
 // findModel is a model of a sheets project for Find: one corpus, sheet,
 // whose tests are parse and calc, and whose type has one perturbation,
-// looped. negative's two cases are known gaps whose text links sheets#3
+// looped. negative's two hypercases are known gaps whose text links sheets#3
 // twice, and its hand-written variant doubled's parse is one too, marked
 // by the base's variant/* line. twice's variant cycle states circular, and
 // its description links sheets#7; looped's variant of twice states it as
 // given, and spill's variant of twice is of a perturbation no registry
 // lists. stray's parse records S101, and its calc no code. closed has a
-// gap on a case whose test passed, a closed gap, stopped one on a case
-// where the input stopped, a misplaced gap, and wide one on a case that
+// gap on a hypercase whose test passed, a closed gap, stopped one on a hypercase
+// where the input stopped, a misplaced gap, and wide one on a hypercase that
 // doesn't exist; each of those three links sheets#3. blank's calc says
 // skipped under a test with no probe, which the run fails, and its gap
 // names #12 in plain text, as a project with no issue link patterns
@@ -29,34 +29,34 @@ func findModel() *Model {
 		return Segment{Text: "sheets#" + n, URL: "https://example.com/sheets/issues/" + n}
 	}
 	gap := Text{{Text: "A negative number is valid. Waits on "}, link("3"), {Text: ", as "}, link("3"), {Text: " says."}}
-	kase := func(input, test, outcome string, codes ...string) Case {
+	hc := func(input, test, outcome string, codes ...string) Hypercase {
 		state, _, _ := strings.Cut(outcome, ";")
 		state, _, _ = strings.Cut(state, " ")
-		c := goCase(Case{Test: test, Present: true, Outcome: outcome, State: state, Codes: append([]string{}, codes...), Reads: []string{}, Files: []string{}, Product: []string{}})
+		c := goHypercase(Hypercase{Test: test, Present: true, Outcome: outcome, State: state, Codes: append([]string{}, codes...), Reads: []string{}, Files: []string{}, Product: []string{}})
 		c.Address = input + "#" + c.Test
 		return c
 	}
-	known := func(c Case, t Text) Case { c.KnownGap, c.Gap = true, t; return c }
-	row := func(input, kind, desc string, flaws []Stated, cases ...Case) Row {
-		r := Row{Input: input, ID: address(input), Archive: "testdata/" + strings.Join(strings.SplitN(input, "/", 3)[:2], "/") + ".txtar", Kind: kind, Flaws: flaws, Cases: cases}
+	known := func(c Hypercase, t Text) Hypercase { c.KnownGap, c.Gap = true, t; return c }
+	row := func(input, kind, desc string, flaws []Stated, hypercases ...Hypercase) Row {
+		r := Row{Input: input, ID: address(input), Archive: "testdata/" + strings.Join(strings.SplitN(input, "/", 3)[:2], "/") + ".txtar", Kind: kind, Flaws: flaws, Hypercases: hypercases}
 		if desc != "" {
 			r.Description = Text{{Text: desc}}
 		}
 		return r
 	}
 	cycle := row("sheet/twice/variant/cycle", HandVariant, "", []Stated{{Name: "circular"}},
-		kase("sheet/twice/variant/cycle", "parse", "passed"),
-		kase("sheet/twice/variant/cycle", "calc", "passed; codes S201; reads circular", "S201"))
+		hc("sheet/twice/variant/cycle", "parse", "passed"),
+		hc("sheet/twice/variant/cycle", "calc", "passed; codes S201; reads circular", "S201"))
 	cycle.Description = Text{{Text: "B1 refers back to A1, so the sheet has a cycle; see "}, link("7"), {Text: "."}}
-	closed := kase("sheet/closed", "calc", "passed")
+	closed := hc("sheet/closed", "calc", "passed")
 	closed.Gap, closed.Closed, closed.Fails = Text{{Text: "calc fails on closed. Waits on "}, link("3")}, true, true
-	stopped := kase("sheet/stopped", "calc", "stopped parse")
+	stopped := hc("sheet/stopped", "calc", "stopped parse")
 	stopped.Gap, stopped.Misplaced = Text{{Text: "calc fails on stopped. Waits on "}, link("3")}, true
-	absent := goCase(Case{Test: "calc", Gap: Text{{Text: "calc fails on wide. Waits on "}, link("3")}, Codes: []string{}})
+	absent := goHypercase(Hypercase{Test: "calc", Gap: Text{{Text: "calc fails on wide. Waits on "}, link("3")}, Codes: []string{}})
 	absent.Address = "sheet/wide#calc/go"
-	doubled := known(kase("sheet/negative/variant/doubled", "parse", "failed; codes S101", "S101"), gap)
+	doubled := known(hc("sheet/negative/variant/doubled", "parse", "failed; codes S101", "S101"), gap)
 	doubled.Shared = true
-	blank := kase("sheet/blank", "calc", "skipped no formulas")
+	blank := hc("sheet/blank", "calc", "skipped no formulas")
 	blank.Gap, blank.Fails = Text{{Text: "calc runs on every sheet. Waits on #12."}}, true
 	return &Model{
 		Root:     "sheets",
@@ -68,31 +68,31 @@ func findModel() *Model {
 				row("sheet/blank", Base, "A sheet with no cells.", []Stated{}, blank),
 				row("sheet/closed", Base, "A closed gap.", []Stated{}, closed),
 				row("sheet/negative", Base, "A1 is a negative number.", []Stated{},
-					known(kase("sheet/negative", "parse", "failed; codes S101", "S101"), gap),
-					known(kase("sheet/negative", "calc", "failed; codes S101", "S101"), gap)),
+					known(hc("sheet/negative", "parse", "failed; codes S101", "S101"), gap),
+					known(hc("sheet/negative", "calc", "failed; codes S101", "S101"), gap)),
 				row("sheet/negative/variant/doubled", HandVariant, "B1 is twice A1.", []Stated{},
 					doubled,
-					kase("sheet/negative/variant/doubled", "calc", "passed")),
+					hc("sheet/negative/variant/doubled", "calc", "passed")),
 				row("sheet/stopped", Base, "A misplaced gap.", []Stated{}, stopped),
 				row("sheet/stray", Base, "D1 holds a word.", []Stated{{Name: "malformed"}},
-					kase("sheet/stray", "parse", "passed; codes S101; reads malformed", "S101"),
-					kase("sheet/stray", "calc", "passed")),
+					hc("sheet/stray", "parse", "passed; codes S101; reads malformed", "S101"),
+					hc("sheet/stray", "calc", "passed")),
 				row("sheet/twice", Base, "A1 is twice B1.\nIts\tformula   is =B1*2.", []Stated{},
-					kase("sheet/twice", "parse", "passed"),
-					kase("sheet/twice", "calc", "passed")),
+					hc("sheet/twice", "parse", "passed"),
+					hc("sheet/twice", "calc", "passed")),
 				cycle,
 				row("sheet/twice/perturbation/looped/go", PerturbationVariant, "", []Stated{{Name: "circular", How: "given"}},
-					kase("sheet/twice/perturbation/looped/go", "calc", "passed; codes S201; reads circular", "S201")),
+					hc("sheet/twice/perturbation/looped/go", "calc", "passed; codes S201; reads circular", "S201")),
 				row("sheet/twice/perturbation/spill/go", PerturbationVariant, "", []Stated{},
-					kase("sheet/twice/perturbation/spill/go", "calc", "passed")),
-				row("sheet/wide", Base, "A gap on no case.", []Stated{}, absent),
+					hc("sheet/twice/perturbation/spill/go", "calc", "passed")),
+				row("sheet/wide", Base, "A gap on no hypercase.", []Stated{}, absent),
 			},
 		}},
 	}
 }
 
 // foundOutline is what Find found, as lines a test compares: each gap's
-// address, then each input's name, with the tests of the cases it lists
+// address, then each input's name, with the tests of the hypercases it lists
 // after it.
 func foundOutline(f Found) []string {
 	out := []string{}
@@ -101,7 +101,7 @@ func foundOutline(f Found) []string {
 	}
 	for _, in := range f.Inputs {
 		line := "input " + in.Input
-		for _, c := range in.Cases {
+		for _, c := range in.Hypercases {
 			line += " " + c.Test
 		}
 		out = append(out, line)
@@ -112,9 +112,9 @@ func foundOutline(f Found) []string {
 // TestFindQueries: what Find finds for each kind of filter, alone and
 // together. Repeats of a filter ask for any of them, and filters of
 // different kinds for all. Every gap is found, the closed, the misplaced
-// and the one on a case that doesn't exist among them. An input lists the
-// cases that match the tests and codes, where the query asks for either,
-// and is found only where one case matches both. A perturbation's variant
+// and the one on a hypercase that doesn't exist among them. An input lists the
+// hypercases that match the tests and codes, where the query asks for either,
+// and is found only where one hypercase matches both. A perturbation's variant
 // is described by its perturbation, where a registry lists it.
 func TestFindQueries(t *testing.T) {
 	t.Parallel()
@@ -144,7 +144,7 @@ func TestFindQueries(t *testing.T) {
 			"input sheet/twice/variant/cycle calc/go", "input sheet/twice/perturbation/looped/go calc/go",
 			"input sheet/twice/perturbation/spill/go calc/go", "input sheet/wide calc/go",
 		}},
-		// One case must match both: stray's parse records S101, and its
+		// One hypercase must match both: stray's parse records S101, and its
 		// calc records none.
 		{"test and code", Query{Tests: goNames("calc"), Codes: []string{"S101"}}, []string{
 			"gap sheet/negative#calc/go", "input sheet/negative calc/go",
@@ -231,20 +231,20 @@ func TestFindItems(t *testing.T) {
 			{Address: "sheet/negative/variant/doubled#parse/go", Input: "sheet/negative/variant/doubled", Test: "parse/go", Archive: "testdata/sheet/negative.txtar", Outcome: "failed; codes S101", Codes: []string{"S101"}, Gap: "A negative number is valid. Waits on sheets#3, as sheets#3 says.", Issues: []Segment{link("3")}, Shared: true, KnownGap: true},
 		},
 		Inputs: []FoundInput{
-			{Input: "sheet/negative", Archive: "testdata/sheet/negative.txtar", Kind: Base, Description: "A1 is a negative number.", Issues: []Segment{}, Flaws: []Stated{}, Cases: []FoundCase{
+			{Input: "sheet/negative", Archive: "testdata/sheet/negative.txtar", Kind: Base, Description: "A1 is a negative number.", Issues: []Segment{}, Flaws: []Stated{}, Hypercases: []FoundHypercase{
 				{Address: "sheet/negative#parse/go", Test: "parse/go", Outcome: "failed; codes S101", Codes: []string{"S101"}},
 				{Address: "sheet/negative#calc/go", Test: "calc/go", Outcome: "failed; codes S101", Codes: []string{"S101"}},
 			}},
-			{Input: "sheet/negative/variant/doubled", Archive: "testdata/sheet/negative.txtar", Kind: HandVariant, Description: "B1 is twice A1.", Issues: []Segment{}, Flaws: []Stated{}, Cases: []FoundCase{
+			{Input: "sheet/negative/variant/doubled", Archive: "testdata/sheet/negative.txtar", Kind: HandVariant, Description: "B1 is twice A1.", Issues: []Segment{}, Flaws: []Stated{}, Hypercases: []FoundHypercase{
 				{Address: "sheet/negative/variant/doubled#parse/go", Test: "parse/go", Outcome: "failed; codes S101", Codes: []string{"S101"}},
 			}},
-			{Input: "sheet/stray", Archive: "testdata/sheet/stray.txtar", Kind: Base, Description: "D1 holds a word.", Issues: []Segment{}, Flaws: []Stated{{Name: "malformed"}}, Cases: []FoundCase{
+			{Input: "sheet/stray", Archive: "testdata/sheet/stray.txtar", Kind: Base, Description: "D1 holds a word.", Issues: []Segment{}, Flaws: []Stated{{Name: "malformed"}}, Hypercases: []FoundHypercase{
 				{Address: "sheet/stray#parse/go", Test: "parse/go", Outcome: "passed; codes S101; reads malformed", Codes: []string{"S101"}},
 			}},
-			{Input: "sheet/twice/variant/cycle", Archive: "testdata/sheet/twice.txtar", Kind: HandVariant, Description: "B1 refers back to A1, so the sheet has a cycle; see sheets#7.", Issues: []Segment{link("7")}, Flaws: []Stated{{Name: "circular"}}, Cases: []FoundCase{
+			{Input: "sheet/twice/variant/cycle", Archive: "testdata/sheet/twice.txtar", Kind: HandVariant, Description: "B1 refers back to A1, so the sheet has a cycle; see sheets#7.", Issues: []Segment{link("7")}, Flaws: []Stated{{Name: "circular"}}, Hypercases: []FoundHypercase{
 				{Address: "sheet/twice/variant/cycle#calc/go", Test: "calc/go", Outcome: "passed; codes S201; reads circular", Codes: []string{"S201"}},
 			}},
-			{Input: "sheet/twice/perturbation/looped/go", Archive: "testdata/sheet/twice.txtar", Kind: PerturbationVariant, Description: "The first cell replaced by a reference to itself, so the sheet has a cycle.", Issues: []Segment{}, Flaws: []Stated{{Name: "circular", How: "given"}}, Cases: []FoundCase{
+			{Input: "sheet/twice/perturbation/looped/go", Archive: "testdata/sheet/twice.txtar", Kind: PerturbationVariant, Description: "The first cell replaced by a reference to itself, so the sheet has a cycle.", Issues: []Segment{}, Flaws: []Stated{{Name: "circular", How: "given"}}, Hypercases: []FoundHypercase{
 				{Address: "sheet/twice/perturbation/looped/go#calc/go", Test: "calc/go", Outcome: "passed; codes S201; reads circular", Codes: []string{"S201"}},
 			}},
 		},
@@ -255,16 +255,16 @@ func TestFindItems(t *testing.T) {
 	}
 }
 
-// TestFindNoCasesAsked: an input found by its words or its issues alone
-// lists no case, and a query that asks nothing finds every gap and every
+// TestFindNoHypercasesAsked: an input found by its words or its issues alone
+// lists no hypercase, and a query that asks nothing finds every gap and every
 // input.
-func TestFindNoCasesAsked(t *testing.T) {
+func TestFindNoHypercasesAsked(t *testing.T) {
 	t.Parallel()
 	m := findModel()
 	for _, q := range []Query{{Words: []string{"cycle"}}, {Issues: []string{"sheets#7"}}} {
 		for _, in := range m.Find(q).Inputs {
-			if len(in.Cases) != 0 {
-				t.Errorf("Find(%+v) lists the cases of %s: %+v", q, in.Input, in.Cases)
+			if len(in.Hypercases) != 0 {
+				t.Errorf("Find(%+v) lists the hypercases of %s: %+v", q, in.Input, in.Hypercases)
 			}
 		}
 	}
@@ -282,8 +282,8 @@ func TestFindNoCasesAsked(t *testing.T) {
 }
 
 // TestFindGapStates: a gap says whether it is a known gap, whether the
-// run fails it, and whether it is closed or misplaced, as its case does,
-// and a gap on a case that doesn't exist is none of them, with no outcome
+// run fails it, and whether it is closed or misplaced, as its hypercase does,
+// and a gap on a hypercase that doesn't exist is none of them, with no outcome
 // and no codes.
 func TestFindGapStates(t *testing.T) {
 	t.Parallel()
@@ -314,11 +314,11 @@ func TestFindGapStates(t *testing.T) {
 // outcome and no codes, a known gap the run doesn't fail. A word finds it
 // in the gap's text, the variant's address or one of its texts, and an
 // issue in the gap's text; a query that asks for a test or a code doesn't,
-// since it marks no case. The variant's own case's gap is found apart.
+// since it marks no hypercase. The variant's own hypercase's gap is found apart.
 func TestFindVariantGap(t *testing.T) {
 	t.Parallel()
 	issue := Segment{Text: "sheets#11", URL: "https://example.com/sheets/issues/11"}
-	calc := goCase(Case{Test: "calc", Present: true, Outcome: "failed", State: "failed", Codes: []string{"S201"}, Reads: []string{}, Files: []string{}, Product: []string{}})
+	calc := goHypercase(Hypercase{Test: "calc", Present: true, Outcome: "failed", State: "failed", Codes: []string{"S201"}, Reads: []string{}, Files: []string{}, Product: []string{}})
 	calc.Address = "sheet/twice/perturbation/looped/go#calc/go"
 	calc.KnownGap, calc.Gap = true, Text{{Text: "calc names the cycle."}}
 	m := &Model{
@@ -329,7 +329,7 @@ func TestFindVariantGap(t *testing.T) {
 			Rows: []Row{
 				{Input: "sheet/twice", ID: address("sheet/twice"), Archive: "testdata/sheet/twice.txtar", Kind: Base, Description: Text{{Text: "A1 is twice B1."}}, Flaws: []Stated{}},
 				{Input: "sheet/twice/perturbation/looped/go", ID: address("sheet/twice/perturbation/looped/go"), Archive: "testdata/sheet/twice.txtar", Kind: PerturbationVariant,
-					Flaws: []Stated{{Name: "circular", How: "given"}}, Gap: Text{{Text: "looped declines a sheet of one formula. Waits on "}, issue, {Text: "."}}, Cases: []Case{calc}},
+					Flaws: []Stated{{Name: "circular", How: "given"}}, Gap: Text{{Text: "looped declines a sheet of one formula. Waits on "}, issue, {Text: "."}}, Hypercases: []Hypercase{calc}},
 			},
 		}},
 	}
@@ -342,7 +342,7 @@ func TestFindVariantGap(t *testing.T) {
 			t.Errorf("Find(%+v) found the gaps %+v, want %+v", q, got, want)
 		}
 	}
-	// The variant's address and texts are its case's input's too.
+	// The variant's address and texts are its hypercase's input's too.
 	for _, q := range []Query{{Words: []string{"perturbation/looped"}}, {Words: []string{"itself", "circular"}}} {
 		if got := m.Find(q).Gaps; len(got) != 2 || !reflect.DeepEqual(got[0], want) || got[1].Address != calc.Address {
 			t.Errorf("Find(%+v) found the gaps %+v, want %+v, then the gap of %s", q, got, want, calc.Address)

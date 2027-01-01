@@ -86,7 +86,7 @@ func loadHarnessed(t testing.TB, cmd string, compares bool, rev Rev, tree fstest
 // each update-written section of each archive of a corpus's directory
 // moved to the member an update writes of it, in the archive's packed file
 // in the harness directory of the package that d says writes it: the
-// package that owns the test, for a case's file, and the one that owns the
+// package that owns the test, for a hypercase's file, and the one that owns the
 // perturbation, for a perturbation's variant's in/, delete and declined. A
 // section of a test or perturbation no package owns goes to the harness
 // directory of the first registry of its language, where no update writes
@@ -160,7 +160,7 @@ func writerOf(t testing.TB, d *registry.Declared, corpus string, m archive.Membe
 // endStateTests are tests of each kind a model holds: declared, as a suite
 // or a morphism, with or without error.txt among its outputs, with paths
 // that have morphisms, paths that have none, or none recorded, and, for a
-// suite, with a probe or without one; and named only by cases.
+// suite, with a probe or without one; and named only by hypercases.
 func endStateTests() []view.Test {
 	var tests []view.Test
 	for _, kind := range []string{view.Suite, view.Morphism, ""} {
@@ -179,12 +179,12 @@ func endStateTests() []view.Test {
 	return tests
 }
 
-// endStateCases are one case of each outcome a test's cases take, each of
+// endStateHypercases are one hypercase of each outcome a test's hypercases take, each of
 // endStateTests' test: each state, passed and failed with no code, one and
 // two, stopped at a morphism on a path and by one on none, and passed with
 // no code and with one twice over.
-var endStateCases = func() []view.Case {
-	cases := []view.Case{
+var endStateHypercases = func() []view.Hypercase {
+	hypercases := []view.Hypercase{
 		{State: archive.Passed},
 		{State: archive.Passed},
 		{State: archive.Passed, Codes: []string{"S1"}},
@@ -196,19 +196,19 @@ var endStateCases = func() []view.Case {
 		{State: archive.Skipped, Codes: []string{}, Detail: "no formulas"},
 		{State: archive.Panicked, Codes: []string{}},
 	}
-	for i := range cases {
-		cases[i].Test, cases[i].TestID = "c/go", archive.NewTestID("c", lang.Go)
+	for i := range hypercases {
+		hypercases[i].Test, hypercases[i].TestID = "c/go", archive.NewTestID("c", lang.Go)
 	}
-	return cases
+	return hypercases
 }()
 
 // TestEndStatesGenerated: over each test of endStateTests, whether its
-// project supplies codes or not, and each subset of endStateCases, every
-// case reaches exactly one end state, which counts exactly the cases that
+// project supplies codes or not, and each subset of endStateHypercases, every
+// hypercase reaches exactly one end state, which counts exactly the hypercases that
 // reach it, and no two end states are one; the states come in the order
 // archive.States gives; every state the test's declaration predicts is
 // listed, reached or not, on the basis the declaration gives it; and every
-// state a case reaches that it doesn't is unpredicted, or, for a test no
+// state a hypercase reaches that it doesn't is unpredicted, or, for a test no
 // registry declares, reached.
 func TestEndStatesGenerated(t *testing.T) {
 	t.Parallel()
@@ -216,10 +216,10 @@ func TestEndStatesGenerated(t *testing.T) {
 	key := func(es view.EndState) string {
 		return fmt.Sprintf("%s %q %s", es.State, es.Codes, es.Morphism)
 	}
-	reaches := func(es view.EndState, kase view.Case) bool {
-		return es.State == kase.State &&
-			strings.Join(es.Codes, " ") == strings.Join(kase.Codes, " ") &&
-			(kase.State != archive.Stopped || es.Morphism == archive.NewTestID(kase.Detail, lang.Go).String())
+	reaches := func(es view.EndState, hc view.Hypercase) bool {
+		return es.State == hc.State &&
+			strings.Join(es.Codes, " ") == strings.Join(hc.Codes, " ") &&
+			(hc.State != archive.Stopped || es.Morphism == archive.NewTestID(hc.Detail, lang.Go).String())
 	}
 	for _, c := range endStateTests() {
 		declared := c.Kind != ""
@@ -229,7 +229,7 @@ func TestEndStatesGenerated(t *testing.T) {
 			onPaths = append(onPaths, p.Morphisms...)
 		}
 		// predicted is the basis the declaration gives each state it
-		// predicts, by key, whether a case reaches it or not.
+		// predicts, by key, whether a hypercase reaches it or not.
 		predicted := func(codes bool) map[string]string {
 			m := map[string]string{}
 			if !declared {
@@ -246,8 +246,8 @@ func TestEndStatesGenerated(t *testing.T) {
 			}
 			return m
 		}
-		// basis is the basis of a state some case reaches that the
-		// declaration doesn't list whatever the cases.
+		// basis is the basis of a state some hypercase reaches that the
+		// declaration doesn't list whatever the hypercases.
 		basis := func(es view.EndState, codes bool) string {
 			switch {
 			case !declared:
@@ -258,18 +258,18 @@ func TestEndStatesGenerated(t *testing.T) {
 			return view.Unpredicted
 		}
 		for _, codes := range []bool{false, true} {
-			for subset := range 1 << len(endStateCases) {
-				var cases []view.Case
-				for i, kase := range endStateCases {
+			for subset := range 1 << len(endStateHypercases) {
+				var hypercases []view.Hypercase
+				for i, hc := range endStateHypercases {
 					if subset&(1<<i) != 0 {
-						cases = append(cases, kase)
+						hypercases = append(hypercases, hc)
 					}
 				}
-				name := fmt.Sprintf("test %+v, codes %v, cases %v", c, codes, cases)
-				got := endStates(&c, cases, codes)
-				for _, kase := range cases {
-					if n := len(slices.DeleteFunc(slices.Clone(got), func(es view.EndState) bool { return !reaches(es, kase) })); n != 1 {
-						t.Fatalf("%s: the case %+v reaches %d end states of %+v", name, kase, n, got)
+				name := fmt.Sprintf("test %+v, codes %v, hypercases %v", c, codes, hypercases)
+				got := endStates(&c, hypercases, codes)
+				for _, hc := range hypercases {
+					if n := len(slices.DeleteFunc(slices.Clone(got), func(es view.EndState) bool { return !reaches(es, hc) })); n != 1 {
+						t.Fatalf("%s: the hypercase %+v reaches %d end states of %+v", name, hc, n, got)
 					}
 				}
 				want := predicted(codes)
@@ -281,13 +281,13 @@ func TestEndStatesGenerated(t *testing.T) {
 					}
 					seen[k] = true
 					n := 0
-					for _, kase := range cases {
-						if reaches(es, kase) {
+					for _, hc := range hypercases {
+						if reaches(es, hc) {
 							n++
 						}
 					}
-					if es.Cases != n {
-						t.Fatalf("%s: %s counts %d cases, and %d reach it", name, k, es.Cases, n)
+					if es.Hypercases != n {
+						t.Fatalf("%s: %s counts %d hypercases, and %d reach it", name, k, es.Hypercases, n)
 					}
 					if i > 0 && slices.Index(order, es.State) < slices.Index(order, got[i-1].State) {
 						t.Fatalf("%s: %s comes after %s", name, es.State, got[i-1].State)
@@ -296,7 +296,7 @@ func TestEndStatesGenerated(t *testing.T) {
 					if !ok {
 						b = basis(es, codes)
 						if n == 0 {
-							t.Fatalf("%s: %s, which the test doesn't predict, is listed with no case", name, k)
+							t.Fatalf("%s: %s, which the test doesn't predict, is listed with no hypercase", name, k)
 						}
 					}
 					if es.Basis != b {
@@ -313,11 +313,11 @@ func TestEndStatesGenerated(t *testing.T) {
 	}
 }
 
-// TestViewMisplacedGaps: a gap that marks a case that ran nothing, one the
+// TestViewMisplacedGaps: a gap that marks a hypercase that ran nothing, one the
 // probe skipped or one where the input stopped, is misplaced, not a known
-// gap: its case is misplaced and no known gap, and the model has a problem
-// of it, at the gap, saying why the case ran nothing, which names the case
-// by its address. One that marks a case its test failed on makes it a known
+// gap: its hypercase is misplaced and no known gap, and the model has a problem
+// of it, at the gap, saying why the test ran nothing, which names the hypercase
+// by its address. One that marks a hypercase its test failed on makes it a known
 // gap.
 func TestViewMisplacedGaps(t *testing.T) {
 	sheet := []string{"sheet"}
@@ -342,14 +342,14 @@ func TestViewMisplacedGaps(t *testing.T) {
 	}
 	m := newModel(s, s.linker())
 	want := map[string][2]bool{"calc/go": {true, false}, "format/go": {true, false}, "evaluate/go": {false, true}} // misplaced, known gap
-	for _, c := range m.Corpora[0].Rows[0].Cases {
+	for _, c := range m.Corpora[0].Rows[0].Hypercases {
 		if w := want[c.Test]; c.Misplaced != w[0] || c.KnownGap != w[1] {
 			t.Errorf("%s: misplaced %v, known gap %v; want %v, %v", c.Test, c.Misplaced, c.KnownGap, w[0], w[1])
 		}
 	}
 	for _, p := range []view.Problem{
-		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc/go, and the test's probe skipped it: no formulas, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#calc/go"},
-		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format/go, and the input stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#format/go"},
+		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc/go, and the test's probe skipped it: no formulas, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.", Hypercase: "sheet/x#calc/go"},
+		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format/go, and the input stopped at parse, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.", Hypercase: "sheet/x#format/go"},
 	} {
 		if !slices.Contains(m.Problems, p) {
 			t.Errorf("no problem %+v among %+v", p, m.Problems)
@@ -357,14 +357,14 @@ func TestViewMisplacedGaps(t *testing.T) {
 	}
 	for _, p := range m.Problems {
 		if strings.Contains(p.Where, "line 3") {
-			t.Errorf("a problem of the line on a case that ran: %+v", p)
+			t.Errorf("a problem of the line on a hypercase that ran: %+v", p)
 		}
 	}
 }
 
-// TestMisplacedSharedGapsOrder: a variant/* line that marks the cases of
+// TestMisplacedSharedGapsOrder: a variant/* line that marks the hypercases of
 // many hand-written variants, each where the input stopped, gives a
-// problem of each case at the one line, and the problems come by the case's
+// problem of each hypercase at the one line, and the problems come by the hypercase's
 // address, whatever order the archive holds the variants in.
 func TestMisplacedSharedGapsOrder(t *testing.T) {
 	sheet := []string{"sheet"}
@@ -395,7 +395,7 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 		if p.Where != "testdata/sheet/x.txtar, gaps, line 2" {
 			t.Errorf("a problem at %s, not at the variant/* line: %+v", p.Where, p)
 		}
-		got = append(got, p.Case)
+		got = append(got, p.Hypercase)
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the problems are of\n\t%v\nwant\n\t%v", got, want)
@@ -445,11 +445,11 @@ func TestMisplacedGapsLineOrder(t *testing.T) {
 // compares, and the groups of tests it pairs: one, for a cross-check that
 // names its tests, and one for each test the first pattern matches, for a
 // cross-check by pattern. Each group has the standing of each input that
-// some test of the group has a case of, from the committed files: agrees
-// where the cases commit the same files, the outcome and the inputs file
+// some test of the group has a hypercase of, from the committed files: agrees
+// where the hypercases commit the same files, the outcome and the inputs file
 // among them; differs, with the files that differ; and unpaired, with the
-// tests that have no case. A cross-check that lists files compares those
-// alone. An input no test of a group has a case of is none of the group's.
+// tests that have no hypercase. A cross-check that lists files compares those
+// alone. An input no test of a group has a hypercase of is none of the group's.
 func TestViewCrossChecks(t *testing.T) {
 	sheet := []string{"sheet"}
 	suite := func(name string) registry.Suite {
@@ -463,30 +463,30 @@ func TestViewCrossChecks(t *testing.T) {
 			{Name: "same-values", Description: "The evaluators print the same values.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}}},
 			{Name: "same-files", Description: "The evaluators commit the same files.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}}},
 			{Name: "twins", Description: "Each iterative test commits its twin's files.", CrossCheck: &registry.CrossCheck{Tests: []string{"*-iterative", "*"}, Files: []string{}}},
-			{Name: "failed", Description: "Lists the failed cases."},
+			{Name: "failed", Description: "Lists the failed hypercases."},
 		},
 	}
 	regs := declare(t, map[string]*registry.Registry{".": reg})
-	kase := func(prefix, test, outcome, values string) string {
+	hc := func(prefix, test, outcome, values string) string {
 		in, _ := archive.SplitInput(prefix)
 		id := archive.NewTestID(test, lang.Go)
 		return fmt.Sprintf("-- %s --\n%s\n-- %s --\n%s\n", in.Out(id, archive.OutcomeFile), outcome, in.Out(id, "values.txt"), values)
 	}
 	files := fstest.MapFS{
-		// The base's cases commit the same files. The variant's differ in
+		// The base's hypercases commit the same files. The variant's differ in
 		// values.txt alone.
 		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
-			kase("", "evaluate", "passed", "A1 1") + kase("", "evaluate-iterative", "passed", "A1 1") +
+			hc("", "evaluate", "passed", "A1 1") + hc("", "evaluate-iterative", "passed", "A1 1") +
 			"-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n" +
-			kase("variant/two/", "evaluate", "passed", "A1 2") + kase("variant/two/", "evaluate-iterative", "passed", "A1 3"))},
-		// The cases print the same values, and their outcomes differ.
+			hc("variant/two/", "evaluate", "passed", "A1 2") + hc("variant/two/", "evaluate-iterative", "passed", "A1 3"))},
+		// The hypercases print the same values, and their outcomes differ.
 		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
-			kase("", "evaluate", "passed", "A1 1") + kase("", "evaluate-iterative", "passed\ncodes S1", "A1 1"))},
-		// Only evaluate has a case.
-		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("", "evaluate", "passed", "A1 1"))},
-		// Only format and format-iterative have cases, which no cross-check
+			hc("", "evaluate", "passed", "A1 1") + hc("", "evaluate-iterative", "passed\ncodes S1", "A1 1"))},
+		// Only evaluate has a hypercase.
+		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc("", "evaluate", "passed", "A1 1"))},
+		// Only format and format-iterative have hypercases, which no cross-check
 		// names, and twins pairs.
-		"testdata/sheet/d.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("", "format", "passed", "A1 1") + kase("", "format-iterative", "passed", "A1 1"))},
+		"testdata/sheet/d.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc("", "format", "passed", "A1 1") + hc("", "format-iterative", "passed", "A1 1"))},
 	}
 	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
@@ -545,13 +545,13 @@ func TestViewCrossChecks(t *testing.T) {
 
 // TestViewCrossCheckTestsInMatrix: each test of a group of a cross-check is
 // a test of the matrix, as the view's page finds each by the matrix: a
-// group pairs the tests that have cases, a case is read only for a test
+// group pairs the tests that have hypercases, a hypercase is read only for a test
 // a package owns over a corpus a registry declares, and each test with a
-// case in a corpus is the corpus's, which the matrix has. Here the
+// hypercase in a corpus is the corpus's, which the matrix has. Here the
 // cross-check twins pairs format-iterative with format, and
 // evaluate-iterative with evaluate. A file of a test that no registry
 // lists, stray-iterative, or that the registry lists over no corpus,
-// lone-iterative, is no case, so no group pairs its test.
+// lone-iterative, is no hypercase, so no group pairs its test.
 func TestViewCrossCheckTestsInMatrix(t *testing.T) {
 	suite := func(name string, corpora ...string) registry.Suite {
 		ps := []registry.Path{}
@@ -569,11 +569,11 @@ func TestViewCrossCheckTestsInMatrix(t *testing.T) {
 		},
 	}
 	regs := declare(t, map[string]*registry.Registry{".": reg})
-	kase := func(test string) string {
+	hc := func(test string) string {
 		return fmt.Sprintf("-- %s --\npassed\n", archive.InputID{}.Out(archive.NewTestID(test, lang.Go), archive.OutcomeFile))
 	}
 	files := fstest.MapFS{
-		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("evaluate") + kase("evaluate-iterative") + kase("format") + kase("format-iterative") + kase("lone-iterative") + kase("stray-iterative"))},
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc("evaluate") + hc("evaluate-iterative") + hc("format") + hc("format-iterative") + hc("lone-iterative") + hc("stray-iterative"))},
 	}
 	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
@@ -598,15 +598,15 @@ func TestViewCrossCheckTestsInMatrix(t *testing.T) {
 	}
 }
 
-// TestViewCrossChecksByLanguage: a cross-check compares the cases of the
+// TestViewCrossChecksByLanguage: a cross-check compares the hypercases of the
 // tests in the language of its registry. Where the registries of two
 // languages list the same cross-checks over tests of the same names, each
-// pairs its own language's cases: here the Go cases agree, and the Rust
+// pairs its own language's hypercases: here the Go hypercases agree, and the Rust
 // ones differ. A cross-check by pattern pairs the tests of its own
 // language alone: Rust's format and format-iterative, which only Rust
 // has, make a group of Rust's twins, and none of Go's. After them come the
 // cross-checks hypercase has built in, one for each test name both
-// languages run, of the two languages' cases: evaluate's agree, and
+// languages run, of the two languages' hypercases: evaluate's agree, and
 // evaluate-iterative's differ. Only Rust runs format and
 // format-iterative, so neither has one.
 func TestViewCrossChecksByLanguage(t *testing.T) {
@@ -631,16 +631,16 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 		regAt(t, lang.Go, ".", reg("evaluate", "evaluate-iterative")),
 		regAt(t, rust, "sheets", reg("evaluate", "evaluate-iterative", "format", "format-iterative")),
 	)
-	kase := func(l, test, values string) string {
+	hc := func(l, test, values string) string {
 		id := archive.NewTestID(test, l)
 		in := archive.InputID{}
 		return fmt.Sprintf("-- %s --\npassed\n-- %s --\n%s\n", in.Out(id, archive.OutcomeFile), in.Out(id, "values.txt"), values)
 	}
 	files := fstest.MapFS{
 		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
-			kase(lang.Go, "evaluate", "A1 1") + kase(lang.Go, "evaluate-iterative", "A1 1") +
-			kase(rust, "evaluate", "A1 1") + kase(rust, "evaluate-iterative", "A1 2") +
-			kase(rust, "format", "A1 1") + kase(rust, "format-iterative", "A1 1"))},
+			hc(lang.Go, "evaluate", "A1 1") + hc(lang.Go, "evaluate-iterative", "A1 1") +
+			hc(rust, "evaluate", "A1 1") + hc(rust, "evaluate-iterative", "A1 2") +
+			hc(rust, "format", "A1 1") + hc(rust, "format-iterative", "A1 1"))},
 	}
 	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
@@ -685,15 +685,15 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 // corpus, the model has a cross-check hypercase has built in, named for the
 // test, after the registered ones, whose one group is the two languages'
 // tests, in the order of their owners' registries, and which compares their
-// cases as the root-package check does. evaluate's cases agree on a's base,
+// hypercases as the root-package check does. evaluate's hypercases agree on a's base,
 // and differ on its variant two in values.txt; on the variants each
 // language's looped makes of a, each test's input is its own language's
-// variant, and they differ. On b, only Go's case is written, so b is
-// unpaired, with Rust's test, which has no case. On c, a gap marks Rust's
-// case, so c is exempt, with Rust's test, whose gap exempts it, though the
-// cases differ. import, a file morphism, commits products that differ in
+// variant, and they differ. On b, only Go's hypercase is written, so b is
+// unpaired, with Rust's test, which has no hypercase. On c, a gap marks Rust's
+// hypercase, so c is exempt, with Rust's test, whose gap exempts it, though the
+// hypercases differ. import, a file morphism, commits products that differ in
 // sheet/A1, which the input names as a product's file, apart from the
-// case's files under out/. Only Go runs format, so it has none. The sheet
+// hypercase's files under out/. Only Go runs format, so it has none. The sheet
 // corpus has a variant pair for each archive whose variants of looped some
 // language's update wrote: a's agree; Go's looped made a variant of b,
 // where Rust's declined b, so b's differ in their declined sections and
@@ -726,7 +726,7 @@ func TestViewLangChecks(t *testing.T) {
 		regAt(t, lang.Go, ".", goReg),
 		regAt(t, rust, "sheets", reg(func(t string) registry.TypeName { return registry.TypeName{Spelling: "a::" + t, Path: "a::" + t} })),
 	)
-	kase := func(in archive.InputID, l, test, values string) string {
+	hc := func(in archive.InputID, l, test, values string) string {
 		id := archive.NewTestID(test, l)
 		return fmt.Sprintf("-- %s --\npassed\n-- %s --\n%s\n", in.Out(id, archive.OutcomeFile), in.Out(id, "values.txt"), values)
 	}
@@ -735,15 +735,15 @@ func TestViewLangChecks(t *testing.T) {
 	importGo, importRust := archive.NewTestID("import", lang.Go), archive.NewTestID("import", rust)
 	files := fstest.MapFS{
 		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
-			kase(base, lang.Go, "evaluate", "A1 1") + kase(base, rust, "evaluate", "A1 1") + kase(base, lang.Go, "format", "A1 1") +
+			hc(base, lang.Go, "evaluate", "A1 1") + hc(base, rust, "evaluate", "A1 1") + hc(base, lang.Go, "format", "A1 1") +
 			"-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n" +
-			kase(two, lang.Go, "evaluate", "A1 2") + kase(two, rust, "evaluate", "A1 3") +
-			fmt.Sprintf("-- %s --\n=A1\n", loopedGo.In("sheet/A1")) + kase(loopedGo, lang.Go, "evaluate", "A1 cycle") +
-			fmt.Sprintf("-- %s --\n=A1\n", loopedRust.In("sheet/A1")) + kase(loopedRust, rust, "evaluate", "A1 loop"))},
-		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase(base, lang.Go, "evaluate", "A1 1") +
+			hc(two, lang.Go, "evaluate", "A1 2") + hc(two, rust, "evaluate", "A1 3") +
+			fmt.Sprintf("-- %s --\n=A1\n", loopedGo.In("sheet/A1")) + hc(loopedGo, lang.Go, "evaluate", "A1 cycle") +
+			fmt.Sprintf("-- %s --\n=A1\n", loopedRust.In("sheet/A1")) + hc(loopedRust, rust, "evaluate", "A1 loop"))},
+		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc(base, lang.Go, "evaluate", "A1 1") +
 			fmt.Sprintf("-- %s --\n=A1\n-- %s --\nA1 is no number.\n", loopedGo.In("sheet/A1"), loopedRust.Section(archive.Declined)))},
 		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- gaps --\nevaluate/rust A1 is 1. Waits on sheets#1.\n-- in/sheet/A1 --\n1\n" +
-			kase(base, lang.Go, "evaluate", "A1 1") + kase(base, rust, "evaluate", "A1 9"))},
+			hc(base, lang.Go, "evaluate", "A1 1") + hc(base, rust, "evaluate", "A1 9"))},
 		"testdata/sheet/d.txtar": {Data: []byte(fmt.Sprintf("A sheet.\n-- in/sheet/A1 --\n1\n-- %s --\n=A1\n", loopedGo.In("sheet/A1")))},
 		"testdata/csv/p.txtar": {Data: []byte(fmt.Sprintf("A CSV.\n-- in/csv/data --\na\n-- %s --\npassed\n-- %s --\na\n-- %s --\npassed\n-- %s --\nb\n",
 			base.Out(importGo, archive.OutcomeFile), base.Via(importGo, "sheet/A1"), base.Out(importRust, archive.OutcomeFile), base.Via(importRust, "sheet/A1")))},
@@ -817,9 +817,9 @@ func TestViewLangChecks(t *testing.T) {
 // TestViewLangChecksUnwritten: where a third language registers a test of
 // the name two others run, and a perturbation of the name they list, as a
 // language's directory of registries can, and its update hasn't written its
-// cases or its variants, the built-in cross-check still compares the other
-// two, as the root-package check does. Where their cases differ, as on a,
-// the input differs, with the third language's test, which has no case;
+// hypercases or its variants, the built-in cross-check still compares the other
+// two, as the root-package check does. Where their hypercases differ, as on a,
+// the input differs, with the third language's test, which has no hypercase;
 // where they agree, as on b, the input is unpaired. Where the variants of
 // looped the two others made differ, as of a, the pair differs, with the
 // third language's variant, which isn't written; where they agree, as of
@@ -837,7 +837,7 @@ func TestViewLangChecksUnwritten(t *testing.T) {
 		}
 	}
 	regs := declareRegs(t, regAt(t, lang.Go, ".", reg(lang.Go)), regAt(t, rust, "sheets", reg(rust)), regAt(t, zig, "zig", reg(zig)))
-	kase := func(l, values string) string {
+	hc := func(l, values string) string {
 		id := archive.NewTestID("evaluate", l)
 		return fmt.Sprintf("-- %s --\npassed\n-- %s --\n%s\n", archive.InputID{}.Out(id, archive.OutcomeFile), archive.InputID{}.Out(id, "values.txt"), values)
 	}
@@ -845,8 +845,8 @@ func TestViewLangChecksUnwritten(t *testing.T) {
 		return fmt.Sprintf("-- %s --\n%s\n", archive.PerturbationID("looped", l).In("sheet/A1"), formula)
 	}
 	files := fstest.MapFS{
-		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase(lang.Go, "A1 1") + kase(rust, "A1 2") + variant(lang.Go, "=A1") + variant(rust, "=B1"))},
-		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase(lang.Go, "A1 1") + kase(rust, "A1 1") + variant(lang.Go, "=A1") + variant(rust, "=A1"))},
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc(lang.Go, "A1 1") + hc(rust, "A1 2") + variant(lang.Go, "=A1") + variant(rust, "=B1"))},
+		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc(lang.Go, "A1 1") + hc(rust, "A1 1") + variant(lang.Go, "=A1") + variant(rust, "=A1"))},
 	}
 	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
@@ -878,14 +878,14 @@ func TestViewLangChecksUnwritten(t *testing.T) {
 }
 
 // TestViewLangChecksMarked: where three languages run a test of one name, and
-// list a perturbation of one name, a gap that marks one language's case, or its
+// list a perturbation of one name, a gap that marks one language's hypercase, or its
 // variant, leaves that side out, and the built-in cross-check compares the
-// other two, as the root-package check does. Where a gap marks Go's case and
+// other two, as the root-package check does. Where a gap marks Go's hypercase and
 // the other two differ, as on a, the input differs, with Go's test among those
 // a gap marks; where they agree, as on b, it agrees; and where the third
-// language has no case, as on c, too few are left to compare, so the input is
+// language has no hypercase, as on c, too few are left to compare, so the input is
 // exempt. Where a gap marks Go's variant of looped, each pair of looped's
-// variants leaves Go's out in the same way, and Go's case on its variant is
+// variants leaves Go's out in the same way, and Go's hypercase on its variant is
 // marked by its variant's gap.
 func TestViewLangChecksMarked(t *testing.T) {
 	const rust, zig = "rust", "zig"
@@ -900,22 +900,22 @@ func TestViewLangChecksMarked(t *testing.T) {
 		}
 	}
 	regs := declareRegs(t, regAt(t, lang.Go, ".", reg(lang.Go)), regAt(t, rust, "sheets", reg(rust)), regAt(t, zig, "zig", reg(zig)))
-	// kase is the case of l's evaluate on in that prints values, and
-	// variant l's looped's variant, whose A1 is formula, with its case.
-	kase := func(in archive.InputID, l, values string) string {
+	// hc is the hypercase of l's evaluate on in that prints values, and
+	// variant l's looped's variant, whose A1 is formula, with its hypercase.
+	hc := func(in archive.InputID, l, values string) string {
 		id := archive.NewTestID("evaluate", l)
 		return fmt.Sprintf("-- %s --\npassed\n-- %s --\n%s\n", in.Out(id, archive.OutcomeFile), in.Out(id, "values.txt"), values)
 	}
 	variant := func(l, formula string) string {
 		in := archive.PerturbationID("looped", l)
-		return fmt.Sprintf("-- %s --\n%s\n", in.In("sheet/A1"), formula) + kase(in, l, "A1 cycle")
+		return fmt.Sprintf("-- %s --\n%s\n", in.In("sheet/A1"), formula) + hc(in, l, "A1 cycle")
 	}
 	const gaps = "-- gaps --\nevaluate/go Go's evaluate prints A1 0. Waits on sheets#1.\nperturbation/looped/go * Go's looped makes =A2. Waits on sheets#2.\n"
 	base := archive.InputID{}
 	files := fstest.MapFS{
-		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + kase(base, lang.Go, "A1 0") + kase(base, rust, "A1 1") + kase(base, zig, "A1 2") + variant(lang.Go, "=A2") + variant(rust, "=A1") + variant(zig, "=B1"))},
-		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + kase(base, lang.Go, "A1 0") + kase(base, rust, "A1 1") + kase(base, zig, "A1 1") + variant(lang.Go, "=A2") + variant(rust, "=A1") + variant(zig, "=A1"))},
-		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + kase(base, lang.Go, "A1 0") + kase(base, rust, "A1 1") + variant(lang.Go, "=A2") + variant(rust, "=A1"))},
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + hc(base, lang.Go, "A1 0") + hc(base, rust, "A1 1") + hc(base, zig, "A1 2") + variant(lang.Go, "=A2") + variant(rust, "=A1") + variant(zig, "=B1"))},
+		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + hc(base, lang.Go, "A1 0") + hc(base, rust, "A1 1") + hc(base, zig, "A1 1") + variant(lang.Go, "=A2") + variant(rust, "=A1") + variant(zig, "=A1"))},
+		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + gaps + hc(base, lang.Go, "A1 0") + hc(base, rust, "A1 1") + variant(lang.Go, "=A2") + variant(rust, "=A1"))},
 	}
 	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
@@ -1066,7 +1066,7 @@ func TestViewVariantGap(t *testing.T) {
 // TestViewVariantGapStates: a gap that marks a perturbation's variant is judged
 // as the run judges it. It is unrecorded where the archive has none of the
 // variant's in/, delete and declined sections (renamed), even where it commits
-// a case of the variant (spare). It is closed where the other language's
+// a hypercase of the variant (spare). It is closed where the other language's
 // variant, which no gap marks, is the same (looped, declined alike by dropped),
 // and a known gap where it differs (upper), where the other language commits no
 // section of its variant (lone), or where a gap marks the other language's
@@ -1088,7 +1088,7 @@ func TestViewVariantGapStates(t *testing.T) {
 		}
 	}
 	const rust = "rust"
-	// calc, a Go suite, commits spare's case.
+	// calc, a Go suite, commits spare's hypercase.
 	goReg := reg()
 	goReg.Suites = []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}
 	regs := declareRegs(t, regAt(t, lang.Go, ".", goReg), regAt(t, rust, "sheets", reg()))
@@ -1242,15 +1242,15 @@ func TestSnapshotNoProbe(t *testing.T) {
 			t.Errorf("noProbe(%q) = %v, want %v", name, got, want)
 		}
 	}
-	skipped := &caseAt{known: true, outcome: archive.Outcome{State: archive.Skipped}}
-	if !s.runs(caseKey{test: archive.NewTestID("morphism", lang.Go)}, skipped) || s.runs(caseKey{test: archive.NewTestID("probed", lang.Go)}, skipped) {
-		t.Error("a skipped case runs in a test that skips nothing alone")
+	skipped := &hypercaseAt{known: true, outcome: archive.Outcome{State: archive.Skipped}}
+	if !s.runs(hypercaseKey{test: archive.NewTestID("morphism", lang.Go)}, skipped) || s.runs(hypercaseKey{test: archive.NewTestID("probed", lang.Go)}, skipped) {
+		t.Error("a skipped hypercase runs in a test that skips nothing alone")
 	}
 }
 
 // TestNoProbeAgrees: the loader's rule of which tests skip nothing, which
-// decides the files and inputs maps of a skipped case, and the model's,
-// Test.NoProbe, which decides whether the run fails it as a case, agree on
+// decides the files and inputs maps of a skipped hypercase, and the model's,
+// Test.NoProbe, which decides whether the run fails it as a hypercase, agree on
 // every test, over registries that declare it as an owned morphism, one
 // another package uses too, a morphism packages only use, and a suite
 // with a probe and one with none.
@@ -1298,12 +1298,12 @@ func TestNoProbeAgrees(t *testing.T) {
 	}
 }
 
-// TestViewClosedGap: a gap on a case whose test passed is closed,
-// which the run fails until the gap is removed, so the case
-// is closed, fails and is no known gap, and its hypercase is marked
-// failed; so does a case that says skipped under a test with no probe,
+// TestViewClosedGap: a gap on a hypercase whose test passed is closed,
+// which the run fails until the gap is removed, so the hypercase
+// is closed, fails and is no known gap, and its case is marked
+// failed; so does a hypercase that says skipped under a test with no probe,
 // which the run runs, with a gap or without, though it isn't
-// closed; a gap on a case whose test failed makes it a known gap.
+// closed; a gap on a hypercase whose test failed makes it a known gap.
 // The report's matrix has the same known gaps.
 func TestViewClosedGap(t *testing.T) {
 	sheet := []string{"sheet"}
@@ -1330,12 +1330,12 @@ func TestViewClosedGap(t *testing.T) {
 	links := s.linker()
 	m := newModel(s, links)
 	want := map[string][3]bool{"calc/go": {true, false, true}, "evaluate/go": {false, true, false}, "lint/go": {true, false, false}} // fails, known gap, closed
-	for _, c := range m.Corpora[0].Rows[0].Cases {
+	for _, c := range m.Corpora[0].Rows[0].Hypercases {
 		if w := want[c.Test]; c.Fails != w[0] || c.KnownGap != w[1] || c.Closed != w[2] {
 			t.Errorf("%s: fails %v, known gap %v, closed %v; want %v, %v, %v", c.Test, c.Fails, c.KnownGap, c.Closed, w[0], w[1], w[2])
 		}
 	}
-	for _, c := range matrices(s, nil, s.flaws, links)[0].Rows[0].Cases {
+	for _, c := range matrices(s, nil, s.flaws, links)[0].Rows[0].Hypercases {
 		if c.KnownGap != want[c.Test][1] {
 			t.Errorf("%s: the report's matrix has it a known gap %v, want %v", c.Test, c.KnownGap, want[c.Test][1])
 		}
@@ -1343,7 +1343,7 @@ func TestViewClosedGap(t *testing.T) {
 	marks := map[string]string{}
 	for _, g := range view.NewMatrix(m).Rows {
 		for _, in := range g.Inputs {
-			for _, h := range in.Hypercases {
+			for _, h := range in.Cases {
 				marks[h.Test] = h.Mark
 			}
 		}
@@ -1391,7 +1391,7 @@ func TestViewBaseLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	var mc *view.MemberChange
-	for _, h := range m.Changes.Hypercases {
+	for _, h := range m.Changes.Cases {
 		for i := range h.Members {
 			if h.Test == "calc/go" {
 				mc = &h.Members[i]
@@ -1399,7 +1399,7 @@ func TestViewBaseLinks(t *testing.T) {
 		}
 	}
 	if mc == nil {
-		t.Fatalf("x × calc has no change, and the test needs its gap's: %+v", m.Changes.Hypercases)
+		t.Fatalf("x × calc has no change, and the test needs its gap's: %+v", m.Changes.Cases)
 	}
 	if want := (view.Text{{Text: "calc should pass, "}, {Text: "base#4", URL: "https://example.com/base/4"}}); !slices.Equal(mc.FromGap, want) {
 		t.Errorf("the base's gap is %+v, want it linked by the base's pattern, %+v", mc.FromGap, want)

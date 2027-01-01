@@ -4,7 +4,7 @@ $ go test -parallel=2  # concurrent-meet
         echo: Does what the input's do/ tree says.
         echo failed:
           a fails on purpose
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/b/echo
     script/b: b meets a, then writes its values and its stderr.
         echo: Does what the input's do/ tree says.
@@ -32,7 +32,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -parallel=2  # concurrent-meet
         echo: Does what the input's do/ tree says.
         echo failed:
           a fails on purpose
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/a
@@ -66,7 +66,7 @@ $ go test -parallel=2  # concurrent-meet
         echo: Does what the input's do/ tree says.
         echo failed:
           a fails on purpose
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/a

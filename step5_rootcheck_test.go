@@ -13,7 +13,7 @@ import (
 
 // Step 5: the root-package check, over the fixture shared.
 
-// TestRootCheckRemovedSuiteMarked: a removed suite's files, in a case a
+// TestRootCheckRemovedSuiteMarked: a removed suite's files, in a hypercase a
 // gap marks. The gap keeps none of them: the update of the package whose
 // harness directory has them deletes them, as it does any file of a test
 // it no longer owns. The root-package check fails on the gap's line, which
@@ -21,11 +21,11 @@ import (
 func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	s.edit(twice, "a gap marks shout's case", set("gaps", "shout/go Prints A1 as SIX. Waits on sheets#15.\n"))
+	s.edit(twice, "a gap marks shout's hypercase", set("gaps", "shout/go Prints A1 as SIX. Waits on sheets#15.\n"))
 	s.note("b's code drops shout")
 	s.fails(s.run("b", "pkg-b-gone", false), "testdata/hypercase/go/b/script/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.")
 	s.passes(s.run("b", "pkg-b-gone", true))
-	s.noneMatch("/go/b/script/", "b's update deletes the files of shout, which b no longer owns, though a gap marks its case")
+	s.noneMatch("/go/b/script/", "b's update deletes the files of shout, which b no longer owns, though a gap marks its hypercase")
 	r := s.normal("pkg-a")
 	s.fails(r, "testdata/script/twice.txtar: gaps, line 1, names shout/go, and no go registry has a test named shout over the corpus script.\nRegister the test, or remove the line.")
 	s.lacks(r, "hypercase strip")
@@ -110,13 +110,13 @@ func uncheckedRefusal(root, l string) string {
 // skippedCheck is what the module-root corpus's corpus check name says in
 // an update while the run refuses registries of the corpus root.
 func skippedCheck(name string) string {
-	return "the corpus check " + name + " can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them."
+	return "the corpus check " + name + " can't read its hypercases yet: the run refuses registries of the module-root corpus, and says why of each.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them."
 }
 
 // refusedCheck is what the module-root corpus's corpus check name says
 // while a normal run refuses registries of the corpus root.
 func refusedCheck(name string) string {
-	return "the corpus check " + name + " can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings."
+	return "the corpus check " + name + " can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings."
 }
 
 // TestRootCheckStaleEntries: two registries whose entries of a corpus type
@@ -178,29 +178,29 @@ func TestRootCheckStaleEntries(t *testing.T) {
 	s.done()
 }
 
-// TestStatementsOfAnotherPackage: a package checks its cases against the
+// TestStatementsOfAnotherPackage: a package checks its hypercases against the
 // flaws an input states and the gaps naming its own tests, and
 // leaves the rest to the package that registers them.
 func TestStatementsOfAnotherPackage(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\n"), "an input that states a flaw only b registers")
-	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout/go A1 is SIX. Waits on sheets#15.\n"), "a gap naming b's test, whose case now differs")
+	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's hypercase.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout/go A1 is SIX. Waits on sheets#15.\n"), "a gap naming b's test, whose hypercase now differs")
 	gapped := harnessDir("b") + "script/gapped.hypercase/out/shout/"
-	s.write(gapped+"failure", []byte("A1 is not SIX.\n"), "b's committed case of it, from before the case changed")
-	s.write(gapped+"outcome", []byte("failed\n"), "b's committed case of it, from before the case changed")
-	s.write(gapped+"values.txt", []byte("A1 SIX\n"), "b's committed case of it, from before the case changed")
+	s.write(gapped+"failure", []byte("A1 is not SIX.\n"), "b's committed hypercase of it, from before the hypercase changed")
+	s.write(gapped+"outcome", []byte("failed\n"), "b's committed hypercase of it, from before the hypercase changed")
+	s.write(gapped+"values.txt", []byte("A1 SIX\n"), "b's committed hypercase of it, from before the hypercase changed")
 	s.passes(s.update("pkg-a"))
-	// b's update writes loop's case, and fails on its known gap, as committed.
-	s.fails(s.run("b", "pkg-b-circular", true), "marks the case: \"")
+	// b's update writes loop's hypercase, and fails on its known gap, as committed.
+	s.fails(s.run("b", "pkg-b-circular", true), "marks the hypercase: \"")
 	s.catInput("testdata/script/gapped.txtar")
 	s.passes(s.normal("pkg-a"))
-	s.fails(s.run("b", "pkg-b-circular", false), "--- PASS: TestCorpus/script/loop/shout", "--- FAIL: TestCorpus/script/gapped/shout", "marks the case: \"")
+	s.fails(s.run("b", "pkg-b-circular", false), "--- PASS: TestCorpus/script/loop/shout", "--- FAIL: TestCorpus/script/gapped/shout", "marks the hypercase: \"")
 	s.done()
 }
 
 // TestRootCheckArchives: the problems of an archive as a whole fail the
-// root-package check alone, and no package's cases.
+// root-package check alone, and no package's hypercases.
 func TestRootCheckArchives(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
@@ -216,12 +216,12 @@ func TestRootCheckArchives(t *testing.T) {
 	s.same("testdata/script/typo.txtar", typo)
 	b := s.run("b", "pkg-b", false)
 	s.passes(b)
-	s.contains(b, "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.")
+	s.contains(b, "testdata/script/typo.txtar has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them.")
 	s.fails(s.normal("pkg-a"),
 		"testdata/script/nameless.txtar: the archive has no description",
 		"testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.",
 		"testdata/script/loopy.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.",
-		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
+		"testdata/script/typo.txtar has problems of form, so no test runs on it, and no update writes its files:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
 		"testdata/renamed/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.",
 		"testdata/ holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.\nMove the archives into one, or delete them.",
 		"--- PASS: TestCorpus/script/nameless/echo",

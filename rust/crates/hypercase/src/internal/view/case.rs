@@ -6,19 +6,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Case, Corpus, MORPHISM, Model, PERTURBATION_VARIANT, Path, Row, SUITE, Section, Test,
+    Corpus, Hypercase, MORPHISM, Model, PERTURBATION_VARIANT, Path, Row, SUITE, Section, Test,
     plain_text, sections_of,
 };
 use crate::archive::{
-    CaseId, DECLINED, DELETE, IN, InputId, SKIPPED, STOPPED, TestId, parse_member,
+    DECLINED, DELETE, HypercaseId, IN, InputId, SKIPPED, STOPPED, TestId, parse_member,
 };
 use crate::internal::registry::{RAW_INPUT, raw_id};
 use crate::internal::{base64, json};
 
 #[cfg(test)]
-pub(crate) mod hypercase_test;
+pub(crate) mod case_test;
 
-/// The revision's hypercases, laid out as a page shows them. Down its side
+/// The revision's cases, laid out as a page shows them. Down its side
 /// are inputs, archives' bases, grouped by their corpus's type, in row
 /// groups; across its top are tests, every suite and morphism, grouped by
 /// the type each consumes, in test groups. Both kinds of group are in
@@ -26,17 +26,17 @@ pub(crate) mod hypercase_test;
 /// one name is one test, which each language that has it runs, so a test
 /// group's tests of one name are one test of the matrix.
 ///
-/// Where an input meets a test is a hypercase: the cases the test ran on
-/// the input's variants, in each language that runs it. A hypercase has
-/// only its own cases. Each of its axes is in the matrix with every member:
+/// Where an input meets a test is a case: the hypercases the test ran on
+/// the input's variants, in each language that runs it. A case has
+/// only its own hypercases. Each of its axes is in the matrix with every member:
 /// the input's variants, the base included, with the perturbations that
 /// declined the base, down the side; the test's variants across the top;
 /// and the paths from the input's type to the test's, for each pair of a
-/// row group and a test group. A member that is no case of the hypercase
+/// row group and a test group. A member that is no hypercase of the case
 /// stands in it with a reason: stopped, where the input stopped at a
 /// morphism on the path, skipped by the test's probe, declined, missing,
 /// with no variant and no recorded decline, or with no outcome. Each
-/// language's part of a hypercase is a [`Hypercase`] of its own, of that
+/// language's part of a case is a [`Case`] of its own, of that
 /// language's test.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -61,18 +61,18 @@ pub struct Matrix {
     /// The row groups: one for each corpus type, in morphism order, then
     /// one whose type is empty for the corpora with no type.
     pub rows: Vec<RowGroup>,
-    /// The axes some hypercase expands, in the order [`AXIS_VARIANTS`],
+    /// The axes some case expands, in the order [`AXIS_VARIANTS`],
     /// [`AXIS_PATHS`], [`AXIS_TEST_VARIANTS`]: those a page can expand for
     /// every input or test at once.
     pub expands: Vec<String>,
 }
 
-/// The axis of a hypercase that is the input's variants. Go: AxisVariants.
+/// The axis of a case that is the input's variants. Go: AxisVariants.
 pub const AXIS_VARIANTS: &str = "variants";
-/// The axis of a hypercase that is the paths from the input's type to the
+/// The axis of a case that is the paths from the input's type to the
 /// test's: its row group's reach of the test's test group. Go: AxisPaths.
 pub const AXIS_PATHS: &str = "paths";
-/// The axis of a hypercase that is the test's variants. Go:
+/// The axis of a case that is the test's variants. Go:
 /// AxisTestVariants.
 pub const AXIS_TEST_VARIANTS: &str = "testVariants";
 
@@ -106,7 +106,7 @@ pub struct MatrixTest {
     /// mutant, so each test has one: its base, the test itself, in each of
     /// its languages, named as the test is.
     pub variants: Vec<String>,
-    /// [`AXIS_TEST_VARIANTS`] where some hypercase of the test expands its
+    /// [`AXIS_TEST_VARIANTS`] where some case of the test expands its
     /// variants, and empty otherwise, as for every test while each has one
     /// variant.
     pub expands: Vec<String>,
@@ -136,7 +136,7 @@ pub struct RowGroup {
 }
 
 /// What a row group's type reaches of one test group's: the path axis of
-/// every hypercase of the pair.
+/// every case of the pair.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Reach {
@@ -156,7 +156,7 @@ pub struct Reach {
     pub paths: Option<Vec<Vec<String>>>,
 }
 
-/// One archive's base, with its variant axis and its hypercases.
+/// One archive's base, with its variant axis and its cases.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Input {
@@ -165,7 +165,7 @@ pub struct Input {
     pub archive: String,
     /// The archive's name.
     pub name: String,
-    /// The address of its base, `<corpus>/<name>`, as [`CaseId`] writes
+    /// The address of its base, `<corpus>/<name>`, as [`HypercaseId`] writes
     /// it.
     pub address: String,
     /// The input's variant axis: the base, then its hand-written variants,
@@ -178,8 +178,8 @@ pub struct Input {
     /// language's, in one row, as [`row_key`] keys them.
     pub variants: Vec<Variant>,
     /// One for each of the matrix's tests, in its order.
-    pub hypercases: Vec<Hypercase>,
-    /// The input's axes that some hypercase of it expands: [`AXIS_VARIANTS`]
+    pub cases: Vec<Case>,
+    /// The input's axes that some case of it expands: [`AXIS_VARIANTS`]
     /// and [`AXIS_PATHS`], in that order.
     pub expands: Vec<String>,
 }
@@ -193,7 +193,7 @@ pub struct Variant {
     pub input: String,
     /// The address [`Variant::input`] writes out. Go: id.
     #[serde(skip)]
-    pub case_id: CaseId,
+    pub hypercase_id: HypercaseId,
     /// Its name in its archive: empty for the base, or `variant/<name>` or
     /// `perturbation/<name>/<lang>`, as [`InputId`] gives it.
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -279,38 +279,38 @@ pub const BY_TYPE: &str = "type";
 /// Why a corpus doesn't reach a test: a test whose type the corpus's
 /// reaches, or whose type the model doesn't know, as for a test no
 /// registry lists, and that doesn't run over the corpus. Under a test that
-/// doesn't run over the corpus, an input whose own archive has a case, or a
-/// gap, of the test is reached, with no outcome where the case doesn't
-/// exist, and the corpus's other inputs aren't. Go: NotRun.
+/// doesn't run over the corpus, an input whose own archive has a hypercase, or a
+/// gap, of the test is reached, with no outcome where no hypercase
+/// exists, and the corpus's other inputs aren't. Go: NotRun.
 pub const NOT_RUN: &str = "corpus";
 
-/// The mark of a hypercase with a case the run fails as committed
-/// ([`Case::fails`]): its test failed or panicked on it, and no gap
+/// The mark of a case with a hypercase the run fails as committed
+/// ([`Hypercase::fails`]): its test failed or panicked on it, and no gap
 /// marks it; its outcome says skipped under a test with no probe, whether
 /// or not a gap marks it; or a gap marks it and its test
 /// passed, a gap that is closed. Go: MarkFailed.
 pub const MARK_FAILED: &str = "failed";
-/// The mark of a hypercase with no such case and some known gap: a case
+/// The mark of a case with no such hypercase and some known gap: a hypercase
 /// whose test fails and that a gap marks. Go: MarkGap.
 pub const MARK_GAP: &str = "gap";
-/// The mark of a hypercase whose every case passed. Go: MarkPassed.
+/// The mark of a case whose every hypercase passed. Go: MarkPassed.
 pub const MARK_PASSED: &str = "passed";
 
-/// The standing of a variant the test ran: a case of the hypercase. Go:
-/// StandCase.
-pub const STAND_CASE: &str = "case";
+/// The standing of a variant the test ran: a hypercase of the case. Go:
+/// StandHypercase.
+pub const STAND_HYPERCASE: &str = "hypercase";
 /// The standing of a variant the test's probe skipped: reached, and not for
 /// the test. One whose outcome says skipped under a test with no probe is a
-/// case the run fails, since the run runs it. Go: StandNA.
+/// hypercase the run fails, since the run runs it. Go: StandNA.
 pub const STAND_NA: &str = "na";
 /// The standing of a variant where the input stopped: a morphism on the
 /// path had no product for it, so no input of its reaches the test. Go:
 /// StandStopped.
 pub const STAND_STOPPED: &str = "stopped";
 /// The standing of a variant with no outcome under a test the corpus
-/// reaches: an update has yet to write its case, as for a variant or a test
+/// reaches: an update has yet to write its hypercase, as for a variant or a test
 /// added since or an archive strip stripped; or the test is one no registry
-/// lists, or a gap marks a case that doesn't exist. Go:
+/// lists, or a gap marks a hypercase that doesn't exist. Go:
 /// StandNoOutcome.
 pub const STAND_NO_OUTCOME: &str = "nooutcome";
 /// The standing of a perturbation that declined the base, and so made no
@@ -322,18 +322,18 @@ pub const STAND_MISSING: &str = "missing";
 /// The standing of a perturbation with no variant and no recorded decline,
 /// as [`Variant::unrecorded`] says. Go: StandUnrecorded.
 pub const STAND_UNRECORDED: &str = "unrecorded";
-/// The standing of any member of a hypercase whose corpus doesn't reach its
+/// The standing of any member of a case whose corpus doesn't reach its
 /// test. Go: StandUnreached.
 pub const STAND_UNREACHED: &str = "unreached";
-/// The standing of no such variant, or no such hypercase: the archive, its
-/// variant or the test doesn't exist at a revision, or the corpus doesn't
-/// reach the test there. Only changes use it. Go: StandNone.
+/// The standing of a member where no hypercase exists at a revision: the
+/// archive, its variant or the test doesn't exist there, or the corpus
+/// doesn't reach the test there. Only changes use it. Go: StandNone.
 pub const STAND_NONE: &str = "none";
 
 /// Where one input meets one test.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct Hypercase {
+pub struct Case {
     pub test: String,
     /// Why the input's corpus doesn't reach the test, [`BY_TYPE`] or
     /// [`NOT_RUN`], or empty where it does.
@@ -344,38 +344,38 @@ pub struct Hypercase {
     /// where the test doesn't run over the corpus, and `None` where it does
     /// and records no path from it.
     pub paths: Option<Vec<Path>>,
-    /// Each variant's standing in the hypercase, in the order of the
+    /// Each variant's standing in the case, in the order of the
     /// input's variants, under the test's one variant: `None` for a variant
     /// another language's perturbation makes, or would make, which no test
     /// of the test's language runs on.
     pub members: Vec<Option<Member>>,
-    /// How many members are cases.
-    pub cases: usize,
+    /// How many members are hypercases.
+    pub hypercases: usize,
     /// How many members the probe skipped.
     pub na: usize,
-    /// [`MARK_FAILED`], [`MARK_GAP`] or [`MARK_PASSED`], from the cases, or
+    /// [`MARK_FAILED`], [`MARK_GAP`] or [`MARK_PASSED`], from the hypercases, or
     /// empty when there is none.
     pub mark: String,
-    /// How many cases the run fails.
+    /// How many hypercases the run fails.
     pub failed: usize,
-    /// How many cases are known gaps.
+    /// How many hypercases are known gaps.
     pub gaps: usize,
-    /// Where the test reaches the input and the hypercase has no case, the
+    /// Where the test reaches the input and the case has no hypercase, the
     /// standing every member of a variant that exists has, when they all
-    /// have the same standing and reason, which a page words the hypercase
+    /// have the same standing and reason, which a page words the case
     /// by; otherwise empty.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub standing: String,
     /// The reason that goes with `standing`, as `standing` says.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reason: String,
-    /// The hypercase's merge key, as [`Member::key`] is a member's: where
-    /// it has no case, the key every member of a variant that exists has,
-    /// when they all have the same one; otherwise empty. So a hypercase
+    /// The case's merge key, as [`Member::key`] is a member's: where
+    /// it has no hypercase, the key every member of a variant that exists has,
+    /// when they all have the same one; otherwise empty. So a case
     /// whose variants a page opens has none, though it may have a standing.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub key: String,
-    /// The hypercase's axes that have more than one member, in the order
+    /// The case's axes that have more than one member, in the order
     /// [`AXIS_VARIANTS`], [`AXIS_PATHS`], [`AXIS_TEST_VARIANTS`]: those a page
     /// can expand it along. An axis of one member, as each test's variants
     /// and a corpus type's one path to a test, or of none, as paths no
@@ -383,18 +383,18 @@ pub struct Hypercase {
     pub expands: Vec<String>,
 }
 
-/// One variant's standing in a hypercase.
+/// One variant's standing in a case.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Member {
-    /// One of [`STAND_CASE`], [`STAND_NA`], [`STAND_STOPPED`],
+    /// One of [`STAND_HYPERCASE`], [`STAND_NA`], [`STAND_STOPPED`],
     /// [`STAND_NO_OUTCOME`], [`STAND_DECLINED`], [`STAND_MISSING`],
     /// [`STAND_UNRECORDED`] and [`STAND_UNREACHED`].
     pub standing: String,
     /// The morphism the input stopped at, the reason the test's probe
     /// skipped it, the reason the perturbation declined the base, as its
     /// [`Variant::declined`] gives it, or, for a variant with no outcome,
-    /// the text of the gap that marks the case, if one does.
+    /// the text of the gap that marks the hypercase, if one does.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reason: String,
     /// The member's merge key: members a page shows next to each other that
@@ -407,8 +407,8 @@ pub struct Member {
     /// each other share a key, whoever owns each.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub key: String,
-    /// A page opens the member's case, to show its files: a case's, one the
-    /// test's probe skipped, and a stopped one whose case a gap marks
+    /// A page opens the member's hypercase, to show its files: a hypercase's, one the
+    /// test's probe skipped, and a stopped one whose hypercase a gap marks
     /// or has files, which nothing else shows.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub opens: bool,
@@ -532,15 +532,15 @@ pub fn new_matrix(m: &Model) -> Matrix {
     mx
 }
 
-/// The axes of a hypercase, in their order. Go: axes.
+/// The axes of a case, in their order. Go: axes.
 const AXES: [&str; 3] = [AXIS_VARIANTS, AXIS_PATHS, AXIS_TEST_VARIANTS];
 
 impl Matrix {
-    /// Records the axes each hypercase expands, those with more than one
+    /// Records the axes each case expands, those with more than one
     /// member, and from them those each input, each test and the matrix
     /// expand. Go: Matrix.expand.
     fn expand(&mut self) {
-        // A hypercase's test, by its place in the matrix's tests: its test
+        // A case's test, by its place in the matrix's tests: its test
         // group, and its place in it.
         let mut tests = Vec::new();
         for (gi, cg) in self.test_groups.iter().enumerate() {
@@ -557,7 +557,7 @@ impl Matrix {
         for rg in &mut self.rows {
             for input in &mut rg.inputs {
                 let mut of = BTreeSet::new();
-                for (hi, h) in input.hypercases.iter_mut().enumerate() {
+                for (hi, h) in input.cases.iter_mut().enumerate() {
                     let (g, t) = tests[hi];
                     let members = h.members.iter().flatten().count();
                     let extent = |ax: &str| match ax {
@@ -877,7 +877,7 @@ fn new_input(
     secs: Option<&BTreeMap<&str, &Section>>,
 ) -> Input {
     let first = &rows[0].id;
-    let at = CaseId::new(
+    let at = HypercaseId::new(
         first.corpus(),
         first.archive(),
         &InputId::BASE,
@@ -919,10 +919,10 @@ fn new_input(
             vrows.push(Some(r));
             continue;
         }
-        let addr = CaseId::new(at.corpus(), at.archive(), &id, &TestId::ZERO);
+        let addr = HypercaseId::new(at.corpus(), at.archive(), &id, &TestId::ZERO);
         let mut v = Variant {
             input: addr.to_string(),
-            case_id: addr,
+            hypercase_id: addr,
             id: id.to_string(),
             kind: PERTURBATION_VARIANT.to_owned(),
             name: id.name().to_owned(),
@@ -945,8 +945,8 @@ fn new_input(
     }
     for t in tests {
         let decl = decls.get(t.as_str()).copied().unwrap_or(none);
-        let h = new_hypercase(g, corpus, &input, &vrows, t, decl);
-        input.hypercases.push(h);
+        let h = new_case(g, corpus, &input, &vrows, t, decl);
+        input.cases.push(h);
     }
     input
 }
@@ -957,7 +957,7 @@ pub(super) fn new_variant(r: &Row, secs: Option<&BTreeMap<&str, &Section>>) -> V
     let input = r.id.input();
     let mut v = Variant {
         input: r.input.clone(),
-        case_id: r.id.clone(),
+        hypercase_id: r.id.clone(),
         id: input.to_string(),
         kind: r.kind.clone(),
         name: r.name.clone(),
@@ -1037,10 +1037,10 @@ fn section_text(s: &Section) -> String {
     out
 }
 
-/// The address of the case of `test` in the input of the address `input`,
-/// or the input's own for [`TestId::ZERO`]. Go: caseAddress.
-pub(super) fn case_address(input: &CaseId, test: &TestId) -> String {
-    CaseId::new(input.corpus(), input.archive(), input.input(), test).to_string()
+/// The address of the hypercase of `test` in the input of the address `input`,
+/// or the input's own for [`TestId::ZERO`]. Go: hypercaseAddress.
+pub(super) fn hypercase_address(input: &HypercaseId, test: &TestId) -> String {
+    HypercaseId::new(input.corpus(), input.archive(), input.input(), test).to_string()
 }
 
 /// Joins a standing, its reason and what the reason is about. Go:
@@ -1049,21 +1049,21 @@ fn merge_key(parts: &[&str]) -> String {
     parts.join("\x00")
 }
 
-/// Go: newHypercase.
-fn new_hypercase(
+/// Go: newCase.
+fn new_case(
     g: &Graph,
     corpus: &Corpus,
     input: &Input,
     vrows: &[Option<&Row>],
     test: &str,
     decl: &Test,
-) -> Hypercase {
-    let mut h = Hypercase {
+) -> Case {
+    let mut h = Case {
         test: test.to_owned(),
-        ..Hypercase::default()
+        ..Case::default()
     };
     // A test runs over the corpora its declaration lists. A test no
-    // registry lists runs over none: its corpora are those its cases and
+    // registry lists runs over none: its corpora are those its hypercases and
     // gaps name.
     let over = decl.corpora.contains(&corpus.name) && !decl.kind.is_empty();
     if decl.paths.is_some() || !over {
@@ -1077,14 +1077,17 @@ fn new_hypercase(
         h.paths = (!paths.is_empty() || !over).then_some(paths);
     }
     // A perturbation's variant is its language's: no test of another
-    // language runs on it, and the archive's grammar refuses a case or a gap
+    // language runs on it, and the archive's grammar refuses a hypercase or a gap
     // of one there.
     let own = |v: &Variant| v.kind != PERTURBATION_VARIANT || v.lang == decl.id.lang();
     // Under a test that doesn't run over the corpus, only an input whose
-    // own archive has a case or a gap of it reaches it.
+    // own archive has a hypercase or a gap of it reaches it.
     let mut reached = corpus.tests.iter().any(|t| t == test);
     if reached && !over {
-        reached = vrows.iter().flatten().any(|r| case_at(r, test).is_some());
+        reached = vrows
+            .iter()
+            .flatten()
+            .any(|r| hypercase_at(r, test).is_some());
     }
     if !reached {
         h.unreached = NOT_RUN.to_owned();
@@ -1111,8 +1114,8 @@ fn new_hypercase(
             if let Some(r) = vrows[i] {
                 // The archive's grammar refuses it.
                 assert!(
-                    case_at(r, test).is_none(),
-                    "view: {} has a case of {test}, a test of another language",
+                    hypercase_at(r, test).is_none(),
+                    "view: {} has a hypercase of {test}, a test of another language",
                     r.input
                 );
             }
@@ -1144,45 +1147,45 @@ fn new_hypercase(
             continue;
         };
         exist += 1;
-        let kase = case_at(r, test);
-        let mb = match kase {
-            Some(kase) if kase.present && kase.state == STOPPED => {
+        let hc = hypercase_at(r, test);
+        let mb = match hc {
+            Some(hc) if hc.present && hc.state == STOPPED => {
                 let mut mb = Member {
                     standing: STAND_STOPPED.to_owned(),
-                    reason: kase.detail.clone(),
-                    key: merge_key(&[STAND_STOPPED, &kase.detail, archive]),
+                    reason: hc.detail.clone(),
+                    key: merge_key(&[STAND_STOPPED, &hc.detail, archive]),
                     ..Member::default()
                 };
-                if !kase.gap.is_empty() || !kase.files.is_empty() || !kase.product.is_empty() {
+                if !hc.gap.is_empty() || !hc.files.is_empty() || !hc.product.is_empty() {
                     mb.key = String::new();
                     mb.opens = true;
                 }
                 mb
             }
-            Some(kase) if kase.present && kase.state == SKIPPED && !decl.no_probe() => {
+            Some(hc) if hc.present && hc.state == SKIPPED && !decl.no_probe() => {
                 h.na += 1;
                 Member {
                     standing: STAND_NA.to_owned(),
-                    reason: kase.detail.clone(),
+                    reason: hc.detail.clone(),
                     opens: true,
                     ..Member::default()
                 }
             }
-            Some(kase) if kase.present => {
-                h.cases += 1;
-                if kase.known_gap {
+            Some(hc) if hc.present => {
+                h.hypercases += 1;
+                if hc.known_gap {
                     h.gaps += 1;
-                } else if kase.fails {
+                } else if hc.fails {
                     h.failed += 1;
                 }
                 Member {
-                    standing: STAND_CASE.to_owned(),
+                    standing: STAND_HYPERCASE.to_owned(),
                     opens: true,
                     ..Member::default()
                 }
             }
             _ => {
-                let gap = kase.map(|k| plain_text(&k.gap.0)).unwrap_or_default();
+                let gap = hc.map(|k| plain_text(&k.gap.0)).unwrap_or_default();
                 Member {
                     standing: STAND_NO_OUTCOME.to_owned(),
                     key: merge_key(&[STAND_NO_OUTCOME, &gap, archive]),
@@ -1195,13 +1198,13 @@ fn new_hypercase(
         whys.insert((mb.standing.clone(), mb.reason.clone()));
         h.members.push(Some(mb));
     }
-    if h.cases == 0 && exist > 0 && keys.len() == 1 {
+    if h.hypercases == 0 && exist > 0 && keys.len() == 1 {
         h.key = keys.into_iter().next().expect("one key");
     }
-    if h.cases == 0 && whys.len() == 1 {
+    if h.hypercases == 0 && whys.len() == 1 {
         (h.standing, h.reason) = whys.into_iter().next().expect("one standing");
     }
-    h.mark = if h.cases == 0 {
+    h.mark = if h.hypercases == 0 {
         String::new()
     } else if h.failed > 0 {
         MARK_FAILED.to_owned()
@@ -1213,7 +1216,7 @@ fn new_hypercase(
     h
 }
 
-/// The case of a row under a test, if the row has one. Go: caseAt.
-pub(super) fn case_at<'a>(r: &'a Row, test: &str) -> Option<&'a Case> {
-    r.cases.iter().find(|c| c.test == test)
+/// The hypercase of a row under a test, if the row has one. Go: hypercaseAt.
+pub(super) fn hypercase_at<'a>(r: &'a Row, test: &str) -> Option<&'a Hypercase> {
+    r.hypercases.iter().find(|c| c.test == test)
 }

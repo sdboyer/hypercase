@@ -60,7 +60,7 @@ macro_rules! own {
     };
 }
 
-/// The fixtures' project: its update variable, and positions its cases
+/// The fixtures' project: its update variable, and positions its hypercases
 /// steer. In a child given a file to record the views its positions
 /// receive to ([`inputs::record_views_to`]), it records them there, as
 /// [`inputs::recording_views`] does. Go: project, which harness_test.go's
@@ -160,7 +160,7 @@ pub fn later_type() -> Type<Later> {
 /// <tree>/extranl/<path>  written as <path>, with one more newline
 /// <tree>/marker/<path>   written as <path>, with a line shaped like a section marker
 /// <tree>/twice/<path>    written as <path>, twice
-/// <tree>/up/<path>       written as ../<path>, outside the case's directory
+/// <tree>/up/<path>       written as ../<path>, outside the hypercase's directory
 /// <tree>/stdout          written to stdout
 /// <tree>/stderr          written to stderr
 /// <tree>/error           written as the error, less its final newline
@@ -177,7 +177,7 @@ pub fn later_type() -> Type<Later> {
 ///                        from the corpus root, then optionally a line:
 ///                        the run adds the line, or "edited", to it on
 ///                        disk, as a person's edit during the run would
-/// <tree>/meet            names a meeting, then how many cases meet there:
+/// <tree>/meet            names a meeting, then how many hypercases meet there:
 ///                        the run waits until that many have come
 /// <tree>/probe           read by with_probe's probe, and ignored by the run
 /// <tree>/probe-panic     read by with_probe's probe, and ignored by the run
@@ -195,7 +195,7 @@ pub fn later_type() -> Type<Later> {
 /// `<tree>/subtest-go` and `<tree>/subtest-go-stalled`, given to T.Run,
 /// `<tree>/parallel`, which calls T.Parallel, and `<tree>/nil-error`,
 /// which writes a nil error, have no
-/// counterpart: hypercase's T has no way to skip a case, run a subtest or
+/// counterpart: hypercase's T has no way to skip a hypercase, run a subtest or
 /// run in parallel, and writes no missing error, as its compile_fail
 /// doctests show. So none is an instruction here, and the run fails on
 /// each as on any file that isn't one. Go: steered.
@@ -389,14 +389,14 @@ pub fn shout() -> Suite<Script> {
 
 thread_local! {
     /// The text of the error the last steered run on this thread wrote, or
-    /// `None`, which [`with_judge`] reads. A case runs on one thread, and a
-    /// thread runs one case at a time, in a package that runs its inputs
+    /// `None`, which [`with_judge`] reads. A hypercase runs on one thread, and a
+    /// thread runs one hypercase at a time, in a package that runs its inputs
     /// at once too. Go: steeredErrs, by the T of each run.
     static STEERED_ERR: RefCell<Option<String>> = const { RefCell::new(None) };
 
     /// The name of the test a steered run runs as, which `fail-on/<test>`
     /// compares, while one runs: the suite's, as [`with_name`] last renamed
-    /// it. Go reads it as path.Base(t.Name()), from the case's Go test,
+    /// it. Go reads it as path.Base(t.Name()), from the hypercase's Go test,
     /// which hypercase's T has no counterpart of.
     static TEST_NAME: RefCell<Option<&'static str>> = const { RefCell::new(None) };
 }
@@ -428,9 +428,9 @@ fn as_test<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
 
 /// Runs the instructions of an input's tree, by the file under it each is
 /// in: out/<path> writes <path>, error writes the error, errorf fails the
-/// case with its text, and fail-on fails it where a file that out/ writes
+/// hypercase with its text, and fail-on fails it where a file that out/ writes
 /// contains its text, as a perturbation's variant may where the base
-/// doesn't; fail-on/<test> does so only in that test's case. concurrent
+/// doesn't; fail-on/<test> does so only in that test's hypercase. concurrent
 /// fails with its text, reads circular and writes to stderr from threads
 /// of the run's own, 1024 times in all; has asks t.has of a flaw named
 /// by its text, which no package registers; and cleanup fails with its text
@@ -644,7 +644,7 @@ pub fn judge_err(t: &T, err: Option<&dyn std::fmt::Display>, ps: &[Flaw]) {
 pub const TEMP_DIR_PREFIX: &str = "hypercase-selftest-tempdir-";
 
 /// A new temp dir's path, which differs on every run. Go's t.TempDir makes
-/// one, which testing removes once the case's test is over; the run only
+/// one, which testing removes once the hypercase's test is over; the run only
 /// returns the path, so this removes the dir at once.
 fn temp_dir() -> String {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -955,7 +955,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             script_type(),
             own![echo(), shout()],
             outcomes::steered_check("none", Vec::new(), None),
-            outcomes::cases_check(),
+            outcomes::hypercases_check(),
         ]
     }),
     ("two-corpora", || {

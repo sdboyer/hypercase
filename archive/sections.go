@@ -142,25 +142,25 @@ func ParsePropertiesIn(section string, data []byte) ([]Statement, []Problem) {
 	return stmts, ps
 }
 
-// A Gap is one line of a gaps section: a known gap, which marks one case as
+// A Gap is one line of a gaps section: a known gap, which marks one hypercase as
 // known to be wrong, so that no update rewrites its files, or, for a line
-// of the base's that starts variant/*, the cases of one test that the
+// of the base's that starts variant/*, the hypercases of one test that the
 // base's hand-written variants share the base's gap in, or, for a line of
 // the base's that names a perturbation's variant, then *, the variant
 // itself, so that no update rewrites its in/, delete and declined sections.
 type Gap struct {
 	// Perturbation names the perturbation's variant that is the input of
-	// the case the line marks, or the variant the line marks, for a line
+	// the hypercase the line marks, or the variant the line marks, for a line
 	// of the base's gaps that starts perturbation/<name>/<lang>. It is the
-	// base, the zero InputID, for a line that marks a case of the
+	// base, the zero InputID, for a line that marks a hypercase of the
 	// section's own input.
 	Perturbation InputID
 	// Variants records a line of the base's gaps that starts variant/*: it
-	// marks each hand-written variant's case of its test whose failure
-	// file is the base's case's, byte for byte, where the variant's own
-	// gaps don't mark the case.
+	// marks each hand-written variant's hypercase of its test whose failure
+	// file is the base's hypercase's, byte for byte, where the variant's own
+	// gaps don't mark the hypercase.
 	Variants bool
-	// Test is the test whose case the line marks, or the zero TestID for a
+	// Test is the test whose hypercase the line marks, or the zero TestID for a
 	// line that marks a perturbation's variant itself, whose test is
 	// written AnyTest.
 	Test TestID
@@ -183,7 +183,7 @@ func (g Gap) Lang() string {
 	return g.Test.Lang()
 }
 
-// VariantsMark starts a line of the base's gaps that marks the case of
+// VariantsMark starts a line of the base's gaps that marks the hypercase of
 // its test in each hand-written variant that shares the base's gap, after
 // which one space, the test, one space and the text follow.
 const VariantsMark = Variant + "/*"
@@ -193,12 +193,12 @@ const VariantsMark = Variant + "/*"
 // whatever the test.
 const AnyTest = "*"
 
-// Case names the case the line marks, in a message: the test, after
-// perturbation/<name>/<lang> for a case of a perturbation's variant, or
-// after variant/* for the cases of the hand-written variants that share
+// Hypercase names the hypercase the line marks, in a message: the test, after
+// perturbation/<name>/<lang> for a hypercase of a perturbation's variant, or
+// after variant/* for the hypercases of the hand-written variants that share
 // the base's gap; or, for a line that marks a perturbation's variant, the
 // variant, perturbation/<name>/<lang>, then AnyTest.
-func (g Gap) Case() string {
+func (g Gap) Hypercase() string {
 	switch {
 	case g.MarksVariant():
 		return g.Perturbation.String() + " " + AnyTest
@@ -213,21 +213,21 @@ func (g Gap) Case() string {
 // ParseGaps parses the base's gaps section. Each line is one of these,
 // each space in it one space:
 //
-//   - <test> <text>, which marks the base's case of the test;
+//   - <test> <text>, which marks the base's hypercase of the test;
 //   - perturbation/<name>/<lang> <test> <text>, where the test is one of
-//     the language <lang>, which marks the test's case on the variant of
+//     the language <lang>, which marks the test's hypercase on the variant of
 //     the perturbation <name> that the hypercase of <lang> makes;
 //   - perturbation/<name>/<lang> * <text>, which marks that variant
 //     itself, whatever the test;
-//   - variant/* <test> <text>, which marks the test's case in each
+//   - variant/* <test> <text>, which marks the test's hypercase in each
 //     hand-written variant that shares the base's gap.
 //
 // A test is written <name>/<lang>, as [ParseTestID] takes it, and the
 // text, which says what is right and names the issue it waits on, runs to
 // the end of the line. Text that is empty or starts with a space, a blank
-// line, two lines for one case or one variant, a perturbation's line whose
+// line, two lines for one hypercase or one variant, a perturbation's line whose
 // next word is neither * nor a test of the variant's language, a variant/*
-// line for a test whose base's case no line marks, and an empty section
+// line for a test whose base's hypercase no line marks, and an empty section
 // are each a problem of form.
 func ParseGaps(data []byte) ([]Gap, []Problem) {
 	return ParseGapsIn(Gaps, data)
@@ -236,7 +236,7 @@ func ParseGaps(data []byte) ([]Gap, []Problem) {
 // ParseGapsIn parses the gaps section of the given name: the base's, gaps,
 // or a hand-written variant's, variant/<name>/gaps. Only the base's has
 // lines for perturbations' variants, and variant/* lines: a hand-written
-// variant's marks its own cases. Its problems name the section.
+// variant's marks its own hypercases. Its problems name the section.
 func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	in, _ := SplitInput(section)
 	base := in.IsBase()
@@ -267,7 +267,7 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 		case isVariants:
 			written, text, _ = strings.Cut(text, " ")
 		case isPerturbation:
-			// The next word is the test whose case on the variant the line
+			// The next word is the test whose hypercase on the variant the line
 			// marks, or AnyTest, for the variant itself.
 			written, text, _ = strings.Cut(text, " ")
 			marksVariant = written == AnyTest
@@ -288,33 +288,33 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 		case l == "":
 			ps = append(ps, Problem{Section: section, Line: n, Msg: "the line is blank"})
 		case isPerturbation && !base:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cases. A known gap in a perturbation's variant is a line of the base's gaps", head)})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own hypercases. A known gap in a perturbation's variant is a line of the base's gaps", head)})
 		case isVariants && !base:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cases. A gap the base's hand-written variants share is a line of the base's gaps", head)})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own hypercases. A gap the base's hand-written variants share is a line of the base's gaps", head)})
 		case isPerturbation && notInput != nil:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not perturbation/<name>/<lang> for a perturbation's name and the language of the hypercase that made its variant", head)})
 		case base && underVariant && !isVariants:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not %s: a hand-written variant's own gaps mark its cases", head, VariantsMark)})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not %s: a hand-written variant's own gaps mark its hypercases", head, VariantsMark)})
 		case notTest != nil && isPerturbation:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go; or %s, which marks the variant itself", gapLead(true, head), written, AnyTest)})
 		case notTest != nil:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go", gapLead(isVariants, head), written)})
 		case isPerturbation && !marksVariant && test.Lang() != id.Lang():
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line names %s, then %s, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is %s", head, test, NewTestID(test.Name(), id.Lang()))})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line names %s, then %s, a test of another language: the hypercase that makes a perturbation's variant runs its hypercases, so the test is %s", head, test, NewTestID(test.Name(), id.Lang()))})
 		case text == "":
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line names %s and has no text: say what is right, and the issue it waits on", g.Case())})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line names %s and has no text: say what is right, and the issue it waits on", g.Hypercase())})
 		case text[0] == ' ' && marksVariant:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the %s is followed by more than one space", AnyTest)})
 		case text[0] == ' ':
 			ps = append(ps, Problem{Section: section, Line: n, Msg: "the test is followed by more than one space"})
-		case seen[g.Case()] > 0 && isVariants:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("lines %d and %d are both %s", seen[g.Case()], n, g.Case())})
-		case seen[g.Case()] > 0 && marksVariant:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("lines %d and %d both mark the variant %s", seen[g.Case()], n, g.Perturbation)})
-		case seen[g.Case()] > 0:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("lines %d and %d both mark the case of %s", seen[g.Case()], n, g.Case())})
+		case seen[g.Hypercase()] > 0 && isVariants:
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("lines %d and %d are both %s", seen[g.Hypercase()], n, g.Hypercase())})
+		case seen[g.Hypercase()] > 0 && marksVariant:
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("lines %d and %d both mark the variant %s", seen[g.Hypercase()], n, g.Perturbation)})
+		case seen[g.Hypercase()] > 0:
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("lines %d and %d both mark the hypercase of %s", seen[g.Hypercase()], n, g.Hypercase())})
 		default:
-			seen[g.Case()] = n
+			seen[g.Hypercase()] = n
 			gaps = append(gaps, g)
 		}
 	}
@@ -323,7 +323,7 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	// that line has of its own.
 	for _, g := range gaps {
 		if g.Variants && !named[g.Test] {
-			ps = append(ps, Problem{Section: section, Line: g.Line, Msg: fmt.Sprintf("the line marks the case of %s in each hand-written variant whose failure is the base's, and no line marks the base's case of %s. Add the base's line, or remove this one", g.Test, g.Test)})
+			ps = append(ps, Problem{Section: section, Line: g.Line, Msg: fmt.Sprintf("the line marks the hypercase of %s in each hand-written variant whose failure is the base's, and no line marks the base's hypercase of %s. Add the base's line, or remove this one", g.Test, g.Test)})
 		}
 	}
 	slices.SortStableFunc(ps, func(a, b Problem) int { return cmp.Compare(a.Line, b.Line) })

@@ -88,7 +88,7 @@
 // order. The files pane shows the harness directory's files as a group of
 // their own, after the testdata group, each by its path from the harness
 // directory. The pane highlights the code written by hand as
-// hypercase view highlights a case's files, in its colors, by chroma's
+// hypercase view highlights a hypercase's files, in its colors, by chroma's
 // lexer for a file's name: a Go file, each hand-written section of an
 // archive, by the section's name, and the commands, as shell. Where chroma
 // has a lexer for such code but the code shows as plain text, the site
@@ -1368,7 +1368,7 @@ func (f *file) split() error {
 
 // highlight highlights the file's lines from from to to, to excluded, as
 // a file of the name given, by chroma's lexer for the name's extension, as
-// hypercase view highlights the files of a case. It fails where chroma has
+// hypercase view highlights the files of a hypercase. It fails where chroma has
 // a lexer for the name but the lines show as plain text.
 func (f *file) highlight(from, to int, name string) error {
 	var b strings.Builder
@@ -2139,7 +2139,7 @@ func stepPage(steps []step, i int) string {
 func renderFile(f *file) string {
 	// body is a line's text as HTML, highlighted where it is code. A
 	// highlighted line's tokens take their colors under an element of
-	// class chroma, as a case's files do in hypercase view, one around
+	// class chroma, as a hypercase's files do in hypercase view, one around
 	// them alone: page.CSS's dark theme first takes every span under it
 	// back to the text's color, so the pane's own spans around the text, a
 	// prompt and an archive's line, sit outside it.

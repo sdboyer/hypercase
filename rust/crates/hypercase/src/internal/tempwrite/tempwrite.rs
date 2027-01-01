@@ -28,7 +28,7 @@ pub fn synced(name: &str, data: &[u8]) -> Result<(), jenny::Error> {
 /// a corpus check's findings with what the run gives, and parses a
 /// registry. The rename still means no reader sees part of a file while the
 /// system runs. A sync costs some milliseconds a file on some systems, and
-/// an update of every case writes thousands. Go: Unsynced.
+/// an update of every hypercase writes thousands. Go: Unsynced.
 pub fn unsynced(name: &str, data: &[u8]) -> Result<(), jenny::Error> {
     write(name, data, false)
 }

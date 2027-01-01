@@ -9,11 +9,11 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// TestRanks: changed outcomes come first, then cases that disappeared,
-// then cases whose other files changed under the same outcome, then cases
-// whose inputs file alone changed, then cases that appeared. A case exists
-// where its outcome file does, a case is listed once, at its first rank,
-// and only the cases' files and inputs files are changes.
+// TestRanks: changed outcomes come first, then hypercases that disappeared,
+// then hypercases whose other files changed under the same outcome, then hypercases
+// whose inputs file alone changed, then hypercases that appeared. A hypercase exists
+// where its outcome file does, a hypercase is listed once, at its first rank,
+// and only the hypercases' files and inputs files are changes.
 func TestRanks(t *testing.T) {
 	t.Parallel()
 	for _, tt := range rankCases() {
@@ -58,7 +58,7 @@ func rankModule(archives map[string]string) map[string]string {
 // rankCases are the cases of TestRanks.
 func rankCases() []rankCase {
 	const head = "An input.\n-- in/sheet/A1 --\n1\n"
-	const noCase = "testdata/sheet/x.txtar, out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here."
+	const noHypercase = "testdata/sheet/x.txtar, out/calc/: the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here."
 	return []rankCase{
 		{
 			name: "unchanged",
@@ -93,42 +93,42 @@ func rankCases() []rankCase {
 			want: "bytes changed\n  sheet/x calc/go: passed\n    stderr.txt removed\n    tables/a.csv changed\n    values.txt added\n",
 		},
 		{
-			// A case exists where its outcome file does, so one that gains
+			// A hypercase exists where its outcome file does, so one that gains
 			// its outcome appears, with every file it has.
 			name: "an outcome file added",
 			a:    map[string]string{"x": head + "-- out/calc/go/stdout.txt --\n1\n"},
 			b:    map[string]string{"x": head + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"},
 			want: "appeared\n  sheet/x calc/go: passed\n    stdout.txt added\n",
-			text: [2]string{noCase, ""},
+			text: [2]string{noHypercase, ""},
 		},
 		{
 			name: "an outcome file removed",
 			a:    map[string]string{"x": head + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"},
 			b:    map[string]string{"x": head + "-- out/calc/go/stdout.txt --\n2\n"},
 			want: "disappeared\n  sheet/x calc/go: passed\n    stdout.txt removed\n",
-			text: [2]string{"", noCase},
+			text: [2]string{"", noHypercase},
 		},
 		{
-			name: "files with no outcome file are no case's",
+			name: "files with no outcome file are no hypercase's",
 			a:    map[string]string{"x": head + "-- out/calc/go/stdout.txt --\n1\n"},
 			b:    map[string]string{"x": head + "-- out/calc/go/stdout.txt --\n2\n"},
 			want: "",
-			text: [2]string{noCase, noCase},
+			text: [2]string{noHypercase, noHypercase},
 		},
 		{
-			name: "a perturbation's inputs are no case's files",
+			name: "a perturbation's inputs are no hypercase's files",
 			a:    map[string]string{"x": head + "-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"},
 			b:    map[string]string{"x": head + "-- perturbation/doubled/go/delete --\nsheet/B1\n-- perturbation/doubled/go/in/sheet/A1 --\n3\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"},
 			want: "",
 		},
 		{
-			name: "a test's case appears in an input",
+			name: "a test's hypercase appears in an input",
 			a:    map[string]string{"x": head + "-- out/calc/go/outcome --\npassed\n"},
 			b:    map[string]string{"x": head + "-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n-- out/evaluate/go/values.txt --\nA1 1\n"},
 			want: "appeared\n  sheet/x evaluate/go: passed\n    values.txt added\n",
 		},
 		{
-			name: "a variant's case disappears",
+			name: "a variant's hypercase disappears",
 			a: map[string]string{"x": head + "-- out/calc/go/outcome --\npassed\n" +
 				"-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n" +
 				"-- variant/two/out/calc/go/outcome --\npassed\n-- variant/two/out/calc/go/stdout.txt --\n2\n"},
@@ -136,7 +136,7 @@ func rankCases() []rankCase {
 			want: "disappeared\n  sheet/x/variant/two calc/go: passed\n    stdout.txt removed\n",
 		},
 		{
-			name: "a perturbation's case changes",
+			name: "a perturbation's hypercase changes",
 			a:    map[string]string{"x": head + "-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"},
 			b:    map[string]string{"x": head + "-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\nskipped no formulas\n"},
 			want: "outcome changed\n  sheet/x/perturbation/doubled/go calc/go: passed -> skipped no formulas\n",
@@ -170,7 +170,7 @@ func rankCases() []rankCase {
 			want: "appeared\n  sheet/x calc/go: passed\n  sheet/x/variant/v calc/go: passed\n  sheet/x/perturbation/t/go calc/go: passed\n  sheet/x-and calc/go: passed\n",
 		},
 		{
-			name: "an input's description, inputs, flaws and gaps are no case's files",
+			name: "an input's description, inputs, flaws and gaps are no hypercase's files",
 			a:    map[string]string{"x": head + "-- out/calc/go/outcome --\npassed\n"},
 			b: map[string]string{"x": "Another description.\n-- in/sheet/A1 --\n2\n-- flaws --\ncircular\n" +
 				"-- gaps --\ncalc/go Waits on sheets#1.\n-- out/calc/go/outcome --\npassed\n"},
@@ -215,12 +215,12 @@ func productRegistry() registry.Registry {
 }
 
 // TestProducts: a file morphism's product, under via/<morphism>/<lang>/, is
-// files of the morphism's case, each shown as via/<morphism>/<lang>/<path>,
-// after the case's own files. A change to the product alone ranks the
-// morphism's case bytes changed, and each case past the morphism ranks on
+// files of the morphism's hypercase, each shown as via/<morphism>/<lang>/<path>,
+// after the hypercase's own files. A change to the product alone ranks the
+// morphism's hypercase bytes changed, and each hypercase past the morphism ranks on
 // its own files. An inputs file names a product's file without the
 // language, and the report shows each such name, of a file or of a range's
-// section, as the archive names the section, in the case's language, in a
+// section, as the archive names the section, in the hypercase's language, in a
 // change and in a problem alike. problemsText is the problems section
 // --format text writes, where text[i] is the problem at c[i], if any. The
 // report lists b's problems before a's.
@@ -240,8 +240,8 @@ func problemsText(c []string, text [2]string) string {
 func TestProducts(t *testing.T) {
 	t.Parallel()
 	const head = "A CSV.\n-- in/csv/x.csv --\n4\n"
-	const noCaseProduct = "testdata/csv/x.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here."
-	const noCaseFilesProduct = "testdata/csv/x.txtar, out/import/ and via/import/: the case has files and its product, and no outcome file. A case exists where its outcome file does, so the report shows no case here."
+	const noHypercaseProduct = "testdata/csv/x.txtar, via/import/: the archive commits a product and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here."
+	const noHypercaseFilesProduct = "testdata/csv/x.txtar, out/import/ and via/import/: the archive commits files and a product, and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here."
 	passed := func(product string) string {
 		return head + "-- via/import/go/sheet/A1 --\n" + product + "\n-- out/import/go/outcome --\npassed\n"
 	}
@@ -261,7 +261,7 @@ func TestProducts(t *testing.T) {
 			want: "bytes changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
-			name: "the product and a case past the morphism, each its own case's",
+			name: "the product and a hypercase past the morphism, each its own hypercase's",
 			a:    passed("4") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n",
 			b:    passed("5") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n5\n",
 			want: "bytes changed\n  csv/x calc/go: passed\n    stdout.txt changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n",
@@ -281,7 +281,7 @@ func TestProducts(t *testing.T) {
 				"  csv/x import/go: passed -> passed; codes C101\n    error.txt added\n    via/import/sheet/A1 removed\n",
 		},
 		{
-			name: "the case's own files, then its product's",
+			name: "the hypercase's own files, then its product's",
 			a:    passed("4"),
 			b:    passed("5") + "-- out/import/go/zz.txt --\nz\n",
 			want: "bytes changed\n  csv/x import/go: passed\n    zz.txt added\n    via/import/sheet/A1 changed\n",
@@ -295,7 +295,7 @@ func TestProducts(t *testing.T) {
 			want: "bytes changed\n  csv/x/variant/v import/go: passed\n    via/import/sheet/A1 changed\n  csv/x/perturbation/t/go import/go: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
-			name: "a morphism's case appears with its product",
+			name: "a morphism's hypercase appears with its product",
 			a:    head,
 			b:    passed("4"),
 			want: "appeared\n  csv/x import/go: passed\n    via/import/sheet/A1 added\n",
@@ -312,7 +312,7 @@ func TestProducts(t *testing.T) {
 			a:    passed("4") + "-- out/import/go/inputs --\nvia/import/sheet/A1\n",
 			b:    passed("4") + "-- out/import/go/inputs --\n",
 			want: "ranges changed\n  csv/x import/go: passed\n",
-			text: [2]string{"", "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the case, so the report shows no ranges for it."},
+			text: [2]string{"", "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the hypercase, so the report shows no ranges for it."},
 		},
 		{
 			// A range into a product is shown as the inputs file names
@@ -330,29 +330,29 @@ func TestProducts(t *testing.T) {
 			text: [2]string{"", "testdata/csv/x.txtar, out/calc/inputs: the inputs file maps stdout.txt to via/import/sheet/B1, and the archive holds no section via/import/sheet/B1, so the report shows no lines of the range."},
 		},
 		{
-			// A case exists where its outcome file does, its product's
+			// A hypercase exists where its outcome file does, its product's
 			// files included.
-			name:    "a product with no outcome file is no case's",
+			name:    "a product with no outcome file is no hypercase's",
 			a:       head + "-- via/import/go/sheet/A1 --\n4\n",
 			b:       head + "-- via/import/go/sheet/A1 --\n5\n",
 			want:    "",
-			problem: "<code>testdata/csv/x.txtar, via/import/</code>: the case has its product and no outcome file.",
-			text:    [2]string{noCaseProduct, noCaseProduct},
+			problem: "<code>testdata/csv/x.txtar, via/import/</code>: the archive commits a product and no outcome file.",
+			text:    [2]string{noHypercaseProduct, noHypercaseProduct},
 		},
 		{
 			name:    "nor are files and a product",
 			a:       head + "-- out/import/go/error.txt --\nno\n-- via/import/go/sheet/A1 --\n4\n",
 			b:       head + "-- out/import/go/error.txt --\nno\n-- via/import/go/sheet/A1 --\n5\n",
 			want:    "",
-			problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the case has files and its product, and no outcome file.",
-			text:    [2]string{noCaseFilesProduct, noCaseFilesProduct},
+			problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the archive commits files and a product, and no outcome file.",
+			text:    [2]string{noHypercaseFilesProduct, noHypercaseFilesProduct},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			g := gittest.New(t)
 			// csv's corpus type lists the perturbation t, owned, which a
-			// case's variant is of.
+			// hypercase's variant is of.
 			reg := productRegistry()
 			reg.Types[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Changes the CSV.", Owned: true}}
 			var revs [2]map[string]string
@@ -375,7 +375,7 @@ func TestProducts(t *testing.T) {
 
 // TestProductsOwnerMoved: a file under via/<morphism>/ in the harness
 // directory of a package that owned a file morphism before another took
-// it, which no update writes, takes nothing from the morphism's case,
+// it, which no update writes, takes nothing from the morphism's hypercase,
 // where a registry declares the file morphism over the corpus: the report
 // compares the product its owner's harness directory has, and says it
 // leaves the other file out, with no word of the product.
@@ -410,9 +410,9 @@ func TestProductsOwnerMoved(t *testing.T) {
 // TestProductsLeftOut: at a revision whose registries declare a morphism
 // as no file morphism, no update writes the morphism's product, so the
 // report leaves out each file of it in a harness directory, and compares
-// no product of its case with the other revision's, either way round, nor
+// no product of its hypercase with the other revision's, either way round, nor
 // the maps of its inputs file under via/<morphism>/: a product only one
-// revision places is no change of its case. The report says so, as a
+// revision places is no change of its hypercase. The report says so, as a
 // problem at that revision, on the page and in the plain text.
 func TestProductsLeftOut(t *testing.T) {
 	t.Parallel()
@@ -432,13 +432,13 @@ func TestProductsLeftOut(t *testing.T) {
 			mods[tt.at][regPath(".")] = regIn(".", plain)
 			g := gittest.New(t)
 			c := revisions(t, g, mods[0], mods[1])
-			want := "problems\n  at " + c[tt.at] + "\n    testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.\n"
+			want := "problems\n  at " + c[tt.at] + "\n    testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its hypercase's product. Delete it, or run hypercase strip, which removes it.\n"
 			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant the problem, and no change:\n%s", got, want)
 			}
 			ps := section(t, ok(t, g, "", "report", c[0], c[1]), `<section id="problems">`, "</section>")
 			holds(t, "the problems", ps, `<h3>At <span class="rev">`+c[tt.at]+`</span></h3>`,
-				"<code>testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>")
+				"<code>testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its hypercase&#39;s product. Delete it, or run hypercase strip, which removes it.</li>")
 			lacks(t, "the problems", ps, `<h3>At <span class="rev">`+c[1-tt.at]+`</span></h3>`)
 		})
 	}

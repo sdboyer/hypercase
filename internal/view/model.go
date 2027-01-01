@@ -6,7 +6,7 @@
 // page reads, but the highlighting of its sections, which package page
 // derives from it.
 //
-// Every field is derived from registries and cases: one revision's, and,
+// Every field is derived from registries and hypercases: one revision's, and,
 // for Changes, a base revision's as well. Nothing in a Model is written by
 // hand, and nothing in it depends on map iteration order, so one revision
 // gives one Model, and one Model gives the same bytes.
@@ -37,24 +37,24 @@ type Model struct {
 	Packages []Package `json:"packages"`
 	// CrossChecks are the cross-checks the registries list, by package, then by
 	// name, then those hypercase has built in, by name, each with what the
-	// committed cases say of it.
+	// committed hypercases say of it.
 	CrossChecks []CrossCheck `json:"crossChecks"`
 	Flaws       []Flaw       `json:"flaws"` // by name
 	// Types are the nodes of the type graph, by depth, then ID.
 	Types []Type `json:"types"`
 	// Tests are every suite and morphism the registries list, and every
-	// test a case or a gap names that none lists, by name.
+	// test a hypercase or a gap names that none lists, by name.
 	Tests []Test `json:"tests"`
 	// Corpora are the corpora the registries declare, by directory, each
 	// with its matrix.
 	Corpora []Corpus `json:"corpora"`
 	// Archives are the archives of the corpora, by path, each with its
-	// sections, which cases' files, inputs and ranges name.
+	// sections, which hypercases' files, inputs and ranges name.
 	Archives []Archive `json:"archives"`
-	// Matrix is the corpora's hypercases, derived from the rest of the
+	// Matrix is the corpora's cases, derived from the rest of the
 	// model by NewMatrix.
 	Matrix *Matrix `json:"matrix"`
-	// Changes are what changed in the hypercases since a base revision,
+	// Changes are what changed in the cases since a base revision,
 	// for a view asked to compare two, and nil for one that isn't.
 	Changes *Changes `json:"changes,omitempty"`
 	// Todo is what a person has to do about the revision, or about the
@@ -75,13 +75,13 @@ type Rev struct {
 
 // A Problem is one the report's loader found: where, as a file, then the
 // section and line in it, from the top of the repository, or "" for the
-// corpus root as a whole; and what it is. Case is the address of the case
-// a gap marks that ran nothing (Case.Misplaced), where that is the
+// corpus root as a whole; and what it is. Hypercase is the address of the hypercase
+// a gap marks that ran nothing (Hypercase.Misplaced), where that is the
 // problem, and otherwise "".
 type Problem struct {
-	Where string `json:"where"`
-	Msg   string `json:"msg"`
-	Case  string `json:"case,omitempty"`
+	Where     string `json:"where"`
+	Msg       string `json:"msg"`
+	Hypercase string `json:"hypercase,omitempty"`
 }
 
 // Text is text that may link to issues, through the project's link
@@ -122,10 +122,10 @@ type Check struct {
 }
 
 // A CrossCheck is a cross-check: one a registry lists, two or more tests,
-// by name or by pattern, whose cases of each input commit the same files; or
+// by name or by pattern, whose hypercases of each input commit the same files; or
 // one hypercase has built in, for each test name that two or more languages
-// run over a corpus, since a test of one name is one test, so each of its
-// cases commits the same files in every language that runs it. Its groups'
+// run over a corpus, since a test of one name is one test, so on each variant
+// its hypercases in every language that runs it commit the same files. Its groups'
 // standings are computed from the committed files, as the run computes
 // them, and not read from the cross-check's findings.
 type CrossCheck struct {
@@ -145,7 +145,7 @@ type CrossCheck struct {
 	// runs them, in the order of their owners' registries.
 	Tests []string `json:"tests"`
 	// Files are the files it compares, by path under out/<test>/, sorted.
-	// It compares every file of a case where it lists none, as a built-in
+	// It compares every file of a hypercase where it lists none, as a built-in
 	// one does, a file morphism's product among them.
 	Files []string `json:"files"`
 	// Groups are the groups of tests it pairs, as crosscheck.Pairs gives
@@ -158,54 +158,54 @@ type CrossCheck struct {
 type CrossCheckGroup struct {
 	// Tests are the group's tests, in the order of the cross-check's.
 	Tests []string `json:"tests"`
-	// Inputs are the inputs that some test of the group has a case of, in
+	// Inputs are the inputs that some test of the group has a hypercase of, in
 	// the order of the corpora's rows, by the first test's input, each with
 	// its standing.
 	Inputs []CrossCheckInput `json:"inputs"`
 }
 
 // A CrossCheckInput is one input's standing under a cross-check: the
-// standing of the group's tests' cases of the input, or, for a built-in
-// cross-check over a perturbation's variants, of each test's case of the
+// standing of the group's tests' hypercases of the input, or, for a built-in
+// cross-check over a perturbation's variants, of each test's hypercase of the
 // variant its language's perturbation of one name makes.
 type CrossCheckInput struct {
-	// Inputs are the input of each test's case, as Row.Input gives it, in
+	// Inputs are the input of each test's hypercase, as Row.Input gives it, in
 	// the order of the group's tests: the same input for every test but for
 	// a built-in cross-check over a perturbation's variants, whose inputs
 	// are each language's variant.
 	Inputs []string `json:"inputs"`
-	// Standing is "agrees", where every test of the group has a case of
-	// the input and the cases commit the same files; "differs", where
-	// every test has a case and some file is not the same in all of them,
+	// Standing is "agrees", where every test of the group has a hypercase of
+	// the input and the hypercases commit the same files; "differs", where
+	// every test has a hypercase and some file is not the same in all of them,
 	// or, for a built-in cross-check, where some file is not the same in
-	// all the cases there are; "unpaired", where some tests have a case
-	// and others have none, and, for a built-in cross-check, the cases
+	// all the hypercases there are; "unpaired", where some tests have a hypercase
+	// and others have none, and, for a built-in cross-check, the hypercases
 	// there are commit the same files; or, for a built-in cross-check,
-	// "exempt", where gaps leave fewer than two cases to compare. A
-	// built-in cross-check leaves out each case a gap marks, or whose
+	// "exempt", where gaps leave fewer than two hypercases to compare. A
+	// built-in cross-check leaves out each hypercase a gap marks, or whose
 	// variant a gap marks, which says that language's files are wrong, and
-	// gives the standing of the cases no gap marks.
+	// gives the standing of the hypercases no gap marks.
 	Standing string `json:"standing"`
 	// Detail is the files that differ, by path under out/<test>/, for an
-	// input that differs; the tests with no case, for one that is
-	// unpaired; and the tests whose case a gap marks, or whose case's
+	// input that differs; the tests with no hypercase, for one that is
+	// unpaired; and the tests whose hypercase a gap marks, or whose hypercase's
 	// variant, for one that is exempt. It is empty for one that agrees.
 	Detail []string `json:"detail"`
 	// Product is the files of a file morphism's product that differ, by
 	// path under via/<test>/, for an input of a built-in cross-check that
 	// differs, and empty otherwise.
 	Product []string `json:"product"`
-	// Unwritten is the tests with no case, whose language's update hasn't
+	// Unwritten is the tests with no hypercase, whose language's update hasn't
 	// written one, for an input of a built-in cross-check that differs
-	// among the cases there are, and empty otherwise.
+	// among the hypercases there are, and empty otherwise.
 	Unwritten []string `json:"unwritten"`
-	// Marked is the tests whose case a gap marks, or whose case's variant,
+	// Marked is the tests whose hypercase a gap marks, or whose hypercase's variant,
 	// which the comparison leaves out, for an input of a built-in
 	// cross-check that isn't exempt, and empty otherwise.
 	Marked []string `json:"marked"`
 	// ByVariant is the tests, of those a gap marks, in Detail or Marked,
-	// whose case's variant a gap marks, a perturbation's variant, and no
-	// gap marks the case.
+	// whose hypercase's variant a gap marks, a perturbation's variant, and no
+	// gap marks the hypercase.
 	ByVariant []string `json:"byVariant"`
 }
 
@@ -262,7 +262,7 @@ const (
 )
 
 // A Test is a suite or a morphism, as the registries declare it, with what
-// its cases reach. Wherever the model names a test, a morphism among them,
+// its hypercases reach. Wherever the model names a test, a morphism among them,
 // it writes the test's Name.
 type Test struct {
 	// Name is the test as an archive and an address write it: its name,
@@ -275,7 +275,7 @@ type Test struct {
 	// names a morphism of the test's language with.
 	Lang string `json:"lang"`
 	// Kind is Morphism or Suite, or "" for a test no registry lists, which
-	// a case or a gap names.
+	// a hypercase or a gap names.
 	Kind        string `json:"kind"`
 	Description Text   `json:"description"`
 	// Owner is the directory of the package that owns the test, or "" where
@@ -297,7 +297,7 @@ type Test struct {
 	File       bool   `json:"file"`
 	ProductDir string `json:"productDir,omitempty"`
 	// Corpora are the corpus directories the test runs over, or, for a
-	// test no registry lists, which runs over none, those its cases and
+	// test no registry lists, which runs over none, those its hypercases and
 	// gaps name.
 	Corpora []string `json:"corpora"`
 	// Paths are the morphisms the test's input passes through from each of
@@ -314,8 +314,8 @@ type Test struct {
 	Outputs      []Output    `json:"outputs"`
 	ProductFiles []Output    `json:"productFiles"`
 	Classifier   *Classifier `json:"classifier"`
-	// EndStates are every outcome the test's cases could reach, and
-	// every one they do reach, each with how many cases reach it.
+	// EndStates are every outcome the test's hypercases could reach, and
+	// every one they do reach, each with how many hypercases reach it.
 	EndStates []EndState `json:"endStates"`
 }
 
@@ -332,7 +332,7 @@ func testIDs(models ...*Model) map[string]archive.TestID {
 
 // NoProbe reports whether a registry declares the test and says it has no
 // probe: a morphism, or a suite whose registry records none. No
-// case of such a test is skipped, so the run runs it on a case whose
+// hypercase of such a test is skipped, so the run runs it on a hypercase whose
 // outcome says skipped, and fails that outcome.
 func (c Test) NoProbe() bool {
 	return c.Kind == Morphism || c.Kind == Suite && c.Probe != nil && !*c.Probe
@@ -360,17 +360,17 @@ type Classifier struct {
 	Description Text   `json:"description"`
 }
 
-// The bases of an end state: what says a test's cases can reach it.
+// The bases of an end state: what says a test's hypercases can reach it.
 const (
-	// Possible is a state the registries say a case can reach: passed,
+	// Possible is a state the registries say a hypercase can reach: passed,
 	// failed and panicked always; stopped at each morphism on its paths;
 	// skipped for a suite whose registry records a probe.
 	Possible = "possible"
-	// Reached is a state known only because some case reaches it: the
-	// codes of an error a case wrote, since no registry lists the codes a
+	// Reached is a state known only because some hypercase reaches it: the
+	// codes of an error a hypercase wrote, since no registry lists the codes a
 	// test's errors can have.
 	Reached = "reached"
-	// Unpredicted is a state some case reaches though the registries say
+	// Unpredicted is a state some hypercase reaches though the registries say
 	// none can: codes where the test declares no error.txt, or where the
 	// project supplies no Codes; stopped at a morphism on none of its
 	// paths; skipped in a morphism's test or in a suite's whose registry
@@ -378,19 +378,19 @@ const (
 	Unpredicted = "unpredicted"
 )
 
-// An EndState is one outcome a test's cases can reach.
+// An EndState is one outcome a test's hypercases can reach.
 type EndState struct {
 	// State is an outcome's state, the test's verdict. Codes are the codes
-	// of the error a passed or a failed case wrote, where the state is that
-	// set of codes', and Morphism a stopped case's morphism. Each case
+	// of the error a passed or a failed hypercase wrote, where the state is that
+	// set of codes', and Morphism a stopped hypercase's morphism. Each hypercase
 	// reaches one end state.
 	State    string   `json:"state"`
 	Codes    []string `json:"codes,omitempty"`
 	Morphism string   `json:"morphism,omitempty"`
 	// Basis is Possible, Reached or Unpredicted.
 	Basis string `json:"basis"`
-	// Cases is how many of the test's cases reach the state.
-	Cases int `json:"cases"`
+	// Hypercases is how many of the test's hypercases reach the state.
+	Hypercases int `json:"hypercases"`
 }
 
 // A Corpus is one corpus directory, with its matrix.
@@ -475,8 +475,8 @@ type Row struct {
 	// Input is its name, as subtests and the report give it, and ID the
 	// address it writes out, as the loader built it, which the view reads
 	// the input's corpus, archive and variant from.
-	Input string         `json:"input"`
-	ID    archive.CaseID `json:"-"`
+	Input string              `json:"input"`
+	ID    archive.HypercaseID `json:"-"`
 	// Archive is its archive's path, and Prefix the prefix of its sections
 	// there: "" for the base, variant/<name>/ or
 	// perturbation/<name>/<lang>/.
@@ -497,11 +497,11 @@ type Row struct {
 	// none of the variant's in/, delete and declined sections, so the
 	// update writes the variant as though no gap marked it. A gap that is
 	// neither is a known gap.
-	Gap           Text   `json:"gap,omitempty"`
-	GapClosed     bool   `json:"gapClosed,omitempty"`
-	GapUnrecorded bool   `json:"gapUnrecorded,omitempty"`
-	Cases         []Case `json:"cases"` // in the corpus's order of tests
-	// Stages are the stages of its cases' paths, as AddStages makes them.
+	Gap           Text        `json:"gap,omitempty"`
+	GapClosed     bool        `json:"gapClosed,omitempty"`
+	GapUnrecorded bool        `json:"gapUnrecorded,omitempty"`
+	Hypercases    []Hypercase `json:"hypercases"` // in the corpus's order of tests
+	// Stages are the stages of its hypercases' paths, as AddStages makes them.
 	Stages []Stage `json:"stages"`
 }
 
@@ -512,49 +512,49 @@ type Stated struct {
 	How  string `json:"how,omitempty"`
 }
 
-// A Case is one that exists, or that a gap marks.
-type Case struct {
+// A Hypercase is one that exists, or that a gap marks.
+type Hypercase struct {
 	// Test is its test's Name, and TestID the test as the loader built
 	// it.
 	Test   string         `json:"test"`
 	TestID archive.TestID `json:"-"`
-	// Present says the case exists: its outcome file does.
+	// Present says the hypercase exists: its outcome file does.
 	Present bool `json:"present"`
 	// Outcome is its outcome file on one line, its lines joined by "; ";
 	// State, Codes, Reads and Detail are as the outcome's parser gives
-	// them: the test's verdict, the codes of the error the case wrote, the
+	// them: the test's verdict, the codes of the error the hypercase wrote, the
 	// flaws its input states that its test read, and the state's detail.
 	Outcome string   `json:"outcome"`
 	State   string   `json:"state"`
 	Codes   []string `json:"codes"`
 	Reads   []string `json:"reads"`
 	Detail  string   `json:"detail"`
-	// Gap is the text of the gap that marks the case, and KnownGap
+	// Gap is the text of the gap that marks the hypercase, and KnownGap
 	// records that it marks one that exists and ran, which the run doesn't
 	// fail as committed: a known gap. Misplaced records
 	// that it marks one that ran nothing: one the probe skipped, or where
-	// the input stopped. A gap marks a case whose test fails, so the
+	// the input stopped. A gap marks a hypercase whose test fails, so the
 	// run refuses such a gap, and it is a problem with the archive, not
 	// a known gap, which Model.Problems names.
 	Gap       Text `json:"gap"`
 	KnownGap  bool `json:"knownGap"`
 	Misplaced bool `json:"misplaced,omitempty"`
 	// Shared records that the gap is a variant/* gap of the
-	// base's, which marks the case of a hand-written variant whose
-	// committed failure file is the base's case's.
+	// base's, which marks the hypercase of a hand-written variant whose
+	// committed failure file is the base's hypercase's.
 	Shared bool `json:"shared,omitempty"`
-	// Closed records that a gap marks a case whose test passed: a
+	// Closed records that a gap marks a hypercase whose test passed: a
 	// gap that is closed, which the run fails until the gap is removed.
 	Closed bool `json:"closed,omitempty"`
-	// Fails records that the run fails the case as it is committed: its
+	// Fails records that the run fails the hypercase as it is committed: its
 	// outcome says failed or panicked, the test's own verdict, and no gap
 	// marks it; it says skipped under a test with no probe
 	// (Test.NoProbe), which the run runs, whether or not a gap marks
 	// it; or a gap marks it and it says passed, a gap that is
 	// closed, until the gap is removed.
 	Fails bool `json:"fails"`
-	// Files are its files under out/<test>/, less outcome and, for a case
-	// that ran, inputs, which a case that didn't run has none of, and
+	// Files are its files under out/<test>/, less outcome and, for a hypercase
+	// that ran, inputs, which a hypercase that didn't run has none of, and
 	// Product a file morphism's product's under via/<test>/, each by
 	// path.
 	// A known gap's failure file, its test's failure text, is among
@@ -564,7 +564,7 @@ type Case struct {
 	// Inputs is its inputs file, where it has one that parses: the
 	// reverse map of each of its files, by path.
 	Inputs []Map `json:"inputs"`
-	// Address names the case as a page's link does: its row's input, then
+	// Address names the hypercase as a page's link does: its row's input, then
 	// #, then its test, as sheet/twice/variant/cycle#resolve/go.
 	Address string `json:"address"`
 	// Paths are its paths, each the IDs of its row's stages its input
@@ -572,7 +572,7 @@ type Case struct {
 	// each morphism's, the test's. A test has one path from a corpus, but
 	// for a test that records none, which has one with no morphisms.
 	Paths [][]string `json:"paths"`
-	// Neighbours are the addresses of the nearest cases a page opens above
+	// Neighbours are the addresses of the nearest hypercases a page opens above
 	// it, below it, before it and after it in the matrix, or, given
 	// Changes, the nearest that changed, as Navigate finds them, each ""
 	// where there is none; nil where Navigate didn't find them.
@@ -584,12 +584,12 @@ type Map struct {
 	// Path is the file's path under out/<test>/, or a product's file as
 	// via/<test>/<path>, as the inputs file names it.
 	Path string `json:"path"`
-	// All records that it depends on all of its case's inputs.
+	// All records that it depends on all of its hypercase's inputs.
 	All    bool    `json:"all"`
 	Ranges []Range `json:"ranges"`
 }
 
-// A Range is lines of one section of the case's archive: Start and End,
+// A Range is lines of one section of the hypercase's archive: Start and End,
 // from 1, End included, or both 0 for the whole section. Bad says why the
 // view shows no lines of it, where it names a section the archive doesn't
 // hold, or lines its section doesn't, as a problem says too.
@@ -612,7 +612,7 @@ type Archive struct {
 // A Section is one section of an archive. Data is its bytes, or, where
 // they aren't UTF-8, which a JSON string can't hold, their base64, and
 // Base64 records that it is. Dropped records that the loader leaves the
-// section out of every input and case, as a problem says.
+// section out of every input and hypercase, as a problem says.
 type Section struct {
 	Name    string `json:"name"`
 	Data    string `json:"data"`

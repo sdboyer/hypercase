@@ -1,5 +1,5 @@
-$ edit testdata/script/write-error.txtar  # a case whose morphism misuses T
-$ edit testdata/script/stdout.txtar  # a case whose morphism misuses T
+$ edit testdata/script/write-error.txtar  # a hypercase whose morphism misuses T
+$ edit testdata/script/stdout.txtar  # a hypercase whose morphism misuses T
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
@@ -9,14 +9,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     script/stdout: A morphism that misuses T: stdout.
         parse: Parses the script, as its parse/ tree says.
         The morphism parse called Stdout, and a morphism writes no stdout.txt.
-        Fix the morphism: what it writes to Stderr is its stderr.txt. An update writes nothing for this case.
+        Fix the morphism: what it writes to Stderr is its stderr.txt. An update writes nothing for this hypercase.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     script/write-error: A morphism that misuses T: write-error.
         parse: Parses the script, as its parse/ tree says.
         The morphism parse called WriteError, and a morphism's error is the one its Run returns.
-        Fix the morphism. An update writes nothing for this case.
+        Fix the morphism. An update writes nothing for this hypercase.
     what ran, in order:
         calc ran on both
         parse ran on both
@@ -109,14 +109,14 @@ $ go test  # ladder
     script/stdout: A morphism that misuses T: stdout.
         parse: Parses the script, as its parse/ tree says.
         The morphism parse called Stdout, and a morphism writes no stdout.txt.
-        Fix the morphism: what it writes to Stderr is its stderr.txt. An update writes nothing for this case.
+        Fix the morphism: what it writes to Stderr is its stderr.txt. An update writes nothing for this hypercase.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/write-error: A morphism that misuses T: write-error.
         parse: Parses the script, as its parse/ tree says.
         The morphism parse called WriteError, and a morphism's error is the one its Run returns.
-        Fix the morphism. An update writes nothing for this case.
+        Fix the morphism. An update writes nothing for this hypercase.
     what ran, in order:
         calc ran on both
         parse ran on both

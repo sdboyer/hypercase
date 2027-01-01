@@ -1,16 +1,16 @@
 // Ported from github.com/sdboyer/hypercase/closing.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// A case's failure is a list of notes, each one problem of the case: its
+// A hypercase's failure is a list of notes, each one problem of the hypercase: its
 // body says what is wrong, and its last line, its closing, what to do. One
 // function, close, gives every closing, from what the package's update does
-// with the case, as the staging tells: the note's own default where the
-// update does with the case what this run does, what the update does where
+// with the hypercase, as the staging tells: the note's own default where the
+// update does with the hypercase what this run does, what the update does where
 // it does otherwise, and that the package can't tell where it doesn't own
-// every file morphism on the case's path. A note's default is all a
+// every file morphism on the hypercase's path. A note's default is all a
 // message site gives of its closing, and report, which takes the notes and
-// the staging, is the one way a case's notes fail its test. The notes of a
-// perturbation's variant that are about no one case close on their
+// the staging, is the one way a hypercase's notes fail its test. The notes of a
+// perturbation's variant that are about no one hypercase close on their
 // defaults, and fail the variant's test through report too.
 
 use std::sync::{Arc, RwLock};
@@ -20,44 +20,46 @@ use serde::{Deserialize, Serialize};
 
 use crate::archive::{Name, Outcome};
 use crate::internal::json;
-use crate::run::{AnInput, CaseResult, ERROR_FILE, INPUTS_FILE, OUTCOME_FILE, Runner, and_list};
+use crate::run::{
+    AnInput, ERROR_FILE, HypercaseResult, INPUTS_FILE, OUTCOME_FILE, Runner, and_list,
+};
 use crate::stages::UpdateFate;
 use crate::suite::{RegisteredMorphism, Test};
 use crate::toolchain::ROOT_POSSESSIVE;
 
-pub use choke::CaseFailure;
+pub use choke::HypercaseFailure;
 pub(crate) use choke::report;
 
 /// What a note is about, which decides what its closing says when the
-/// update does otherwise with the case than this run. Go: noteKind, ten
+/// update does otherwise with the hypercase than this run. Go: noteKind, ten
 /// iota constants, whose values the discriminants keep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NoteKind {
-    /// What the case's run, its code, its test, its probe or the project's
+    /// What the hypercase's run, its code, its test, its probe or the project's
     /// hooks did wrong on the input, a failure of its test among them. Go:
     /// aboutFault.
     Fault = 0,
-    /// A file the case made, or a file morphism's product file, that
+    /// A file the hypercase made, or a file morphism's product file, that
     /// differs from its golden or has none. Go: aboutFile.
     File = 1,
-    /// The case's outcome, which differs from its golden or has none. Go:
+    /// The hypercase's outcome, which differs from its golden or has none. Go:
     /// aboutOutcome.
     Outcome = 2,
-    /// A file the case commits under out/<test>/<lang>/ that this run doesn't
+    /// A file the hypercase commits under out/<test>/<lang>/ that this run doesn't
     /// produce. Go: aboutOrphan.
     Orphan = 3,
     /// A file of a file morphism's committed product that this run of the
     /// morphism doesn't make. Go: aboutProductOrphan.
     ProductOrphan = 4,
-    /// A gap that marks a case that ran nothing. Go: aboutGap.
+    /// A gap that marks a hypercase that ran nothing. Go: aboutGap.
     Gap = 5,
-    /// A gap that marks a case whose test passes. Go: aboutClosed.
+    /// A gap that marks a hypercase whose test passes. Go: aboutClosed.
     Closed = 6,
-    /// A probe's fault in a case that ran nothing: it said the input isn't
+    /// A probe's fault in a hypercase that ran nothing: it said the input isn't
     /// for it with no reason, or with one an outcome can't hold, so the
-    /// case has no outcome. Go: aboutProbeFault.
+    /// hypercase has no outcome. Go: aboutProbeFault.
     ProbeFault = 7,
-    /// A case a gap marks, other than a closed gap, whose run
+    /// A hypercase a gap marks, other than a closed gap, whose run
     /// differs from its committed files, or that lacks an outcome. Go:
     /// aboutKnownGap.
     KnownGap = 8,
@@ -66,10 +68,10 @@ pub(crate) enum NoteKind {
     /// where the perturbation declines the base; or its declined section,
     /// which is missing or differs where the perturbation declines the base,
     /// or is written where it makes the variant. Such a note is about no
-    /// one case. Go: aboutInputs.
+    /// one hypercase. Go: aboutInputs.
     Inputs = 9,
-    /// A `variant/*` line of the base's gaps that marks no case of a
-    /// hand-written variant. Such a note is about no one case. Go:
+    /// A `variant/*` line of the base's gaps that marks no hypercase of a
+    /// hand-written variant. Such a note is about no one hypercase. Go:
     /// aboutVariantsGap.
     VariantsGap = 10,
 }
@@ -91,8 +93,8 @@ pub(crate) const NOTE_KINDS: [&str; 11] = [
     "variantsGap",
 ];
 
-/// One problem of a case: `body` says what is wrong, and `def` what to do
-/// when the update does with the case what this run does. `file` is the
+/// One problem of a hypercase: `body` says what is wrong, and `def` what to do
+/// when the update does with the hypercase what this run does. `file` is the
 /// section a note about one file is about, which a closing may say the
 /// update leaves, removes or may still write.
 #[derive(Clone)]
@@ -103,7 +105,7 @@ pub(crate) struct Note {
     pub(crate) def: Closing,
 }
 
-/// A case's notes, in the order its message gives them.
+/// A hypercase's notes, in the order its message gives them.
 #[derive(Clone, Default)]
 pub(crate) struct Notes(pub(crate) Vec<Note>);
 
@@ -179,7 +181,7 @@ impl Closing {
     }
 }
 
-/// What a closing says the update does with a case, and writes or leaves.
+/// What a closing says the update does with a hypercase, and writes or leaves.
 /// The self-tests check each field against what the update did. A file is
 /// named as a message names it, by its member's name in the archive's
 /// packed file in the Rust harness directory. Its JSON is Go's, which the
@@ -188,13 +190,13 @@ impl Closing {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Claims {
-    /// What the update does with the case, as its fate there is worded,
+    /// What the update does with the hypercase, as its fate there is worded,
     /// where it does otherwise than this run. It is "" in the note's
     /// default, which the update does where it does what this run does,
     /// and where the package can't tell.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub does: String,
-    /// The update runs the case on another value than this run, which ran
+    /// The update runs the hypercase on another value than this run, which ran
     /// it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub another: bool,
@@ -203,40 +205,40 @@ pub struct Claims {
     #[serde(skip_serializing_if = "json::is_empty")]
     pub variant: String,
     /// The file morphism the update reruns, whose committed outcome and
-    /// product this run reads: the last on the case's path that the update
+    /// product this run reads: the last on the hypercase's path that the update
     /// reaches.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reruns: String,
-    /// The last file morphism on the case's path, whose committed outcome
+    /// The last file morphism on the hypercase's path, whose committed outcome
     /// and product this run reads, where, in the update,
     /// the input stops at a morphism before every file morphism there,
     /// so it reaches none of them, and stages no variant.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reads: String,
-    /// The file morphism on the case's path whose case the update writes
-    /// nothing for, as a problem of the case keeps it from being written,
-    /// so the update writes nothing for the case either.
+    /// The file morphism on the hypercase's path whose hypercase the update writes
+    /// nothing for, as a problem of the hypercase keeps it from being written,
+    /// so the update writes nothing for the hypercase either.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub unwritten: String,
-    /// The file morphism on the case's path that the package doesn't own,
-    /// so it can't tell what the update does with the case: a normal run of
+    /// The file morphism on the hypercase's path that the package doesn't own,
+    /// so it can't tell what the update does with the hypercase: a normal run of
     /// the package reads the morphism's committed outcome and product, and
     /// only the package that owns it runs it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub cant_tell: String,
-    /// Of a file morphism's case that is a known gap: the update writes
-    /// the cases past the morphism from what it makes now, and leaves the
-    /// case's committed outcome and product in place.
+    /// Of a file morphism's hypercase that is a known gap: the update writes
+    /// the hypercases past the morphism from what it makes now, and leaves the
+    /// hypercase's committed outcome and product in place.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub past_fresh: bool,
-    /// What the update writes for the case, if anything, is its run's.
+    /// What the update writes for the hypercase, if anything, is its run's.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub run_writes: bool,
-    /// A section the update's run of the case, on another value, may still
+    /// A section the update's run of the hypercase, on another value, may still
     /// write.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub may_write: String,
-    /// The outcome the update writes for the case, as its file holds it,
+    /// The outcome the update writes for the hypercase, as its file holds it,
     /// less its newline.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub outcome: String,
@@ -246,17 +248,17 @@ pub struct Claims {
     /// The update writes the probe's panic in error.txt.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub panic: bool,
-    /// The update writes nothing for the case.
+    /// The update writes nothing for the hypercase.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub nothing: bool,
-    /// A gap marks the case.
+    /// A gap marks the hypercase.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub marked_with_files: bool,
     /// A section the update writes.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub writes: String,
     /// The sections of a known gap's framework files that the update
-    /// adds, changing nothing else of the case.
+    /// adds, changing nothing else of the hypercase.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub only_adds: Vec<String>,
     /// A section the update leaves in place.
@@ -282,26 +284,26 @@ pub struct Claims {
     pub owner_rewrites_inputs: String,
 }
 
-/// What a normal run tells of what the package's update does with one case,
-/// which the case's closings say. The update may stage the input otherwise
+/// What a normal run tells of what the package's update does with one hypercase,
+/// which the hypercase's closings say. The update may stage the input otherwise
 /// than this run: on what a perturbation makes, where this run reads a
 /// variant's committed inputs, and rerunning each file morphism on the
-/// case's path, where this run reads what the archive commits for it. It is
+/// hypercase's path, where this run reads what the archive commits for it. It is
 /// told once, when a closing first needs it, since telling may run
 /// morphisms again. Go: staging.
 pub(crate) struct Staging<'a> {
     pub(crate) r: &'a Runner,
     pub(crate) c: &'a AnInput,
-    /// The case's test; none for a variant's staging.
+    /// The hypercase's test; none for a variant's staging.
     pub(crate) test: Option<&'a Test>,
-    /// The case's fate in this run.
+    /// The hypercase's fate in this run.
     pub(crate) this: UpdateFate,
-    /// This run ran the case on a value, so that the update does what this
-    /// run does only when it runs the case on that value too.
+    /// This run ran the hypercase on a value, so that the update does what this
+    /// run does only when it runs the hypercase on that value too.
     pub(crate) ran: bool,
-    /// A gap marks the case, which no update writes.
+    /// A gap marks the hypercase, which no update writes.
     pub(crate) marked_with_files: bool,
-    /// The case's outcome in this run, as its file holds it, or none.
+    /// The hypercase's outcome in this run, as its file holds it, or none.
     pub(crate) outcome: Option<Vec<u8>>,
     /// The staging of a variant its perturbation declines, which the update
     /// declines too.
@@ -309,14 +311,14 @@ pub(crate) struct Staging<'a> {
     pub(crate) declined: bool,
 
     told: bool,
-    /// The last file morphism on the case's path, and the last there that
+    /// The last file morphism on the hypercase's path, and the last there that
     /// the package doesn't own, which keeps it from telling: only the
     /// package that owns a file morphism runs it in a normal run.
     last: Option<Arc<RegisteredMorphism>>,
     unowned: Option<Arc<RegisteredMorphism>>,
-    /// The case's fate in the update, and whether the update does otherwise
-    /// with the case than this run. reran is the last file morphism on the
-    /// case's path that the update runs.
+    /// The hypercase's fate in the update, and whether the update does otherwise
+    /// with the hypercase than this run. reran is the last file morphism on the
+    /// hypercase's path that the update runs.
     f: UpdateFate,
     otherwise: bool,
     reran: Option<Arc<RegisteredMorphism>>,
@@ -342,14 +344,14 @@ impl<'a> Staging<'a> {
         }
     }
 
-    /// The test's name, which a case's staging has.
+    /// The test's name, which a hypercase's staging has.
     fn test_name(&self) -> &str {
-        &self.test.expect("a case's staging").name
+        &self.test.expect("a hypercase's staging").name
     }
 }
 
 impl Runner {
-    /// A case's staging, untold: `this` is the case's fate in this run,
+    /// A hypercase's staging, untold: `this` is the hypercase's fate in this run,
     /// `ran` whether this run ran it on a value, `marked_with_files` whether
     /// a gap marks it and it has committed files, and `outcome` its
     /// outcome in this run, if it has one.
@@ -372,7 +374,7 @@ impl Runner {
     }
 
     /// The staging of the notes of a perturbation's variant that are about no
-    /// one case, which close on their defaults.
+    /// one hypercase, which close on their defaults.
     pub(crate) fn variant_staging<'a>(&'a self, c: &'a AnInput) -> Staging<'a> {
         Staging {
             told: true,
@@ -393,7 +395,7 @@ impl Runner {
 }
 
 impl Staging<'_> {
-    /// Tells, once, what the update does with the case. An update, and a
+    /// Tells, once, what the update does with the hypercase. An update, and a
     /// normal run that stages the input as its update does, tell nothing.
     fn tell(&mut self) {
         if self.told {
@@ -404,7 +406,7 @@ impl Staging<'_> {
             return;
         }
         let s = self.c.state();
-        let test = self.test.expect("a case's staging");
+        let test = self.test.expect("a hypercase's staging");
         let (last, unowned) = s.plan.file_morphisms_on_path(test.consumes);
         self.last = last.clone();
         if last.is_none() && s.made.is_none() {
@@ -422,7 +424,7 @@ impl Staging<'_> {
         self.reran = s.plan.reran(test.consumes, &self.f);
     }
 
-    /// Whether the update does otherwise with the case than this run, or
+    /// Whether the update does otherwise with the hypercase than this run, or
     /// the package can't tell.
     pub(crate) fn differs(&mut self) -> bool {
         self.tell();
@@ -473,7 +475,7 @@ impl Staging<'_> {
         (self.text(n, &c), c.claims)
     }
 
-    /// What to do where the update does otherwise with the case than this
+    /// What to do where the update does otherwise with the hypercase than this
     /// run, less what close adds of every such closing.
     fn tail(&self, n: &Note) -> Closing {
         let u = self.r.update_cmd();
@@ -483,11 +485,11 @@ impl Staging<'_> {
         {
             if n.kind == NoteKind::Orphan || n.kind == NoteKind::ProductOrphan {
                 return Closing::advice(format!(
-                    "Fix what {}'s case reports, and delete nothing by hand before {u} has run.",
+                    "Fix what {}'s hypercase reports, and delete nothing by hand before {u} has run.",
                     b.morphism.name
                 ));
             }
-            return Closing::advice(format!("Fix what {}'s case reports.", b.morphism.name));
+            return Closing::advice(format!("Fix what {}'s hypercase reports.", b.morphism.name));
         }
         match n.kind {
             NoteKind::Outcome => {
@@ -545,7 +547,7 @@ impl Staging<'_> {
                 }
                 return Closing::new(
                     format!(
-                        "If the case should run, fix the morphism or {}. If not, delete the file by hand;",
+                        "If the hypercase should run, fix the morphism or {}. If not, delete the file by hand;",
                         self.c.inputs_at()
                     ),
                     Claims {
@@ -590,9 +592,9 @@ impl Staging<'_> {
         Closing::advice("Run it, fix what it reports, and read the diff before committing.")
     }
 
-    /// What the update writes for a case whose probe has a fault there: for
-    /// a panic on a case a gap marks, the outcome panicked, and the
-    /// panic in error.txt; for a panic on any other case, and for any other
+    /// What the update writes for a hypercase whose probe has a fault there: for
+    /// a panic on a hypercase a gap marks, the outcome panicked, and the
+    /// panic in error.txt; for a panic on any other hypercase, and for any other
     /// fault, nothing.
     fn fault_writes(&self) -> Claims {
         let marked = self
@@ -611,7 +613,7 @@ impl Staging<'_> {
         cl
     }
 
-    /// The outcome the update writes for a case it skips or stops before.
+    /// The outcome the update writes for a hypercase it skips or stops before.
     fn writes_outcome(&self) -> Claims {
         if !self.f.skip().is_empty() {
             return self.writes(&skipped(self.f.skip()));
@@ -662,7 +664,7 @@ impl Staging<'_> {
         if cl.past_fresh {
             let test = self.test_name();
             lead.push(format!(
-                "The cases past {test} fail in normal runs until the known gap is resolved: an update writes them from what {test} makes now, and leaves the case's committed outcome and product in place, which a normal run reads."
+                "The hypercases past {test} fail in normal runs until the known gap is resolved: an update writes them from what {test} makes now, and leaves the hypercase's committed outcome and product in place, which a normal run reads."
             ));
             sep = "\n";
         }
@@ -670,8 +672,8 @@ impl Staging<'_> {
         let mut says = Vec::new();
         if cl.run_writes {
             says.push(Said::new(
-                "What it writes for the case, if anything, is its run's.",
-                "what it writes for the case, if anything, is its run's.",
+                "What it writes for the hypercase, if anything, is its run's.",
+                "what it writes for the hypercase, if anything, is its run's.",
             ));
         }
         if !cl.may_write.is_empty() {
@@ -706,22 +708,22 @@ impl Staging<'_> {
             let (l, test) = (&cl.unwritten, self.test_name());
             says.push(Said::new(
                 format!(
-                    "An update writes nothing for the case of the morphism {l}, on {test}'s path, nor for this case."
+                    "An update writes nothing for the hypercase of the morphism {l}, on {test}'s path, nor for this hypercase."
                 ),
                 format!(
-                    "an update writes nothing for the case of the morphism {l}, on {test}'s path, nor for this case."
+                    "an update writes nothing for the hypercase of the morphism {l}, on {test}'s path, nor for this hypercase."
                 ),
             ));
         }
         if cl.nothing {
             let mut s = Said::new(
-                "An update writes nothing for this case",
-                "an update writes nothing for this case",
+                "An update writes nothing for this hypercase",
+                "an update writes nothing for this hypercase",
             );
             if staged {
                 s = Said::new(
-                    "It writes nothing for the case",
-                    "it writes nothing for the case",
+                    "It writes nothing for the hypercase",
+                    "it writes nothing for the hypercase",
                 );
             }
             if cl.marked_with_files {
@@ -817,7 +819,7 @@ impl Staging<'_> {
         format!("{all}{sep}{}", rest.join(" "))
     }
 
-    /// What the update does with the case, as its claims' Does words it. It
+    /// What the update does with the hypercase, as its claims' Does words it. It
     /// panics on claims whose morphisms disagree, which are the package's
     /// bug.
     pub(crate) fn does(&self, cl: &Claims) -> String {
@@ -843,13 +845,13 @@ impl Staging<'_> {
             FATE_BROKEN => {
                 if cl.reruns != detail || cl.unwritten != detail {
                     panic!(
-                        "hypercase: an update that writes nothing for a case past the morphism {detail}, whose claims say it reruns {}, and writes nothing for the case of {}",
+                        "hypercase: an update that writes nothing for a hypercase past the morphism {detail}, whose claims say it reruns {}, and writes nothing for the hypercase of {}",
                         quote(&cl.reruns),
                         quote(&cl.unwritten)
                     );
                 }
                 return format!(
-                    "{u} writes nothing for {test}: {how}, and it writes nothing for the case of the morphism {detail}, on {test}'s path."
+                    "{u} writes nothing for {test}: {how}, and it writes nothing for the hypercase of the morphism {detail}, on {test}'s path."
                 );
             }
             FATE_STOPPED => {
@@ -866,13 +868,13 @@ impl Staging<'_> {
             _ => {}
         }
         panic!(
-            "hypercase: no words for what an update does with a case, {}",
+            "hypercase: no words for what an update does with a hypercase, {}",
             quote(&cl.does)
         )
     }
 }
 
-/// The words, in a closing, of the framework's files of a case whose
+/// The words, in a closing, of the framework's files of a hypercase whose
 /// sections are given.
 fn framework_words(sections: &[String]) -> String {
     let mut words = Vec::new();
@@ -970,7 +972,7 @@ pub(crate) fn fate_words(f: &UpdateFate) -> String {
     }
 }
 
-/// The outcome a probe's reason gives a case it skips. The reason is one
+/// The outcome a probe's reason gives a hypercase it skips. The reason is one
 /// probe_fault passed.
 pub(crate) fn skipped(why: &str) -> Outcome {
     Outcome::Skipped {
@@ -978,7 +980,7 @@ pub(crate) fn skipped(why: &str) -> Outcome {
     }
 }
 
-/// The outcome of a case before which the input stopped at the morphism
+/// The outcome of a hypercase before which the input stopped at the morphism
 /// `failed`.
 pub(crate) fn stopped(failed: &str) -> Outcome {
     Outcome::Stopped {
@@ -986,71 +988,72 @@ pub(crate) fn stopped(failed: &str) -> Outcome {
     }
 }
 
-/// The one way a case's notes fail it: [`report`] is the only function that
-/// makes a [`CaseFailure`], and a case fails only by returning one.
+/// The one way a hypercase's notes fail it: [`report`] is the only function that
+/// makes a [`HypercaseFailure`], and a hypercase fails only by returning one.
 mod choke {
     use super::{Notes, Staging, observe_note};
 
-    /// A case's failure, as `report` words it: the header, then each
-    /// note's body and closing. A case's trial fails with its text. Its
+    /// A hypercase's failure, as `report` words it: the header, then each
+    /// note's body and closing. A hypercase's trial fails with its text. Its
     /// field is private to this module, so no code outside it makes one.
-    pub struct CaseFailure {
+    pub struct HypercaseFailure {
         text: String,
     }
 
-    impl CaseFailure {
+    impl HypercaseFailure {
         pub(crate) fn text(&self) -> &str {
             &self.text
         }
 
         /// A failure with the text `text`, for the harness's tests, which
-        /// fail a case with no notes to word.
+        /// fail a hypercase with no notes to word.
         #[cfg(test)]
-        pub(crate) fn of_text(text: &str) -> CaseFailure {
-            CaseFailure {
+        pub(crate) fn of_text(text: &str) -> HypercaseFailure {
+            HypercaseFailure {
                 text: text.to_string(),
             }
         }
     }
 
-    /// Fails a case with notes, under the header: each note's body, then
-    /// its closing. Go: report, through the case's t.Errorf.
-    pub(crate) fn report(header: &str, ns: Notes, st: &mut Staging<'_>) -> CaseFailure {
+    /// Fails a hypercase with notes, under the header: each note's body, then
+    /// its closing. Go: report, through the hypercase's t.Errorf.
+    pub(crate) fn report(header: &str, ns: Notes, st: &mut Staging<'_>) -> HypercaseFailure {
         let mut parts = Vec::with_capacity(ns.len());
         for n in &ns.0 {
             let (closing, cl) = st.close(n);
             observe_note(st, n, &closing, &cl);
             parts.push(format!("{}\n{closing}", n.body));
         }
-        CaseFailure {
+        HypercaseFailure {
             text: format!("{header}\n{}", parts.join("\n")),
         }
     }
 }
 
-/// A hook on a case's result, once its input's cases have run: the runner,
-/// the input, the test, the result, and whether the case failed.
-pub(crate) type CaseHook = Arc<dyn Fn(&Runner, &AnInput, &Test, &CaseResult, bool) + Send + Sync>;
+/// A hook on a hypercase's result, once its input's hypercases have run: the runner,
+/// the input, the test, the result, and whether the hypercase failed.
+pub(crate) type HypercaseHook =
+    Arc<dyn Fn(&Runner, &AnInput, &Test, &HypercaseResult, bool) + Send + Sync>;
 
 /// A hook on a note as report closes it: the staging, the note, its
 /// closing and its claims.
 pub(crate) type NoteHook = Arc<dyn Fn(&Staging<'_>, &Note, &str, &Claims) + Send + Sync>;
 
-/// A hook on a morphism's run: the runner, the case, whether the case's
+/// A hook on a morphism's run: the runner, the input, whether the hypercase's
 /// staging is an update's, and the morphism.
 pub(crate) type MorphismHook =
     Arc<dyn Fn(&Runner, &AnInput, bool, &RegisteredMorphism) + Send + Sync>;
 
 /// The self-tests' hooks into a run, which [`testkit`](crate::testkit)
-/// sets. A run calls them on the threads its cases run on. Go: observe.
+/// sets. A run calls them on the threads its hypercases run on. Go: observe.
 pub(crate) struct Observe {
-    pub(crate) case: Option<CaseHook>,
+    pub(crate) hypercase: Option<HypercaseHook>,
     pub(crate) note: Option<NoteHook>,
     pub(crate) morphism: Option<MorphismHook>,
 }
 
 pub(crate) static OBSERVE: RwLock<Observe> = RwLock::new(Observe {
-    case: None,
+    hypercase: None,
     note: None,
     morphism: None,
 });

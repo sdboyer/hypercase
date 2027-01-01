@@ -19,9 +19,9 @@ const (
 	// StageVariant is a variant's input view: the base's with the
 	// variant's own in/ sections laid over it, less what it deletes.
 	StageVariant = "variant"
-	// StageMorphism is a morphism's case: a file morphism's product,
+	// StageMorphism is a morphism's hypercase: a file morphism's product,
 	// under via/<morphism>/, which is the input view of the tests past
-	// it, then what its case wrote under out/<morphism>/, its
+	// it, then what its hypercase wrote under out/<morphism>/, its
 	// declared outputs, a value morphism's rendering of its product and
 	// its error among them. One run writes both, so they are one stage.
 	StageMorphism = "morphism"
@@ -29,20 +29,20 @@ const (
 	StageTest = "test"
 )
 
-// A Stage is one place a case's input passes through on its way to its
+// A Stage is one place a hypercase's input passes through on its way to its
 // test's outputs: the archive's input, the variant's, each morphism's on
 // the test's path, and the test's outputs. A row's stages are those of its
-// cases' paths, each once, in the order the first path that passes each
+// hypercases' paths, each once, in the order the first path that passes each
 // reaches it: a morphism's stage is the same on every path through it.
 type Stage struct {
 	// ID names the stage among its row's: in for the input, the variant's
 	// prefix less its slash (variant/<name> or perturbation/<name>/<lang>),
-	// and out/<test>/<lang> for a morphism's or a suite's case.
+	// and out/<test>/<lang> for a morphism's or a suite's hypercase.
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
 	// Name is the variant's name, or the test's, or "" for the input.
 	Name string `json:"name,omitempty"`
-	// Test is the morphism or the suite whose case the stage shows, or ""
+	// Test is the morphism or the suite whose hypercase the stage shows, or ""
 	// for the input and the variant.
 	Test string `json:"test,omitempty"`
 	// Files are the stage's files, by path.
@@ -51,13 +51,13 @@ type Stage struct {
 	// base and lacks at the head, each removed, by path: a page shows what
 	// the stage lost beside what it has. AddSince fills them.
 	Gone []FileDiff `json:"gone,omitempty"`
-	// Error is the section of the test's error.txt, where its case
+	// Error is the section of the test's error.txt, where its hypercase
 	// wrote one, or "".
 	Error string `json:"error,omitempty"`
-	// Opaque records a value morphism's stage whose case wrote no file of
+	// Opaque records a value morphism's stage whose hypercase wrote no file of
 	// its own: none but its error.txt, its stderr.txt or its failure. A
 	// value morphism's product is a Go value no archive commits, so its
-	// stage shows what its case wrote with WriteFile, or, where it wrote
+	// stage shows what its hypercase wrote with WriteFile, or, where it wrote
 	// nothing, the morphism alone. A file morphism's product is its
 	// stage's, so its stage is never opaque.
 	Opaque bool `json:"opaque,omitempty"`
@@ -68,7 +68,7 @@ type Stage struct {
 	// as the tests past the morphism read them, or else for each of its
 	// files, by its path, so no other stage's is an input view's. Stages
 	// with one Layout can be diffed file by file, each file of either: a
-	// file morphism's case's own files then differ as they may, as one
+	// file morphism's hypercase's own files then differ as they may, as one
 	// that only one stage has is added or removed.
 	Layout string `json:"layout"`
 	// Same are, for each stage before this one on some path of the row
@@ -82,9 +82,9 @@ type Stage struct {
 // archive section that commits it. Product records a file of a file
 // morphism's product, by its path under via/<morphism>/, which the
 // tests past the morphism read; any other file of a morphism's stage is
-// its case's own, by its path under out/<morphism>/. A file is
+// its hypercase's own, by its path under out/<morphism>/. A file is
 // one stage's by its path and whether it is a product's, so a product's
-// file and a case's own file of one path are two.
+// file and a hypercase's own file of one path are two.
 type StageFile struct {
 	Path    string `json:"path"`
 	Section string `json:"section"`
@@ -186,12 +186,12 @@ func NewLineDiff(a, b []byte) LineDiff {
 	return d
 }
 
-// Files a morphism's case can hold though it wrote none itself: inputs is
-// among a case's files where the run doesn't run it, as one committed
+// Files a morphism's hypercase can hold though it wrote none itself: inputs is
+// among a hypercase's files where the run doesn't run it, as one committed
 // beside it is a file the run fails.
 var framework = map[string]bool{"error.txt": true, "stderr.txt": true, "failure": true, "inputs": true}
 
-// AddStages gives each row its stages, and each of its cases its paths
+// AddStages gives each row its stages, and each of its hypercases its paths
 // and its address, from the rows, the tests and the archives' sections.
 func (m *Model) AddStages() {
 	decls := map[string]Test{}
@@ -206,18 +206,18 @@ func (m *Model) AddStages() {
 			in := r.ID
 			b := &stager{row: r, in: in.Input(), corpus: c.Name, decls: decls, secs: secs[r.Archive], all: all[r.Archive], at: map[string]int{}}
 			// A row's input view is its stages' first, whether or not a
-			// case's path passes it, as a row with no cases has none.
+			// hypercase's path passes it, as a row with no hypercases has none.
 			b.input()
 			if !b.in.IsBase() {
 				b.variant()
 			}
-			for k := range r.Cases {
-				kase := &r.Cases[k]
-				kase.Address = archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), kase.TestID).String()
-				kase.Paths = [][]string{}
-				for _, morphisms := range pathsOf(decls[kase.Test], c.Name) {
-					p := b.path(morphisms, kase.Test)
-					kase.Paths = append(kase.Paths, p)
+			for k := range r.Hypercases {
+				hc := &r.Hypercases[k]
+				hc.Address = archive.NewHypercaseID(in.Corpus(), in.Archive(), in.Input(), hc.TestID).String()
+				hc.Paths = [][]string{}
+				for _, morphisms := range pathsOf(decls[hc.Test], c.Name) {
+					p := b.path(morphisms, hc.Test)
+					hc.Paths = append(hc.Paths, p)
 					b.compose(p)
 				}
 			}
@@ -283,7 +283,7 @@ type fileKey struct {
 
 func keyOf(f StageFile) fileKey { return fileKey{f.Path, f.Product} }
 
-// compare orders keys by path, then a case's own file before a product's.
+// compare orders keys by path, then a hypercase's own file before a product's.
 func (k fileKey) compare(o fileKey) int {
 	if c := strings.Compare(k.path, o.path); c != 0 {
 		return c
@@ -398,7 +398,7 @@ func (b *stager) variant() string {
 	})
 }
 
-// The IDs of an input's stage and a test's case's: in and
+// The IDs of an input's stage and a test's hypercase's: in and
 // out/<test>/<lang>. A variant's stage's is its input's name in the
 // archive.
 const inputStage = archive.In
@@ -407,7 +407,7 @@ func ownStage(test archive.TestID) string {
 	return strings.TrimSuffix(archive.InputID{}.OutDir(test), "/")
 }
 
-// own is a test's case's stage: a morphism's or a suite's, a file
+// own is a test's hypercase's stage: a morphism's or a suite's, a file
 // morphism's product's files first.
 func (b *stager) own(test string) string {
 	id := b.decls[test].ID
@@ -416,19 +416,19 @@ func (b *stager) own(test string) string {
 		if b.decls[test].Kind == Morphism {
 			s.Kind, s.Opaque = StageMorphism, !b.decls[test].File
 		}
-		kase, _ := caseAt(*b.row, test)
+		hc, _ := hypercaseAt(*b.row, test)
 		if b.decls[test].File {
-			for _, p := range kase.Product {
+			for _, p := range hc.Product {
 				s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Via(id, p).String(), Product: true, Description: describe(b.decls[test].ProductFiles, p)})
 			}
 		}
-		for _, p := range kase.Files {
+		for _, p := range hc.Files {
 			s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Out(id, p).String(), Description: describe(b.decls[test].Outputs, p)})
 			if !framework[p] {
 				s.Opaque = false
 			}
 		}
-		if slices.Contains(kase.Files, "error.txt") {
+		if slices.Contains(hc.Files, "error.txt") {
 			s.Error = b.in.Out(id, "error.txt").String()
 		}
 		return s
@@ -519,8 +519,8 @@ func (b *stager) compose(p []string) {
 	}
 }
 
-// mapOf returns the ranges a stage's file comes from, as its case's
-// inputs map gives them, and whether it comes from all of its case's
+// mapOf returns the ranges a stage's file comes from, as its hypercase's
+// inputs map gives them, and whether it comes from all of its hypercase's
 // input view. A variant's file comes from the archive's input's file of
 // its path, as a whole.
 func (b *stager) mapOf(s *Stage, f *StageFile) ([]Range, bool) {
@@ -536,13 +536,13 @@ func (b *stager) mapOf(s *Stage, f *StageFile) ([]Range, bool) {
 		}
 		return nil, false
 	}
-	kase, _ := caseAt(*b.row, s.Test)
+	hc, _ := hypercaseAt(*b.row, s.Test)
 	key := f.Path
 	if f.Product {
 		// An inputs file maps a product's files under via/<morphism>/.
 		key = archive.Via + "/" + b.decls[s.Test].ID.Name() + "/" + f.Path
 	}
-	for _, m := range kase.Inputs {
+	for _, m := range hc.Inputs {
 		if m.Path == key {
 			return m.Ranges, m.All
 		}
@@ -731,19 +731,19 @@ func (b *stager) same(p []string, k int) {
 	}
 }
 
-// Navigate gives each case a page opens its neighbours: the nearest cases a
+// Navigate gives each hypercase a page opens its neighbours: the nearest hypercases a
 // page opens above it, below it, before it and after it, in the matrix with
 // every axis open, a row for each row of each input's variants, as rowKey
 // groups them, and a place across for each test, as a page lays them out: a
-// test's case in the row of a perturbation's variants is its language's
+// test's hypercase in the row of a perturbation's variants is its language's
 // variant's. Given Changes, that is the inputs, the rows with a variant that
 // changed and the tests that changed first, as Changes orders them, then the
 // rest, a row placed by its first variant that changed, one only the base has
-// included; otherwise the matrix's order. A page opens a member's case where
+// included; otherwise the matrix's order. A page opens a member's hypercase where
 // Member.Opens says it does, or, given Changes, where its change is recorded
-// and the head has its case. Given Changes, the neighbours are only cases that
-// changed, the page's first purpose then: a case that didn't change has them
-// too, but is none of them, and where no case changed, no case has any. A
+// and the head has its hypercase. Given Changes, the neighbours are only hypercases that
+// changed, the page's first purpose then: a hypercase that didn't change has them
+// too, but is none of them, and where no hypercase changed, no hypercase has any. A
 // variant or a test only the base has is in no row and no place across.
 func (m *Model) Navigate() {
 	if m.Matrix == nil {
@@ -769,7 +769,7 @@ func (m *Model) Navigate() {
 	var tests []string
 	changed := map[[3]string]bool{}
 	if ch := m.Changes; ch != nil {
-		for _, h := range ch.Hypercases {
+		for _, h := range ch.Cases {
 			for _, mc := range h.Members {
 				changed[[3]string{h.Archive, h.Test, mc.Input}] = true
 			}
@@ -829,42 +829,42 @@ func (m *Model) Navigate() {
 		}
 		tests = m.Matrix.Tests
 	}
-	cases := map[[2]string]*Case{}
+	hypercases := map[[2]string]*Hypercase{}
 	for ci := range m.Corpora {
 		for ri := range m.Corpora[ci].Rows {
 			r := &m.Corpora[ci].Rows[ri]
-			for k := range r.Cases {
-				cases[[2]string{r.Input, r.Cases[k].Test}] = &r.Cases[k]
+			for k := range r.Hypercases {
+				hypercases[[2]string{r.Input, r.Hypercases[k].Test}] = &r.Hypercases[k]
 			}
 		}
 	}
-	// at is the case a page opens at a row and a test, or nil, and
-	// whether its change is recorded: the case of the row's one variant
-	// that has a case of the test, as only its language's perturbation's
+	// at is the hypercase a page opens at a row and a test, or nil, and
+	// whether its change is recorded: the hypercase of the row's one variant
+	// that has a hypercase of the test, as only its language's perturbation's
 	// variant does in a row of a perturbation's variants.
-	at := func(i, j int) (*Case, bool) {
+	at := func(i, j int) (*Hypercase, bool) {
 		r, t := rows[i], tests[j]
 		for _, v := range r.vs {
 			c := r.in.Variants[v].Input
-			kase := cases[[2]string{c, t}]
-			if kase == nil {
+			hc := hypercases[[2]string{c, t}]
+			if hc == nil {
 				continue
 			}
 			ch := changed[[3]string{r.in.Archive, t, c}]
-			if r.in.Hypercases[testAt[t]].Members[v].Opens || ch {
-				return kase, ch
+			if r.in.Cases[testAt[t]].Members[v].Opens || ch {
+				return hc, ch
 			}
 			return nil, false
 		}
 		return nil, false
 	}
-	// opened are the cases a page opens, by row and test, and reached the
+	// opened are the hypercases a page opens, by row and test, and reached the
 	// addresses of those a neighbour reaches, or "": given Changes, only
-	// the cases that changed.
-	opened := make([][]*Case, len(rows))
+	// the hypercases that changed.
+	opened := make([][]*Hypercase, len(rows))
 	reached := make([][]string, len(rows))
 	for i := range rows {
-		opened[i], reached[i] = make([]*Case, len(tests)), make([]string, len(tests))
+		opened[i], reached[i] = make([]*Hypercase, len(tests)), make([]string, len(tests))
 		for j := range tests {
 			c, ch := at(i, j)
 			opened[i][j] = c
@@ -880,8 +880,8 @@ func (m *Model) Navigate() {
 			}
 		}
 	}
-	// One pass each way along each test and each row: each case's
-	// neighbour that way is the last case reached before it.
+	// One pass each way along each test and each row: each hypercase's
+	// neighbour that way is the last hypercase reached before it.
 	for j := range tests {
 		last := ""
 		for i := range rows {

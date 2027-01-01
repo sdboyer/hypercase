@@ -15,11 +15,11 @@ panic: hypercase: two tests are named echo: the suite echo, over hypercase_test.
 [stack]
 [exit 2]
 $ go test  # no-run
-panic: hypercase: the suite echo has no Run. Give it the function that runs a case.
+panic: hypercase: the suite echo has no Run. Give it the function that runs a hypercase.
 [stack]
 [exit 2]
 $ go test -run=^$  # no-run
-panic: hypercase: the suite echo has no Run. Give it the function that runs a case.
+panic: hypercase: the suite echo has no Run. Give it the function that runs a hypercase.
 [stack]
 [exit 2]
 $ go test  # two-projects

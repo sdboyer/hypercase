@@ -40,7 +40,7 @@ import (
 // hand-written variant, cycle, and the variants of looped and renamed; and
 // prices, a CSV that import makes a sheet of, with a hand-written variant,
 // doubled, and the variant of padded. Each archive has only what people
-// write. The files updates write for its cases are in the harness
+// write. The files updates write for its hypercases are in the harness
 // directory of the package whose update writes them, in the top's
 // testdata/hypercase/go/, beside the package's registry, and the root
 // package and format have the findings of a corpus check there too.
@@ -236,7 +236,7 @@ func stripFiles() map[string]string {
 		regPath("."): regIn(".", registry.Registry{
 			Update: sheetsUpdate, RootPackage: true, Flaws: stripFlaws, Types: []registry.Type{csv, stripSheets(true)},
 			Morphisms: []registry.Morphism{stripImport}, Suites: []registry.Suite{stripEvaluate},
-			Checks: []registry.Check{{Name: "located", Description: "Names each case's input."}},
+			Checks: []registry.Check{{Name: "located", Description: "Names each hypercase's input."}},
 		}),
 		rootHD + "checks/located.txt": "sheet/twice evaluate\n",
 		regPath("format"): regIn(".", registry.Registry{
@@ -531,7 +531,7 @@ var stripAllOut = removed(rootHD, 24) + removed(formatHD, 7) + nextLine
 
 // TestStripAll: with no flags, strip removes every file of each harness
 // directory of a package over the corpus root but its registry: the files
-// of each archive's cases, base, variants and perturbations' variants,
+// of each archive's hypercases, base, variants and perturbations' variants,
 // via/ included, and the findings of corpus checks. Then it removes the
 // registries, and the harness directories with them. It leaves each
 // archive, which has only what people write, and everything of the
@@ -727,7 +727,7 @@ func TestStripUsage(t *testing.T) {
 	sameTree(t, top, files)
 }
 
-// The gaps fixture: the strip fixture with four cases a gap marks. twice's
+// The gaps fixture: the strip fixture with four hypercases a gap marks. twice's
 // gaps mark evaluate/go and perturbation/looped/go resolve/go, its variant
 // cycle's mark resolve/go, and prices's mark import/go.
 const (
@@ -744,7 +744,7 @@ func gapsModule(t testing.TB) map[string]string {
 	return harnessed(t, with(stripFiles(), map[string]string{"testdata/sheet/twice.txtar": twice, "testdata/csv/prices.txtar": prices}))
 }
 
-// gapsLeft are the files of the gaps fixture's marked cases, by slash path
+// gapsLeft are the files of the gaps fixture's marked hypercases, by slash path
 // from the top.
 var gapsLeft = []string{
 	rootHD + "sheet/twice.hypercase/out/evaluate/outcome",
@@ -767,25 +767,25 @@ func kept(files map[string]string, paths ...string) map[string]string {
 	return out
 }
 
-// TestStripGaps: strip leaves the files of a case a gap marks in place, a
-// file morphism's via/ among them, and lists the case, with the command
+// TestStripGaps: strip leaves the files of a hypercase a gap marks in place, a
+// file morphism's via/ among them, and lists the hypercase, with the command
 // that strips it, and keeps the registries while it leaves them; --gaps
-// strips them too. Only the marked case's files are left: a perturbation's
-// in/ files and the cases no gap marks are stripped. No archive changes.
+// strips them too. Only the marked hypercase's files are left: a perturbation's
+// in/ files and the hypercases no gap marks are stripped. No archive changes.
 func TestStripGaps(t *testing.T) {
 	t.Parallel()
 	files := gapsModule(t)
 	top := writeTree(t, files)
 	regsKept := ": left in place, since this run left files in " + rootHD + " and " + formatHD + ", so that strip run again reads the registries as this run did.\n"
-	stripOK(t, top, "", "testdata/csv/prices.txtar: left the case import/go, which the gap on line 1 of gaps marks; hypercase strip --test import/go --gaps strips it, and import/go's other marked cases\n"+
+	stripOK(t, top, "", "testdata/csv/prices.txtar: left the hypercase import/go, which the gap on line 1 of gaps marks; hypercase strip --test import/go --gaps strips it, and import/go's other marked hypercases\n"+
 		removed(rootHD, 20)+regPath(".")+regsKept+regPath("a/b/c")+regsKept+removed(formatHD, 3)+regPath("format")+regsKept+
-		"testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked cases\n"+
-		"testdata/sheet/twice.txtar: left the case perturbation/looped/go/resolve/go, which the gap on line 2 of gaps marks; hypercase strip --test resolve/go --perturbation looped/go --gaps strips it, and resolve/go's other marked cases under perturbation/looped/go/\n"+
-		"testdata/sheet/twice.txtar: left the case variant/cycle/resolve/go, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n"+
+		"testdata/sheet/twice.txtar: left the hypercase evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked hypercases\n"+
+		"testdata/sheet/twice.txtar: left the hypercase perturbation/looped/go/resolve/go, which the gap on line 2 of gaps marks; hypercase strip --test resolve/go --perturbation looped/go --gaps strips it, and resolve/go's other marked hypercases under perturbation/looped/go/\n"+
+		"testdata/sheet/twice.txtar: left the hypercase variant/cycle/resolve/go, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked hypercases\n"+
 		nextLine)
 	sameTree(t, top, kept(files, gapsLeft...))
 
-	// --gaps strips the marked cases too, and then the registries, which
+	// --gaps strips the marked hypercases too, and then the registries, which
 	// name the corpus root, so strip finds it with no --root.
 	stripOK(t, top, "", removed(rootHD, 4)+removed(formatHD, 4)+nextLine, "--gaps")
 	sameTree(t, top, strippedModule(files))
@@ -794,7 +794,7 @@ func TestStripGaps(t *testing.T) {
 // TestStripVariantGap: strip leaves the in/ and delete files of a
 // perturbation's variant a gap marks, and lists the variant, with the
 // command that strips it: --perturbation with the variant, and --gaps. The
-// cases of the variant, which no gap marks, go. That command strips the
+// hypercases of the variant, which no gap marks, go. That command strips the
 // variant's files, and those of the perturbation's variant of each other
 // archive under the corpus root, which a gap marks too here, as the line
 // says; and --gaps with no other flag strips them too.
@@ -834,9 +834,9 @@ func TestStripVariantGap(t *testing.T) {
 	sameTree(t, top, strippedModule(files))
 }
 
-// TestStripGapCommand: the command strip prints for a marked case strips
-// that case and the test's other marked cases, and no other. Each, run as
-// its line says after a strip with no flags, leaves the marked cases of
+// TestStripGapCommand: the command strip prints for a marked hypercase strips
+// that hypercase and the test's other marked hypercases, and no other. Each, run as
+// its line says after a strip with no flags, leaves the marked hypercases of
 // the other tests. perturbation/looped/go/resolve/go's, with --perturbation,
 // leaves variant/cycle/resolve/go; variant/cycle/resolve/go's, which no flag
 // limits to its variant, strips perturbation/looped/go/resolve/go too.
@@ -849,14 +849,14 @@ func TestStripGapCommand(t *testing.T) {
 	}
 	stripped := tree(t, top)
 	cmds := map[string][]string{}
-	for _, m := range regexp.MustCompile(`left the case (\S+), which [^;]* marks; hypercase strip (.*) strips it, `).FindAllStringSubmatch(r.stdout, -1) {
+	for _, m := range regexp.MustCompile(`left the hypercase (\S+), which [^;]* marks; hypercase strip (.*) strips it, `).FindAllStringSubmatch(r.stdout, -1) {
 		cmds[m[1]] = strings.Fields(m[2])
 	}
 	if len(cmds) != 4 {
-		t.Fatalf("strip printed the commands %q for four marked cases:\n%s", cmds, r.stdout)
+		t.Fatalf("strip printed the commands %q for four marked hypercases:\n%s", cmds, r.stdout)
 	}
 	for _, tt := range []struct {
-		kase    string
+		hc      string
 		removed []string
 	}{
 		{goTest("evaluate"), gapsLeft[:2]},
@@ -864,11 +864,11 @@ func TestStripGapCommand(t *testing.T) {
 		{archive.VariantID("cycle").Prefix() + goTest("resolve"), gapsLeft[2:6]},
 		{archive.PerturbationID("looped", lang.Go).Prefix() + goTest("resolve"), gapsLeft[4:6]},
 	} {
-		t.Run(strings.ReplaceAll(tt.kase, "/", "_"), func(t *testing.T) {
+		t.Run(strings.ReplaceAll(tt.hc, "/", "_"), func(t *testing.T) {
 			t.Parallel()
 			dir := writeTree(t, stripped)
-			if r := stripIn(t, dir, "", cmds[tt.kase]...); r.code != 0 || r.stderr != "" {
-				t.Fatalf("hypercase strip %s exited %d:\n%s", strings.Join(cmds[tt.kase], " "), r.code, r.stderr)
+			if r := stripIn(t, dir, "", cmds[tt.hc]...); r.code != 0 || r.stderr != "" {
+				t.Fatalf("hypercase strip %s exited %d:\n%s", strings.Join(cmds[tt.hc], " "), r.code, r.stderr)
 			}
 			want := maps.Clone(stripped)
 			for _, p := range tt.removed {
@@ -879,11 +879,11 @@ func TestStripGapCommand(t *testing.T) {
 	}
 }
 
-// TestStripGapsVia: a via/<test>/… goes with a marked case only for a file
-// morphism, as a reader reads a case. Where the registries say the test
+// TestStripGapsVia: a via/<test>/… goes with a marked hypercase only for a file
+// morphism, as a reader reads a hypercase. Where the registries say the test
 // is a morphism of no bytes, resolve here, no reader reads a
-// via/resolve/… of its harness directory, which is part of no case, so
-// --test resolve/go removes it while it leaves the marked case's
+// via/resolve/… of its harness directory, which is part of no hypercase, so
+// --test resolve/go removes it while it leaves the marked hypercase's
 // out/resolve/…. Registries that disagree on whether it is a file
 // morphism fail strip, as they fail every reader, and nothing is removed.
 // So does a registry that can't be read: one that isn't a registry, one of
@@ -897,7 +897,7 @@ func TestStripGapsVia(t *testing.T) {
 		t.Fatalf("the fixture has no %s", via)
 	}
 	top := writeTree(t, files)
-	stripOK(t, top, "", removed(formatHD, 6)+"testdata/sheet/twice.txtar: left the case resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n"+nextLine, "--test", goTest("resolve"))
+	stripOK(t, top, "", removed(formatHD, 6)+"testdata/sheet/twice.txtar: left the hypercase resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked hypercases\n"+nextLine, "--test", goTest("resolve"))
 	sameTree(t, top, without(files, "^"+regexp.QuoteMeta(formatHD)+`sheet/twice\.hypercase/(via/|(variant/[^/]+/|perturbation/[^/]+/)out/)`))
 
 	// The root package uses resolve, as a file morphism or not, where
@@ -947,7 +947,7 @@ func TestStripGapsVia(t *testing.T) {
 // sheet with a section twice, one with variant/cycle/notes, and one with a
 // section an update writes, are left byte for byte as they were, and the
 // archive is listed with the reason, since strip can't read which of its
-// cases a gap marks. The files of the other archives are removed, and
+// hypercases a gap marks. The files of the other archives are removed, and
 // strip exits 1. The registries stay while any file is left.
 func TestStripProblems(t *testing.T) {
 	t.Parallel()
@@ -996,7 +996,7 @@ func TestStripCorpusEntries(t *testing.T) {
 	for _, tt := range []struct{ entry, data, want string }{
 		{"testdata/sheet/notes.md", "Notes.\n", "hypercase strip: testdata/sheet/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. Nothing was removed.\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it, then run hypercase strip again.\n"},
 		{"testdata/sheet/old/twice.txtar", twiceHand, "hypercase strip: testdata/sheet/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. Nothing was removed.\nMove it out of the corpus's directory, or delete it, then run hypercase strip again.\n"},
-		{"testdata/csv/Prices.txtar", pricesHand, "hypercase strip: testdata/csv/Prices.txtar is no archive a run reads: the archive's name, \"Prices\", breaks the naming rule: " + archive.NameRule + ", so none of its cases run, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.\n"},
+		{"testdata/csv/Prices.txtar", pricesHand, "hypercase strip: testdata/csv/Prices.txtar is no archive a run reads: the archive's name, \"Prices\", breaks the naming rule: " + archive.NameRule + ", so no test runs on it, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.\n"},
 	} {
 		files := with(files, map[string]string{tt.entry: tt.data})
 		top := writeTree(t, files)
@@ -1243,12 +1243,12 @@ func TestStripOtherTop(t *testing.T) {
 	sameTree(t, top, files)
 }
 
-// TestStripRerun: strip's line for a marked case gives the command to
-// strip the case, and that command, run from the same directory, strips the
+// TestStripRerun: strip's line for a marked hypercase gives the command to
+// strip the hypercase, and that command, run from the same directory, strips the
 // same corpus root, and no other. It names the root with --root unless
 // strip, run there without it, finds the same root after the run. Strip
 // keeps the registries that name the corpus root while it leaves any file,
-// as it does the marked case's, so strip run again finds the root it finds
+// as it does the marked hypercase's, so strip run again finds the root it finds
 // before the run: from step09, from a/b/c below the corpus root ., and at
 // the root, the command names no root, and from step09 with --root .., which
 // names another root than strip finds there, it names that root.
@@ -1260,8 +1260,8 @@ func TestStripRerun(t *testing.T) {
 		name string
 		dir  string
 		args []string
-		cmd  string // the marked case's command, past hypercase strip
-		hd   string // the harness directory whose files of the marked case the command strips
+		cmd  string // the marked hypercase's command, past hypercase strip
+		hd   string // the harness directory whose files of the marked hypercase the command strips
 		out  string // the line for it, by its path from the corpus root
 	}{
 		{"from step09", "step09", nil, "--test evaluate/go --gaps", step09HD, "../" + step09HD},
@@ -1274,7 +1274,7 @@ func TestStripRerun(t *testing.T) {
 			files := harnessed(t, with(stripFiles(), map[string]string{"step09/testdata/sheet/twice.txtar": twice, "testdata/sheet/twice.txtar": twice}))
 			top := writeTree(t, files)
 			r := stripIn(t, top, tt.dir, tt.args...)
-			line := "testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip " + tt.cmd + " strips it, and evaluate/go's other marked cases\n"
+			line := "testdata/sheet/twice.txtar: left the hypercase evaluate/go, which the gap on line 1 of gaps marks; hypercase strip " + tt.cmd + " strips it, and evaluate/go's other marked hypercases\n"
 			if r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, line) {
 				t.Fatalf("strip %s from %q exited %d, with stderr %q, and printed no line %q:\n%s", strings.Join(tt.args, " "), tt.dir, r.code, r.stderr, line, r.stdout)
 			}
@@ -1301,7 +1301,7 @@ func TestStripRerunQuoted(t *testing.T) {
 	files := harnessed(t, with(stripFiles(), corp))
 	top := writeTree(t, files)
 	r := stripIn(t, top, "", "--root", "my corp")
-	m := regexp.MustCompile(`left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip (.*) strips it, `).FindStringSubmatch(r.stdout)
+	m := regexp.MustCompile(`left the hypercase evaluate/go, which the gap on line 1 of gaps marks; hypercase strip (.*) strips it, `).FindStringSubmatch(r.stdout)
 	if r.code != 0 || r.stderr != "" || m == nil || m[1] != fmt.Sprintf("--root 'my corp' --test %s --gaps", goTest("evaluate")) {
 		t.Fatalf("strip --root 'my corp' exited %d, printing no command with the root quoted:\n%s%s", r.code, r.stdout, r.stderr)
 	}
@@ -1403,7 +1403,7 @@ func TestStripFailedRemoval(t *testing.T) {
 // a file beside the registry, a directory whose name is no corpus's, a
 // file in a corpus's directory, a directory there, a packed file whose
 // name is no archive's, and a member of a packed file that is no member
-// of a case or a perturbation's variant. With --test, it leaves them. No
+// of a hypercase or a perturbation's variant. With --test, it leaves them. No
 // two entries' names differ only in case, so the test runs the same on a
 // disk that doesn't tell case apart.
 func TestStripUnknownEntries(t *testing.T) {
@@ -1430,8 +1430,8 @@ func TestStripUnknownEntries(t *testing.T) {
 // update that stopped part way left, named as tempwrite names them: in a
 // corpus's directory, and beside a registry. With --test, it leaves them.
 // A member of a packed file whose name starts with the same prefix is a
-// member like any other: here an output of evaluate's case, which strip
-// removes with the case's other members, with --test evaluate/go too.
+// member like any other: here an output of evaluate's hypercase, which strip
+// removes with the hypercase's other members, with --test evaluate/go too.
 func TestStripTempFiles(t *testing.T) {
 	t.Parallel()
 	temps := map[string]string{
@@ -1455,13 +1455,13 @@ func TestStripTempFiles(t *testing.T) {
 }
 
 // TestStripStaleEntries: strip removes the files no update writes any
-// longer, even where a gap marks the case they would be files of: the
+// longer, even where a gap marks the hypercase they would be files of: the
 // directory of an archive that is gone, that of an archive of a corpus no
 // registry declares, and the files of a test in the harness directory of
 // a package that doesn't own it, here format's of evaluate, where the gaps
 // fixture's gap marks evaluate/go of twice. --test removes those in the
 // harness directory of the package that owns the test, and leaves the
-// marked case's files there.
+// marked hypercase's files there.
 func TestStripStaleEntries(t *testing.T) {
 	t.Parallel()
 	stale := map[string]string{
@@ -1471,7 +1471,7 @@ func TestStripStaleEntries(t *testing.T) {
 	}
 	files := with(gapsModule(t), stale)
 	top := writeTree(t, files)
-	stripOK(t, top, "", removed(rootHD, 12)+"testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked cases\n"+nextLine, "--test", goTest("evaluate"))
+	stripOK(t, top, "", removed(rootHD, 12)+"testdata/sheet/twice.txtar: left the hypercase evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked hypercases\n"+nextLine, "--test", goTest("evaluate"))
 	sameTree(t, top, with(without(files, "^"+regexp.QuoteMeta(rootHD)+`[^/]+/[^/]+/(variant/[^/]+/|perturbation/[^/]+/)?out/evaluate/`), map[string]string{
 		gapsLeft[0]: files[gapsLeft[0]],
 		gapsLeft[1]: files[gapsLeft[1]],
@@ -1746,7 +1746,7 @@ func TestStripUnreadTestdata(t *testing.T) {
 // person left are gone after strip: a removed suite's files, in twice's
 // directory in the harness directory of each root's package at the root,
 // and a findings file no check writes. The toy's known gaps keep their
-// files: step04's negative's are all of cases a gap marks.
+// files: step04's negative's are all of hypercases a gap marks.
 func TestStripToys(t *testing.T) {
 	t.Parallel()
 	top, dir, goCmd := toyCopy(t)
@@ -1795,7 +1795,7 @@ func TestStripToys(t *testing.T) {
 		if negative.MatchString(p) {
 			n++
 			if _, ok := strippedRegs[p]; !ok {
-				t.Errorf("strip removed %s, a file of a case of step04's negative, each of which a gap marks", p)
+				t.Errorf("strip removed %s, a file of a hypercase of step04's negative, each of which a gap marks", p)
 			}
 		}
 	}
@@ -1826,7 +1826,7 @@ func TestStripToys(t *testing.T) {
 // twice, each time with the committed reports removed: first alone, with
 // every corpus stripped, then after the update of their own packages
 // alone, as go test ./... can order them, where prices has the files of
-// its own package's cases and none of calc's, which each root's cli
+// its own package's hypercases and none of calc's, which each root's cli
 // package writes.
 func TestStripToysReportFirst(t *testing.T) {
 	t.Parallel()

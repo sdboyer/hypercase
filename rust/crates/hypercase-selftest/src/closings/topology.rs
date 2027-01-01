@@ -59,7 +59,7 @@ fn base_text(kinds: &str, from: usize) -> String {
 /// One that adds l1's error to the base's t/add/ tree makes l1 err on what
 /// t makes, which the update stages the variant on, and not the inputs the
 /// archive holds for it: in the update, the input stops at l1, before the
-/// variant's cases past it and every file morphism on their paths. Each is
+/// variant's hypercases past it and every file morphism on their paths. Each is
 /// crossed with an edit of what the archive commits for the variant. Go:
 /// perturbationGrid.
 pub fn perturbation_grid() -> ClosingGrid {
@@ -313,7 +313,7 @@ pub fn grid(tp: &Topology) -> ClosingGrid {
     if two {
         g.pkgs.push(GridPkg::new("b", &tp.registration(b'b')));
     }
-    // Each test's case, in the package that owns it, past the last file
+    // Each test's hypercase, in the package that owns it, past the last file
     // morphism on its path that the package doesn't own.
     let test_name = |i: usize| {
         if i == n {
@@ -374,14 +374,14 @@ pub fn grid(tp: &Topology) -> ClosingGrid {
 }
 
 /// Words the order in which the morphisms a closing tells apart stand on
-/// the path of a case, and the case, c, on a chain of `kinds`: the case is
+/// the path of a hypercase, and the hypercase, c, on a chain of `kinds`: the hypercase is
 /// the test at position `c`, list's past the chain. The morphism at
 /// position `f` fails, F, for f other than 0, and R is the last file
-/// morphism at or before it, where it is on the case's path; E is the file
+/// morphism at or before it, where it is on the hypercase's path; E is the file
 /// morphism at position `e`, whose committed product the scenario edits,
-/// for e other than 0; L is the last file morphism on the case's path, and
-/// U the last there that `unowned` says the case's package doesn't own. A
-/// morphism past the case is none of its: neither the case's run nor what
+/// for e other than 0; L is the last file morphism on the hypercase's path, and
+/// U the last there that `unowned` says the hypercase's package doesn't own. A
+/// morphism past the hypercase is none of its: neither the hypercase's run nor what
 /// the archive commits for it reads what that morphism makes. Labels at
 /// one position are joined by =, in their order, and positions by <, along
 /// the chain. Go: pathOrder.
@@ -434,7 +434,7 @@ pub fn path_order(
 }
 
 /// The shortest chain that gives an order, as [`chain_orders`] finds it:
-/// its kinds, the case's position, the failing morphism's, the edited
+/// its kinds, the hypercase's position, the failing morphism's, the edited
 /// product's, and the last unowned file morphism's, 0 for none. Go:
 /// orderChain.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -447,8 +447,8 @@ pub struct OrderChain {
 }
 
 /// Each order [`path_order`] words on some chain of up to `longest`
-/// morphisms, of each kind, for each case, failing morphism or none,
-/// edited product or none, and last file morphism on the case's path that
+/// morphisms, of each kind, for each hypercase, failing morphism or none,
+/// edited product or none, and last file morphism on the hypercase's path that
 /// its package doesn't own or none, with the shortest such chain. Go:
 /// chainOrders.
 pub fn chain_orders(longest: usize) -> BTreeMap<String, OrderChain> {
@@ -571,19 +571,23 @@ pub fn messages(r: &Run) -> String {
 }
 
 /// The first message of a run that a node gives other than the failed
-/// cases, which `cases` names by their paths, and the node that gives it.
+/// hypercases, which `hypercases` names by their paths, and the node that gives it.
 /// It passes over the log of what ran, and, where `root` is set, the
 /// root-package check's failures on used morphisms. Go: failureOutside,
 /// which reads go test -v's output by the test each line follows; here each
 /// message of the record stream names its node.
-pub fn failure_outside(r: &Run, cases: &BTreeSet<String>, root: bool) -> Option<(String, String)> {
+pub fn failure_outside(
+    r: &Run,
+    hypercases: &BTreeSet<String>,
+    root: bool,
+) -> Option<(String, String)> {
     for rec in &r.stream {
         let hypercase::records::Record::Message { path, text } = rec else {
             continue;
         };
         let test = path.join("/");
         let first = text.split('\n').next().unwrap_or("");
-        if cases.contains(&test)
+        if hypercases.contains(&test)
             || first == "what ran, in order:"
             || root && first.contains(" is used by ")
         {

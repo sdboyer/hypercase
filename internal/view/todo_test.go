@@ -21,7 +21,7 @@ func outline(td *Todo) []string {
 				head = "  " + g.Issue.Text
 			}
 			out = append(out, head)
-			for _, c := range g.Cases {
+			for _, c := range g.Hypercases {
 				id := c.Address
 				if id == "" && c.Test != "" {
 					id = c.Input + "#" + c.Test + " (no address)"
@@ -58,61 +58,61 @@ func todoOf(m *Model) *Todo {
 	return m.Todo
 }
 
-// todoCase returns a Todo's case of an address, failing the test where
+// todoHypercase returns a Todo's hypercase of an address, failing the test where
 // it has none.
-func todoCase(t *testing.T, td *Todo, address string) TodoCase {
+func todoHypercase(t *testing.T, td *Todo, address string) TodoHypercase {
 	t.Helper()
 	for _, l := range td.Lists {
 		for _, g := range l.Groups {
-			for _, c := range g.Cases {
+			for _, c := range g.Hypercases {
 				if c.Address == address {
 					return c
 				}
 			}
 		}
 	}
-	t.Fatalf("the to-do lists have no case %s", address)
-	return TodoCase{}
+	t.Fatalf("the to-do lists have no hypercase %s", address)
+	return TodoHypercase{}
 }
 
-// sheetsTodo is the sheets model with a case of each list: csv/prices's
+// sheetsTodo is the sheets model with a hypercase of each list: csv/prices's
 // calc passed, and a gap marks it, a closed gap; divide's broken
 // variant's resolve, where the input stopped, has a gap, which is
 // misplaced; and known gaps on divide's evaluate, of #12, on empty's calc,
 // of #3, and, as the model has it, on divide's looped variant's resolve,
 // which links to no issue. Two problems: the misplaced gap's, and one of
-// no case.
+// no hypercase.
 func sheetsTodo() *Model {
 	m := sheets()
 	link := func(words, issue string) Text {
 		return Text{{Text: words + " Waits on "}, {Text: issue, URL: "https://example.com/" + strings.TrimPrefix(issue, "#")}, {Text: "."}}
 	}
 	prices := &m.Corpora[0].Rows[0]
-	prices.Cases[2].Gap, prices.Cases[2].Fails, prices.Cases[2].Closed = link("calc should refuse the empty row.", "#2"), true, true
+	prices.Hypercases[2].Gap, prices.Hypercases[2].Fails, prices.Hypercases[2].Closed = link("calc should refuse the empty row.", "#2"), true, true
 	broken := &m.Corpora[2].Rows[1]
-	broken.Cases[1].Gap, broken.Cases[1].Misplaced = link("resolve should see the broken cell.", "#5"), true
+	broken.Hypercases[1].Gap, broken.Hypercases[1].Misplaced = link("resolve should see the broken cell.", "#5"), true
 	divide := &m.Corpora[2].Rows[0]
-	divide.Cases[4].State, divide.Cases[4].Outcome, divide.Cases[4].KnownGap = "failed", "failed", true
-	divide.Cases[4].Gap = link("evaluate should divide.", "#12")
+	divide.Hypercases[4].State, divide.Hypercases[4].Outcome, divide.Hypercases[4].KnownGap = "failed", "failed", true
+	divide.Hypercases[4].Gap = link("evaluate should divide.", "#12")
 	empty := &m.Corpora[2].Rows[4]
-	empty.Cases[2].State, empty.Cases[2].Outcome, empty.Cases[2].KnownGap = "failed", "failed", true
-	empty.Cases[2].Gap = link("calc should sum nothing to 0.", "#3")
+	empty.Hypercases[2].State, empty.Hypercases[2].Outcome, empty.Hypercases[2].KnownGap = "failed", "failed", true
+	empty.Hypercases[2].Gap = link("calc should sum nothing to 0.", "#3")
 	m.Problems = []Problem{
-		{Where: "testdata/sheet/divide.txtar, gaps, line 1", Msg: "the line marks a case that ran nothing", Case: "sheet/divide/variant/broken#resolve/go"},
+		{Where: "testdata/sheet/divide.txtar, gaps, line 1", Msg: "the line marks a hypercase that ran nothing", Hypercase: "sheet/divide/variant/broken#resolve/go"},
 		{Where: "testdata/sheet/loop.txtar, out/calc/go/inputs", Msg: "a range names a section the archive doesn't hold"},
 	}
 	return m
 }
 
-// TestTodoLists: without a base, the lists are the cases the run fails,
+// TestTodoLists: without a base, the lists are the hypercases the run fails,
 // grouped by state; the closed gaps; the misplaced gaps, each with
-// where its gap is; the cases with no outcome, then the perturbations
+// where its gap is; the hypercases with no outcome, then the perturbations
 // whose variant is missing, each once; the problems that aren't a
 // misplaced gap's; and the known gaps by issue, in natural order, those
 // that link to none last. Each list is in the matrix's order, and a list
-// with nothing in it is left out. A case with no outcome has no address,
+// with nothing in it is left out. A hypercase with no outcome has no address,
 // even where a gap marks it, as grid/wide's evaluate, since a page
-// opens no case its member doesn't.
+// opens no hypercase its member doesn't.
 func TestTodoLists(t *testing.T) {
 	t.Parallel()
 	td := todoOf(sheetsTodo())
@@ -149,11 +149,11 @@ func TestTodoLists(t *testing.T) {
 	if got := outline(td); !reflect.DeepEqual(got, want) {
 		t.Errorf("the to-do lists\n got %q\nwant %q", got, want)
 	}
-	if c := todoCase(t, td, "sheet/divide/variant/broken#resolve/go"); c.Where != "testdata/sheet/divide.txtar, gaps, line 1" || c.Issue == nil || c.Issue.Text != "#5" || c.Standing != StandStopped {
-		t.Errorf("the misplaced gap's case %+v, want its gap's place, its issue #5 and its standing stopped", c)
+	if c := todoHypercase(t, td, "sheet/divide/variant/broken#resolve/go"); c.Where != "testdata/sheet/divide.txtar, gaps, line 1" || c.Issue == nil || c.Issue.Text != "#5" || c.Standing != StandStopped {
+		t.Errorf("the misplaced gap's hypercase %+v, want its gap's place, its issue #5 and its standing stopped", c)
 	}
-	if c := todoCase(t, td, "csv/prices#calc/go"); c.Issue == nil || c.Issue.URL != "https://example.com/2" || c.Name != "csv/prices" || c.Kind != Base {
-		t.Errorf("the closed gap's case %+v, want its issue #2, its input csv/prices and its base", c)
+	if c := todoHypercase(t, td, "csv/prices#calc/go"); c.Issue == nil || c.Issue.URL != "https://example.com/2" || c.Name != "csv/prices" || c.Kind != Base {
+		t.Errorf("the closed gap's hypercase %+v, want its issue #2, its input csv/prices and its base", c)
 	}
 }
 
@@ -177,7 +177,7 @@ func TestTodoVariantGaps(t *testing.T) {
 	rows[i].Gap = link("looped should make a cycle of A1 alone.", "#12")
 	variant := func(archive, name string) Row {
 		in := "sheet/" + name + "/perturbation/looped/go"
-		return Row{Input: in, ID: address(in), Archive: archive, Prefix: "perturbation/looped/go/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{}, Cases: []Case{}}
+		return Row{Input: in, ID: address(in), Archive: archive, Prefix: "perturbation/looped/go/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{}, Hypercases: []Hypercase{}}
 	}
 	loop, empty := variant(loopA, "loop"), variant(emptyA, "empty")
 	loop.Gap, loop.GapClosed = link("looped differs in the other language.", "#7"), true
@@ -213,7 +213,7 @@ func TestTodoVariantGaps(t *testing.T) {
 	}
 	for _, l := range td.Lists {
 		for _, g := range l.Groups {
-			for _, c := range g.Cases {
+			for _, c := range g.Hypercases {
 				if c.Input == loop.Input && l.Kind == TodoClosed && (c.Issue == nil || c.Issue.Text != "#7" || c.Test != "" || c.Standing != StandNone) {
 					t.Errorf("loop's looped variant's item is %+v, want its issue #7, no test and the standing none", c)
 				}
@@ -229,9 +229,9 @@ func TestTodoNothing(t *testing.T) {
 	m := grid()
 	for i := range m.Corpora[0].Rows {
 		r := &m.Corpora[0].Rows[i]
-		r.Cases = nil
+		r.Hypercases = nil
 		for _, test := range []string{"a", "b", "c"} {
-			r.Cases = append(r.Cases, goCase(Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}))
+			r.Hypercases = append(r.Hypercases, goHypercase(Hypercase{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}))
 		}
 	}
 	if got := todoOf(m); len(got.Lists) != 0 {
@@ -239,16 +239,16 @@ func TestTodoNothing(t *testing.T) {
 	}
 }
 
-// TestTodoNav: each case a page opens has the cases before it and after
+// TestTodoNav: each hypercase a page opens has the hypercases before it and after
 // it, across every list, in the lists' order; one with no address, as a
-// missing variant or a case with no outcome, is passed over.
+// missing variant or a hypercase with no outcome, is passed over.
 func TestTodoNav(t *testing.T) {
 	t.Parallel()
 	td := todoOf(sheetsTodo())
 	var got [][3]string
 	for _, l := range td.Lists {
 		for _, g := range l.Groups {
-			for _, c := range g.Cases {
+			for _, c := range g.Hypercases {
 				if c.Address != "" {
 					got = append(got, [3]string{c.Prev, c.Address, c.Next})
 				} else if c.Prev != "" || c.Next != "" {
@@ -267,16 +267,16 @@ func TestTodoNav(t *testing.T) {
 		{"sheet/divide#evaluate/go", "sheet/divide/perturbation/looped/go#resolve/go", ""},
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("the cases before and after each\n got %q\nwant %q", got, want)
+		t.Errorf("the hypercases before and after each\n got %q\nwant %q", got, want)
 	}
 }
 
-// TestTodoHandles: a case opens with its left handle on what its test
+// TestTodoHandles: a hypercase opens with its left handle on what its test
 // received, the stage just before the test's, and its right on its output,
 // the test's stage: a suite after a file morphism, on the morphism's
 // stage; a value morphism on the input, or the variant; and a file
 // morphism on the stage before its own, which has its product and its
-// case's own files alike.
+// hypercase's own files alike.
 func TestTodoHandles(t *testing.T) {
 	t.Parallel()
 	m := layouts()
@@ -292,29 +292,29 @@ func TestTodoHandles(t *testing.T) {
 		{"sheet/divide/variant/wide", "parse", "variant/wide", "out/parse/go"},
 		{"sheet/divide/variant/wide", "format", "out/parse/go", "out/format/go"},
 		{"sheet/divide", "layout", "out/parse/go", "out/layout/go"},
-		{"sheet/divide/variant/wide", "render", "", ""}, // no such case
+		{"sheet/divide/variant/wide", "render", "", ""}, // no such hypercase
 	} {
-		l, r := tt.judge(TodoCase{Input: tc.input, Test: goName(tc.test)})
+		l, r := tt.judge(TodoHypercase{Input: tc.input, Test: goName(tc.test)})
 		if l != tc.l || r != tc.r {
 			t.Errorf("%s × %s opens at %q, %q; want %q, %q", tc.input, tc.test, l, r, tc.l, tc.r)
 		}
 	}
 }
 
-// TestTodoApprove: given a base, the cases that changed are to approve,
-// grouped by their kind of change, the new cases first, each group in
-// Changes' order; a case that changed and that the run fails is failing,
+// TestTodoApprove: given a base, the hypercases that changed are to approve,
+// grouped by their kind of change, the new hypercases first, each group in
+// Changes' order; a hypercase that changed and that the run fails is failing,
 // not to approve; a perturbation's decline that changed is one item,
-// under every test it changed in, in Changes' order, which opens no case; and the corpus
+// under every test it changed in, in Changes' order, which opens no hypercase; and the corpus
 // checks whose findings changed are a list of their own, after.
 func TestTodoApprove(t *testing.T) {
 	t.Parallel()
 	base, head := sheets(), sheets()
 	// renamed declines divide for another reason.
 	head.Archives[0].Sections[6].Data = "the base's last row is full\n"
-	// Each case keeps its outcome; the report ranks some changed.
+	// Each hypercase keeps its outcome; the report ranks some changed.
 	changes := slices.Concat(
-		[]CaseChange{{Input: "csv/prices", Test: goName("calc"), Rank: KindBytes, Files: []FileChange{{Path: "stdout.txt", How: "changed"}}}},
+		[]HypercaseChange{{Input: "csv/prices", Test: goName("calc"), Rank: KindBytes, Files: []FileChange{{Path: "stdout.txt", How: "changed"}}}},
 		ranked(KindOutcome, "sheet/loop", "calc"), // which the run fails
 		ranked(KindAppeared, "sheet/divide", "parse"),
 		ranked(KindRanges, "sheet/divide/perturbation/looped/go", "format"),
@@ -344,14 +344,14 @@ func TestTodoApprove(t *testing.T) {
 	if len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
 		t.Errorf("the to-do lists given a base\n got %q\nwant them to start %q", got, want)
 	}
-	if c := todoCase(t, td, "csv/prices#calc/go"); c.L != "out/import/go" || c.R != "out/calc/go" {
+	if c := todoHypercase(t, td, "csv/prices#calc/go"); c.L != "out/import/go" || c.R != "out/calc/go" {
 		t.Errorf("csv/prices × calc opens at %q, %q; want out/import, out/calc", c.L, c.R)
 	}
 }
 
-// TestTodoApproveTaken: given a base, a case that changed and that a list
-// before approve takes is only in that list: a gap added to a case
-// that passed is a closed gap, and one added to a case that ran nothing
+// TestTodoApproveTaken: given a base, a hypercase that changed and that a list
+// before approve takes is only in that list: a gap added to a hypercase
+// that passed is a closed gap, and one added to a hypercase that ran nothing
 // is misplaced.
 func TestTodoApproveTaken(t *testing.T) {
 	t.Parallel()
@@ -361,7 +361,7 @@ func TestTodoApproveTaken(t *testing.T) {
 	for _, l := range td.Lists {
 		if l.Kind == TodoApprove {
 			for _, g := range l.Groups {
-				for _, c := range g.Cases {
+				for _, c := range g.Hypercases {
 					if c.Address == "csv/prices#calc/go" || c.Address == "sheet/divide/variant/broken#resolve/go" {
 						t.Errorf("%s is to approve, and %s takes it", c.Address, map[string]string{"csv/prices#calc/go": TodoClosed, "sheet/divide/variant/broken#resolve/go": TodoMisplaced}[c.Address])
 					}
@@ -369,12 +369,12 @@ func TestTodoApproveTaken(t *testing.T) {
 			}
 		}
 	}
-	todoCase(t, td, "csv/prices#calc/go")
-	todoCase(t, td, "sheet/divide/variant/broken#resolve/go")
+	todoHypercase(t, td, "csv/prices#calc/go")
+	todoHypercase(t, td, "sheet/divide/variant/broken#resolve/go")
 }
 
 // TestTodoUnplaced: given a base, the report's changed hypercases that the
-// matrix doesn't show are a list of their own, after the cases to approve,
+// matrix doesn't show are a list of their own, after the hypercases to approve,
 // so a change that only they have still leaves something to do.
 func TestTodoUnplaced(t *testing.T) {
 	t.Parallel()
@@ -395,7 +395,7 @@ func TestTodoUnplaced(t *testing.T) {
 func TestTodoProblemsKept(t *testing.T) {
 	t.Parallel()
 	m := sheetsTodo()
-	ghost := Problem{Where: "testdata/sheet/ghost.txtar, gaps, line 1", Msg: "the line marks a case that ran nothing", Case: "sheet/ghost#calc/go"}
+	ghost := Problem{Where: "testdata/sheet/ghost.txtar, gaps, line 1", Msg: "the line marks a hypercase that ran nothing", Hypercase: "sheet/ghost#calc/go"}
 	m.Problems = append(m.Problems, ghost)
 	for _, l := range todoOf(m).Lists {
 		if l.Kind != TodoProblems {
@@ -422,10 +422,10 @@ func TestTodoKeys(t *testing.T) {
 	head.Archives[0].Sections[6].Data = "the base's last row is full\n"
 	head.Changes = Compare(base, head, nil)
 	// renamed's change under evaluate is of another kind.
-	for i, hc := range head.Changes.Hypercases {
-		for j, mc := range hc.Members {
-			if hc.Test == "evaluate/go" && mc.Input == "sheet/divide/perturbation/renamed/go" {
-				head.Changes.Hypercases[i].Members[j].Kinds = []string{KindStanding}
+	for i, cc := range head.Changes.Cases {
+		for j, mc := range cc.Members {
+			if cc.Test == "evaluate/go" && mc.Input == "sheet/divide/perturbation/renamed/go" {
+				head.Changes.Cases[i].Members[j].Kinds = []string{KindStanding}
 			}
 		}
 	}
@@ -435,7 +435,7 @@ func TestTodoKeys(t *testing.T) {
 		renamed := 0
 		for _, l := range td.Lists {
 			for _, g := range l.Groups {
-				for _, c := range g.Cases {
+				for _, c := range g.Hypercases {
 					if c.Key == "" || keys[c.Key] || c.Address != "" && c.Key != c.Address {
 						t.Errorf("%s#%s in %s has the key %q, want one of its own, its address %q where it has one", c.Input, c.Test, l.Kind, c.Key, c.Address)
 					}
@@ -453,8 +453,8 @@ func TestTodoKeys(t *testing.T) {
 }
 
 // TestTodoMissingTakes: a perturbation whose variant is missing takes
-// every change of its variant, which is no case to approve. Its item, of
-// no case, is keyed by its list, its group and the variant's address.
+// every change of its variant, which is no hypercase to approve. Its item, of
+// no hypercase, is keyed by its list, its group and the variant's address.
 func TestTodoMissingTakes(t *testing.T) {
 	t.Parallel()
 	const spill = "sheet/divide/perturbation/spill/go"
@@ -463,7 +463,7 @@ func TestTodoMissingTakes(t *testing.T) {
 	td := todoOf(head)
 	for _, l := range td.Lists {
 		for _, g := range l.Groups {
-			for _, c := range g.Cases {
+			for _, c := range g.Hypercases {
 				switch {
 				case c.Input != spill:
 				case l.Kind != TodoNoOutcome || g.Kind != TodoGroupMissing:
@@ -476,7 +476,7 @@ func TestTodoMissingTakes(t *testing.T) {
 	}
 }
 
-// TestTodoUnreached: a case of a hypercase whose corpus doesn't reach its
+// TestTodoUnreached: a hypercase of a case whose corpus doesn't reach its
 // test is in no list, though it failed, as the matrix counts it in none.
 func TestTodoUnreached(t *testing.T) {
 	t.Parallel()
@@ -485,11 +485,11 @@ func TestTodoUnreached(t *testing.T) {
 	if wide.Input != "grid/wide" || slices.Contains(m.Corpora[1].Tests, "calc/go") {
 		t.Fatalf("the test needs grid/wide, of a corpus that doesn't reach calc; the fixture has %s", wide.Input)
 	}
-	wide.Cases = append(wide.Cases, goCase(Case{Test: "calc", Present: true, Outcome: "failed", State: "failed", Fails: true, Address: "grid/wide#calc/go", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}))
+	wide.Hypercases = append(wide.Hypercases, goHypercase(Hypercase{Test: "calc", Present: true, Outcome: "failed", State: "failed", Fails: true, Address: "grid/wide#calc/go", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}))
 	td := todoOf(m)
 	for _, l := range td.Lists {
 		for _, g := range l.Groups {
-			for _, c := range g.Cases {
+			for _, c := range g.Hypercases {
 				if c.Input == "grid/wide" && c.Test == "calc/go" {
 					t.Errorf("grid/wide × calc, unreached, is in %s", l.Kind)
 				}

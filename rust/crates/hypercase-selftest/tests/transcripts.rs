@@ -63,7 +63,7 @@ enum Kind {
     Corpus,
     Archive,
     Variant,
-    Case,
+    Hypercase,
     Checks,
     Check,
 }
@@ -76,7 +76,7 @@ fn kind(parent: Kind, seg: &str) -> Option<Kind> {
         Kind::Root if plain => Some(Kind::Corpus),
         Kind::Corpus if plain => Some(Kind::Archive),
         Kind::Archive if variant => Some(Kind::Variant),
-        Kind::Archive | Kind::Variant if plain => Some(Kind::Case),
+        Kind::Archive | Kind::Variant if plain => Some(Kind::Hypercase),
         Kind::Checks if plain => Some(Kind::Check),
         _ => None,
     }

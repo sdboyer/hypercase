@@ -49,7 +49,7 @@ use crate::view_test::model;
 // hand-written variant, cycle, and the variants of looped and renamed; and
 // prices, a CSV that import makes a sheet of, with a hand-written variant,
 // doubled, and the variant of padded. Each archive has only what people
-// write. The files updates write for its cases are in the harness
+// write. The files updates write for its hypercases are in the harness
 // directory of the package whose update writes them, in the top's
 // testdata/hypercase/go/, beside the package's registry, and the root
 // package and format have the findings of a corpus check there too.
@@ -194,7 +194,7 @@ fn strip_csv() -> TypeName {
     type_name("sheets.CSV", "example.com/sheets.CSV")
 }
 
-/// An output declaration of the pattern, whose inputs are all the case's.
+/// An output declaration of the pattern, whose inputs are all the hypercase's.
 fn output(pattern: &str, description: &str) -> Declared {
     Declared {
         pattern: pattern.to_owned(),
@@ -365,7 +365,7 @@ fn strip_files() -> BTreeMap<String, String> {
             types: vec![csv, strip_sheets(true)],
             morphisms: vec![strip_import()],
             suites: vec![strip_evaluate()],
-            checks: Some(vec![check("located", "Names each case's input.")]),
+            checks: Some(vec![check("located", "Names each hypercase's input.")]),
             ..Registry::default()
         },
     );
@@ -787,7 +787,7 @@ fn strip_all_out() -> String {
 
 /// Go: TestStripAll. With no flags, strip removes every file of each
 /// harness directory of a package over the corpus root but its registry:
-/// the files of each archive's cases, base, variants and perturbations'
+/// the files of each archive's hypercases, base, variants and perturbations'
 /// variants, via/ included, and the findings of corpus checks. Then it
 /// removes the registries, and the harness directories with them. It leaves
 /// each archive, which has only what people write, and everything of the
@@ -1172,7 +1172,7 @@ fn test_strip_usage() {
     same_tree(&top.path, &files);
 }
 
-// The gaps fixture: the strip fixture with four cases a gap marks. twice's
+// The gaps fixture: the strip fixture with four hypercases a gap marks. twice's
 // gaps mark evaluate/go and perturbation/looped/go resolve/go, its variant
 // cycle's mark resolve/go, and prices's mark import/go.
 const TWICE_GAPS: &str = "evaluate/go Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped/go resolve/go Names the cycle. Waits on sheets#5.\n";
@@ -1205,7 +1205,7 @@ fn gaps_module() -> BTreeMap<String, String> {
     ))
 }
 
-/// The files of the gaps fixture's marked cases, by slash path from the
+/// The files of the gaps fixture's marked hypercases, by slash path from the
 /// top. Go: gapsLeft.
 fn gaps_left() -> Vec<String> {
     vec![
@@ -1236,18 +1236,18 @@ fn kept(files: &BTreeMap<String, String>, paths: &[String]) -> BTreeMap<String, 
 /// and format, after the registry's path.
 const REGS_KEPT: &str = ": left in place, since this run left files in testdata/hypercase/go/_top/ and testdata/hypercase/go/format/, so that strip run again reads the registries as this run did.\n";
 
-/// Go: TestStripGaps. Strip leaves the files of a case a gap marks in
-/// place, a file morphism's via/ among them, and lists the case, with the
+/// Go: TestStripGaps. Strip leaves the files of a hypercase a gap marks in
+/// place, a file morphism's via/ among them, and lists the hypercase, with the
 /// command that strips it, and keeps the registries while it leaves them;
-/// --gaps strips them too. Only the marked case's files are left: a
-/// perturbation's in/ files and the cases no gap marks are stripped. No
+/// --gaps strips them too. Only the marked hypercase's files are left: a
+/// perturbation's in/ files and the hypercases no gap marks are stripped. No
 /// archive changes.
 #[test]
 fn test_strip_gaps() {
     let files = gaps_module();
     let top = write_tree(&files);
     let want = format!(
-        "testdata/csv/prices.txtar: left the case import/go, which the gap on line 1 of gaps marks; hypercase strip --test import/go --gaps strips it, and import/go's other marked cases\n{root_removed}{root}{REGS_KEPT}{abc}{REGS_KEPT}{fmt_removed}{fmt}{REGS_KEPT}testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked cases\ntestdata/sheet/twice.txtar: left the case perturbation/looped/go/resolve/go, which the gap on line 2 of gaps marks; hypercase strip --test resolve/go --perturbation looped/go --gaps strips it, and resolve/go's other marked cases under perturbation/looped/go/\ntestdata/sheet/twice.txtar: left the case variant/cycle/resolve/go, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n{NEXT_LINE}",
+        "testdata/csv/prices.txtar: left the hypercase import/go, which the gap on line 1 of gaps marks; hypercase strip --test import/go --gaps strips it, and import/go's other marked hypercases\n{root_removed}{root}{REGS_KEPT}{abc}{REGS_KEPT}{fmt_removed}{fmt}{REGS_KEPT}testdata/sheet/twice.txtar: left the hypercase evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked hypercases\ntestdata/sheet/twice.txtar: left the hypercase perturbation/looped/go/resolve/go, which the gap on line 2 of gaps marks; hypercase strip --test resolve/go --perturbation looped/go --gaps strips it, and resolve/go's other marked hypercases under perturbation/looped/go/\ntestdata/sheet/twice.txtar: left the hypercase variant/cycle/resolve/go, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked hypercases\n{NEXT_LINE}",
         abc = reg_path("a/b/c"),
         fmt_removed = removed(FORMAT_HD, 3),
         fmt = reg_path("format"),
@@ -1257,7 +1257,7 @@ fn test_strip_gaps() {
     strip_ok(&top.path, "", &want, &[]);
     same_tree(&top.path, &kept(&files, &gaps_left()));
 
-    // --gaps strips the marked cases too, and then the registries, which
+    // --gaps strips the marked hypercases too, and then the registries, which
     // name the corpus root, so strip finds it with no --root.
     strip_ok(
         &top.path,
@@ -1271,7 +1271,7 @@ fn test_strip_gaps() {
 /// Go: TestStripVariantGap. Strip leaves the in/ and delete files of a
 /// perturbation's variant a gap marks, and lists the variant, with the
 /// command that strips it: --perturbation with the variant, and --gaps. The
-/// cases of the variant, which no gap marks, go. That command strips the
+/// hypercases of the variant, which no gap marks, go. That command strips the
 /// variant's files, and those of the perturbation's variant of each other
 /// archive under the corpus root, which a gap marks too here, as the line
 /// says; and --gaps with no other flag strips them too.
@@ -1343,10 +1343,10 @@ fn test_strip_variant_gap() {
     same_tree(&top.path, &stripped_module(&files));
 }
 
-/// Go: TestStripGapCommand. The command strip prints for a marked case
-/// strips that case and the test's other marked cases, and no other. Each,
+/// Go: TestStripGapCommand. The command strip prints for a marked hypercase
+/// strips that hypercase and the test's other marked hypercases, and no other. Each,
 /// run as its line says after a strip with no flags, leaves the marked
-/// cases of the other tests. perturbation/looped/go/resolve/go's, with
+/// hypercases of the other tests. perturbation/looped/go/resolve/go's, with
 /// --perturbation, leaves variant/cycle/resolve/go;
 /// variant/cycle/resolve/go's, which no flag limits to its variant, strips
 /// perturbation/looped/go/resolve/go too.
@@ -1362,7 +1362,7 @@ fn test_strip_gap_command() {
     );
     let stripped = tree(&top.path);
     let re =
-        Regex::new(r"left the case (\S+), which [^;]* marks; hypercase strip (.*) strips it, ")
+        Regex::new(r"left the hypercase (\S+), which [^;]* marks; hypercase strip (.*) strips it, ")
             .expect("a regexp");
     let cmds: BTreeMap<String, Vec<String>> = re
         .captures_iter(&r.stdout)
@@ -1375,7 +1375,7 @@ fn test_strip_gap_command() {
         .collect();
     assert!(
         cmds.len() == 4,
-        "strip printed the commands {cmds:?} for four marked cases:\n{}",
+        "strip printed the commands {cmds:?} for four marked hypercases:\n{}",
         r.stdout
     );
     let left = gaps_left();
@@ -1400,11 +1400,11 @@ fn test_strip_gap_command() {
         ),
     ];
     let (cmds, stripped) = (&cmds, &stripped);
-    cases(table.into_iter().map(|(kase, removed)| {
-        let name = kase.replace('/', "_");
+    cases(table.into_iter().map(|(hc, removed)| {
+        let name = hc.replace('/', "_");
         let f: Box<dyn FnOnce() + '_> = Box::new(move || {
             let dir = write_tree(stripped);
-            let cmd: Vec<&str> = cmds[&kase].iter().map(String::as_str).collect();
+            let cmd: Vec<&str> = cmds[&hc].iter().map(String::as_str).collect();
             let r = strip_in(&dir.path, "", &cmd);
             assert!(
                 r.code == 0 && r.stderr.is_empty(),
@@ -1423,11 +1423,11 @@ fn test_strip_gap_command() {
     }));
 }
 
-/// Go: TestStripGapsVia. A via/<test>/… goes with a marked case only for a
-/// file morphism, as a reader reads a case. Where the registries say the
+/// Go: TestStripGapsVia. A via/<test>/… goes with a marked hypercase only for a
+/// file morphism, as a reader reads a hypercase. Where the registries say the
 /// test is a morphism of no bytes, resolve here, no reader reads a
-/// via/resolve/… of its harness directory, which is part of no case, so
-/// --test resolve/go removes it while it leaves the marked case's
+/// via/resolve/… of its harness directory, which is part of no hypercase, so
+/// --test resolve/go removes it while it leaves the marked hypercase's
 /// out/resolve/…. Registries that disagree on whether it is a file
 /// morphism fail strip, as they fail every reader, and nothing is removed.
 /// So does a registry that can't be read: one that isn't a registry, one of
@@ -1450,7 +1450,7 @@ fn test_strip_gaps_via() {
         &top.path,
         "",
         &(removed(FORMAT_HD, 6)
-            + "testdata/sheet/twice.txtar: left the case resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n"
+            + "testdata/sheet/twice.txtar: left the hypercase resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked hypercases\n"
             + NEXT_LINE),
         &["--test", &go_test("resolve")],
     );
@@ -1570,7 +1570,7 @@ fn test_strip_gaps_via() {
 /// sheet with a section twice, one with variant/cycle/notes, and one with a
 /// section an update writes, are left byte for byte as they were, and the
 /// archive is listed with the reason, since strip can't read which of its
-/// cases a gap marks. The files of the other archives are removed, and
+/// hypercases a gap marks. The files of the other archives are removed, and
 /// strip exits 1. The registries stay while any file is left.
 #[test]
 fn test_strip_problems() {
@@ -1658,7 +1658,7 @@ fn test_strip_corpus_entries() {
             "testdata/csv/Prices.txtar",
             PRICES_HAND,
             format!(
-                "hypercase strip: testdata/csv/Prices.txtar is no archive a run reads: the archive's name, \"Prices\", breaks the naming rule: {}, so none of its cases run, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.\n",
+                "hypercase strip: testdata/csv/Prices.txtar is no archive a run reads: the archive's name, \"Prices\", breaks the naming rule: {}, so no test runs on it, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.\n",
                 archive::NAME_RULE
             ),
         ),
@@ -2060,12 +2060,12 @@ fn test_strip_other_top() {
     same_tree(&top.path, &files);
 }
 
-/// Go: TestStripRerun. Strip's line for a marked case gives the command to
-/// strip the case, and that command, run from the same directory, strips
+/// Go: TestStripRerun. Strip's line for a marked hypercase gives the command to
+/// strip the hypercase, and that command, run from the same directory, strips
 /// the same corpus root, and no other. It names the root with --root
 /// unless strip, run there without it, finds the same root after the run.
 /// Strip keeps the registries that name the corpus root while it leaves
-/// any file, as it does the marked case's, so strip run again finds the
+/// any file, as it does the marked hypercase's, so strip run again finds the
 /// root it finds before the run: from step09, from a/b/c below the corpus
 /// root ., and at the root, the command names no root, and from step09
 /// with --root .., which names another root than strip finds there, it
@@ -2080,8 +2080,8 @@ fn test_strip_rerun() {
     );
     let step09_out = format!("../{STEP09_HD}");
     // Each case's name, the directory strip runs in, its arguments, the
-    // marked case's command past hypercase strip, the harness directory
-    // whose files of the marked case the command strips, and the line for
+    // marked hypercase's command past hypercase strip, the harness directory
+    // whose files of the marked hypercase the command strips, and the line for
     // it, by its path from the corpus root.
     let table: [(&str, &str, &[&str], &str, &str, &str); 4] = [
         (
@@ -2133,7 +2133,7 @@ fn test_strip_rerun() {
                     let top = write_tree(&files);
                     let r = strip_in(&top.path, dir, args);
                     let line = format!(
-                        "testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip {cmd} strips it, and evaluate/go's other marked cases\n"
+                        "testdata/sheet/twice.txtar: left the hypercase evaluate/go, which the gap on line 1 of gaps marks; hypercase strip {cmd} strips it, and evaluate/go's other marked hypercases\n"
                     );
                     assert!(
                         r.code == 0 && r.stderr.is_empty() && r.stdout.contains(&line),
@@ -2200,7 +2200,7 @@ fn test_strip_rerun_quoted() {
     let top = write_tree(&files);
     let r = strip_in(&top.path, "", &["--root", "my corp"]);
     let re = Regex::new(
-        r"left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip (.*) strips it, ",
+        r"left the hypercase evaluate/go, which the gap on line 1 of gaps marks; hypercase strip (.*) strips it, ",
     )
     .expect("a regexp");
     let m = re.captures(&r.stdout);
@@ -2376,7 +2376,7 @@ fn test_strip_failed_removal() {
 /// one: a file beside the registry, a directory whose name is no corpus's,
 /// a file in a corpus's directory, a directory there, a packed file whose
 /// name is no archive's, and a member of a packed file that is no member
-/// of a case or a perturbation's variant. With --test, it leaves them. No
+/// of a hypercase or a perturbation's variant. With --test, it leaves them. No
 /// two entries' names differ only in case, so the test runs the same on a
 /// disk that doesn't tell case apart.
 #[test]
@@ -2432,8 +2432,8 @@ fn test_strip_unknown_entries() {
 /// update that stopped part way left, named as tempwrite names them: in a
 /// corpus's directory, and beside a registry. With --test, it leaves them.
 /// A member of a packed file whose name starts with the same prefix is a
-/// member like any other: here an output of evaluate's case, which strip
-/// removes with the case's other members, with --test evaluate/go too.
+/// member like any other: here an output of evaluate's hypercase, which strip
+/// removes with the hypercase's other members, with --test evaluate/go too.
 #[test]
 fn test_strip_temp_files() {
     let temps: Vec<String> = vec![
@@ -2479,13 +2479,13 @@ fn test_strip_temp_files() {
 }
 
 /// Go: TestStripStaleEntries. Strip removes the files no update writes any
-/// longer, even where a gap marks the case they would be files of: the
+/// longer, even where a gap marks the hypercase they would be files of: the
 /// directory of an archive that is gone, that of an archive of a corpus no
 /// registry declares, and the files of a test in the harness directory of a
 /// package that doesn't own it, here format's of evaluate, where the gaps
 /// fixture's gap marks evaluate/go of twice. --test removes those in the
 /// harness directory of the package that owns the test, and leaves the
-/// marked case's files there.
+/// marked hypercase's files there.
 #[test]
 fn test_strip_stale_entries() {
     let format_evaluate = format!("{FORMAT_HD}sheet/twice.hypercase/out/evaluate/outcome");
@@ -2504,7 +2504,7 @@ fn test_strip_stale_entries() {
         &top.path,
         "",
         &(removed(ROOT_HD, 12)
-            + "testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked cases\n"
+            + "testdata/sheet/twice.txtar: left the hypercase evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked hypercases\n"
             + NEXT_LINE),
         &["--test", &go_test("evaluate")],
     );
@@ -2940,7 +2940,7 @@ fn toy_harness(pkg: &str) -> String {
 /// else. Stale files a person left are gone after strip: a removed suite's
 /// files, in twice's directory in the harness directory of each root's
 /// package at the root, and a findings file no check writes. The toy's
-/// known gaps keep their files: step04's negative's are all of cases a gap
+/// known gaps keep their files: step04's negative's are all of hypercases a gap
 /// marks.
 ///
 /// The update builds the toy, and every crate it depends on, in the copy's
@@ -3007,7 +3007,7 @@ fn test_strip_toys() {
             n += 1;
             if !stripped_regs.contains_key(p) {
                 errs.push(format!(
-                    "strip removed {p}, a file of a case of step04's negative, each of which a gap marks"
+                    "strip removed {p}, a file of a hypercase of step04's negative, each of which a gap marks"
                 ));
             }
         }
@@ -3043,7 +3043,7 @@ fn test_strip_toys() {
 /// tests run twice, each time with the committed reports removed: first
 /// alone, with every corpus stripped, then after the update of their own
 /// packages alone, as cargo test --workspace can order them, where prices
-/// has the files of its own package's cases and none of calc's, which each
+/// has the files of its own package's hypercases and none of calc's, which each
 /// root's cli package writes.
 ///
 /// Go runs a package's TestReport, of its report_test.go, with go test

@@ -1,13 +1,13 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/changes_test.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use super::super::hypercase::hypercase_test::{
-    DIVIDE_A, EMPTY_A, LOOP_A, PRICES_A, WIDE_A, corpus, go_case, go_id, go_name, go_names,
+use super::super::case::case_test::{
+    DIVIDE_A, EMPTY_A, LOOP_A, PRICES_A, WIDE_A, corpus, go_hypercase, go_id, go_name, go_names,
     go_test, hypercase, in_rust, input, kase, path, ranked, raw_views, row, section, sheets, strs,
     text, type_node, unlisted,
 };
 use super::super::{
-    Archive, BASE, CaseChange, Changes, HAND_VARIANT, InputOrder, KIND_APPEARED, KIND_BYTES,
+    Archive, BASE, Changes, HAND_VARIANT, HypercaseChange, InputOrder, KIND_APPEARED, KIND_BYTES,
     KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, KindCount, MARK_FAILED,
     MARK_GAP, MARK_PASSED, Map, MarkCount, MemberChange, Model, PERTURBATION_VARIANT, RowOrder,
     STAND_NO_OUTCOME, STAND_STOPPED, SUITE, Stated, Test, TestGroupOrder, TestLang, TestLangOrder,
@@ -24,14 +24,14 @@ pub(crate) fn member_of<'a>(
     test: &str,
     variant: &str,
 ) -> Option<&'a MemberChange> {
-    ch.hypercases
+    ch.cases
         .iter()
         .filter(|h| h.archive == archive && h.test == test)
         .flat_map(|h| &h.members)
         .find(|m| m.input == variant)
 }
 
-/// A case change test: the base and the head, each the sheets model as
+/// A mark test: the base and the head, each the sheets model as
 /// `base` and `head` change it, the report's changes, and the member of
 /// a hypercase, by archive, test and variant, with the mark and kinds it
 /// should have.
@@ -39,31 +39,31 @@ struct MarkCase {
     name: &'static str,
     base: fn(&mut Model),
     head: fn(&mut Model),
-    changes: Vec<CaseChange>,
+    changes: Vec<HypercaseChange>,
     archive: &'static str,
     test: &'static str,
-    cases: &'static str,
+    variant: &'static str,
     mark: &'static str,
     kinds: &'static [&'static str],
 }
 
-/// Gives the sheet corpus's row's case a gap of the text, a known
-/// gap where the case is present, or none for no text. Go:
+/// Gives the sheet corpus's row's hypercase a gap of the text, a known
+/// gap where the hypercase is present, or none for no text. Go:
 /// TestCompareMarks' gap.
-fn gap(m: &mut Model, row: usize, kase: usize, line: &str) {
-    let c = &mut m.corpora[2].rows[row].cases[kase];
+fn gap(m: &mut Model, row: usize, hc: usize, line: &str) {
+    let c = &mut m.corpora[2].rows[row].hypercases[hc];
     (c.gap, c.known_gap) = (Text::default(), false);
     if !line.is_empty() {
         (c.gap, c.known_gap) = (text(line), c.present);
     }
 }
 
-/// Go: TestCompareMarks. A change is failed where the run fails its case at
+/// Go: TestCompareMarks. A change is failed where the run fails its hypercase at
 /// the head, its test having failed or panicked on it, and no gap marks it;
-/// gap where a gap marks its case at one revision and not the other, on a
-/// case that exists or one that doesn't, or marks it and the change is more
+/// gap where a gap marks its hypercase at one revision and not the other, on a
+/// hypercase that exists or one that doesn't, or marks it and the change is more
 /// than the gap's words, as for a known gap; and passed otherwise, as for a
-/// case that failed at the base and passes at the head, and one that failed
+/// hypercase that failed at the base and passes at the head, and one that failed
 /// and is gone.
 #[test]
 fn test_compare_marks() {
@@ -76,7 +76,7 @@ fn test_compare_marks() {
             changes: ranked(KIND_BYTES, "sheet/loop", &["calc"]),
             archive: LOOP_A,
             test: "calc/go",
-            cases: "sheet/loop",
+            variant: "sheet/loop",
             mark: MARK_FAILED,
             kinds: &[KIND_BYTES],
         },
@@ -87,7 +87,7 @@ fn test_compare_marks() {
             changes: ranked(KIND_BYTES, "sheet/loop", &["format"]),
             archive: LOOP_A,
             test: "format/go",
-            cases: "sheet/loop",
+            variant: "sheet/loop",
             mark: MARK_FAILED,
             kinds: &[KIND_BYTES],
         },
@@ -95,7 +95,7 @@ fn test_compare_marks() {
             name: "failed and a known gap",
             base: same,
             head: |m| {
-                let c = &mut m.corpora[2].rows[2].cases[1];
+                let c = &mut m.corpora[2].rows[2].hypercases[1];
                 (c.outcome, c.state) = ("failed".to_owned(), "failed".to_owned());
             },
             changes: ranked(
@@ -105,12 +105,12 @@ fn test_compare_marks() {
             ),
             archive: DIVIDE_A,
             test: "resolve/go",
-            cases: "sheet/divide/perturbation/looped/go",
+            variant: "sheet/divide/perturbation/looped/go",
             mark: MARK_GAP,
             kinds: &[KIND_BYTES],
         },
         MarkCase {
-            name: "a known gap at both, the case changed",
+            name: "a known gap at both, the hypercase changed",
             base: same,
             head: same,
             changes: ranked(
@@ -120,7 +120,7 @@ fn test_compare_marks() {
             ),
             archive: DIVIDE_A,
             test: "resolve/go",
-            cases: "sheet/divide/perturbation/looped/go",
+            variant: "sheet/divide/perturbation/looped/go",
             mark: MARK_GAP,
             kinds: &[KIND_OUTCOME],
         },
@@ -131,7 +131,7 @@ fn test_compare_marks() {
             changes: Vec::new(),
             archive: DIVIDE_A,
             test: "resolve/go",
-            cases: "sheet/divide/perturbation/looped/go",
+            variant: "sheet/divide/perturbation/looped/go",
             mark: MARK_PASSED,
             kinds: &[KIND_GAP],
         },
@@ -142,7 +142,7 @@ fn test_compare_marks() {
             changes: Vec::new(),
             archive: DIVIDE_A,
             test: "parse/go",
-            cases: "sheet/divide",
+            variant: "sheet/divide",
             mark: MARK_GAP,
             kinds: &[KIND_GAP],
         },
@@ -153,18 +153,18 @@ fn test_compare_marks() {
             changes: Vec::new(),
             archive: DIVIDE_A,
             test: "resolve/go",
-            cases: "sheet/divide/perturbation/looped/go",
+            variant: "sheet/divide/perturbation/looped/go",
             mark: MARK_GAP,
             kinds: &[KIND_GAP],
         },
         MarkCase {
-            name: "a gap on no case removed",
+            name: "a gap on no hypercase removed",
             base: same,
-            head: |m| m.corpora[1].rows[0].cases[2].gap = Text::default(),
+            head: |m| m.corpora[1].rows[0].hypercases[2].gap = Text::default(),
             changes: Vec::new(),
             archive: WIDE_A,
             test: "evaluate/go",
-            cases: "grid/wide",
+            variant: "grid/wide",
             mark: MARK_GAP,
             kinds: &[KIND_GAP],
         },
@@ -175,21 +175,21 @@ fn test_compare_marks() {
             changes: ranked(KIND_BYTES, "csv/prices", &["calc"]),
             archive: PRICES_A,
             test: "calc/go",
-            cases: "csv/prices",
+            variant: "csv/prices",
             mark: MARK_PASSED,
             kinds: &[KIND_BYTES],
         },
         MarkCase {
             name: "failed at the base alone",
             base: |m| {
-                let c = &mut m.corpora[0].rows[0].cases[2];
+                let c = &mut m.corpora[0].rows[0].hypercases[2];
                 (c.outcome, c.state, c.fails) = ("failed".to_owned(), "failed".to_owned(), true);
             },
             head: same,
             changes: ranked(KIND_BYTES, "csv/prices", &["calc"]),
             archive: PRICES_A,
             test: "calc/go",
-            cases: "csv/prices",
+            variant: "csv/prices",
             mark: MARK_PASSED,
             kinds: &[KIND_BYTES],
         },
@@ -202,7 +202,7 @@ fn test_compare_marks() {
             changes: ranked(KIND_DISAPPEARED, "sheet/loop", &["calc"]),
             archive: LOOP_A,
             test: "calc/go",
-            cases: "sheet/loop",
+            variant: "sheet/loop",
             mark: MARK_PASSED,
             kinds: &[KIND_DISAPPEARED],
         },
@@ -212,12 +212,12 @@ fn test_compare_marks() {
         (tc.base)(&mut base);
         (tc.head)(&mut head);
         let ch = compare(&base, &head, &tc.changes);
-        let m = member_of(&ch, tc.archive, tc.test, tc.cases);
+        let m = member_of(&ch, tc.archive, tc.test, tc.variant);
         assert!(
             m.is_some_and(|m| m.mark == tc.mark && m.kinds == strs(tc.kinds)),
             "{}: {} under {}: {m:?}, want marked {}, of kinds {:?}",
             tc.name,
-            tc.cases,
+            tc.variant,
             tc.test,
             tc.mark,
             tc.kinds
@@ -226,13 +226,13 @@ fn test_compare_marks() {
 }
 
 /// Go: TestCompareKinds. A member's kinds are the report's rank of its
-/// case, then the kinds the report ranks no case on, in KINDS' order; a
-/// standing that changed is a kind only where the report ranks no case of
+/// hypercase, then the kinds the report ranks no hypercase on, in KINDS' order; a
+/// standing that changed is a kind only where the report ranks no hypercase of
 /// it.
 #[test]
 fn test_compare_kinds() {
     let mut head = sheets();
-    let c = &mut head.corpora[2].rows[3].cases[2]; // loop × calc
+    let c = &mut head.corpora[2].rows[3].hypercases[2]; // loop × calc
     (c.gap, c.known_gap, c.fails) = (text("calc misses the cycle (#12)"), true, false);
     let ch = compare(
         &sheets(),
@@ -254,14 +254,14 @@ fn test_compare_kinds() {
         PERTURBATION_VARIANT,
         "looped",
         vec![],
-        vec![kase("calc", "passed", "")],
+        vec![hypercase("calc", "passed", "")],
     ));
     head.archives[1].sections.truncate(1);
     let ch = compare(&sheets(), &head, &[]);
     let m = member_of(&ch, LOOP_A, "calc/go", "sheet/loop/perturbation/looped/go");
     assert!(
         m.is_some_and(|m| m.kinds == strs(&[KIND_STANDING])),
-        "looped under calc, ranked by no case: {m:?}, want standing changed"
+        "looped under calc, ranked by no hypercase: {m:?}, want standing changed"
     );
     let ch = compare(
         &sheets(),
@@ -275,14 +275,14 @@ fn test_compare_kinds() {
     let m = member_of(&ch, LOOP_A, "calc/go", "sheet/loop/perturbation/looped/go");
     assert!(
         m.is_some_and(|m| m.kinds == strs(&[KIND_APPEARED])),
-        "looped under calc, its case appeared: {m:?}, want appeared alone"
+        "looped under calc, its hypercase appeared: {m:?}, want appeared alone"
     );
 }
 
 /// Changes of each mark and of more than one kind: failed in loop × calc,
 /// gap in divide × resolve, and met in divide × parse, prices × calc and
 /// divide × calc, the last two of one kind. Go: orderChanges.
-fn order_changes() -> Vec<CaseChange> {
+fn order_changes() -> Vec<HypercaseChange> {
     [
         ranked(KIND_BYTES, "csv/prices", &["calc"]),
         ranked(KIND_OUTCOME, "sheet/divide", &["parse"]),
@@ -304,7 +304,7 @@ fn order_changes() -> Vec<CaseChange> {
 fn test_compare_order() {
     let ch = compare(&sheets(), &sheets(), &order_changes());
     let got: Vec<[&str; 4]> = ch
-        .hypercases
+        .cases
         .iter()
         .map(|h| [h.archive.as_str(), &h.test, &h.mark, &h.kind])
         .collect();
@@ -315,7 +315,7 @@ fn test_compare_order() {
         [PRICES_A, "calc/go", MARK_PASSED, KIND_BYTES],
         [DIVIDE_A, "calc/go", MARK_PASSED, KIND_BYTES],
     ];
-    assert_eq!(got, want, "hypercases");
+    assert_eq!(got, want, "cases");
     // divide × calc's most significant member is its new known gap.
     let changes = [
         ranked(KIND_BYTES, "sheet/divide", &["calc"]),
@@ -323,9 +323,9 @@ fn test_compare_order() {
     ]
     .concat();
     let mut head = sheets();
-    head.corpora[2].rows[2].cases[2].gap = text("calc misses the cycle (#13)");
-    head.corpora[2].rows[2].cases[2].known_gap = true;
-    for h in compare(&sheets(), &head, &changes).hypercases {
+    head.corpora[2].rows[2].hypercases[2].gap = text("calc misses the cycle (#13)");
+    head.corpora[2].rows[2].hypercases[2].known_gap = true;
+    for h in compare(&sheets(), &head, &changes).cases {
         if h.archive == DIVIDE_A && h.test == "calc/go" {
             assert!(
                 h.mark == MARK_GAP && h.kind == KIND_BYTES,
@@ -346,7 +346,7 @@ fn kind_count(kind: &str, n: usize) -> KindCount {
 }
 
 /// Go: TestCompareSummary. A hypercase counts its members of each kind, in
-/// KINDS' order, and those that are a case at the head alone, at the base
+/// KINDS' order, and those that are a hypercase at the head alone, at the base
 /// alone, at both and at neither.
 #[test]
 fn test_compare_summary() {
@@ -361,9 +361,9 @@ fn test_compare_summary() {
         HAND_VARIANT,
         "wide",
         vec![],
-        vec![kase("resolve", "passed", "")],
+        vec![hypercase("resolve", "passed", "")],
     );
-    head.corpora[2].rows[0].cases[1] = kase("resolve", "stopped", "parse");
+    head.corpora[2].rows[0].hypercases[1] = hypercase("resolve", "stopped", "parse");
     base.corpora[2].rows.remove(2);
     base.archives[0].sections.push(section(
         "perturbation/looped/go/declined",
@@ -386,11 +386,11 @@ fn test_compare_summary() {
     .concat();
     let ch = compare(&base, &head, &changes);
     let h = ch
-        .hypercases
+        .cases
         .iter()
         .find(|h| h.archive == DIVIDE_A && h.test == "resolve/go")
         .expect("divide × resolve has a change");
-    // looped's gap, which marks its case at the head, is new.
+    // looped's gap, which marks its hypercase at the head, is new.
     let want = vec![
         kind_count(KIND_OUTCOME, 1),
         kind_count(KIND_DISAPPEARED, 1),
@@ -398,7 +398,7 @@ fn test_compare_summary() {
         kind_count(KIND_GAP, 1),
     ];
     assert_eq!(h.kinds, want, "divide × resolve's kinds");
-    // divide's base is a case at the base alone, wide and looped at the
+    // divide's base is a hypercase at the base alone, wide and looped at the
     // head alone, and broken, stopped at the base, at neither.
     assert_eq!(
         [h.added, h.removed, h.changed, h.other],
@@ -407,7 +407,7 @@ fn test_compare_summary() {
     );
 }
 
-/// Go: TestCompareCounts. The changes count the hypercases of each mark,
+/// Go: TestCompareCounts. The changes count the cases of each mark,
 /// and the variants of each kind, each once over every hypercase, each in
 /// its order, a mark or a kind with none left out.
 #[test]
@@ -450,7 +450,7 @@ fn test_compare_counts() {
     );
 }
 
-/// Go: TestCompareChanged. A member that is a case at both revisions counts
+/// Go: TestCompareChanged. A member that is a hypercase at both revisions counts
 /// as changed.
 #[test]
 fn test_compare_changed() {
@@ -459,7 +459,7 @@ fn test_compare_changed() {
         &sheets(),
         &ranked(KIND_BYTES, "sheet/divide", &["calc"]),
     );
-    for h in &ch.hypercases {
+    for h in &ch.cases {
         assert_eq!(
             [h.added, h.removed, h.changed, h.other],
             [0, 0, 1, 0],
@@ -607,7 +607,7 @@ fn test_compare_layout() {
     // calc, whose broken failed, and a known gap under resolve, comes before
     // the base, met under calc.
     let mut head = sheets();
-    head.corpora[2].rows[1].cases[2].fails = true;
+    head.corpora[2].rows[1].hypercases[2].fails = true;
     let most = compare(
         &sheets(),
         &head,
@@ -780,7 +780,7 @@ fn test_compare_variant_rows() {
     };
     let divide = ranked(KIND_BYTES, "sheet/divide", &["calc"]);
     let looped = ranked(KIND_BYTES, "sheet/divide/perturbation/looped/go", &["calc"]);
-    for (name, cases, variants, unchanged, unreached) in [
+    for (name, hypercases, variants, unchanged, unreached) in [
         ("divide alone", divide.clone(), vec!["sheet/divide"], 4, 1),
         (
             "divide and Go's looped",
@@ -790,7 +790,7 @@ fn test_compare_variant_rows() {
             0,
         ),
     ] {
-        let ch = compare(&model(), &model(), &cases);
+        let ch = compare(&model(), &model(), &hypercases);
         let (io, _) = laid_out(&ch, DIVIDE_A, "");
         let io = io.unwrap_or_else(|| panic!("{name}: the layout has no input of {DIVIDE_A}"));
         assert_eq!(
@@ -953,9 +953,9 @@ pub(crate) fn laid_out<'a>(
 fn test_compare_gone_quiet() {
     let ch = compare(&quiet(), &sheets(), &[]);
     assert!(
-        ch.hypercases.is_empty(),
-        "hypercases {:?}, want none: neither todo nor lint has one",
-        ch.hypercases
+        ch.cases.is_empty(),
+        "cases {:?}, want none: neither todo nor lint has one",
+        ch.cases
     );
     let want = compare(&sheets(), &sheets(), &[]).unchanged;
     assert_eq!(ch.unchanged, want, "unchanged, want the head's alone");
@@ -978,9 +978,9 @@ fn test_compare_gone_quiet() {
 fn test_compare_new_quiet() {
     let ch = compare(&sheets(), &quiet(), &[]);
     assert!(
-        ch.hypercases.is_empty(),
-        "hypercases {:?}, want none: neither todo nor lint has one",
-        ch.hypercases
+        ch.cases.is_empty(),
+        "cases {:?}, want none: neither todo nor lint has one",
+        ch.cases
     );
     let want = compare(&sheets(), &sheets(), &[]).unchanged;
     assert_eq!(ch.unchanged, want, "unchanged, want the base's alone");
@@ -1046,7 +1046,7 @@ fn test_compare_tests_by_name() {
     );
 }
 
-/// Go: TestCompareReportOnly. What a case records changes only as the
+/// Go: TestCompareReportOnly. What a hypercase records changes only as the
 /// report ranks it: an outcome and an inputs file that differ between the
 /// revisions are no change where the report ranks none, though the view
 /// sees them differ.
@@ -1054,8 +1054,9 @@ fn test_compare_tests_by_name() {
 fn test_compare_report_only() {
     let mut base = sheets();
     let r = &mut base.corpora[2].rows[0]; // sheet/divide
-    (r.cases[2].outcome, r.cases[2].codes) = ("passed\ncodes P1".to_owned(), strs(&["P1"])); // calc
-    r.cases[0].inputs = Some(vec![Map {
+    (r.hypercases[2].outcome, r.hypercases[2].codes) =
+        ("passed\ncodes P1".to_owned(), strs(&["P1"])); // calc
+    r.hypercases[0].inputs = Some(vec![Map {
         path: "graph.txt".to_owned(),
         all: true,
         ranges: Vec::new(),
@@ -1080,16 +1081,16 @@ fn test_compare_report_only() {
     );
 }
 
-/// Go: TestCompareMarkNotRun. A case that ran nothing is never failed, as a
-/// hypercase's mark counts its cases alone. A gap added to a case
+/// Go: TestCompareMarkNotRun. A hypercase that ran nothing is never failed, as a
+/// hypercase's mark counts its hypercases alone. A gap added to a hypercase
 /// where the input stopped is misplaced, a problem with the archive and no
 /// known gap, so it is neither failed nor gap, but passed, and the change
-/// says it is misplaced; and a case whose input now stops, with a file
+/// says it is misplaced; and a hypercase whose input now stops, with a file
 /// left beside it, which the run fails, is passed.
 #[test]
 fn test_compare_mark_not_run() {
     let mut head = sheets();
-    let c = &mut head.corpora[2].rows[1].cases[1]; // sheet/divide/variant/broken × resolve, stopped at parse
+    let c = &mut head.corpora[2].rows[1].hypercases[1]; // sheet/divide/variant/broken × resolve, stopped at parse
     (c.gap, c.misplaced) = (text("resolve should run on broken (#12)"), true);
     let ch = compare(&sheets(), &head, &[]);
     let m = member_of(&ch, DIVIDE_A, "resolve/go", "sheet/divide/variant/broken");
@@ -1101,7 +1102,7 @@ fn test_compare_mark_not_run() {
         "broken × resolve: {m:?}, want passed, its gap changed, and misplaced at the head"
     );
     let mut head = sheets();
-    let c = &mut head.corpora[2].rows[0].cases[1]; // sheet/divide × resolve, passed at the base
+    let c = &mut head.corpora[2].rows[0].hypercases[1]; // sheet/divide × resolve, passed at the base
     (c.outcome, c.state, c.detail, c.files) = (
         "stopped parse".to_owned(),
         "stopped".to_owned(),
@@ -1122,9 +1123,9 @@ fn test_compare_mark_not_run() {
 
 /// Go: TestCompareGapBesideDecline. A perturbation with a row is one that
 /// made a variant, whatever its declined section says, so a gap on
-/// its row's case is read at either revision: a gap still in the
+/// its row's hypercase is read at either revision: a gap still in the
 /// archive never reads as removed. One that made no variant has no row, and
-/// no case a gap can mark.
+/// no hypercase a gap can mark.
 #[test]
 fn test_compare_gap_beside_decline() {
     let mut head = sheets();
@@ -1137,10 +1138,10 @@ fn test_compare_gap_beside_decline() {
         }
     }
     let r = &mut head.corpora[2].rows[2]; // sheet/divide/perturbation/looped
-    r.cases = vec![go_case(super::super::Case {
+    r.hypercases = vec![go_hypercase(super::super::Hypercase {
         test: "resolve".to_owned(),
         gap: text("resolve misses the cycle (#9)"),
-        ..super::super::Case::default()
+        ..super::super::Hypercase::default()
     })];
     let ch = compare(
         &sheets(),
@@ -1166,7 +1167,7 @@ fn test_compare_gap_beside_decline() {
 }
 
 /// Go: TestCompareMarkUndeclared. Under a test no registry alone declares,
-/// a change is marked by its case's verdict, as under any other: the
+/// a change is marked by its hypercase's verdict, as under any other: the
 /// outcome is the test's own, whoever declares it.
 #[test]
 fn test_compare_mark_undeclared() {
@@ -1176,7 +1177,7 @@ fn test_compare_mark_undeclared() {
             c.kind = String::new();
         }
     }
-    let h = hypercase(&new_matrix(&head), DIVIDE_A, "calc/go");
+    let h = kase(&new_matrix(&head), DIVIDE_A, "calc/go");
     assert_eq!(
         h.mark, MARK_PASSED,
         "divide × calc with calc declared by no registry: mark"
@@ -1191,9 +1192,9 @@ fn test_compare_mark_undeclared() {
         m.is_some_and(|m| m.mark == MARK_PASSED),
         "divide × calc: {m:?}, want passed"
     );
-    let c = &mut head.corpora[2].rows[0].cases[2];
+    let c = &mut head.corpora[2].rows[0].hypercases[2];
     (c.outcome, c.state, c.fails) = ("failed".to_owned(), "failed".to_owned(), true);
-    let h = hypercase(&new_matrix(&head), DIVIDE_A, "calc/go");
+    let h = kase(&new_matrix(&head), DIVIDE_A, "calc/go");
     assert_eq!(
         h.mark, MARK_FAILED,
         "divide × calc failed, with calc declared by no registry: mark"
@@ -1216,7 +1217,7 @@ fn test_compare_unplaced() {
 }
 
 /// Go: TestCompareNoVariantAlone. A perturbation that made no variant at
-/// one revision, of an input the other doesn't have, is no case at either,
+/// one revision, of an input the other doesn't have, is no hypercase at either,
 /// and is no change, whether it declined the input or its variant is
 /// missing; the input's base, which appeared, is.
 #[test]
@@ -1249,8 +1250,8 @@ fn test_compare_no_variant_alone() {
 }
 
 /// Go: TestCompareNoVariantUnreached. A perturbation that made no variant
-/// at one revision, in a hypercase of a test that doesn't reach the input
-/// from its corpus at the other, is no case at either, and is no change;
+/// at one revision, in a case of a test that doesn't reach the input
+/// from its corpus at the other, is no hypercase at either, and is no change;
 /// the input's base, which appeared, is.
 #[test]
 fn test_compare_no_variant_unreached() {
@@ -1266,7 +1267,7 @@ fn test_compare_no_variant_unreached() {
     let sheet = &mut base.corpora[2];
     sheet.tests.retain(|c| *c != go_name("evaluate"));
     for r in &mut sheet.rows {
-        r.cases.retain(|c| c.test_id != go_id("evaluate"));
+        r.hypercases.retain(|c| c.test_id != go_id("evaluate"));
     }
     let mx = new_matrix(&base);
     let h = mx
@@ -1274,7 +1275,7 @@ fn test_compare_no_variant_unreached() {
         .iter()
         .flat_map(|g| &g.inputs)
         .filter(|i| i.archive == LOOP_A)
-        .flat_map(|i| &i.hypercases)
+        .flat_map(|i| &i.cases)
         .rfind(|h| h.test == "evaluate/go");
     assert!(
         h.is_some_and(|h| !h.unreached.is_empty()),
@@ -1314,11 +1315,11 @@ fn test_compare_languages_reach() {
     let (mut base, mut head) = (sheets(), sheets());
     in_rust(&mut base, &["calc"]);
     in_rust(&mut head, &["calc"]);
-    let changes = vec![CaseChange {
+    let changes = vec![HypercaseChange {
         input: "sheet/divide".to_owned(),
         test: TestId::new("calc", LANG.rust).to_string(),
         rank: KIND_BYTES.to_owned(),
-        ..CaseChange::default()
+        ..HypercaseChange::default()
     }];
     let ch = compare(&base, &head, &changes);
     let inputs = |name: &str| {
@@ -1349,7 +1350,7 @@ fn test_compare_languages_reach() {
 /// lint/rust, which no registry lists, so no language's registry gives lint
 /// a type and it is in the group with no type, and the head has no
 /// lint/rust, but lint/go, which Go's registry lists as a suite of Sheet, as
-/// calc is. Each copies calc's cases on the sheet corpus's inputs.
+/// calc is. Each copies calc's hypercases on the sheet corpus's inputs.
 #[test]
 fn test_compare_languages_regrouped() {
     let (mut base, mut head) = (sheets(), sheets());
@@ -1380,14 +1381,14 @@ fn test_compare_languages_regrouped() {
                 continue;
             }
             let mut k = r
-                .cases
+                .hypercases
                 .iter()
                 .find(|k| k.test_id == go_id("calc"))
-                .expect("a case of calc")
+                .expect("a hypercase of calc")
                 .clone();
             k.test = c.name.clone();
             k.test_id = c.id.clone();
-            r.cases.push(k);
+            r.hypercases.push(k);
         }
         m.tests.push(c);
     };
@@ -1435,11 +1436,11 @@ fn test_compare_languages_regrouped() {
         "the layout's tests named lint"
     );
     let archives: std::collections::BTreeSet<&str> =
-        ch.hypercases.iter().map(|h| h.archive.as_str()).collect();
+        ch.cases.iter().map(|h| h.archive.as_str()).collect();
     let n: usize = ch.marks.iter().map(|m| m.n).sum();
     assert!(
         n == archives.len() && n > 0,
-        "the marks count {n} hypercases, want one for each of the {} inputs whose lint changed",
+        "the marks count {n} cases, want one for each of the {} inputs whose lint changed",
         archives.len()
     );
 }
@@ -1449,18 +1450,18 @@ fn test_compare_languages_regrouped() {
 /// language the head alone has is new, and one the base alone has gone, and
 /// the test itself is neither while another language is at both. Its
 /// change is its most significant in any language, and the marks count an
-/// input's hypercase of it once, whichever of its languages changed: here
+/// input's case of it once, whichever of its languages changed: here
 /// divide × parse changed in Go and in Rust, and counts once.
 #[test]
 fn test_compare_languages() {
     let (mut base, mut head) = (sheets(), sheets());
     in_rust(&mut base, &["format", "parse", "resolve"]);
     in_rust(&mut head, &["calc", "format", "parse"]);
-    let rust_ranked = |rank: &str, c: &str, test: &str| CaseChange {
+    let rust_ranked = |rank: &str, c: &str, test: &str| HypercaseChange {
         input: c.to_owned(),
         test: TestId::new(test, LANG.rust).to_string(),
         rank: rank.to_owned(),
-        ..CaseChange::default()
+        ..HypercaseChange::default()
     };
     let mut changes = ranked(KIND_BYTES, "sheet/divide", &["parse"]);
     changes.push(rust_ranked(KIND_BYTES, "sheet/divide", "parse"));
@@ -1551,7 +1552,7 @@ fn test_compare_languages() {
         "gone tests and new tests, want resolve/rust gone and calc/rust new"
     );
     // loop × format and loop × calc failed; divide × parse, divide × calc,
-    // empty × calc, and resolve's three hypercases passed.
+    // empty × calc, and resolve's three cases passed.
     assert_eq!(
         ch.marks,
         vec![
@@ -1598,7 +1599,7 @@ fn counts_of(ch: &Changes) -> Vec<String> {
 /// over raw input views is over those of the same corpora, as
 /// test_new_matrix_raw_views shows, so Go's and Rust's count over the raw input
 /// view of the grid corpus are one test of the layout, as they are of the
-/// matrix: where both changed on wide, the two cases are one hypercase, of
+/// matrix: where both changed on wide, the two hypercases are one case, of
 /// count, which has the change. A language's test only the base has is a
 /// language of the head's test of its name, whether a registry lists it, as
 /// zig's count over the raw input view of the grid corpus, or only archives
@@ -1612,11 +1613,11 @@ fn test_compare_raw_views() {
         raw_views(&mut m, languages);
         m
     };
-    let rust_count = CaseChange {
+    let rust_count = HypercaseChange {
         input: "grid/wide".to_owned(),
         test: TestId::new("count", LANG.rust).to_string(),
         rank: KIND_BYTES.to_owned(),
-        ..CaseChange::default()
+        ..HypercaseChange::default()
     };
     let mut changes = ranked(KIND_BYTES, "grid/wide", &["count"]);
     changes.push(rust_count);
@@ -1629,7 +1630,7 @@ fn test_compare_raw_views() {
     let n: usize = ch.marks.iter().map(|m| m.n).sum();
     assert_eq!(
         n, 1,
-        "where Go's and Rust's count changed on wide, the hypercases the marks count"
+        "where Go's and Rust's count changed on wide, the cases the marks count"
     );
 
     let mut unlisted_zig = model(&[LANG.rust, "zig"]);
@@ -1686,23 +1687,23 @@ fn test_compare_other_languages_variants() {
             .filter(|r| r.kind != PERTURBATION_VARIANT)
         {
             let mut k = r
-                .cases
+                .hypercases
                 .iter()
                 .find(|k| k.test_id == go_id("calc"))
-                .expect("calc's case")
+                .expect("calc's hypercase")
                 .clone();
             k.test = audit.name.clone();
             k.test_id = audit.id.clone();
-            r.cases.push(k);
+            r.hypercases.push(k);
         }
         m.tests.push(audit);
         m
     };
-    let changes = vec![CaseChange {
+    let changes = vec![HypercaseChange {
         input: "sheet/divide".to_owned(),
         test: TestId::new("audit", LANG.rust).to_string(),
         rank: KIND_BYTES.to_owned(),
-        ..CaseChange::default()
+        ..HypercaseChange::default()
     }];
     let ch = compare(&model(), &model(), &changes);
     let io = laid_out(&ch, DIVIDE_A, "audit")

@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 //
 // The toy these tests read is Go's, as view_test's are: the Go tree's
-// sheets toy, whose cases name the language go, so what find finds of it
+// sheets toy, whose hypercases name the language go, so what find finds of it
 // is what testdata/sheets-find.txt and testdata/sheets-find.json record.
 
 use std::collections::BTreeMap;
@@ -12,7 +12,8 @@ use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::json;
 use hypercase::internal::report::{self, ViewOptions};
 use hypercase::internal::view::{
-    Found, FoundCase, FoundGap, FoundInput, PERTURBATION_VARIANT, Problem, Query, Segment, Stated,
+    Found, FoundGap, FoundHypercase, FoundInput, PERTURBATION_VARIANT, Problem, Query, Segment,
+    Stated,
 };
 use hypercase::toolchain::LANG;
 use jenny::fs;
@@ -27,7 +28,7 @@ use crate::view_test::{model, toy};
 /// step 11, read from the working tree, is testdata/sheets-find.txt, and,
 /// with --json, testdata/sheets-find.json: negative's gaps, the base's and
 /// its variants', each with its issue, and the inputs whose parse or calc
-/// records S101, each with those cases.
+/// records S101, each with those hypercases.
 #[test]
 fn test_find_golden() {
     let g = toy();
@@ -49,7 +50,7 @@ fn found_json(f: &Found) -> String {
 
 /// Go: TestFindModel. find finds what Model::find finds in the model of
 /// hypercase view, for each filter given once or more. A test given by its
-/// name and language finds that test's cases.
+/// name and language finds that test's hypercases.
 #[test]
 fn test_find_model() {
     let g = toy();
@@ -112,10 +113,10 @@ fn test_find_model() {
     }
 }
 
-/// A model read back from hypercase view --json, whose cases name their
+/// A model read back from hypercase view --json, whose hypercases name their
 /// tests and carry no test of the loader's, finds by its test the gaps and
 /// inputs that find finds, as Go's Model.Find does on any model, since it
-/// matches a case's test by its name. The JSON has no row's id and no
+/// matches a hypercase's test by its name. The JSON has no row's id and no
 /// perturbation's language, so a perturbation's variant read back finds no
 /// description; the test leaves those out. Go has no such test.
 #[test]
@@ -412,7 +413,7 @@ fn test_first_sentence() {
 }
 
 /// Go: TestWriteFound. Each part of the text find writes. A closed and a
-/// misplaced gap say so, as does a gap the run fails, and a case with no
+/// misplaced gap say so, as does a gap the run fails, and a hypercase with no
 /// outcome. A gap that marks a perturbation's variant says it marks the
 /// variant, and says so where it is a closed gap or the archive doesn't
 /// record the variant. The problems come last, each with its place where
@@ -519,15 +520,15 @@ fn test_write_found() {
             FoundInput {
                 input: "sheet/twice/perturbation/renamed/go".to_owned(),
                 flaws: vec![stated("circular", "kept")],
-                cases: vec![
-                    FoundCase {
+                hypercases: vec![
+                    FoundHypercase {
                         test: "parse/go".to_owned(),
                         outcome: "passed".to_owned(),
-                        ..FoundCase::default()
+                        ..FoundHypercase::default()
                     },
-                    FoundCase {
+                    FoundHypercase {
                         test: "calc/go".to_owned(),
-                        ..FoundCase::default()
+                        ..FoundHypercase::default()
                     },
                 ],
                 ..FoundInput::default()
@@ -592,7 +593,7 @@ problems
 
 /// Go: TestFindProblems. find lists the problems the loader found, whatever
 /// it is asked, after the items: here, that a gap names a test no registry
-/// claims, which find lists as a gap on a case with no outcome.
+/// claims, which find lists as a gap on a hypercase with no outcome.
 #[test]
 fn test_find_problems() {
     let g = Repo::new();

@@ -177,7 +177,7 @@ func insert(name, data, before string) func(a *archive.Archive) {
 }
 
 // TestVariants: each hand-written variant is an input, laid over the base,
-// whose cases run as subtests named for it, and whose outputs an update
+// whose hypercases run as subtests named for it, and whose outputs an update
 // writes beside its hand-written sections.
 func TestVariants(t *testing.T) {
 	t.Parallel()
@@ -201,7 +201,7 @@ func TestVariants(t *testing.T) {
 	}, "variant/blank/out/")
 	s.passes(s.normal("variants"))
 
-	// -run picks a variant's case by its name.
+	// -run picks a variant's hypercase by its name.
 	r := s.normal("variants", "-test.run=TestCorpus/script/twice/variant/cycle/echo")
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/script/twice/variant/cycle/echo")
@@ -220,23 +220,23 @@ func TestVariants(t *testing.T) {
 	s.done()
 }
 
-// TestVariantGaps: a hand-written variant's gaps mark its own cases as
+// TestVariantGaps: a hand-written variant's gaps mark its own hypercases as
 // known gaps, as the base's do.
 func TestVariantGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "variants")
 	s.passes(s.update("variants"))
-	s.edit(twice, "mark more's case, and change what it prints, which its test fails", func(a *archive.Archive) {
+	s.edit(twice, "mark more's hypercase, and change what it prints, which its test fails", func(a *archive.Archive) {
 		insert("variant/more/gaps", "echo/go b1 is three, in digits. Waits on sheets#3.\n", "variant/more/out/")(a)
 		set("variant/more/in/do/out/b.txt", "b1 3\n")(a)
 		insert("variant/more/in/do/fail-on", "3\n", "variant/more/in/do/out/")(a)
 	})
 	r := s.normal("variants")
-	s.fails(r, "script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    variant/more/gaps, line 1, marks the case: \"echo/go b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):")
+	s.fails(r, "script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    variant/more/gaps, line 1, marks the hypercase: \"echo/go b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):")
 	s.lacks(r, "--- FAIL: TestCorpus/script/twice/echo")
 	// An update leaves the known gap as it is.
 	before := s.merged(twice)
-	s.fails(s.update("variants"), "marks the case: \"")
+	s.fails(s.update("variants"), "marks the hypercase: \"")
 	s.sameMerged(twice, before)
 	s.done()
 }
@@ -280,10 +280,10 @@ a1 3
 `
 
 // TestSharedGaps: a variant/* line of the base's gaps marks each
-// hand-written variant's case of its test whose failure is the base's,
-// where the variant's own gaps don't mark it, as a known gap. A case that
+// hand-written variant's hypercase of its test whose failure is the base's,
+// where the variant's own gaps don't mark it, as a known gap. A hypercase that
 // passes, or fails otherwise, it doesn't mark. Removing it unmarks every
-// case it marked, and a line that marks no case fails.
+// hypercase it marked, and a line that marks no hypercase fails.
 func TestSharedGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "variants")
@@ -302,9 +302,9 @@ func TestSharedGaps(t *testing.T) {
 	written := s.merged(negative)
 	s.passes(s.normal("variants"))
 
-	// A case the line marks is a known gap.
-	s.edit(negative, "edit what doubled's case of echo records", set("variant/doubled/out/echo/go/b.txt", "b1 is three times a1\n"))
-	want := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo/go A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):"
+	// A hypercase the line marks is a known gap.
+	s.edit(negative, "edit what doubled's hypercase of echo records", set("variant/doubled/out/echo/go/b.txt", "b1 is three times a1\n"))
+	want := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the hypercase: \"variant/* echo/go A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):"
 	r := s.normal("variants")
 	s.fails(r, want)
 	s.lacks(r, "--- FAIL: TestCorpus/script/negative/echo", "--- FAIL: TestCorpus/script/negative/variant/summed/echo")
@@ -313,23 +313,23 @@ func TestSharedGaps(t *testing.T) {
 	s.sameMerged(negative, before)
 	s.restoreMerged(negative, written, "put it back")
 
-	// A variant's own line outranks it, whatever the case's failure.
-	s.edit(negative, "edit what kept's case of echo records", set("variant/kept/out/echo/go/b.txt", "b1 5\n"))
-	s.fails(s.normal("variants"), "variant/kept/gaps, line 1, marks the case: \"echo/go A negative number beside another is valid. Waits on sheets#4.\"")
+	// A variant's own line outranks it, whatever the hypercase's failure.
+	s.edit(negative, "edit what kept's hypercase of echo records", set("variant/kept/out/echo/go/b.txt", "b1 5\n"))
+	s.fails(s.normal("variants"), "variant/kept/gaps, line 1, marks the hypercase: \"echo/go A negative number beside another is valid. Waits on sheets#4.\"")
 	s.restoreMerged(negative, written, "put it back")
 
-	// A case that fails otherwise isn't marked, and fails as an unmarked
-	// case does, naming the line and the failure it marks.
+	// A hypercase that fails otherwise isn't marked, and fails as an unmarked
+	// hypercase does, naming the line and the failure it marks.
 	s.edit(negative, "summed errs otherwise", insert("variant/summed/in/do/error", "A1: bad number\n", "variant/summed/in/"))
 	r = s.normal("variants")
-	s.fails(r, "script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the case where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gap of its own.")
+	s.fails(r, "script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the hypercase where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gap of its own.")
 	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo")
 	before = s.merged(negative)
 	s.fails(s.update("variants"), "Fix the code or the test, or give the variant a gap of its own.")
 	s.sameMerged(negative, before)
 	s.restoreMerged(negative, written, "put it back")
 
-	// Removing the line unmarks every case it marked.
+	// Removing the line unmarks every hypercase it marked.
 	s.edit(negative, "remove the variant/* line", set("gaps", "echo/go A negative number is valid. Waits on sheets#3.\n"))
 	r = s.normal("variants")
 	s.fails(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo", "--- FAIL: TestCorpus/script/negative/variant/summed/echo",
@@ -337,37 +337,37 @@ func TestSharedGaps(t *testing.T) {
 	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/kept/echo", "--- FAIL: TestCorpus/script/negative/variant/moved/echo")
 	s.restoreMerged(negative, written, "put it back")
 
-	// Where the base's case passes, its own line is closed, and the
-	// variant/* line marks no case, which fails too.
-	s.edit(negative, "the base states circular, so its case passes", insert("flaws", "circular\n", "gaps"))
+	// Where the base's hypercase passes, its own line is closed, and the
+	// variant/* line marks no hypercase, which fails too.
+	s.edit(negative, "the base states circular, so its hypercase passes", insert("flaws", "circular\n", "gaps"))
 	r = s.normal("variants")
-	s.fails(r, "gaps, line 1, marks the case, and its test passes.\n    If the gap is closed, remove the line.",
-		"script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/go has no failure.\n    If the gap is closed, remove the line.",
-		"gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.")
+	s.fails(r, "gaps, line 1, marks the hypercase, and its test passes.\n    If the gap is closed, remove the line.",
+		"script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the hypercase of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's hypercase of echo/go has no failure.\n    If the gap is closed, remove the line.",
+		"gaps, line 2, marks the hypercase where it fails with the base's failure, and the base's hypercase has none.")
 	s.restoreMerged(negative, written, "put it back")
 
-	// A line that marks no case fails, in every run, updates included.
+	// A line that marks no hypercase fails, in every run, updates included.
 	s.edit(negative, "drop the variants the line marks", func(a *archive.Archive) {
 		drop("variant/doubled/")(a)
 		drop("variant/summed/")(a)
 	})
-	marksNone := "script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line."
+	marksNone := "script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the hypercase of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of echo/go that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line."
 	s.fails(s.normal("variants"), marksNone)
 	s.fails(s.update("variants"), marksNone)
-	// A run that leaves a hand-written variant's case out doesn't judge it.
+	// A run that leaves a hand-written variant's hypercase out doesn't judge it.
 	s.passes(s.normal("variants", "-test.run=TestCorpus/script/negative/variant/kept/"))
 	s.edit(negative, "remove the line", set("gaps", "echo/go A negative number is valid. Waits on sheets#3.\n"))
 	s.passes(s.normal("variants"))
 	s.restoreMerged(negative, written, "put it back")
 
-	// -run can pick a marked case alone: the base's committed failure
+	// -run can pick a marked hypercase alone: the base's committed failure
 	// stands in for its run's.
 	r = s.normal("variants", "-test.run=TestCorpus/script/negative/variant/doubled/echo")
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/script/negative/variant/doubled/echo")
 	s.lacks(r, "--- PASS: TestCorpus/script/negative/echo")
 
-	// A base's case that panics without failing has no failure for the
+	// A base's hypercase that panics without failing has no failure for the
 	// line to match, so the line marks none, and says why.
 	const panics = "testdata/script/panics.txtar"
 	s.write(panics, []byte(`A1 is a negative number, on which echo panics.
@@ -380,15 +380,15 @@ variant/* echo/go A negative number is valid. Waits on sheets#3.
 B1 doubles A1, and echo panics on A1 as on the base.
 -- variant/doubled/in/do/out/b.txt --
 b1 is twice a1
-`), "a base whose case panics, as its variant's does")
-	panicsNone := "script/panics: A1 is a negative number, on which echo panics.\n    gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/go panicked without failing, and the line matches only a failure.\n    Give each variant that panics as the base does a gap of its own, and remove this one."
+`), "a base whose hypercase panics, as its variant's does")
+	panicsNone := "script/panics: A1 is a negative number, on which echo panics.\n    gaps, line 2, marks the hypercase of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's hypercase of echo/go panicked without failing, and the line matches only a failure.\n    Give each variant that panics as the base does a gap of its own, and remove this one."
 	s.fails(s.update("variants", "-test.run=TestCorpus/script/panics/"), panicsNone)
 	r = s.normal("variants", "-test.run=TestCorpus/script/panics/")
 	s.fails(r, panicsNone, "--- FAIL: TestCorpus/script/panics/variant/doubled/echo")
 	s.lacks(r, "--- FAIL: TestCorpus/script/panics/echo")
 	s.removeArchive(panics, "remove it")
 
-	// A case that fails with the base's failure and then panics isn't
+	// A hypercase that fails with the base's failure and then panics isn't
 	// marked: the panic is no part of the base's gap.
 	s.edit(negative, "summed fails as the base does, then panics", seq(
 		insert("variant/summed/in/do/errorf", failure, "variant/summed/in/"),
@@ -399,7 +399,7 @@ b1 is twice a1
 	s.restoreMerged(negative, written, "put it back")
 
 	// Where the base and its one variant each fail and then panic, the
-	// line marks no case, and says the variant's case panicked too.
+	// line marks no hypercase, and says the variant's hypercase panicked too.
 	const boom = "testdata/script/boom.txtar"
 	s.write(boom, []byte(`A1 is a negative number, on which echo fails, then panics.
 -- in/do/errorf --
@@ -415,11 +415,11 @@ B1 doubles A1, and echo fails, then panics, as on the base.
 b1 is twice a1
 `), "a base that fails, then panics, as its variant does")
 	r = s.normal("variants", "-test.run=TestCorpus/script/boom/")
-	s.fails(r, "script/boom: A1 is a negative number, on which echo fails, then panics.\n    gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo/go that fails with the base's failure panicked too, and the line marks no case that panicked.\n    Fix what panics, or give each such variant a gap of its own, and remove this one.")
-	s.lacks(r, "no hand-written variant's case of echo/go that the variant's own gaps don't mark fails")
+	s.fails(r, "script/boom: A1 is a negative number, on which echo fails, then panics.\n    gaps, line 2, marks the hypercase of echo/go in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's hypercase of echo/go that fails with the base's failure panicked too, and the line marks no hypercase that panicked.\n    Fix what panics, or give each such variant a gap of its own, and remove this one.")
+	s.lacks(r, "no hand-written variant's hypercase of echo/go that the variant's own gaps don't mark fails")
 	s.removeArchive(boom, "remove it")
 
-	// A variant whose case panics without failing didn't fail with the
+	// A variant whose hypercase panics without failing didn't fail with the
 	// base's failure, even where the base's has no text.
 	const mute = "testdata/script/mute.txtar"
 	s.write(mute, []byte(`A1 is a negative number, on which echo fails with no text.
@@ -435,7 +435,7 @@ boom
 do/fail
 `), "a base that fails with no text, and a variant that panics without failing")
 	r = s.normal("variants", "-test.run=TestCorpus/script/mute/")
-	s.fails(r, "gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.")
+	s.fails(r, "gaps, line 2, marks the hypercase of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of echo/go that the variant's own gaps don't mark fails with the base's failure.")
 	s.lacks(r, "panicked too")
 	s.removeArchive(mute, "remove it")
 
@@ -458,7 +458,7 @@ do/fail
 	s.done()
 }
 
-// TestSharedGapsHandWritten: a variant/* line marks no case of a
+// TestSharedGapsHandWritten: a variant/* line marks no hypercase of a
 // perturbation's variant, even one whose test fails with the base's
 // failure: a line of the base's that names the perturbation marks that.
 func TestSharedGapsHandWritten(t *testing.T) {
@@ -481,7 +481,7 @@ b1 is twice a1
 	r := s.update("perturbations")
 	s.fails(r, "script/negative/perturbation/upper/go: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n")
 	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo", "--- FAIL: TestCorpus/script/negative/echo")
-	s.edit(negative, "mark upper's case by a line that names upper", set("gaps", "echo/go A negative number is valid. Waits on sheets#3.\nvariant/* echo/go A negative number is valid. Waits on sheets#3.\nperturbation/upper/go echo/go A negative number is valid. Waits on sheets#3.\n"))
+	s.edit(negative, "mark upper's hypercase by a line that names upper", set("gaps", "echo/go A negative number is valid. Waits on sheets#3.\nvariant/* echo/go A negative number is valid. Waits on sheets#3.\nperturbation/upper/go echo/go A negative number is valid. Waits on sheets#3.\n"))
 	s.passes(s.update("perturbations"))
 	s.passes(s.normal("perturbations"))
 	s.hasSections(negative, map[string]string{
@@ -519,7 +519,7 @@ func TestVariantRootCheck(t *testing.T) {
 	s.done()
 }
 
-// TestVariantForm: a variant's problems of form stop the archive's cases,
+// TestVariantForm: a variant's problems of form stop the archive's hypercases,
 // as the base's do, and an update writes nothing to it.
 func TestVariantForm(t *testing.T) {
 	t.Parallel()
@@ -531,13 +531,13 @@ func TestVariantForm(t *testing.T) {
 	})
 	before := s.merged(twice)
 	s.fails(s.normal("variants"),
-		"testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes its files:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together")
-	s.contains(s.update("variants"), "testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.")
+		"testdata/script/twice.txtar has problems of form, so no test runs on it, and no update writes its files:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together")
+	s.contains(s.update("variants"), "testdata/script/twice.txtar has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them.")
 	s.sameMerged(twice, before)
 	s.done()
 }
 
-// TestVariantsShared: a variant's cases are each test's, in the package
+// TestVariantsShared: a variant's hypercases are each test's, in the package
 // that owns the test.
 func TestVariantsShared(t *testing.T) {
 	t.Parallel()
@@ -555,7 +555,7 @@ func TestVariantsShared(t *testing.T) {
 }
 
 // TestPerturbations: an update writes each perturbation's variant of each base
-// it doesn't decline, and each test's cases on it; a normal run checks
+// it doesn't decline, and each test's hypercases on it; a normal run checks
 // them like goldens. For each base a perturbation declines, the update writes
 // why, in its declined section: the probe's reason as the probe gives it,
 // or, for a base that states a flaw the perturbation neither gives nor
@@ -604,7 +604,7 @@ func TestPerturbationInputs(t *testing.T) {
 	s.fails(r,
 		"script/twice/perturbation/upper/go: Uppercases every file under do/out/.\n    upper's variant of the base differs from its committed inputs:\n    perturbation/upper/in/do/out/values.txt differs (-committed +made):",
 		"perturbation/upper/in/do/out/z.txt is no longer made\n    If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.",
-		// The cases read the committed inputs.
+		// The hypercases read the committed inputs.
 		"perturbation/upper/out/echo/values.txt differs (-golden +got):",
 		"perturbation/upper/out/echo/z.txt has no golden.")
 	s.passes(s.update("perturbations"))
@@ -665,7 +665,7 @@ func TestPerturbationBaseEdited(t *testing.T) {
 // TestPerturbationInvalidInputs: a perturbation's committed inputs edited by
 // hand into ones that make no input view are judged as inputs, never as
 // problems of form: a normal run, in any package, would read them, so it
-// fails the variant's cases, and the owner's update rewrites them. When
+// fails the variant's hypercases, and the owner's update rewrites them. When
 // the perturbation declines the base, no run reads them, and only the
 // owner's fails, on their being there at all.
 func TestPerturbationInvalidInputs(t *testing.T) {
@@ -676,7 +676,7 @@ func TestPerturbationInvalidInputs(t *testing.T) {
 	s.passes(s.run("b", "tr-b", true))
 	fresh := s.merged(twice)
 	const (
-		failure = "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    The committed inputs for looped's variant are invalid, and no case runs on them:\n      "
+		failure = "script/twice/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    The committed inputs for looped's variant are invalid, and no test runs on them:\n      "
 		repair  = "\n    The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns looped."
 	)
 	for _, e := range []struct {
@@ -705,7 +705,7 @@ func TestPerturbationInvalidInputs(t *testing.T) {
 		s.passes(s.run("b", "tr-b", false))
 	}
 
-	// Inputs for a base the perturbation declines are read by no case. The
+	// Inputs for a base the perturbation declines are read by no hypercase. The
 	// owner's normal run fails on them, valid or not, and its update
 	// removes them; another package's run passes the variant by.
 	errs := "testdata/script/errs.txtar"
@@ -765,7 +765,7 @@ func TestPerturbationDeclines(t *testing.T) {
 	s.sameMerged(twice, declined)
 
 	// When looped applies again, the update replaces the declined section
-	// with the variant's inputs, and writes its cases. The base doesn't
+	// with the variant's inputs, and writes its hypercases. The base doesn't
 	// err, and the archive records that looped declines it, as it did.
 	s.restoreMerged(twice, fresh, "the base as it was, which looped doesn't decline")
 	s.edit(twice, "record that looped declines the base, in place of its variant", func(a *archive.Archive) {
@@ -787,14 +787,14 @@ func TestPerturbationDeclines(t *testing.T) {
 	s.done()
 }
 
-// TestPerturbationGaps: a known gap in a case of a perturbation's variant is a
-// line of the base's gaps that names the perturbation, and marks the case,
+// TestPerturbationGaps: a known gap in a hypercase of a perturbation's variant is a
+// line of the base's gaps that names the perturbation, and marks the hypercase,
 // whose test fails on the variant and passes on the base.
 func TestPerturbationGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	errs := "testdata/script/errs.txtar"
-	s.edit(errs, "mark upper's case of echo, whose test fails on what upper makes", func(a *archive.Archive) {
+	s.edit(errs, "mark upper's hypercase of echo, whose test fails on what upper makes", func(a *archive.Archive) {
 		insert("gaps", "perturbation/upper/go echo/go partial stays lowercase. Waits on sheets#7.\n", "out/")(a)
 		insert("in/do/fail-on", "PARTIAL\n", "in/do/out/")(a)
 	})
@@ -806,25 +806,25 @@ func TestPerturbationGaps(t *testing.T) {
 	s.passes(s.normal("perturbations"))
 
 	// The known gap's files record today's behavior, so one edited by
-	// hand fails it, and no other case.
-	s.edit(errs, "edit what upper's case of echo records", set("perturbation/upper/go/out/echo/go/values.txt", "partial\n"))
+	// hand fails it, and no other hypercase.
+	s.edit(errs, "edit what upper's hypercase of echo records", set("perturbation/upper/go/out/echo/go/values.txt", "partial\n"))
 	r := s.normal("perturbations")
-	s.fails(r, "script/errs/perturbation/upper/go: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"perturbation/upper/go echo/go partial stays lowercase. Waits on sheets#7.\"")
+	s.fails(r, "script/errs/perturbation/upper/go: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the hypercase: \"perturbation/upper/go echo/go partial stays lowercase. Waits on sheets#7.\"")
 	s.lacks(r, "--- FAIL: TestCorpus/script/errs/echo")
 	s.edit(errs, "put it back", set("perturbation/upper/go/out/echo/go/values.txt", "PARTIAL\n"))
 
-	// A line that marks a case of a variant its perturbation declines fails.
-	s.edit("testdata/script/garbled.txtar", "mark looped's case of echo", insert("gaps", "perturbation/looped/go echo/go Waits on sheets#8.\n", "out/"))
-	s.fails(s.normal("perturbations"), "script/garbled/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    gaps, line 1, marks the case of perturbation/looped/go echo/go, and looped declines the base: the base states malformed, which looped neither gives nor keeps\n    Remove the line, or fix the perturbation.")
+	// A line that marks a hypercase of a variant its perturbation declines fails.
+	s.edit("testdata/script/garbled.txtar", "mark looped's hypercase of echo", insert("gaps", "perturbation/looped/go echo/go Waits on sheets#8.\n", "out/"))
+	s.fails(s.normal("perturbations"), "script/garbled/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    gaps, line 1, marks perturbation/looped/go echo/go, where no hypercase exists, since looped declines the base: the base states malformed, which looped neither gives nor keeps\n    Remove the line, or fix the perturbation.")
 	s.done()
 }
 
 // TestPerturbationVariantGap: a line of the base's gaps that names a
 // perturbation's variant, and then no test, marks the variant itself, whose
 // committed sections record today's behavior. No update rewrites them, and
-// every run's cases read them. The owner's runs, normal and update alike,
+// every run's hypercases read them. The owner's runs, normal and update alike,
 // fail where what the perturbation makes of the base differs from them, as
-// a run fails where a known gap's case changes: here upper's jenny doubles
+// a run fails where a known gap's hypercase changes: here upper's jenny doubles
 // what it uppercases, and looped declines a base whose variant the archive
 // commits, then makes the variant of a base the archive records it
 // declining. A marked variant whose sections are gone is one the update
@@ -841,7 +841,7 @@ func TestPerturbationVariantGap(t *testing.T) {
 
 	// upper's jenny now doubles what it uppercases. The update fails on the
 	// change, and writes nothing to the variant; the normal run fails on it
-	// too, and its case reads the committed inputs.
+	// too, and its hypercase reads the committed inputs.
 	changed := "script/twice/perturbation/upper/go: Uppercases every file under do/out/.\n" +
 		"gaps, line 1, marks the variant: \"perturbation/upper/go * upper keeps the case of each letter. Waits on sheets#11.\"\n" +
 		"Its committed files record today's behavior, and upper now gives different ones:\n" +
@@ -865,11 +865,11 @@ func TestPerturbationVariantGap(t *testing.T) {
 	s.passes(s.normal("tr-jenny"))
 
 	// A person gives the marked variant inputs that make no input view.
-	// Every run fails on them, and no case runs on them; the update leaves
+	// Every run fails on them, and no test runs on them; the update leaves
 	// them, for a person to fix.
 	s.edit(twice, "give upper an empty delete", insert("perturbation/upper/go/delete", "", "perturbation/upper/go/out/"))
 	invalid := s.merged(twice)
-	broken := "The committed inputs for upper's variant are invalid, and no case runs on them:\n" +
+	broken := "The committed inputs for upper's variant are invalid, and no test runs on them:\n" +
 		"perturbation/upper/delete: the section is empty; a variant that removes nothing has no delete section\n" +
 		"A gap marks the variant: fix them by hand."
 	s.fails(s.update("tr-jenny"), broken)
@@ -882,7 +882,7 @@ func TestPerturbationVariantGap(t *testing.T) {
 
 	// looped's variant, marked, and a base that errs, which looped
 	// declines. The update fails on the change and leaves the variant's
-	// inputs, which its cases read, in place of a declined section.
+	// inputs, which its hypercases read, in place of a declined section.
 	s.restoreMerged(twice, marked, "upper's variant as upper made it")
 	s.edit(twice, "mark looped's variant, and make the base err, so looped declines it", func(a *archive.Archive) {
 		set("gaps", "perturbation/looped/go * looped makes a variant of a base that errs. Waits on sheets#12.\n")(a)
@@ -939,7 +939,7 @@ func TestPerturbationVariantGap(t *testing.T) {
 
 // TestPerturbationMorphisms: a morphism is a test on every variant too:
 // resolve errs on each of looped's variants, which give circular, and
-// the input stops at parse, on a variant it errs on, before the cases past
+// the input stops at parse, on a variant it errs on, before the hypercases past
 // it.
 func TestPerturbationMorphisms(t *testing.T) {
 	t.Parallel()
@@ -969,7 +969,7 @@ func TestPerturbationMorphisms(t *testing.T) {
 // TestPerturbationExpectedErrors: a perturbation's variant states what the
 // perturbation gives and keeps, so a failure of a test that read the
 // variant's flaws says what the variant states, and names the
-// perturbation's jenny, Gives and Keeps, where a case's names its
+// perturbation's jenny, Gives and Keeps, where a hypercase's names its
 // flaws.
 func TestPerturbationExpectedErrors(t *testing.T) {
 	t.Parallel()
@@ -984,7 +984,7 @@ func TestPerturbationExpectedErrors(t *testing.T) {
 
 // TestPerturbationsShared: one package owns each perturbation, and writes and
 // judges its variants' inputs. Every package that runs the type runs each
-// variant's cases: an update on what the perturbation makes, and a normal run
+// variant's hypercases: an update on what the perturbation makes, and a normal run
 // on the committed inputs.
 func TestPerturbationsShared(t *testing.T) {
 	t.Parallel()
@@ -1002,9 +1002,9 @@ func TestPerturbationsShared(t *testing.T) {
 	s.edit(twice, "edit upper's input by hand", set("perturbation/upper/go/in/do/out/values.txt", "A1 SEVEN\n"))
 	b := s.run("b", "tr-b", false)
 	s.fails(b, "perturbation/upper/out/copy/values.txt differs (-golden +got):",
-		"A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
+		"A hypercase of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
 	s.lacks(b, "differs from its committed inputs")
-	// b's update runs the cases on what upper makes, and leaves the inputs
+	// b's update runs the hypercases on what upper makes, and leaves the inputs
 	// to upper's owner, so b's normal run fails until the owner's update
 	// rewrites them.
 	s.passes(s.run("b", "tr-b", true))
@@ -1016,7 +1016,7 @@ func TestPerturbationsShared(t *testing.T) {
 }
 
 // TestPerturbationJennyChanges: when a perturbation's jenny changes, every
-// package's update runs the cases on the variant it now makes, so the
+// package's update runs the hypercases on the variant it now makes, so the
 // module's update settles in one pass, in either order or at once. Another
 // package's update alone leaves its normal run failing on the inputs the
 // archive holds, and the failure names the module's update.
@@ -1029,7 +1029,7 @@ func TestPerturbationJennyChanges(t *testing.T) {
 	before := s.merged(twice)
 
 	// upper's jenny now doubles what it uppercases. b's update alone
-	// writes its cases on what upper makes, and b's normal run, on the
+	// writes its hypercases on what upper makes, and b's normal run, on the
 	// committed inputs, fails and names the module's update.
 	s.passes(s.run("b", "tr-b-jenny", true))
 	s.hasSections(twice, map[string]string{
@@ -1037,7 +1037,7 @@ func TestPerturbationJennyChanges(t *testing.T) {
 		"perturbation/upper/go/out/copy/go/values.txt": "A1 SIX\nA1 SIX\n",
 	})
 	s.fails(s.run("b", "tr-b-jenny", false), "perturbation/upper/out/copy/values.txt differs (-golden +got):",
-		"A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n  A1 SIX\n+ A1 SIX\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
+		"A hypercase of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n  A1 SIX\n+ A1 SIX\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
 	// The rest of the module's update, the owner's, settles it.
 	s.passes(s.update("tr-jenny"))
 	s.hasSections(twice, map[string]string{
@@ -1077,11 +1077,11 @@ func TestPerturbationJennyChanges(t *testing.T) {
 // when the change moves its output, every update of the package that owns
 // its test fails on it, and so does each of that package's normal runs
 // once the perturbation's owner has rewritten the inputs. Before that, the
-// case reads the old inputs, and that package's run of the known gap
+// hypercase reads the old inputs, and that package's run of the known gap
 // passes, while the perturbation owner's normal run fails on the inputs,
 // which differ from what the perturbation makes. It fails until a person
 // deletes its files, or fixes its test and removes its gap, and then
-// the package that owns its test runs its update, which writes the case,
+// the package that owns its test runs its update, which writes the hypercase,
 // and removes the failure file of one whose test passes. Until then, that
 // package's normal run still fails on it, since no other package's update
 // writes it.
@@ -1091,7 +1091,7 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 	s.removeArchive("testdata/script/errs.txtar", "leave twice, whose known gaps this follows")
 	s.removeArchive("testdata/script/garbled.txtar", "leave twice, whose known gaps this follows")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "a package b over the corpus")
-	s.edit(twice, "mark upper's cases of echo and copy, whose tests fail on what upper makes", func(a *archive.Archive) {
+	s.edit(twice, "mark upper's hypercases of echo and copy, whose tests fail on what upper makes", func(a *archive.Archive) {
 		insert("in/do/fail-on/copy", "SIX\n", "in/do/out/")(a)
 		insert("in/do/fail-on/echo", "SIX\n", "in/do/out/")(a)
 		insert("gaps", "perturbation/upper/go echo/go Waits on sheets#9.\nperturbation/upper/go copy/go Waits on sheets#10.\n", "out/")(a)
@@ -1108,7 +1108,7 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 	// upper's jenny now doubles what it uppercases. b's update fails on
 	// its known gap, and b's normal run, on the old inputs, passes it.
 	known := func(test, line string) string {
-		return fmt.Sprintf("script/twice/perturbation/upper/go: Uppercases every file under do/out/.\n    %s: Does what the input's do/ tree says.\n    gaps, line %s, marks the case: \"perturbation/upper/go %s Waits on sheets#", test, line, archive.NewTestID(test, lang.Go))
+		return fmt.Sprintf("script/twice/perturbation/upper/go: Uppercases every file under do/out/.\n    %s: Does what the input's do/ tree says.\n    gaps, line %s, marks the hypercase: \"perturbation/upper/go %s Waits on sheets#", test, line, archive.NewTestID(test, lang.Go))
 	}
 	s.fails(s.run("b", "tr-b-jenny", true), known("copy", "2"))
 	r := s.run("b", "tr-b-jenny", false)
@@ -1118,7 +1118,7 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 	// gap, and fails on the inputs.
 	r = s.normal("tr-jenny")
 	s.fails(r, "upper's variant of the base differs from its committed inputs:", "--- PASS: TestCorpus/script/twice/perturbation/upper/go/echo")
-	s.lacks(r, "marks the case: \"")
+	s.lacks(r, "marks the hypercase: \"")
 
 	// The owner's update rewrites the inputs, and leaves its known gap.
 	s.fails(s.update("tr-jenny"), known("echo", "1"))
@@ -1132,7 +1132,7 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 	s.fails(s.run("b", "tr-b-jenny", false), known("copy", "2"))
 
 	// A person deletes the files of echo's known gap alone. The root
-	// package's normal run fails on the case, and b's update, which fails
+	// package's normal run fails on the hypercase, and b's update, which fails
 	// on its own known gap, leaves echo's unwritten too.
 	echoMissing := "echo: Does what the input's do/ tree says.\n    perturbation/upper/out/echo/failure has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/inputs has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/outcome has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/values.txt has no golden."
 	bothGaps := s.merged(twice)
@@ -1144,9 +1144,9 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 
 	// A person deletes the files of echo's known gap, and fixes copy's
 	// test and removes its gap, so no package's update fails on a
-	// known gap. Each package's normal run fails on its own case until its
+	// known gap. Each package's normal run fails on its own hypercase until its
 	// update writes it, and the other package's update, which passes,
-	// leaves that case as it is: first with the root package's update
+	// leaves that hypercase as it is: first with the root package's update
 	// first, then with b's. b's update removes copy's failure file.
 	s.edit(twice, "delete upper's known gap of echo, and close copy's gap", func(a *archive.Archive) {
 		drop("perturbation/upper/go/out/echo/go/")(a)
@@ -1181,12 +1181,12 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 
 // TestPerturbationStaleInputs: another package's normal run on a variant
 // whose committed inputs differ from what its perturbation makes notes it
-// once for the variant, however a case fails: here a test that fails, a
+// once for the variant, however a hypercase fails: here a test that fails, a
 // probe that says no with no reason, and a known gap. The variant's note
-// says what an update does with the inputs, and each case's own note what
-// it does with the case, which it runs on what the perturbation makes,
+// says what an update does with the inputs, and each hypercase's own note what
+// it does with the hypercase, which it runs on what the perturbation makes,
 // whether or not a gap marks it, so the variant's note names no
-// case.
+// hypercase.
 func TestPerturbationStaleInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -1198,18 +1198,18 @@ func TestPerturbationStaleInputs(t *testing.T) {
 
 	s.edit(twice, "add a fatal instruction to upper's input by hand", insert("perturbation/upper/go/in/do/fatal", "stop\n", "perturbation/upper/go/in/do/out/"))
 	s.fails(s.run("b", "tr-b", false), "copy failed:\n  stop\n"+restaged,
-		"A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/fatal is no longer made\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
+		"A hypercase of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/fatal is no longer made\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
 
 	s.restoreMerged(twice, settled, "restore the settled archive")
 	s.passes(s.run("b", "tr-b-probe", true))
 	s.edit(twice, "add an empty probe instruction to upper's input by hand", insert("perturbation/upper/go/in/do/probe", "", "perturbation/upper/go/out/"))
 	s.fails(s.run("b", "tr-b-probe", false), "copy's probe said the input isn't for it, and gave no reason.",
-		"A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/probe is no longer made\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
+		"A hypercase of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/probe is no longer made\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
 
 	// A known gap's own note says the update runs it on what upper
 	// makes.
 	s.restoreMerged(twice, settled, "restore the settled archive")
-	s.edit(twice, "mark upper's case of copy, whose test fails on what upper makes, and delete its files", func(a *archive.Archive) {
+	s.edit(twice, "mark upper's hypercase of copy, whose test fails on what upper makes, and delete its files", func(a *archive.Archive) {
 		insert("in/do/fail-on/copy", "A1\n", "in/do/out/")(a)
 		insert("gaps", "perturbation/upper/go copy/go Waits on sheets#9.\n", "out/")(a)
 		drop("perturbation/upper/go/out/copy/go/")(a)
@@ -1218,30 +1218,30 @@ func TestPerturbationStaleInputs(t *testing.T) {
 	s.edit(twice, "edit upper's input by hand", set("perturbation/upper/go/in/do/out/values.txt", "A1 SEVEN\n"))
 	const rewrites = "The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.\n"
 	r := s.run("b", "tr-b", false)
-	s.fails(r, "gaps, line 1, marks the case: \"perturbation/upper/go copy/go Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n"+restaged,
-		"A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n"+rewrites)
+	s.fails(r, "gaps, line 1, marks the hypercase: \"perturbation/upper/go copy/go Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n"+restaged,
+		"A hypercase of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n"+rewrites)
 	s.lacks(r, "known gaps", "copy's")
 
-	// Only the cases that failed are noted: not a known gap that passes.
+	// Only the hypercases that failed are noted: not a known gap that passes.
 	s.restoreMerged(twice, settled, "restore the settled archive")
-	s.edit(twice, "mark upper's case of keep, whose test fails on what upper makes", func(a *archive.Archive) {
+	s.edit(twice, "mark upper's hypercase of keep, whose test fails on what upper makes", func(a *archive.Archive) {
 		insert("in/do/fail-on/keep", "A1\n", "in/do/out/")(a)
 		insert("gaps", "perturbation/upper/go keep/go Waits on sheets#10.\n", "out/")(a)
 	})
 	s.passes(s.run("b", "tr-b-keep", true))
-	s.edit(twice, "mark upper's case of copy too, and add a probe instruction to upper's input by hand", func(a *archive.Archive) {
+	s.edit(twice, "mark upper's hypercase of copy too, and add a probe instruction to upper's input by hand", func(a *archive.Archive) {
 		set("gaps", "perturbation/upper/go copy/go Waits on sheets#9.\nperturbation/upper/go keep/go Waits on sheets#10.\n")(a)
 		insert("perturbation/upper/go/in/do/probe", "not for copy\n", "perturbation/upper/go/out/")(a)
 	})
 	r = s.run("b", "tr-b-keep", false)
-	s.fails(r, "gaps, line 1, marks the case, and copy's probe says the input isn't for it: not for copy", rewrites)
+	s.fails(r, "gaps, line 1, marks the hypercase, and copy's probe says the input isn't for it: not for copy", rewrites)
 	s.lacks(r, "keep:", "--- FAIL: TestCorpus/script/twice/perturbation/upper/go/keep")
 	s.done()
 }
 
 // TestPerturbationUnowned: a perturbation's variants' inputs are in the
 // harness directory of the package that owns it, so where no package
-// does, none has them: every package runs the variants' cases on what the
+// does, none has them: every package runs the variants' hypercases on what the
 // perturbation makes, and the registries disagree, which every normal run
 // says. Here the root package gives its perturbations up, and its update
 // removes their variants' inputs from its harness directory. Inputs a
@@ -1283,7 +1283,7 @@ func TestPerturbationUnowned(t *testing.T) {
 // root-package check registered as with one. While the registries
 // disagree, the run says nothing of the missing check. No harness
 // directory has the variant's inputs in either state, and every package
-// runs its cases on what the perturbation makes.
+// runs its hypercases on what the perturbation makes.
 func TestPerturbationUnownedNoRootCheck(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -1492,7 +1492,7 @@ func TestPerturbationRefusals(t *testing.T) {
 }
 
 // TestPerturbationRelations: what relates a perturbation to the rest of the
-// registrations is checked once initialization is over, before any case
+// registrations is checked once initialization is over, before any hypercase
 // runs.
 func TestPerturbationRelations(t *testing.T) {
 	t.Parallel()
@@ -1507,7 +1507,7 @@ func TestPerturbationRelations(t *testing.T) {
 		{"tr-other-gives", "the perturbation looped, of the corpus type hypercase_test.Script, gives a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in looped's Gives."},
 	} {
 		r := s.normal(tt.reg)
-		s.fails(r, tt.want, "No case runs until the registrations agree.")
+		s.fails(r, tt.want, "No test runs until the registrations agree.")
 		s.lacks(r, "TestCorpus/script/")
 	}
 	// A perturbation with no description fails the run, and its variants run.
@@ -1517,10 +1517,10 @@ func TestPerturbationRelations(t *testing.T) {
 	s.done()
 }
 
-// TestSharedGapsRanNothing: a hand-written variant's case that a variant/*
+// TestSharedGapsRanNothing: a hand-written variant's hypercase that a variant/*
 // line marks by its committed failure stays marked when its test no
 // longer runs, as everything that reads the archive sees it: where its
-// probe skips it, the run fails the case as one a gap marks and
+// probe skips it, the run fails the hypercase as one a gap marks and
 // that ran nothing, and an update leaves its files as they are.
 func TestSharedGapsRanNothing(t *testing.T) {
 	t.Parallel()
@@ -1540,11 +1540,11 @@ b1 is twice a1
 	only := "-test.run=TestCorpus/script/negative/"
 	s.contains(s.update("probe", only), "--- PASS: TestCorpus/script/negative/variant/doubled/echo")
 	s.hasSections(negative, map[string]string{"variant/doubled/out/echo/go/failure": "an error, and the input states none of circular: A1: unexpected \"-\"\n"})
-	s.edit(negative, "doubled's probe now skips its case", insert("variant/doubled/in/do/probe", "B1 doubles nothing yet\n", "variant/doubled/in/do/out/"))
-	marked := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case, and echo's probe says the input isn't for it: B1 doubles nothing yet\n    Remove the line, or fix the probe."
+	s.edit(negative, "doubled's probe now skips its hypercase", insert("variant/doubled/in/do/probe", "B1 doubles nothing yet\n", "variant/doubled/in/do/out/"))
+	marked := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the hypercase, and echo's probe says the input isn't for it: B1 doubles nothing yet\n    Remove the line, or fix the probe."
 	r := s.normal("probe", only)
 	s.fails(r, marked)
-	// The line marks doubled's case, so it marks one.
+	// The line marks doubled's hypercase, so it marks one.
 	s.lacks(r, "and it marks none")
 	before := s.merged(negative)
 	s.fails(s.update("probe", only), marked)
@@ -1552,17 +1552,17 @@ b1 is twice a1
 
 	// Where its committed outcome says panicked, the line doesn't mark
 	// it, though its failure is the base's. Nothing panicked in this run,
-	// which skipped the case, so the line that marks none gives the run's
+	// which skipped the hypercase, so the line that marks none gives the run's
 	// reason.
 	s.edit(negative, "doubled's committed outcome says panicked", set("variant/doubled/out/echo/go/outcome", "panicked\n"))
 	r = s.normal("probe", only)
-	s.fails(r, "gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.")
+	s.fails(r, "gaps, line 2, marks the hypercase of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of echo/go that the variant's own gaps don't mark fails with the base's failure.")
 	s.lacks(r, "panicked too")
-	// So it does where the probe panics: the case's test didn't run, and
-	// the case reports the probe's panic.
+	// So it does where the probe panics: the hypercase's test didn't run, and
+	// the hypercase reports the probe's panic.
 	s.edit(negative, "doubled's probe now panics", seq(drop("variant/doubled/in/do/probe"), insert("variant/doubled/in/do/probe-panic", "probe boom\n", "variant/doubled/in/do/out/")))
 	r = s.normal("probe", only)
-	s.fails(r, "echo's probe panicked: probe boom", "gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line.")
+	s.fails(r, "echo's probe panicked: probe boom", "gaps, line 2, marks the hypercase of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of echo/go that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line.")
 	s.lacks(r, "panicked too")
 	s.restoreMerged(negative, before, "put it back")
 
@@ -1576,16 +1576,16 @@ b1 is twice a1
 	s.fails(s.update("probe", only), probeFailed)
 	s.sameMerged(negative, before)
 
-	// And one whose probe panics: the line marks the case by its
-	// committed files, as it would the case of an own line, so the run
-	// fails the case as a known gap whose run differs.
+	// And one whose probe panics: the line marks the hypercase by its
+	// committed files, as it would the hypercase of an own line, so the run
+	// fails the hypercase as a known gap whose run differs.
 	s.edit(negative, "doubled's probe now panics", seq(drop("variant/doubled/in/do/probe"), insert("variant/doubled/in/do/probe-panic", "probe boom\n", "variant/doubled/in/do/out/")))
 	r = s.normal("probe", only)
-	s.fails(r, "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo/go A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
+	s.fails(r, "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the hypercase: \"variant/* echo/go A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
 	s.lacks(r, "and it marks none", "echo's probe panicked")
-	s.edit(negative, "doubled's own line marks the case", insert("variant/doubled/gaps", "echo/go A negative number is valid. Waits on sheets#3.\n", "variant/doubled/in/"))
+	s.edit(negative, "doubled's own line marks the hypercase", insert("variant/doubled/gaps", "echo/go A negative number is valid. Waits on sheets#3.\n", "variant/doubled/in/"))
 	r = s.normal("probe", only)
-	s.fails(r, "variant/doubled/gaps, line 1, marks the case: \"echo/go A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
+	s.fails(r, "variant/doubled/gaps, line 1, marks the hypercase: \"echo/go A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
 	s.lacks(r, "echo's probe panicked")
 
 	// A base whose probe panics ran nothing, and its test didn't panic.
@@ -1602,22 +1602,22 @@ B1 doubles A1, and echo's probe panics as on the base.
 b1 is twice a1
 `), "a base whose probe panics, as its variant's does")
 	r = s.normal("probe", "-test.run=TestCorpus/script/probed/")
-	s.fails(r, "gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/go ran nothing, and commits no failure.\n    Fix what keeps the base's case from running, or remove the line.")
+	s.fails(r, "gaps, line 2, marks the hypercase of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's hypercase of echo/go ran nothing, and commits no failure.\n    Fix what keeps the base's hypercase from running, or remove the line.")
 	s.lacks(r, "panicked without failing", "If the gap is closed")
 
-	// A -run that leaves the base's case out doesn't say it ran nothing.
+	// A -run that leaves the base's hypercase out doesn't say it ran nothing.
 	r = s.normal("probe", "-test.run=TestCorpus/script/probed/variant/")
-	s.fails(r, "gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/go commits no failure, and this run left it out.\n    Run the base's case too, to learn why.")
+	s.fails(r, "gaps, line 2, marks the hypercase of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's hypercase of echo/go commits no failure, and this run left it out.\n    Run the base's hypercase too, to learn why.")
 	s.lacks(r, "ran nothing", "If the gap is closed")
 	s.done()
 }
 
 // TestSharedGapsStopped: where the input stops before a hand-written
-// variant's case, the base's variant/* line marks it by its committed
+// variant's hypercase, the base's variant/* line marks it by its committed
 // failure, as everything that reads the archive does, so the update keeps
-// its files and the run fails it as a marked case that ran nothing; and so
-// it does where the input stops before the base's case too, with no
-// committed failure of the base's lost, and where the base's case passes,
+// its files and the run fails it as a marked hypercase that ran nothing; and so
+// it does where the input stops before the base's hypercase too, with no
+// committed failure of the base's lost, and where the base's hypercase passes,
 // whose closed line keeps its committed failure, so that a second update
 // changes nothing.
 func TestSharedGapsStopped(t *testing.T) {
@@ -1646,7 +1646,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	s.edit(neg, "parse errs on doubled", seq(
 		insert("variant/doubled/flaws", "malformed\n", "variant/doubled/in/sheet/B1"),
 		insert("variant/doubled/in/parse/error", "B1: bad\n", "variant/doubled/out/")))
-	stopped := "script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.\n    evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n    gaps, line 2, marks the case, and the input stopped at parse, on evaluate's path, where the morphism has no product for it, so the case runs nothing.\n    Remove the line, or fix the morphism or the input."
+	stopped := "script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.\n    evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n    gaps, line 2, marks the hypercase, and the input stopped at parse, on evaluate's path, where the morphism has no product for it, so the hypercase runs nothing.\n    Remove the line, or fix the morphism or the input."
 	r := s.update("ladder", only)
 	s.fails(r, stopped)
 	s.lacks(r, "and it marks none")
@@ -1667,11 +1667,11 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	s.hasSections(neg, map[string]string{"out/evaluate/go/failure": failure, "variant/doubled/out/evaluate/go/failure": failure})
 	s.restoreMerged(neg, written, "put it back")
 
-	// The base's case passes, while the input stops before doubled's. The
-	// base's closed line keeps its case as committed, with its failure,
-	// so the variant/* line still marks doubled's case, and a second
+	// The base's hypercase passes, while the input stops before doubled's. The
+	// base's closed line keeps its hypercase as committed, with its failure,
+	// so the variant/* line still marks doubled's hypercase, and a second
 	// update changes nothing.
-	s.edit(neg, "the base's case passes, and parse errs on doubled", seq(
+	s.edit(neg, "the base's hypercase passes, and parse errs on doubled", seq(
 		drop("in/evaluate/errorf"),
 		insert("variant/doubled/flaws", "malformed\n", "variant/doubled/in/sheet/B1"),
 		insert("variant/doubled/in/parse/error", "B1: bad\n", "variant/doubled/out/")))

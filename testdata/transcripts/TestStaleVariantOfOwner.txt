@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -163,7 +163,7 @@ PASS
 $ go test  # strip-a
     testdata/hypercase/go/_top/export/prices.hypercase/variant/doubled/ is left by an update, and no update of the package writes it any longer: the archive lists no hand-written variant doubled.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+    testdata/hypercase/go/_top/checks/hypercases.txt, the corpus check hypercases's findings, differs (-golden +got):
           export/prices/perturbation/louder/go list/go: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
           export/prices/perturbation/louder/go parse/go: passed; the morphism parse of .; states []; files [inputs outcome]
           export/prices/perturbation/louder/go resolve/go: passed; the morphism resolve of .; states []; files [inputs outcome]
@@ -205,7 +205,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
@@ -239,7 +239,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ go test  # strip-a
     what ran, in order:
@@ -271,7 +271,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ go test ./b  # strip-b
     what ran, in order:

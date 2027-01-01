@@ -33,7 +33,7 @@ const PLAIN: &str = "testdata/script/plain.txtar";
 const TWICE: &str = "testdata/script/twice.txtar";
 
 /// The fixture chain's archive of an export whose files are named as a
-/// case's files are. Go: names.
+/// hypercase's files are. Go: names.
 const NAMES: &str = "testdata/export/names.txtar";
 
 const fn child(pkg: &'static str, registration: &'static str) -> ChildRun<'static> {
@@ -382,7 +382,7 @@ fn test_update_writes_only_its_directory() {
 
 /// What an update writes is stored as the code made it, byte for byte: a
 /// file with no final newline, one with a line shaped like an archive's
-/// section marker, and one with CRLF line ends. This is a case's outputs.
+/// section marker, and one with CRLF line ends. This is a hypercase's outputs.
 #[test]
 fn test_outputs_byte_for_byte_outputs() {
     run("TestOutputsByteForByte/outputs", || {
@@ -440,7 +440,7 @@ fn test_outputs_byte_for_byte_product() {
 }
 
 /// What an update writes is stored byte for byte: the inputs a
-/// perturbation makes, and its case's outputs.
+/// perturbation makes, and its hypercase's outputs.
 #[test]
 fn test_outputs_byte_for_byte_perturbation() {
     run("TestOutputsByteForByte/perturbation", || {
@@ -463,7 +463,7 @@ fn test_outputs_byte_for_byte_perturbation() {
 
 /// An update writes what a run makes under any name a test gives it, since
 /// it is a member of a packed file and not a file on disk, and a normal run
-/// reads it back. Among a case's outputs: two names that differ only in
+/// reads it back. Among a hypercase's outputs: two names that differ only in
 /// case, a name with a colon, one with an element named .git, and one that
 /// starts with the prefix of hypercase's temp files. Go:
 /// TestOutputNames/outputs.
@@ -487,7 +487,7 @@ fn test_output_names_outputs() {
         s.write(
             "testdata/script/names.txtar",
             input.as_bytes(),
-            "a case whose outputs have names no file on disk could have",
+            "a hypercase whose outputs have names no file on disk could have",
         );
         let r = s.update("nested", &[]);
         s.passes(&r);
@@ -501,7 +501,7 @@ fn test_output_names_outputs() {
     });
 }
 
-/// A case whose output c.txt becomes c.txt/d, then c.txt again, then C.txt,
+/// A hypercase whose output c.txt becomes c.txt/d, then c.txt again, then C.txt,
 /// has the new one written at each update beside the old, which the update
 /// leaves in place as an output the run no longer produces, and the variant
 /// a perturbation makes of it has its inputs replaced. Go:
@@ -806,7 +806,7 @@ fn drop_doubled(a: &mut archive::Archive) {
 /// the root package's harness directory has until the root package's
 /// update deletes them. ./b reads import's files from there, and leaves
 /// out those of a variant the archive no longer lists, so its update, run
-/// before the root package's, runs no case of doubled and writes none of
+/// before the root package's, runs no hypercase of doubled and writes none of
 /// its files, and its normal run then runs none either and passes. The
 /// root package's normal run fails on its stale entry, and once its update
 /// deletes it, both normal runs pass.
@@ -899,7 +899,7 @@ fn stale_case(name: &str) -> StaleCase {
         "check" => StaleCase {
             why: "./b no longer registers the check products",
             gone: &["rust/b/checks/products.txt"],
-            kept: &["rust/_top/checks/cases.txt"],
+            kept: &["rust/_top/checks/hypercases.txt"],
         },
         "left" => StaleCase {
             why: "files a morphism, a test, a perturbation and a corpus no longer registered left",
@@ -1105,7 +1105,7 @@ fn test_stale_entries_left_filtered() {
     stale_entries("left", true);
 }
 
-/// A file a case no longer makes is no stale entry: the update leaves it,
+/// A file a hypercase no longer makes is no stale entry: the update leaves it,
 /// a normal run reports it, and strip removes it.
 #[test]
 fn test_stale_entries_unmade() {
@@ -1117,7 +1117,7 @@ fn test_stale_entries_unmade() {
         s.run("b", "strip-b", true, &[]);
         if !s.exists(&old) {
             s.error(format!(
-                "the update deleted {old}, a file of a case that ran, which it leaves"
+                "the update deleted {old}, a file of a hypercase that ran, which it leaves"
             ));
         }
         let r = s.run("b", "strip-b", false, &[]);

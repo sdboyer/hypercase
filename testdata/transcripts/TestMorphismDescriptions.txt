@@ -232,7 +232,7 @@ $ go test  # morphism-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/stray.hypercase/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    script/both: The script is malformed and circular. parse errs on it, so the input stops before resolve's case, and resolve's test never runs on it.
+    script/both: The script is malformed and circular. parse errs on it, so the input stops before resolve's hypercase, and resolve's test never runs on it.
         calc: Does what the input's calc/ tree says.
         out/calc/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -240,7 +240,7 @@ $ go test  # morphism-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/calc/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/both: The script is malformed and circular. parse errs on it, so the input stops before resolve's case, and resolve's test never runs on it.
+    script/both: The script is malformed and circular. parse errs on it, so the input stops before resolve's hypercase, and resolve's test never runs on it.
         parse: 
         out/parse/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.

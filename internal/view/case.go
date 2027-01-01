@@ -10,7 +10,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// A Matrix is the revision's hypercases, laid out as a page shows them.
+// A Matrix is the revision's cases, laid out as a page shows them.
 // Down its side are inputs, archives' bases, grouped by their corpus's
 // type, in row groups; across its top are tests, every suite and morphism,
 // grouped by the type each consumes, in test groups. Both kinds of group
@@ -18,17 +18,17 @@ import (
 // test of one name is one test, which each language that has it runs, so a
 // test group's tests of one name are one test of the matrix.
 //
-// Where an input meets a test is a hypercase: the cases the test ran on the
-// input's variants, in each language that runs it. A hypercase holds only
-// its own cases. Each of its axes is in the matrix with every member: the
+// Where an input meets a test is a case: the hypercases the test ran on the
+// input's variants, in each language that runs it. A case holds only
+// its own hypercases. Each of its axes is in the matrix with every member: the
 // input's variants, the base included, with the perturbations that declined
 // the base, down the side; the test's variants across the top; and the
 // paths from the input's type to the test's, for each pair of a row group
-// and a test group. A member that is no case of the hypercase stands in it
+// and a test group. A member that is no hypercase of the case stands in it
 // with a reason: stopped, where the input stopped at a morphism on the
 // path, skipped by the test's probe, declined, missing, with no variant and
 // no recorded decline, or with no outcome. Each language's part of a
-// hypercase is a Hypercase of its own, of that language's test.
+// case is a Case of its own, of that language's test.
 type Matrix struct {
 	// Order is every type node in morphism order: a topological order of
 	// the morphism graph, depth first from each type no morphism reaches,
@@ -50,13 +50,13 @@ type Matrix struct {
 	// Rows are the row groups: one for each corpus type, in morphism
 	// order, then one whose Type is "" for the corpora with no type.
 	Rows []RowGroup `json:"rows"`
-	// Expands are the axes some hypercase expands, in the order
+	// Expands are the axes some case expands, in the order
 	// AxisVariants, AxisPaths, AxisTestVariants: those a page can expand
 	// for every input or test at once.
 	Expands []string `json:"expands"`
 }
 
-// The axes of a hypercase, as Hypercase.Expands names them.
+// The axes of a case, as Case.Expands names them.
 const (
 	// AxisVariants is the input's variants.
 	AxisVariants = "variants"
@@ -93,7 +93,7 @@ type MatrixTest struct {
 	// records a mutant, so each test has one: its base, the test itself,
 	// in each of its languages, named as the test is.
 	Variants []string `json:"variants"`
-	// Expands is AxisTestVariants where some hypercase of the test expands
+	// Expands is AxisTestVariants where some case of the test expands
 	// its variants, and empty otherwise, as for every test while each has
 	// one variant.
 	Expands []string `json:"expands"`
@@ -119,7 +119,7 @@ type RowGroup struct {
 }
 
 // A Reach is what a row group's type reaches of one test group's: the
-// path axis of every hypercase of the pair.
+// path axis of every case of the pair.
 type Reach struct {
 	// ByType records that the row group's type is the test group's, or a
 	// chain of morphisms goes from the one to the other, or the test
@@ -138,11 +138,11 @@ type Reach struct {
 }
 
 // An Input is one archive's base, with its variant axis and its
-// hypercases.
+// cases.
 type Input struct {
 	Corpus string `json:"corpus"`
 	// Archive is the archive's path, and Name its name. Address is the
-	// address of its base, <corpus>/<name>, as archive.CaseID writes it.
+	// address of its base, <corpus>/<name>, as archive.HypercaseID writes it.
 	Archive string `json:"archive"`
 	Name    string `json:"name"`
 	Address string `json:"address"`
@@ -155,9 +155,9 @@ type Input struct {
 	// is one language's; a page draws the variants of one perturbation
 	// name, every language's, in one row, as rowKey keys them.
 	Variants []Variant `json:"variants"`
-	// Hypercases are one for each of the matrix's tests, in its order.
-	Hypercases []Hypercase `json:"hypercases"`
-	// Expands are the input's axes that some hypercase of it expands:
+	// Cases are one for each of the matrix's tests, in its order.
+	Cases []Case `json:"cases"`
+	// Expands are the input's axes that some case of it expands:
 	// AxisVariants and AxisPaths, in that order.
 	Expands []string `json:"expands"`
 }
@@ -168,7 +168,7 @@ type Variant struct {
 	// that made no variant, the name its variant would have; id is the
 	// address Input writes out.
 	Input string `json:"input"`
-	id    archive.CaseID
+	id    archive.HypercaseID
 	// ID is its name in its archive: "" for the base, or variant/<name> or
 	// perturbation/<name>/<lang>, as archive.InputID gives it.
 	ID string `json:"id,omitempty"`
@@ -244,42 +244,42 @@ const (
 	// NotRun is a test whose type the corpus's reaches, or whose type the
 	// model doesn't know, as for a test no registry lists, and that
 	// doesn't run over the corpus. Under a test that doesn't run over the corpus, an
-	// input whose own archive has a case, or a gap, of the test is
-	// reached, with no outcome where the case doesn't exist, and the
+	// input whose own archive has a hypercase, or a gap, of the test is
+	// reached, with no outcome where no hypercase exists, and the
 	// corpus's other inputs aren't.
 	NotRun = "corpus"
 )
 
-// The marks of a hypercase, from its own cases alone.
+// The marks of a case, from its own hypercases alone.
 const (
-	// MarkFailed is a hypercase with a case the run fails as committed
-	// (Case.Fails): its test failed or panicked on it, and no gap
+	// MarkFailed is a case with a hypercase the run fails as committed
+	// (Hypercase.Fails): its test failed or panicked on it, and no gap
 	// marks it; its outcome says skipped under a test with no probe,
 	// whether or not a gap marks it; or a gap marks it and its
 	// test passed, a gap that is closed.
 	MarkFailed = "failed"
-	// MarkGap is one with no such case and some known gap: a case whose
+	// MarkGap is one with no such hypercase and some known gap: a hypercase whose
 	// test fails and that a gap marks.
 	MarkGap = "gap"
-	// MarkPassed is one whose every case passed.
+	// MarkPassed is one whose every hypercase passed.
 	MarkPassed = "passed"
 )
 
-// A variant's standing in a hypercase.
+// A variant's standing in a case.
 const (
-	// StandCase is a variant the test ran: a case of the hypercase.
-	StandCase = "case"
+	// StandHypercase is a variant the test ran: a hypercase of the case.
+	StandHypercase = "hypercase"
 	// StandNA is one the test's probe skipped: reached, and not for the
 	// test. One whose outcome says skipped under a test with no probe is a
-	// case the run fails, since the run runs it.
+	// hypercase the run fails, since the run runs it.
 	StandNA = "na"
 	// StandStopped is one where the input stopped: a morphism on the path
 	// had no product for it, so no input of its reaches the test.
 	StandStopped = "stopped"
 	// StandNoOutcome is one with no outcome under a test the corpus
-	// reaches: an update has yet to write its case, as for a variant or a
+	// reaches: an update has yet to write its hypercase, as for a variant or a
 	// test added since or an archive strip stripped; or the test is one
-	// no registry lists, or a gap marks a case that doesn't exist.
+	// no registry lists, or a gap marks a hypercase that doesn't exist.
 	StandNoOutcome = "nooutcome"
 	// StandDeclined is a perturbation that declined the base, and so made
 	// no variant.
@@ -290,17 +290,17 @@ const (
 	// StandUnrecorded is a perturbation with no variant and no recorded
 	// decline, as Variant.Unrecorded says.
 	StandUnrecorded = "unrecorded"
-	// StandUnreached is any member of a hypercase whose corpus doesn't
+	// StandUnreached is any member of a case whose corpus doesn't
 	// reach its test.
 	StandUnreached = "unreached"
-	// StandNone is no such variant, or no such hypercase: the archive, its
-	// variant or the test doesn't exist at a revision, or the corpus
+	// StandNone is a member where no hypercase exists at a revision: the
+	// archive, its variant or the test doesn't exist there, or the corpus
 	// doesn't reach the test there. Only Changes use it.
 	StandNone = "none"
 )
 
-// A Hypercase is where one input meets one test.
-type Hypercase struct {
+// A Case is where one input meets one test.
+type Case struct {
 	Test string `json:"test"`
 	// Unreached is why the input's corpus doesn't reach the test, ByType or
 	// NotRun, or "" where it does.
@@ -310,32 +310,32 @@ type Hypercase struct {
 	// first: none where the test doesn't run over the corpus, and nil where
 	// it does and records no path from it.
 	Paths []Path `json:"paths"`
-	// Members are each variant's standing in the hypercase, in the order of
+	// Members are each variant's standing in the case, in the order of
 	// the input's Variants, under the test's one variant: nil for a variant
 	// another language's perturbation makes, or would make, which no test of
 	// the test's language runs on.
 	Members []*Member `json:"members"`
-	// Cases and NA count the members that are cases and those the probe
-	// skipped. Mark is MarkFailed, MarkGap or MarkPassed, from the cases,
-	// or "" when there is none. Failed counts the cases the run fails,
+	// Hypercases and NA count the members that are hypercases and those the probe
+	// skipped. Mark is MarkFailed, MarkGap or MarkPassed, from the hypercases,
+	// or "" when there is none. Failed counts the hypercases the run fails,
 	// and Gaps the known gaps.
-	Cases  int    `json:"cases"`
-	NA     int    `json:"na"`
-	Mark   string `json:"mark"`
-	Failed int    `json:"failed"`
-	Gaps   int    `json:"gaps"`
+	Hypercases int    `json:"hypercases"`
+	NA         int    `json:"na"`
+	Mark       string `json:"mark"`
+	Failed     int    `json:"failed"`
+	Gaps       int    `json:"gaps"`
 	// Standing and Reason are, where the test reaches the input and the
-	// hypercase has no case, the standing and the reason every member of a
+	// case has no hypercase, the standing and the reason every member of a
 	// variant that exists has, when they all have the same ones, which a
-	// page words the hypercase by; otherwise "".
+	// page words the case by; otherwise "".
 	Standing string `json:"standing,omitempty"`
 	Reason   string `json:"reason,omitempty"`
-	// Key is the hypercase's merge key, as Member.Key is a member's: where
-	// it has no case, the key every member of a variant that exists has,
-	// when they all have the same one; otherwise "". So a hypercase whose
+	// Key is the case's merge key, as Member.Key is a member's: where
+	// it has no hypercase, the key every member of a variant that exists has,
+	// when they all have the same one; otherwise "". So a case whose
 	// variants a page opens has none, though it may have a Standing.
 	Key string `json:"key,omitempty"`
-	// Expands are the hypercase's axes that have more than one member, in
+	// Expands are the case's axes that have more than one member, in
 	// the order AxisVariants, AxisPaths, AxisTestVariants: those a page
 	// can expand it along. An axis of one member, as each test's variants
 	// and a corpus type's one path to a test, or of none, as paths no
@@ -343,15 +343,15 @@ type Hypercase struct {
 	Expands []string `json:"expands"`
 }
 
-// A Member is one variant's standing in a hypercase.
+// A Member is one variant's standing in a case.
 type Member struct {
-	// Standing is one of StandCase, StandNA, StandStopped, StandNoOutcome,
+	// Standing is one of StandHypercase, StandNA, StandStopped, StandNoOutcome,
 	// StandDeclined, StandMissing, StandUnrecorded and StandUnreached.
 	Standing string `json:"standing"`
 	// Reason is the morphism the input stopped at, the reason the test's
 	// probe skipped it, the reason the perturbation declined the base, as
 	// its Declined gives it, or, for a variant with no outcome, the text of
-	// the gap that marks the case, if one does.
+	// the gap that marks the hypercase, if one does.
 	Reason string `json:"reason,omitempty"`
 	// Key is the member's merge key: members a page shows next to each
 	// other that have the same key show as one. A member a page opens has
@@ -362,9 +362,9 @@ type Member struct {
 	// missing or unrecorded, has no reason, so two such members next to
 	// each other share a key, whoever owns each.
 	Key string `json:"key,omitempty"`
-	// Opens records that a page opens the member's case, to show its
-	// files: a case's, one the test's probe skipped, and a stopped one whose
-	// case a gap marks or holds files, which nothing else shows.
+	// Opens records that a page opens the member's hypercase, to show its
+	// files: a hypercase's, one the test's probe skipped, and a stopped one whose
+	// hypercase a gap marks or holds files, which nothing else shows.
 	Opens bool `json:"opens,omitempty"`
 }
 
@@ -466,14 +466,14 @@ func NewMatrix(m *Model) *Matrix {
 	return mx
 }
 
-// axes are the axes of a hypercase, in their order.
+// axes are the axes of a case, in their order.
 var axes = []string{AxisVariants, AxisPaths, AxisTestVariants}
 
-// expand records the axes each hypercase expands, those with more than one
+// expand records the axes each case expands, those with more than one
 // member, and from them those each input, each test and the matrix expand.
 func (mx *Matrix) expand() {
 	type at struct{ g, t int } // a test's test group, and its place in it
-	var tests []at             // a hypercase's test, by its place in Tests
+	var tests []at             // a case's test, by its place in Tests
 	for gi, cg := range mx.TestGroups {
 		for ti, mt := range cg.Tests {
 			for range mt.Langs {
@@ -491,8 +491,8 @@ func (mx *Matrix) expand() {
 		for ii := range rg.Inputs {
 			in := &rg.Inputs[ii]
 			of := map[string]bool{}
-			for hi := range in.Hypercases {
-				h, a := &in.Hypercases[hi], tests[hi]
+			for hi := range in.Cases {
+				h, a := &in.Cases[hi], tests[hi]
 				members := 0
 				for _, mb := range h.Members {
 					if mb != nil {
@@ -746,8 +746,8 @@ func newInputs(g graph, corpus Corpus, tests []string, decls map[string]Test, se
 
 func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[string]Test, secs map[string]Section) Input {
 	first := rows[0].ID
-	at := archive.NewCaseID(first.Corpus(), first.Archive(), archive.InputID{}, archive.TestID{})
-	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: first.Archive(), Address: at.String(), Variants: []Variant{}, Hypercases: []Hypercase{}}
+	at := archive.NewHypercaseID(first.Corpus(), first.Archive(), archive.InputID{}, archive.TestID{})
+	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: first.Archive(), Address: at.String(), Variants: []Variant{}, Cases: []Case{}}
 	made := map[archive.InputID]*Row{}
 	for i, r := range rows {
 		if r.Kind == PerturbationVariant {
@@ -781,7 +781,7 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 			add(r)
 			continue
 		}
-		addr := archive.NewCaseID(at.Corpus(), at.Archive(), id, archive.TestID{})
+		addr := archive.NewHypercaseID(at.Corpus(), at.Archive(), id, archive.TestID{})
 		v := Variant{Input: addr.String(), id: addr, ID: id.String(), Kind: PerturbationVariant, Name: id.Name(), Lang: id.Lang(), Files: []InputFile{}, Deleted: []string{}}
 		// Only the owner's update writes a declined section.
 		d, ok := secs[id.Section(archive.Declined).String()]
@@ -797,7 +797,7 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 		vrows = append(vrows, nil)
 	}
 	for _, t := range tests {
-		in.Hypercases = append(in.Hypercases, newHypercase(g, corpus, in, vrows, t, decls[t]))
+		in.Cases = append(in.Cases, newCase(g, corpus, in, vrows, t, decls[t]))
 	}
 	return in
 }
@@ -856,19 +856,19 @@ func sectionText(s Section) string {
 	return strings.ToValidUTF8(string(b), "\uFFFD")
 }
 
-// caseAddress is the address of the case of test in the input of the
+// hypercaseAddress is the address of the hypercase of test in the input of the
 // given address, or the input's own for the zero TestID.
-func caseAddress(in archive.CaseID, test archive.TestID) string {
-	return archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), test).String()
+func hypercaseAddress(in archive.HypercaseID, test archive.TestID) string {
+	return archive.NewHypercaseID(in.Corpus(), in.Archive(), in.Input(), test).String()
 }
 
 // mergeKey joins a standing, its reason and what the reason is about.
 func mergeKey(parts ...string) string { return strings.Join(parts, "\x00") }
 
-func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, decl Test) Hypercase {
-	h := Hypercase{Test: test, Members: []*Member{}}
+func newCase(g graph, corpus Corpus, in Input, vrows []*Row, test string, decl Test) Case {
+	h := Case{Test: test, Members: []*Member{}}
 	// A test runs over the corpora its declaration lists. A test no
-	// registry lists runs over none: its corpora are those its cases and
+	// registry lists runs over none: its corpora are those its hypercases and
 	// gaps name.
 	over := slices.Contains(decl.Corpora, corpus.Name) && decl.Kind != ""
 	if decl.Paths != nil || !over {
@@ -883,18 +883,18 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 		}
 	}
 	// A perturbation's variant is its language's: no test of another
-	// language runs on it, and the archive's grammar refuses a case or a gap
+	// language runs on it, and the archive's grammar refuses a hypercase or a gap
 	// of one there.
 	own := func(v Variant) bool { return v.Kind != PerturbationVariant || v.Lang == decl.ID.Lang() }
 	// Under a test that doesn't run over the corpus, only an input whose
-	// own archive has a case or a gap of it reaches it.
+	// own archive has a hypercase or a gap of it reaches it.
 	reached := slices.Contains(corpus.Tests, test)
 	if reached && !over {
 		reached = slices.ContainsFunc(vrows, func(r *Row) bool {
 			if r == nil {
 				return false
 			}
-			_, ok := caseAt(*r, test)
+			_, ok := hypercaseAt(*r, test)
 			return ok
 		})
 	}
@@ -920,8 +920,8 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 		switch {
 		case !own(v):
 			if r != nil {
-				if _, ok := caseAt(*r, test); ok {
-					panic("view: " + r.Input + " has a case of " + test + ", a test of another language") // the archive's grammar refuses it
+				if _, ok := hypercaseAt(*r, test); ok {
+					panic("view: " + r.Input + " has a hypercase of " + test + ", a test of another language") // the archive's grammar refuses it
 				}
 			}
 			h.Members = append(h.Members, nil)
@@ -939,26 +939,26 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 		}
 		exist++
 		var mb Member
-		kase, ok := caseAt(*r, test)
+		hc, ok := hypercaseAt(*r, test)
 		switch {
-		case !ok || !kase.Present:
-			gap := plainText(kase.Gap)
+		case !ok || !hc.Present:
+			gap := plainText(hc.Gap)
 			mb = Member{Standing: StandNoOutcome, Reason: gap, Key: mergeKey(StandNoOutcome, gap, in.Archive)}
-		case kase.State == "stopped":
-			mb = Member{Standing: StandStopped, Reason: kase.Detail, Key: mergeKey(StandStopped, kase.Detail, in.Archive)}
-			if len(kase.Gap) > 0 || len(kase.Files) > 0 || len(kase.Product) > 0 {
+		case hc.State == "stopped":
+			mb = Member{Standing: StandStopped, Reason: hc.Detail, Key: mergeKey(StandStopped, hc.Detail, in.Archive)}
+			if len(hc.Gap) > 0 || len(hc.Files) > 0 || len(hc.Product) > 0 {
 				mb.Key, mb.Opens = "", true
 			}
-		case kase.State == "skipped" && !decl.NoProbe():
-			mb = Member{Standing: StandNA, Reason: kase.Detail, Opens: true}
+		case hc.State == "skipped" && !decl.NoProbe():
+			mb = Member{Standing: StandNA, Reason: hc.Detail, Opens: true}
 			h.NA++
 		default:
-			mb = Member{Standing: StandCase, Opens: true}
-			h.Cases++
+			mb = Member{Standing: StandHypercase, Opens: true}
+			h.Hypercases++
 			switch {
-			case kase.KnownGap:
+			case hc.KnownGap:
 				h.Gaps++
-			case kase.Fails:
+			case hc.Fails:
 				h.Failed++
 			}
 		}
@@ -966,18 +966,18 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 		whys[[2]string{mb.Standing, mb.Reason}] = true
 		h.Members = append(h.Members, &mb)
 	}
-	if h.Cases == 0 && exist > 0 && len(keys) == 1 {
+	if h.Hypercases == 0 && exist > 0 && len(keys) == 1 {
 		for k := range keys {
 			h.Key = k
 		}
 	}
-	if h.Cases == 0 && len(whys) == 1 {
+	if h.Hypercases == 0 && len(whys) == 1 {
 		for w := range whys {
 			h.Standing, h.Reason = w[0], w[1]
 		}
 	}
 	switch {
-	case h.Cases == 0:
+	case h.Hypercases == 0:
 	case h.Failed > 0:
 		h.Mark = MarkFailed
 	case h.Gaps > 0:
@@ -988,11 +988,11 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 	return h
 }
 
-func caseAt(r Row, test string) (Case, bool) {
-	for _, c := range r.Cases {
+func hypercaseAt(r Row, test string) (Hypercase, bool) {
+	for _, c := range r.Hypercases {
 		if c.Test == test {
 			return c, true
 		}
 	}
-	return Case{}, false
+	return Hypercase{}, false
 }

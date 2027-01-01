@@ -434,7 +434,7 @@ func TestTrees(t *testing.T) {
 }
 
 // TestHighlighting: the files pane highlights the code written by hand,
-// as hypercase view highlights a case's files: each line of a Go file, of
+// as hypercase view highlights a hypercase's files: each line of a Go file, of
 // an archive's hand-written sections, each by the section's name, and of
 // the commands, as shell, shows the tokens page.Lines gives it, in spans
 // of their classes, under an element of class chroma in the line's text
@@ -741,7 +741,7 @@ func TestViews(t *testing.T) {
 			t.Errorf("%s's view is from %+v to %+v, want from main's commit to HEAD, the branch change's", name, m.Changes.Base, m.Rev)
 		case m.Root != rel:
 			t.Errorf("%s's view is of %s, want %s", name, m.Root, rel)
-		case len(m.Changes.Hypercases) == 0:
+		case len(m.Changes.Cases) == 0:
 			t.Errorf("%s's view shows no change", name)
 		}
 		if len(tabs) != 2 || tabs[0].attr["data-src"] != src {

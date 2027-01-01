@@ -3,7 +3,7 @@ $ go test  # chain-two-paths
           hypercase_test.Export → import → hypercase_test.Script → parse → *hypercase_test.Parsed
           hypercase_test.Export → import-parse → *hypercase_test.Parsed
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.
-    No case runs until each type a test consumes is reached by one path.
+    No test runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]

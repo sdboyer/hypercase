@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -87,10 +87,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
 PASS
 # testdata/hypercase/go/b/export/prices.hypercase moves to shared/, and a symbolic link to ../../../../../shared/prices.hypercase.d takes its place
 $ go test ./b  # strip-b
-    testdata/hypercase/go/b/export/prices.hypercase is a file a harness directory has no place for: a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's cases in its packed file, <corpus>/<archive>.hypercase.
+    testdata/hypercase/go/b/export/prices.hypercase is a file a harness directory has no place for: a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's hypercases in its packed file, <corpus>/<archive>.hypercase.
         Delete it, or run hypercase strip, which removes it.
     reading the files of testdata/export/prices.txtar: testdata/hypercase/go/b/export/prices.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
-    the corpus check products can't read its cases: reading the files of testdata/export/prices.txtar in the harness directories: testdata/hypercase/go/b/export/prices.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
+    the corpus check products can't read its hypercases: reading the files of testdata/export/prices.txtar in the harness directories: testdata/hypercase/go/b/export/prices.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
         Fix what the message names. No check runs, and an update writes no findings.
     what ran, in order:
         parse ran on plain
@@ -117,10 +117,10 @@ FAIL
 # testdata/hypercase/go/b/export/prices.hypercase moves back, in place of the link
 # testdata/hypercase/go/b/export moves to shared/, and a symbolic link to ../../../../shared/export.d takes its place
 $ go test ./b  # strip-b
-    testdata/hypercase/go/b/export is a file a harness directory has no place for: a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's cases in its packed file, <corpus>/<archive>.hypercase.
+    testdata/hypercase/go/b/export is a file a harness directory has no place for: a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's hypercases in its packed file, <corpus>/<archive>.hypercase.
         Delete it, or run hypercase strip, which removes it.
     reading the files of testdata/export/prices.txtar: testdata/hypercase/go/b/export is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
-    the corpus check products can't read its cases: reading the files of testdata/export/prices.txtar in the harness directories: testdata/hypercase/go/b/export is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
+    the corpus check products can't read its hypercases: reading the files of testdata/export/prices.txtar in the harness directories: testdata/hypercase/go/b/export is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
         Fix what the message names. No check runs, and an update writes no findings.
     what ran, in order:
         parse ran on plain
@@ -153,11 +153,11 @@ $ go test ./b  # strip-b
     reading testdata/hypercase/go/b/script: testdata/hypercase/go/b is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
     reading the files of testdata/export/prices.txtar: testdata/hypercase/go/b is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
     reading the files of testdata/script/plain.txtar: testdata/hypercase/go/b is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
-    the suite evaluate applies to no input: its corpora, testdata/export/ and testdata/script/, hold no archive whose cases run.
+    the suite evaluate applies to no input: its corpora, testdata/export/ and testdata/script/, hold no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
-    the suite list applies to no input: its corpora, testdata/export/ and testdata/script/, hold no archive whose cases run.
+    the suite list applies to no input: its corpora, testdata/export/ and testdata/script/, hold no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
-    the corpus check products can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check products can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/export
     --- PASS: TestCorpus/script

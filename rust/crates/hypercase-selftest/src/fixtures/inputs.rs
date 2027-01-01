@@ -78,7 +78,7 @@ pub fn project_no_positions() -> Project {
 }
 
 /// What [`recording_views`] records of one call of a project's positions:
-/// the error's text, what the project renders it as, which is a case's
+/// the error's text, what the project renders it as, which is a hypercase's
 /// error.txt, and a digest of the view the positions received. Go:
 /// viewRecord.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -201,7 +201,7 @@ pub fn view_digest(files: &BTreeMap<String, String>) -> String {
 
 /// One declaration of stderr.txt, which the morphism parse_shared and the
 /// suite chatty each declare: the file comes from parse/stderr, whole, in
-/// the view each one's case runs on. Go: sharedStderr.
+/// the view each one's hypercase runs on. Go: sharedStderr.
 pub fn shared_stderr() -> Output {
     Output {
         pattern: "stderr.txt".to_owned(),
@@ -224,7 +224,7 @@ pub fn parse_shared() -> Morphism<Script, Parsed> {
     }
 }
 
-/// Follows the case's parse/ tree, as parse does, and declares
+/// Follows the hypercase's parse/ tree, as parse does, and declares
 /// [`shared_stderr`] alone. Go: chatty.
 pub fn chatty() -> Suite<Script> {
     with_outputs(steered::<Script>("chatty", "parse"), vec![shared_stderr()])

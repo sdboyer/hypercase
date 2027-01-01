@@ -5,8 +5,8 @@
 //! at the workspace root, which is the repository's top, as Go's is the
 //! module-root corpus there. This test target registers the suites of it
 //! that Rust runs, the names suite and the listing suite, which Go's root
-//! package runs too, so each of their cases commits the same files in both
-//! languages. It names the workspace root as its corpus root, so it
+//! package runs too, so on each variant their hypercases in both languages
+//! commit the same files. It names the workspace root as its corpus root, so it
 //! registers the root-package check from a package elsewhere. It runs the
 //! corpus's inputs at once, as Go's root package does.
 //! HYPERCASE_UPDATE_GOLDEN is its update variable, as it is Go's, so

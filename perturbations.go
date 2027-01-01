@@ -136,7 +136,7 @@ func (r *runner) checkPerturbationRelations(t *testing.T, owned []*perturbation)
 	return ok
 }
 
-// A plannedVariant is a variant of an archive's base, with what its cases
+// A plannedVariant is a variant of an archive's base, with what its hypercases
 // run on. A perturbation's is made when its archive is read, so a perturbation
 // runs once per base, outside the subtests.
 type plannedVariant struct {
@@ -170,7 +170,7 @@ func (tr *perturbation) states() string {
 	return fmt.Sprintf("The variant states what %s gives, and each flaw it keeps that the base states.", tr.name)
 }
 
-// runs reports whether the variant's cases run. A marked variant's cases
+// runs reports whether the variant's hypercases run. A marked variant's hypercases
 // run as its committed sections record it: on its committed inputs, and
 // not where they record that the perturbation declines the base.
 func (v *plannedVariant) runs() bool {
@@ -188,9 +188,9 @@ func (v *plannedVariant) runs() bool {
 // planVariants plans an archive's variants: its hand-written ones, in the
 // order written, then one per perturbation of its corpus type, by name. Each
 // perturbation runs here, on the base's input view, since whether its variant
-// has cases sets the count of each suite's cases, which doesn't depend on
+// has hypercases sets the count of each suite's hypercases, which doesn't depend on
 // -run. It makes the view if a perturbation runs, and drops it once the
-// archive is planned; runArchive makes it again for the base's cases.
+// archive is planned; runArchive makes it again for the base's hypercases.
 func (r *runner) planVariants(p *plan, a *archive.Archive, base archive.Base) []*plannedVariant {
 	var vs []*plannedVariant
 	committed := map[string]archive.VariantInput{}
@@ -376,10 +376,10 @@ func (r *runner) markedNotes(c *anInput, pc plannedArchive, v *plannedVariant) n
 	return ns
 }
 
-// runVariant runs one variant's cases, and, in the package that owns its
+// runVariant runs one variant's hypercases, and, in the package that owns its
 // perturbation, judges the variant's inputs. It returns the variant's
 // input. base is the base's input, and shared the base's variant/* lines,
-// which mark a hand-written variant's cases.
+// which mark a hand-written variant's hypercases.
 func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *plannedVariant, base *anInput, shared []archive.Gap, w *archiveWrites) *anInput {
 	c := r.newInput(p, pc, v.id, v.about, v.gapsAt, v.flaws, v.gaps)
 	r.setRan(c.name, true)
@@ -391,7 +391,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		}
 	}
 	owner := v.tr != nil && r.owned[v.tr]
-	// stale is whether a failing case may be one the module's update
+	// stale is whether a failing hypercase may be one the module's update
 	// fixes: another package's normal run reads committed inputs that may
 	// differ from what the perturbation makes. diffs says how they differ.
 	stale := false
@@ -406,7 +406,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		return c
 	case v.problem != "":
 		// The package that owns the perturbation reports why, and this
-		// one runs none of the variant's cases, as if -run had left them
+		// one runs none of the variant's hypercases, as if -run had left them
 		// out.
 		r.setRan(c.name, false)
 		t.Skipf("%s: the perturbation %s failed on the base, and the package that owns it reports why.", c.name, v.id.Name())
@@ -426,7 +426,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		}
 		view, invalid := pc.base.InputView(v.committed)
 		if len(invalid) > 0 {
-			ns.add(aboutInputs, fmt.Sprintf("The committed inputs for %s's variant are invalid, and no case runs on them:\n%s", v.id.Name(), shownProblems(invalid)), closing{advice: "A gap marks the variant: fix them by hand."})
+			ns.add(aboutInputs, fmt.Sprintf("The committed inputs for %s's variant are invalid, and no test runs on them:\n%s", v.id.Name(), shownProblems(invalid)), closing{advice: "A gap marks the variant: fix them by hand."})
 		}
 		if len(ns) > 0 {
 			report(t, c.header(), ns, r.variantStaging(c))
@@ -439,7 +439,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		r.declined(t, c, p, pc, v, owner, w)
 		return c
 	case r.update || !v.committed.Inputs:
-		// An update runs the cases on what the perturbation makes, in every
+		// An update runs the hypercases on what the perturbation makes, in every
 		// package: what it writes depends on the inputs and the code
 		// alone, never on sections an update wrote.
 		if owner {
@@ -453,7 +453,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 			// An update reads what the perturbation makes instead, and its
 			// owner's rewrites them.
 			var ns notes
-			ns.add(aboutInputs, fmt.Sprintf("The committed inputs for %s's variant are invalid, and no case runs on them:\n%s", v.id.Name(), shownProblems(invalid)), closing{claims: r.rewritesInputs(v.tr)})
+			ns.add(aboutInputs, fmt.Sprintf("The committed inputs for %s's variant are invalid, and no test runs on them:\n%s", v.id.Name(), shownProblems(invalid)), closing{claims: r.rewritesInputs(v.tr)})
 			report(t, c.header(), ns, r.variantStaging(c))
 			return c
 		}
@@ -461,25 +461,25 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 			r.judgeInputs(t, c, pc, v, w)
 		}
 		c.setView(r, p, overlayOrigin(view, v.id, v.committed.Overlay), t)
-		// A case before which the input stops on the inputs may be one the
+		// A hypercase before which the input stops on the inputs may be one the
 		// update, which stages the variant on what the perturbation makes,
 		// runs. Inputs that differ only in a delete line naming a path the
-		// base lacks give the same view, on which the update runs each case
+		// base lacks give the same view, on which the update runs each hypercase
 		// as this run does, so no failure is theirs.
 		if diffs = v.inputDiffs(pc.a); diffs != "" && !holdsExactly(view, v.made) {
 			c.state.made = madeOrigin(v)
 			stale = !owner
 		}
 	}
-	r.runCases(t, c, p.tests, w)
+	r.runHypercases(t, c, p.tests, w)
 	r.classify(c)
 	if !stale || !t.Failed() {
 		return c
 	}
-	// However its cases failed, the failures may be the inputs'. Each
-	// case's notes say what the update does with it.
+	// However its hypercases failed, the failures may be the inputs'. Each
+	// hypercase's notes say what the update does with it.
 	var ns notes
-	ns.add(aboutInputs, fmt.Sprintf("A case of the variant failed, and the committed inputs for %s's variant, which a normal run reads, differ from what %s makes now:\n%s", v.id.Name(), v.id.Name(), diffs), closing{claims: r.rewritesInputs(v.tr)})
+	ns.add(aboutInputs, fmt.Sprintf("A hypercase of the variant failed, and the committed inputs for %s's variant, which a normal run reads, differ from what %s makes now:\n%s", v.id.Name(), v.id.Name(), diffs), closing{claims: r.rewritesInputs(v.tr)})
 	report(t, c.header(), ns, r.variantStaging(c))
 	return c
 }
@@ -567,12 +567,12 @@ func (r *runner) judgeInputs(t *testing.T, c *anInput, pc plannedArchive, v *pla
 }
 
 // declined finishes a perturbation's variant that the perturbation declines:
-// no case runs. Its owner's update replaces the variant's inputs with its
+// no test runs on it. Its owner's update replaces the variant's inputs with its
 // declined section, which says why, and its owner's normal run compares
 // the section as it does an outcome. What is left under
 // perturbation/<name>/<lang>/out/ is each test's orphan. A file morphism has no
 // product on the variant, so its owner's update removes the committed one,
-// which other cases read, unless a gap marks its case. A variant a gap
+// which other hypercases read, unless a gap marks its hypercase. A variant a gap
 // marks, whose committed declined section records that the perturbation
 // declines the base, is declined for the reason that section gives, and
 // its owner judges what the perturbation makes against its committed
@@ -608,7 +608,7 @@ func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, 
 	for _, test := range p.tests {
 		g, marked := c.gap(test.name)
 		if marked {
-			ns.add(aboutGap, fmt.Sprintf("%s marks the case of %s, and %s declines the base: %s", c.gapAt(g), g.Case(), v.id.Name(), why), closing{advice: "Remove the line, or fix the perturbation."})
+			ns.add(aboutGap, fmt.Sprintf("%s marks %s, where no hypercase exists, since %s declines the base: %s", c.gapAt(g), g.Hypercase(), v.id.Name(), why), closing{advice: "Remove the line, or fix the perturbation."})
 		}
 		for _, f := range slices.Sorted(maps.Keys(c.goldens(test.name))) {
 			ns.addFile(aboutOrphan, c.out(test.name, f), fmt.Sprintf("%s is recorded, and %s declines the base: %s", c.out(test.name, f), v.id.Name(), why), closing{"If the perturbation should make the variant, fix it. If not, delete the file by hand;", claims{Leaves: c.out(test.name, f)}})

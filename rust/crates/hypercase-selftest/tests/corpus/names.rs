@@ -9,8 +9,8 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use hypercase::archive::{
-    InputId, InputKind, Name, NameError, TestId, View, parse_case_id, parse_input, parse_member,
-    parse_test_id,
+    InputId, InputKind, Name, NameError, TestId, View, parse_hypercase_id, parse_input,
+    parse_member, parse_test_id,
 };
 use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
 use hypercase::{Suite, T};
@@ -19,8 +19,8 @@ use jenny::quote::{quote, quote_bytes, unquote};
 
 /// Lists of names, under the input view's one tree, names/: sections, the
 /// names of an archive's sections; inputs, the names of an archive's
-/// inputs; tests, the tests a case names; and addresses, the addresses of
-/// cases. Each line of a list is one name, as a Go string literal. Go:
+/// inputs; tests, the tests a hypercase names; and addresses, the addresses of
+/// hypercases. Each line of a list is one name, as a Go string literal. Go:
 /// NameLists.
 pub struct NameLists(CorpusView);
 
@@ -38,7 +38,7 @@ impl CorpusType for NameLists {
 pub fn name_lists_type() -> Type<NameLists> {
     Type {
         dir: Name::new("names"),
-        description: "Lists of the names an archive's parts have, under in/names/, one name a line, each a Go string literal: sections, the names of sections; inputs, the names of inputs within an archive; tests, the tests a case names, each a test's name and a language; and addresses, the addresses of cases.".to_owned(),
+        description: "Lists of the names an archive's parts have, under in/names/, one name a line, each a Go string literal: sections, the names of sections; inputs, the names of inputs within an archive; tests, the tests a hypercase names, each a test's name and a language; and addresses, the addresses of hypercases.".to_owned(),
         perturbations: Vec::new(),
     }
 }
@@ -119,7 +119,7 @@ fn test_lines(name: &str) -> Result<(Vec<String>, String), NameError> {
 /// What the addresses list records of an address, and the address it
 /// writes back. Go: the addresses entry of nameLists.
 fn address_lines(name: &str) -> Result<(Vec<String>, String), NameError> {
-    let c = parse_case_id(name)?;
+    let c = parse_hypercase_id(name)?;
     let mut lines = vec![
         format!("corpus: {}", c.corpus()),
         format!("archive: {}", c.archive()),
@@ -155,7 +155,7 @@ fn input_words(id: &InputId) -> String {
 pub fn names() -> Suite<NameLists> {
     Suite {
         name: Name::new("names"),
-        description: "Takes each name of each list apart with the one parser of its kind, archive.ParseMember for a section's, archive.ParseInput for an input's, archive.ParseTestID for a test's and archive.ParseCaseID for a case's address, and records the parts, or the parser's refusal. It fails where a name the parser takes writes back as anything but itself.".to_owned(),
+        description: "Takes each name of each list apart with the one parser of its kind, archive.ParseMember for a section's, archive.ParseInput for an input's, archive.ParseTestID for a test's and archive.ParseHypercaseID for a hypercase's address, and records the parts, or the parser's refusal. It fails where a name the parser takes writes back as anything but itself.".to_owned(),
         probe: None,
         outputs: vec![
             Output {
@@ -175,7 +175,7 @@ pub fn names() -> Suite<NameLists> {
             },
             Output {
                 pattern: "addresses.txt".to_owned(),
-                description: "Each address of the addresses list, with its corpus, its archive, its input, and its test and that test's language, where it has one; or why it is no case's address.".to_owned(),
+                description: "Each address of the addresses list, with its corpus, its archive, its input, and its test and that test's language, where it has one; or why it is no address.".to_owned(),
                 inputs: Some(Inputs::All),
             },
         ],

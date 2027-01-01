@@ -7,7 +7,7 @@ use jenny::fs::Fs;
 
 use super::links::{Linker, Text};
 use super::load::{
-    CaseKey, InputKey, RefusedEntry, Revision, Snapshot, UnreadSet, load, read_registries,
+    HypercaseKey, InputKey, RefusedEntry, Revision, Snapshot, UnreadSet, load, read_registries,
     registered, unlisted_base, unread_base,
 };
 use super::report::{Located, corpus_root, locate, names_none, product_prefix};
@@ -84,8 +84,8 @@ impl RevTree {
 /// registries' packages, flaws, types and tests; each corpus's matrix; the
 /// archives' sections; and the problems the loader found. Given a base, it
 /// reads the base too, and the model's changes are what changed since it,
-/// of the cases as the report ranks them, of the corpus checks' findings as
-/// the report gives them, and of what the report ranks no case on. It reads
+/// of the hypercases as the report ranks them, of the corpus checks' findings as
+/// the report gives them, and of what the report ranks no hypercase on. It reads
 /// every registry of the corpus root before it reads anything else, and
 /// refuses one of a format it doesn't read at the revision shown. At the
 /// base, it reads nothing else, and the model has no changes, and a problem
@@ -313,17 +313,17 @@ pub(super) fn new_model(s: &Snapshot, links: &Linker) -> view::Model {
         m.problems.push(view::Problem {
             r#where: p.r#where,
             msg: p.msg,
-            case: p.case,
+            hypercase: p.hypercase,
         });
     }
     m.archives = view_archives(s);
-    // Each test's end states, from its cases in every corpus.
-    let mut cases: BTreeMap<&str, Vec<view::Case>> = BTreeMap::new();
+    // Each test's end states, from its hypercases in every corpus.
+    let mut hypercases: BTreeMap<&str, Vec<view::Hypercase>> = BTreeMap::new();
     for c in &m.corpora {
         for r in &c.rows {
-            for kase in &r.cases {
-                if kase.present {
-                    cases.entry(&kase.test).or_default().push(kase.clone());
+            for hc in &r.hypercases {
+                if hc.present {
+                    hypercases.entry(&hc.test).or_default().push(hc.clone());
                 }
             }
         }
@@ -333,7 +333,7 @@ pub(super) fn new_model(s: &Snapshot, links: &Linker) -> view::Model {
         let mut c = c.clone();
         c.end_states = end_states(
             &c,
-            cases.get(c.name.as_str()).map_or(&[], Vec::as_slice),
+            hypercases.get(c.name.as_str()).map_or(&[], Vec::as_slice),
             codes.get(id).copied().unwrap_or(false),
         );
         out.push(c);
@@ -412,8 +412,8 @@ fn view_packages(
 
 /// Each cross-check the registries list, by package, in the packages'
 /// order, then by name, with the groups of tests it pairs among the tests
-/// that have cases, and the standing of each input that some test of a
-/// group has a case of. A case's files are those it commits under
+/// that have hypercases, and the standing of each input that some test of a
+/// group has a hypercase of. A hypercase's files are those it commits under
 /// `out/<test>/`, its outcome and its inputs file among them, as the
 /// run compares them. Go: viewCrossChecks.
 fn view_cross_checks(
@@ -422,13 +422,13 @@ fn view_cross_checks(
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> Vec<view::CrossCheck> {
     let mut out = Vec::new();
-    // input → test → the case's files
+    // input → test → the hypercase's files
     let mut by_input: BTreeMap<&InputKey, BTreeMap<&TestId, BTreeMap<String, Vec<u8>>>> =
         BTreeMap::new();
-    for (k, kase) in &s.cases {
-        let mut files = kase.files.clone();
-        files.insert(OUTCOME_FILE.to_owned(), kase.line.clone());
-        if let Some(inputs) = &kase.inputs {
+    for (k, hc) in &s.hypercases {
+        let mut files = hc.files.clone();
+        files.insert(OUTCOME_FILE.to_owned(), hc.line.clone());
+        if let Some(inputs) = &hc.inputs {
             files.insert(revmap::NAME.to_owned(), inputs.data.clone());
         }
         by_input.entry(&k.c).or_default().insert(&k.test, files);
@@ -436,20 +436,20 @@ fn view_cross_checks(
     for g in &d.regs {
         let lang = g.lang.as_str();
         let tests: Vec<String> = s
-            .cases
+            .hypercases
             .keys()
             .filter(|k| k.test.lang() == lang)
             .map(|k| k.test.name().to_owned())
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
-        // A cross-check compares the cases of the tests in the language of
+        // A cross-check compares the hypercases of the tests in the language of
         // its registry, as the run of that language compares them: what
-        // crosscheck::compare reads of each input's cases, by name.
+        // crosscheck::compare reads of each input's hypercases, by name.
         let views: BTreeMap<&InputKey, BTreeMap<&str, &BTreeMap<String, Vec<u8>>>> = by_input
             .iter()
-            .map(|(k, cases)| {
-                let in_lang = cases
+            .map(|(k, hypercases)| {
+                let in_lang = hypercases
                     .iter()
                     .filter(|(t, _)| t.lang() == lang)
                     .map(|(t, f)| (t.name(), f))
@@ -482,11 +482,11 @@ fn view_cross_checks(
                     tests: written(&g),
                     inputs: Vec::new(),
                 };
-                for (input, cases) in &views {
-                    if !g.iter().any(|t| cases.contains_key(t.as_str())) {
+                for (input, hypercases) in &views {
+                    if !g.iter().any(|t| hypercases.contains_key(t.as_str())) {
                         continue;
                     }
-                    let (standing, mut detail) = crosscheck::compare(&g, cases, &cl.files);
+                    let (standing, mut detail) = crosscheck::compare(&g, hypercases, &cl.files);
                     if standing == crosscheck::Standing::Unpaired {
                         detail = written(&detail);
                     }
@@ -567,9 +567,9 @@ fn lang_standing(
 /// with its standing as [`lang_standing`] judges it. There is a cross-check
 /// for each test name that two or more languages run over a corpus, whose
 /// group is those languages' tests, in the order of their owners'
-/// registries, with an input for each comparison of the tests' cases that
+/// registries, with an input for each comparison of the tests' hypercases that
 /// has a standing. Where a perturbation is of fewer of a name's languages
-/// than its tests, the comparisons of its variants' cases are a group of
+/// than its tests, the comparisons of its variants' hypercases are a group of
 /// their own. Each comparison of a perturbation's variants that has a
 /// standing is a variant pair of its corpus, by archive, then perturbation
 /// name. Go: viewLangChecks.
@@ -766,7 +766,7 @@ impl Snapshot {
 }
 
 /// Every test the registries list, a morphism that packages only use among
-/// them, and every test a case or a gap names that none lists, by name and
+/// them, and every test a hypercase or a gap names that none lists, by name and
 /// language, with whether the project of the registry that declares each
 /// supplies Codes. Go: viewTests.
 fn view_tests(
@@ -774,9 +774,9 @@ fn view_tests(
     d: &registry::Declared,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> (BTreeMap<TestId, view::Test>, BTreeMap<TestId, bool>) {
-    // The corpora whose cases or gaps name a test.
+    // The corpora whose hypercases or gaps name a test.
     let mut named: BTreeMap<&TestId, BTreeSet<&str>> = BTreeMap::new();
-    for k in s.cases.keys().chain(s.gaps.keys()) {
+    for k in s.hypercases.keys().chain(s.gaps.keys()) {
         named.entry(&k.test).or_default().insert(&k.c.corpus);
     }
 
@@ -1020,7 +1020,7 @@ fn view_corpora(
             });
         }
         let mut names = s.tests_over(&dir);
-        for k in s.cases.keys().chain(s.gaps.keys()) {
+        for k in s.hypercases.keys().chain(s.gaps.keys()) {
             if k.c.corpus == dir {
                 names.insert(k.test.clone());
             }
@@ -1038,10 +1038,10 @@ fn view_corpora(
     out
 }
 
-/// A problem for each case that a gap marks and that ran nothing, which the
+/// A problem for each hypercase that a gap marks and that ran nothing, which the
 /// run refuses ([`Verdict::misplaced`](super::load::Verdict)): one the
 /// probe skipped, or where the input stopped. They come by where the gap
-/// is, then by the case's address, since a `variant/*` gap marks the cases
+/// is, then by the hypercase's address, since a `variant/*` gap marks the hypercases
 /// of several variants. The report and the view each list them with the
 /// snapshot's problems. Go: misplacedGaps.
 pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
@@ -1050,8 +1050,8 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
         if !s.judge(ck).misplaced {
             continue;
         }
-        let c = &s.cases[ck];
-        // A case that ran nothing says stopped or skipped, and each has a
+        let c = &s.hypercases[ck];
+        // A hypercase that ran nothing says stopped or skipped, and each has a
         // detail: the morphism, or the probe's reason.
         let detail = String::from_utf8_lossy(
             c.outcome
@@ -1069,20 +1069,24 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
             at: s.rev.name.clone(),
             r#where: r#where.clone(),
             msg: format!(
-                "the line marks {} under {}, and {why}, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.",
+                "the line marks {} under {}, and {why}, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.",
                 ck.c, ck.test
             ),
-            case: ck.id().to_string(),
+            hypercase: ck.id().to_string(),
             ..Problem::default()
         });
     }
-    // Go: slices.SortFunc, by where, then case. No two problems are of one
-    // case, so no two tie.
-    out.sort_by(|a, b| a.r#where.cmp(&b.r#where).then_with(|| a.case.cmp(&b.case)));
+    // Go: slices.SortFunc, by where, then hypercase. No two problems are of one
+    // hypercase, so no two tie.
+    out.sort_by(|a, b| {
+        a.r#where
+            .cmp(&b.r#where)
+            .then_with(|| a.hypercase.cmp(&b.hypercase))
+    });
     out
 }
 
-/// An input's row of its corpus's matrix, with a case for each of the
+/// An input's row of its corpus's matrix, with a hypercase for each of the
 /// tests that exists or that a gap marks. Go: viewRow.
 fn view_row(
     s: &Snapshot,
@@ -1125,48 +1129,48 @@ fn view_row(
             (text(&ca.gap), ca.gap_closed, ca.gap_unrecorded);
     }
     for test in tests {
-        let ck = CaseKey {
+        let ck = HypercaseKey {
             c: k.clone(),
             test: test.clone(),
         };
-        let c = s.cases.get(&ck);
+        let c = s.hypercases.get(&ck);
         let gap = s.gaps.get(&ck);
         if c.is_none() && gap.is_none() {
             continue;
         }
-        let mut kase = view::Case {
+        let mut hc = view::Hypercase {
             test: test.to_string(),
             test_id: test.clone(),
-            ..view::Case::default()
+            ..view::Hypercase::default()
         };
         if let Some(c) = c {
-            kase.present = true;
-            kase.outcome = utf8::to_string(&c.line);
-            kase.state = c.state().to_owned();
+            hc.present = true;
+            hc.outcome = utf8::to_string(&c.line);
+            hc.state = c.state().to_owned();
             if let Some(o) = &c.outcome {
-                kase.detail = utf8::to_string(o.detail().unwrap_or_default());
-                kase.codes = o
+                hc.detail = utf8::to_string(o.detail().unwrap_or_default());
+                hc.codes = o
                     .codes()
                     .into_iter()
                     .flatten()
                     .map(|code| utf8::to_string(code.as_bytes()))
                     .collect();
-                kase.reads = o
+                hc.reads = o
                     .reads()
                     .into_iter()
                     .flatten()
                     .map(|name| name.as_str().to_owned())
                     .collect();
             }
-            kase.files = c.files.keys().cloned().collect();
-            // A case the run doesn't run has no inputs file, so one
+            hc.files = c.files.keys().cloned().collect();
+            // A hypercase the run doesn't run has no inputs file, so one
             // committed beside it is a file the run fails, as each of its
             // others is.
             if c.inputs.is_some() && !s.runs(&ck, c) {
-                kase.files.push(revmap::NAME.to_owned());
-                kase.files.sort();
+                hc.files.push(revmap::NAME.to_owned());
+                hc.files.sort();
             }
-            kase.product = c.product.keys().cloned().collect();
+            hc.product = c.product.keys().cloned().collect();
             if let Some((maps, written)) = c
                 .inputs
                 .as_ref()
@@ -1190,19 +1194,19 @@ fn view_row(
                     }
                     inputs.push(mp);
                 }
-                kase.inputs = Some(inputs);
+                hc.inputs = Some(inputs);
             }
         }
         if let Some(gap) = gap {
-            kase.gap = text(gap);
-            kase.shared = s.shared.contains(&ck);
+            hc.gap = text(gap);
+            hc.shared = s.shared.contains(&ck);
         }
         let v = s.judge(&ck);
-        kase.fails = v.fails;
-        kase.closed = v.closed;
-        kase.known_gap = v.known_gap;
-        kase.misplaced = v.misplaced;
-        row.cases.push(kase);
+        hc.fails = v.fails;
+        hc.closed = v.closed;
+        hc.known_gap = v.known_gap;
+        hc.misplaced = v.misplaced;
+        row.hypercases.push(hc);
     }
     row
 }
@@ -1242,25 +1246,25 @@ fn view_archives(s: &Snapshot) -> Vec<view::Archive> {
 /// The output file that has a test's error. Go: errorFile.
 const ERROR_FILE: &str = "error.txt";
 
-/// Every outcome a test's cases could reach, and every one they do reach,
-/// each with how many of `cases`, the test's cases that exist, reach it;
-/// each case reaches exactly one. `codes` records that the project of the
+/// Every outcome a test's hypercases could reach, and every one they do reach,
+/// each with how many of `hypercases`, the test's hypercases that exist, reach it;
+/// each hypercase reaches exactly one. `codes` records that the project of the
 /// registry that declares the test supplies Codes.
 ///
 /// What a test can reach is what its registry says: passed, failed and
-/// panicked, by any case; with each set of codes some case's error has,
+/// panicked, by any hypercase; with each set of codes some hypercase's error has,
 /// where it declares error.txt, since no registry lists the codes; stopped
 /// at each morphism on its paths; and, for a suite, skipped where its
-/// registry records a probe. A state a case reaches that the registry says
+/// registry records a probe. A state a hypercase reaches that the registry says
 /// none can is unpredicted. A test that no registry declares predicts
-/// nothing, and each state a case of it reaches is reached. Go: endStates.
-fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::EndState> {
-    // The morphism a stopped case stopped at, which its outcome names, as
-    // the model names a test: in the case's language.
-    let stopped_at = |kase: &view::Case| TestId::new(&kase.detail, kase.test_id.lang()).to_string();
+/// nothing, and each state a hypercase of it reaches is reached. Go: endStates.
+fn end_states(c: &view::Test, hypercases: &[view::Hypercase], codes: bool) -> Vec<view::EndState> {
+    // The morphism a stopped hypercase stopped at, which its outcome names, as
+    // the model names a test: in the hypercase's language.
+    let stopped_at = |hc: &view::Hypercase| TestId::new(&hc.detail, hc.test_id.lang()).to_string();
     let mut t = Tally {
-        cases,
-        taken: vec![false; cases.len()],
+        hypercases,
+        taken: vec![false; hypercases.len()],
         out: Vec::new(),
     };
     let declared = !c.kind.is_empty();
@@ -1268,14 +1272,14 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
         .outputs
         .iter()
         .any(|o| jenny::fs::r#match(&o.pattern, ERROR_FILE).unwrap_or(false));
-    // The codes of a case's error, joined by spaces, or "" for none.
-    let set_of = |kase: &view::Case| kase.codes.join(" ");
+    // The codes of a hypercase's error, joined by spaces, or "" for none.
+    let set_of = |hc: &view::Hypercase| hc.codes.join(" ");
     if declared {
         for state in [PASSED, FAILED] {
-            // The sets of codes the state's cases reach, sorted.
-            let sets: BTreeSet<String> = cases
+            // The sets of codes the state's hypercases reach, sorted.
+            let sets: BTreeSet<String> = hypercases
                 .iter()
-                .filter(|kase| kase.state == state)
+                .filter(|hc| hc.state == state)
                 .map(set_of)
                 .filter(|set| !set.is_empty())
                 .collect();
@@ -1285,7 +1289,7 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
                     basis: view::POSSIBLE.to_owned(),
                     ..view::EndState::default()
                 },
-                &|kase| kase.state == state && set_of(kase).is_empty(),
+                &|hc| hc.state == state && set_of(hc).is_empty(),
             );
             if !declares_error {
                 continue;
@@ -1303,7 +1307,7 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
                         basis: basis.to_owned(),
                         ..view::EndState::default()
                     },
-                    &|kase| kase.state == state && set_of(kase) == *set,
+                    &|hc| hc.state == state && set_of(hc) == *set,
                 );
             }
         }
@@ -1323,7 +1327,7 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
                     basis: view::POSSIBLE.to_owned(),
                     ..view::EndState::default()
                 },
-                &|kase| kase.state == STOPPED && stopped_at(kase) == l,
+                &|hc| hc.state == STOPPED && stopped_at(hc) == l,
             );
         }
         if c.kind == view::SUITE && c.probe == Some(true) {
@@ -1333,7 +1337,7 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
                     basis: view::POSSIBLE.to_owned(),
                     ..view::EndState::default()
                 },
-                &|kase| kase.state == SKIPPED,
+                &|hc| hc.state == SKIPPED,
             );
         }
         t.add(
@@ -1342,23 +1346,23 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
                 basis: view::POSSIBLE.to_owned(),
                 ..view::EndState::default()
             },
-            &|kase| kase.state == PANICKED,
+            &|hc| hc.state == PANICKED,
         );
     }
-    // What cases reach that the declaration doesn't predict, or every
+    // What hypercases reach that the declaration doesn't predict, or every
     // state, for a test with no declaration: each state, set of codes and
     // morphism, sorted, each once. Go: left.
-    let rest: BTreeSet<(String, String, String)> = cases
+    let rest: BTreeSet<(String, String, String)> = hypercases
         .iter()
         .zip(&t.taken)
         .filter(|(_, taken)| !**taken)
-        .map(|(kase, _)| {
-            let morphism = if kase.state == STOPPED {
-                stopped_at(kase)
+        .map(|(hc, _)| {
+            let morphism = if hc.state == STOPPED {
+                stopped_at(hc)
             } else {
                 String::new()
             };
-            (kase.state.clone(), set_of(kase), morphism)
+            (hc.state.clone(), set_of(hc), morphism)
         })
         .collect();
     for (state, set, morphism) in rest {
@@ -1374,10 +1378,10 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
         if declared {
             es.basis = view::UNPREDICTED.to_owned();
         }
-        t.add(es, &|kase| {
-            kase.state == state
-                && set_of(kase) == set
-                && (state != STOPPED || stopped_at(kase) == morphism)
+        t.add(es, &|hc| {
+            hc.state == state
+                && set_of(hc) == set
+                && (state != STOPPED || stopped_at(hc) == morphism)
         });
     }
     // Each state's place, as archive::STATES orders them; a state that isn't
@@ -1388,21 +1392,21 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
 }
 
 /// What [`end_states`] counts as it goes: the end states so far, and the
-/// cases one of them has taken. Go: the locals endStates' add shares.
+/// hypercases one of them has taken. Go: the locals endStates' add shares.
 struct Tally<'c> {
-    cases: &'c [view::Case],
+    hypercases: &'c [view::Hypercase],
     taken: Vec<bool>,
     out: Vec<view::EndState>,
 }
 
 impl Tally<'_> {
-    /// Adds an end state, which takes each case not yet taken that it
+    /// Adds an end state, which takes each hypercase not yet taken that it
     /// matches, and counts them. Go: endStates' add.
-    fn add(&mut self, mut es: view::EndState, matches: &dyn Fn(&view::Case) -> bool) {
-        for (i, kase) in self.cases.iter().enumerate() {
-            if !self.taken[i] && matches(kase) {
+    fn add(&mut self, mut es: view::EndState, matches: &dyn Fn(&view::Hypercase) -> bool) {
+        for (i, hc) in self.hypercases.iter().enumerate() {
+            if !self.taken[i] && matches(hc) {
                 self.taken[i] = true;
-                es.cases += 1;
+                es.hypercases += 1;
             }
         }
         self.out.push(es);

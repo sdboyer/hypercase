@@ -86,12 +86,12 @@ $ go test  # variants
         echo: Does what the input's do/ tree says.
         echo failed:
           no error, and the input states one of circular, dangling
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     script/twice/variant/cycle: The do/ tree errs, as on a cycle.
         echo: Does what the input's do/ tree says.
         echo failed:
           an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice

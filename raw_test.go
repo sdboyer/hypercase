@@ -58,7 +58,7 @@ func TestRawForm(t *testing.T) {
 			t.Parallel()
 			typed, raw, regs := newSandbox(t, p.fixture), newSandbox(t, p.fixture), newSandbox(t, p.fixture)
 			update := []string{fixtureUpdate + "=1"}
-			// The raw form's registries: an update that runs no case writes
+			// The raw form's registries: an update that runs no hypercase writes
 			// them, in a sandbox of their own, since it deletes the stale
 			// files of its harness directory too, and raw's takes them alone.
 			for _, pkg := range p.raw {

@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use super::{
-    CaseId, InputId, Member, TestId, parse_case_id, parse_input, parse_member,
+    HypercaseId, InputId, Member, TestId, parse_hypercase_id, parse_input, parse_member,
     parse_perturbation_id, parse_test_id,
 };
 use crate::archive::{PERTURBATION, VARIANT, valid_name};
@@ -226,15 +226,15 @@ fn test_input_round_trip() {
     assert!(taken > 0, "no name was taken");
 }
 
-/// Every address [`parse_case_id`] takes writes back as itself.
+/// Every address [`parse_hypercase_id`] takes writes back as itself.
 #[test]
-fn test_case_id_round_trip() {
+fn test_hypercase_id_round_trip() {
     let tokens = ["a", "variant", "perturbation", "checks", "A", ""];
     let mut taken = 0;
     each_string(&tokens, &["/", "#"], 5, &mut |s| {
-        if let Ok(c) = parse_case_id(s) {
+        if let Ok(c) = parse_hypercase_id(s) {
             taken += 1;
-            assert_eq!(c.to_string(), s, "parse_case_id({s:?}) writes back");
+            assert_eq!(c.to_string(), s, "parse_hypercase_id({s:?}) writes back");
         }
     });
     assert!(taken > 0, "no address was taken");
@@ -264,8 +264,8 @@ fn test_written_names_parse() {
             assert_eq!(back.input(), id, "{m}");
         }
         for test in [&TestId::ZERO, &calc] {
-            let c = CaseId::new("sheet", "twice", id, test);
-            assert_eq!(parse_case_id(&c.to_string()).as_ref(), Ok(&c), "{c}");
+            let c = HypercaseId::new("sheet", "twice", id, test);
+            assert_eq!(parse_hypercase_id(&c.to_string()).as_ref(), Ok(&c), "{c}");
         }
     }
 }

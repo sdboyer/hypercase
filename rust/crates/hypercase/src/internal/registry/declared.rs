@@ -386,7 +386,7 @@ impl Declared {
 
     /// What the registries say of the tests over the corpus `dir`, in the
     /// language of the registry that records each: whether the test is a
-    /// file morphism, whose `via/<test>/<lang>/…` is part of its case. It
+    /// file morphism, whose `via/<test>/<lang>/…` is part of its hypercase. It
     /// names each test an entry runs over `dir`: a suite, which is none,
     /// and a morphism by any entry, owned or used, which is one where its
     /// entry says so. `hypercase strip`, the root-package check and the
@@ -1215,9 +1215,9 @@ impl Declared {
                 continue;
             }
             let why = if file {
-                "a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it"
+                "a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's hypercase, and so the hypercases past it"
             } else {
-                "a package that only uses a morphism runs its own declaration of it to stage the cases past it, and the morphism's case, which the package that owns it writes, records what the owner's declaration does"
+                "a package that only uses a morphism runs its own declaration of it to stage the hypercases past it, and the morphism's hypercase, which the package that owns it writes, records what the owner's declaration does"
             };
             es.push(Disagreement {
                 fact: format!(

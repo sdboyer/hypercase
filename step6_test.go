@@ -13,9 +13,9 @@ import (
 
 // hasSections checks an archive, merged with the files of its directory
 // in the harness directories, has each section, with its bytes, and
-// lacks each section whose name starts with one in lacking, but a case's
-// outcome, which every case has, and the sections it holds: lacking
-// out/evaluate/go/ says the case has nothing but its outcome and what want
+// lacks each section whose name starts with one in lacking, but a hypercase's
+// outcome, which every hypercase has, and the sections it holds: lacking
+// out/evaluate/go/ says the hypercase has nothing but its outcome and what want
 // names in it.
 func (s *sandbox) hasSections(rel string, want map[string]string, lacking ...string) {
 	s.t.Helper()
@@ -36,7 +36,7 @@ func (s *sandbox) hasSections(rel string, want map[string]string, lacking ...str
 	}
 }
 
-// isOutcome reports whether a section is a case's outcome:
+// isOutcome reports whether a section is a hypercase's outcome:
 // out/<test>/<lang>/outcome, under an input's prefix.
 func isOutcome(section string) bool {
 	m, err := archive.ParseMember(section)
@@ -50,7 +50,7 @@ func TestLadder(t *testing.T) {
 	for _, a := range []string{"fine", "stray", "loop", "both", "noisy"} {
 		s.catInput("testdata/script/" + a + ".txtar")
 	}
-	// A morphism's case records its function's error once, and its stderr.
+	// A morphism's hypercase records its function's error once, and its stderr.
 	s.hasSections("testdata/script/stray.txtar", map[string]string{
 		"out/parse/go/error.txt":  "D1: not a number or a formula: \"total\"\n",
 		"out/parse/go/outcome":    "passed\nreads malformed\n",
@@ -87,7 +87,7 @@ func TestLadder(t *testing.T) {
 		"script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
 		"--- PASS: TestCorpus/script/loop/format",
 		"--- PASS: TestCorpus/script/loop/resolve",
-		// The input stopped before it, so resolve's case isn't checked for
+		// The input stopped before it, so resolve's hypercase isn't checked for
 		// the error both states.
 		"script/both: the input stopped at parse, on resolve's path, where the morphism returned an error",
 	)
@@ -96,19 +96,19 @@ func TestLadder(t *testing.T) {
 	s.done()
 }
 
-// TestCaseOrder: an input's cases run in test-name order, whatever order
+// TestHypercaseOrder: an input's hypercases run in test-name order, whatever order
 // they were registered in, and each morphism's function runs once per
-// input, when the first case that needs its product runs.
-func TestCaseOrder(t *testing.T) {
+// input, when the first hypercase that needs its product runs.
+func TestHypercaseOrder(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	s.passes(s.update("ladder"))
-	cases := "--- PASS: TestCorpus/script/fine/calc\n--- PASS: TestCorpus/script/fine/evaluate\n--- PASS: TestCorpus/script/fine/format\n--- PASS: TestCorpus/script/fine/parse\n--- PASS: TestCorpus/script/fine/resolve\n"
+	hypercases := "--- PASS: TestCorpus/script/fine/calc\n--- PASS: TestCorpus/script/fine/evaluate\n--- PASS: TestCorpus/script/fine/format\n--- PASS: TestCorpus/script/fine/parse\n--- PASS: TestCorpus/script/fine/resolve\n"
 	ran := "what ran, in order:\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\n"
 	for _, reg := range []string{"ladder", "ladder-shuffled"} {
 		r := s.normal(reg, "-test.run=TestCorpus/script/fine/")
 		s.passes(r)
-		s.contains(r, ran, cases)
+		s.contains(r, ran, hypercases)
 	}
 	// The internal switch runs them in reverse.
 	r := s.runEnv("", "ladder", []string{reverseEnv + "=1"}, "-test.run=TestCorpus/script/fine/")
@@ -119,7 +119,7 @@ func TestCaseOrder(t *testing.T) {
 }
 
 // TestTwoOrders: the self-test corpus, updated in test-name order and in
-// reverse, gives every case the same bytes. A suite that changes the
+// reverse, gives every hypercase the same bytes. A suite that changes the
 // product it shares makes them differ.
 func TestTwoOrders(t *testing.T) {
 	t.Parallel()
@@ -155,9 +155,9 @@ func equalSnapshots(a, b map[string][]byte) bool {
 	return true
 }
 
-// TestMorphismErrors: a morphism's test judges its case as a suite's
-// does, and a case before which the input stopped runs no test. The update
-// writes no case whose test fails or panics, but one a gap marks.
+// TestMorphismErrors: a morphism's test judges its hypercase as a suite's
+// does, and a hypercase before which the input stopped runs no test. The update
+// writes no hypercase whose test fails or panics, but one a gap marks.
 func TestMorphismErrors(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "morphism-errors")
@@ -166,11 +166,11 @@ func TestMorphismErrors(t *testing.T) {
 	panicsGapped := s.filesOf("testdata/script/panics-gapped.txtar")
 	orphan := s.filesOf("testdata/script/stopped-orphan.txtar")
 	unstatedFiles, panicsFiles := s.filesOf("testdata/script/unstated.txtar"), s.filesOf("testdata/script/panics.txtar")
-	unstated := "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this case."
-	quiet := "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this case."
-	stoppedGap := "gaps, line 1, marks the case, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it, so the case runs nothing.\nRemove the line, or fix the morphism or the input."
-	stoppedOrphan := "out/evaluate/values.txt is recorded, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
-	panics := "parse panicked: parse: boom\nFix the code. An update writes nothing for this case."
+	unstated := "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this hypercase."
+	quiet := "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this hypercase."
+	stoppedGap := "gaps, line 1, marks the hypercase, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it, so the hypercase runs nothing.\nRemove the line, or fix the morphism or the input."
+	stoppedOrphan := "out/evaluate/values.txt is recorded, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it.\nIf the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
+	panics := "parse panicked: parse: boom\nFix the code. An update writes nothing for this hypercase."
 	for _, update := range []bool{false, true} {
 		r := s.run("", "ladder", update)
 		s.fails(r, unstated, quiet, stoppedGap, stoppedOrphan, panics,
@@ -179,8 +179,8 @@ func TestMorphismErrors(t *testing.T) {
 			"script/panics: the input stopped at parse, on evaluate's path, where the morphism panicked on the input.")
 		s.lacks(r, "--- FAIL: TestCorpus/script/gapped/", "--- FAIL: TestCorpus/script/panics-gapped/")
 	}
-	// The update writes nothing of the cases that fail or panic, keeps the
-	// known gaps' files, and leaves the orphan of the case before which
+	// The update writes nothing of the hypercases that fail or panic, keeps the
+	// known gaps' files, and leaves the orphan of the hypercase before which
 	// the input stopped in place.
 	s.sameFiles("testdata/script/unstated.txtar", unstatedFiles)
 	s.sameFiles("testdata/script/panics.txtar", panicsFiles)
@@ -191,7 +191,7 @@ func TestMorphismErrors(t *testing.T) {
 	// The known gap fails once its error text changes.
 	s.write("testdata/script/gapped.txtar", bytes.Replace(gapped, []byte("-- in/parse/error --\nA1: wrongly an error\n"), []byte("-- in/parse/error --\nA1: wrongly an error, reworded\n"), 1), "parse's wrong error is reworded")
 	for _, update := range []bool{false, true} {
-		s.fails(s.run("", "ladder", update, "-test.run=TestCorpus/script/gapped/"), "gaps, line 1, marks the case: \"")
+		s.fails(s.run("", "ladder", update, "-test.run=TestCorpus/script/gapped/"), "gaps, line 1, marks the hypercase: \"")
 	}
 	s.done()
 }
@@ -206,8 +206,8 @@ func TestRenderError(t *testing.T) {
 	for _, update := range []bool{true, false} {
 		r := s.run("", "ladder-render", update)
 		s.fails(r,
-			"The project's RenderError panicked on parse's error: render: boom\nFix RenderError. An update writes nothing for this case.",
-			"The project's RenderError returned \"rendered: A1: not a number\" for parse's error, which doesn't end with a newline.\nIts output must end with a newline: fix RenderError. An update writes nothing for this case.",
+			"The project's RenderError panicked on parse's error: render: boom\nFix RenderError. An update writes nothing for this hypercase.",
+			"The project's RenderError returned \"rendered: A1: not a number\" for parse's error, which doesn't end with a newline.\nIts output must end with a newline: fix RenderError. An update writes nothing for this hypercase.",
 			"--- PASS: TestCorpus/script/quoted/parse",
 			"--- PASS: TestCorpus/script/quoted-other/parse",
 			"--- PASS: TestCorpus/script/suite-error/calc")
@@ -227,22 +227,22 @@ func TestRenderError(t *testing.T) {
 }
 
 // TestPaths: there is exactly one path to each type a test consumes, or
-// the run fails before any case runs.
+// the run fails before any hypercase runs.
 func TestPaths(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	twoPaths := "from the corpus type hypercase_test.Script, of testdata/script/, *hypercase_test.Graph, which the suite evaluate consumes, is reached by 2 paths:\n  hypercase_test.Script → direct → *hypercase_test.Graph\n  hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types."
 	for _, reg := range []string{"two-paths", "split"} {
 		r := s.normal(reg)
-		s.fails(r, twoPaths, "No case runs until each type a test consumes is reached by one path.")
+		s.fails(r, twoPaths, "No test runs until each type a test consumes is reached by one path.")
 		s.lacks(r, "--- PASS: TestCorpus/")
 	}
 	s.passes(s.update("split-second"))
-	// Under ladder, the input stops before the cases of evaluate that
+	// Under ladder, the input stops before the hypercases of evaluate that
 	// direct let run, so their inputs files are orphans, for a person to
 	// delete.
 	for _, a := range []string{"both", "loop"} {
-		s.edit("testdata/script/"+a+".txtar", "delete the inputs of evaluate's case, before which the input stops under ladder", drop("out/evaluate/go/inputs"))
+		s.edit("testdata/script/"+a+".txtar", "delete the inputs of evaluate's hypercase, before which the input stops under ladder", drop("out/evaluate/go/inputs"))
 	}
 	s.passes(s.update("ladder"))
 	r := s.normal("cycle")
@@ -268,19 +268,19 @@ func TestTwoCorpusTypes(t *testing.T) {
 }
 
 // TestMorphismNoProduct: a morphism that returns no product and no error
-// fails at its own case, and the input stops there, before the tests over
+// fails at its own hypercase, and the input stops there, before the tests over
 // its product, whose type is an interface: a suite with a probe, and a
-// morphism. Its case fails whether or not a gap marks it: it has no
+// morphism. Its hypercase fails whether or not a gap marks it: it has no
 // outcome, so no verdict to mark.
 func TestMorphismNoProduct(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "no-product")
 	none := s.filesOf("testdata/script/none.txtar")
 	marked := s.filesOf("testdata/script/marked.txtar")
-	const noProduct = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case."
+	const noProduct = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the hypercase has no outcome.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase."
 	want := []string{
 		"script/none: pick returns no product.\n" + noProduct,
-		"script/marked: pick returns no product, and a gap marks its case.\n" + noProduct,
+		"script/marked: pick returns no product, and a gap marks its hypercase.\n" + noProduct,
 		"--- FAIL: TestCorpus/script/marked/pick",
 		"--- SKIP: TestCorpus/script/marked/walk",
 		"script/none: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.",
@@ -298,14 +298,14 @@ func TestMorphismNoProduct(t *testing.T) {
 	s.sameFiles("testdata/script/none.txtar", none)
 	s.sameFiles("testdata/script/marked.txtar", marked)
 
-	// A committed file makes the marked case a known gap, and it fails the
+	// A committed file makes the marked hypercase a known gap, and it fails the
 	// same.
-	s.edit("testdata/script/marked.txtar", "commit an outcome for the marked case", insert("out/pick/go/outcome", "passed\n", "out/unpick/go/"))
+	s.edit("testdata/script/marked.txtar", "commit an outcome for the marked hypercase", insert("out/pick/go/outcome", "passed\n", "out/unpick/go/"))
 	marked = s.filesOf("testdata/script/marked.txtar")
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "picked", update)
-		s.fails(r, "script/marked: pick returns no product, and a gap marks its case.\n"+noProduct)
-		s.lacks(r, "marks the case: \"", "out/pick/outcome is")
+		s.fails(r, "script/marked: pick returns no product, and a gap marks its hypercase.\n"+noProduct)
+		s.lacks(r, "marks the hypercase: \"", "out/pick/outcome is")
 	}
 	s.sameFiles("testdata/script/marked.txtar", marked)
 	s.done()
@@ -313,7 +313,7 @@ func TestMorphismNoProduct(t *testing.T) {
 
 // TestMorphismWriteFile: a value morphism writes files with WriteFile, a
 // rendering of its product among them, as a suite's test does: they are its
-// case's, under out/<morphism>/<lang>/, its Outputs declare them, and a
+// hypercase's, under out/<morphism>/<lang>/, its Outputs declare them, and a
 // normal run compares each with its golden, apart from the product the
 // tests past it read.
 func TestMorphismWriteFile(t *testing.T) {
@@ -338,9 +338,9 @@ func TestMorphismWriteFile(t *testing.T) {
 }
 
 // TestMorphismFatal: a morphism whose Run ends through t.Fatal returns no
-// product and no error, a fault of its case, whose message quotes what the
-// morphism said. An update writes nothing for the case, and the input
-// stops at the morphism for the cases past it. t.Fatal ends the run as
+// product and no error, a fault of its hypercase, whose message quotes what the
+// morphism said. An update writes nothing for the hypercase, and the input
+// stops at the morphism for the hypercases past it. t.Fatal ends the run as
 // testing.T's does, so a recover in the code under test doesn't stop it. A
 // runtime.Goexit that T didn't make, as the testing.TB T embeds makes on
 // FailNow, ends the morphism's run alone, as t.Fatal does, and a failure
@@ -351,7 +351,7 @@ func TestMorphismFatal(t *testing.T) {
 	const fine = "testdata/script/fine.txtar"
 	s.passes(s.update("ladder"))
 	s.edit(fine, "parse ends its run through t.Fatal", insert("in/parse/fatal", "can't read the script\n", "out/"))
-	const fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case."
+	const fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase."
 	s.fails(s.update("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
 	s.hasSections(fine, map[string]string{
 		"out/parse/go/outcome":   "passed\n",
@@ -369,12 +369,12 @@ func TestMorphismFatal(t *testing.T) {
 		insert("in/parse/goexit", "yes\n", "out/")(a)
 	})
 	r := s.normal("ladder")
-	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.")
 	s.contains(r, "--- PASS: TestCorpus/script/noisy/parse")
 	// A morphism that fails with no message, then ends through one, says
 	// it failed.
 	s.edit(fine, "parse fails with no message, then calls runtime.Goexit", insert("in/parse/fail", "yes\n", "out/"))
-	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
+	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.")
 	// FailNow with no message is one fault: the failure it records is the
 	// fault's.
 	s.edit(fine, "parse calls t.FailNow", func(a *archive.Archive) {
@@ -383,13 +383,13 @@ func TestMorphismFatal(t *testing.T) {
 		insert("in/parse/failnow", "yes\n", "out/")(a)
 	})
 	r = s.normal("ladder")
-	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.")
 	s.lacks(r, "parse failed too")
 	s.done()
 }
 
 // TestMorphismCleanup: a morphism's cleanups run when its input's Go test
-// ends, once every case past the morphism has read its product, with its
+// ends, once every hypercase past the morphism has read its product, with its
 // Context, the input's Go test's, canceled just before. They come after the
 // morphism's verdict, so a failure from one panics, and says so. The panic
 // fails the input's Go test, which reports it, and the other inputs run on.
@@ -406,18 +406,18 @@ func TestMorphismCleanup(t *testing.T) {
 
 // TestMorphismTMisuse: a morphism's error is the one its Run returns, and
 // a morphism writes no stdout.txt, so a morphism that calls WriteError or
-// Stdout misuses T, a fault of its case. The update writes nothing for the
-// case, and the input stops at the morphism for the cases past it.
+// Stdout misuses T, a fault of its hypercase. The update writes nothing for the
+// hypercase, and the input stops at the morphism for the hypercases past it.
 func TestMorphismTMisuse(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	misuses := []struct{ name, instruction, want string }{
-		{"write-error", "-- in/parse/write-error --\nA1: unexpected \"-\"\n", "The morphism parse called WriteError, and a morphism's error is the one its Run returns.\nFix the morphism. An update writes nothing for this case."},
-		{"stdout", "-- in/parse/stdout --\nparsed\n", "The morphism parse called Stdout, and a morphism writes no stdout.txt.\nFix the morphism: what it writes to Stderr is its stderr.txt. An update writes nothing for this case."},
+		{"write-error", "-- in/parse/write-error --\nA1: unexpected \"-\"\n", "The morphism parse called WriteError, and a morphism's error is the one its Run returns.\nFix the morphism. An update writes nothing for this hypercase."},
+		{"stdout", "-- in/parse/stdout --\nparsed\n", "The morphism parse called Stdout, and a morphism writes no stdout.txt.\nFix the morphism: what it writes to Stderr is its stderr.txt. An update writes nothing for this hypercase."},
 	}
 	var want []string
 	for _, m := range misuses {
-		s.write("testdata/script/"+m.name+".txtar", []byte("A morphism that misuses T: "+m.name+".\n"+m.instruction), "a case whose morphism misuses T")
+		s.write("testdata/script/"+m.name+".txtar", []byte("A morphism that misuses T: "+m.name+".\n"+m.instruction), "a hypercase whose morphism misuses T")
 		want = append(want, "--- FAIL: TestCorpus/script/"+m.name+"/parse", m.want)
 	}
 	s.fails(s.update("ladder"), want...)
@@ -467,13 +467,13 @@ func TestMorphismRefusals(t *testing.T) {
 
 // TestMorphismRelations: a morphism's test that no archive reaches is no
 // failure; a suite's is. A morphism's test that asks Has of a flaw the
-// package doesn't register fails each case it runs on, and one registered
+// package doesn't register fails each hypercase it runs on, and one registered
 // in a later Register call is found.
 func TestMorphismRelations(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "no-archive")
 	s.passes(s.normal("morphism-only"))
-	s.fails(s.update("calc-only"), "the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.")
+	s.fails(s.update("calc-only"), "the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.")
 	s.cat("testdata/hypercase/go/_top/registry.json")
 	s.write("testdata/script/fine.txtar", []byte("A script parse reads.\n"), "an archive parse runs on")
 	s.passes(s.update("morphism-only"))
@@ -503,7 +503,7 @@ func TestParamsReserved(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "params")
 	r := s.normal("calc-only")
-	s.fails(r, "testdata/script/params.txtar has problems of form, so none of its cases run, and no update writes its files:\n  in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand.",
+	s.fails(r, "testdata/script/params.txtar has problems of form, so no test runs on it, and no update writes its files:\n  in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand.",
 		"--- PASS: TestCorpus/script/fine/calc")
 	s.lacks(r, "TestCorpus/script/params/")
 	s.done()

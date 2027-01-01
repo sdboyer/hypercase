@@ -21,7 +21,7 @@ use crate::toolchain::LANG;
 
 /// Go: TestViewKinds. The view's kinds begin with every rank the report
 /// names, by the names the report gives them, in its order, so a member
-/// whose case the report ranks sorts as the report ranks the case, and no
+/// whose hypercase the report ranks sorts as the report ranks the hypercase, and no
 /// rank sorts as a kind the view doesn't know; and the view's names of how
 /// a file and a line changed are the report's.
 #[test]
@@ -134,7 +134,7 @@ fn line(kind: &str, text: &str) -> Line {
 }
 
 /// Go: TestViewChanges. A view's changes have the report's change of each
-/// case, in the member of its hypercase, its file with the section that
+/// hypercase, in the member of its case, its file with the section that
 /// contains it, its diff and its input lines; a known gap the change
 /// closes, which the report shows none of (hypercase#51), as the member's;
 /// the base's problems; and the findings changes.
@@ -193,15 +193,15 @@ fn test_view_changes() {
     let links = b.linker();
     let (am, mut bm) = (new_model(&a, &links), new_model(&b, &links));
     let ch = view_changes(&a, &b, &am, &mut bm, &links);
-    // stray, which only the base has, is a hypercase too, after negative's.
+    // stray, which only the base has, is a case too, after negative's.
     assert!(
-        ch.hypercases.len() == 2
-            && ch.hypercases[0].archive == "testdata/sheet/negative.txtar"
-            && ch.hypercases[0].members.len() == 1,
-        "hypercases {:?}, want negative × parse's, then stray's",
-        ch.hypercases
+        ch.cases.len() == 2
+            && ch.cases[0].archive == "testdata/sheet/negative.txtar"
+            && ch.cases[0].members.len() == 1,
+        "cases {:?}, want negative × parse's, then stray's",
+        ch.cases
     );
-    let m = &ch.hypercases[0].members[0];
+    let m = &ch.cases[0].members[0];
     assert!(
         m.input == "sheet/negative"
             && m.kinds == [KIND_OUTCOME, KIND_GAP]
@@ -250,7 +250,7 @@ fn test_view_changes() {
     assert!(
         ch.problems.len() == 1
             && ch.problems[0].r#where == "testdata/sheet/stray.txtar, out/parse/",
-        "the base's problems {:?}, want stray's case with no outcome file",
+        "the base's problems {:?}, want stray's hypercase with no outcome file",
         ch.problems
     );
     let want = vec![FindingsChange {

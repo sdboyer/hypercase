@@ -202,7 +202,7 @@ fn test_selects() {
         let r = plan(&a, &files_of(&a, true), &sel);
         assert!(
             r.removed == paths(&want) && r.gaps.is_empty(),
-            "plan with {sel:?} = {r:?}, want it to remove {:?} and leave no case",
+            "plan with {sel:?} = {r:?}, want it to remove {:?} and leave no hypercase",
             paths(&want)
         );
     }
@@ -213,7 +213,7 @@ fn test_selects() {
     );
 }
 
-/// A hand-written variant's case that a variant/* line of the base's marks,
+/// A hand-written variant's hypercase that a variant/* line of the base's marks,
 /// as its committed failure is the base's, is marked, and plan leaves its
 /// files, naming the base's line. One whose failure differs isn't. Go:
 /// TestPlanShared.
@@ -282,10 +282,10 @@ failed
     );
 }
 
-/// A file no reader reads is part of no case, so plan removes it though a
-/// gap marks the case its name gives, and leaves the case's files that are
+/// A file no reader reads is part of no hypercase, so plan removes it though a
+/// gap marks the hypercase its name gives, and leaves the hypercase's files that are
 /// read: a via/<test>/… of a test that is no file morphism, which no
-/// update writes, goes, and the case's out/<test>/… stays. With no file
+/// update writes, goes, and the hypercase's out/<test>/… stays. With no file
 /// read, every one goes. Go: TestPlanUnread.
 #[test]
 fn test_plan_unread() {
@@ -331,7 +331,7 @@ accepted
         assert_eq!(
             gaps.get("resolve").copied(),
             Some(&want),
-            "plan({sel:?}) leaves resolve's marked case {:?}, not {want:?}",
+            "plan({sel:?}) leaves resolve's marked hypercase {:?}, not {want:?}",
             gaps.get("resolve")
         );
         let want = paths(&["via/import/go/sheet/A1", "out/import/go/outcome"]);
@@ -339,7 +339,7 @@ accepted
             assert_eq!(
                 gaps.get("import").copied(),
                 Some(&want),
-                "plan({sel:?}) leaves import's marked case {:?}, not {want:?}",
+                "plan({sel:?}) leaves import's marked hypercase {:?}, not {want:?}",
                 gaps.get("import")
             );
         }
@@ -351,14 +351,14 @@ accepted
     );
 }
 
-/// A case's inputs file is one of its files: a marked case keeps it with
+/// A hypercase's inputs file is one of its files: a marked hypercase keeps it with
 /// its other files, and lists it among them, and a selection that removes
-/// marked cases removes it, as one of a case no gap marks is removed. Go:
+/// marked hypercases removes it, as one of a hypercase no gap marks is removed. Go:
 /// TestGapInputs.
 #[test]
 fn test_gap_inputs() {
     let a = merged(
-        "A sheet whose evaluate case a gap marks.
+        "A sheet whose evaluate hypercase a gap marks.
 -- in/sheet/A1 --
 3
 -- gaps --
@@ -428,7 +428,7 @@ accepted
         let got: Vec<String> = r.gaps.iter().flat_map(|g| g.files.clone()).collect();
         assert_eq!(
             got, left,
-            "plan({sel:?}) leaves the marked cases' files {got:?}, not {left:?}"
+            "plan({sel:?}) leaves the marked hypercases' files {got:?}, not {left:?}"
         );
     }
 }

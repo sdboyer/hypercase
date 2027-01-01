@@ -11,13 +11,13 @@ use std::thread::{self, ThreadId};
 use crate::archive::Name;
 use crate::decl::{Error, Flaw};
 
-/// What a test receives for one case: the ways it reports its verdict on
-/// the input, writes the case's files and reads its input's flaws.
+/// What a test receives for one hypercase: the ways it reports its verdict on
+/// the input, writes the hypercase's files and reads its input's flaws.
 ///
 /// A test fails through [`T::error`], [`T::fail`], [`T::fatal`] or
-/// [`T::fail_now`], and the framework decides what a failure means: a case
-/// whose test fails is a failed case, which fails its case unless a gap marks
-/// it, and on a known gap is recorded and compared with what the case commits.
+/// [`T::fail_now`], and the framework decides what a failure means: a hypercase
+/// whose test fails is a failed hypercase, which fails its Rust test unless a gap marks
+/// it, and on a known gap is recorded and compared with what the hypercase commits.
 /// Each message given to `error` or `fatal` is the failure's text, in order.
 /// `fail_now`, and so `fatal`, ends the test's run: it unwinds to the framework
 /// with a payload of its own, which no panic hook sees.
@@ -32,11 +32,11 @@ use crate::decl::{Error, Flaw};
 /// recover doesn't stop runtime.Goexit: the run ended through `fail_now`,
 /// so a morphism's run has no product, whatever it returns.
 ///
-/// Go's T embeds the case's testing.TB, and so has its methods: hypercase
+/// Go's T embeds the hypercase's testing.TB, and so has its methods: hypercase
 /// models no Go testing package, so this one has T's own, and none of the
 /// TB's. A probe decides which inputs are for a suite, and a morphism has
-/// no probe, so a test has no way to skip its case, which Go's T refuses at
-/// run time, "The test skipped its case":
+/// no probe, so a test has no way to skip its hypercase, which Go's T refuses at
+/// run time, "The test skipped its hypercase":
 ///
 /// ```compile_fail,E0599
 /// fn run(t: &hypercase::T) {
@@ -44,8 +44,8 @@ use crate::decl::{Error, Flaw};
 /// }
 /// ```
 ///
-/// hypercase expands inputs and tests itself, and decides which cases run
-/// at once, so a case runs no subtests and can't ask to run in parallel,
+/// hypercase expands inputs and tests itself, and decides which hypercases run
+/// at once, so a hypercase runs no subtests and can't ask to run in parallel,
 /// which Go's T refuses at run time, "The test called T.Run", "The test
 /// called T.Parallel":
 ///
@@ -65,7 +65,7 @@ use crate::decl::{Error, Flaw};
 /// [`concurrent_inputs`](crate::concurrent_inputs).
 ///
 /// A test sets no environment variable and no working directory for its
-/// case, which Go's T can, through the Setenv and Chdir of the testing.TB
+/// hypercase, which Go's T can, through the Setenv and Chdir of the testing.TB
 /// it embeds, and which panic there under ConcurrentInputs:
 ///
 /// ```compile_fail,E0599
@@ -116,7 +116,7 @@ pub(crate) struct TState {
     /// The run returned, so T takes no more.
     returned: bool,
     /// T ended the run through `fail_now`. Go: ended, whose endedSkip has
-    /// no counterpart: a test can't skip its case.
+    /// no counterpart: a test can't skip its hypercase.
     pub(crate) ended: bool,
     /// The thread that runs the test's run, once it runs.
     pub(crate) run_thread: Option<ThreadId>,
@@ -150,7 +150,7 @@ pub(crate) struct TFault {
     pub(crate) advice: String,
 }
 
-/// One file a case's test wrote: its path under the test's directory,
+/// One file a hypercase's test wrote: its path under the test's directory,
 /// `out/<test>/<lang>/`, and its bytes. Go: wrote.
 pub(crate) struct Wrote {
     pub(crate) path: String,
@@ -162,7 +162,7 @@ pub(crate) struct Wrote {
 pub(crate) struct Goexit;
 
 impl T {
-    /// The T of one run of a test on a case: `stated` is the flaws the
+    /// The T of one run of a test on an input: `stated` is the flaws the
     /// input states, and `flaws` those the package registers, or `None` for
     /// a morphism another package owns. Go: newT, whose testing.TB has no
     /// counterpart.
@@ -184,7 +184,7 @@ impl T {
     }
 
     /// Locks T for what writes, a call from the run's thread or one it
-    /// started. Once the run has returned, its case's files and verdict are
+    /// started. Once the run has returned, its hypercase's files and verdict are
     /// made, so what comes then panics. Go: lock.
     fn lock(&self, what: &str) -> MutexGuard<'_, TState> {
         let st = self.st();
@@ -208,12 +208,12 @@ impl T {
         self.st.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Writes a file of the case, at a slash path under the test's
+    /// Writes a file of the hypercase, at a slash path under the test's
     /// directory, `out/<test>/` in the archive's packed file in the
     /// package's harness directory. The test's outputs declare it, and an
-    /// update writes it as the case's golden. A morphism writes its files
+    /// update writes it as the hypercase's golden. A morphism writes its files
     /// as a suite's test does, a rendering of its product among them: they
-    /// are its own case's, and never part of its product, which is what its
+    /// are its own hypercase's, and never part of its product, which is what its
     /// run returns. Go: WriteFile.
     pub fn write_file(&self, path: &str, data: impl AsRef<[u8]>) {
         let mut st = self.lock("a call of WriteFile");
@@ -223,7 +223,7 @@ impl T {
         });
     }
 
-    /// Writes the error the code under test returned, as the case's
+    /// Writes the error the code under test returned, as the hypercase's
     /// error.txt: through the project's render_error, with the ranges of
     /// its inputs file from the project's positions, where error.txt's
     /// declaration states [`Inputs::FromPositions`](crate::decl::Inputs),
@@ -243,7 +243,7 @@ impl T {
             );
         } else if st.wrote_err {
             st.fault(
-                "The test called WriteError twice, and a case has one error.txt.".to_owned(),
+                "The test called WriteError twice, and a hypercase has one error.txt.".to_owned(),
                 "Fix the test: write the error the code under test returned, once.",
             );
         } else {
@@ -252,7 +252,7 @@ impl T {
         }
     }
 
-    /// The writer of the case's stdout.txt. A morphism writes no
+    /// The writer of the hypercase's stdout.txt. A morphism writes no
     /// stdout.txt. Go: Stdout.
     pub fn stdout(&self) -> impl io::Write + '_ {
         let mut st = self.lock("a call of Stdout");
@@ -275,7 +275,7 @@ impl T {
         }
     }
 
-    /// The writer of the case's stderr.txt. Go: Stderr.
+    /// The writer of the hypercase's stderr.txt. Go: Stderr.
     pub fn stderr(&self) -> impl io::Write + '_ {
         TWriter {
             t: self,
@@ -283,13 +283,13 @@ impl T {
         }
     }
 
-    /// The name of the case's archive. Go: Archive.
+    /// The name of the hypercase's archive. Go: Archive.
     pub fn archive(&self) -> &str {
         &self.archive
     }
 
     /// Whether the input states any of the flaws given, and records that
-    /// the test read each: the case's outcome lists those of the flaws its
+    /// the test read each: the hypercase's outcome lists those of the flaws its
     /// test read that the input states. Each is a flaw the package
     /// registers, as it registers it. A package that uses a morphism
     /// another package owns needn't register what the morphism reads: the
@@ -340,7 +340,7 @@ impl T {
     }
 
     /// The flaws the input states that the test read, by name, which the
-    /// case's outcome lists, from `st`, this T's state. Has reports absent
+    /// hypercase's outcome lists, from `st`, this T's state. Has reports absent
     /// each flaw the input doesn't state, so the outcome leaves out the
     /// test's reading one, and doesn't change when the test starts or
     /// stops reading it. Go: read, which sorts them.
@@ -357,7 +357,7 @@ impl T {
     /// file morphism's run passes it to generate_with, as the observer of
     /// the pipeline that makes its product. A call of kind
     /// [`Kind::Check`](jenny::Kind::Check), a check of jenny's own that
-    /// failed, fails the case whether or not a gap marks it. A test
+    /// failed, fails the hypercase whether or not a gap marks it. A test
     /// that observes one call itself wraps calls:
     ///
     /// ```
@@ -430,11 +430,11 @@ impl T {
 
     /// Registers a function to call when the test's run ends, however it
     /// ends, last registered first. It receives the T. A suite's cleanup
-    /// runs before the case's files and verdict are made, so it may fail
-    /// the case. Its `fail_now` ends only that cleanup, and the rest run.
+    /// runs before the hypercase's files and verdict are made, so it may fail
+    /// the hypercase. Its `fail_now` ends only that cleanup, and the rest run.
     ///
     /// A morphism's cleanups run when its input's run ends, after every
-    /// case of the input, since the cases past the morphism read its
+    /// hypercase of the input, since the hypercases past the morphism read its
     /// product. A base input's run ends after its archive's variants. They
     /// come after the morphism's verdict, so they call nothing of T's that
     /// writes: such a call panics. A panic in one, that one or any other,
@@ -480,7 +480,7 @@ impl T {
         self.st().returned = true;
     }
 
-    /// Records a misuse of T, which fails the case whether or not a gap marks
+    /// Records a misuse of T, which fails the hypercase whether or not a gap marks
     /// it. Go: fault, for a caller that hasn't locked T.
     pub(crate) fn add_fault(&self, body: String, advice: &str) {
         self.st().fault(body, advice);
@@ -497,8 +497,8 @@ impl T {
 }
 
 impl TState {
-    /// Records a misuse of T, which fails the case whether or not a gap marks
-    /// it: the case has no outcome, and an update writes nothing for it. Each
+    /// Records a misuse of T, which fails the hypercase whether or not a gap marks
+    /// it: the hypercase has no outcome, and an update writes nothing for it. Each
     /// fault is recorded once. Go: fault.
     fn fault(&mut self, body: String, advice: &str) {
         let f = TFault {

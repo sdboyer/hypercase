@@ -31,12 +31,12 @@ const CHILD: &str = "HYPERCASE_MAIN_RUNS_CHILD";
 const UPDATE: &str = "MAIN_RUNS_UPDATE";
 
 /// The registration: a project, the root-package check, a suite that
-/// prints each case's in/greeting/msg, and a corpus check that lists each
-/// case's outcome.
+/// prints each hypercase's in/greeting/msg, and a corpus check that lists each
+/// hypercase's outcome.
 fn registration() -> Registration {
     let echo: Suite<View> = Suite {
         name: Name::new("echo"),
-        description: "Prints the case's message.".to_owned(),
+        description: "Prints the hypercase's message.".to_owned(),
         probe: None,
         outputs: vec![Output {
             pattern: "stdout.txt".to_owned(),
@@ -58,9 +58,9 @@ fn registration() -> Registration {
     };
     let outcomes = Check {
         name: Name::new("outcomes"),
-        description: "Lists each case's outcome.".to_owned(),
-        run: Arc::new(|cases| {
-            Ok(cases
+        description: "Lists each hypercase's outcome.".to_owned(),
+        run: Arc::new(|hypercases| {
+            Ok(hypercases
                 .iter()
                 .map(|c| {
                     let state = c.outcome.as_ref().map_or("none", |o| o.state());

@@ -165,7 +165,7 @@
   "checks": [
     {
       "name": "codes",
-      "description": "Every code the formula evaluator defines is the code of some case's error.",
+      "description": "Every code the formula evaluator defines is the code of some hypercase's error.",
       "hypothesis": null,
       "crossCheck": null
     }

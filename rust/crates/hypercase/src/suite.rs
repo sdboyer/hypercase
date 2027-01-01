@@ -18,7 +18,7 @@ use crate::toolchain::LANG;
 /// is the type the suite consumes: a corpus type, for the raw trees, or a
 /// stage, the product of a value morphism. The suite runs over every archive
 /// whose corpus type reaches `In` through the registered morphisms, and its
-/// files for an input are that case's files, under `out/<name>/<lang>/`. A
+/// files for an input are that hypercase's files, under `out/<name>/<lang>/`. A
 /// suite over the raw input views of a directory with no corpus type is a
 /// [`RawSuite`].
 ///
@@ -46,29 +46,29 @@ pub struct Suite<In: 'static> {
     /// Decides whether an input is for the suite, from the value of the
     /// type it consumes alone. When it says no, it gives the reason, one
     /// line with no space at either end and no semicolon, as an outcome's
-    /// detail is, and the case is skipped: it runs nothing. A suite with no
+    /// detail is, and the hypercase is skipped: it runs nothing. A suite with no
     /// probe is for every input. A probe says no only to an input the suite
     /// can never apply to. An input the test gets wrong today is a known
     /// gap, a line in its archive's gaps section.
     pub probe: Option<ProbeFn<In>>,
-    /// Declares every file the suite's cases may write, stdout.txt,
+    /// Declares every file the suite's hypercases may write, stdout.txt,
     /// stderr.txt and error.txt included. A file no declaration matches
-    /// fails its case, and so does one that two declarations match.
+    /// fails its hypercase, and so does one that two declarations match.
     pub outputs: Vec<Output>,
     /// Runs the test on one input, as a Rust test does: it reads the
     /// input's flaws with [`T::has`], calls the code under test, and
-    /// fails with [`T::error`] when the code did wrong. It writes the case's
+    /// fails with [`T::error`] when the code did wrong. It writes the hypercase's
     /// files with [`T::write_file`], the error the code returned with
     /// [`T::write_error`], and what the code wrote with [`T::stdout`] and
     /// [`T::stderr`], compared as stdout.txt and stderr.txt. Whether the
-    /// case passes is the test's call, made through its T.
+    /// hypercase passes is the test's call, made through its T.
     pub run: RunFn<In>,
-    /// Refines the outcomes of the suite's cases that ran and returned. A
+    /// Refines the outcomes of the suite's hypercases that ran and returned. A
     /// suite with none leaves them unrefined.
     pub classifier: Option<Classifier<In>>,
 }
 
-/// A suite's function: [`Suite::run`]. It receives the case's [`T`] and
+/// A suite's function: [`Suite::run`]. It receives the hypercase's [`T`] and
 /// the value of the type the suite consumes. Go: `func(t *T, in In)`.
 pub type RunFn<In> = Arc<dyn Fn(&T, &In) + Send + Sync>;
 
@@ -157,14 +157,14 @@ pub(crate) fn fs_type() -> Ty {
 
 /// The test of the given name, as this hypercase runs it: in its language,
 /// [`LANG`]'s Rust side, which follows the test's name wherever an archive
-/// or a case's address names the test, as `out/<test>/<lang>/`. Go: testID.
+/// or a hypercase's address names the test, as `out/<test>/<lang>/`. Go: testID.
 pub(crate) fn test_id(name: &str) -> TestId {
     TestId::new(name, LANG.rust)
 }
 
-/// The lines of `gaps` that mark cases of this hypercase's tests, and the
+/// The lines of `gaps` that mark hypercases of this hypercase's tests, and the
 /// variants its perturbations make: those in its language, as
-/// [`Gap::lang`] gives it. A line in another language marks a case that
+/// [`Gap::lang`] gives it. A line in another language marks a hypercase that
 /// language's hypercase runs, or a variant it makes. Go: ownGaps.
 pub(crate) fn own_gaps(gaps: Vec<Gap>) -> Vec<Gap> {
     gaps.into_iter().filter(|g| g.lang() == LANG.rust).collect()

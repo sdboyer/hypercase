@@ -36,9 +36,13 @@ fn test_write_text() {
                     "the line names the test y.",
                 ),
                 problem("b", "", "two registries claim calc."),
-                problem("a", "testdata/sheet/", "the directory holds 1 case of z."),
+                problem(
+                    "a",
+                    "testdata/sheet/",
+                    "the directory holds 1 hypercase of z.",
+                ),
             ],
-            "problems\n  at b\n    testdata/sheet/x.txtar, gaps, line 1: the line names the test y.\n    two registries claim calc.\n  at a\n    testdata/sheet/: the directory holds 1 case of z.\nappeared\n  sheet/x calc: passed\n",
+            "problems\n  at b\n    testdata/sheet/x.txtar, gaps, line 1: the line names the test y.\n    two registries claim calc.\n  at a\n    testdata/sheet/: the directory holds 1 hypercase of z.\nappeared\n  sheet/x calc: passed\n",
         ),
     ] {
         let r = Report {

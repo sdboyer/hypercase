@@ -13,14 +13,14 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Case, Hypercase, Matrix, Member, STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NONE,
-    STAND_UNRECORDED, TestLang, case_address, case_at, new_matrix, row_key, test_ids,
+    Case, Hypercase, Matrix, Member, STAND_DECLINED, STAND_HYPERCASE, STAND_MISSING, STAND_NONE,
+    STAND_UNRECORDED, TestLang, hypercase_address, hypercase_at, new_matrix, row_key, test_ids,
 };
 use super::{
     Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, PERTURBATION_VARIANT, Problem, Rev, Row,
     Section, Segment, Type,
 };
-use crate::archive::{CaseId, DECLINED, TestId};
+use crate::archive::{DECLINED, HypercaseId, TestId};
 use crate::internal::json;
 
 #[cfg(test)]
@@ -29,10 +29,10 @@ pub(crate) mod changes_test;
 /// What changed between a base revision and the model's, the head: the
 /// page's subject, where a view is asked for two revisions.
 ///
-/// A hypercase changed where one of its members did: a variant whose case
+/// A case changed where one of its members did: a variant whose hypercase
 /// the report ranks, whose gap or declined section changed, or whose
-/// standing changed where no case records it. Each member's change has
-/// kinds, in [`KINDS`]' order, and a mark, which says how its case stands
+/// standing changed where no hypercase records it. Each member's change has
+/// kinds, in [`KINDS`]' order, and a mark, which says how its hypercase stands
 /// at the head: [`MARK_FAILED`], [`MARK_GAP`] or [`MARK_PASSED`]. Changes
 /// are ordered by significance: by mark, failed first, then by kind, in
 /// [`KINDS`]' order, ties as the head's matrix orders them.
@@ -51,14 +51,14 @@ pub struct Changes {
     /// The hypercases with a change, each language's part apart, by
     /// significance, ties in the head's order of row groups, inputs and
     /// tests, then those only the base has, in its.
-    pub hypercases: Vec<HypercaseChange>,
+    pub cases: Vec<CaseChange>,
     /// How many cases have a change of each mark, an input's and a test's
     /// once, whichever of the test's languages changed, by their most
     /// significant member's mark, in [`CHANGE_MARKS`]' order, a mark with
     /// none left out.
     pub marks: Vec<MarkCount>,
     /// How many variants have a change of each kind, each once, whichever
-    /// hypercases it changed in, in [`KINDS`]' order, a kind with none left
+    /// cases it changed in, in [`KINDS`]' order, a kind with none left
     /// out.
     pub kinds: Vec<KindCount>,
     /// The variants of the head's inputs that only the base has, in the
@@ -102,16 +102,16 @@ pub struct Changes {
     pub problems: Vec<Problem>,
     /// The report's changed hypercases that the matrix doesn't show,
     /// in the report's order, so a page can show them apart.
-    pub unplaced: Vec<CaseChange>,
+    pub unplaced: Vec<HypercaseChange>,
 }
 
 // The kinds of a member's change, in order of significance. The first five
-// are the report's ranks of a case's change, by the names the report gives
-// them: a member whose case the report ranks takes its rank. The rest are
-// changes the report ranks no case on: a gap that marks the case was
+// are the report's ranks of a hypercase's change, by the names the report gives
+// them: a member whose hypercase the report ranks takes its rank. The rest are
+// changes the report ranks no hypercase on: a gap that marks the hypercase was
 // added, removed or reworded; a perturbation that declined the base at both
 // revisions declined it otherwise, by its declined section's bytes; and a
-// standing changed that no case records, as a perturbation's that is added
+// standing changed that no hypercase records, as a perturbation's that is added
 // or removed where it makes no variant, or that declined the base where its
 // variant was missing.
 
@@ -147,10 +147,10 @@ pub const KINDS: [&str; 8] = [
 /// The marks of a change, in order of significance. Go: ChangeMarks.
 pub const CHANGE_MARKS: [&str; 3] = [MARK_FAILED, MARK_GAP, MARK_PASSED];
 
-/// One hypercase's changes.
+/// One case's changes.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct HypercaseChange {
+pub struct CaseChange {
     pub corpus: String,
     pub archive: String,
     pub test: String,
@@ -164,13 +164,13 @@ pub struct HypercaseChange {
     /// How many of its members are of each kind, in [`KINDS`]' order, a
     /// kind no member has left out.
     pub kinds: Vec<KindCount>,
-    /// How many of its members are a case at the head alone.
+    /// How many of its members are a hypercase at the head alone.
     pub added: usize,
-    /// How many are a case at the base alone.
+    /// How many are a hypercase at the base alone.
     pub removed: usize,
-    /// How many are a case at both.
+    /// How many are a hypercase at both.
     pub changed: usize,
-    /// How many are a case at neither.
+    /// How many are a hypercase at neither.
     pub other: usize,
 }
 
@@ -272,8 +272,8 @@ pub struct InputOrder {
     /// Its most significant change's kind, or empty for an input with none.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub kind: String,
-    /// Its variants that changed in some hypercase of it, by case, by
-    /// significance: each by its most significant change in any hypercase
+    /// Its variants that changed in some case of it, by input, by
+    /// significance: each by its most significant change in any case
     /// of the input, ties in its order of variants, then the base's order
     /// of those only the base has.
     pub variants: Vec<String>,
@@ -366,15 +366,15 @@ pub struct Unchanged {
 
 /// How many inputs and tests at both revisions have no change that the
 /// change doesn't reach. A test reaches an input at a revision where their
-/// hypercase there is reached, its `unreached` empty, in any of the test's
+/// case there is reached, its `unreached` empty, in any of the test's
 /// languages, and a test with a change is one with a change in any of its
-/// languages. Where some hypercase changed, an input is unreached where no
+/// languages. Where some case changed, an input is unreached where no
 /// test with a change reaches it at either revision, and a test where it
 /// reaches no input with a change at either revision; an input's variant
 /// in a row of variants with none that changed, which
 /// [`InputOrder::unreached`] counts, is unreached where no test with a
 /// change reaches its input at a revision that has the variant. Where no
-/// hypercase changed, nothing is unreached: there is no change for it to be
+/// case changed, nothing is unreached: there is no change for it to be
 /// outside of.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -383,7 +383,7 @@ pub struct Unreached {
     pub tests: usize,
 }
 
-/// One variant of a hypercase that changed.
+/// One variant of a case that changed.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct MemberChange {
@@ -391,9 +391,9 @@ pub struct MemberChange {
     pub input: String,
     /// The address [`MemberChange::input`] writes out. Go: id.
     #[serde(skip)]
-    pub case_id: CaseId,
-    /// Its case's address, which a page opens whether the head has the
-    /// case or only the base does.
+    pub hypercase_id: HypercaseId,
+    /// Its hypercase's address, which a page opens whether the head has the
+    /// hypercase or only the base does.
     pub address: String,
     /// Its kind, from whichever revision has it, the head first.
     pub kind: String,
@@ -406,7 +406,7 @@ pub struct MemberChange {
     pub lang: String,
     /// The kinds of its change, in [`KINDS`]' order.
     pub kinds: Vec<String>,
-    /// How its case stands at the head, as Go's changeMark says.
+    /// How its hypercase stands at the head, as Go's changeMark says.
     pub mark: String,
     /// Its standing at the base: one of a [`Member`](super::Member)'s
     /// standings but [`STAND_UNREACHED`](super::STAND_UNREACHED), or
@@ -425,22 +425,22 @@ pub struct MemberChange {
     pub from_gap: Vec<Segment>,
     /// The gap's text at the head, with its links, as `from_gap`.
     pub to_gap: Vec<Segment>,
-    /// The gap at the base marks a case that ran nothing
-    /// ([`Case::misplaced`](super::Case::misplaced)).
+    /// The gap at the base marks a hypercase that ran nothing
+    /// ([`Hypercase::misplaced`](super::Hypercase::misplaced)).
     #[serde(skip_serializing_if = "json::is_empty")]
     pub from_misplaced: bool,
-    /// The gap at the head marks a case that ran nothing.
+    /// The gap at the head marks a hypercase that ran nothing.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub to_misplaced: bool,
-    /// The gap at the base marks a case whose test passed
-    /// ([`Case::closed`](super::Case::closed)).
+    /// The gap at the base marks a hypercase whose test passed
+    /// ([`Hypercase::closed`](super::Hypercase::closed)).
     #[serde(skip_serializing_if = "json::is_empty")]
     pub from_closed: bool,
-    /// The gap at the head marks a case whose test passed.
+    /// The gap at the head marks a hypercase whose test passed.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub to_closed: bool,
     /// The gap at the base is the base's `variant/*` line
-    /// ([`Case::shared`](super::Case::shared)).
+    /// ([`Hypercase::shared`](super::Hypercase::shared)).
     #[serde(skip_serializing_if = "json::is_empty")]
     pub from_shared: bool,
     /// The gap at the head is the base's `variant/*` line.
@@ -455,21 +455,21 @@ pub struct MemberChange {
     /// It declined the base at both and its declined section's bytes
     /// differ, though the reasons, as text, can read alike.
     pub declined: bool,
-    /// The report's changed files of its case, where the report ranks the
-    /// case, each with its diff and the input lines it comes from.
+    /// The report's changed files of its hypercase, where the report ranks the
+    /// hypercase, each with its diff and the input lines it comes from.
     pub files: Vec<FileChange>,
-    /// How its case's inputs file changed, as [`CaseChange::inputs`] says.
+    /// How its hypercase's inputs file changed, as [`HypercaseChange::inputs`] says.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub inputs: String,
 }
 
-/// The report's change of one case: its input and its test, its rank, as
+/// The report's change of one hypercase: its input and its test, its rank, as
 /// [`KINDS`] names the report's ranks, and its files that changed. `inputs`
 /// is how its inputs file changed, which is none of its files, as a file's
 /// `how` says: added, changed or removed, or empty where it didn't.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct CaseChange {
+pub struct HypercaseChange {
     pub input: String,
     pub test: String,
     pub rank: String,
@@ -478,7 +478,7 @@ pub struct CaseChange {
     pub inputs: String,
 }
 
-/// One file of a case that changed, as the report gives it: by its path
+/// One file of a hypercase that changed, as the report gives it: by its path
 /// under its test's directory, or, for a file of a file morphism's
 /// product, as `via/<morphism>/<path>`; with `section`, the
 /// archive section that contains it at the head, or at the base for a file
@@ -554,9 +554,9 @@ pub struct Inputs {
 }
 
 /// What one revision's reverse map of a changed file states: `all`, that
-/// the file depends on all of its case's inputs, and `ranges`, that it
+/// the file depends on all of its hypercase's inputs, and `ranges`, that it
 /// comes from some ranges, a file with neither coming from no input lines;
-/// and `note`, why the map may not be what the case's run gives, or empty.
+/// and `note`, why the map may not be what the hypercase's run gives, or empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct InputsMap {
@@ -575,7 +575,7 @@ pub struct InputsMap {
 /// revisions have it with other bytes, on the section's last excerpt, and
 /// only on the first file of a change that shows the section; `diff_at` is
 /// the path of that file, on the others' excerpts. `note` says why the
-/// lines may not be the ones the case read, or is empty.
+/// lines may not be the ones the hypercase read, or is empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Excerpt {
@@ -608,13 +608,13 @@ pub struct FindingsChange {
     pub appeared: Vec<String>,
 }
 
-/// One revision's hypercase, its input and the model's rows and sections,
-/// for [`compare`]: the input and the hypercase are `None` where the
-/// revision has no such hypercase. Go: side.
+/// One revision's case, its input and the model's rows and sections,
+/// for [`compare`]: the input and the case are `None` where the
+/// revision has no such case. Go: side.
 #[derive(Clone, Copy)]
 struct Side<'a> {
     input: Option<&'a Input>,
-    h: Option<&'a Hypercase>,
+    kase: Option<&'a Case>,
     rows: &'a BTreeMap<&'a str, &'a Row>,
     secs: &'a BTreeMap<&'a str, BTreeMap<&'a str, &'a Section>>,
 }
@@ -623,15 +623,15 @@ struct Side<'a> {
 /// key.
 type Key<'a> = (&'a str, &'a str, &'a str);
 
-/// A hypercase a corpus reaches, and its input. Go: Compare's entry.
+/// A case a corpus reaches, and its input. Go: Compare's entry.
 #[derive(Clone, Copy)]
 struct Entry<'a> {
     key: Key<'a>,
     input: &'a Input,
-    h: &'a Hypercase,
+    kase: &'a Case,
 }
 
-/// A matrix's hypercases that their corpus reaches, in its order of row
+/// A matrix's cases that their corpus reaches, in its order of row
 /// groups, inputs and tests, as a list and by key, and its inputs, reached
 /// or not, by archive. Go: Compare's collect.
 #[allow(clippy::type_complexity)] // Go: collect's three results
@@ -648,18 +648,18 @@ fn collect(
     for g in &mx.rows {
         for input in &g.inputs {
             inputs.insert(input.archive.as_str(), input);
-            for h in &input.hypercases {
-                if !h.unreached.is_empty() {
+            for kase in &input.cases {
+                if !kase.unreached.is_empty() {
                     continue;
                 }
                 let e = Entry {
                     key: (
                         input.corpus.as_str(),
                         input.archive.as_str(),
-                        h.test.as_str(),
+                        kase.test.as_str(),
                     ),
                     input,
-                    h,
+                    kase,
                 };
                 list.push(e);
                 by_key.insert(e.key, e);
@@ -669,11 +669,11 @@ fn collect(
     (list, by_key, inputs)
 }
 
-/// What changed in `head` since `base`. `cases` are the report's changes of
-/// the cases between the two, which say how each case's outcome and files
-/// changed. A hypercase whose corpus doesn't reach its test is no
+/// What changed in `head` since `base`. `hypercases` are the report's changes of
+/// the hypercases between the two, which say how each hypercase's outcome and files
+/// changed. A case whose corpus doesn't reach its test is no
 /// hypercase there. Go: Compare.
-pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
+pub fn compare(base: &Model, head: &Model, hypercases: &[HypercaseChange]) -> Changes {
     let mut ch = Changes {
         base: base.rev.clone(),
         test_ids: test_ids(&[base, head]),
@@ -684,19 +684,19 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
     let (bsecs, hsecs) = (sections_of(base), sections_of(head));
     let bs = Side {
         input: None,
-        h: None,
+        kase: None,
         rows: &brows,
         secs: &bsecs,
     };
     let hs = Side {
         input: None,
-        h: None,
+        kase: None,
         rows: &hrows,
         secs: &hsecs,
     };
-    let mut by_case = BTreeMap::new();
-    for c in cases {
-        by_case.insert((c.input.as_str(), c.test.as_str()), c);
+    let mut by_hypercase = BTreeMap::new();
+    for c in hypercases {
+        by_hypercase.insert((c.input.as_str(), c.test.as_str()), c);
     }
     let mut placed = BTreeSet::new();
     let (blist, bkeys, binputs) = collect(&bm);
@@ -710,19 +710,19 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
             ra.pairs[i].insert((e.key.1, e.key.2));
         }
     }
-    // Each hypercase of the head, with the base's of its key, then each
+    // Each case of the head, with the base's of its key, then each
     // only the base has.
     let mut sides = Vec::new();
     for e in &hlist {
         let h = Side {
             input: Some(e.input),
-            h: Some(e.h),
+            kase: Some(e.kase),
             ..hs
         };
         let b = match bkeys.get(&e.key) {
             Some(be) => Side {
                 input: Some(be.input),
-                h: Some(be.h),
+                kase: Some(be.kase),
                 ..bs
             },
             None => bs,
@@ -735,13 +735,13 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
         }
         let b = Side {
             input: Some(e.input),
-            h: Some(e.h),
+            kase: Some(e.kase),
             ..bs
         };
         sides.push((e.key, b, hs));
     }
     for ((corpus, archive, test), b, h) in sides {
-        let mut variants: Vec<&CaseId> = Vec::new();
+        let mut variants: Vec<&HypercaseId> = Vec::new();
         let mut seen: BTreeSet<&str> = BTreeSet::new();
         for s in [h, b] {
             let Some(input) = s.input else {
@@ -749,26 +749,26 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
             };
             for v in &input.variants {
                 if seen.insert(&v.input) {
-                    variants.push(&v.case_id);
+                    variants.push(&v.hypercase_id);
                 }
             }
         }
-        let mut hc = HypercaseChange {
+        let mut cc = CaseChange {
             corpus: corpus.to_owned(),
             archive: archive.to_owned(),
             test: test.to_owned(),
-            ..HypercaseChange::default()
+            ..CaseChange::default()
         };
         for c in variants {
             let id = ch.test_ids.get(test).cloned().unwrap_or_default();
-            if let Some(mc) = member_change(c, test, &id, b, h, &by_case) {
+            if let Some(mc) = member_change(c, test, &id, b, h, &by_hypercase) {
                 placed.insert((mc.input.clone(), test));
-                hc.members.push(mc);
+                cc.members.push(mc);
             }
         }
-        if !hc.members.is_empty() {
-            hc.summarize();
-            ch.hypercases.push(hc);
+        if !cc.members.is_empty() {
+            cc.summarize();
+            ch.cases.push(cc);
         }
     }
     for g in &hm.rows {
@@ -792,7 +792,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
         }
     }
     ch.new_inputs.sort();
-    for c in cases {
+    for c in hypercases {
         if !placed.contains(&(c.input.clone(), c.test.as_str())) {
             ch.unplaced.push(c.clone());
         }
@@ -859,8 +859,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
         .collect();
     ch.types.sort_by(|a, b| a.id.cmp(&b.id));
     // Go: slices.SortStableFunc, as sort_by_key is stable.
-    ch.hypercases
-        .sort_by_key(|x| significance(&x.mark, &x.kind));
+    ch.cases.sort_by_key(|x| significance(&x.mark, &x.kind));
     // Each language's test of either matrix, and its test of the matrix: the
     // head's test of its name, where the head has one, though in another group,
     // as where the test's type changed, and otherwise the base's. A matrix has
@@ -902,7 +901,7 @@ type MatrixTestAt = (String, String);
 
 /// Which tests reach which inputs at each revision, the base's then the
 /// head's: the revision's inputs, by archive, and each pair of an archive
-/// and a test whose hypercase is reached there. Go: reachedAt.
+/// and a test whose case is reached there. Go: reachedAt.
 struct ReachedAt<'a> {
     inputs: [&'a BTreeMap<&'a str, &'a Input>; 2],
     pairs: [BTreeSet<(&'a str, &'a str)>; 2],
@@ -930,17 +929,17 @@ impl Changes {
         let mut marks: BTreeMap<String, usize> = BTreeMap::new();
         let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
         let none = MatrixTestAt::default();
-        // each hypercase's most significant change
+        // each case's most significant change
         let mut best: BTreeMap<(&str, &MatrixTestAt), Rank> = BTreeMap::new();
         let mut seen = BTreeSet::new(); // a kind, an archive and a variant
-        for hc in &self.hypercases {
-            let r = significance(&hc.mark, &hc.kind);
-            best.entry((&hc.archive, of.get(&hc.test).unwrap_or(&none)))
+        for cc in &self.cases {
+            let r = significance(&cc.mark, &cc.kind);
+            best.entry((&cc.archive, of.get(&cc.test).unwrap_or(&none)))
                 .and_modify(|old| *old = (*old).min(r))
                 .or_insert(r);
-            for m in &hc.members {
+            for m in &cc.members {
                 for k in &m.kinds {
-                    if seen.insert((k, &hc.archive, &m.input)) {
+                    if seen.insert((k, &cc.archive, &m.input)) {
                         *kinds.entry(k).or_default() += 1;
                     }
                 }
@@ -1016,10 +1015,10 @@ impl Rank {
     }
 }
 
-impl HypercaseChange {
-    /// Records a hypercase's most significant change, how many of its
-    /// members changed in each kind, and its tally of cases. Go:
-    /// HypercaseChange.summarize.
+impl CaseChange {
+    /// Records a case's most significant change, how many of its
+    /// members changed in each kind, and its tally of hypercases. Go:
+    /// CaseChange.summarize.
     fn summarize(&mut self) {
         let mut best = NO_RANK;
         let mut n: BTreeMap<&str, usize> = BTreeMap::new();
@@ -1028,11 +1027,11 @@ impl HypercaseChange {
             for k in &m.kinds {
                 *n.entry(k).or_default() += 1;
             }
-            if m.to == STAND_CASE && m.from != STAND_CASE {
+            if m.to == STAND_HYPERCASE && m.from != STAND_HYPERCASE {
                 self.added += 1;
-            } else if m.from == STAND_CASE && m.to != STAND_CASE {
+            } else if m.from == STAND_HYPERCASE && m.to != STAND_HYPERCASE {
                 self.removed += 1;
-            } else if m.from == STAND_CASE {
+            } else if m.from == STAND_HYPERCASE {
                 self.changed += 1;
             } else {
                 self.other += 1;
@@ -1064,25 +1063,25 @@ impl Changes {
     /// variants of each input's rows of variants with none, each unchanged or
     /// unreached, as [`Unreached`] says. `hm` is the head's matrix, `ra` which
     /// tests reach which inputs, `of` each language's test's test of the
-    /// matrix, and the hypercases are in their order. Go: Changes.layout.
+    /// matrix, and the cases are in their order. Go: Changes.layout.
     fn layout(&mut self, hm: &Matrix, ra: &ReachedAt, of: &BTreeMap<String, MatrixTestAt>) {
         let mut input_rank: BTreeMap<&str, Rank> = BTreeMap::new();
         let mut test_rank: BTreeMap<&str, Rank> = BTreeMap::new();
         // an archive → its variants that changed, each with its most
         // significant change
         let mut changed: BTreeMap<&str, BTreeMap<&str, Rank>> = BTreeMap::new();
-        for hc in &self.hypercases {
-            let r = significance(&hc.mark, &hc.kind);
+        for cc in &self.cases {
+            let r = significance(&cc.mark, &cc.kind);
             input_rank
-                .entry(&hc.archive)
+                .entry(&cc.archive)
                 .and_modify(|old| *old = (*old).min(r))
                 .or_insert(r);
             test_rank
-                .entry(&hc.test)
+                .entry(&cc.test)
                 .and_modify(|old| *old = (*old).min(r))
                 .or_insert(r);
-            let vs = changed.entry(&hc.archive).or_default();
-            for m in &hc.members {
+            let vs = changed.entry(&cc.archive).or_default();
+            for m in &cc.members {
                 let r = significance(&m.mark, &m.kinds[0]);
                 vs.entry(&m.input)
                     .and_modify(|old| *old = (*old).min(r))
@@ -1101,7 +1100,7 @@ impl Changes {
                 .or_default()
                 .push((&v.input, &v.kind, &v.lang, &v.name));
         }
-        let none_changed = self.hypercases.is_empty();
+        let none_changed = self.cases.is_empty();
         // The languages' tests of each test of the matrix with a change in
         // any of its languages.
         let changed_tests: BTreeSet<&MatrixTestAt> =
@@ -1112,7 +1111,7 @@ impl Changes {
             .map(|(t, _)| t.as_str())
             .collect();
         // Whether a test with a change reaches an archive's input in any of its
-        // languages, or whether no hypercase changed. Where `v` isn't None, the
+        // languages, or whether no case changed. Where `v` isn't None, the
         // test reaches it at a revision that has the variant `v`, and runs on
         // it: a perturbation's variant, only in the perturbation's language.
         let reached_by = |archive: &str, v: Option<VariantAt>| {
@@ -1127,7 +1126,7 @@ impl Changes {
                 })
         };
         // Whether a test reaches an input with a change, or whether no
-        // hypercase changed.
+        // case changed.
         let reaches_changed =
             |test: &str| none_changed || input_rank.keys().any(|a| ra.reaches(a, test, ""));
         // An input laid out, of its variants, then those of them only the
@@ -1364,59 +1363,59 @@ pub(super) fn no_variant(s: &str) -> bool {
     s == STAND_DECLINED || s == STAND_MISSING || s == STAND_UNRECORDED
 }
 
-/// A variant's standing in one side's hypercase, and its case there, where
+/// A variant's standing in one side's hypercase, and its hypercase there, where
 /// it has one: [`STAND_NONE`] where the hypercase has no member of it, as of
 /// another language's perturbation's variant. Go: standingOf.
-fn standing_of<'a>(s: Side<'a>, variant: &str, test: &str) -> (&'a str, Option<&'a Case>) {
-    let (Some(input), Some(h)) = (s.input, s.h) else {
+fn standing_of<'a>(s: Side<'a>, variant: &str, test: &str) -> (&'a str, Option<&'a Hypercase>) {
+    let (Some(input), Some(kase)) = (s.input, s.kase) else {
         return (STAND_NONE, None);
     };
-    let Some(mb) = variant_of(input, variant).and_then(|i| h.members[i].as_ref()) else {
+    let Some(mb) = variant_of(input, variant).and_then(|i| kase.members[i].as_ref()) else {
         return (STAND_NONE, None);
     };
     let standing = mb.standing.as_str();
     match s.rows.get(variant) {
-        Some(row) if !no_variant(standing) => (standing, case_at(row, test)),
+        Some(row) if !no_variant(standing) => (standing, hypercase_at(row, test)),
         _ => (standing, None),
     }
 }
 
-/// The member of a variant in one side's hypercase, which has the variant
-/// and a member of it. Go: `s.h.Members[variantOf(s.input, variant)]`.
+/// The member of a variant in one side's case, which has the variant
+/// and a member of it. Go: `s.kase.Members[variantOf(s.input, variant)]`.
 fn member_at<'a>(s: Side<'a>, variant: &str) -> &'a Member {
-    let (Some(input), Some(h)) = (s.input, s.h) else {
-        panic!("no hypercase has {variant}");
+    let (Some(input), Some(kase)) = (s.input, s.kase) else {
+        panic!("no case has {variant}");
     };
     let i = variant_of(input, variant)
         .unwrap_or_else(|| panic!("{} has no variant {variant}", input.archive));
-    h.members[i].as_ref().unwrap_or_else(|| {
+    kase.members[i].as_ref().unwrap_or_else(|| {
         panic!(
-            "{}'s hypercase of {} has no member of {variant}",
-            input.archive, h.test
+            "{}'s case of {} has no member of {variant}",
+            input.archive, kase.test
         )
     })
 }
 
-/// What changed of one variant of a hypercase, by its address `id`, or
+/// What changed of one variant of a case, by its address `id`, or
 /// `None` where nothing did, of the test of the name `test`, as the model
-/// writes it, and `test_id`. `cases` are the report's changes, by input and
+/// writes it, and `test_id`. `hypercases` are the report's changes, by input and
 /// test. Go: memberChange.
 fn member_change(
-    id: &CaseId,
+    id: &HypercaseId,
     test: &str,
     test_id: &TestId,
     b: Side,
     h: Side,
-    cases: &BTreeMap<(&str, &str), &CaseChange>,
+    hypercases: &BTreeMap<(&str, &str), &HypercaseChange>,
 ) -> Option<MemberChange> {
     let variant = id.to_string();
     let variant = variant.as_str();
-    let (from, bcase) = standing_of(b, variant, test);
-    let (to, hcase) = standing_of(h, variant, test);
+    let (from, bhc) = standing_of(b, variant, test);
+    let (to, hhc) = standing_of(h, variant, test);
     let mut mc = MemberChange {
         input: variant.to_owned(),
-        case_id: id.clone(),
-        address: case_address(id, test_id),
+        hypercase_id: id.clone(),
+        address: hypercase_address(id, test_id),
         from: from.to_owned(),
         to: to.to_owned(),
         ..MemberChange::default()
@@ -1432,9 +1431,9 @@ fn member_change(
             break;
         }
     }
-    // A gap can mark a case that doesn't exist, so a case's gap is
+    // A gap can mark a hypercase that doesn't exist, so a hypercase's gap is
     // compared whether it is present or not.
-    if let Some(c) = bcase
+    if let Some(c) = bhc
         && !c.gap.is_empty()
     {
         (
@@ -1444,18 +1443,18 @@ fn member_change(
             mc.from_shared,
         ) = (c.gap.0.clone(), c.misplaced, c.closed, c.shared);
     }
-    if let Some(c) = hcase
+    if let Some(c) = hhc
         && !c.gap.is_empty()
     {
         (mc.to_gap, mc.to_misplaced, mc.to_closed, mc.to_shared) =
             (c.gap.0.clone(), c.misplaced, c.closed, c.shared);
     }
-    if let Some(c) = bcase
+    if let Some(c) = bhc
         && c.present
     {
         mc.from_outcome = c.outcome.clone();
     }
-    if let Some(c) = hcase
+    if let Some(c) = hhc
         && c.present
     {
         mc.to_outcome = c.outcome.clone();
@@ -1481,11 +1480,11 @@ fn member_change(
         let name = id.input().section(DECLINED).to_string();
         mc.declined = bytes(b, &name) != bytes(h, &name);
     }
-    let ranked = cases.get(&(variant, test));
-    if let Some(cc) = ranked {
-        mc.kinds.push(cc.rank.clone());
-        mc.files.extend(cc.files.iter().cloned());
-        mc.inputs = cc.inputs.clone();
+    let ranked = hypercases.get(&(variant, test));
+    if let Some(hc) = ranked {
+        mc.kinds.push(hc.rank.clone());
+        mc.files.extend(hc.files.iter().cloned());
+        mc.inputs = hc.inputs.clone();
     }
     if mc.gap {
         mc.kinds.push(KIND_GAP.to_owned());
@@ -1495,18 +1494,18 @@ fn member_change(
     }
     // A perturbation with no recorded decline may have declined the base,
     // so against it, every standing of a perturbation that made no variant
-    // is the same. One that made no variant in a hypercase the other
+    // is the same. One that made no variant in a case the other
     // revision doesn't have, of an input it doesn't have or under a test it
-    // doesn't reach, is no case at either, so it changed no standing
-    // either. One that the other revision's hypercase has no variant of, a
+    // doesn't reach, is no hypercase at either, so it changed no standing
+    // either. One that the other revision's case has no variant of, a
     // perturbation added or removed there, changed its standing. A standing
-    // that a case records changes with the case, which the report ranks.
+    // that a hypercase records changes with the hypercase, which the report ranks.
     let same = from == to
         || no_variant(from)
             && no_variant(to)
             && (from == STAND_UNRECORDED || to == STAND_UNRECORDED)
-        || b.h.is_none() && from == STAND_NONE && no_variant(to)
-        || h.h.is_none() && no_variant(from) && to == STAND_NONE;
+        || b.kase.is_none() && from == STAND_NONE && no_variant(to)
+        || h.kase.is_none() && no_variant(from) && to == STAND_NONE;
     if !same && ranked.is_none() {
         mc.kinds.push(KIND_STANDING.to_owned());
     }
@@ -1514,34 +1513,34 @@ fn member_change(
     if mc.kinds.is_empty() {
         return None;
     }
-    mc.mark = change_mark(to, bcase, hcase, &mc.kinds).to_owned();
+    mc.mark = change_mark(to, bhc, hhc, &mc.kinds).to_owned();
     Some(mc)
 }
 
 /// The mark of a member's change. It is [`MARK_FAILED`] where the member is
-/// a case at the head that the run fails as committed ([`Case::fails`]):
+/// a hypercase at the head that the run fails as committed ([`Hypercase::fails`]):
 /// its test failed or panicked on it, and no gap marks it, or a gap marks
 /// it and its test passed, a gap that is closed while it stays. Otherwise
-/// it is [`MARK_GAP`] where a gap marks the member's case, whether the case
+/// it is [`MARK_GAP`] where a gap marks the member's hypercase, whether the hypercase
 /// exists or not, at one revision and not the other, or marks it at either
 /// and the change is more than the gap's words: a known gap opened or
-/// moved, or a gap removed. A gap on a case that ran nothing is no known
-/// gap but a misplaced gap ([`Case::misplaced`]), which neither fails the
-/// case nor makes it a known gap, so it counts as none. Otherwise it is
-/// [`MARK_PASSED`]. `to` is the member's standing at the head, `bcase` and
-/// `hcase` its case at the base and at the head, or `None`, and `kinds` its
+/// moved, or a gap removed. A gap on a hypercase that ran nothing is no known
+/// gap but a misplaced gap ([`Hypercase::misplaced`]), which neither fails the
+/// hypercase nor makes it a known gap, so it counts as none. Otherwise it is
+/// [`MARK_PASSED`]. `to` is the member's standing at the head, `bhc` and
+/// `hhc` its hypercase at the base and at the head, or `None`, and `kinds` its
 /// change's kinds. Go: changeMark.
 fn change_mark(
     to: &str,
-    bcase: Option<&Case>,
-    hcase: Option<&Case>,
+    bhc: Option<&Hypercase>,
+    hhc: Option<&Hypercase>,
     kinds: &[String],
 ) -> &'static str {
-    if to == STAND_CASE && hcase.is_some_and(|c| c.present && c.fails) {
+    if to == STAND_HYPERCASE && hhc.is_some_and(|c| c.present && c.fails) {
         return MARK_FAILED;
     }
-    let bg = bcase.is_some_and(|c| !c.gap.is_empty() && !c.misplaced);
-    let hg = hcase.is_some_and(|c| !c.gap.is_empty() && !c.misplaced);
+    let bg = bhc.is_some_and(|c| !c.gap.is_empty() && !c.misplaced);
+    let hg = hhc.is_some_and(|c| !c.gap.is_empty() && !c.misplaced);
     if bg != hg || (bg || hg) && kinds.iter().any(|k| k != KIND_GAP) {
         return MARK_GAP;
     }

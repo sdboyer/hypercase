@@ -76,13 +76,13 @@ th, td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; t
 thead th { background: var(--head); white-space: nowrap; }
 tbody th { font-weight: normal; min-width: 220px; }
 .desc { color: var(--muted); font-size: 0.9em; margin-top: 2px; }
-td.case { min-width: 120px; }
+td.hypercase { min-width: 120px; }
 td.s-passed { background: var(--passed); }
 td.s-failed { background: var(--failed); }
 td.s-panicked { background: var(--panicked); }
 td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
-td.case .outcome { background: transparent; padding: 0; }
+td.hypercase .outcome { background: transparent; padding: 0; }
 td.outcome-changed { box-shadow: inset 0 0 0 2px var(--changed); }
 td.appeared { box-shadow: inset 0 0 0 2px var(--appeared); }
 td.bytes-changed { box-shadow: inset 0 0 0 2px var(--bytes); }
@@ -205,48 +205,48 @@ ul.outputs { padding-left: 18px; }
 <tbody>
 <tr>
 <th scope="row"><span class="input">csv/loop</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">csv/open-quote</span> <span class="stated-flaws"><span class="flaw" title="Some quoted field is never closed.">unterminated</span></span><div class="desc">A quoted field that never closes.</div></th>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes C101; reads unterminated</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes C101; reads unterminated</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">csv/past-xfd</span> <span class="stated-flaws"><span class="flaw" title="Some field that is not empty lies past the sheet&#39;s last column, XFD, or its last row, 1048576.">out-of-range</span></span><div class="desc">A field past the last column, XFD: 16384 commas put 1 in column 16385.</div></th>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes C103; reads out-of-range</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes C103; reads out-of-range</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">csv/prices</span><div class="desc">Two prices and their total, exported as CSV.</div></th>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">csv/stray-quote</span> <span class="stated-flaws"><span class="flaw" title="Some unquoted field holds a quote, or some quoted field has text after its closing quote.">stray-quote</span></span><div class="desc">A quote inside an unquoted field, exported as CSV.</div></th>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes C102; reads stray-quote</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
-<td class="case s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes C102; reads stray-quote</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped import</span></td>
 </tr>
 </tbody>
 </table>
@@ -263,211 +263,211 @@ ul.outputs { padding-left: 18px; }
 <tbody>
 <tr>
 <th scope="row"><span class="input">sheet/divide</span><div class="desc">A1 divides B1 by C1, which is zero.</div></th>
-<td class="case s-passed outcome-changed"><span class="outcome">passed warned</span> <span class="badge">outcome changed</span></td>
-<td class="case s-passed"><span class="outcome">passed div-zero</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed outcome-changed"><span class="outcome">passed warned</span> <span class="badge">outcome changed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed div-zero</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/divide/perturbation/looped/rust</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/divide/perturbation/renamed/rust</span></th>
-<td class="case s-passed outcome-changed"><span class="outcome">passed warned</span> <span class="badge">outcome changed</span></td>
-<td class="case s-passed"><span class="outcome">passed div-zero</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed outcome-changed"><span class="outcome">passed warned</span> <span class="badge">outcome changed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed div-zero</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/empty</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">A1 is a cell file with nothing in it.</div></th>
-<td class="case s-passed appeared"><span class="outcome">passed; codes S101; reads malformed</span> <span class="badge">appeared</span></td>
-<td class="case s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
-<td class="case s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
-<td class="case s-passed appeared"><span class="outcome">passed; codes S101; reads malformed</span> <span class="badge">appeared</span></td>
-<td class="case s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
+<td class="hypercase s-passed appeared"><span class="outcome">passed; codes S101; reads malformed</span> <span class="badge">appeared</span></td>
+<td class="hypercase s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
+<td class="hypercase s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
+<td class="hypercase s-passed appeared"><span class="outcome">passed; codes S101; reads malformed</span> <span class="badge">appeared</span></td>
+<td class="hypercase s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/last-row</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1048576, on the sheet&#39;s last row, refers to itself.</div></th>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/last-row-ref</span> <span class="stated-flaws"><span class="flaw" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">A1 refers to B1048576, on the sheet&#39;s last row, which the sheet lacks.</div></th>
-<td class="case s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/loop</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/loop/perturbation/looped/rust</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/loop/perturbation/renamed/rust</span> <span class="stated-flaws"><span class="flaw kept" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">kept</span></span></span></th>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/missing</span> <span class="stated-flaws"><span class="flaw" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">A1 refers to B1, which the sheet lacks.</div></th>
-<td class="case s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/missing/perturbation/renamed/rust</span> <span class="stated-flaws"><span class="flaw kept" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling <span class="how">kept</span></span></span></th>
-<td class="case s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/negative</span><div class="desc">A1 is a negative number.</div></th>
-<td class="case s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/negative/variant/doubled</span><div class="desc">B1 is twice A1, so a formula refers to the negative number.</div></th>
-<td class="case s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/negative/variant/summed</span><div class="desc">C1 adds A1 to B1, which is 4.</div></th>
-<td class="case s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/negative/perturbation/looped/rust</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/negative/perturbation/renamed/rust</span></th>
-<td class="case s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-failed known-gap"><span class="outcome">failed; codes S101</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/notes</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">A note kept beside the cells, in a file that is not a cell.</div></th>
-<td class="case s-passed bytes-changed"><span class="outcome">passed; codes S101; reads malformed</span> <span class="badge">bytes changed</span></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-passed bytes-changed"><span class="outcome">passed; codes S101; reads malformed</span> <span class="badge">bytes changed</span></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-passed bytes-changed"><span class="outcome">passed; codes S101; reads malformed</span> <span class="badge">bytes changed</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-passed bytes-changed"><span class="outcome">passed; codes S101; reads malformed</span> <span class="badge">bytes changed</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/prices</span><div class="desc">Two prices and their total.</div></th>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/prices/perturbation/looped/rust</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/prices/perturbation/renamed/rust</span></th>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/stray</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">D1 holds a word, which is neither a number nor a formula.</div></th>
-<td class="case s-passed"><span class="outcome">passed; codes S101; reads malformed</span></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S101; reads malformed</span></td>
-<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S101; reads malformed</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S101; reads malformed</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/twice</span><div class="desc">A1 is twice B1.</div></th>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/twice/variant/cycle</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/twice/variant/missing</span> <span class="stated-flaws"><span class="flaw" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">B1 is gone, so A1 refers to a cell that doesn&#39;t exist.</div></th>
-<td class="case s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S202; reads dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/twice/perturbation/looped/rust</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
-<td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
+<td class="hypercase s-stopped"><span class="outcome">stopped resolve</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed; codes S201; reads circular</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/twice/perturbation/renamed/rust</span></th>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
+<td class="hypercase s-passed"><span class="outcome">passed</span></td>
 </tr>
 </tbody>
 </table>

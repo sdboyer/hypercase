@@ -28,11 +28,11 @@ fn messages_of(r: &Run, path: &str) -> String {
 }
 
 /// TestConcurrentInputsMeet: a package that registers concurrent_inputs
-/// runs a corpus's inputs at once. The cases of a and b each wait at a
+/// runs a corpus's inputs at once. The hypercases of a and b each wait at a
 /// meeting until both have come, which they can only where their inputs
-/// run at once. Then a's case fails, and each case writes its values and
-/// its stderr: each case's messages are its own, and the update writes b's
-/// case, to b's archive alone, and nothing of a's, whose case fails.
+/// run at once. Then a's hypercase fails, and each hypercase writes its values and
+/// its stderr: each hypercase's messages are its own, and the update writes b's
+/// hypercase, to b's archive alone, and nothing of a's, whose hypercase fails.
 #[test]
 fn test_concurrent_inputs_meet() {
     run("TestConcurrentInputsMeet", || {
@@ -44,11 +44,11 @@ fn test_concurrent_inputs_meet() {
         let own = |s: &mut Sandbox, r: &Run| {
             let got = messages_of(r, "script/a/echo");
             if !got.contains("a fails on purpose") {
-                s.error(format!("a's case doesn't say it fails:\n{got}"));
+                s.error(format!("a's hypercase doesn't say it fails:\n{got}"));
             }
             let got = messages_of(r, "script/b/echo");
             if got.contains("a fails on purpose") || got.contains("written by a") {
-                s.error(format!("b's case says what a's case did:\n{got}"));
+                s.error(format!("b's hypercase says what a's hypercase did:\n{got}"));
             }
         };
         let r = s.normal("concurrent-meet", &["--test-threads=2"]);
@@ -64,10 +64,10 @@ fn test_concurrent_inputs_meet() {
         s.bytes_are(&format!("{dir}script/b.hypercase/out/echo/stderr.txt"), "written by b\n");
         for p in s.files_under(&format!("{dir}script/b.hypercase")) {
             if String::from_utf8_lossy(&s.read(&p)).contains("written by a") {
-                s.error(format!("the update wrote what a's case did to b's file {p}"));
+                s.error(format!("the update wrote what a's hypercase did to b's file {p}"));
             }
         }
-        s.none_match("/script/a.hypercase/", "the update writes nothing of a's case, which fails");
+        s.none_match("/script/a.hypercase/", "the update writes nothing of a's hypercase, which fails");
         let r = s.normal("concurrent-meet", &["--test-threads=2"]);
         s.fails(&r, &["a fails on purpose"]);
         own(&mut s, &r);
@@ -76,17 +76,17 @@ fn test_concurrent_inputs_meet() {
 }
 
 /// TestConcurrentInputsAsOneAtATime: a package that runs its inputs at once
-/// gives each case the messages, and writes the files, that the package
+/// gives each hypercase the messages, and writes the files, that the package
 /// that runs them one at a time does, byte for byte, in normal runs and
 /// updates, and gives its run's own messages in the same order: the
-/// root-package check's before the cases, an update's note, and the corpus
+/// root-package check's before the hypercases, an update's note, and the corpus
 /// check's after them. The corpus's archives fail, write and are marked by
 /// gaps in each way the run tells apart, with hand-written variants and
 /// perturbations' variants, which run in order after their base.
 ///
 /// Go compares the runs' output by test, since go test prints the messages
 /// of tests that run at once in the order they give them; the Rust run
-/// reports its cases in the order a run of one input at a time does, so
+/// reports its hypercases in the order a run of one input at a time does, so
 /// here the two runs' record streams are the same, in order.
 #[test]
 fn test_concurrent_inputs_as_one_at_a_time() {
@@ -154,7 +154,7 @@ fn test_concurrent_inputs_as_one_at_a_time() {
             }
         }
         on.cat_input("testdata/script/new.txtar");
-        on.cat(&rust_checks(".", "cases"));
+        on.cat(&rust_checks(".", "hypercases"));
         let r = on.normal("concurrent", &[]);
         on.fails(&r, &["echo fails on purpose"]);
         same(&mut on, &r, &off.exec(".", "one-at-a-time", &[], &[]));
@@ -179,7 +179,7 @@ fn test_concurrent_inputs_twice() {
 
 /// The archives of test_view_panic_fails_its_archive, by path: a's view
 /// panics, as does that of c, a later archive, and that of d's variant v,
-/// after d's base's cases. b, and d's base and its variant w, are plain.
+/// after d's base's hypercases. b, and d's base and its variant w, are plain.
 const VIEW_PANICS: &[(&str, &str)] = &[
     (
         "testdata/script/a.txtar",
@@ -269,10 +269,10 @@ fn panicked_in(on: &mut Sandbox, r: &Run, path: &str, panic: &str) {
 
 /// A corpus type's from_view that panics fails the input it panicked on,
 /// and so its archive, and nothing after it in the archive runs: each later
-/// case skips, and so does each later variant, saying why, and an update
+/// hypercase skips, and so does each later variant, saying why, and an update
 /// writes nothing of the archive. The run goes on with the next archive.
 /// The view of a, the first archive, panics, as does that of c, a later
-/// one, and that of d's variant v, after d's base's case ran. A package
+/// one, and that of d's variant v, after d's base's hypercase ran. A package
 /// that runs its inputs at once gives the records one that runs them one at
 /// a time gives, in normal runs and updates, and its updates write the same
 /// files. Go has no counterpart: hypercase makes a Go corpus type's value
@@ -291,9 +291,9 @@ fn test_view_panic_fails_its_archive() {
     let panicked = |input: &str, text: &str| {
         format!("The corpus type {ty}'s from_view panicked on {input}: {text}")
     };
-    let skipped = |case: &str, input: &str| {
+    let skipped = |test: &str, input: &str| {
         format!(
-            "{case}'s case doesn't run, since the corpus type {ty}'s from_view panicked on {input}."
+            "{test}'s hypercase doesn't run, since the corpus type {ty}'s from_view panicked on {input}."
         )
     };
     let threads = ["--test-threads=4"];
@@ -354,7 +354,7 @@ fn test_view_panic_fails_its_archive() {
     for name in ["b", "twice"] {
         let p = format!("{dir}script/{name}.hypercase/out/echo/values.txt");
         if !on.exists(&p) {
-            on.error(format!("the update didn't write echo's case of {name}: {p}"));
+            on.error(format!("the update didn't write echo's hypercase of {name}: {p}"));
         }
     }
     let r = on.normal("view-panics-at-once", &threads);
@@ -364,7 +364,7 @@ fn test_view_panic_fails_its_archive() {
 }
 
 /// The archives of testdata/export/ that
-/// [`test_product_view_panic_fails_its_case`] adds: import makes of a a product
+/// [`test_product_view_panic_fails_its_hypercase`] adds: import makes of a a product
 /// whose view panics, and of b one whose view doesn't.
 const PRODUCT_PANICS: &[(&str, &str)] = &[
     (
@@ -377,9 +377,9 @@ const PRODUCT_PANICS: &[(&str, &str)] = &[
     ),
 ];
 
-/// A file morphism's product type whose from_view panics fails the case
-/// that asks for the product's value, as a case that panics fails, and
-/// nothing else: the input's other cases run, and an update writes the
+/// A file morphism's product type whose from_view panics fails the hypercase
+/// that asks for the product's value, as a hypercase that panics fails, and
+/// nothing else: the input's other hypercases run, and an update writes the
 /// archive. In the update, echo asks first, so it fails, and import, whose
 /// run made the product, passes, and the update writes its product; in the
 /// normal run after it, each of them reads the product, and fails. plain,
@@ -389,8 +389,8 @@ const PRODUCT_PANICS: &[(&str, &str)] = &[
 /// counterpart: hypercase makes a Go product's value itself. The test has
 /// no transcript: it fails on any error it notes.
 #[test]
-fn test_product_view_panic_fails_its_case() {
-    let test = "TestProductViewPanicFailsItsCase";
+fn test_product_view_panic_fails_its_hypercase() {
+    let test = "TestProductViewPanicFailsItsHypercase";
     let (mut on, mut off) = (sandbox(test, "basic"), sandbox(test, "basic"));
     for s in [&mut on, &mut off] {
         for (path, text) in PRODUCT_PANICS {
@@ -443,7 +443,7 @@ fn test_product_view_panic_fails_its_case() {
     on.finish();
 }
 
-/// What [`test_stale_variant_view_panic_fails_its_case`] changes of
+/// What [`test_stale_variant_view_panic_fails_its_hypercase`] changes of
 /// testdata/script/e.txtar's base, once an update has written panicky's
 /// variant of it: its values, and tr/panics, so the variant panicky makes
 /// now panics, and its committed inputs are stale.
@@ -454,17 +454,17 @@ const STALE: (&str, &str) = (
 
 /// A perturbation's variant whose committed inputs differ from what the
 /// perturbation makes now, on which the corpus type's from_view panics: a
-/// normal run, which reads the committed inputs, fails the variant's case
+/// normal run, which reads the committed inputs, fails the variant's hypercase
 /// where it tells what the update does with it, and so stages what the
-/// perturbation makes, as a case that panics fails; an update, which reads
+/// perturbation makes, as a hypercase that panics fails; an update, which reads
 /// what the perturbation makes, stops the archive, as on any input's view
 /// that panics. A package that runs its inputs at once gives the records
 /// one that runs them one at a time gives, and its updates write the same
 /// files. Go has no counterpart: hypercase makes a Go corpus type's value
 /// itself. The test has no transcript: it fails on any error it notes.
 #[test]
-fn test_stale_variant_view_panic_fails_its_case() {
-    let test = "TestStaleVariantViewPanicFailsItsCase";
+fn test_stale_variant_view_panic_fails_its_hypercase() {
+    let test = "TestStaleVariantViewPanicFailsItsHypercase";
     let e = "testdata/script/e.txtar";
     let (mut on, mut off) = (sandbox(test, "basic"), sandbox(test, "basic"));
     for s in [&mut on, &mut off] {

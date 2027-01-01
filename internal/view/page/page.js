@@ -1,20 +1,20 @@
 'use strict';
 // hypercase view: renders the model in the script element #model, and the
-// files of its cases, highlighted when the page was written, in #files.
+// files of its hypercases, highlighted when the page was written, in #files.
 // The matrix has a row for each input and a place across for each test;
 // each input's axes, its variants and its paths, expand into rows, and
 // each test's variants into places beside it, where an axis has more than
 // one member.
-// The side pane shows one case's files. Nothing is fetched. Given a base,
+// The side pane shows one hypercase's files. Nothing is fetched. Given a base,
 // the page starts from what changed since it: it shows the inputs and
-// the tests with a changed hypercase, most significant first,
+// the tests with a changed case, most significant first,
 // as the model orders them, and those with none fold into one summary per
-// axis; the side pane shows a changed case's diff. A switch shows instead
+// axis; the side pane shows a changed hypercase's diff. A switch shows instead
 // the whole matrix: every input and every test either revision has, in the
 // same order, with every fold open, and no fold, and the changes marked.
 // The page opens on the matrix. The other view, a switch away, is the
 // to-do view: the model's lists of what to do about the revision, or the
-// change, a case a line.
+// change, a hypercase a line.
 (function () {
   const M = JSON.parse(document.getElementById('model').textContent);
   const F = JSON.parse(document.getElementById('files').textContent);
@@ -96,22 +96,22 @@
   const inputs = new Map(); // archive → {g, input}
   X.rows.forEach((g, gi) => g.inputs.forEach(i => inputs.set(i.archive, { g: gi, input: i })));
   const sections = new Map(M.archives.map(a => [a.path, new Map(a.sections.map(s => [s.name, s]))]));
-  const caseOf = (c, test) => { const r = rows.get(c); return r ? r.cases.find(x => x.test === test) : undefined; };
+  const hypercaseOf = (c, test) => { const r = rows.get(c); return r ? r.hypercases.find(x => x.test === test) : undefined; };
   const hkey = (archive, test) => archive + '\u0000' + test;
   // ---- cross-checks ----
-  // A cross-check says that the cases of each group of tests it pairs, of
+  // A cross-check says that the hypercases of each group of tests it pairs, of
   // each input, commit the same files: a registered one, of the tests it
   // gives, and one hypercase has built in, of a test of one name in each
   // language that runs it. So it states one relation for each group and
   // each input the group covers, between the hypercases of the group's
   // tests, with a standing. A built-in one over a perturbation's variants
-  // relates each test's case of its own language's variant, so the cases
+  // relates each test's hypercase of its own language's variant, so the hypercases
   // it relates are in rows of their own. CROSS has a cross-check's groups
   // each as a cross-check of its own, with the group's tests and inputs,
   // and the tests as the cross-check gives them, by name or by pattern, as
   // given; the page draws and counts a group as it would a cross-check of
   // those tests. crossCheckAt is the list of the relations, each group's by
-  // a test of the group and the input of its case, and crossChecksOf the
+  // a test of the group and the input of its hypercase, and crossChecksOf the
   // groups that have a test, by the test.
   const CROSS = M.crossChecks.flatMap(cl => cl.groups.map(g => ({ ...cl, given: cl.tests, tests: g.tests, inputs: g.inputs })));
   const tkey = (test, input) => test + '\u0000' + input;
@@ -121,8 +121,8 @@
   // LINK is the sign of a cross-check's standing. The matrix draws it in the
   // entry of each of the cross-check's tests, wherever the test stands. An
   // input a gap exempts from a built-in cross-check has no sign, nor has the
-  // entry of a test whose case a gap marks, which it leaves out. MARKED says
-  // why a built-in cross-check leaves out a case a gap marks.
+  // entry of a test whose hypercase a gap marks, which it leaves out. MARKED says
+  // why a built-in cross-check leaves out a hypercase a gap marks.
   const LINK = { agrees: '=', differs: '≠', unpaired: '?' };
   const MARKED = 'a gap marks the hypercase, or its variant, which says its files are wrong, so it isn’t compared';
   const LINK_WORDS = { agrees: 'the tests commit the same files', differs: 'some file differs', unpaired: 'only some of the tests have a hypercase', exempt: 'gaps leave fewer than two hypercases to compare: a gap marks a test’s hypercase, or its variant, which says its files are wrong, so it isn’t compared' };
@@ -133,28 +133,28 @@
   const BUILT_IN = 'a test of one name is one test, which each language runs, so on each variant it commits the same files in every language that runs it';
   const crossName = cl => `${cl.builtIn ? 'built-in cross-check' : 'cross-check'} ${cl.name}`;
   // inputsOf names the inputs of an input's relation: the one input of its
-  // tests' cases, or each language's variant, which a built-in cross-check
+  // tests' hypercases, or each language's variant, which a built-in cross-check
   // relates across rows. filesOf names the files that differ, the files of a
   // file morphism's product among them.
   const inputsOf = x => andList([...new Set(x.inputs)]);
   const filesOf = x => [...x.detail, ...x.product.map(p => `the product's ${p}`)];
-  // markedOf is the tests whose case a gap marks, which a built-in
+  // markedOf is the tests whose hypercase a gap marks, which a built-in
   // cross-check leaves out of an input's comparison. gapMarks says which
-  // gaps mark the cases of the tests ts, each named by name: a case's own,
+  // gaps mark the hypercases of the tests ts, each named by name: a hypercase's own,
   // or its variant's, a perturbation's variant a gap marks.
   const markedOf = x => x.standing === 'exempt' ? x.detail : x.marked;
   const gapMarks = (x, ts, name) => {
     const own = ts.filter(t => !x.byVariant.includes(t)), byVariant = ts.filter(t => x.byVariant.includes(t));
     return [own.length ? `${fw('a gap marks the hypercase under')} ${own.map(name).join(', ')}` : '', byVariant.length ? `${fw('a gap marks the variant of the hypercase under')} ${byVariant.map(name).join(', ')}` : ''].filter(Boolean).join(' ');
   };
-  // crossCheckStanding is a cross-check's standing over rows, of the cases of
+  // crossCheckStanding is a cross-check's standing over rows, of the hypercases of
   // the tests ts: a row of variants gives its variants, and an input's row
   // every variant of the input. Over one variant, it is the variant's own. Over
   // more, it is theirs together, which differs where one differs, is unpaired
   // where one is and none differs, and otherwise agrees. An input a gap exempts
-  // counts for none, as does a case a gap marks. It is null where the
+  // counts for none, as does a hypercase a gap marks. It is null where the
   // cross-check covers none of them, or exempts each it covers. partners are
-  // the inputs of the relations' other cases that it compares, those of a
+  // the inputs of the relations' other hypercases that it compares, those of a
   // built-in cross-check over a perturbation's variants, that none of the rows
   // gives.
   function crossCheckStanding(rs, ci, ts) {
@@ -176,17 +176,17 @@
   // crossCheckMarks is the relations an entry, en, is in, and their signs: for
   // each cross-check that names a lane's test of a display test the entry is
   // under, the test itself and not a variant of it, the cross-check's standing
-  // over the rows whose cases the entry stands for, of the cases of those of
+  // over the rows whose hypercases the entry stands for, of the hypercases of those of
   // its tests the entry is under, but those of a language whose line in a split
-  // entry stands for no case. A built-in cross-check's relation shows only
-  // where it doesn't agree: an entry drawn once says its languages' cases are
+  // entry stands for no hypercase. A built-in cross-check's relation shows only
+  // where it doesn't agree: an entry drawn once says its languages' hypercases are
   // alike. rel is the relations that show, each a cross-check, its standing and
   // its partners. Each has a sign: a built-in cross-check's in html, and
   // another's, in an entry drawn once, in html once for each name and standing,
   // and in a split one on the line of a language whose test it names under any
   // of the entry's display tests, which lines gives, by language.
   function crossCheckMarks(sp, en) {
-    const none = new Set(en.sides && !en.once ? en.sides.filter(x => noCase(x.c)).map(x => x.lane.lang) : []);
+    const none = new Set(en.sides && !en.once ? en.sides.filter(x => noHypercase(x.c)).map(x => x.lane.lang) : []);
     const ds = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => d.lanes.filter(l => !l.gone && !none.has(l.lang)).map(l => l.test)))];
     const cis = [...new Set(ds.flatMap(t => crossChecksOf.get(t) || []))].sort((a, b) => a - b);
     const rs = relRows(sp.rows, en.sides ? en.sides.map(x => x.c) : [en]);
@@ -214,32 +214,32 @@
   }
   const changes = new Map();
   const memberChanges = new Map(); // archive, test, input → member change
-  if (C) for (const h of C.hypercases) {
+  if (C) for (const h of C.cases) {
     changes.set(hkey(h.archive, h.test), h);
     for (const m of h.members) memberChanges.set(hkey(h.archive, h.test) + '\u0000' + m.input, m);
   }
-  // The cases the view opens, by the address the model gives: each case's,
+  // The hypercases and input views the view opens, by the address the model gives: each hypercase's,
   // at the head, and each variant's input view, by its input; and, given a
-  // base, each change's, whose input or case only the base may have. And
+  // base, each change's, whose input or hypercase only the base may have. And
   // the address of each, by what the view opens.
   const byAddress = new Map(), addresses = new Map();
   const address = (a, sel) => { if (!byAddress.has(a)) { byAddress.set(a, sel); addresses.set(JSON.stringify(sel), a); } };
   for (const r of rows.values()) {
     address(r.input, [r.archive, r.input, '']);
-    for (const c of r.cases) address(c.address, [r.archive, r.input, c.test]);
+    for (const c of r.hypercases) address(c.address, [r.archive, r.input, c.test]);
   }
-  if (C) for (const h of C.hypercases) for (const m of h.members) address(m.address, [h.archive, m.input, h.test]);
+  if (C) for (const h of C.cases) for (const m of h.members) address(m.address, [h.archive, m.input, h.test]);
   const addressOf = sel => addresses.get(JSON.stringify(sel));
-  // The axes each hypercase, input and test expands, those with more than
+  // The axes each case, input and test expands, those with more than
   // one member, as the model says, each by its letter: an input's
   // variants, v, its paths, p, and a test's variants, t. An axis of one
   // member opens nowhere: no handle, level control or click opens it.
   const AXIS = { variants: 'v', paths: 'p', testVariants: 't' };
   const letters = xs => new Set((xs || []).map(x => AXIS[x]));
-  // A hypercase's axes, by its input and its test's key, are those of its
+  // A case's axes, by its input and its test's key, are those of its
   // languages' parts.
   const expands = new Map();
-  X.rows.forEach(g => g.inputs.forEach(i => i.hypercases.forEach((h, ti) => {
+  X.rows.forEach(g => g.inputs.forEach(i => i.cases.forEach((h, ti) => {
     const hk = hkey(i.archive, laneOf.get(X.tests[ti]).k);
     if (!expands.has(hk)) expands.set(hk, new Set());
     letters(h.expands).forEach(a => expands.get(hk).add(a));
@@ -261,7 +261,7 @@
     for (const g of C.testGroups) for (const to of g.tests) testOrder.set(mkey(g.type, to.name), to);
   }
   const goneInputs = new Map(C ? C.inputs.map(i => [i.archive, i]) : []);
-  // A hypercase of an input the head has, in which a variant only the
+  // A case of an input the head has, in which a variant only the
   // base has changed, has more than one member: the head's and that one.
   // It expands its variants, and so does its input. The level control
   // opens variants wherever an input's open, an input only the base has
@@ -322,7 +322,7 @@
   const KIND_DL = k => k === 'appeared' ? 'dl-add' : k === 'disappeared' ? 'dl-del' : 'dl-chg';
   const glyph = (k, n, all) => `<span class="kg ${KIND_DL(k)} ${KIND_CLASS(k)}" title="${esc(n ? `${n} ${n === 1 ? 'variant' : 'variants'}: ${k}` : k)}">${KINDS[k] || '?'}${n > 1 || all && n ? n : ''}</span>`;
   const glyphs = (ks, counted, all) => ks.map(k => counted ? glyph(k.kind, k.n, all) : glyph(k)).join('');
-  // The marks of a change: how its case stands at the head.
+  // The marks of a change: how its hypercase stands at the head.
   const MARKS = { failed: 'failed: the run fails the hypercase', gap: 'a known gap opened or moved, or a gap removed', passed: 'passed' };
   const markDot = (mark, titled = true) => `<i class="dot m-${mark}"${titled ? ` title="${esc(MARKS[mark] || mark)}"` : ''}></i>`;
   const KIND = { base: 'base', variant: 'hand-written variant', perturbation: 'perturbation' };
@@ -398,8 +398,8 @@
   // declined the base, whose variant is missing, or that has no variant
   // and no recorded decline.
   const made = v => !v.declined && !v.missing && !v.unrecorded;
-  // opens reports whether the panel shows a member's case, as the model
-  // says: a case's, one the test's probe skipped, or a stopped one's that a
+  // opens reports whether the panel shows a member's hypercase, as the model
+  // says: a hypercase's, one the test's probe skipped, or a stopped one's that a
   // gap marks or that has files. A hypercase has no member, null, of a
   // variant another language's perturbation makes.
   const opens = m => !!m && !!m.opens;
@@ -427,7 +427,7 @@
   // input's variants with none, where a base is given; show is what the
   // matrix shows there, the changes, with those folded, or the whole
   // matrix, with every fold open.
-  // sel is the case the modal shows, as [archive, input, test], test ""
+  // sel is what the modal shows, as [archive, input, test], test ""
   // for a variant's input view; l and r the stages its handles are at, by
   // ID, null for the path's last two; dm the diff the reader picked for
   // its panes, '' for none yet.
@@ -437,7 +437,7 @@
   const S = { view: 'matrix', show: 'changes', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
   let act = null; // a click the hash asks the page to make once, as it loads
   // The hash is a query: view, matrix where the page shows the matrix;
-  // case, the modal's case by its address, l and r its handles' stages, dm
+  // hypercase, what the modal shows by its address, l and r its handles' stages, dm
   // its diff, and m the matrix's state, as JSON, in the matrix view. Each is encoded as a URI
   // component, so an address's # is %23.
   const Q = (() => { try { return new URLSearchParams(location.hash.slice(1)); } catch (e) { return new URLSearchParams(); } })();
@@ -459,7 +459,7 @@
     }
   } catch (e) { /* a hash this page didn't write */ }
   // isShown reports whether a selection names what the panel shows: an
-  // input's variant that is a member of a test's hypercase whose case the
+  // input's variant that is a member of a test's case whose hypercase the
   // panel shows, or, with no test, a variant that exists.
   const isShown = sel => {
     if (Array.isArray(sel) && sel.length === 3 && memberChanges.has(hkey(sel[0], sel[2]) + '\u0000' + sel[1])) return true;
@@ -468,10 +468,10 @@
     if (vi < 0) return false;
     if (sel[2] === '') return made(f.input.variants[vi]);
     if (!testAt.has(sel[2])) return false;
-    return opens(f.input.hypercases[testAt.get(sel[2])].members[vi]) && !!caseOf(sel[1], sel[2]);
+    return opens(f.input.cases[testAt.get(sel[2])].members[vi]) && !!hypercaseOf(sel[1], sel[2]);
   };
-  if (Q.get('case')) {
-    S.sel = byAddress.get(Q.get('case')) || null;
+  if (Q.get('hypercase')) {
+    S.sel = byAddress.get(Q.get('hypercase')) || null;
     S.l = Q.get('l'); S.r = Q.get('r'); S.dm = Q.get('dm') || '';
   }
   if (!isShown(S.sel)) S.sel = null;
@@ -480,9 +480,9 @@
     if (C) Object.assign(h, { show: S.show, ui: S.ui, ut: S.ut, uv: [...S.uv] });
     const q = [];
     if (S.view === 'todo') q.push('view=todo');
-    // Only a case the model gives an address goes in the link.
+    // Only a hypercase or input view the model gives an address goes in the link.
     if (S.sel && addressOf(S.sel)) {
-      q.push('case=' + encodeURIComponent(addressOf(S.sel)));
+      q.push('hypercase=' + encodeURIComponent(addressOf(S.sel)));
       if (S.l) q.push('l=' + encodeURIComponent(S.l));
       if (S.r) q.push('r=' + encodeURIComponent(S.r));
       if (S.dm) q.push('dm=' + encodeURIComponent(S.dm));
@@ -539,7 +539,7 @@
     // missing, or one with no outcome.
     const cases = X.rows.reduce((n, g) => n + g.inputs.length, 0) * X.testGroups.reduce((n, g) => n + g.tests.length, 0);
     let hypercases = 0;
-    for (const g of X.rows) for (const i of g.inputs) for (const h of i.hypercases) hypercases += h.cases;
+    for (const g of X.rows) for (const i of g.inputs) for (const h of i.cases) hypercases += h.hypercases;
     document.getElementById('top').innerHTML =
       `<h1>${M.rev.commit ? `State at ${revName(M.rev)}` : 'Current state'}</h1><span class="stat">${count(cases, 'case')} · ${count(hypercases, 'hypercase')}</span>` + problems;
   }
@@ -602,11 +602,11 @@
   }
 
   // ---- the layout: the rows and the display tests the matrix shows ----
-  // openAxes returns the axes open for one hypercase, of an input and a
+  // openAxes returns the axes open for one case, of an input and a
   // test by its key: of those it expands, those open for its input, its
   // variants and its paths, and for its test, its variants. An input's
-  // axis is open or closed for every hypercase of the input at once, and a
-  // test's for every hypercase of the test: the header's handle, the level
+  // axis is open or closed for every case of the input at once, and a
+  // test's for every case of the test: the header's handle, the level
   // control and a click on any one of their entries all open and close the
   // same thing. An axis of one member is never open, even where it is open
   // for others: an input can have two paths to one test's group and one to
@@ -721,7 +721,7 @@
           if (all.has(S.align)) out.push({ ...variantRowOf(at, all.get(S.align)), aligned: true });
           continue;
         }
-        // An input's rows are those some hypercase of it opens: its paths
+        // An input's rows are those some case of it opens: its paths
         // under the input, for one that opens its paths and not its
         // variants; its variants, for one that opens them; and their
         // paths under each variant, for one that opens both.
@@ -783,15 +783,15 @@
     return blank;
   }
   // entryFor returns what one row shows under one display test. Where rows
-  // or display tests show for another hypercase's open axis, one whose axis
+  // or display tests show for another case's open axis, one whose axis
   // is closed shows as one entry over them: each of its entries there shows
   // what the row or display test it folds into shows, keyed so the merge rule makes
-  // them one. A hypercase shows its paths under its input where it opens
+  // them one. A case shows its paths under its input where it opens
   // its paths and not its variants, and under each variant where it opens
   // both; it folds over the other's rows. One that shows its paths under
   // its input shows the variants' rows below them as one empty entry, so
   // its total doesn't show twice, unless they continue its input's entry
-  // down every path row, as an unreached hypercase's do. Each lane's entry
+  // down every path row, as an unreached case's do. Each lane's entry
   // is found so, and combine makes them one.
   // sub marks a subtotal, subRow one over a row axis's members and subTest
   // one over a test axis's.
@@ -802,8 +802,8 @@
     if (row.kind === 'ifold') return flat({ kind: 'fold', key: 'fold\u0000rows' });
     if (dtest.fold) return flat({ kind: 'fold', key: 'fold\u0000cols' });
     // An input's fold of its variants with no change is a fold under a
-    // hypercase that opens its variants; under one that doesn't, it
-    // continues the hypercase's entry, as the variants' rows do.
+    // case that opens its variants; under one that doesn't, it
+    // continues the case's entry, as the variants' rows do.
     if (row.kind === 'vfold' && (row.gi || dtest.gone || openAxes(row.input.archive, dtest.k).v)) return flat({ kind: 'fold', key: 'fold\u0000' + row.input.archive });
     // In a row of an input only the base has, or under a test only the
     // base has, each lane shows its change.
@@ -841,7 +841,7 @@
     };
     const lanes = lanesAt(r, dtest);
     // A perturbation's variants of languages the test has no lane in run
-    // no case of the test. Such rows merge along and down.
+    // no hypercase of the test. Such rows merge along and down.
     if (!lanes.length) return flat({ kind: 'nolang', langs: partLangs(r), key: ['nolang', input.archive, r.rk].join('\u0000') });
     let sides = lanes.map(lane => side(k, lane, laneEntry));
     // A lane only the base has shows only where its hypercase changed.
@@ -852,19 +852,19 @@
     c.subRow = s.row; c.subTest = s.dtest; c.sub = s.row || s.dtest;
     return c;
   }
-  // relRow is the row whose cases a row's entry stands for, as a
+  // relRow is the row whose hypercases a row's entry stands for, as a
   // cross-check relates them: a path's row's input's or variant's.
   const relRow = r => r.kind !== 'path' ? r : { ...r, kind: r.v === null ? 'input' : 'variant' };
-  // noCase reports whether an entry stands for no case of its test: one of a
-  // path its hypercase doesn't take, or one whose hypercase's total and paths
+  // noHypercase reports whether an entry stands for no hypercase of its test: one of a
+  // path its hypercase doesn't take, or one whose case's total and paths
   // are above it.
-  const noCase = c => c.kind === 'nottaken' || c.kind === 'away';
-  // relRows are the rows whose cases the entries cs of rows rs stand for, each
-  // row's relRow: none where each entry stands for no case.
-  const relRows = (rs, cs) => cs.some(c => !noCase(c)) ? rs.map(relRow) : [];
+  const noHypercase = c => c.kind === 'nottaken' || c.kind === 'away';
+  // relRows are the rows whose hypercases the entries cs of rows rs stand for, each
+  // row's relRow: none where each entry stands for no hypercase.
+  const relRows = (rs, cs) => cs.some(c => !noHypercase(c)) ? rs.map(relRow) : [];
   // langRel is what the built-in cross-checks of the lanes' tests find of
-  // their cases in rows rs: apart, where one of their relations differs or
-  // is unpaired, or a gap leaves out a lane's case; gapped, the lanes'
+  // their hypercases in rows rs: apart, where one of their relations differs or
+  // is unpaired, or a gap leaves out a lane's hypercase; gapped, the lanes'
   // tests a gap leaves out of a relation, and marked, those it leaves out
   // of every relation they are in.
   function langRel(rs, sides) {
@@ -894,8 +894,8 @@
   }))].sort().join('\u0001');
   // combine makes one entry of a row's lanes' entries, sides: once, as the
   // first lane's, where every lane's draws alike, has the same ownSigns, and a
-  // click on each opens a case alike, and the built-in cross-checks find their
-  // cases alike in the rows that r, the row the entries fold into, stands for;
+  // click on each opens a hypercase alike, and the built-in cross-checks find their
+  // hypercases alike in the rows that r, the row the entries fold into, stands for;
   // and each lane's apart, split, where they don't. Its key is theirs where
   // they share one, and theirs together, each with its lane's language, where
   // they don't; none where a lane's entry has none.
@@ -903,20 +903,20 @@
     if (sides.length === 1) return { ...sides[0].c, sides, once: true };
     const span = { row, rows: [row], dtests: [dtest], langs: [sides.map(x => x.lane.lang)] };
     const rs = relRows([r], sides.map(x => x.c));
-    const faces = sides.map(x => { const e = entryHTML(row, x.ld, x.c, span); return e.cls + '\u0000' + e.body + '\u0000' + (selectsCase(row, x.c) !== null) + '\u0000' + ownSigns(rs, x); });
+    const faces = sides.map(x => { const e = entryHTML(row, x.ld, x.c, span); return e.cls + '\u0000' + e.body + '\u0000' + (selectsHypercase(row, x.c) !== null) + '\u0000' + ownSigns(rs, x); });
     const once = faces.every(f => f === faces[0]) && !langRel(rs, sides).apart;
     const keys = sides.map(x => x.c.key);
     const key = keys.some(x => !x) ? '' : once && keys.every(x => x === keys[0]) ? keys[0] : ['langs', once, ...sides.map(x => x.lane.lang + '\u0002' + x.c.key)].join('\u0001');
     return once ? { ...sides[0].c, sides, once, key } : { kind: 'split', sides, once, key };
   }
-  // subtotal reports whether a hypercase's entry is a subtotal: the entry,
+  // subtotal reports whether a case's entry is a subtotal: the entry,
   // above or before the members an axis it opens shows, that holds its
   // counts over them. By a row axis, row, that is its entry in an input's
   // row, over its variants, or over its paths where they show under the
   // input, and in a variant's row, over the variant's paths; by a test
   // axis, dtest, its entry under a test's total, before the test's
   // variants. r and k are the row and the display test the entry folds
-  // into, and ax the hypercase's open axes. This is the one place the page
+  // into, and ax the case's open axes. This is the one place the page
   // decides where a subtotal is: a row's header takes the subtotal's tint
   // where an entry of its row is one by a row axis, and a test's total's
   // header where an entry under it is one by its test axis.
@@ -929,15 +929,15 @@
   // key.
   function entryAt(row, dtest) {
     const input = row.input;
-    const h = input.hypercases[testAt.get(dtest.test)];
+    const h = input.cases[testAt.get(dtest.test)];
     if (row.kind === 'gone') {
       const m = memberChanges.get(hkey(input.archive, dtest.test) + '\u0000' + row.gone.input);
       if (h.unreached && !m) return { kind: 'unreached', h, key: h.key };
       return { kind: 'gone', h, m, key: '' };
     }
     if (h.unreached) {
-      // A hypercase the head doesn't reach, whose cases the base had, is
-      // where those cases went.
+      // A case the head doesn't reach, whose hypercases the base had, is
+      // where those hypercases went.
       const hk = hkey(input.archive, dtest.test);
       const ch = C && (row.v === null ? changes.get(hk) : memberChanges.get(hk + '\u0000' + input.variants[row.v].input));
       // It shows as one with its own path rows.
@@ -957,18 +957,18 @@
       // morphisms by name, and a hypercase in the language of its test.
       const takes = (hc, lang) => (hc.paths || []).some(p => sameMorphisms(p.morphisms, morphisms.map(x => testIn(x, lang))));
       let c;
-      // A hypercase with no path known from its corpus, as one a case of a
-      // test that doesn't run over the corpus reaches, holds its cases in
+      // A case with no path known from its corpus, as one a hypercase of a
+      // test that doesn't run over the corpus reaches, holds its hypercases in
       // each path row.
       if (morphisms && h.paths && h.paths.length && !takes(h, dtest.lang)) {
         // other: another test of the group takes the path from this input;
         // lang: the test does, in another language.
-        const takers = X.testGroups[dtest.g].tests.flatMap(t => t.langs.filter(l => takes(input.hypercases[testAt.get(l.test)], l.lang)).map(() => t.name));
+        const takers = X.testGroups[dtest.g].tests.flatMap(t => t.langs.filter(l => takes(input.cases[testAt.get(l.test)], l.lang)).map(() => t.name));
         const other = takers.some(x => x !== dtest.name), lang = takers.includes(dtest.name);
         c = { kind: 'nottaken', h, morphisms, other, lang, key: ['nottaken', input.archive, row.v, q, dtest.g, other, lang].join('\u0000') };
       } else c = held(row, dtest, h);
       // An entry with a key of its own merges by it, with the rows above
-      // too; one without, a case's or a total's, merges only with its own
+      // too; one without, a hypercase's or a total's, merges only with its own
       // path's rows, or, where no path from its corpus is known, with
       // every path row.
       if (!c.key && h.paths && !h.paths.length) c.key = ['nopath', input.archive, row.v, dtest.k, dtest.tv].join('\u0000');
@@ -1016,12 +1016,12 @@
       case 'missing': case 'unrecorded': return noVariantWhy(m.standing);
       case 'nooutcome': {
         const v = c.kind === 'member' ? c.v : c.row.input.variants[c.h.members.indexOf(m)];
-        return fw('no outcome') + (m.reason ? ` ${fw('known gap')} ${prose(text(caseOf(v.input, ld.test).gap))}` : '');
+        return fw('no outcome') + (m.reason ? ` ${fw('known gap')} ${prose(text(hypercaseOf(v.input, ld.test).gap))}` : '');
       }
     }
     return '';
   }
-  // unreachedWhy says, as plain text, why a hypercase is unreached.
+  // unreachedWhy says, as plain text, why a case is unreached.
   function unreachedWhy(c, span) {
     if (c.h.unreached === 'type') return `no chain of morphisms goes from ${shortType(X.rows[span.row.g].type)} to ${[...new Set(span.dtests.map(dtest => shortType(X.testGroups[dtest.g].type)))].join(', ')}`;
     return `${new Set(span.dtests.map(dtest => dtest.name)).size === 1 ? 'this test doesn’t' : 'these tests don’t'} run over ${span.row.input.corpus}`;
@@ -1036,22 +1036,22 @@
     if (standing === 'missing') return fw('missing', '', 'the archive holds neither its variant nor a declined section; an update makes one');
     return fw('no variant', '', 'no package owns it, so no archive records whether it declined the base');
   }
-  // caseBody is a case's mark and its outcome: the test's verdict, the
+  // hypercaseBody is a hypercase's mark and its outcome: the test's verdict, the
   // codes of the error it wrote and the verdict's detail, which a matrix
-  // entry shortens. A case that ran nothing has no mark. Its html draws the
+  // entry shortens. A hypercase that ran nothing has no mark. Its html draws the
   // mark's dot unless nodot, as for a change, which draws its own mark.
-  function caseBody(kase, short, ran, nodot) {
+  function hypercaseBody(hc, short, ran, nodot) {
     let mark = 'passed';
-    if (!ran) mark = 'nocase';
-    else if (kase.knownGap) mark = 'gap';
-    else if (kase.fails) mark = 'failed';
-    const codes = (kase.codes || []).join(' ');
+    if (!ran) mark = 'nohypercase';
+    else if (hc.knownGap) mark = 'gap';
+    else if (hc.fails) mark = 'failed';
+    const codes = (hc.codes || []).join(' ');
     // The detail of an outcome that says stopped is a morphism's name; any
     // other's is the project's prose, which a matrix entry shortens.
     let detail = '';
-    if (kase.detail && kase.state === 'stopped') detail = ' ' + nm(kase.detail);
-    else if (kase.detail) detail = short ? ` <span class="det prose" title="${esc(kase.detail)}">${esc(kase.detail)}</span>` : ' ' + prose(esc(kase.detail));
-    return { mark, html: `${nodot ? '' : '<span class="dot"></span>'}${fw(kase.state, 's-' + kase.state)}${codes ? ' ' + nm(codes) : ''}${detail}` };
+    if (hc.detail && hc.state === 'stopped') detail = ' ' + nm(hc.detail);
+    else if (hc.detail) detail = short ? ` <span class="det prose" title="${esc(hc.detail)}">${esc(hc.detail)}</span>` : ' ' + prose(esc(hc.detail));
+    return { mark, html: `${nodot ? '' : '<span class="dot"></span>'}${fw(hc.state, 's-' + hc.state)}${codes ? ' ' + nm(codes) : ''}${detail}` };
   }
   // entryTitle names what an entry spans: its inputs, their variants, and its
   // tests, each with the languages whose lines its entry shows in any row it
@@ -1078,7 +1078,7 @@
     const dtest = ld;
     const title = pre === undefined ? entryTitle(span, c, ld) : pre;
     // Given a base, what has no change reads muted, as an unchanged
-    // hypercase does.
+    // case does.
     const quiet = x => C ? { ...x, cls: x.cls + ' dim', body: `<span class="cb">${x.body}</span>` } : x;
     switch (c.kind) {
       case 'unreached': return quiet({ cls: 'u', body: `<span class="whytext">${why(c, span, ld)}</span>`, title: title + ': unreached: ' + unreachedWhy(c, span) });
@@ -1112,10 +1112,10 @@
       case 'member': {
         const m = c.m;
         let body, cls;
-        if (m.standing === 'case') {
-          const kase = caseOf(c.v.input, dtest.test);
-          const b = caseBody(kase, true, true);
-          body = b.html; cls = `case m-${b.mark}`;
+        if (m.standing === 'hypercase') {
+          const hc = hypercaseOf(c.v.input, dtest.test);
+          const b = hypercaseBody(hc, true, true);
+          body = b.html; cls = `hypercase m-${b.mark}`;
         } else {
           body = why(c, span, ld); cls = `abs st-${m.standing}`;
         }
@@ -1126,11 +1126,11 @@
       case 'total': {
         const h = c.h;
         let body, cls;
-        if (h.cases) {
-          body = `<span class="dot"></span><span class="n">${h.cases}</span>${h.na ? `<span class="nac">· ${h.na} ${fw('n/a')}</span>` : ''}`;
+        if (h.hypercases) {
+          body = `<span class="dot"></span><span class="n">${h.hypercases}</span>${h.na ? `<span class="nac">· ${h.na} ${fw('n/a')}</span>` : ''}`;
           cls = `agg m-${h.mark}`;
         } else if (h.standing) {
-          // Its variants that exist hold no case for one reason, which it
+          // Its variants that exist hold no hypercase for one reason, which it
           // gives; it shows apart where the page opens them.
           body = why({ ...c, row }, span, ld); cls = `abs st-${h.standing}`;
         } else {
@@ -1150,8 +1150,8 @@
   // its body and its title. An entry drawn once shows its first lane's,
   // its title naming the languages it stands for. A split one shows each
   // lane's on a line of its own, after the lane's language, which opens
-  // the lane's case where laneCase gives one, and with the words not
-  // compared where a gap leaves the lane's case out; its title says why
+  // the lane's hypercase where laneHypercase gives one, and with the words not
+  // compared where a gap leaves the lane's hypercase out; its title says why
   // its lanes show apart.
   function faceHTML(r, en, sp, lk) {
     if (!en.sides) return entryHTML(r, sp.dtests[0], en, sp);
@@ -1161,42 +1161,42 @@
       return sp.langs.some(ls => ls.length > 1) ? { ...e, title: `${e.title} · the same in each` } : e;
     }
     // What the built-in cross-checks find is of the lanes whose lines
-    // stand for cases, as an entry's signs are.
-    const cased = en.sides.filter(x => !noCase(x.c));
-    const rs = relRows(sp.rows, en.sides.map(x => x.c)), rel = langRel(rs, cased);
+    // stand for hypercases, as an entry's signs are.
+    const hypercased = en.sides.filter(x => !noHypercase(x.c));
+    const rs = relRows(sp.rows, en.sides.map(x => x.c)), rel = langRel(rs, hypercased);
     const lines = en.sides.map(x => {
       const e = entryHTML(r, x.ld, x.c, sp, x.lane.lang);
-      const cs = laneCase(r, x);
+      const cs = laneHypercase(r, x);
       const lang = cs !== null ? `<button class="fwact" ${data('open', [r.input.archive, cs, x.ld.test])} title="its hypercase in ${esc(x.lane.lang)}">${esc(x.lane.lang)}</button>` : fw(x.lane.lang, 'lang');
       const out = rel.marked.has(x.ld.test) ? ' ' + fw('not compared', '', MARKED) : '';
       return { e, html: `<div class="side ${e.cls}" title="${esc(e.title)}">${lang} ${e.body}${out}${lk.lines.get(x.lane.lang) || ''}</div>` };
     });
-    // Why: what the built-in cross-checks found where the lanes' cases differ
-    // or some have none, the lanes whose case a gap leaves out, that the
-    // cross-checks each language registers mark its case otherwise, or else
+    // Why: what the built-in cross-checks found where the lanes' hypercases differ
+    // or some have none, the lanes whose hypercase a gap leaves out, that the
+    // cross-checks each language registers mark its hypercase otherwise, or else
     // that the lanes show otherwise, as a change in one language alone does.
-    const ts = cased.map(x => x.ld.test);
+    const ts = hypercased.map(x => x.ld.test);
     const found = [...new Set(ts.flatMap(t => crossChecksOf.get(t) || []))].filter(ci => CROSS[ci].builtIn)
       .map(ci => crossCheckStanding(rs, ci, ts.filter(t => CROSS[ci].tests.includes(t)))).filter(st => st && st.standing !== 'agrees').map(st => st.title);
-    const out = cased.filter(x => rel.gapped.has(x.ld.test)).map(x => x.lane.lang);
+    const out = hypercased.filter(x => rel.gapped.has(x.ld.test)).map(x => x.lane.lang);
     if (out.length) found.push(`the built-in cross-check leaves out ${andList(out)}, as a gap marks ${out.length === 1 ? 'its hypercase' : 'each one’s hypercase'}, or its variant`);
-    if (new Set(cased.map(x => ownSigns(rs, x))).size > 1) found.push('the cross-checks each language registers mark its hypercase otherwise');
+    if (new Set(hypercased.map(x => ownSigns(rs, x))).size > 1) found.push('the cross-checks each language registers mark its hypercase otherwise');
     if (!found.length) found.push(`${andList(langs)} differ here`);
     const x0 = en.sides[0];
     const changed = lines.some(l => /\bchanged\b/.test(l.e.cls));
     return { cls: 'split' + (changed ? ' changed' : ''), body: lines.map(l => l.html).join(''), title: `${entryTitle(sp, x0.c, x0.ld)} · ${found.join('; ')}\n${lines.map(l => l.e.title).join('\n')}` };
   }
-  const STAND = { case: 'hypercase', na: 'n/a', stopped: 'stopped', nooutcome: 'no outcome', declined: 'declined', missing: 'missing', unrecorded: 'no variant', none: 'absent', unreached: 'unreached' };
+  const STAND = { hypercase: 'hypercase', na: 'n/a', stopped: 'stopped', nooutcome: 'no outcome', declined: 'declined', missing: 'missing', unrecorded: 'no variant', none: 'absent', unreached: 'unreached' };
   const standText = s => STAND[s] || s;
   function totalHTML(h) {
-    return count(h.cases, 'hypercase') + (h.gaps ? ` · ${h.gaps} ${fw(h.gaps === 1 ? 'known gap' : 'known gaps', 'gap')}` : '') + (h.failed ? ` · ${h.failed} ${fw('failed', 'bad')}` : '') + (h.na ? ` · ${h.na} ${fw('n/a')} ${fw('not counted')}` : '');
+    return count(h.hypercases, 'hypercase') + (h.gaps ? ` · ${h.gaps} ${fw(h.gaps === 1 ? 'known gap' : 'known gaps', 'gap')}` : '') + (h.failed ? ` · ${h.failed} ${fw('failed', 'bad')}` : '') + (h.na ? ` · ${h.na} ${fw('n/a')} ${fw('not counted')}` : '');
   }
   function totalTitle(h) {
-    return `: ${plural(h.cases, 'hypercase')}` + (h.gaps ? ` · ${plural(h.gaps, 'known gap')}` : '') + (h.failed ? ` · ${h.failed} failed` : '') + (h.na ? ` · ${h.na} n/a, not counted` : '');
+    return `: ${plural(h.hypercases, 'hypercase')}` + (h.gaps ? ` · ${plural(h.gaps, 'known gap')}` : '') + (h.failed ? ` · ${h.failed} failed` : '') + (h.na ? ` · ${h.na} n/a, not counted` : '');
   }
-  // totalChange draws a hypercase's change: its mark, and its members'
+  // totalChange draws a case's change: its mark, and its members'
   // kinds, each with how many members have it; totalWords says it, with
-  // how many of its members are a case at the head alone, at the base
+  // how many of its members are a hypercase at the head alone, at the base
   // alone, at both and at neither.
   const totalChange = ch => `${markDot(ch.mark)}${glyphs(ch.kinds, true)}`;
   function totalWords(ch) {
@@ -1206,7 +1206,7 @@
   // outcomeHTML is an outcome as an entry shows it, from its file on one
   // line: the verdict as a word, and its detail, a stopped one's morphism
   // as a name; then the codes of the error it wrote, as names. It leaves
-  // out the reads, which a case's reads entry gives.
+  // out the reads, which a hypercase's reads entry gives.
   function outcomeHTML(o) {
     const [first, ...rest] = o.split('; ');
     const at = first.indexOf(' '), state = at < 0 ? first : first.slice(0, at), detail = at < 0 ? '' : first.slice(at + 1);
@@ -1226,12 +1226,12 @@
     return `${markDot(m.mark)}${glyphs(m.kinds)} ${what}`;
   }
   // changeText says what changed of a member, as plain text; changeHTML
-  // as HTML, with a gap's links. A gap on a case that ran
+  // as HTML, with a gap's links. A gap on a hypercase that ran
   // nothing isn't a known gap: it is misplaced, a problem with the archive;
-  // one on a case whose test passed marks a closed gap.
+  // one on a hypercase whose test passed marks a closed gap.
   const changeText = m => changeWords(m, false);
   const changeHTML = m => changeWords(m, true);
-  // bare leaves out the change's mark and its files, as a case's view
+  // bare leaves out the change's mark and its files, as a hypercase's view
   // shows its mark in words and its files in its panes.
   function changeWords(m, html, bare) {
     const w = (t, cls, title) => html ? fw(t, cls, title) : t; // a framework word
@@ -1270,7 +1270,7 @@
     // One merge rule: under a display test, a run of entries with the same
     // key shows as one, and, next to each other, runs with the same key over
     // the same rows show as one. A display test's runs depend on its entries
-    // alone, so no neighbour's rows cut a hypercase's entry in two. run is
+    // alone, so no neighbour's rows cut a case's entry in two. run is
     // the height of the run an entry starts, or 0 for one that continues
     // the entry above.
     const run = drows.map(() => dtests.map(() => 0));
@@ -1392,13 +1392,13 @@
         // its rows, whatever stands beside it.
         const lk = crossCheckMarks(sp, c);
         const { cls, body, title } = faceHTML(r, c, sp, lk);
-        // The panel's case is outlined in the entry a click on which shows
+        // The panel's hypercase is outlined in the entry a click on which shows
         // it, or, where the input's variants are closed or its variant's
         // row doesn't show, in the input's: in an entry of its test, drawn
         // once for its languages or with its own language's line.
         const sel = S.sel && r.input && S.sel[0] === r.input.archive && c.sides && c.sides.some(x => {
           if (S.sel[2] !== x.ld.test) return false;
-          const cs = selectsCase(r, x.c);
+          const cs = selectsHypercase(r, x.c);
           return cs !== null ? S.sel[1] === cs : x.c.kind === 'total' && r.kind === 'input' && (!openAxes(r.input.archive, dtest.k).v || !shownInputs.has(S.sel[1]));
         }) ? ' sel' : '';
         const acts = !!clickAction(r, dtest, c, sp.dtests);
@@ -1416,7 +1416,7 @@
       html += '</tr>';
     });
     html += '</tbody></table>';
-    if (C && !C.hypercases.length) html = `<p class="hint">No case changed from ${side('before')} to ${side('after')}.${whole() ? '' : ' The inputs and the tests fold below; each fold opens.'}</p>` + html;
+    if (C && !C.cases.length) html = `<p class="hint">No case changed from ${side('before')} to ${side('after')}.${whole() ? '' : ' The inputs and the tests fold below; each fold opens.'}</p>` + html;
     if (S.mode === 'align' && !S.align) html = '<p class="hint">Pick a variant above: its row in every input that has it shows, aligned.</p>' + html;
     document.getElementById('matrix').innerHTML = html;
   }
@@ -1572,7 +1572,7 @@
   }
 
   // renderLegend lists what the matrix draws, one entry a line, in
-  // groups: the result, of a hypercase or after a change; what changed;
+  // groups: the result, of a case or after a change; what changed;
   // and what the matrix shows.
   function renderLegend() {
     // Each item has its key, its term and its words in that order, the
@@ -1629,14 +1629,14 @@
   }
 
   // ---- the to-do view: what to do about the revision, or the change ----
-  // The model's lists, in its order, each a section of its groups, a case
-  // a line. A case's line opens it in the modal at the handles the model
+  // The model's lists, in its order, each a section of its groups, a hypercase
+  // a line. A hypercase's line opens it in the modal at the handles the model
   // gives it, and a disclosure shows its prose. The page orders, groups
   // and counts nothing itself: the model's Todo does.
   const T = M.todo || { lists: [] };
-  const todoBy = new Map(); // a to-do case's address → the case
-  for (const l of T.lists) for (const g of l.groups || []) for (const c of g.cases) if (c.address) todoBy.set(c.address, c);
-  // In the to-do view, a link to a case of the lists that names no handles
+  const todoBy = new Map(); // a to-do hypercase's address → the hypercase
+  for (const l of T.lists) for (const g of l.groups || []) for (const c of g.hypercases) if (c.address) todoBy.set(c.address, c);
+  // In the to-do view, a link to a hypercase of the lists that names no handles
   // opens it at its line's.
   if (S.view === 'todo' && S.sel && !Q.get('l') && !Q.get('r') && todoBy.has(addressOf(S.sel))) {
     const c = todoBy.get(addressOf(S.sel));
@@ -1655,7 +1655,7 @@
     problems: ['problems with the corpus', PROBLEMS],
     gaps: ['known gaps', 'Each hypercase’s test fails, and a gap marks it, or a gap marks a perturbation’s variant itself, by the issue the gap names.'],
   };
-  // openTodo opens a to-do case in the modal at its handles.
+  // openTodo opens a to-do hypercase in the modal at its handles.
   function openTodo(c) {
     const sel = byAddress.get(c.address);
     if (!sel) return;
@@ -1666,11 +1666,11 @@
   const changeOf = c => memberChanges.get(hkey(c.archive, c.test || c.tests[0]) + '\u0000' + c.input);
   const issueHTML = s => s ? linked(s) : '';
   const shade = (cls, h) => `<span class="sh ${cls}">${h}</span>`;
-  // stateHTML is what a case's line says of it in its list and group:
+  // stateHTML is what a hypercase's line says of it in its list and group:
   // only what the line's place doesn't say already.
   function stateHTML(l, g, c) {
-    const kase = c.test ? caseOf(c.input, c.test) : null;
-    const codes = () => kase && kase.codes.length ? kase.codes.map(nm).join(' ') : '';
+    const hc = c.test ? hypercaseOf(c.input, c.test) : null;
+    const codes = () => hc && hc.codes.length ? hc.codes.map(nm).join(' ') : '';
     switch (l.kind) {
       case 'approve': {
         const mc = changeOf(c);
@@ -1692,31 +1692,31 @@
       }
       case 'failed': case 'gaps': return codes();
       case 'closed': return issueHTML(c.issue);
-      case 'misplaced': return kase && kase.state === 'stopped' ? `${fw('stopped', 's-stopped')} at ${nm(kase.detail)}` : kase ? fw(kase.state, 's-' + kase.state) : '';
+      case 'misplaced': return hc && hc.state === 'stopped' ? `${fw('stopped', 's-stopped')} at ${nm(hc.detail)}` : hc ? fw(hc.state, 's-' + hc.state) : '';
       default: return '';
     }
   }
-  // proseHTML is what a case's disclosure shows: the change in words, its
+  // proseHTML is what a hypercase's disclosure shows: the change in words, its
   // outcome in words, or its gap; or "" where it has nothing to
   // show.
   function proseHTML(l, c) {
-    const kase = c.test ? caseOf(c.input, c.test) : null;
+    const hc = c.test ? hypercaseOf(c.input, c.test) : null;
     switch (l.kind) {
       case 'approve': { const mc = changeOf(c); return mc ? changeWords(mc, true, true) + (c.tests ? ` <span class="what">under ${c.tests.map(nm).join(', ')}</span>` : '') : ''; }
-      case 'failed': return kase ? outcomeWords(kase, c.standing === 'case', c.test) : '';
+      case 'failed': return hc ? outcomeWords(hc, c.standing === 'hypercase', c.test) : '';
       case 'closed': case 'gaps': {
         // An item with no test is a perturbation's variant, whose row has
         // the gap.
-        const gap = c.test ? kase && kase.gap : (rows.get(c.input) || {}).gap;
+        const gap = c.test ? hc && hc.gap : (rows.get(c.input) || {}).gap;
         return gap ? prose(text(gap)) : '';
       }
-      case 'misplaced': return kase ? `${prose(text(kase.gap))}<div class="where">${fw('at')} ${nm(c.where)}</div>` : '';
+      case 'misplaced': return hc ? `${prose(text(hc.gap))}<div class="where">${fw('at')} ${nm(c.where)}</div>` : '';
       default: return '';
     }
   }
   // disclosure is a line's button that shows or hides its prose.
   const disclosure = (key, open) => `<button class="tdisc" data-tp="${esc(key)}" aria-expanded="${open}" title="${open ? 'hide' : 'show'} what it says">${open ? '▾' : '▸'}</button>`;
-  function caseLine(l, g, c) {
+  function hypercaseLine(l, g, c) {
     const key = c.key, p = proseHTML(l, c), open = !!p && S.tp.has(key);
     const at = S.sel && c.address && addressOf(S.sel) === c.address;
     const name = c.address ? `<button class="name" data-todo="${esc(c.address)}">${esc(c.name)}</button>` : nm(c.name);
@@ -1732,10 +1732,10 @@
   // group: a kind of change, shaded as the delta it is; an outcome's
   // state; or the issue its gaps name.
   // The failing list's failed group, and the no outcome list's group of
-  // cases with no outcome, which the list's title names, have none.
+  // hypercases with no outcome, which the list's title names, have none.
   function groupHead(l, g) {
     if (l.kind === 'failed' && g.kind === 'failed' || l.kind === 'nooutcome' && g.kind === 'nooutcome') return '';
-    const n = ` <span class="tn">${g.cases.length}</span>`;
+    const n = ` <span class="tn">${g.hypercases.length}</span>`;
     switch (l.kind) {
       case 'approve': return `<h3 class="tgh">${fw(g.kind, KIND_DL(g.kind))}${n}</h3>`;
       case 'failed': return `<h3 class="tgh">${fw(g.kind === 'skipped' ? 'skipped with no probe' : g.kind, 's-' + g.kind)}${n}</h3>`;
@@ -1762,7 +1762,7 @@
       `<div class="it"><span class="c-d"></span><span class="c-in">${nm(c.input)}</span><span class="c-v">${nm(c.test)}</span><span class="c-s">${fw(c.rank, KIND_DL(c.rank))} ` +
       c.files.map(f => `<code class="${DL(f.how)}" title="${esc(f.how)}">${esc(f.path)}</code>`).join(' ') +
       (c.inputs ? ` <span class="${DL(c.inputs)}">${fw('its inputs file')}</span>` : '') + '</span></div>').join('') + '</div>';
-    else body = `<div class="titems">${(l.groups || []).map(g => groupHead(l, g) + g.cases.map(c => caseLine(l, g, c)).join('')).join('')}</div>`;
+    else body = `<div class="titems">${(l.groups || []).map(g => groupHead(l, g) + g.hypercases.map(c => hypercaseLine(l, g, c)).join('')).join('')}</div>`;
     return `<section class="tl tl-${esc(l.kind)}" id="tl-${esc(l.kind)}" aria-label="${esc(title)}">` +
       `<h2 class="th"><span class="tt">${esc(title)}</span> <span class="tn">${l.n}</span> <button class="twhy" data-tw="${esc(l.kind)}" aria-expanded="${wopen}" title="${wopen ? 'hide' : 'show'} what it means">?</button></h2>` +
       (wopen ? `<p class="tw what">${esc(why)}</p>` : '') + body + '</section>';
@@ -1782,7 +1782,7 @@
       `<div class="tlists">${T.lists.map(listHTML).join('')}</div>`;
   }
 
-  // ---- popovers: what the headers declare, an entry's cases, problems ----
+  // ---- popovers: what the headers declare, an entry's hypercases, problems ----
   const STATEMENT = { func: 'from a function', positions: 'from Positions', all: 'all inputs', none: 'no source of ranges' };
   function inputPop(archive) {
     const f = inputs.get(archive);
@@ -1818,10 +1818,10 @@
     let probe = '';
     if (c.kind === 'morphism') probe = fw('none', '', 'a morphism has none');
     else probe = c.probe ? fw('yes', '', 'a variant it says isn’t for the test is n/a') : fw('none');
-    // The reasons the probe gave, each with how many cases it skipped for
+    // The reasons the probe gave, each with how many hypercases it skipped for
     // it.
     const reasons = new Map();
-    for (const cp of M.corpora) for (const r of cp.rows) for (const x of r.cases) {
+    for (const cp of M.corpora) for (const r of cp.rows) for (const x of r.hypercases) {
       if (x.test === name && x.present && x.state === 'skipped') reasons.set(x.detail, (reasons.get(x.detail) || 0) + 1);
     }
     if (reasons.size) probe += `<div>${fw('skipped')} ` + [...reasons].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([d, n]) => `${d ? prose(esc(d)) : fw('with no reason')} (${n})`).join(', ') + '</div>';
@@ -1845,17 +1845,17 @@
       (c.file ? `<h4>${fw('product')}</h4>${outs(c.productFiles, c.productDir)}` : '');
   }
   // drillPop lists the members of an input's hypercases under one or more
-  // tests, each a language's, those of one merged entry: each case, and
+  // tests, each a language's, those of one merged entry: each hypercase, and
   // why each other member is none.
   function drillPop(archive, tests) {
     const f = inputs.get(archive);
     if (!tests.length) return '';
     let html = '';
     for (const test of tests) {
-      // An input or a test only the base has lists its hypercase's changes
+      // An input or a test only the base has lists its case's changes
       // alone.
       if (!f || !testAt.has(test)) { html += C ? changesPop(archive, test) : ''; continue; }
-      const h = f.input.hypercases[testAt.get(test)], lane = laneOf.get(test);
+      const h = f.input.cases[testAt.get(test)], lane = laneOf.get(test);
       html += `<h3>${nm(inputLabel(f.input))} × ${nm(lane.name)}${manyLangs ? ' ' + fw(lane.lang, 'lang') : ''}</h3><p>${h.unreached ? fw('unreached') : totalHTML(h)}</p><ul class="drill">`;
       // Given a base, the members that changed come first, each with its
       // change, in words, in the order the input's rows show them, the
@@ -1868,13 +1868,13 @@
         const since = ch ? `<div class="since">${changeHTML(ch)}</div>` : '';
         const badge = ch ? `${markDot(ch.mark)}${glyphs(ch.kinds)} ` : '';
         const open = opens(m) || ch ? data('open', [archive, v.input, test]) : '';
-        if (m.standing === 'case') {
-          const b = caseBody(caseOf(v.input, test), false, true, !!ch);
+        if (m.standing === 'hypercase') {
+          const b = hypercaseBody(hypercaseOf(v.input, test), false, true, !!ch);
           items.push({ ch, c: v.input, html: `<li class="${ch ? '' : 'm-' + b.mark}">${badge}${vlabel(v, open)} ${b.html}${since}</li>` });
           return;
         }
         const why = m.standing === 'stopped' ? `${fw('stopped at')} ${nm(m.reason)}` : m.standing === 'declined' ? `${fw('declined')} ${declinedText(m.reason)}` :
-          m.standing === 'missing' || m.standing === 'unrecorded' ? noVariantWhy(m.standing) : m.standing === 'nooutcome' && m.reason ? `${fw('no outcome')} ${fw('known gap')} ${prose(text(caseOf(v.input, test).gap))}` :
+          m.standing === 'missing' || m.standing === 'unrecorded' ? noVariantWhy(m.standing) : m.standing === 'nooutcome' && m.reason ? `${fw('no outcome')} ${fw('known gap')} ${prose(text(hypercaseOf(v.input, test).gap))}` :
           fw(standText(m.standing)) + (m.reason ? ' ' + prose(esc(m.reason)) : '');
         items.push({ ch, c: v.input, html: `<li class="${ch ? '' : 'muted'}">${badge}${vlabel(v, open)} ${why}${since}</li>` });
       });
@@ -1890,7 +1890,7 @@
     }
     return html;
   }
-  // changesPop lists a hypercase's changes, where its input or its test
+  // changesPop lists a case's changes, where its input or its test
   // is only the base's: each member that changed, with its change, which
   // opens its diff.
   function changesPop(archive, test) {
@@ -1906,12 +1906,12 @@
   }
   // crossCheckPop says what a cross-check relates and compares, how many inputs
   // have each standing, and which inputs differ or are unpaired, each with the
-  // files that differ or the tests that have no case, an input of a built-in
+  // files that differ or the tests that have no hypercase, an input of a built-in
   // cross-check that differs where some tests have none with both, and, of a
   // built-in one, which inputs a gap exempts, with the tests whose gaps exempt
-  // them, and of those that differ or are unpaired, the tests whose case a gap
-  // marks, which it leaves out, each with the gap that marks it, the case's own
-  // or its variant's. A test's name beside an input opens its case, of its own
+  // them, and of those that differ or are unpaired, the tests whose hypercase a gap
+  // marks, which it leaves out, each with the gap that marks it, the hypercase's own
+  // or its variant's. A test's name beside an input opens its hypercase, of its own
   // language's variant where a built-in cross-check relates variants across
   // rows.
   function crossCheckPop(i) {
@@ -1920,9 +1920,9 @@
     const of = st => cl.inputs.filter(x => x.standing === st);
     const counts = ['agrees', 'differs', 'unpaired'].map(st => `${linkMark(st)} ${of(st).length} ${fw(st, '', LINK_WORDS[st])}`).join(' · ') +
       (cl.builtIn ? ` · ${of('exempt').length} ${fw('exempt', '', LINK_WORDS.exempt)}` : '');
-    const kase = (x, t) => { const k = cl.tests.indexOf(t), r = rows.get(x.inputs[k]); return r && caseOf(x.inputs[k], t) ? `<button class="link" ${data('open', [r.archive, x.inputs[k], t])}>${esc(t)}</button>` : nm(t); };
-    const cases = x => cl.tests.map(t => kase(x, t)).join(' ');
-    const marks = x => x.marked.length ? ' ' + gapMarks(x, x.marked, t => kase(x, t)) : '';
+    const hc = (x, t) => { const k = cl.tests.indexOf(t), r = rows.get(x.inputs[k]); return r && hypercaseOf(x.inputs[k], t) ? `<button class="link" ${data('open', [r.archive, x.inputs[k], t])}>${esc(t)}</button>` : nm(t); };
+    const hypercases = x => cl.tests.map(t => hc(x, t)).join(' ');
+    const marks = x => x.marked.length ? ' ' + gapMarks(x, x.marked, t => hc(x, t)) : '';
     const list = (st, line) => of(st).length ? `<h4>${fw(st)}</h4><ul class="drill">` + of(st).map(line).join('') + '</ul>' : '';
     return `<h3>${nm(cl.name)} ${fw('cross-check', '', 'tests whose hypercases of each input commit the same files')}${cl.builtIn ? ' ' + fw('built in', '', BUILT_IN) : ''}</h3>` +
       (cl.builtIn ? `<p class="what">hypercase has it built in: ${esc(BUILT_IN)}. A normal run fails where they differ, leaving out each hypercase a gap marks, or whose variant a gap marks.</p>` : plain(cl.description) ? `<p>${prose(text(cl.description))}</p>` : '') +
@@ -1933,9 +1933,9 @@
         ['compares', cl.files.length ? cl.files.map(nm).join(', ') : fw('every file', '', cl.builtIn ? 'each file a hypercase commits, its outcome, its inputs file and a file morphism’s product among them' : 'each file a hypercase commits, its outcome and its inputs file among them')],
         ['inputs', counts],
       ]) +
-      list('differs', x => `<li>${linkMark('differs')} ${nm(inputsOf(x))} ${fw('in')} ${filesOf(x).map(nm).join(', ')}${x.unwritten.length ? ` ${fw('no hypercase under')} ${x.unwritten.map(nm).join(', ')}` : ''}${marks(x)}<div class="since">${cases(x)}</div></li>`) +
+      list('differs', x => `<li>${linkMark('differs')} ${nm(inputsOf(x))} ${fw('in')} ${filesOf(x).map(nm).join(', ')}${x.unwritten.length ? ` ${fw('no hypercase under')} ${x.unwritten.map(nm).join(', ')}` : ''}${marks(x)}<div class="since">${hypercases(x)}</div></li>`) +
       list('unpaired', x => `<li>${linkMark('unpaired')} ${nm(inputsOf(x))} ${fw('no hypercase under')} ${x.detail.map(nm).join(', ')}${marks(x)}</li>`) +
-      list('exempt', x => `<li>${nm(inputsOf(x))} ${gapMarks(x, x.detail, t => kase(x, t))}</li>`);
+      list('exempt', x => `<li>${nm(inputsOf(x))} ${gapMarks(x, x.detail, t => hc(x, t))}</li>`);
   }
   // findingsPop lists the corpus checks whose findings changed, each with
   // its findings only at the base and only at the head.
@@ -1990,7 +1990,7 @@
     pop.style.top = Math.max(8, Math.min(top, innerHeight - hgt - 8)) + 'px';
   }
 
-  // ---- the case view: one case's stages, in a modal ----
+  // ---- the hypercase view: one hypercase's stages, in a modal ----
   const plainMark = (archive, section) => {
     const s = sections.get(archive) && sections.get(archive).get(section);
     const f = (F[archive] || {})[section];
@@ -2005,7 +2005,7 @@
     const f = (F[archive] || {})[section];
     if (!s) return `<p>${fw('no such section')}</p>`;
     // A section the loader drops is left out, but for an inputs file a
-    // case lists among its files, which the page holds.
+    // hypercase lists among its files, which the page holds.
     if (s.dropped && !f) return `<p>${fw('left out')} <button class="link" ${data('pop', ['problems'])}>a problem</button></p>`;
     if (s.base64) return `<p>${fw(`${atob(s.data).length} bytes, not UTF-8`)}</p>`;
     if (!f) return `<p>${fw('not shown')}</p>`;
@@ -2037,8 +2037,8 @@
     for (const [a, b] of d.added) for (let n = a; n <= b; n++) markLine(marks, n, 'd-add');
     for (const r of d.removed) marks.removed.set(r.at, [...(marks.removed.get(r.at) || []), ...r.lines]);
   };
-  // diffHTML is a changed file of a case whose input only the base has,
-  // or of a case only the base has: its diff from the base, what changed in its reverse
+  // diffHTML is a changed file of a hypercase whose input only the base has,
+  // or of a hypercase only the base has: its diff from the base, what changed in its reverse
   // map, and the input lines it comes from, as the report shows them.
   const lineHTML = l => `<span class="d-${esc(l.kind)}">${esc(l.text)}</span>`;
   const statHTML = x => x.unaligned ? fw('partly unaligned') : `<span class="add">+${x.added}</span> <span class="del">−${x.removed}</span>`;
@@ -2053,13 +2053,13 @@
     return html + '</details>';
   }
   const CLOSE = '<button class="link close" data-close="1" title="close (Esc)">×</button>';
-  // goneCaseHTML is the view of a change whose input the head doesn't have,
-  // or whose case it doesn't: what changed, and the files' diffs, with no
+  // goneHypercaseHTML is the view of a change whose input the head doesn't have,
+  // or whose hypercase it doesn't: what changed, and the files' diffs, with no
   // stages, which the head has none of.
-  function goneCaseHTML(archive, inputName, test, mc) {
+  function goneHypercaseHTML(archive, inputName, test, mc) {
     const gin = goneInputs.get(archive), f = inputs.get(archive);
     const name = gin ? inputLabel(gin) : f ? inputLabel(f.input) : archive;
-    // A case of the to-do lists steps through them from here too.
+    // A hypercase of the to-do lists steps through them from here too.
     const sel = [archive, inputName, test], listed = inLists(sel);
     return `<div class="chead">${CLOSE}${listed ? compassHTML(sel) : ''}` + dims([
       inputLine(name, mc), ['test', testLine(test)],
@@ -2071,12 +2071,12 @@
   }
 
   const stageIn = (row, id) => row && (row.stages || []).find(s => s.id === id);
-  // pathOf returns the stages of the case the view shows: its first
+  // pathOf returns the stages of the hypercase the view shows: its first
   // path, or, for a variant's input view, the input and the variant's.
   function pathOf(row, test) {
     if (!row) return [];
     if (!test) return (row.stages || []).filter(s => s.kind === 'input' || s.kind === 'variant');
-    const c = caseOf(row.input, test), ids = c && c.paths && c.paths.length ? c.paths[0] : [];
+    const c = hypercaseOf(row.input, test), ids = c && c.paths && c.paths.length ? c.paths[0] : [];
     return ids.map(id => stageIn(row, id)).filter(Boolean);
   }
   // handles returns the stages the two handles are at: the reader's,
@@ -2089,7 +2089,7 @@
     return { l, r };
   }
   // stageWord names a stage's kind: its framework word. A file
-  // morphism's stage is its case's, its product and its own files.
+  // morphism's stage is its hypercase's, its product and its own files.
   function stageWord(row, s) {
     switch (s.kind) {
       case 'input': return fw('input');
@@ -2098,13 +2098,13 @@
       default: return fw('test');
     }
   }
-  // stageState is the verdict of a morphism's or a test's stage's case.
+  // stageState is the verdict of a morphism's or a test's stage's hypercase.
   function stageState(row, s) {
     if (!s.test) return '';
-    const c = caseOf(row.input, s.test);
+    const c = hypercaseOf(row.input, s.test);
     return c && c.present ? ' ' + fw(c.state, 's-' + c.state) : ' ' + fw('no outcome');
   }
-  // railHTML is the case's path: each stage a node, the two handles below
+  // railHTML is the hypercase's path: each stage a node, the two handles below
   // it, each on a track of its own, so each moves alone.
   function railHTML(row, path, h) {
     const n = path.length;
@@ -2192,7 +2192,7 @@
   // under left → right, those only the left stage has, and lost, under
   // since, those it had before and lacks now. both says whether the pane
   // names each group before its first file, as it does where s is a file
-  // morphism's stage that has both its product's files and its case's
+  // morphism's stage that has both its product's files and its hypercase's
   // own, counting those it shows besides its own.
   function shownFiles(s, sideName, { mode, lr }) {
     const removed = sideName === 'r' && lr ? lr.files.filter(fd => fd.how === 'removed') : [];
@@ -2222,71 +2222,71 @@
     }
     return { L, R, toL, lMarks };
   }
-  // dims are the lines of a case's title block, one dimension a line: a
-  // framework word, and what the case has of it, in words.
+  // dims are the lines of a hypercase's title block, one dimension a line: a
+  // framework word, and what the hypercase has of it, in words.
   const dims = lines => '<div class="dims">' + lines.filter(Boolean).map(([k, v, cls]) => `<div class="dim${cls ? ' ' + cls : ''}"><span class="lab">${typeof k === 'string' ? fw(k) : k.html}</span><span class="val">${v}</span></div>`).join('') + '</div>';
-  // testLine names a case's test: its name, and its language where the
+  // testLine names a hypercase's test: its name, and its language where the
   // tests are in more than one.
   const testLine = test => { const l = laneOf.get(test); return l ? nm(l.name) + (manyLangs ? ' ' + fw(l.lang, 'lang') : '') : nm(test); };
-  // inputLine names a case's input, and its variant unless it is the base.
+  // inputLine names a hypercase's input, and its variant unless it is the base.
   const inputLine = (name, v) => ['input', `<b class="title">${nm(name)}</b>${v.kind === 'base' ? '' : ` ${fw(KIND[v.kind])} ${nm(variantName(v))}`}`, 'd-input'];
-  // outcomeWords says a case's outcome in words: the test's verdict, the
+  // outcomeWords says a hypercase's outcome in words: the test's verdict, the
   // codes of the error it wrote, and its detail, and what the run makes
   // of it.
-  function outcomeWords(kase, ran, test) {
-    if (!kase.present) return fw('no outcome', '', 'the archive commits no outcome for it');
-    const st = fw(kase.state, 's-' + kase.state);
-    let words = kase.state === 'stopped' ? `${st} at ${nm(kase.detail)}, so it ran nothing`
-      : kase.state === 'skipped' && !ran ? `${st} by ${nm(test)}’s probe${kase.detail ? `: ${prose(esc(kase.detail))}` : ''}, so it ran nothing`
-      : `${st}${kase.detail ? ' ' + prose(esc(kase.detail)) : ''}`;
-    if (kase.codes.length) words += ` · ${fw('codes')} ${kase.codes.map(nm).join(' ')}`;
-    if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'morphism' ? 'morphism' : 'suite'} has no probe, so the run runs it and fails the outcome`;
-    else if (kase.closed) words += ' · its test passed, so its gap is closed, and the run fails it until the gap is removed';
-    else if (kase.fails) words += ' · the run fails it';
-    else if (kase.knownGap) words += ` · ${fw('a known gap', 'gap')}`;
+  function outcomeWords(hc, ran, test) {
+    if (!hc.present) return fw('no outcome', '', 'the archive commits no outcome for it');
+    const st = fw(hc.state, 's-' + hc.state);
+    let words = hc.state === 'stopped' ? `${st} at ${nm(hc.detail)}, so it ran nothing`
+      : hc.state === 'skipped' && !ran ? `${st} by ${nm(test)}’s probe${hc.detail ? `: ${prose(esc(hc.detail))}` : ''}, so it ran nothing`
+      : `${st}${hc.detail ? ' ' + prose(esc(hc.detail)) : ''}`;
+    if (hc.codes.length) words += ` · ${fw('codes')} ${hc.codes.map(nm).join(' ')}`;
+    if (hc.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'morphism' ? 'morphism' : 'suite'} has no probe, so the run runs it and fails the outcome`;
+    else if (hc.closed) words += ' · its test passed, so its gap is closed, and the run fails it until the gap is removed';
+    else if (hc.fails) words += ' · the run fails it';
+    else if (hc.knownGap) words += ` · ${fw('a known gap', 'gap')}`;
     return words;
   }
-  // caseHead is the case's title block: its input and variant, its test,
+  // hypercaseHead is the hypercase's title block: its input and variant, its test,
   // its outcome, its gap, the flaws its input states that its test read,
   // and how it changed since before, each on a line of its own.
-  function caseHead(archive, row, kase, test, v, f) {
+  function hypercaseHead(archive, row, hc, test, v, f) {
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + row.input) : null;
     if (!test) return dims([inputLine(inputLabel(f.input), v), ['view', fw('input view', '', 'the files the variant gives its tests')]]);
-    const h = f.input.hypercases[testAt.get(test)];
-    const ran = h.members[f.input.variants.indexOf(v)].standing === 'case';
+    const h = f.input.cases[testAt.get(test)];
+    const ran = h.members[f.input.variants.indexOf(v)].standing === 'hypercase';
     const problem = `<button class="link" ${data('pop', ['problems'])}>a problem with the archive</button>`;
     return dims([
       inputLine(inputLabel(f.input), v),
       ['test', testLine(test)],
-      ['outcome', outcomeWords(kase, ran, test)],
+      ['outcome', outcomeWords(hc, ran, test)],
       crossCheckLines(archive, row.input, test),
-      kase.gap && (kase.misplaced
-        ? ['misplaced gap', `${prose(text(kase.gap))} <span class="what">The test ran nothing here, so no gap belongs here, and the run refuses this one: ${problem}.</span>`, 'd-problem']
-        : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s hypercase whose failure is the base’s</span>' : '')]),
-      ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">none of the flaws the input states</span>'],
+      hc.gap && (hc.misplaced
+        ? ['misplaced gap', `${prose(text(hc.gap))} <span class="what">The test ran nothing here, so no gap belongs here, and the run refuses this one: ${problem}.</span>`, 'd-problem']
+        : [hc.closed ? 'closed gap' : 'known gap', prose(text(hc.gap)) + (hc.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s hypercase whose failure is the base’s</span>' : '')]),
+      ran && ['reads', hc.reads.length ? hc.reads.map(nm).join(', ') : '<span class="what">none of the flaws the input states</span>'],
       h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.morphisms)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);
   }
-  // crossCheckLines is the section of a case's cross-checks, one section
+  // crossCheckLines is the section of a hypercase's cross-checks, one section
   // whether it has one cross-check or several: a line for each cross-check that
-  // names the case's test and covers its input, with the cross-check's standing
+  // names the hypercase's test and covers its input, with the cross-check's standing
   // for the input and the cross-check's other tests. Each of those that has a
-  // case of the input, or, where a built-in cross-check relates variants across
+  // hypercase of the input, or, where a built-in cross-check relates variants across
   // rows, of its own language's variant, which the line names, opens it. A
-  // built-in cross-check leaves out each case a gap marks, or whose variant a
+  // built-in cross-check leaves out each hypercase a gap marks, or whose variant a
   // gap marks, and names those tests after the line's standing, each with the
-  // gap that marks it, the case's own or its variant's: the line of a case it
+  // gap that marks it, the hypercase's own or its variant's: the line of a hypercase it
   // leaves out has no sign, but the words not compared, as has each line of an
-  // input a gap exempts. It is null for a case of no cross-check. An input of a
-  // built-in cross-check that differs where some tests have no case names those
+  // input a gap exempts. It is null for a hypercase of no cross-check. An input of a
+  // built-in cross-check that differs where some tests have no hypercase names those
   // tests after the files.
   function crossCheckLines(archive, input, test) {
     const lines = (crossChecksOf.get(test) || []).map(ci => {
       const cl = CROSS[ci], x = crossCheckAt[ci].get(tkey(test, input));
       if (!x) return '';
       const at = t => x.inputs[cl.tests.indexOf(t)];
-      const link = t => (caseOf(at(t), t) ? `<button class="link" ${data('open', [archive, at(t), t])}>${esc(t)}</button>` : nm(t)) + (at(t) === input ? '' : ` ${fw('of')} ${nm(at(t))}`);
+      const link = t => (hypercaseOf(at(t), t) ? `<button class="link" ${data('open', [archive, at(t), t])}>${esc(t)}</button>` : nm(t)) + (at(t) === input ? '' : ` ${fw('of')} ${nm(at(t))}`);
       const marked = markedOf(x), out = x.standing === 'exempt' || marked.includes(test);
       const others = cl.tests.filter(t => t !== test && !marked.includes(t));
       const has = others.filter(t => !x.detail.includes(t));
@@ -2301,55 +2301,55 @@
     }).filter(Boolean);
     return lines.length ? ['cross-checks', lines.join('')] : null;
   }
-  // compassHTML is the four nearest cases the view opens, each a button,
+  // compassHTML is the four nearest hypercases the view opens, each a button,
   // which the arrow keys press too.
-  // In the to-do view, they are the to-do cases before it and after it,
-  // up and down, where the case is one.
+  // In the to-do view, they are the to-do hypercases before it and after it,
+  // up and down, where the hypercase is one.
   function compassHTML(sel) {
     const n = nearest(sel);
     const todo = inLists(sel);
     const label = a => { const s = byAddress.get(a); if (!s) return a; const f = inputs.get(s[0]); const v = f && f.input.variants.find(x => x.input === s[1]); return `${f ? inputLabel(f.input) : s[0]} · ${v ? variantLabel(v) : s[1]} × ${s[2]}`; };
-    // Given a base, the matrix's neighbours are only cases that changed.
+    // Given a base, the matrix's neighbours are only hypercases that changed.
     const none = todo ? 'no hypercase' : C ? 'no changed hypercase' : 'no hypercase';
     const b = (i, glyph, where) => n[i] ? `<button class="go g${i}" data-go="${esc(n[i])}" title="${esc(where + ': ' + label(n[i]))}">${glyph}</button>` : `<span class="go g${i} none" title="${none} ${where}">${glyph}</span>`;
     if (todo) return `<nav class="compass todo" aria-label="the hypercases before and after in the to-do lists">${b(0, '↑', 'before it to do')}${b(1, '↓', 'after it to do')}</nav>`;
     return `<nav class="compass" aria-label="${C ? 'nearest changed hypercases' : 'nearest hypercases'}">${b(0, '↑', 'above')}${b(2, '←', 'before')}${b(3, '→', 'after')}${b(1, '↓', 'below')}</nav>`;
   }
-  // keysHTML says which keys a case's modal answers to.
+  // keysHTML says which keys a hypercase's modal answers to.
   const keysHTML = sel => `<p class="keys">${fw('keys')} ${inLists(sel) ? '↑↓ the hypercases before and after it to do' : C ? '←↑↓→ the nearest hypercases that changed' : '←↑↓→ the nearest hypercases'}, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
-  // inLists reports whether a case steps through the to-do lists: in the
-  // to-do view, where it is one of their cases.
+  // inLists reports whether a hypercase steps through the to-do lists: in the
+  // to-do view, where it is one of their hypercases.
   const inLists = sel => S.view === 'todo' && !!sel && todoBy.has(addressOf(sel));
-  // nearest returns the addresses of the four cases the compass and the
-  // arrow keys open from a case, up, down, left and right, each "" for
-  // none: for a case of the to-do lists, in the to-do view, the to-do
-  // cases before it and after it, as the model orders them; else its
+  // nearest returns the addresses of the four hypercases the compass and the
+  // arrow keys open from a hypercase, up, down, left and right, each "" for
+  // none: for a hypercase of the to-do lists, in the to-do view, the to-do
+  // hypercases before it and after it, as the model orders them; else its
   // neighbours, as the model finds them.
   function nearest(sel) {
     if (inLists(sel)) { const c = todoBy.get(addressOf(sel)); return [c.prev || '', c.next || '', '', '']; }
-    const kase = sel[2] ? caseOf(sel[1], sel[2]) : null;
-    return (kase && kase.neighbours) || ['', '', '', ''];
+    const hc = sel[2] ? hypercaseOf(sel[1], sel[2]) : null;
+    return (hc && hc.neighbours) || ['', '', '', ''];
   }
-  // goTo opens a case by its address: in the to-do view, a to-do case at
+  // goTo opens a hypercase by its address: in the to-do view, a to-do hypercase at
   // the handles the model gives it.
   function goTo(address) {
     const c = S.view === 'todo' ? todoBy.get(address) : null;
     if (c) { openTodo(c); return; }
     const sel = byAddress.get(address);
-    if (sel) openCase(sel);
+    if (sel) openHypercase(sel);
   }
-  // caseView is the modal's content for a selection: its head, its rail,
+  // hypercaseView is the modal's content for a selection: its head, its rail,
   // and its two panes.
-  function caseView(archive, inputName, test) {
+  function hypercaseView(archive, inputName, test) {
     const f = inputs.get(archive);
     const row = rows.get(inputName);
-    const kase = test ? caseOf(inputName, test) : null;
+    const hc = test ? hypercaseOf(inputName, test) : null;
     const v = f && f.input.variants.find(x => x.input === inputName);
     const mc = C && test ? memberChanges.get(hkey(archive, test) + '\u0000' + inputName) : null;
-    if ((!row || !v || test && (!kase || !testAt.has(test))) && mc) return goneCaseHTML(archive, inputName, test, mc);
-    if (!row || !v || test && (!kase || !testAt.has(test))) return `<div class="chead">${CLOSE}<p>${fw('no such hypercase')}</p></div>`;
+    if ((!row || !v || test && (!hc || !testAt.has(test))) && mc) return goneHypercaseHTML(archive, inputName, test, mc);
+    if (!row || !v || test && (!hc || !testAt.has(test))) return `<div class="chead">${CLOSE}<p>${fw('no such hypercase')}</p></div>`;
     const path = pathOf(row, test);
-    const head = `<div class="chead">${CLOSE}${compassHTML([archive, inputName, test])}${caseHead(archive, row, kase, test, v, f)}</div>`;
+    const head = `<div class="chead">${CLOSE}${compassHTML([archive, inputName, test])}${hypercaseHead(archive, row, hc, test, v, f)}</div>`;
     if (!path.length) return head + `<p class="hint">${fw('no stages', '', 'the model gives this hypercase none')}</p>`;
     const h = handles(path);
     const L = path[h.l], R = path[h.r];
@@ -2369,16 +2369,16 @@
     // frame whose toolbar picks their diff.
     return head + railHTML(row, path, h) + `<div class="frame">${bar}${panes}</div>` + keys;
   }
-  // The modal shows S.sel's case; renderCase rebuilds it only when what it
+  // The modal shows S.sel; renderHypercase rebuilds it only when what it
   // shows changes, so a matrix action keeps the files the reader opened,
   // closed and scrolled. It returns whether it opened the modal.
   let shownKey = null;
-  let casePairs = null; // the pairs the panes show, for pointing
+  let hypercasePairs = null; // the pairs the panes show, for pointing
   // pin is the line on the left whose files on the right a click marks, as
   // [side, file, line], or null; dragged records that a handle's drag just
   // ended, so its click moves nothing.
   let pin = null, dragged = false;
-  function renderCase() {
+  function renderHypercase() {
     if (!S.sel) {
       shownKey = null;
       if (dlg.open) dlg.close();
@@ -2390,13 +2390,13 @@
     shownKey = key;
     pin = null;
     const had = dlg.contains(document.activeElement) && document.activeElement !== dlg;
-    document.getElementById('case-body').innerHTML = caseView(...S.sel);
+    document.getElementById('hypercase-body').innerHTML = hypercaseView(...S.sel);
     if (had && !dlg.contains(document.activeElement)) dlg.focus({ preventScroll: true });
     const row = rows.get(S.sel[1]);
     const path = pathOf(row, S.sel[2]);
     const h = path.length ? handles(path) : null;
-    casePairs = h && h.l !== h.r ? pairsOf(path[h.l], path[h.r]) : null;
-    if (fresh) document.querySelectorAll('#case .pane').forEach(p => { p.scrollTop = 0; });
+    hypercasePairs = h && h.l !== h.r ? pairsOf(path[h.l], path[h.r]) : null;
+    if (fresh) document.querySelectorAll('#hypercase .pane').forEach(p => { p.scrollTop = 0; });
     const opened = !dlg.open;
     if (opened) dlg.showModal();
     return opened;
@@ -2405,15 +2405,15 @@
   // it comes from, and for a line on the left, the files on the right that
   // come from it; with nothing, it marks none.
   function pointAt(rf, lf, line) {
-    document.querySelectorAll('#case .hot').forEach(x => x.classList.remove('hot'));
-    document.querySelectorAll('#case .panes').forEach(x => x.classList.toggle('pointing', rf !== null || lf !== null));
-    if (!casePairs) return;
-    const lpane = document.querySelector('#case [data-pane="l"]'), rpane = document.querySelector('#case [data-pane="r"]');
+    document.querySelectorAll('#hypercase .hot').forEach(x => x.classList.remove('hot'));
+    document.querySelectorAll('#hypercase .panes').forEach(x => x.classList.toggle('pointing', rf !== null || lf !== null));
+    if (!hypercasePairs) return;
+    const lpane = document.querySelector('#hypercase [data-pane="l"]'), rpane = document.querySelector('#hypercase [data-pane="r"]');
     if (rf !== null) {
       const box = rpane.querySelector(`[data-rf="${rf}"]`);
       if (box) box.classList.add('hot');
       let first = null;
-      for (const s of casePairs.toL[rf] || []) {
+      for (const s of hypercasePairs.toL[rf] || []) {
         const lbox = lpane.querySelector(`[data-lf="${s.file}"]`);
         if (!lbox) continue;
         if (s.lines && s.lines.length) for (const [a, b] of s.lines) for (let n = a; n <= b; n++) { const el = lbox.querySelector(`.line[data-n="${n}"]`); if (el) { el.classList.add('hot'); first = first || el; } }
@@ -2432,7 +2432,7 @@
     if (lf !== null) {
       const lbox = lpane.querySelector(`[data-lf="${lf}"]`);
       if (lbox && line) { const el = lbox.querySelector(`.line[data-n="${line}"]`); if (el) el.classList.add('hot'); } else if (lbox) lbox.classList.add('hot');
-      casePairs.toL.forEach((src, i) => {
+      hypercasePairs.toL.forEach((src, i) => {
         if (src.some(s => s.file === lf && (!line || !s.lines || !s.lines.length || s.lines.some(([a, b]) => a <= line && line <= b)))) {
           const box = rpane.querySelector(`[data-rf="${i}"]`);
           if (box) box.classList.add('hot');
@@ -2449,32 +2449,32 @@
     if (which === 'l') h.l = Math.max(0, Math.min(i, h.r - 1));
     else h.r = Math.min(path.length - 1, Math.max(i, h.l + 1));
     S.l = path[h.l].id; S.r = path[h.r].id;
-    renderCase();
+    renderHypercase();
     remember();
-    const el = document.querySelector(`#case [data-handle="${which}"]`);
+    const el = document.querySelector(`#hypercase [data-handle="${which}"]`);
     if (el) el.focus({ preventScroll: true });
   }
-  // openCase shows a case, by its address, in the modal, its handles at
+  // openHypercase shows a hypercase or an input view, by its address, in the modal, its handles at
   // the path's last two stages.
-  function openCase(sel) {
+  function openHypercase(sel) {
     S.sel = sel; S.l = S.r = null;
     render();
     const td = document.querySelector('#matrix td.sel');
     if (td) scrollToEntry(td);
   }
-  // closeCase closes the modal, and gives the focus to what stands for its
-  // case in the matrix: its variant's name, its case's entry, or its input's
+  // closeHypercase closes the modal, and gives the focus to what stands for what
+  // it showed in the matrix: its variant's name, its hypercase's entry, or its input's
   // name, or else the matrix's first input's name, or, with none, its
   // first test's; and the matrix scrolls to it.
-  function closeCase() {
+  function closeHypercase() {
     if (!S.sel) return;
     if (S.view === 'todo') {
-      // In the to-do view, the focus goes to the case's line, where it has
+      // In the to-do view, the focus goes to the hypercase's line, where it has
       // one.
       const address = addressOf(S.sel);
       S.sel = null; S.l = S.r = null;
       render();
-      // Else, as a case a link opened, to the first line, or with none,
+      // Else, as for one a link opened, to the first line, or with none,
       // to the view's switch.
       const lines = [...document.querySelectorAll('#todo button[data-todo]')];
       const back = lines.find(x => x.dataset.todo === address) || lines[0] || document.querySelector('[data-set="view"][data-v="todo"]');
@@ -2508,14 +2508,14 @@
     document.getElementById('app').dataset.view = S.view;
     if (S.view === 'todo') renderTodo();
     else { renderMatrix(); renderLegend(); }
-    renderCase();
+    renderHypercase();
     remember();
-    if (f && !document.getElementById('case').open) refocus(f);
+    if (f && !document.getElementById('hypercase').open) refocus(f);
   }
   // focusOf names the focused element by what it stands for, not by the
   // element, which a render replaces: its part of the page, its entry's
   // row and display test, and its data attributes.
-  const ROOTS = '#top, #controls, #todo, #matrix, #legend, #case';
+  const ROOTS = '#top, #controls, #todo, #matrix, #legend, #hypercase';
   const rowId = r => JSON.stringify([r.kind, r.g, r.input ? r.input.archive : null, r.v, r.p, r.gone ? r.gone.input : null]);
   const dtestId = c => JSON.stringify([c.fold ? '' : c.k, c.tv]);
   function focusOf(el) {
@@ -2550,11 +2550,11 @@
   }
 
   // ---- what clicks do ----
-  // selectsCase returns the case whose panel a click on a member's entry
+  // selectsHypercase returns the hypercase whose panel a click on a member's entry
   // shows, in row r, or null where it shows none: a member's that changed,
   // wherever it is, or that the panel opens. An entry of a lane is of its
   // lane's row, c.lr, where it has one.
-  function selectsCase(row, c) {
+  function selectsHypercase(row, c) {
     const r = c.lr || row;
     if (c.kind === 'member') return opens(c.m) || c.change ? c.v.input : null;
     if (c.kind === 'gmember') return c.input;
@@ -2562,38 +2562,38 @@
     if (c.kind === 'lost' && r.v !== null) return r.input.variants[r.v].input;
     return null;
   }
-  // laneCase returns the case a split entry's line of a lane, x, opens, in
-  // row r, or null where it opens none: the case selectsCase gives, or, of a
-  // total, the case oneCase gives of it alone, with the axes its hypercase
-  // expands. So the line opens its lane's case as a click on the entry
+  // laneHypercase returns the hypercase a split entry's line of a lane, x, opens, in
+  // row r, or null where it opens none: the hypercase selectsHypercase gives, or, of a
+  // total, the hypercase oneHypercase gives of it alone, with the axes its hypercase
+  // expands. So the line opens its lane's hypercase as a click on the entry
   // would, were the lane the entry's only one.
-  function laneCase(r, x) {
-    const cs = selectsCase(r, x.c);
+  function laneHypercase(r, x) {
+    const cs = selectsHypercase(r, x.c);
     if (cs !== null || x.c.kind !== 'total') return cs;
-    const one = oneCase(r, [x], () => x.c.h.expands);
+    const one = oneHypercase(r, [x], () => x.c.h.expands);
     return one && one.input;
   }
-  // entryAxes are the axes the hypercases of an entry's display tests,
+  // entryAxes are the axes the cases of an entry's display tests,
   // dtests, expand, in row r, each with its display test's key: the
   // input's variants and paths, and each test's variants.
   function entryAxes(r, dtests) {
     const keys = [...new Set(dtests.filter(d => !d.fold).map(d => d.k))];
     return keys.flatMap(k => [...expands.get(hkey(r.input.archive, k))].map(a => ({ a, k })));
   }
-  // oneCase returns the case a click on an entry opens, of its lanes'
+  // oneHypercase returns the hypercase a click on an entry opens, of its lanes'
   // totals, totals, in row r, with its input and test, or null where it
   // opens none: none where a total changed; otherwise, where the panel opens
-  // one member of theirs alone, its case, as the click switch allows it.
-  // Under drill, that member is a case, or a variant the probe skipped, and
+  // one member of theirs alone, its hypercase, as the click switch allows it.
+  // Under drill, that member is a hypercase, or a variant the probe skipped, and
   // every other member stopped or made no variant; under expand, axes gives
   // the entry no axis to expand.
-  function oneCase(r, totals, axes) {
+  function oneHypercase(r, totals, axes) {
     if (totals.some(x => x.c.change)) return null;
     const opening = totals.flatMap(x => x.c.h.members.map((m, i) => opens(m) ? { x, i } : null).filter(Boolean));
     if (opening.length !== 1) return null;
     const [o] = opening;
     const allows = S.click === 'drill'
-      ? ['case', 'na'].includes(o.x.c.h.members[o.i].standing) && totals.every(x => x.c.h.members.every(m => !m || opens(m) || ['stopped', 'declined', 'missing', 'unrecorded'].includes(m.standing)))
+      ? ['hypercase', 'na'].includes(o.x.c.h.members[o.i].standing) && totals.every(x => x.c.h.members.every(m => !m || opens(m) || ['stopped', 'declined', 'missing', 'unrecorded'].includes(m.standing)))
       : !axes().length;
     return allows ? { input: r.input.variants[o.i].input, test: o.x.ld.test } : null;
   }
@@ -2601,7 +2601,7 @@
   // does nothing; dtests are the entry's display tests, more than one where
   // it merges entries of several tests. An entry it returns an action for takes
   // the keyboard's focus and shows a pointer. An entry drawn once acts as
-  // its first lane's does, and a member's opens that lane's case; a split
+  // its first lane's does, and a member's opens that lane's hypercase; a split
   // one's lines each open their own lane's, so only a total's acts, on
   // its lanes.
   function clickAction(r, dtest, en, dtests) {
@@ -2612,46 +2612,46 @@
     const names = [...new Set(dtests.filter(d => !d.fold).flatMap(d => lanesAt(r, d).map(l => l.test)))];
     const drill = () => openPop(['drill', archive, ...names], entryElement(r, dtest));
     if (en.once) {
-      const x = en.sides[0], cs = selectsCase(r, x.c);
-      if (cs !== null) return () => openCase([archive, cs, x.ld.test]);
+      const x = en.sides[0], cs = selectsHypercase(r, x.c);
+      if (cs !== null) return () => openHypercase([archive, cs, x.ld.test]);
     }
     const sides = en.once ? en.sides.slice(0, 1) : en.sides.filter(x => ['total', 'gtotal', 'lost'].includes(x.c.kind));
     if (sides.some(x => x.c.kind === 'gtotal' || x.c.kind === 'lost')) return drill;
     const totals = sides.filter(x => x.c.kind === 'total');
     if (!totals.length) return null;
-    // A click opens the one case oneCase gives, where it gives one.
-    const one = oneCase(r, totals, () => entryAxes(r, dtests));
-    if (one) return () => openCase([archive, one.input, one.test]);
+    // A click opens the one hypercase oneHypercase gives, where it gives one.
+    const one = oneHypercase(r, totals, () => entryAxes(r, dtests));
+    if (one) return () => openHypercase([archive, one.input, one.test]);
     return manyAction(archive, totals, entryAxes(r, dtests), drill);
   }
-  // laneAction returns what a link's click on a hypercase does, or null where
-  // it does nothing, where the hypercase's lane's entry, x, is one of those of
+  // laneAction returns what a link's click on a case does, or null where
+  // it does nothing, where the case's lane's entry, x, is one of those of
   // row r's entry under display test dtest: what a click on the entry does,
-  // were the lane its only one. It opens the case laneCase gives, which the
+  // were the lane its only one. It opens the hypercase laneHypercase gives, which the
   // lane's line opens where the entry is split; otherwise a total lists its
   // hypercase's members alone, or opens or closes the axes the test's
-  // hypercases expand, as a click on the entry does.
+  // cases expand, as a click on the entry does.
   function laneAction(r, dtest, x) {
     const archive = r.input.archive;
     const drill = () => openPop(['drill', archive, x.ld.test], entryElement(r, dtest));
-    const cs = laneCase(r, x);
-    if (cs !== null) return () => openCase([archive, cs, x.ld.test]);
+    const cs = laneHypercase(r, x);
+    if (cs !== null) return () => openHypercase([archive, cs, x.ld.test]);
     if (x.c.kind === 'gtotal' || x.c.kind === 'lost') return drill;
     return x.c.kind === 'total' ? manyAction(archive, [x], entryAxes(r, [dtest]), drill) : null;
   }
   // manyAction returns what a click on an entry of the input archive does where
-  // it opens no one case of the entry's lanes' totals, totals, or null where it
-  // does nothing; axes are the axes the entry's hypercases expand, and drill
+  // it opens no one hypercase of the entry's lanes' totals, totals, or null where it
+  // does nothing; axes are the axes the entry's cases expand, and drill
   // lists their members.
   function manyAction(archive, totals, axes, drill) {
-    // Under drill, it lists the hypercases' members, as it does where one
+    // Under drill, it lists the cases' members, as it does where one
     // changed, to show the changes.
     if (S.click === 'drill') return drill;
-    // Under expand, it opens or closes the axes the entry's hypercases
+    // Under expand, it opens or closes the axes the entry's cases
     // expand, those with more than one member, as the handles in the
     // headers do: the input's variants and paths, for every test, and each
     // test's variants, for every input. With no axis to expand, a
-    // hypercase that changed lists its members, as the other switch does.
+    // case that changed lists its members, as the other switch does.
     const open = (a, k) => a === 't' ? S.to.has(k) : (a === 'v' ? S.vo : S.po).has(archive);
     if (!axes.length && totals.some(x => x.c.change)) return drill;
     if (!axes.length) return null;
@@ -2675,9 +2675,9 @@
     return null;
   }
   // flashStopped marks the morphism's entries in the rows a stopped entry
-  // spans. A case's outcome names the morphism it stopped at by its name,
+  // spans. A hypercase's outcome names the morphism it stopped at by its name,
   // and the morphism is the one of that name in the language of the
-  // case's test: the test of that name with a lane in one of the entry's
+  // hypercase's test: the test of that name with a lane in one of the entry's
   // languages.
   function flashStopped(td, morphism) {
     const [i, j] = td.dataset.rc.split(',').map(Number);
@@ -2723,7 +2723,7 @@
     }
     // In the to-do view: a disclosure shows or hides an item's prose, or a
     // list's explanation; an entry of the index scrolls to its list; and a
-    // case's line opens it.
+    // hypercase's line opens it.
     const tp = t.closest('[data-tp]');
     if (tp) { const k = tp.dataset.tp; if (S.tp.has(k)) S.tp.delete(k); else S.tp.add(k); renderTodo(); refocus({ root: 'todo', sel: `button[data-tp="${CSS.escape(k)}"]` }); return; }
     const tw = t.closest('[data-tw]');
@@ -2758,8 +2758,8 @@
     const p = t.closest('[data-pop]');
     if (p) { openPop(JSON.parse(p.dataset.pop), p); return; }
     const o = t.closest('[data-open]');
-    if (o) { document.getElementById('pop').hidePopover(); openCase(JSON.parse(o.dataset.open)); return; }
-    if (t.closest('[data-close]')) { closeCase(); return; }
+    if (o) { document.getElementById('pop').hidePopover(); openHypercase(JSON.parse(o.dataset.open)); return; }
+    if (t.closest('[data-close]')) { closeHypercase(); return; }
     // In the modal: a neighbour's button opens it; a slot of a handle's
     // track moves the handle there, and a stage's node moves the handle
     // nearer it, the left one where it is before the left handle, the
@@ -2776,7 +2776,7 @@
       return;
     }
     // A line of a left file pairs only where the pane has a right one.
-    const ln = t.closest('#case [data-pane="l"] [data-lf] .line[data-n]');
+    const ln = t.closest('#hypercase [data-pane="l"] [data-lf] .line[data-n]');
     if (ln) {
       const at = ['l', Number(ln.closest('[data-lf]').dataset.lf), Number(ln.dataset.n)];
       pin = pin && pin.join() === at.join() ? null : at;
@@ -2807,17 +2807,17 @@
   // The modal closes on Escape, as a dialog does, and on a click outside
   // its box. A dialog's close event comes after the close, as a task of
   // its own, so one the page's own close sent can come after a click
-  // that opened the next case, which it leaves open.
-  const dlg = document.getElementById('case');
-  dlg.addEventListener('close', () => { if (S.sel && !dlg.open) closeCase(); });
+  // that opened the next hypercase, which it leaves open.
+  const dlg = document.getElementById('hypercase');
+  dlg.addEventListener('close', () => { if (S.sel && !dlg.open) closeHypercase(); });
   dlg.addEventListener('click', e => {
     if (e.target !== dlg) return;
     const r = dlg.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeCase();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeHypercase();
   });
   // In the modal, a focused handle moves with the arrow keys before and
   // after, and Home and End; anywhere else, the arrow keys open the
-  // nearest case that way.
+  // nearest hypercase that way.
   document.addEventListener('keydown', e => {
     if (!dlg.open || !S.sel) return;
     const hd = e.target.closest && e.target.closest('[data-handle]');
@@ -2828,7 +2828,7 @@
       return;
     }
     // In a pane, the arrow keys scroll it.
-    if (e.target.closest && e.target.closest('select, input, textarea, #case .pane')) return;
+    if (e.target.closest && e.target.closest('select, input, textarea, #hypercase .pane')) return;
     const dir = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3 }[e.key];
     if (dir === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const to = nearest(S.sel)[dir];
@@ -2839,12 +2839,12 @@
   // A handle drags along its track: it follows the pointer from slot to
   // slot, and lands where the pointer lets go.
   document.addEventListener('pointerdown', e => {
-    const hd = e.target.closest && e.target.closest('#case [data-handle]');
+    const hd = e.target.closest && e.target.closest('#hypercase [data-handle]');
     dragged = false;
     if (!hd || e.button !== 0) return;
     e.preventDefault();
     const which = hd.dataset.handle;
-    const slots = [...document.querySelectorAll(`#case [data-slot="${which}"]`)];
+    const slots = [...document.querySelectorAll(`#hypercase [data-slot="${which}"]`)];
     const from = Number(hd.closest('[data-slot]').dataset.i);
     let at = from;
     hd.setPointerCapture(e.pointerId);
@@ -2868,7 +2868,7 @@
   let pointed = null;
   const point = el => {
     if (pin) return;
-    const rf = el && el.closest && el.closest('#case [data-rf]');
+    const rf = el && el.closest && el.closest('#hypercase [data-rf]');
     const k = rf ? Number(rf.dataset.rf) : null;
     if (k === pointed) return;
     pointed = k;
@@ -2935,11 +2935,11 @@
   // the matrix shows them.
   const inputRow = archive => layout.drows.find(x => (x.kind === 'input' || x.kind === 'goneinput') && x.input.archive === archive);
   const displayTest = test => layout.dtests.find(x => x.tv === null && !x.fold && x.lanes.some(l => l.test === test));
-  // A link's click is on a hypercase's language's part of its entry in its
+  // A link's click is on a case's language's part of its entry in its
   // input's row, which align mode doesn't show, so there it clicks nothing.
   if (act && S.mode !== 'align' && S.view === 'matrix') {
     const [archive, test] = act.hypercase;
-    // Given a base, a link's click on a hypercase of an input or a test
+    // Given a base, a link's click on a case of an input or a test
     // with no change opens its fold first.
     const ui = C && !inputRow(archive) && inputOrder.has(archive), ut = C && !displayTest(test) && laneOf.has(test) && testOrder.has(laneOf.get(test).k);
     if (ui) S.ui = true;

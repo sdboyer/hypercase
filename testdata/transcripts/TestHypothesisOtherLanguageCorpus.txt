@@ -255,7 +255,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-classifies-none
     cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    the hypothesis first-row-empty can't read its cases: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. No check runs, and an update writes no findings.
+    the hypothesis first-row-empty can't read its hypercases: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. No check runs, and an update writes no findings.
         Move it out of the corpus's directory, or delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells

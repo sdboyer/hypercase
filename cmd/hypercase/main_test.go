@@ -57,9 +57,9 @@ func revisions(t *testing.T, g *gittest.Repo, revs ...map[string]string) []strin
 // archive among them, into the archive's packed file in the harness
 // directory of the package whose update writes it, by the registries in
 // the repository, as an update leaves it: a perturbation's variant's
-// input in its owner's, a case's files in its test's owner's, and the
+// input in its owner's, a hypercase's files in its test's owner's, and the
 // rest in the first registry's of the file's language. So a fixture can
-// give a case's files in its archive, and gives all of them: an archive
+// give a hypercase's files in its archive, and gives all of them: an archive
 // with any such file loses what its directory in each harness directory
 // had. An archive that doesn't end with a newline stays as it is, as one
 // whose name Go ignores, starting with . or _, does, and one under a
@@ -255,43 +255,43 @@ func module(archives map[string]string) map[string]string {
 	return files
 }
 
-// mapped returns an archive with an inputs file for each case that ran and
-// has none, as the update writes one for a case whose output declarations
-// give no ranges: each of the case's files, its product's named as
+// mapped returns an archive with an inputs file for each hypercase that ran and
+// has none, as the update writes one for a hypercase whose output declarations
+// give no ranges: each of the hypercase's files, its product's named as
 // revmap.Product names them, by its path line alone. So a fixture written
 // without inputs files is what an update would commit, and the report finds
-// no case that ran without one. Each inputs file is added after the
+// no hypercase that ran without one. Each inputs file is added after the
 // archive's last section, and an archive that doesn't end with a newline is
-// returned as it is. A skipped case gets none, as from the update, which
-// writes skipped only where a probe skips the case: a fixture that commits
-// one gives its test a probe, since the loader reads a skipped case in a
+// returned as it is. A skipped hypercase gets none, as from the update, which
+// writes skipped only where a probe skips the hypercase: a fixture that commits
+// one gives its test a probe, since the loader reads a skipped hypercase in a
 // test with none as one a run runs, which has an inputs file.
 func mapped(data string) string {
 	if !strings.HasSuffix(data, "\n") {
 		return data
 	}
-	type kase struct {
+	type hc struct {
 		ran, has bool
 		files    []revmap.File
 	}
-	cases := map[string]*kase{} // by the case's directory, <prefix>out/<test>/<lang>/
+	hypercases := map[string]*hc{} // by the hypercase's directory, <prefix>out/<test>/<lang>/
 	var order []string
-	caseOf := func(m archive.Member) *kase {
+	hypercaseOf := func(m archive.Member) *hc {
 		dir := m.Input().OutDir(m.Test())
-		if cases[dir] == nil {
-			cases[dir] = &kase{}
+		if hypercases[dir] == nil {
+			hypercases[dir] = &hc{}
 			order = append(order, dir)
 		}
-		return cases[dir]
+		return hypercases[dir]
 	}
 	for _, s := range archive.Parse([]byte(data)).Sections {
 		m, err := archive.ParseMember(s.Name)
 		if err != nil || m.Path() == "" {
-			continue // a section no case has
+			continue // a section no hypercase has
 		}
 		switch m.Top() {
 		case archive.Out:
-			c := caseOf(m)
+			c := hypercaseOf(m)
 			switch m.Path() {
 			case archive.OutcomeFile:
 				o, err := archive.ParseOutcome(s.Data)
@@ -302,12 +302,12 @@ func mapped(data string) string {
 				c.files = append(c.files, revmap.File{Path: m.Path()})
 			}
 		case archive.Via:
-			c := caseOf(m)
+			c := hypercaseOf(m)
 			c.files = append(c.files, revmap.File{Path: revmap.Product(archive.InputID{}, m.Test().Name(), m.Path())})
 		}
 	}
 	for _, dir := range order {
-		if c := cases[dir]; c.ran && !c.has {
+		if c := hypercases[dir]; c.ran && !c.has {
 			data += "-- " + dir + revmap.Name + " --\n" + string(revmap.Format(c.files))
 		}
 	}
@@ -524,12 +524,12 @@ func TestMarkdownCut(t *testing.T) {
 	}
 	// The golden records a known gap, #130: a rank's heading gives the
 	// rank's whole count, here bytes changed: 4, over the three of its
-	// cases shown before the details stop.
+	// hypercases shown before the details stop.
 	golden(t, "sheets-cut.md", md)
 }
 
 // TestMarkdownNoChange: the Markdown report of two revisions whose corpus
-// is the same says that no case changed, and has no details but the cases
+// is the same says that no hypercase changed, and has no details but the hypercases
 // the run fails, with no link where no view is given.
 func TestMarkdownNoChange(t *testing.T) {
 	t.Parallel()
@@ -555,13 +555,13 @@ func TestMarkdownSameName(t *testing.T) {
 	})
 	c := revisions(t, g, same, same)
 	md := ok(t, g, "", "report", "--format", "markdown", c[1], c[1])
-	holds(t, "the report", md, "0 cases fail · 0 cases changed · 1 problem · 1 problem at `"+c[1][:12]+"`\n")
+	holds(t, "the report", md, "0 hypercases fail · 0 hypercases changed · 1 problem · 1 problem at `"+c[1][:12]+"`\n")
 }
 
-// TestMarkdownMisplacedGap: a gap on a case that ran nothing, here
+// TestMarkdownMisplacedGap: a gap on a hypercase that ran nothing, here
 // one the probe skipped, which the run refuses, is a problem of the
 // report, which the state counts and the details list, as the view lists
-// it; the case, which appeared, is listed with the gap, labelled a
+// it; the hypercase, which appeared, is listed with the gap, labelled a
 // misplaced gap.
 func TestMarkdownMisplacedGap(t *testing.T) {
 	t.Parallel()
@@ -570,7 +570,7 @@ func TestMarkdownMisplacedGap(t *testing.T) {
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go Waits on sheets#1.\n-- out/calc/go/outcome --\nskipped no formulas\n",
 	}))
 	md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
-	holds(t, "the report", md, "0 cases fail · 0 cases changed · 1 case appeared · 1 problem\n",
+	holds(t, "the report", md, "0 hypercases fail · 0 hypercases changed · 1 hypercase appeared · 1 problem\n",
 		"- `sheet/x` `calc/go`: `skipped no formulas`, misplaced gap: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
-		"- `testdata/sheet/x.txtar, gaps, line 1`: "+`the line marks sheet\/x under calc\/go\, and the test\'s probe skipped it\: no formulas\, so the case ran nothing\. A gap marks a case whose test fails\, so the run refuses this one\.`+"\n")
+		"- `testdata/sheet/x.txtar, gaps, line 1`: "+`the line marks sheet\/x under calc\/go\, and the test\'s probe skipped it\: no formulas\, so the test ran nothing on it\. A gap marks a hypercase whose test fails\, so the run refuses this one\.`+"\n")
 }

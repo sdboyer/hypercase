@@ -18,10 +18,10 @@ use crate::revisions_test::files;
 use crate::strip_test::go_test;
 use crate::view_test::{model, toy};
 
-/// Go: TestViewRanks. With --base, each case the report ranks, in each of
-/// test_ranks's table entries, is a member of its hypercase whose first
-/// kind is the case's rank and whose files are the case's, and no member
-/// takes a rank the report gives no case.
+/// Go: TestViewRanks. With --base, each hypercase the report ranks, in each of
+/// test_ranks's table entries, is a member of its case whose first
+/// kind is the hypercase's rank and whose files are the hypercase's, and no member
+/// takes a rank the report gives no hypercase.
 #[test]
 fn test_view_ranks() {
     let at = view::KINDS
@@ -62,7 +62,7 @@ fn test_view_ranks() {
                 .as_ref()
                 .expect("with --base, the model has changes");
             let mut got = BTreeSet::new();
-            for h in &ch.hypercases {
+            for h in &ch.cases {
                 for mc in &h.members {
                     if !ranks.contains(&mc.kinds[0].as_str()) {
                         continue;
@@ -92,7 +92,7 @@ fn test_view_ranks() {
 }
 
 /// Go: TestViewBaseUnregistered. A base from before the project used
-/// hypercase, with no registry, is a base with no inputs, whose cases each
+/// hypercase, with no registry, is a base with no inputs, whose hypercases each
 /// appear; a head with no registry is refused, saying so of the base too
 /// where the base has one. With no registry at either, the view finds no
 /// corpus root.
@@ -106,7 +106,7 @@ fn test_view_base_unregistered() {
             bare.clone(),
             module(&[(
                 "x",
-                "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
+                "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
             )]),
             bare,
         ],
@@ -148,7 +148,7 @@ fn test_view_base_unregistered() {
     );
 }
 
-/// A model's change of a variant in a hypercase, or `None`. Go: memberAt.
+/// A model's change of a variant in a case, or `None`. Go: memberAt.
 fn member_at<'m>(
     m: &'m Model,
     archive: &str,
@@ -157,21 +157,21 @@ fn member_at<'m>(
 ) -> Option<&'m view::MemberChange> {
     m.changes
         .as_ref()?
-        .hypercases
+        .cases
         .iter()
         .filter(|h| h.archive == archive && h.test == test)
         .flat_map(|h| &h.members)
         .find(|mc| mc.input == variant)
 }
 
-/// Go: TestViewInputsChange. With --base, a change records how its case's
-/// inputs file changed, which is none of its files: changed beside a case
+/// Go: TestViewInputsChange. With --base, a change records how its hypercase's
+/// inputs file changed, which is none of its files: changed beside a hypercase
 /// that didn't run, whose change it alone can be, or with a file, or where
-/// it maps a file the case lacks; added and removed with its case; and not
+/// it maps a file the hypercase lacks; added and removed with its hypercase; and not
 /// at all where it is the same.
 #[test]
 fn test_view_inputs_change() {
-    const HEAD: &str = "A case.\n-- in/sheet/A1 --\n1\n";
+    const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
     let inputs = |data: &str| format!("-- out/calc/go/inputs --\n{data}");
     let passed = |stdout: &str| {
         format!("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n{stdout}\n")
@@ -185,7 +185,7 @@ fn test_view_inputs_change() {
     // files and inputs, or "" for none.
     let table = [
         (
-            "alone, beside a case that didn't run",
+            "alone, beside a hypercase that didn't run",
             format!(
                 "{HEAD}{}{}",
                 inputs("stdout.txt\n  in/sheet/A1\n"),
@@ -199,7 +199,7 @@ fn test_view_inputs_change() {
             "[ranges changed] [] changed",
         ),
         (
-            "with a file, beside a case that didn't run",
+            "with a file, beside a hypercase that didn't run",
             format!(
                 "{HEAD}{}{}",
                 inputs("stdout.txt\n  in/sheet/A1\n"),
@@ -213,7 +213,7 @@ fn test_view_inputs_change() {
             "[bytes changed] [stdout.txt changed] changed",
         ),
         (
-            "mapping a file the case lacks",
+            "mapping a file the hypercase lacks",
             format!(
                 "{HEAD}{}{}",
                 inputs("stdout.txt\n  in/sheet/A1\n"),
@@ -233,13 +233,13 @@ fn test_view_inputs_change() {
             "[bytes changed] [stdout.txt changed] ",
         ),
         (
-            "added with its case",
+            "added with its hypercase",
             HEAD.to_owned(),
             format!("{HEAD}{}{}", inputs("stdout.txt\n"), passed("1")),
             "[appeared] [stdout.txt added] added",
         ),
         (
-            "removed with its case",
+            "removed with its hypercase",
             format!("{HEAD}{}{}", inputs("stdout.txt\n"), passed("1")),
             HEAD.to_owned(),
             "[disappeared] [stdout.txt removed] removed",
@@ -358,11 +358,11 @@ fn test_view_unreached() {
         .changes
         .expect("with --base, the model has changes");
     assert!(
-        ch.hypercases.len() == 1
-            && ch.hypercases[0].archive == PRICES
-            && ch.hypercases[0].test == go_test("import"),
+        ch.cases.len() == 1
+            && ch.cases[0].archive == PRICES
+            && ch.cases[0].test == go_test("import"),
         "prices' import inputs changed: hypercases {:?}, want prices × import alone",
-        ch.hypercases
+        ch.cases
     );
     let want = Unchanged {
         inputs: inputs("csv") - 1,
@@ -394,11 +394,11 @@ fn test_view_subjects() {
         &[
             module(&[(
                 "x",
-                "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
+                "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
             )]),
             module(&[(
                 "x",
-                "A case.\n-- in/sheet/A1 --\n2\n-- out/calc/go/outcome --\npassed\n",
+                "An input.\n-- in/sheet/A1 --\n2\n-- out/calc/go/outcome --\npassed\n",
             )]),
         ],
     );

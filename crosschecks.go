@@ -13,10 +13,10 @@ import (
 )
 
 // A CrossCheck says that two or more tests give the same result for every
-// input. The cases of the cross-check's tests that share an input have
+// input. The hypercases of the cross-check's tests that share an input have
 // addresses that differ only in the test, and the cross-check says that
-// those cases commit the same files. A test of one name in two languages
-// needs none: it is one test, whose cases the root-package check compares
+// those hypercases commit the same files. A test of one name in two languages
+// needs none: it is one test, whose hypercases the root-package check compares
 // across the languages (see [RootPackage]).
 //
 // It gives its tests by name, or by pattern, where it pairs many tests at
@@ -28,16 +28,16 @@ import (
 // -iterative with its twin.
 //
 // The package that registers it, with [Register] or [Own], owns it, and
-// [Test] checks it as the subtest checks/<Name>, once the package's cases
-// have run, as it runs a corpus check. The cross-check reads the cases'
+// [Test] checks it as the subtest checks/<Name>, once the package's hypercases
+// have run, as it runs a corpus check. The cross-check reads the hypercases'
 // committed files and runs no test, so its tests may be of any package
 // under the corpus root.
 //
 // For each group of tests it pairs, the cross-check covers each input that
-// at least one of the group's tests has a case of, which is a case with
-// committed files. It fails where the cases of such an input differ, and
-// where some of the group's tests have a case of the input and others have
-// none, and where one of its tests has no case at all. A failing
+// at least one of the group's tests has a hypercase of, which is a hypercase with
+// committed files. It fails where the hypercases of such an input differ, and
+// where some of the group's tests have a hypercase of the input and others have
+// none, and where one of its tests has no hypercase at all. A failing
 // cross-check fails every run, updates included, but for a failure in the
 // module's update that rests on a test another package registers: the
 // update runs packages at once, so that package's update may yet write the
@@ -46,7 +46,7 @@ import (
 //
 // Its findings are a golden, checks/<Name>.txt in the package's harness
 // directory, as a corpus check's are: for each group, the address of the
-// first test's case of each input the group agrees on, one per line.
+// first test's hypercase of each input the group agrees on, one per line.
 type CrossCheck struct {
 	// Name names the cross-check, and its findings' file, under the naming
 	// rule. It is unique among the package's corpus checks, hypotheses and
@@ -60,7 +60,7 @@ type CrossCheck struct {
 	Tests []string
 	// Files lists the files the cross-check compares, by their paths under
 	// out/<test>/<lang>/, such as values.txt, each once. When it is empty, the
-	// cross-check compares every file the cases commit, the outcome among
+	// cross-check compares every file the hypercases commit, the outcome among
 	// them.
 	Files []string
 }
@@ -78,7 +78,7 @@ func (r *registrations) addCrossCheck(c CrossCheck) {
 	case !validName(c.Name):
 		refuse(fmt.Sprintf("the cross-check name %q breaks the naming rule: %s. Rename the cross-check.", c.Name, nameRule))
 	case len(c.Tests) < 2:
-		refuse(fmt.Sprintf("the cross-check %s names fewer than two tests, so it has nothing to compare. Give it the name of each test whose cases commit the same files.", c.Name))
+		refuse(fmt.Sprintf("the cross-check %s names fewer than two tests, so it has nothing to compare. Give it the name of each test whose hypercases commit the same files.", c.Name))
 	}
 	for i, t := range c.Tests {
 		switch {
@@ -106,11 +106,11 @@ func (r *registrations) addCrossCheck(c CrossCheck) {
 }
 
 // evaluateCrossCheck gives a cross-check's findings, for each group of tests
-// it pairs, the address of the first test's case of each input the group
+// it pairs, the address of the first test's hypercase of each input the group
 // agrees on, or an error that lists each input a group doesn't: one whose
-// cases differ, with each file that differs, and one that only some of the
-// group's tests have a case of. A test the cross-check pairs that has no
-// case of any input is an error of its own, and so is a first pattern that
+// hypercases differ, with each file that differs, and one that only some of the
+// group's tests have a hypercase of. A test the cross-check pairs that has no
+// hypercase of any input is an error of its own, and so is a first pattern that
 // matches no test.
 //
 // own names the tests the package registers. The error is an
@@ -118,16 +118,16 @@ func (r *registrations) addCrossCheck(c CrossCheck) {
 // fault it names: each rests on a test the package doesn't register, whose
 // registry and committed files that update may yet write. A fault that
 // rests on the package's own tests alone is final, since the package wrote
-// its cases before its checks run.
-func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, error) {
-	files := map[archive.CaseID]map[string]map[string][]byte{} // input → test → the case's files
-	var inputs []archive.CaseID                                // in the cases' order
-	known := map[string]bool{}                                 // the tests that have a case
-	for _, c := range cases {
+// its hypercases before its checks run.
+func evaluateCrossCheck(cl *crossCheck, hypercases []Hypercase, own []string) ([]string, error) {
+	files := map[archive.HypercaseID]map[string]map[string][]byte{} // input → test → the hypercase's files
+	var inputs []archive.HypercaseID                                // in the hypercases' order
+	known := map[string]bool{}                                      // the tests that have a hypercase
+	for _, c := range hypercases {
 		if len(c.Files) == 0 {
 			continue
 		}
-		in := archive.NewCaseID(c.Type, c.Archive, c.Input, archive.TestID{})
+		in := archive.NewHypercaseID(c.Type, c.Archive, c.Input, archive.TestID{})
 		if files[in] == nil {
 			files[in] = map[string]map[string][]byte{}
 			inputs = append(inputs, in)
@@ -138,13 +138,13 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, e
 	foreign := func(t string) bool { return !slices.Contains(own, t) }
 	groups := crosscheck.Pairs(cl.tests, slices.Sorted(maps.Keys(known)))
 	if len(groups) == 0 {
-		msg := fmt.Sprintf("no test whose name %s matches has a case of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers.", cl.tests[0])
+		msg := fmt.Sprintf("no test whose name %s matches has a hypercase of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers.", cl.tests[0])
 		return nil, crossCheckError(msg, len(crosscheck.Pairs(cl.tests, own)) == 0)
 	}
 	var findings, missing, blocks []string
 	unsettled := true // whether every fault rests on a test of another package
 	for _, g := range groups {
-		var none []string // the group's tests that have no case
+		var none []string // the group's tests that have no hypercase
 		for _, t := range g {
 			if !known[t] {
 				none = append(none, t)
@@ -154,15 +154,15 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, e
 			unsettled = unsettled && !slices.ContainsFunc(none, func(t string) bool { return !foreign(t) })
 			switch {
 			case crosscheck.IsPattern(cl.tests[0]):
-				missing = append(missing, fmt.Sprintf("it pairs %s with %s, and no test of %s has a case of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers.", g[0], andList(none), thatThose(none)))
+				missing = append(missing, fmt.Sprintf("it pairs %s with %s, and no test of %s has a hypercase of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers.", g[0], andList(none), thatThose(none)))
 			case len(none) == 1:
-				missing = append(missing, fmt.Sprintf("it names the test %s, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers.", none[0]))
+				missing = append(missing, fmt.Sprintf("it names the test %s, and no test of that name has a hypercase of an input under the corpus root.\nName a test that a package under the corpus root registers.", none[0]))
 			default:
-				missing = append(missing, fmt.Sprintf("it names the tests %s, and no test of those names has a case of an input under the corpus root.\nName tests that a package under the corpus root registers.", andList(none)))
+				missing = append(missing, fmt.Sprintf("it names the tests %s, and no test of those names has a hypercase of an input under the corpus root.\nName tests that a package under the corpus root registers.", andList(none)))
 			}
 			continue
 		}
-		var ins []archive.CaseID // the inputs that some test of the group has a case of
+		var ins []archive.HypercaseID // the inputs that some test of the group has a hypercase of
 		for _, in := range inputs {
 			if slices.ContainsFunc(g, func(t string) bool { _, ok := files[in][t]; return ok }) {
 				ins = append(ins, in)
@@ -175,7 +175,7 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, e
 			switch standing {
 			case crosscheck.Agrees:
 				agree++
-				findings = append(findings, archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), testID(g[0])).String())
+				findings = append(findings, archive.NewHypercaseID(in.Corpus(), in.Archive(), in.Input(), testID(g[0])).String())
 			case crosscheck.Unpaired:
 				var have []string
 				for _, t := range g {
@@ -183,7 +183,7 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, e
 						have = append(have, t)
 					}
 				}
-				problems = append(problems, fmt.Sprintf("%s: %s %s a case, and %s %s none.", in, andList(have), hasHave(have), andList(detail), hasHave(detail)))
+				problems = append(problems, fmt.Sprintf("%s: %s %s a hypercase, and %s %s none.", in, andList(have), hasHave(have), andList(detail), hasHave(detail)))
 			case crosscheck.Differs:
 				first := g[0]
 				for _, f := range detail {
@@ -204,7 +204,7 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, e
 		}
 		if len(problems) > 0 {
 			unsettled = unsettled && slices.ContainsFunc(g, foreign)
-			blocks = append(blocks, fmt.Sprintf("%s don't give the same files for %d of the %d inputs they have cases of.\n%s", andList(g), len(ins)-agree, len(ins), strings.Join(problems, "\n")))
+			blocks = append(blocks, fmt.Sprintf("%s don't give the same files for %d of the %d inputs they have hypercases of.\n%s", andList(g), len(ins)-agree, len(ins), strings.Join(problems, "\n")))
 		}
 	}
 	if len(blocks) > 0 {

@@ -8,7 +8,7 @@ import (
 )
 
 // step is this corpus root and the branch change that closes the gap on
-// negative's parse case.
+// negative's parse hypercase.
 var step = reporttest.Step{
 	Dir:       "tutorial/step09",
 	UpdateVar: tutorial.Project.UpdateVar,
@@ -42,7 +42,7 @@ var step = reporttest.Step{
 func TestReport(t *testing.T) { step.Report(t) }
 
 // TestCommit: a commit contains go.mod, the package's harness directory,
-// with its registry and its cases' files, its _test.go files and the
+// with its registry and its hypercases' files, its _test.go files and the
 // archives, and none of the rest of the toy: its other Go source and the
 // report's own goldens.
 func TestCommit(t *testing.T) {

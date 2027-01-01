@@ -894,7 +894,7 @@ func (s *sandbox) done() {
 // catInput records in the transcript the archive at rel, then each file
 // of its directory in each harness directory of the sandbox, in path
 // order: the archive's hand-written sections, and what the updates wrote
-// for its cases.
+// for its hypercases.
 func (s *sandbox) catInput(rel string) {
 	s.t.Helper()
 	s.cat(rel)

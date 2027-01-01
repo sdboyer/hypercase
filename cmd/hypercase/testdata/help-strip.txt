@@ -4,7 +4,7 @@ Usage:
   hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
 
 Flags:
-      --gaps                     remove the files of cases and variants a gap marks too
+      --gaps                     remove the files of hypercases and variants a gap marks too
   -h, --help                     help for strip
       --perturbation name/lang   remove only the files under the variant of the perturbation name/lang, by its name and the language of the hypercase that made it, in every harness directory of that language
       --root dir                 the corpus root, at dir relative to the current directory, or absolute

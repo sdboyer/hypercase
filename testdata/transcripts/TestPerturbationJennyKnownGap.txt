@@ -1,7 +1,7 @@
 $ rm testdata/script/errs.txtar  # leave twice, whose known gaps this follows
 $ rm testdata/script/garbled.txtar  # leave twice, whose known gaps this follows
 $ edit b/corpus_test.go  # a package b over the corpus
-$ edit testdata/script/twice.txtar  # mark upper's cases of echo and copy, whose tests fail on what upper makes
+$ edit testdata/script/twice.txtar  # mark upper's hypercases of echo and copy, whose tests fail on what upper makes
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -46,12 +46,12 @@ PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-jenny
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         copy: Does what the input's do/ tree says.
-        gaps, line 2, marks the case: "perturbation/upper/go copy/go Waits on sheets#10."
+        gaps, line 2, marks the hypercase: "perturbation/upper/go copy/go Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/copy/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -93,12 +93,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "perturbation/upper/go echo/go Waits on sheets#9."
+        gaps, line 1, marks the hypercase: "perturbation/upper/go echo/go Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/echo/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -113,12 +113,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "perturbation/upper/go echo/go Waits on sheets#9."
+        gaps, line 1, marks the hypercase: "perturbation/upper/go echo/go Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/echo/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -132,12 +132,12 @@ FAIL
 $ go test  # tr-jenny
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "perturbation/upper/go echo/go Waits on sheets#9."
+        gaps, line 1, marks the hypercase: "perturbation/upper/go echo/go Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/echo/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -151,12 +151,12 @@ FAIL
 $ go test ./b  # tr-b-jenny
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         copy: Does what the input's do/ tree says.
-        gaps, line 2, marks the case: "perturbation/upper/go copy/go Waits on sheets#10."
+        gaps, line 2, marks the hypercase: "perturbation/upper/go copy/go Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/copy/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -195,12 +195,12 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-jenny
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         copy: Does what the input's do/ tree says.
-        gaps, line 2, marks the case: "perturbation/upper/go copy/go Waits on sheets#10."
+        gaps, line 2, marks the hypercase: "perturbation/upper/go copy/go Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/copy/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice

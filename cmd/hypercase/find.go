@@ -33,9 +33,9 @@ func (fc *findCommand) setup(parent *cobra.Command) {
 	}
 	parent.AddCommand(cmd)
 	cmd.Flags().Var(&fc.root, "root", "the corpus root, at `dir` relative to the current directory")
-	cmd.Flags().StringArrayVar(&fc.codes, "code", nil, "find what has a case whose outcome records `code` among its codes; given again, either code")
+	cmd.Flags().StringArrayVar(&fc.codes, "code", nil, "find what has a hypercase whose outcome records `code` among its codes; given again, either code")
 	cmd.Flags().StringArrayVar(&fc.issues, "issue", nil, "find the gaps whose text, and the inputs whose description, name the issue `ref`, by a link's text or URL, or in so many words; given again, either issue")
-	cmd.Flags().StringArrayVar(&fc.test, "test", nil, "find what has a case of the test `name/lang`, by its name and the language of the hypercase that ran it; given again, either test")
+	cmd.Flags().StringArrayVar(&fc.test, "test", nil, "find what has a hypercase of the test `name/lang`, by its name and the language of the hypercase that ran it; given again, either test")
 	cmd.Flags().VarPF(&fc.asJSON, "json", "", "write what it finds as JSON instead of text").NoOptDefVal = "true"
 }
 
@@ -122,7 +122,7 @@ func writeFoundJSON(w io.Writer, f view.Found) error {
 // writeFound writes what find found as plain text: the heading gaps, then the
 // heading inputs, each followed by its items, or by none where it has no item,
 // then, where there are any, the heading problems, followed by each problem. A
-// gap is a line of its case's address and outcome, or no outcome, marked where
+// gap is a line of its hypercase's address and outcome, or no outcome, marked where
 // it is a closed or a misplaced gap or the run fails it, or, for a gap that
 // marks a perturbation's variant, of the variant's address and the words the
 // variant, marked where it is a closed gap or the archive doesn't record the
@@ -130,7 +130,7 @@ func writeFoundJSON(w io.Writer, f view.Found) error {
 // that is the line, then a line for each issue the text links to. An input is a
 // line of its name and the first sentence of its description, then a line for
 // each issue the description links to, a line of the flaws it states, where it
-// states any, and a line for each of its cases that find matched, with its
+// states any, and a line for each of its hypercases that find matched, with its
 // outcome. A problem is a line of where it is and what it is.
 func writeFound(w io.Writer, f view.Found) error {
 	bw := bufio.NewWriter(w)
@@ -192,7 +192,7 @@ func writeFound(w io.Writer, f view.Found) error {
 			}
 			bw.WriteString("    flaws: " + strings.Join(flaws, ", ") + "\n")
 		}
-		for _, c := range in.Cases {
+		for _, c := range in.Hypercases {
 			bw.WriteString("    " + c.Test + ": " + outcomeOrNone(c.Outcome) + "\n")
 		}
 	}
@@ -209,7 +209,7 @@ func writeFound(w io.Writer, f view.Found) error {
 	return bw.Flush()
 }
 
-// outcomeOrNone is a case's outcome on one line, or no outcome for a case
+// outcomeOrNone is a hypercase's outcome on one line, or no outcome for a hypercase
 // that has none.
 func outcomeOrNone(outcome string) string {
 	if outcome == "" {

@@ -1,8 +1,8 @@
 $ edit testdata/script/loop.txtar  # an input that states a flaw only b registers
-$ edit testdata/script/gapped.txtar  # a gap naming b's test, whose case now differs
-$ edit testdata/hypercase/go/b/script/gapped.hypercase/out/shout/failure  # b's committed case of it, from before the case changed
-$ edit testdata/hypercase/go/b/script/gapped.hypercase/out/shout/outcome  # b's committed case of it, from before the case changed
-$ edit testdata/hypercase/go/b/script/gapped.hypercase/out/shout/values.txt  # b's committed case of it, from before the case changed
+$ edit testdata/script/gapped.txtar  # a gap naming b's test, whose hypercase now differs
+$ edit testdata/hypercase/go/b/script/gapped.hypercase/out/shout/failure  # b's committed hypercase of it, from before the hypercase changed
+$ edit testdata/hypercase/go/b/script/gapped.hypercase/out/shout/outcome  # b's committed hypercase of it, from before the hypercase changed
+$ edit testdata/hypercase/go/b/script/gapped.hypercase/out/shout/values.txt  # b's committed hypercase of it, from before the hypercase changed
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -15,14 +15,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-circular
-    script/gapped: shout prints A1 wrongly, which its test finds, a known gap in b's case.
+    script/gapped: shout prints A1 wrongly, which its test finds, a known gap in b's hypercase.
         shout: Does what the input's shout/ tree says.
-        gaps, line 1, marks the case: "shout/go A1 is SIX. Waits on sheets#15."
+        gaps, line 1, marks the hypercase: "shout/go A1 is SIX. Waits on sheets#15."
         Its committed files record today's behavior, and the run now produces different ones:
         out/shout/values.txt differs (-committed +got):
         - A1 SIX
         + A1 SEVEN
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/gapped
@@ -34,7 +34,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-circular
 FAIL
 [exit 1]
 $ cat testdata/script/gapped.txtar
-shout prints A1 wrongly, which its test finds, a known gap in b's case.
+shout prints A1 wrongly, which its test finds, a known gap in b's hypercase.
 -- in/do/out/values.txt --
 A1 6
 -- in/shout/errorf --
@@ -67,14 +67,14 @@ $ go test  # pkg-a
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ go test ./b  # pkg-b-circular
-    script/gapped: shout prints A1 wrongly, which its test finds, a known gap in b's case.
+    script/gapped: shout prints A1 wrongly, which its test finds, a known gap in b's hypercase.
         shout: Does what the input's shout/ tree says.
-        gaps, line 1, marks the case: "shout/go A1 is SIX. Waits on sheets#15."
+        gaps, line 1, marks the hypercase: "shout/go A1 is SIX. Waits on sheets#15."
         Its committed files record today's behavior, and the run now produces different ones:
         out/shout/values.txt differs (-committed +got):
         - A1 SIX
         + A1 SEVEN
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/gapped

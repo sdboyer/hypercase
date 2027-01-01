@@ -22,7 +22,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ edit testdata/script/twice.txtar  # gaps mark both variants, and the base states a flaw each perturbation declines
@@ -42,14 +42,14 @@ $ go test  # tr-checks
         echo failed:
           an error, and the input states none of circular, dangling: A1 -> A1: cycle
         The variant states what looped gives, and each flaw it keeps that the base states. Here, that is nothing.
-        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this hypercase.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         gaps, line 2, marks the variant: "perturbation/upper/go * upper makes a variant of a malformed base. Waits on sheets#15."
         Its committed files record today's behavior, and upper now gives different ones:
         perturbation/upper/declined is new
         perturbation/upper/in/do/out/values.txt is no longer made
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined files.
-    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+    testdata/hypercase/go/_top/checks/hypercases.txt, the corpus check hypercases's findings, differs (-golden +got):
           script/errs echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
           script/errs/perturbation/upper/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
           script/garbled echo/go: passed; the suite echo of .; states [malformed]; files [inputs outcome values.txt]
@@ -78,7 +78,7 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- FAIL: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
@@ -99,7 +99,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
         echo failed:
           an error, and the input states none of circular, dangling: A1 -> A1: cycle
         The variant states what looped gives, and each flaw it keeps that the base states. Here, that is nothing.
-        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this hypercase.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         gaps, line 2, marks the variant: "perturbation/upper/go * upper makes a variant of a malformed base. Waits on sheets#15."
         Its committed files record today's behavior, and upper now gives different ones:
@@ -125,7 +125,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 FAIL
 [exit 1]

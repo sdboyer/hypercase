@@ -19,16 +19,16 @@ PASS
 $ go test  # concurrent-env
 === NAME  TestCorpus/script/twice/chdir
     script/twice: A1 is twice B1.
-        chdir: Changes the working directory for the case to a temp dir, with t.Chdir.
+        chdir: Changes the working directory for the hypercase to a temp dir, with t.Chdir.
         chdir failed:
           Go's testing refused t.Chdir, with a panic that names t.Parallel.
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/twice/setenv
     script/twice: A1 is twice B1.
-        setenv: Sets an environment variable for the case, with t.Setenv.
+        setenv: Sets an environment variable for the hypercase, with t.Setenv.
         setenv failed:
           Go's testing refused t.Setenv, with a panic that names t.Parallel.
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice

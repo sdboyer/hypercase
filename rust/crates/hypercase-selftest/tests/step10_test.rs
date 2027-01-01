@@ -25,7 +25,7 @@ const NAMES: &str = "testdata/export/names.txtar";
 /// A file morphism's product is committed under via/<morphism>/<lang>/, which
 /// has nothing else, at every level of an input, and the morphism's own files
 /// stay under out/<morphism>/<lang>/. An input on which it errs has no
-/// via/<morphism>/<lang>/. A product may use any names, a case's own files'
+/// via/<morphism>/<lang>/. A product may use any names, a hypercase's own files'
 /// included, and an empty one is committed as no section. The tests past the
 /// morphism run on the exports, suites over Script and Graph alike, and those
 /// over Script and Graph run on the scripts too.
@@ -35,7 +35,7 @@ fn test_chain() {
         let mut s = sandbox("TestChain", "chain");
         let u = s.update("chain", &[]);
         s.passes(&u);
-        for case in [
+        for hc in [
             "export/prices/import",
             "export/prices/evaluate",
             "export/prices/list",
@@ -43,7 +43,7 @@ fn test_chain() {
             "script/plain/list",
             "export/prices/variant/unclosed/import",
         ] {
-            s.result(&u, case, Status::Pass);
+            s.result(&u, hc, Status::Pass);
         }
         s.contains(
             &u,
@@ -97,7 +97,7 @@ fn test_chain() {
             ],
         );
         // A hand-written variant's product is whole: the files equal to the
-        // base's are there too, and its cases read it.
+        // base's are there too, and its hypercases read it.
         let (got, want) = (
             s.under(PRICES, "variant/doubled/via/"),
             [
@@ -145,7 +145,7 @@ fn test_chain() {
                     "out/list/rust/files.txt",
                     "3 files\ninputs/x \"a tree named inputs\\n\"\nnames/error.txt \"not an error\\n\"\nnames/outcome \"not an outcome\\n\"\n",
                 ),
-                // A product tree named inputs is no case's inputs file, which
+                // A product tree named inputs is no hypercase's inputs file, which
                 // maps it.
                 (
                     "out/import/rust/inputs",
@@ -190,7 +190,7 @@ fn test_chain() {
 
 /// A file morphism writes files with t.write_file as a value morphism does,
 /// under out/<morphism>/<lang>/, as its outputs declare them. They are its
-/// case's own files, never part of its product: via/<morphism>/<lang>/ has
+/// hypercase's own files, never part of its product: via/<morphism>/<lang>/ has
 /// only what its run returns, and the tests past it read only that.
 #[test]
 fn test_file_morphism_write_file() {
@@ -247,9 +247,9 @@ fn test_file_morphism_write_file() {
 
 /// A file morphism that writes a file under via/, as a pattern that
 /// matches paths there and elsewhere lets it, at the name an inputs file
-/// gives a file of its product, via/import/quote/A1, fails its case on that
-/// file, before the case's inputs are mapped. The update writes nothing for
-/// the case. Go: TestFileMorphismWriteUnderVia.
+/// gives a file of its product, via/import/quote/A1, fails its hypercase on that
+/// file, before the hypercase's inputs are mapped. The update writes nothing for
+/// the hypercase. Go: TestFileMorphismWriteUnderVia.
 #[test]
 fn test_file_morphism_write_under_via() {
     run("TestFileMorphismWriteUnderVia", || {
@@ -275,7 +275,7 @@ fn test_file_morphism_write_under_via() {
 /// A file morphism's test judges the morphism's error through its t, as a
 /// suite's test judges its code's, and the tests an input reaches through
 /// the morphism read its flaws, as any other test does. A morphism whose
-/// run judges nothing passes whether it errs or not. A case before which
+/// run judges nothing passes whether it errs or not. A hypercase before which
 /// the input stopped runs nothing, so it has no verdict.
 #[test]
 fn test_chain_expected_errors() {
@@ -293,7 +293,7 @@ fn test_chain_expected_errors() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &["export/prices/variant/unclosed: An unclosed quote, on which the importer errs.\nimport: Imports the export as a script, as its import/ tree says.\nimport failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nFix the code or the test. An update writes nothing for this case."],
+            &["export/prices/variant/unclosed: An unclosed quote, on which the importer errs.\nimport: Imports the export as a script, as its import/ tree says.\nimport failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nFix the code or the test. An update writes nothing for this hypercase."],
         );
         // chain-unjudged's import reads no flaw, and fails on no error.
         let r = s.update("chain-unjudged", &[]);
@@ -321,7 +321,7 @@ fn test_chain_expected_errors() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &["export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.\nimport: Imports the export as a script, as its import/ tree says.\nimport failed:\n  no error, and the input states one of unterminated\nFix the code or the test. An update writes nothing for this case."],
+            &["export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.\nimport: Imports the export as a script, as its import/ tree says.\nimport failed:\n  no error, and the input states one of unterminated\nFix the code or the test. An update writes nothing for this hypercase."],
         );
         s.restore(PRICES, &clean, "restore it");
 
@@ -350,8 +350,8 @@ fn test_chain_expected_errors() {
             &["export/looped: import makes a script with a cycle, on which resolve errs, and the export states.\nresolve: Resolves the parsed script, as its resolve/ tree says.\nresolve failed:\n  an error, and the input states none of circular, dangling: A1 -> A1: cycle"],
         );
 
-        // The input stops before unclosed's evaluate, so its case runs
-        // nothing: a gap that marks it marks a case with no verdict.
+        // The input stops before unclosed's evaluate, so its hypercase runs
+        // nothing: a gap that marks it marks a hypercase with no verdict.
         s.edit(
             PRICES,
             "a gap marks unclosed's evaluate",
@@ -364,7 +364,7 @@ fn test_chain_expected_errors() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &["variant/unclosed/gaps, line 1, marks the case, and the input stopped at import, on evaluate's path, where the morphism has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the morphism or the input."],
+            &["variant/unclosed/gaps, line 1, marks the hypercase, and the input stopped at import, on evaluate's path, where the morphism has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the hypercase runs nothing.\nRemove the line, or fix the morphism or the input."],
         );
         s.done();
     });
@@ -372,7 +372,7 @@ fn test_chain_expected_errors() {
 
 /// In a normal run, the tests past a file morphism read its committed
 /// product, as its committed outcome and error decide, so a change in what
-/// the morphism makes fails its own test alone. A case before which
+/// the morphism makes fails its own test alone. A hypercase before which
 /// the input stops at the committed outcome or error, or at a morphism
 /// that fails on the committed product, may run in the update, and its
 /// committed files are then no orphans.
@@ -402,12 +402,12 @@ fn test_chain_reads_committed() {
         // A committed error stops the input at the morphism, as the error
         // it records would, and so does a committed outcome that is neither
         // passed nor failed. import passes on prices now, so the update
-        // runs the cases past it, and their committed files are no orphans:
+        // runs the hypercases past it, and their committed files are no orphans:
         // the advice keeps them.
         let keep = update_runs("evaluate", "import");
         s.edit(
             PRICES,
-            "import's case has an error committed",
+            "import's hypercase has an error committed",
             insert(
                 "out/import/rust/error.txt",
                 "a stale error\n",
@@ -443,7 +443,7 @@ fn test_chain_reads_committed() {
         }
         s.edit(
             PRICES,
-            "import's case has no committed outcome",
+            "import's hypercase has no committed outcome",
             drop_sections("out/import/rust/outcome"),
         );
         let r = s.normal("chain", &[]);
@@ -461,7 +461,7 @@ fn test_chain_reads_committed() {
 
         // parse errs on the committed product, which import no longer
         // makes, and the update runs evaluate on what import makes now: the
-        // committed files of evaluate's case, where the input stops at
+        // committed files of evaluate's hypercase, where the input stops at
         // parse, are no orphans either.
         s.edit(
             PRICES,
@@ -489,7 +489,7 @@ fn test_chain_reads_committed() {
 }
 
 /// The input stops at a morphism that errs, before a file morphism past
-/// it and every case past the file morphism, in an update and as the
+/// it and every hypercase past the file morphism, in an update and as the
 /// archive commits it.
 #[test]
 fn test_chain_past_a_failing_morphism() {
@@ -557,7 +557,7 @@ fn test_chain_past_a_failing_morphism() {
     });
 }
 
-/// An update's cases past a file morphism read the product it makes, so
+/// An update's hypercases past a file morphism read the product it makes, so
 /// one update moves the product and what is past it together, the normal
 /// run after it passes, and a second changes nothing.
 #[test]
@@ -611,10 +611,10 @@ fn export_makes_a_product(a: &mut Archive) {
 
 /// A grid reaches Script through two file morphisms, export then import,
 /// each with its product under its via/. In a normal run, a committed
-/// outcome or error of export or import that stops the input before a case
+/// outcome or error of export or import that stops the input before a hypercase
 /// past it may not be what the update does: the normal run runs export and
 /// import as the update does, so when export makes a product of the grid,
-/// the committed files of import's case and list's are their own, which the
+/// the committed files of import's hypercase and list's are their own, which the
 /// update keeps, however many morphisms back the committed outcome stops
 /// the input before them; when export errs on it, the update removes
 /// import's product.
@@ -641,7 +641,7 @@ fn test_chain_twice() {
 
         s.edit(
             SHEET,
-            "export's case has no committed outcome",
+            "export's hypercase has no committed outcome",
             drop_sections("out/export/rust/outcome"),
         );
         let r = s.normal("chain-twice", &[]);
@@ -779,7 +779,7 @@ fn test_chain_twice() {
     });
 }
 
-/// The advice a normal run gives on the committed files of a case before
+/// The advice a normal run gives on the committed files of a hypercase before
 /// which it finds the input stopped, past a file morphism, when the
 /// update runs it. Go: updateRuns.
 fn update_runs(test: &str, morphism: &str) -> String {
@@ -794,7 +794,7 @@ const CHAIN_TWICE_SHARED: [ChildRun<'static>; 2] =
     [child("", "chain-twice-a"), child("b", "chain-twice-b")];
 
 /// A package that owns import but only uses export doesn't run export in a
-/// normal run, so it can't tell whether the update runs the cases past
+/// normal run, so it can't tell whether the update runs the hypercases past
 /// import before which the input stops at a committed outcome, and says to
 /// run the update before deleting their files. The update runs them.
 #[test]
@@ -826,7 +826,7 @@ fn test_chain_twice_shared() {
         let r = s.run("b", "chain-twice-b", true, &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and the input stopped at export, on list's path, where the morphism has no product for it.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
+            &["out/list/files.txt is recorded, and the input stopped at export, on list's path, where the morphism has no product for it.\nIf the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
         );
         s.has_sections(
             SHEET,
@@ -866,15 +866,15 @@ fn test_chain_twice_shared() {
 
 /// In a normal run, import runs on export's committed product, which may be
 /// stale, where the update reruns export and runs import on what it makes.
-/// So what the normal run finds wrong with import's case may not be what
-/// the update finds: it says what the update does with import's case, past
+/// So what the normal run finds wrong with import's hypercase may not be what
+/// the update finds: it says what the update does with import's hypercase, past
 /// export, of import's product, its files, its outcome and its error. Here
 /// export's committed product lacks the import/out/quote/A1 that export
 /// makes, so import makes no quote/A1; or has an import/error export
 /// doesn't make, so import errs on the grid. Each time the update reruns
 /// export, runs import as before, and changes nothing. When the input
 /// stops before import in the update, where export now errs on the grid, it
-/// removes import's product; when it writes nothing for export's case,
+/// removes import's product; when it writes nothing for export's hypercase,
 /// where export's test now fails, it writes nothing for import's either,
 /// and leaves the product.
 #[test]
@@ -983,18 +983,18 @@ fn test_chain_twice_stale_product() {
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
-            &[&format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for import: {reruns}, and it writes nothing for the case of the morphism export, on import's path. Fix what export's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run.")],
+            &[&format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for import: {reruns}, and it writes nothing for the hypercase of the morphism export, on import's path. Fix what export's hypercase reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run.")],
         );
         s.lacks(&r, &["which removes it"]);
         let before = s.snapshot();
         let r = s.update("chain-twice", &[]);
-        s.fails(&r, &["The case of the morphism export, on import's path"]);
+        s.fails(&r, &["The hypercase of the morphism export, on import's path"]);
         s.unchanged(&before);
         s.done();
     });
 }
 
-/// A normal run tells whether the update runs a case before which it finds
+/// A normal run tells whether the update runs a hypercase before which it finds
 /// the input stopped, on a perturbation's variant, by staging the variant
 /// as the update does, on what the perturbation makes, where the normal run
 /// reads the committed inputs. Here louder's committed inputs differ from
@@ -1039,7 +1039,7 @@ fn test_chain_variant_as_update() {
                 "louder's variant of the base differs from its committed inputs:\nperturbation/louder/in/import/error is no longer made",
                 &format!("import failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nThe variant states what louder gives, and each flaw it keeps that the base states. Here, that is nothing.\n{runs_import} Run it, fix what it reports, and read the diff before committing."),
                 &format!("perturbation/louder/via/import/quote/A1 is recorded, and import has no product for the input in this run.\n{runs_import} Its run may still make the file: delete nothing by hand before it has run."),
-                &format!("perturbation/louder/out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{runs} What it writes for the case, if anything, is its run's."),
+                &format!("perturbation/louder/out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{runs} What it writes for the hypercase, if anything, is its run's."),
                 &format!("perturbation/louder/out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.\n{runs} Delete nothing by hand before it has run."),
             ],
         );
@@ -1070,7 +1070,7 @@ fn test_chain_variant_as_update() {
             },
         );
         let orphan = "perturbation/louder/out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism ";
-        let delete_by_hand = "\nIf the case should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+        let delete_by_hand = "\nIf the hypercase should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
         let r = s.update("chain", &[]);
         s.fails(
             &r,
@@ -1134,10 +1134,10 @@ fn test_chain_variant_as_update() {
     });
 }
 
-/// A normal run tells what the update does with a case past a file
+/// A normal run tells what the update does with a hypercase past a file
 /// morphism, before which it finds the input stopped or which it skips,
 /// by the test's probe too, on the value the update stages, and says it of
-/// the case's outcome and its files. Here import's committed outcome or
+/// the hypercase's outcome and its files. Here import's committed outcome or
 /// product is stale. import now makes evaluate/probe, so the update skips
 /// evaluate, and writes that outcome; or evaluate/probe-panic, so the
 /// update fails evaluate, whose probe panics, and writes nothing for it; or
@@ -1223,7 +1223,7 @@ fn test_chain_probe_as_update() {
         s.fails(
             &r,
             &[
-                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the case."),
+                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the hypercase."),
                 &format!("out/evaluate/values.txt is recorded, and {stopped}\n{fails}"),
             ],
         );
@@ -1244,7 +1244,7 @@ fn test_chain_probe_as_update() {
         s.restore(PRICES, &clean, "restore it");
 
         // A probe that says no with no reason, or with one an outcome can't
-        // hold, fails its case, and the update writes nothing for it.
+        // hold, fails its hypercase, and the update writes nothing for it.
         for (what, probe, fault) in [
             (
                 "no reason",
@@ -1274,7 +1274,7 @@ fn test_chain_probe_as_update() {
             s.fails(
                 &r,
                 &[
-                    &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the case."),
+                    &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the hypercase."),
                     &format!("out/evaluate/values.txt is recorded, and {stopped}\n{fails}"),
                 ],
             );
@@ -1304,17 +1304,17 @@ fn test_chain_probe_as_update() {
         s.fails(
             &r,
             &[
-                &format!("{bad_reason}\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the case, if anything, is its run's."),
+                &format!("{bad_reason}\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the hypercase, if anything, is its run's."),
                 &format!("out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. Delete nothing by hand before it has run."),
             ],
         );
-        s.lacks(&r, &["An update writes nothing for this case"]);
+        s.lacks(&r, &["An update writes nothing for this hypercase"]);
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.same_files(PRICES, &clean);
         s.edit(
             PRICES,
-            "import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's case has no values.txt",
+            "import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's hypercase has no values.txt",
             |a| {
                 insert("via/import/rust/evaluate/probe", "\n", "via/import/rust/quote/")(a);
                 drop_sections("out/evaluate/rust/values.txt")(a);
@@ -1323,13 +1323,13 @@ fn test_chain_probe_as_update() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("evaluate's probe said the input isn't for it, and gave no reason.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the case, if anything, is its run's.")],
+            &[&format!("evaluate's probe said the input isn't for it, and gave no reason.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the hypercase, if anything, is its run's.")],
         );
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.same_files(PRICES, &clean);
         // Where the update's probe fails the same way, it writes nothing for
-        // the case, as the normal run says.
+        // the hypercase, as the normal run says.
         s.edit(
             PRICES,
             "import makes the evaluate/probe its committed product holds, with a reason an outcome can't hold",
@@ -1342,7 +1342,7 @@ fn test_chain_probe_as_update() {
         s.fails(
             &r,
             &[&format!(
-                "{bad_reason}\nFix the probe. An update writes nothing for this case."
+                "{bad_reason}\nFix the probe. An update writes nothing for this hypercase."
             )],
         );
         s.lacks(&r, &["runs evaluate"]);
@@ -1364,7 +1364,7 @@ fn test_chain_probe_as_update() {
             &r,
             &[
                 "via/import/evaluate/probe is a file of import's committed product, which this run of import doesn't make.",
-                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n{runs} What it writes for the case, if anything, is its run's."),
+                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n{runs} What it writes for the hypercase, if anything, is its run's."),
                 &format!("out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason\n{runs} Delete nothing by hand before it has run."),
             ],
         );
@@ -1375,7 +1375,7 @@ fn test_chain_probe_as_update() {
 
         s.edit(
             PRICES,
-            "import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs",
+            "import now makes evaluate/probe, and evaluate's hypercases have no values.txt or inputs",
             |a| {
                 insert(
                     "in/import/out/evaluate/probe",
@@ -1417,15 +1417,15 @@ fn test_chain_probe_as_update() {
     });
 }
 
-/// When a normal run finds the input stopped before a case past a file
+/// When a normal run finds the input stopped before a hypercase past a file
 /// morphism, and in the update it stops at another morphism, the normal
-/// run says what outcome the update writes. When the update runs the case,
+/// run says what outcome the update writes. When the update runs the hypercase,
 /// it says that what the update writes is the run's, which may be nothing.
 /// Here import's committed outcome is stale, and import now makes a script
 /// on which resolve errs; or import's test now fails, so the update writes
-/// nothing for import's case, nor for list's past it; or import makes a
+/// nothing for import's hypercase, nor for list's past it; or import makes a
 /// script on which evaluate's test fails, so the update writes nothing for
-/// evaluate's case.
+/// evaluate's hypercase.
 #[test]
 fn test_chain_outcome_as_update() {
     run("TestChainOutcomeAsUpdate", || {
@@ -1438,7 +1438,7 @@ fn test_chain_outcome_as_update() {
 
         s.edit(
             NAMES,
-            "import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped case won't have, is deleted",
+            "import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped hypercase won't have, is deleted",
             |a| {
                 set("out/import/rust/outcome", "panicked\n")(a);
                 drop_sections("out/evaluate/rust/inputs")(a);
@@ -1473,14 +1473,14 @@ fn test_chain_outcome_as_update() {
             },
         );
         let nothing = format!(
-            "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for list: {reruns}, and it writes nothing for the case of the morphism import, on list's path."
+            "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for list: {reruns}, and it writes nothing for the hypercase of the morphism import, on list's path."
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
-                &format!("out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{nothing} Fix what import's case reports."),
-                &format!("out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome \"panicked\", in out/import/outcome.\n{nothing} Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run."),
+                &format!("out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{nothing} Fix what import's hypercase reports."),
+                &format!("out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome \"panicked\", in out/import/outcome.\n{nothing} Fix what import's hypercase reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run."),
             ],
         );
         s.lacks(&r, &["runs list"]);
@@ -1505,12 +1505,12 @@ fn test_chain_outcome_as_update() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the case, if anything, is its run's.")],
+            &[&format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the hypercase, if anything, is its run's.")],
         );
         let r = s.update("chain", &[]);
         s.fails(
             &r,
-            &["evaluate failed:\n  evaluate gives up\nFix the code or the test. An update writes nothing for this case."],
+            &["evaluate failed:\n  evaluate gives up\nFix the code or the test. An update writes nothing for this hypercase."],
         );
         s.has_sections(
             PRICES,
@@ -1525,9 +1525,9 @@ fn test_chain_outcome_as_update() {
     });
 }
 
-/// A case past a file morphism that runs on a stale committed product, and
+/// A hypercase past a file morphism that runs on a stale committed product, and
 /// no longer produces a file it commits, may write it in the update, which
-/// runs the case on what the morphism makes: the normal run says to delete
+/// runs the hypercase on what the morphism makes: the normal run says to delete
 /// nothing by hand. When the committed product is what the morphism makes,
 /// the update's run is this run, and the file is an orphan.
 #[test]
@@ -1558,7 +1558,7 @@ fn test_chain_orphan_as_update() {
 
         s.edit(
             PRICES,
-            "evaluate's case commits a file evaluate doesn't make",
+            "evaluate's hypercase commits a file evaluate doesn't make",
             insert(
                 "out/evaluate/rust/stray.txt",
                 "a stray\n",
@@ -1577,7 +1577,7 @@ fn test_chain_orphan_as_update() {
 }
 
 /// An update removes the product of a morphism that now errs, where
-/// the input stops before the cases past it, their committed files orphans
+/// the input stops before the hypercases past it, their committed files orphans
 /// that it leaves. A committed product beside an error fails the
 /// morphism's test.
 #[test]
@@ -1598,7 +1598,7 @@ fn test_chain_morphism_now_errs() {
         let u = s.update("chain", &[]);
         s.fails(
             &u,
-            &[&format!("{orphan}has no product for it.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
+            &[&format!("{orphan}has no product for it.\nIf the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
         );
         s.cat_input(NAMES);
         s.has_sections(
@@ -1614,11 +1614,11 @@ fn test_chain_morphism_now_errs() {
             &["via/"],
         );
         // The committed error is what import does now, so the files of the
-        // cases past it are orphans, in a normal run as in the update.
+        // hypercases past it are orphans, in a normal run as in the update.
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("{orphan}has a committed error, out/import/error.txt, which a normal run reads.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
+            &[&format!("{orphan}has a committed error, out/import/error.txt, which a normal run reads.\nIf the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
         );
 
         s.edit(
@@ -1680,9 +1680,9 @@ fn test_chain_declined() {
     });
 }
 
-/// A gap that marks a file morphism's case marks its product with
+/// A gap that marks a file morphism's hypercase marks its product with
 /// its files. No update writes either; one whose product changed writes the
-/// cases past it from the new product, which then fail in normal runs until
+/// hypercases past it from the new product, which then fail in normal runs until
 /// the known gap is resolved. Here import's test fails on names, which has
 /// no variant, where a file of the product contains "not an error".
 #[test]
@@ -1692,7 +1692,7 @@ fn test_chain_known_gap() {
         let gap_text = "import/rust The importer names a file error.txt. Waits on sheets#9.";
         s.edit(
             NAMES,
-            "a gap marks import's case, whose test fails on names",
+            "a gap marks import's hypercase, whose test fails on names",
             |a| {
                 insert("gaps", &format!("{gap_text}\n"), "in/")(a);
                 insert("in/import/fail-on", "not an error\n", "in/import/out/")(a);
@@ -1724,7 +1724,7 @@ fn test_chain_known_gap() {
             set("in/import/out/inputs/x", "another tree named inputs\n"),
         );
         let changed = format!(
-            "gaps, line 1, marks the case: \"{gap_text}\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/."
+            "gaps, line 1, marks the hypercase: \"{gap_text}\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe hypercases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the hypercase's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files and its product, under out/import/ and via/import/."
         );
         let n = s.normal("chain", &[]);
         s.fails(&n, &[&changed]);
@@ -1777,9 +1777,9 @@ fn test_chain_known_gap() {
 }
 
 const EMPTY: &str = "testdata/export/empty.txtar";
-const GAP_NOTE: &str = "The cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.";
+const GAP_NOTE: &str = "The hypercases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the hypercase's committed outcome and product in place, which a normal run reads.";
 
-/// Has a gap mark import's case, whose test fails on empty, through
+/// Has a gap mark import's hypercase, whose test fails on empty, through
 /// its import/errorf.
 fn mark_gap(a: &mut Archive) {
     insert(
@@ -1804,10 +1804,10 @@ fn import_errs_on_empty(a: &mut Archive) {
     )(a);
 }
 
-/// The cases past a file morphism's known gap part from normal runs
+/// The hypercases past a file morphism's known gap part from normal runs
 /// whenever the morphism newly has a product or newly has none, as they do
 /// when its product changes: an update writes them from what the morphism
-/// does now, and a normal run reads what the case commits. empty's product
+/// does now, and a normal run reads what the hypercase commits. empty's product
 /// is empty, so only the morphism's error tells the two apart, in either
 /// direction. import's test fails on empty either way, through its
 /// import/errorf. Go: TestChainKnownGapOutcome, its subtest a product to an
@@ -1818,7 +1818,7 @@ fn test_chain_known_gap_outcome_a_product_to_an_error() {
         let mut s = sandbox("TestChainKnownGapOutcome/a_product_to_an_error", "chain");
         s.edit(
             EMPTY,
-            "a gap marks import's case, whose test fails on empty",
+            "a gap marks import's hypercase, whose test fails on empty",
             mark_gap,
         );
         let r = s.update("chain", &[]);
@@ -1875,7 +1875,7 @@ fn test_chain_known_gap_outcome_an_error_to_a_product() {
         let mut s = sandbox("TestChainKnownGapOutcome/an_error_to_a_product", "chain");
         s.edit(
             EMPTY,
-            "a gap marks import's case, whose test fails on empty, on which import errs, as it says",
+            "a gap marks import's hypercase, whose test fails on empty, on which import errs, as it says",
             |a| {
                 mark_gap(a);
                 import_errs_on_empty(a);
@@ -1963,11 +1963,11 @@ fn test_chain_render_error() {
     });
 }
 
-/// An update writes the cases past a file morphism only when it writes the
-/// morphism's case, since a normal run reads what that case commits. Here
+/// An update writes the hypercases past a file morphism only when it writes the
+/// morphism's hypercase, since a normal run reads what that hypercase commits. Here
 /// import now errs on quoted, and the renderer panics on its error, so no
-/// update writes import's case, and its committed product and outcome stay:
-/// the cases past it run nothing, and the update writes nothing for them.
+/// update writes import's hypercase, and its committed product and outcome stay:
+/// the hypercases past it run nothing, and the update writes nothing for them.
 #[test]
 fn test_chain_held_back() {
     run("TestChainHeldBack", || {
@@ -1987,12 +1987,12 @@ fn test_chain_held_back() {
         let u = s.update("chain-render", &[]);
         s.fails(
             &u,
-            &["The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this case."],
+            &["The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this hypercase."],
         );
         for test in ["evaluate", "parse", "resolve"] {
             s.fails(
                 &u,
-                &[&format!("The case of the morphism import, on {test}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.")],
+                &[&format!("The hypercase of the morphism import, on {test}'s path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.\nFix what import's hypercase reports.")],
             );
         }
         s.unchanged(&before);
@@ -2002,7 +2002,7 @@ fn test_chain_held_back() {
 
 /// A file morphism's known gap whose run differs, and that an update
 /// couldn't write even with no gap, keeps the update from writing the
-/// cases past it, so it doesn't say an update writes them.
+/// hypercases past it, so it doesn't say an update writes them.
 #[test]
 fn test_chain_known_gap_unwritable() {
     run("TestChainKnownGapUnwritable", || {
@@ -2011,7 +2011,7 @@ fn test_chain_known_gap_unwritable() {
         s.passes(&r);
         s.edit(
             QUOTED,
-            "a gap marks import's case, import now errs on quoted, and the renderer panics on its error",
+            "a gap marks import's hypercase, import now errs on quoted, and the renderer panics on its error",
             |a| {
                 insert(
                     "gaps",
@@ -2027,18 +2027,18 @@ fn test_chain_known_gap_unwritable() {
         s.fails(
             &u,
             &[
-                "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.",
-                "The case of the morphism import, on parse's path",
+                "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this hypercase, as a gap marks it while it has committed files.",
+                "The hypercase of the morphism import, on parse's path",
             ],
         );
-        s.lacks(&u, &["The cases past import fail in normal runs"]);
+        s.lacks(&u, &["The hypercases past import fail in normal runs"]);
         s.unchanged(&before);
         s.done();
     });
 }
 
 /// From a corpus type, a path through a file morphism counts, so a second
-/// path to a type a test consumes fails the run before any case runs.
+/// path to a type a test consumes fails the run before any hypercase runs.
 #[test]
 fn test_chain_two_paths() {
     run("TestChainTwoPaths", || {
@@ -2048,7 +2048,7 @@ fn test_chain_two_paths() {
             &r,
             &[
                 &format!("from the corpus type {EXPORT_TYPE}, of testdata/export/, {PARSED_TYPE}, which the suite format consumes, is reached by 2 paths:\n  {EXPORT_TYPE} → import → {SCRIPT_TYPE} → parse → {PARSED_TYPE}\n  {EXPORT_TYPE} → import-parse → {PARSED_TYPE}"),
-                "No case runs until each type a test consumes is reached by one path.",
+                "No test runs until each type a test consumes is reached by one path.",
             ],
         );
         s.none_below(&r, "", Status::Pass);
@@ -2057,10 +2057,10 @@ fn test_chain_two_paths() {
     });
 }
 
-/// A product no harness directory can keep fails the morphism's case,
-/// naming the file. A normal run's cases past the morphism read the
+/// A product no harness directory can keep fails the morphism's hypercase,
+/// naming the file. A normal run's hypercases past the morphism read the
 /// committed product still; an update writes nothing for the morphism, nor
-/// for the cases past it, which fail.
+/// for the hypercases past it, which fail.
 #[test]
 fn test_chain_product_problems() {
     run("TestChainProductProblems", || {
@@ -2072,12 +2072,12 @@ fn test_chain_product_problems() {
             (
                 "an undeclared file",
                 "in/import/out/stray/x",
-                "via/import/stray/x is not declared.\nDeclare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.",
+                "via/import/stray/x is not declared.\nDeclare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.",
             ),
             (
                 "a file in the tree params",
                 "in/import/out/params/x",
-                "via/import/params/x: the tree name params is reserved in every input view, a product's included.\nFix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.",
+                "via/import/params/x: the tree name params is reserved in every input view, a product's included.\nFix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this hypercase.",
             ),
             (
                 "a file outside any tree",
@@ -2112,7 +2112,7 @@ fn test_chain_product_problems() {
 /// An update writes a product file whose name ends in a space, and a
 /// normal run passes then. It refuses one with a newline in its name, which
 /// no packed file can have as a member's name, naming the file quoted, and
-/// writes nothing for import's case, nor for the cases past it.
+/// writes nothing for import's hypercase, nor for the hypercases past it.
 #[test]
 fn test_chain_product_odd_names() {
     run("TestChainProductOddNames", || {
@@ -2155,14 +2155,14 @@ Fix import's jenny"#,
 }
 
 /// How an update fails names' list, which it holds back when it writes
-/// nothing for import's case. Go: listHeldBack.
-const LIST_HELD_BACK: &str = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports.";
+/// nothing for import's hypercase. Go: listHeldBack.
+const LIST_HELD_BACK: &str = "export/names: import makes files named as a hypercase's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe hypercase of the morphism import, on list's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.\nFix what import's hypercase reports.";
 
 /// A file morphism's jenny faults where its own check fails, as on two
 /// files at one path, or at paths that differ only by case, and where the
 /// Run returns files jenny refuses, as a tree that fails to render. A fault
-/// fails the morphism's case whatever its test decides, and an update
-/// writes nothing for the case, nor for the cases past it. An error the
+/// fails the morphism's hypercase whatever its test decides, and an update
+/// writes nothing for the hypercase, nor for the hypercases past it. An error the
 /// generator returns is no fault: it means only that the input has no
 /// product, and the test judges it.
 #[test]
@@ -2172,7 +2172,7 @@ fn test_chain_jenny_faults() {
         let r = s.update("chain", &[]);
         s.passes(&r);
         let clean = s.files_of(NAMES);
-        let check = "jenny's own check import failed on the input:\n  multiple files at path quote/x from jennies: 'import', 'import'\nFix the jenny pipeline. An update writes nothing for this case.";
+        let check = "jenny's own check import failed on the input:\n  multiple files at path quote/x from jennies: 'import', 'import'\nFix the jenny pipeline. An update writes nothing for this hypercase.";
         // errs: jenny returns an error, which names states.
         for (why, section, errs, want) in [
             (
@@ -2191,7 +2191,7 @@ fn test_chain_jenny_faults() {
                 "a tree that fails to render",
                 "in/import/render/quote/x",
                 false,
-                "import's Run returned files that jenny refuses:\n  rendering quote/x from \"import\" failed: the tree won't render\nFix import's jenny pipeline. An update writes nothing for this case.",
+                "import's Run returned files that jenny refuses:\n  rendering quote/x from \"import\" failed: the tree won't render\nFix import's jenny pipeline. An update writes nothing for this hypercase.",
             ),
         ] {
             s.edit(NAMES, &format!("import makes {why}"), |a| {
@@ -2300,7 +2300,7 @@ fn test_chain_codes_through_jenny() {
     });
 }
 
-/// A corpus check's Case holds a file morphism's committed product, which
+/// A corpus check's Hypercase holds a file morphism's committed product, which
 /// it reads when the morphism now makes another.
 #[test]
 fn test_chain_check() {
@@ -2358,8 +2358,8 @@ fn path(corpus: &str, morphisms: &[&str]) -> registry::Path {
     }
 }
 
-/// A case's path runs through a file morphism whose product is another
-/// corpus type, on to the case's own corpus type: an export's case of
+/// A hypercase's path runs through a file morphism whose product is another
+/// corpus type, on to the hypercase's own corpus type: an export's hypercase of
 /// evaluate is built through resolve, parse and import, and a script's, of
 /// the type import makes, through resolve and parse. Past two file
 /// morphisms, the path runs through both. The registry records each path,
@@ -2380,7 +2380,7 @@ fn chain_check_paths(
     s.cat(file);
     let got = String::from_utf8_lossy(&s.read(file)).into_owned();
     if got != findings {
-        s.error(format!("the cases' paths are\n{got}\nwant\n{findings}"));
+        s.error(format!("the hypercases' paths are\n{got}\nwant\n{findings}"));
     }
     s.want_paths("testdata/hypercase/rust/_top/registry.json", paths);
     s.done();
@@ -2496,7 +2496,7 @@ fn morphism_of<'g>(g: &'g mut registry::Registry, name: &str) -> &'g mut registr
 }
 
 /// A check reads the path of each test over the corpus root from the
-/// registry of the package that owns it, so a case of a test that another
+/// registry of the package that owns it, so a hypercase of a test that another
 /// package runs through morphisms it only uses carries the path that
 /// package's registry records. A registry entry that doesn't give one path
 /// from each corpus its test runs over, in the order of its corpora, can't
@@ -2505,7 +2505,7 @@ fn morphism_of<'g>(g: &'g mut registry::Registry, name: &str) -> &'g mut registr
 /// morphism it uses, and so can't one whose inputs, for an output, name no
 /// statement of Inputs, or one registration refuses there, or one that
 /// lists a corpus check twice, or gives no list of them: a normal run
-/// refuses the registry, so no check reads cases, and the root-package
+/// refuses the registry, so no check reads hypercases, and the root-package
 /// check doesn't run. An update fails on the registry not at all: it logs
 /// it, and the check skips, and writes no findings. Each hand edit is
 /// written as the JSON it makes, not by marshal, which would sort the
@@ -2530,7 +2530,7 @@ fn test_chain_shared_check_paths() {
         let want = "export evaluate/rust: through resolve/rust, parse/rust, import/rust\nexport import/rust: through no morphism\nexport list/rust: through import/rust\nexport parse/rust: through import/rust\nexport resolve/rust: through parse/rust, import/rust\n";
         let got = String::from_utf8_lossy(&s.read(findings)).into_owned();
         if got != want {
-            s.error(format!("the cases' paths are\n{got}\nwant\n{want}"));
+            s.error(format!("the hypercases' paths are\n{got}\nwant\n{want}"));
         }
         s.want_paths(
             reg,
@@ -2554,7 +2554,7 @@ fn test_chain_shared_check_paths() {
 
         let clean = s.read(reg);
         // refused checks that the root package's normal run refuses b's
-        // registry, for why, so the corpus check reads no cases, and that the
+        // registry, for why, so the corpus check reads no hypercases, and that the
         // findings stay as they were.
         let refused = |s: &mut Sandbox, why: &str| {
             let r = s.normal("chain-a-paths", &[]);
@@ -2744,8 +2744,8 @@ fn test_chain_shared_check_paths() {
 /// A package that uses a morphism reaches it from each corpus by the path
 /// the morphism's owner records. Here . owns parse and resolve over script
 /// alone, and ./b, which uses them, reaches them from export too, through
-/// import, which it owns. No package writes the cases of parse and resolve
-/// that ./b's cases of export are built through, as the paths check finds,
+/// import, which it owns. No package writes the hypercases of parse and resolve
+/// that ./b's hypercases of export are built through, as the paths check finds,
 /// and the root-package check fails once for each morphism. Applying the
 /// first way each failure states, . running the morphism over export by
 /// ./b's path, makes every run pass: . registers export's corpus type and
@@ -2762,8 +2762,8 @@ fn test_chain_root_check_used_path() {
         s.passes(&r);
         s.cat("testdata/hypercase/rust/_top/checks/paths.txt");
         let failures = [
-            "the morphism parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
-            "the morphism resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
+            "the morphism parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its hypercases of that corpus's inputs, which ./b's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
+            "the morphism resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its hypercases of that corpus's inputs, which ./b's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
         ];
         let r = s.normal("used-fewer-a", &[]);
         s.fails(&r, &failures);
@@ -2835,8 +2835,8 @@ fn test_chain_root_check_used_unowned() {
             &r,
             &[
                 "the morphism import/rust is used by ./b, and no package owns it, so its error is recorded nowhere.",
-                "the morphism parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
-                "the morphism resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
+                "the morphism parse/rust is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its hypercases of that corpus's inputs, which ./b's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
+                "the morphism resolve/rust is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its hypercases of that corpus's inputs, which ./b's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.",
             ],
         );
         let n = r.count(" is used by ");
@@ -2861,7 +2861,7 @@ fn test_chain_root_check_used_unowned() {
 /// morphisms no paths, so it can't be read. A normal run refuses it as a
 /// registry in a package with no tests/*.rs file, which it tells before it
 /// parses the registry, and says to delete it, and the root package's
-/// corpus check reads no cases. An update fails on it not at all, twice:
+/// corpus check reads no hypercases. An update fails on it not at all, twice:
 /// it logs it, and the corpus check skips. Once the registry is deleted,
 /// the run fails on ./b's harness directory, which has no registry then,
 /// and once it is deleted too, every run passes. Where the package has
@@ -2933,7 +2933,7 @@ const STRIP_MODULE: [ChildRun<'static>; 2] = [child("", "strip-a"), child("b", "
 /// testdata/export it refuses the link and leaves both registries as they
 /// were. Without the link, the root package's update rewrites its own
 /// registry, and logs ./b's, which only ./b's update rewrites, and passes,
-/// as its corpus check cases skips. After ./b's update it passes too: the
+/// as its corpus check hypercases skips. After ./b's update it passes too: the
 /// root package's update passes whether ./b's runs before it or after, as
 /// the workspace's update, which runs them one after another, may order
 /// them. Then every run passes.
@@ -2960,7 +2960,7 @@ fn test_update_malformed_paths() {
         let why = "the morphism parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order";
         s.remove(
             "testdata/.hypercase.lock",
-            "the lock, which the update takes to write the files of an archive's cases",
+            "the lock, which the update takes to write the files of an archive's hypercases",
         );
         let before = s.snapshot();
         if !s.link("testdata/export", "") {
@@ -2980,7 +2980,7 @@ fn test_update_malformed_paths() {
             &up,
             &[
                 &update_refusal(&[&format!("{reg_b}: {why}")]),
-                &skipped_check("cases"),
+                &skipped_check("hypercases"),
             ],
         );
         s.same(reg_a, &clean_a);
@@ -3032,7 +3032,7 @@ fn test_chain_root_check() {
 
 /// In a package that doesn't own a perturbation, committed inputs that differ
 /// from what the perturbation makes only in a delete line naming a path the
-/// base lacks give the input view the perturbation makes, so a case of the
+/// base lacks give the input view the perturbation makes, so a hypercase of the
 /// variant that fails, fails for its own reason, and the run doesn't put
 /// the failure down to the inputs. Here the root package, which doesn't own
 /// louder, runs parse on louder's variant, whose committed outcome is
@@ -3047,7 +3047,7 @@ fn test_same_view_unowned_perturbation() {
         s.passes(&r);
         s.edit(
             PRICES,
-            "louder's committed inputs delete a path the base lacks, and parse's case of louder's variant commits a stale outcome",
+            "louder's committed inputs delete a path the base lacks, and parse's hypercase of louder's variant commits a stale outcome",
             |a| {
                 insert(
                     "perturbation/louder/rust/delete",
@@ -3065,7 +3065,7 @@ fn test_same_view_unowned_perturbation() {
         s.lacks(
             &r,
             &[
-                "A case of the variant failed, and the archive's inputs",
+                "A hypercase of the variant failed, and the archive's inputs",
                 "on another value",
             ],
         );
@@ -3130,7 +3130,7 @@ fn test_chain_shared() {
         let clean = s.files_of(PRICES);
 
         // Committed bytes that differ from what import makes fail its owner's
-        // test, and b's cases read them.
+        // test, and b's hypercases read them.
         s.edit(
             PRICES,
             "the committed product differs",
@@ -3154,11 +3154,11 @@ fn test_chain_shared() {
 
         // b doesn't run import in a normal run, so it can't tell whether
         // import makes a product of prices now, and its advice keeps the
-        // files of its cases before which the input stops at import's
+        // files of its hypercases before which the input stops at import's
         // missing outcome.
         s.edit(
             PRICES,
-            "import's case has no committed outcome",
+            "import's hypercase has no committed outcome",
             drop_sections("out/import/rust/outcome"),
         );
         let b = s.run("b", "chain-b", false, &[]);
@@ -3206,7 +3206,7 @@ fn test_chain_shared() {
 
 /// A package that uses a file morphism another package owns needn't
 /// register the flaws the morphism reads: the owner checks them, and the
-/// user's cases past the morphism run.
+/// user's hypercases past the morphism run.
 #[test]
 fn test_chain_used_morphism_reads() {
     run("TestChainUsedMorphismReads", || {
@@ -3227,14 +3227,14 @@ fn test_chain_used_morphism_reads() {
 }
 
 // TestChainSharedProjects: in an update, a package that only uses a file
-// morphism keeps from writing the cases past it only on what keeps the
-// morphism's case unwritten under any Project: its own Project doesn't
-// judge the morphism's case, and the owner's may differ. So what the
-// owner's Project alone does to the morphism's case, the using package's
+// morphism keeps from writing the hypercases past it only on what keeps the
+// morphism's hypercase unwritten under any Project: its own Project doesn't
+// judge the morphism's hypercase, and the owner's may differ. So what the
+// owner's Project alone does to the morphism's hypercase, the using package's
 // update can't follow.
 
 /// b's renderer panics on import's error, and import's owner's doesn't: the
-/// update writes import's case, and b's cases past it. Go:
+/// update writes import's hypercase, and b's hypercases past it. Go:
 /// TestChainSharedProjects, its subtest the renderer of the user panics.
 #[test]
 fn test_chain_shared_projects_the_renderer_of_the_user_panics() {
@@ -3277,8 +3277,8 @@ fn test_chain_shared_projects_the_renderer_of_the_user_panics() {
 }
 
 /// import's owner's renderer panics on its error, and b's doesn't: no
-/// update writes import's case, which keeps its committed product and no
-/// error, and b's update writes its cases past import as stopped at it,
+/// update writes import's hypercase, which keeps its committed product and no
+/// error, and b's update writes its hypercases past import as stopped at it,
 /// which b's normal run then contradicts, reading the committed product. Go:
 /// TestChainSharedProjects, its subtest the renderer of the owner panics.
 #[test]
@@ -3309,8 +3309,8 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
             s.fails(
             &r,
             &[
-                "The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this case.",
-                "The case of the morphism import, on parse's path",
+                "The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this hypercase.",
+                "The hypercase of the morphism import, on parse's path",
             ],
         );
             let r = s.run("b", "chain-b", true, &[]);
@@ -3333,11 +3333,11 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
                 &["out/list/outcome differs (-golden +got):\n- stopped import\n+ passed"],
             );
 
-            // Once the owner's update writes import's case, b's normal run reads
+            // Once the owner's update writes import's hypercase, b's normal run reads
             // its error, and passes.
             s.edit(
                 PRICES,
-                "projectRender no longer panics, and the cases' orphans are deleted by hand",
+                "projectRender no longer panics, and the hypercases' orphans are deleted by hand",
                 |a| {
                     drop_sections("in/render/panic")(a);
                     for tree in ["", "perturbation/louder/rust/"] {
@@ -3376,17 +3376,17 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
     );
 }
 
-/// How an update holds back a case past import, on a morphism whose case
+/// How an update holds back a hypercase past import, on a morphism whose hypercase
 /// has a problem. Go: TestChainSharedProjects's heldBack.
 fn held_back(name: &str, about: &str, test: &str, desc: &str) -> String {
     format!(
-        "export/{name}: {about}\n{test}: {desc}\nThe case of the morphism import, on {test}'s path, has a problem, which that case reports, in the package that owns it."
+        "export/{name}: {about}\n{test}: {desc}\nThe hypercase of the morphism import, on {test}'s path, has a problem, which that hypercase reports, in the package that owns it."
     )
 }
 
 /// import's test fails on one export, and import makes a file its Product
-/// doesn't declare of another: no Project's update writes import's case on
-/// either, so b's update writes none of the cases past it, as the owner's
+/// doesn't declare of another: no Project's update writes import's hypercase on
+/// either, so b's update writes none of the hypercases past it, as the owner's
 /// doesn't. Go: TestChainSharedProjects, its subtest a failing test or an
 /// undeclared product file.
 #[test]
@@ -3442,7 +3442,7 @@ fn test_chain_shared_projects_a_failing_test_or_an_undeclared_product_file() {
             &[
                 "import failed:\n  an error, and the input states none of unterminated: import: the generator's error",
                 "via/import/stray/x is not declared.",
-                "The case of the morphism import, on parse's path",
+                "The hypercase of the morphism import, on parse's path",
             ],
         );
             s.unchanged(&before);
@@ -3459,8 +3459,8 @@ const STALE_REGISTRY: &str = " If they register one declaration already, a regis
 // or use a morphism record it differently, which fails the normal run once
 // per morphism, naming the packages and each field that differs. A package
 // that only uses a file morphism tells by its own declaration whether an
-// update writes the morphism's case, and so the cases past it, and one
-// that uses any morphism stages the cases past it by its own declaration,
+// update writes the morphism's hypercase, and so the hypercases past it, and one
+// that uses any morphism stages the hypercases past it by its own declaration,
 // so it must declare the morphism as the owner does. A registry in a
 // package with no tests/*.rs file isn't compared.
 
@@ -3470,13 +3470,13 @@ const BREAKAGE: &str = "the registries of the workspace-root corpus disagree: th
 /// How a normal run ends its failure over a file morphism's entries.
 fn morphism_entries_fix() -> String {
     format!(
-        "\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it. Declare the morphism once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
+        "\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's hypercase, and so the hypercases past it. Declare the morphism once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
     )
 }
 
 /// ./b uses a copy of import that declares no outputs, so its update writes
-/// none of the cases past import, on an error.txt it doesn't declare, where
-/// the owner's update writes import's case. Go: TestChainMorphismEntries,
+/// none of the hypercases past import, on an error.txt it doesn't declare, where
+/// the owner's update writes import's hypercase. Go: TestChainMorphismEntries,
 /// its subtest a copy with no outputs.
 #[test]
 fn test_chain_morphism_entries_a_copy_with_no_outputs() {
@@ -3498,7 +3498,7 @@ fn test_chain_morphism_entries_a_copy_with_no_outputs() {
         let r = s.run("b", "chain-b-nooutputs", true, &[]);
         s.fails(
             &r,
-            &["The case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it."],
+            &["The hypercase of the morphism import, on list's path, has a problem, which that hypercase reports, in the package that owns it."],
         );
         s.has_sections(
             QUOTED,
@@ -3521,7 +3521,7 @@ fn test_chain_morphism_entries_a_copy_with_no_outputs() {
 /// Go: TestChainMorphismEntries's products.
 fn products(first: &str) -> String {
     format!(
-        "evaluate/* \"What evaluate does, as a script's evaluate/ tree says.\" (inputs: {first}), evaluate/out/* \"An output evaluate returns.\" (inputs: func), inputs/* \"A tree named as a case's inputs file is.\" (inputs: func), list/* \"What list does, as a script's list/ tree says.\" (inputs: func), names/* \"Files named as a case's own files are.\" (inputs: func), parse/* \"What parse does, as a script's parse/ tree says.\" (inputs: func), quote/* \"What a renderer of errors quotes.\" (inputs: func), resolve/* \"What resolve does, as a script's resolve/ tree says.\" (inputs: func)"
+        "evaluate/* \"What evaluate does, as a script's evaluate/ tree says.\" (inputs: {first}), evaluate/out/* \"An output evaluate returns.\" (inputs: func), inputs/* \"A tree named as a hypercase's inputs file is.\" (inputs: func), list/* \"What list does, as a script's list/ tree says.\" (inputs: func), names/* \"Files named as a hypercase's own files are.\" (inputs: func), parse/* \"What parse does, as a script's parse/ tree says.\" (inputs: func), quote/* \"What a renderer of errors quotes.\" (inputs: func), resolve/* \"What resolve does, as a script's resolve/ tree says.\" (inputs: func)"
     )
 }
 
@@ -3676,7 +3676,7 @@ fn test_chain_morphism_entries_each_field() {
             ));
         }
 
-        // parse is an ordinary morphism: ./b stages the cases past it by
+        // parse is an ordinary morphism: ./b stages the hypercases past it by
         // its own declaration.
         let r = edit_morphism(
             &mut s,
@@ -3687,7 +3687,7 @@ fn test_chain_morphism_entries_each_field() {
         );
         s.fails(
             &r,
-            &[&format!("the registries of the workspace-root corpus disagree: the registries that own or use the morphism parse/rust differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a morphism runs its own declaration of it to stage the cases past it, and the morphism's case, which the package that owns it writes, records what the owner's declaration does. Declare the morphism once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
+            &[&format!("the registries of the workspace-root corpus disagree: the registries that own or use the morphism parse/rust differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a morphism runs its own declaration of it to stage the hypercases past it, and the morphism's hypercase, which the package that owns it writes, records what the owner's declaration does. Declare the morphism once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
         );
 
         // The packages register one declaration of each morphism, so the
@@ -3731,8 +3731,8 @@ fn test_chain_morphism_entries_an_untested_package() {
     });
 }
 
-/// import's case of the base: its outcome and its product.
-fn import_case(s: &Sandbox) -> std::collections::BTreeMap<String, Vec<u8>> {
+/// import's hypercase of the base: its outcome and its product.
+fn import_hypercase(s: &Sandbox) -> std::collections::BTreeMap<String, Vec<u8>> {
     s.merged(PRICES)
         .sections
         .into_iter()
@@ -3743,24 +3743,24 @@ fn import_case(s: &Sandbox) -> std::collections::BTreeMap<String, Vec<u8>> {
 
 /// A file morphism whose Run returns its product with no call of its jenny
 /// pipeline recorded, as one that calls generate rather than
-/// generate_with(|c| t.calls(c), ...) does, fails its case, which jenny's
+/// generate_with(|c| t.calls(c), ...) does, fails its hypercase, which jenny's
 /// own checks then can't watch, and so does one whose product is empty.
-/// The update writes nothing for the case.
+/// The update writes nothing for the hypercase.
 #[test]
 fn test_file_morphism_uncalled() {
     run("TestFileMorphismUncalled", || {
         let mut s = sandbox("TestFileMorphismUncalled", "chain");
         let r = s.update("chain", &[]);
         s.passes(&r);
-        let before = import_case(&s);
-        let want = "import's Run returned its product, and recorded no call of the jenny pipeline that makes it.\nFix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.";
+        let before = import_hypercase(&s);
+        let want = "import's Run returned its product, and recorded no call of the jenny pipeline that makes it.\nFix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the hypercase records each call it makes. An update writes nothing for this hypercase.";
         let r = s.update("chain-uncalled", &[]);
         s.fails(&r, &[want]);
         s.result(&r, "export/prices/import", Status::Fail);
-        let after = import_case(&s);
+        let after = import_hypercase(&s);
         if after != before {
             s.error(format!(
-                "the update rewrote import's case:\n{after:?}\nwas:\n{before:?}"
+                "the update rewrote import's hypercase:\n{after:?}\nwas:\n{before:?}"
             ));
         }
         let r = s.normal("chain-uncalled", &[]);

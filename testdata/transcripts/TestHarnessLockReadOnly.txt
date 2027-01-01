@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -90,11 +90,11 @@ $ rm testdata/.hypercase.lock  # the lock, which a checkout has not, since git i
 $ go test ./b  # strip-b
     reading the files of testdata/export/prices.txtar: taking the lock of the module-root corpus: open $SANDBOX/testdata/.hypercase.lock: permission denied
     reading the files of testdata/script/plain.txtar: taking the lock of the module-root corpus: open $SANDBOX/testdata/.hypercase.lock: permission denied
-    the suite evaluate applies to no input: its corpora, testdata/export/ and testdata/script/, hold no archive whose cases run.
+    the suite evaluate applies to no input: its corpora, testdata/export/ and testdata/script/, hold no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
-    the suite list applies to no input: its corpora, testdata/export/ and testdata/script/, hold no archive whose cases run.
+    the suite list applies to no input: its corpora, testdata/export/ and testdata/script/, hold no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
-    the corpus check products can't read its cases: reading the files of testdata/export/prices.txtar in the harness directories: taking the lock of the module-root corpus: open $SANDBOX/testdata/.hypercase.lock: permission denied
+    the corpus check products can't read its hypercases: reading the files of testdata/export/prices.txtar in the harness directories: taking the lock of the module-root corpus: open $SANDBOX/testdata/.hypercase.lock: permission denied
         Fix what the message names. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/export

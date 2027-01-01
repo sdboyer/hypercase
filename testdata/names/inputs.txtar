@@ -1,4 +1,4 @@
-The names of an archive's inputs, as a case's name and the report write
+The names of an archive's inputs, as a hypercase's name and the report write
 them after the archive's: the base's, which is empty, a hand-written
 variant's, and a perturbation's variant's, which Go's hypercase made or
 Rust's; and names that name no input.

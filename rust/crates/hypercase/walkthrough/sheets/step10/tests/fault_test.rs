@@ -16,9 +16,9 @@ use jenny::fs::{FileMode, dir, join, mkdir_all, write_file};
 const CHILD: &str = env!("CARGO_BIN_EXE_step10-throwaway");
 
 /// Go: TestImportFault. A CSV archive with two CSVs is a fault of import's
-/// case, not a failure of its test: import ends its run through T::fatal
+/// hypercase, not a failure of its test: import ends its run through T::fatal
 /// on an error that isn't the importer's own, and an update writes nothing
-/// for the case. The test runs an update over a throwaway root, whose one
+/// for the hypercase. The test runs an update over a throwaway root, whose one
 /// archive is that one, in the child. The throwaway's package has a
 /// tests/*.rs file, as a package whose tests run has, since a run refuses a
 /// registry in a package with none, and the throwaway is the top of a git
@@ -66,7 +66,7 @@ fn test_import_fault() {
     if out.status.code().is_none() {
         panic!("running the update: {}\n{}", out.status, output());
     }
-    // The child fails import's case, and the nodes above it, and nothing
+    // The child fails import's hypercase, and the nodes above it, and nothing
     // else: any other failure adds records.
     let data = std::fs::read_to_string(&stream).unwrap_or_else(|err| panic!("{stream}: {err}"));
     let got = render(&records::parse(&data).unwrap_or_else(|err| panic!("{stream}: {err}")));
@@ -106,7 +106,7 @@ fn render(records: &[Record]) -> String {
     out
 }
 
-/// The child's records, whose one failure is import's case. The corpus
+/// The child's records, whose one failure is import's hypercase. The corpus
 /// sheet, which has no archive in the throwaway root, passes, as Go's
 /// subtest of it does, which go test prints nothing of.
 const IMPORT_FAULT: &str = r#"message ["csv", "two", "import"]
@@ -114,7 +114,7 @@ const IMPORT_FAULT: &str = r#"message ["csv", "two", "import"]
     import: Turns each CSV field into a cell: row 1, field 2 is B1.
     import ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
       can't read the export: import: the input holds ["csv/a.csv" "csv/b.csv"], and a CSV export is one file, csv/<name>.csv, with a name holding a character that is neither white space nor a format character
-    Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+    Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
 result ["csv", "two", "import"] fail
 result ["csv", "two"] fail
 result ["csv"] fail

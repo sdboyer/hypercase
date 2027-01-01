@@ -33,7 +33,7 @@ type plan struct {
 }
 
 // planPaths finds, from each corpus type, the one path to each type a test
-// or a morphism consumes. It fails the run, before any case runs, on a
+// or a morphism consumes. It fails the run, before any hypercase runs, on a
 // type reached by more than one path, a cycle counting as more, and on a
 // type nothing reaches.
 func (r *runner) planPaths(t *testing.T) bool {
@@ -144,7 +144,7 @@ func (r *runner) planPaths(t *testing.T) bool {
 		t.Errorf("%s %s, which no registered corpus type reaches.\nRegister the morphism that produces it, or the corpus type.", consume(typ), typ)
 	}
 	if !ok {
-		t.Log("No case runs until each type a test consumes is reached by one path.")
+		t.Log("No test runs until each type a test consumes is reached by one path.")
 	}
 	return ok
 }
@@ -254,7 +254,7 @@ func pathString(ct *corpusType, path []*morphism) string {
 
 // An inputState holds an input's values: its corpus type's, and each
 // stage's, memoized, so a morphism runs at most once per input however
-// many cases read its product, but for a normal run's asUpdate. Past a file
+// many hypercases read its product, but for a normal run's asUpdate. Past a file
 // morphism, a normal run reads the product and the outcome that the
 // archive commits for the input, and runs nothing before them; an update
 // reads the product the morphism makes.
@@ -280,7 +280,7 @@ type inputState struct {
 	// holds the same files.
 	made *origin
 	// asUpdate is, in a normal run, the input staged as the package's
-	// update stages it, made when a case first asks what the update does
+	// update stages it, made when a hypercase first asks what the update does
 	// with it. Its normal is the normal run's state, whose runs it shares
 	// for each morphism no file morphism precedes: such a morphism's
 	// input is the same in both. A morphism past a file morphism runs
@@ -302,12 +302,12 @@ type morphismRun struct {
 	product  map[string][]byte // a file morphism's product, by path in its view; nil when it made none
 	origin   *origin
 	problems notes
-	verdict  *morphismVerdict // a file morphism's case's, once judged
-	bare     *morphismVerdict // a file morphism's case's under a bare Project, once judged
+	verdict  *morphismVerdict // a file morphism's hypercase's, once judged
+	bare     *morphismVerdict // a file morphism's hypercase's under a bare Project, once judged
 }
 
 // A morphismRead is what a normal run reads of a file morphism on an
-// input: the committed product, which the cases past it read, or where
+// input: the committed product, which the hypercases past it read, or where
 // the input stops before them.
 type morphismRead struct {
 	value  any
@@ -315,13 +315,13 @@ type morphismRead struct {
 	stop   *stoppage
 }
 
-// A stoppage is what keeps a case from running: a morphism on its path
+// A stoppage is what keeps a hypercase from running: a morphism on its path
 // that has no product for the input, where the input stopped.
 type stoppage struct {
 	// morphism is the morphism that has no product, or the file morphism
-	// whose committed outcome or error stops the input before the case.
+	// whose committed outcome or error stops the input before the hypercase.
 	morphism *morphism
-	// failed names the morphism that has no product, which the case's
+	// failed names the morphism that has no product, which the hypercase's
 	// outcome names.
 	failed string
 	// outcome is, for a stop a file morphism's committed outcome makes,
@@ -333,9 +333,9 @@ type stoppage struct {
 	committed string
 	missing   bool
 	erred     string
-	// broken records that, in an update, the file morphism's case isn't
+	// broken records that, in an update, the file morphism's hypercase isn't
 	// written, as a fault of its Run, a failure of its test or any other
-	// problem of the case keeps it from being: the case runs nothing, and
+	// problem of the hypercase keeps it from being: the hypercase runs nothing, and
 	// the update writes nothing for it.
 	broken bool
 }
@@ -359,8 +359,8 @@ func (s *inputState) stage(typ reflect.Type) (any, *origin, *stoppage) {
 	}
 	lr := s.runMorphism(l, in)
 	// Past a file morphism, which runs here only in an update, or in a
-	// normal run's staging of the input as its update stages it, a case is
-	// written only with the morphism's case: a normal run reads what that
+	// normal run's staging of the input as its update stages it, a hypercase is
+	// written only with the morphism's hypercase: a normal run reads what that
 	// writes.
 	if l.file && s.heldBack(l, lr, in, from) {
 		return nil, nil, &stoppage{morphism: l, failed: l.name, broken: true}
@@ -374,13 +374,13 @@ func (s *inputState) stage(typ reflect.Type) (any, *origin, *stoppage) {
 	return lr.value, lr.origin, nil
 }
 
-// heldBack reports whether, in an update, the cases past the file morphism
-// l wait for its case: whether the update writes nothing for the case,
+// heldBack reports whether, in an update, the hypercases past the file morphism
+// l wait for its hypercase: whether the update writes nothing for the hypercase,
 // whose outcome and product a normal run reads. The package that owns l
-// holds them back on the case's verdict. Another package's Project doesn't
-// judge l's case, and the owner's may differ, so it holds them back on the
-// case's verdict under a bare Project, which fails no case: on what keeps
-// the update from writing the case whatever the owner's Project, such as a
+// holds them back on the hypercase's verdict. Another package's Project doesn't
+// judge l's hypercase, and the owner's may differ, so it holds them back on the
+// hypercase's verdict under a bare Project, which fails no hypercase: on what keeps
+// the update from writing the hypercase whatever the owner's Project, such as a
 // fault of its Run, a failure of its test or a product an archive can't
 // hold, when it registers the owner's declaration of l. The root-package
 // check fails on two declarations whose registry entries differ.
@@ -394,33 +394,33 @@ func (s *inputState) heldBack(l *morphism, lr *morphismRun, in any, from *origin
 	return !lr.bare.writable
 }
 
-// An updateFate is what the package's update does with a case, which a
+// An updateFate is what the package's update does with a hypercase, which a
 // normal run tells by staging the input as the update stages it. The update
-// runs the case when the input doesn't stop before it and its probe, if it
+// runs the hypercase when the input doesn't stop before it and its probe, if it
 // has one, says the input is for it, with no fault.
 type updateFate struct {
-	// stop is where the input stops before the case in the update, when it
+	// stop is where the input stops before the hypercase in the update, when it
 	// does.
 	stop *stoppage
-	// skip is the reason the case's probe gives, on the value the update
+	// skip is the reason the hypercase's probe gives, on the value the update
 	// stages, for saying the input isn't for it, when it gives one an
 	// outcome can hold.
 	skip string
-	// fault says how the case's probe fails the case on the value the
+	// fault says how the hypercase's probe fails the hypercase on the value the
 	// update stages, when it does: it panics, or says the input isn't for
 	// it with no reason, or with one an outcome can't hold.
 	fault string
 	// panicked records that the fault is the probe's panic, for which the
 	// update writes the outcome panicked, and the panic in error.txt, on a
-	// case a gap marks. For the other faults, it writes nothing for
-	// the case.
+	// hypercase a gap marks. For the other faults, it writes nothing for
+	// the hypercase.
 	panicked bool
 }
 
-// runs reports whether the update runs the case.
+// runs reports whether the update runs the hypercase.
 func (f updateFate) runs() bool { return f.stop == nil && f.skip == "" && f.fault == "" }
 
-// same reports whether two fates of a case are one: both stop the input
+// same reports whether two fates of a hypercase are one: both stop the input
 // before it at one morphism that failed, skip it for one reason, fail it
 // with one fault of its probe, or run it, on whatever value.
 func (f updateFate) same(g updateFate) bool {
@@ -436,7 +436,7 @@ func probePanics(test *aTest, v any) string {
 }
 
 // updateFate tells, in a normal run, what the package's update does with
-// test's case: whether the input, staged as the update stages it, reaches
+// test's hypercase: whether the input, staged as the update stages it, reaches
 // the type test consumes before the input stops, and if it does, what
 // test's probe, if it has one, says of the value it reaches. The update
 // stages a perturbation's variant on what the perturbation makes, where a
@@ -485,7 +485,7 @@ func (s *inputState) updateFate(test *aTest) updateFate {
 }
 
 // probeFault says how test's probe, which said the input isn't for it, with
-// the reason why, fails the case: with no reason, or with one an outcome
+// the reason why, fails the hypercase: with no reason, or with one an outcome
 // can't hold. It returns "" for a reason an outcome holds.
 func probeFault(test *aTest, why string) string {
 	if strings.TrimSpace(why) == "" {
@@ -498,8 +498,8 @@ func probeFault(test *aTest, why string) string {
 }
 
 // restages reports, in a normal run, once updateFate says the update runs
-// test's case, whether the update runs it on another value than this run
-// does. Past a file morphism, the case's value comes from the last file
+// test's hypercase, whether the update runs it on another value than this run
+// does. Past a file morphism, the hypercase's value comes from the last file
 // morphism's product alone, so it differs when that morphism makes
 // another product than the one the archive commits. With no file morphism
 // on the path, it differs when the update stages a perturbation's variant
@@ -535,8 +535,8 @@ func (p *plan) fileMorphismsOnPath(typ reflect.Type) (last, unowned *morphism) {
 }
 
 // reran returns the last file morphism on the plan's path to typ that an
-// update runs, where f is its fate for the case: past the morphism where
-// the input stops before the case, if it does, it runs nothing, so it is
+// update runs, where f is its fate for the hypercase: past the morphism where
+// the input stops before the hypercase, if it does, it runs nothing, so it is
 // the last at or before that morphism. It is nil where the update runs
 // none.
 func (p *plan) reran(typ reflect.Type, f updateFate) *morphism {
@@ -555,7 +555,7 @@ func (p *plan) reran(typ reflect.Type, f updateFate) *morphism {
 // read reads, once, what the archive commits for a file morphism on the
 // input. Its committed outcome decides: passed or failed, with no committed
 // error.txt, gives the committed product, an empty one included; stopped at
-// another morphism stops the input before the cases past it at that
+// another morphism stops the input before the hypercases past it at that
 // morphism; anything else, a committed error.txt, and no outcome, stops it
 // at the morphism itself.
 func (s *inputState) read(l *morphism) *morphismRead {
@@ -596,7 +596,7 @@ func (s *inputState) read(l *morphism) *morphismRead {
 // which is the morphism's own failure. A file morphism's Run returns its
 // product's files, made by the jenny pipeline it calls with t.Calls, which
 // records each call: one that returns files with no call recorded fails the
-// case, and so do files jenny refuses, and a product no update can write.
+// hypercase, and so do files jenny refuses, and a product no update can write.
 func (s *inputState) runMorphism(l *morphism, in any) *morphismRun {
 	if s.normal != nil {
 		if last, _ := s.plan.fileMorphismsOnPath(l.in); last == nil {
@@ -630,7 +630,7 @@ func (s *inputState) runMorphism(l *morphism, in any) *morphismRun {
 	if len(t.calls) == 0 {
 		lr.problems.add(aboutFault,
 			fmt.Sprintf("%s's Run returned its product, and recorded no call of the jenny pipeline that makes it.", l.name),
-			closing{fmt.Sprintf("Fix %s's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes.", l.name), claims{Nothing: true}})
+			closing{fmt.Sprintf("Fix %s's Run: call the pipeline with GenerateWith(t.Calls, in), so the hypercase records each call it makes.", l.name), claims{Nothing: true}})
 	}
 	made := jenny.NewFS()
 	if err := made.Add(files...); err != nil {
@@ -649,7 +649,7 @@ func (s *inputState) runMorphism(l *morphism, in any) *morphismRun {
 }
 
 // newT is the T of a test's run on the input: tb is the Go test it embeds,
-// the input's case's for a suite, the input's for a morphism.
+// the input's hypercase's for a suite, the input's for a morphism.
 func (s *inputState) newT(tb testing.TB, test string, isMorphism bool) *T {
 	return newT(tb, s.c.archive, test, isMorphism, s.c.flaws, s.r.flaw)
 }
