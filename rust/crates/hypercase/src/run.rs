@@ -2507,37 +2507,51 @@ impl Called {
 thread_local! {
     /// How many calls of [`catching`] are running on the thread.
     static IN_CALL: Cell<usize> = const { Cell::new(0) };
-    /// The backtrace of the last panic the panic hook saw in the innermost
-    /// call of [`catching`] running on the thread.
-    static STACK: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// The backtraces of the panics the panic hook saw in the innermost call
+    /// of [`catching`] running on the thread, each with its value, as
+    /// [`panic_text`] gives it: the last of each value, in the order seen.
+    static STACK: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Runs `f`, catching a panic. A panic it catches prints nothing, as Go's
 /// recover leaves nothing printed, and comes with the backtrace of the
-/// last panic the panic hook saw during the call, or none: a panic resumed
-/// through `std::panic::resume_unwind` reaches no hook. Any other panic
-/// goes to the panic hook that was in place. What the hook saw in one call
-/// stays in it: a call starts with no backtrace, and gives back to the
-/// call it runs in the one that call had.
+/// last panic of its value the panic hook saw during the call, or none. A
+/// panic of another value the call's code caught, as a drop during the
+/// unwinding may, doesn't name it. A panic resumed through
+/// `std::panic::resume_unwind` reaches no hook, so it has the backtrace of
+/// the panic it resumes, where the call's code caught that one, and none
+/// otherwise. Any other panic goes to the panic hook that was in place.
+/// What the hook saw in one call stays in it: a call starts with no
+/// backtraces, and gives back to the call it runs in the ones that call
+/// had.
 fn catching<R>(f: impl FnOnce() -> R) -> Result<R, (Box<dyn Any + Send>, String)> {
     static HOOK: Once = Once::new();
     HOOK.call_once(|| {
         let prev = panic::take_hook();
         panic::set_hook(Box::new(move |info| {
             if IN_CALL.with(Cell::get) > 0 {
+                let text = panic_text(info.payload());
                 let stack = Backtrace::force_capture().to_string();
-                STACK.with(|s| *s.borrow_mut() = Some(stack));
+                STACK.with(|s| {
+                    let mut seen = s.borrow_mut();
+                    seen.retain(|(t, _)| *t != text);
+                    seen.push((text, stack));
+                });
                 return;
             }
             prev(info);
         }));
     });
-    let outer = STACK.with(|s| s.borrow_mut().take());
+    let outer = STACK.with(|s| std::mem::take(&mut *s.borrow_mut()));
     IN_CALL.with(|n| n.set(n.get() + 1));
     let ran = panic::catch_unwind(AssertUnwindSafe(f));
     IN_CALL.with(|n| n.set(n.get() - 1));
-    let stack = STACK.with(|s| std::mem::replace(&mut *s.borrow_mut(), outer));
-    ran.map_err(|payload| (payload, stack.unwrap_or_default()))
+    let seen = STACK.with(|s| std::mem::replace(&mut *s.borrow_mut(), outer));
+    ran.map_err(|payload| {
+        let text = panic_text(&*payload);
+        let stack = seen.into_iter().find(|(t, _)| *t == text).map(|(_, s)| s);
+        (payload, stack.unwrap_or_default())
+    })
 }
 
 /// Whether a call of [`catching`] is running on the thread, so that a
@@ -2694,10 +2708,11 @@ pub(crate) fn panic_site(stack: &str) -> String {
 /// the types a function was instantiated with and legacy gives its
 /// parameters' names, or none; and a method of an inherent impl, v0's
 /// `<Type>::method`, is `Type::method`, as legacy spells it. A method of a
-/// trait's impl is `<Type as Trait>::method` in both. Go: enclosing, since
-/// Go spells a function's name one way.
+/// trait's impl is `<Type as Trait>::method`, as v0 spells it, and as legacy
+/// does unless the impl is in a module of its own, which [`as_v0_impl`]
+/// reads. Go: enclosing, since Go spells a function's name one way.
 fn canonical(name: &str) -> String {
-    let name = without_generics(enclosing(name));
+    let name = without_generics(&as_v0_impl(enclosing(name)));
     match inherent(&name) {
         Some((ty, rest)) => format!("{ty}{rest}"),
         None => name,
@@ -2721,6 +2736,42 @@ fn enclosing(mut name: &str) -> &str {
         name = outer;
     }
     name
+}
+
+/// A name whose impl, as legacy mangling spells one in a module neither its
+/// type's nor, for a trait's impl, its trait's, `module::<impl Type>` or
+/// `module::<impl Trait for Type>`, is spelled as v0 spells it, `<Type>` or
+/// `<Type as Trait>`. Any other name is returned as it is.
+fn as_v0_impl(name: &str) -> String {
+    let at = match name.rfind("::<impl ") {
+        Some(i) => i + "::".len(),
+        None if name.starts_with("<impl ") => 0,
+        None => return name.to_owned(),
+    };
+    let inner = &name[at + "<impl ".len()..];
+    let (mut depth, mut prev, mut split) = (0usize, ' ', None);
+    for (i, c) in inner.char_indices() {
+        match c {
+            '<' => depth += 1,
+            '>' if prev == '-' => {}
+            '>' if depth == 0 => {
+                let rest = &inner[i + 1..];
+                return match split {
+                    Some(f) => format!(
+                        "<{} as {}>{rest}",
+                        &inner[f + " for ".len()..i],
+                        &inner[..f]
+                    ),
+                    None => format!("<{}>{rest}", &inner[..i]),
+                };
+            }
+            '>' => depth -= 1,
+            ' ' if depth == 0 && inner[i..].starts_with(" for ") => split = Some(i),
+            _ => {}
+        }
+        prev = c;
+    }
+    name.to_owned()
 }
 
 /// A name less its generic arguments: each `<...>` right after a name, as
@@ -4776,6 +4827,26 @@ mod tests {
         }
     }
 
+    /// Catches the panic of [`explicit`], then resumes a panic of another
+    /// value.
+    fn caught_then_resumed() {
+        let _ = panic::catch_unwind(explicit);
+        resumed();
+    }
+
+    /// Panics in [`explicit`] while a value is alive whose drop, run as the
+    /// panic unwinds, catches a panic of its own.
+    fn guarded() {
+        struct Flush;
+        impl Drop for Flush {
+            fn drop(&mut self) {
+                let _ = panic::catch_unwind(|| panic!("the flush failed"));
+            }
+        }
+        let _flush = Flush;
+        explicit();
+    }
+
     /// Catches the panic of [`explicit`], and goes on.
     fn caught() {
         let _ = panic::catch_unwind(explicit);
@@ -4806,10 +4877,11 @@ mod tests {
     /// A closure's panic names the function the closure is written in, a
     /// `panic!` that calls a function of its own names the function that
     /// wrote it, and a method of an inherent impl is `Type::method`,
-    /// whichever mangling the target uses. A panic resumed with no hook to
-    /// see it names none, unless the call's code caught one before, as when
-    /// it resumes what it caught; so, today, does a panic once another
-    /// panic hook replaced hypercase's (hypercase#335). A panic in a test's
+    /// whichever mangling the target uses. A panic the call's code caught
+    /// while another unwound doesn't name the other. A panic resumed with
+    /// no hook to see it names none, unless the call's code caught it
+    /// before, as when it resumes what it caught; so, today, does a panic
+    /// once another panic hook replaced hypercase's (hypercase#335). A panic in a test's
     /// run records it as a call does. Go: TestPanicSite.
     #[test]
     fn panic_site_names_the_function() {
@@ -4861,6 +4933,16 @@ mod tests {
                 format!("{M}explicit"),
             ),
             (
+                "caught, then another resumed",
+                caught_then_resumed,
+                String::new(),
+            ),
+            (
+                "caught another in a drop as it unwound",
+                guarded,
+                format!("{M}explicit"),
+            ),
+            (
                 "in a closure",
                 || {
                     summed(&[1]);
@@ -4881,22 +4963,29 @@ mod tests {
     }
 
     /// What the panic hook saw in one call stays in it: a panic the call's
-    /// code caught, and didn't resume, names nothing in a later call,
-    /// where a panic is resumed with no hook to see it, nor in the call
-    /// that runs it, which gets back what it saw once the inner call ends.
+    /// code caught names nothing in a later call, where a panic of its
+    /// value is resumed with no hook to see it, nor in the call that runs
+    /// it, which gets back what it saw once the inner call ends.
     #[test]
     fn panic_site_is_the_calls_own() {
+        /// Resumes a panic of [`explicit`]'s value, which no hook sees.
+        fn resumed_as_explicit() {
+            panic::resume_unwind(Box::new("a cycle through A1"));
+        }
         assert!(!call(|_| caught()).panicked);
-        assert_eq!(call(|_| resumed()).panic_site, "", "a later call");
+        let c = call(|_| resumed_as_explicit());
+        assert_eq!(c.panic_site, "", "a later call");
         assert!(!go_run(caught).panicked);
-        assert_eq!(go_run(resumed).site, "", "a later go_run");
+        assert_eq!(go_run(resumed_as_explicit).site, "", "a later go_run");
         let outer = call(|_| {
-            let _ = panic::catch_unwind(explicit);
+            let Err(p) = panic::catch_unwind(explicit) else {
+                unreachable!("explicit panics");
+            };
             let inner = call(|_| {
-                let _ = panic::catch_unwind(borrowed);
+                let _ = panic::catch_unwind(nested);
             });
             assert!(!inner.panicked);
-            resumed();
+            panic::resume_unwind(p);
         });
         assert_eq!(
             outer.panic_site, "hypercase::run::tests::explicit",
@@ -4968,9 +5057,11 @@ mod tests {
     /// The same panics, in backtraces of the same code built for two
     /// targets, name the same functions: x86_64 Linux, whose symbols rustc
     /// mangles the legacy way, and aarch64 macOS, whose it mangles with v0:
-    /// an `unwrap` of `None` in a method, a panic in a closure, and a
+    /// an `unwrap` of `None` in a method, a panic in a closure, a
     /// `panic!("{}", value)` and a `panic!()`, whose functions x86_64 Linux
-    /// gives frames of their own. Each backtrace is the start of one Rust
+    /// gives frames of their own, and an `unwrap` of `None` in a method of
+    /// an impl in a module of its own, in a trait's impl in a module of its
+    /// own, and in a method of a generic type. Each backtrace is the start of one Rust
     /// 1.89 printed, less its `at` lines.
     #[test]
     fn panic_site_is_one_name_for_either_mangling() {
@@ -5036,6 +5127,54 @@ mod tests {
   13: sheets::bare
   14: core::ops::function::Fn::call
 ",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic
+  11: core::option::unwrap_failed
+  12: core::option::Option<T>::unwrap
+  13: sheets::resolve::<impl sheets::Resolver>::resolve
+  14: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic
+  11: core::option::unwrap_failed
+  12: core::option::Option<T>::unwrap
+  13: sheets::conv::<impl core::convert::From<&sheets::Resolver> for sheets::Total>::from
+  14: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic
+  11: core::option::unwrap_failed
+  12: core::option::Option<T>::unwrap
+  13: sheets::Sheet<T>::get
+  14: sheets::main::{{closure}}
+",
         ];
         let macos = [
             "   0: <std::backtrace::Backtrace>::create
@@ -5084,12 +5223,54 @@ mod tests {
    8: sheets::bare
    9: <sheets::bare as core::ops::function::Fn<()>>::call
 ",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: core::option::unwrap_failed
+   9: <core::option::Option<i32>>::unwrap
+  10: <sheets::Resolver>::resolve
+  11: sheets::main::{closure#10}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: core::option::unwrap_failed
+   9: <core::option::Option<i32>>::unwrap
+  10: <sheets::Total as core::convert::From<&sheets::Resolver>>::from
+  11: sheets::main::{closure#11}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: core::option::unwrap_failed
+   9: <core::option::Option<i32>>::unwrap
+  10: <sheets::Sheet<i32>>::get
+  11: sheets::main::{closure#12}
+",
         ];
         for (i, want) in [
             "sheets::Evaluator::eval",
             "sheets::closure",
             "sheets::redisplayed",
             "sheets::bare",
+            "sheets::Resolver::resolve",
+            "<sheets::Total as core::convert::From>::from",
+            "sheets::Sheet::get",
         ]
         .iter()
         .enumerate()
@@ -5130,8 +5311,8 @@ mod tests {
 
     /// A name is spelled one way whichever mangling gave it: a closure by
     /// its function, with no generic arguments, and a method of an inherent
-    /// impl as `Type::method`. A method of a trait's impl keeps its
-    /// qualified type. Go: TestEnclosing, as Go spells a name one way.
+    /// impl as `Type::method`, wherever its impl is. A method of a trait's
+    /// impl keeps its qualified type. Go: TestEnclosing, as Go spells a name one way.
     #[test]
     fn canonical_spells_either_mangling_one_way() {
         for (v0, legacy, want) in [
@@ -5161,6 +5342,21 @@ mod tests {
                 "<sheets::Sheet<'_>>::cells::<fn() -> u8>",
                 "sheets::Sheet::cells",
                 "sheets::Sheet::cells",
+            ),
+            (
+                "<sheets::Resolver>::resolve",
+                "sheets::resolve::<impl sheets::Resolver>::resolve",
+                "sheets::Resolver::resolve",
+            ),
+            (
+                "<sheets::Total as core::convert::From<&sheets::Resolver>>::from",
+                "sheets::conv::<impl core::convert::From<&sheets::Resolver> for sheets::Total>::from",
+                "<sheets::Total as core::convert::From>::from",
+            ),
+            (
+                "<sheets::Resolver>::resolve::{closure#0}",
+                "sheets::resolve::<impl sheets::Resolver>::resolve::{{closure}}",
+                "sheets::Resolver::resolve",
             ),
             (
                 "<sheets::Cell as core::fmt::Display>::fmt",

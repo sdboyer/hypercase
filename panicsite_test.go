@@ -86,9 +86,10 @@ func func1() { panic("a cycle through A1") }
 // assignment to a nil map, are passed over, and a panic raised in a
 // dependency, as strings raises one, names the dependency's function.
 // Two panics of one value, from two functions, differ by it. A closure's
-// panic names the function the closure is written in, whatever the
-// compiler inlined, and so does a panic in a deferred call or in the body
-// of a loop over a function. A panic in a test's run, which runs on a
+// panic names the function the closure is written in, as the compiler
+// inlined it here; TestEnclosing checks the names it gives a closure
+// inlined and not. So does a panic in a deferred call or in the body of a
+// loop over a function. A panic in a test's run, which runs on a
 // goroutine of its own, records it as a call does.
 func TestPanicSite(t *testing.T) {
 	t.Parallel()
