@@ -62,7 +62,7 @@ works. Every change follows the rules below.
    place, such as one the tests no longer produce or a case a gap marks.
 9. **No local paths.** A path on the author's machine, in their home, a
    temp directory or a checkout, opens for no one else. So nothing
-   committed or posted points at one: not code, test data, docs, issues,
+   committed or posted refers to one: not code, test data, docs, issues,
    PRs, review replies or commit messages. Say what the file shows, or how
    to make it. A file in the repository is named by its path from the
    repository's root. In output quoted from a program, each such path
