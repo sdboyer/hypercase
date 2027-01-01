@@ -1201,6 +1201,8 @@ func (r *runner) markedNone(t *testing.T, p *plan, pc plannedArchive, base *anIn
 		switch {
 		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { return c.byPanic[name] }):
 			why, advice = fmt.Sprintf("each hand-written variant's case of %s that fails with the base's failure panicked too, and the line marks no case that panicked", g.Test), "Fix what panics, or give each such variant a gap of its own, and remove this one."
+		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { return c.faulted[name] }):
+			why, advice = fmt.Sprintf("no hand-written variant's case of %s that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged", g.Test), "Fix those variants' inputs. If no variant shares the base's gap then, remove the line."
 		case failed:
 		case !base.judged[name]:
 			why, advice = fmt.Sprintf("the base's case of %s commits no failure, and this run left it out", g.Test), "Run the base's case too, to learn why."
@@ -1736,10 +1738,16 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		if out.panicked {
 			t.Logf("stack of the panic:\n%s", out.stack)
 		}
-		// No stderr.txt is checked, so the log is where what the test
-		// wrote to stderr shows, as a clue to what the input lacks.
-		if out.t != nil && out.t.stderr.Len() > 0 {
-			t.Logf("%s wrote to stderr:\n%s", test.name, strings.TrimSuffix(out.t.stderr.String(), "\n"))
+		// No stdout.txt or stderr.txt is checked, so the log is where
+		// what the test wrote to them shows, as a clue to what the input
+		// lacks.
+		if out.t != nil {
+			if out.t.stdout.Len() > 0 {
+				t.Logf("%s wrote to stdout:\n%s", test.name, strings.TrimSuffix(out.t.stdout.String(), "\n"))
+			}
+			if out.t.stderr.Len() > 0 {
+				t.Logf("%s wrote to stderr:\n%s", test.name, strings.TrimSuffix(out.t.stderr.String(), "\n"))
+			}
 		}
 		return
 	}

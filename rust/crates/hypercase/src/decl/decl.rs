@@ -43,7 +43,8 @@ pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 /// for them, and a normal run runs them on the product and outcome the
 /// morphism's case commits, or, where it commits none, fails them with a
 /// note that the update writes nothing for them. What the test wrote to
-/// stderr is logged, since no stderr.txt is checked. The files a faulted
+/// stdout and stderr is logged, since no stdout.txt or stderr.txt is
+/// checked. The files a faulted
 /// case commits stay as they are, and the cases and checks that read them
 /// go on reading them until the input is fixed. Go: InputFault.
 ///
@@ -63,11 +64,10 @@ pub struct InputFault {
 /// Go: Error.
 impl std::fmt::Display for InputFault {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let text = self.err.to_string();
-        if text.trim().is_empty() {
+        if self.err.to_string().trim().is_empty() {
             return f.write_str("no reason given");
         }
-        f.write_str(&text)
+        std::fmt::Display::fmt(&self.err, f)
     }
 }
 
@@ -137,7 +137,7 @@ pub struct Project {
     /// and what it returns ends with a newline. Without it, error.txt is
     /// the error's text and a newline. A panic's error.txt is never
     /// rendered: it is the panic value. An [`InputFault`] is never rendered
-    /// either: its case has no error.txt.
+    /// either: no run writes an error.txt for its case.
     pub render_error: Option<RenderErrorFn>,
     /// The codes of an error that a test wrote or a morphism returned, for
     /// the codes line of the case's outcome, sorted, each once. A code is

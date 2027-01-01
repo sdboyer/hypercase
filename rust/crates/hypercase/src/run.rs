@@ -2141,6 +2141,13 @@ impl Runner {
                     ),
                     "Fix what panics, or give each such variant a gap of its own, and remove this one.",
                 )
+            } else if failed && hand.iter().any(|c| c.seen.borrow().faulted.contains(name)) {
+                (
+                    format!(
+                        "no hand-written variant's case of {test} that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged"
+                    ),
+                    "Fix those variants' inputs. If no variant shares the base's gap then, remove the line.",
+                )
             } else if failed {
                 (
                     format!(
@@ -2818,10 +2825,18 @@ impl Runner {
             if out.panicked {
                 t.log(format_args!("stack of the panic:\n{}", out.stack));
             }
-            // No stderr.txt is checked, so the log is where what the test
-            // wrote to stderr shows, as a clue to what the input lacks.
+            // No stdout.txt or stderr.txt is checked, so the log is where
+            // what the test wrote to them shows, as a clue to what the input
+            // lacks.
             if let Some(tt) = &out.t {
                 let st = tt.st();
+                if !st.stdout.is_empty() {
+                    t.log(format_args!(
+                        "{} wrote to stdout:\n{}",
+                        test.name,
+                        trim_newline(&String::from_utf8_lossy(&st.stdout))
+                    ));
+                }
                 if !st.stderr.is_empty() {
                     t.log(format_args!(
                         "{} wrote to stderr:\n{}",

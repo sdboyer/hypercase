@@ -28,7 +28,7 @@ type Project struct {
 	// points at, and what it returns ends with a newline. Without it,
 	// error.txt is the error's text and a newline. A panic's error.txt is
 	// never rendered: it is the panic value. An InputFault is never
-	// rendered either: its case has no error.txt.
+	// rendered either: no run writes an error.txt for its case.
 	RenderError func(in fs.FS, err error) []byte
 	// Codes gives the codes of an error that a test wrote or a morphism
 	// returned, for the codes line of the case's outcome, sorted, each
@@ -194,8 +194,8 @@ type Flaw struct {
 // error. Past a file morphism, an update writes nothing for them, and a
 // normal run runs them on the product and outcome the morphism's case
 // commits, or, where it commits none, fails them with a note that the
-// update writes nothing for them. What the test wrote to stderr is
-// logged, since no stderr.txt is checked. The files a faulted case
+// update writes nothing for them. What the test wrote to stdout and
+// stderr is logged, since no stdout.txt or stderr.txt is checked. The files a faulted case
 // commits stay as they are, and the cases and checks that read them go on
 // reading them until the input is fixed.
 type InputFault struct {

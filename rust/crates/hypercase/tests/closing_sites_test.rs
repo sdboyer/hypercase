@@ -2898,6 +2898,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "log",
+                "{} wrote to stdout: {}",
+                "what a run whose error says its input can't be judged wrote to stdout, which no stdout.txt records, after report gives the fault's note: a log, it fails nothing",
+            ),
+            (
+                "log",
                 "{} wrote to stderr: {}",
                 "what a run whose error says its input can't be judged wrote to stderr, which no stderr.txt records, after report gives the fault's note: a log, it fails nothing",
             ),

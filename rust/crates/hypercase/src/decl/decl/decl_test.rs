@@ -63,9 +63,10 @@ fn test_issue_link_refusals() {
     }
 }
 
-/// An InputFault gives its err's text, and its source is err. One whose
-/// err's text is empty, or only space, says it gives no reason, so no note
-/// ends at "can't be judged:". Go: TestInputFault, whose nil cases Rust
+/// An InputFault gives its err's text, formatted with the flags given, and
+/// its source is err. One whose err's text is empty, or only space, says it
+/// gives no reason, so the note of a case whose error is the fault doesn't
+/// end at "can't be judged:". Go: TestInputFault, whose nil cases Rust
 /// can't make.
 #[test]
 fn test_input_fault() {
@@ -79,4 +80,7 @@ fn test_input_fault() {
         let source = std::error::Error::source(&fault).map(|e| e.to_string());
         assert_eq!(source.as_deref(), Some(err), "the source of a fault of {err:?}");
     }
+    // A reason's text is formatted as err formats it, with the flags given.
+    let fault = InputFault { err: "no tree".into() };
+    assert_eq!(format!("{fault:>9}"), "  no tree", "a fault padded to 9");
 }

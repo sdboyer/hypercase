@@ -357,8 +357,8 @@ fn test_render_error() {
 /// render_error, codes and positions never receive the error, and the
 /// test's verdict on it, as whether it states a flaw, isn't reported: each
 /// test here fails on an error where the input states no flaw it reads.
-/// Nor are the files it wrote checked, and what it wrote to stderr is
-/// logged. The faults T records and the test's panic are reported. A
+/// Nor are the files it wrote checked, and what it wrote to stdout and
+/// stderr is logged. The faults T records and the test's panic are reported. A
 /// reason of more than one line is indented under the note's first. The
 /// update writes nothing for the case, and the cases past the morphism stop
 /// there, for the fault. A faulted case's committed files stay as they
@@ -413,6 +413,8 @@ fn test_input_fault() {
                 &r,
                 &[
                     "stack of the panic:",
+                    "calc wrote to stdout:",
+                    "read the view",
                     "calc wrote to stderr:",
                     "found index.txt and index.csv",
                 ],
@@ -487,6 +489,100 @@ fn test_input_fault() {
             );
         }
         s.same_files(parse_fault, &before);
+        s.done();
+    });
+}
+
+/// A base's `variant/*` line marks a hand-written variant's case by how it
+/// fails, which a variant whose input can't be judged doesn't tell. Where
+/// the line marks no case, and some variant says its input can't be
+/// judged, the line's note says so, and advises fixing those inputs before
+/// removing the line. A variant that fails otherwise, beside a base whose
+/// input can't be judged, is told the failure the base commits, as where
+/// the base's case ran nothing.
+#[test]
+fn test_input_fault_variants() {
+    run("TestInputFaultVariants", || {
+        let mut s = sandbox("TestInputFaultVariants", "input-fault");
+        let shared = "testdata/script/shared.txtar";
+        let only = ["script/shared/"];
+        s.write(
+            shared,
+            br#"calc errs on A1, which the input doesn't state, and its variants share the gap.
+-- in/calc/error --
+A1: unexpected "-"
+-- gaps --
+calc/rust A negative number is valid. Waits on sheets#3.
+variant/* calc/rust A negative number is valid. Waits on sheets#3.
+-- variant/unread/about --
+calc can't judge the variant, whose view has two index files.
+-- variant/unread/delete --
+calc/error
+-- variant/unread/in/calc/input-fault --
+the view has two index files
+"#,
+            "a base whose gap its variant would share, if calc could judge it",
+        );
+        let faulted_variant = "and it marks none: no hand-written variant's case of calc/rust that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged.";
+        let r = s.update("ladder-input-fault", &only);
+        s.fails(
+            &r,
+            &[
+                "calc says the input can't be judged: reading the view: the view has two index files",
+                faulted_variant,
+                "Fix those variants' inputs. If no variant shares the base's gap then, remove the line.",
+            ],
+        );
+        s.lacks(&r, &["If no variant shares the base's gap, remove the line."]);
+
+        s.edit(
+            shared,
+            "the base's input can't be judged now, and a new variant errs otherwise",
+            |a| {
+                drop_sections("in/calc/error")(a);
+                insert("in/calc/input-fault", "the view has no sheet/ tree\n", "gaps")(a);
+                drop_sections("variant/unread/delete")(a);
+                insert(
+                    "variant/tripled/about",
+                    "B1 triples A1, and calc errs on B1, not as the base did.\n",
+                    "variant/unread/",
+                )(a);
+                insert("variant/tripled/delete", "calc/input-fault\n", "variant/unread/")(a);
+                insert(
+                    "variant/tripled/in/calc/error",
+                    "B1: unexpected \"*\"\n",
+                    "variant/unread/",
+                )(a);
+            },
+        );
+        for update in [true, false] {
+            let r = s.run("", "ladder-input-fault", update, &only);
+            s.fails(
+                &r,
+                &[
+                    "calc says the input can't be judged: reading the view: the view has no sheet/ tree",
+                    "gaps, line 2, marks the case where it fails with the base's failure, which is:",
+                    "Fix the code or the test, or give the variant a gap of its own.",
+                    faulted_variant,
+                ],
+            );
+        }
+        s.cat_input(shared);
+        let written: Vec<String> = s
+            .merged(shared)
+            .sections
+            .iter()
+            .filter(|sec| {
+                sec.name.starts_with("variant/unread/out/calc/")
+                    || sec.name.starts_with("variant/tripled/out/calc/")
+            })
+            .map(|sec| sec.name.clone())
+            .collect();
+        for name in written {
+            s.error(format!(
+                "{shared} holds {name}, which the update should not write"
+            ));
+        }
         s.done();
     });
 }
