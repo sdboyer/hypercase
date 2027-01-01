@@ -13,7 +13,7 @@ import (
 // that is empty asks nothing. A field with more than one member asks for
 // any of them, and the fields together ask for all of what they ask.
 type Query struct {
-	// Codes are error codes, which a case's outcome records.
+	// Codes are error codes, which a hypercase's outcome records.
 	Codes []string
 	// Issues are issues, each as a text names it: by its link's text or
 	// URL, or by what the text says.
@@ -36,11 +36,11 @@ type Found struct {
 	Problems []Problem    `json:"problems"`
 }
 
-// A FoundGap is a gap, by the case it marks: a known gap, where the run
-// runs the case and judges it failed, or any other case a gap marks; or
-// by the perturbation's variant it marks.
+// A FoundGap is a gap, by the address it marks: a known gap, where the run
+// runs the hypercase and judges it failed, or any other address a gap marks;
+// or by the perturbation's variant it marks.
 type FoundGap struct {
-	// Address is the case's address, Input its row's input and Test its
+	// Address is the hypercase's address, Input its row's input and Test its
 	// test's Name; or, for a gap that marks a variant, the variant's
 	// address, its row's input, and "".
 	Address string `json:"address"`
@@ -48,7 +48,7 @@ type FoundGap struct {
 	Test    string `json:"test"`
 	// Archive is the path of the archive whose gaps section has the line.
 	Archive string `json:"archive"`
-	// Outcome is the case's outcome on one line, or "" where the case has
+	// Outcome is the hypercase's outcome on one line, or "" where the hypercase has
 	// none, and Codes the codes it records.
 	Outcome string   `json:"outcome"`
 	Codes   []string `json:"codes"`
@@ -61,10 +61,10 @@ type FoundGap struct {
 	// outcome.
 	Shared  bool `json:"shared,omitempty"`
 	Variant bool `json:"variant,omitempty"`
-	// KnownGap, Fails, Closed and Misplaced are as Case's fields: the case
+	// KnownGap, Fails, Closed and Misplaced are as Hypercase's fields: the hypercase
 	// is a known gap; the run fails it as it is committed; its test
 	// passed, a closed gap; or it ran nothing, a misplaced gap, which the
-	// run refuses. A gap on a case with no outcome has none of them. A gap
+	// run refuses. A gap on a hypercase with no outcome has none of them. A gap
 	// that marks a variant is a known gap, or closed, as Row.GapClosed
 	// says, which the run fails, or Unrecorded, as Row.GapUnrecorded says.
 	KnownGap   bool `json:"knownGap"`
@@ -89,13 +89,13 @@ type FoundInput struct {
 	Issues      []Segment `json:"issues"`
 	// Flaws are the flaws it states.
 	Flaws []Stated `json:"flaws"`
-	// Cases are its cases that the query's tests and codes ask for, where
+	// Hypercases are its hypercases that the query's tests and codes ask for, where
 	// it asks for either, and otherwise none.
-	Cases []FoundCase `json:"cases"`
+	Hypercases []FoundHypercase `json:"hypercases"`
 }
 
-// A FoundCase is a case of a found input.
-type FoundCase struct {
+// A FoundHypercase is a hypercase of a found input.
+type FoundHypercase struct {
 	Address string   `json:"address"`
 	Test    string   `json:"test"`
 	Outcome string   `json:"outcome"`
@@ -103,17 +103,17 @@ type FoundCase struct {
 }
 
 // Find returns what the model has that q asks for. It reads a model that
-// BuildView built, whose cases have their addresses (AddStages).
+// BuildView built, whose hypercases have their addresses (AddStages).
 //
-// A case matches q's tests where its test is one of them, and q's codes where
+// A hypercase matches q's tests where its test is one of them, and q's codes where
 // its outcome records one of them, whatever the case of their letters. A gap is
-// found where the case it marks matches q's tests and codes, its text names one
-// of q's issues, and each of q's words is in the case's address or outcome, the
+// found where the hypercase it marks matches q's tests and codes, its text names one
+// of q's issues, and each of q's words is in the hypercase's address or outcome, the
 // gap's text, or one of its input's texts. A gap that marks a perturbation's
-// variant, which has no case, is found where q asks for no test and no code,
+// variant, which has no hypercase, is found where q asks for no test and no code,
 // its text names one of q's issues, and each of q's words is in the variant's
 // address, the gap's text, or one of the variant's texts. An input is found
-// where one of its cases matches q's tests and codes, its description names one
+// where one of its hypercases matches q's tests and codes, its description names one
 // of q's issues, and each of q's words is in one of its texts: its name, its
 // description and the names of the flaws it states. A text names an issue where
 // one of its links has the issue as its text or its URL, or where the text
@@ -156,13 +156,13 @@ func (m *Model) Find(q Query) Found {
 		}
 		return false
 	}
-	matches := func(c Case) bool {
+	matches := func(c Hypercase) bool {
 		return (len(q.Tests) == 0 || slices.Contains(q.Tests, c.Test)) &&
 			(len(q.Codes) == 0 || slices.ContainsFunc(c.Codes, func(code string) bool {
 				return slices.ContainsFunc(q.Codes, func(want string) bool { return strings.EqualFold(want, code) })
 			}))
 	}
-	asksCases := len(q.Tests) > 0 || len(q.Codes) > 0
+	asksHypercases := len(q.Tests) > 0 || len(q.Codes) > 0
 	for _, corpus := range m.Corpora {
 		for _, r := range corpus.Rows {
 			desc := r.Description
@@ -177,14 +177,14 @@ func (m *Model) Find(q Query) Found {
 			for _, st := range r.Flaws {
 				texts = append(texts, st.Name)
 			}
-			if gap := plainText(r.Gap); r.Gap != nil && !asksCases && namesIssue(r.Gap) && holds(append([]string{r.ID.String(), gap}, texts...)) {
+			if gap := plainText(r.Gap); r.Gap != nil && !asksHypercases && namesIssue(r.Gap) && holds(append([]string{r.ID.String(), gap}, texts...)) {
 				f.Gaps = append(f.Gaps, FoundGap{
 					Address: r.ID.String(), Input: r.Input, Archive: r.Archive,
 					Codes: []string{}, Gap: gap, Issues: links(r.Gap), Variant: true,
 					KnownGap: !r.GapClosed && !r.GapUnrecorded, Fails: r.GapClosed, Closed: r.GapClosed, Unrecorded: r.GapUnrecorded,
 				})
 			}
-			for _, c := range r.Cases {
+			for _, c := range r.Hypercases {
 				gap := plainText(c.Gap)
 				if c.Gap != nil && matches(c) && namesIssue(c.Gap) && holds(append([]string{c.Address, c.Outcome, gap}, texts...)) {
 					f.Gaps = append(f.Gaps, FoundGap{
@@ -194,20 +194,20 @@ func (m *Model) Find(q Query) Found {
 					})
 				}
 			}
-			cases := []FoundCase{}
-			if asksCases {
-				for _, c := range r.Cases {
+			hypercases := []FoundHypercase{}
+			if asksHypercases {
+				for _, c := range r.Hypercases {
 					if matches(c) {
-						cases = append(cases, FoundCase{Address: c.Address, Test: c.Test, Outcome: c.Outcome, Codes: append([]string{}, c.Codes...)})
+						hypercases = append(hypercases, FoundHypercase{Address: c.Address, Test: c.Test, Outcome: c.Outcome, Codes: append([]string{}, c.Codes...)})
 					}
 				}
 			}
-			if asksCases && len(cases) == 0 || !namesIssue(desc) || !holds(texts) {
+			if asksHypercases && len(hypercases) == 0 || !namesIssue(desc) || !holds(texts) {
 				continue
 			}
 			f.Inputs = append(f.Inputs, FoundInput{
 				Input: r.Input, Archive: r.Archive, Kind: r.Kind,
-				Description: plainText(desc), Issues: links(desc), Flaws: append([]Stated{}, r.Flaws...), Cases: cases,
+				Description: plainText(desc), Issues: links(desc), Flaws: append([]Stated{}, r.Flaws...), Hypercases: hypercases,
 			})
 		}
 	}

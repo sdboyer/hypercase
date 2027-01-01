@@ -39,7 +39,7 @@ pub(crate) const STRIP: Command<Runner> = Command {
         },
         Flag {
             name: "gaps",
-            usage: "remove the files of cases and variants a gap marks too",
+            usage: "remove the files of hypercases and variants a gap marks too",
             kind: Kind::OnceBool,
         },
     ],
@@ -350,7 +350,7 @@ pub(crate) fn strip_root(
 
     // What to remove, as slash paths from the top: with no flag, every
     // file of a harness directory that is no archive's packed file, and of
-    // each archive's packed file, the members no case a gap marks keeps,
+    // each archive's packed file, the members no hypercase a gap marks keeps,
     // each by its packed file's path, a slash and its name, which members
     // says is a member.
     let mut remove: Vec<String> = Vec::new();
@@ -541,7 +541,7 @@ pub(crate) fn strip_root(
         }
         matched = true;
         // The archive merged with the files its readers read, whose gaps
-        // say which cases a gap marks, or, for an archive that's gone or of
+        // say which hypercases a gap marks, or, for an archive that's gone or of
         // a corpus no registry declares, none.
         let mut merged = Archive::default();
         let mut read: BTreeSet<String> = BTreeSet::new();
@@ -606,17 +606,17 @@ pub(crate) fn strip_root(
                 );
                 continue;
             }
-            // The command that strips the case: its test's files, under its
-            // perturbation for a perturbation's variant's case. No flag
+            // The command that strips the hypercase: its test's files, under its
+            // perturbation for a perturbation's variant's hypercase. No flag
             // limits strip to one archive or to a hand-written variant, so
-            // it strips the test's other marked cases too.
-            let case_name = format!("{}{}", g.input.prefix(), g.test);
+            // it strips the test's other marked hypercases too.
+            let hypercase_name = format!("{}{}", g.input.prefix(), g.test);
             let mut gap_sel = Selection {
                 test: g.test.clone(),
                 gaps: true,
                 ..Selection::default()
             };
-            let mut reach = format!("{}'s other marked cases", g.test);
+            let mut reach = format!("{}'s other marked hypercases", g.test);
             if g.input.kind() == Some(InputKind::Perturbation) {
                 gap_sel.perturbation = g.input.clone();
                 reach.push_str(&format!(" under {}", g.input.prefix()));
@@ -625,7 +625,7 @@ pub(crate) fn strip_root(
                 &mut lines,
                 p,
                 format!(
-                    "left the case {case_name}, which the gap on line {} of {} marks; {} strips it, and {reach}",
+                    "left the hypercase {hypercase_name}, which the gap on line {} of {} marks; {} strips it, and {reach}",
                     g.line,
                     g.gaps,
                     rerun(&dir, &corpus_root, named, &gap_sel)
@@ -765,7 +765,7 @@ pub(crate) fn strip_root(
                 true,
             );
         }
-        // A member of a packed file is a file of a case, and goes in the
+        // A member of a packed file is a file of a hypercase, and goes in the
         // count as a file does.
         match removed.get(&hd).copied().unwrap_or(0) {
             0 => {}
@@ -890,7 +890,7 @@ struct Member {
     name: String,
 }
 
-/// The archive at `path`, or why strip can't read which of its cases a gap
+/// The archive at `path`, or why strip can't read which of its hypercases a gap
 /// marks, ending in the fix: it can't be read, or it has problems of form,
 /// so that no update writes its files. Go: readHandWritten.
 fn read_hand_written(path: &str) -> Result<Archive, String> {

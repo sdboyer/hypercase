@@ -44,12 +44,12 @@ import (
 //	import/panic          panicked with, less its final newline
 //	import/ranges/<path>  read by importedFrom, as steeredRanges reads it,
 //	                      in place of its own map of the product's <path>
-//	import/fail-on        read by import's Run, which fails its case where
+//	import/fail-on        read by import's Run, which fails its hypercase where
 //	                      a file of the product contains its text, less
 //	                      its final newline
 //	import/write/<path>   written by import's Run, with WriteFile, as
 //	                      <path> under out/import/go/
-//	import/errorf         failed the case with, by import's Run, less its
+//	import/errorf         failed the hypercase with, by import's Run, less its
 //	                      final newline
 //
 // An import/ tree with more than one of error, fail and coded returns
@@ -157,8 +157,8 @@ func steerImport(name string, in fs.FS) (jenny.Files, error) {
 	return append(out, faulty...), nil
 }
 
-// failOn fails a case where in holds <name>/fail-on and one of files, by
-// path, contains its text, less its final newline: a case whose test
+// failOn fails a hypercase where in holds <name>/fail-on and one of files, by
+// path, contains its text, less its final newline: a hypercase whose test
 // fails on what some inputs make, as a known gap's does.
 func failOn(t *hypercase.T, in fs.FS, name string, files map[string][]byte) {
 	data, err := fs.ReadFile(in, name+"/fail-on")
@@ -195,8 +195,8 @@ func importProduct(name string) []decl.Output {
 		{Pattern: "evaluate/*", Description: "What evaluate does, as a script's evaluate/ tree says.", Inputs: in},
 		{Pattern: "evaluate/out/*", Description: "An output evaluate returns.", Inputs: in},
 		{Pattern: "quote/*", Description: "What a renderer of errors quotes.", Inputs: in},
-		{Pattern: "names/*", Description: "Files named as a case's own files are.", Inputs: in},
-		{Pattern: "inputs/*", Description: "A tree named as a case's inputs file is.", Inputs: in},
+		{Pattern: "names/*", Description: "Files named as a hypercase's own files are.", Inputs: in},
+		{Pattern: "inputs/*", Description: "A tree named as a hypercase's inputs file is.", Inputs: in},
 		{Pattern: "list/*", Description: "What list does, as a script's list/ tree says.", Inputs: in},
 	}
 }
@@ -391,9 +391,9 @@ var (
 	exportCheck = hypercase.Check{
 		Name:        "products",
 		Description: "Lists each file of import's committed product.",
-		Run: func(cases []hypercase.Case) ([]string, error) {
+		Run: func(hypercases []hypercase.Hypercase) ([]string, error) {
 			var findings []string
-			for _, c := range cases {
+			for _, c := range hypercases {
 				if c.Product == nil {
 					continue
 				}

@@ -4,7 +4,7 @@
 //! hypercase's archives, read and written. An archive is one txtar file
 //! of an input, its base, as people write it: its description, its in/
 //! files, what it states and its hand-written variants. What updates write
-//! for it, the goldens of every case and each perturbation's variant, is in
+//! for it, the goldens of every hypercase and each perturbation's variant, is in
 //! its packed files, in harness directories under `testdata/hypercase/`, so
 //! an archive read alone has none of it.
 //! [`snapshot::read_merged`](crate::snapshot::read_merged) reads an archive

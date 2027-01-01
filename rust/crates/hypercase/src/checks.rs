@@ -11,13 +11,13 @@ use jenny::quote::quote;
 
 use crate::Error;
 use crate::archive::{
-    self, CaseId, DECLINED, InputId, InputKind, Name, OUTCOME_FILE, Outcome, PROPERTIES, Statement,
-    TestId, parse_outcome, parse_properties, variants,
+    self, DECLINED, HypercaseId, InputId, InputKind, Name, OUTCOME_FILE, Outcome, PROPERTIES,
+    Statement, TestId, parse_outcome, parse_properties, variants,
 };
 use crate::crosschecks::{CrossCheckError, RegisteredCrossCheck, evaluate_cross_check};
 use crate::harness::{NodeRun, Plan};
 use crate::hypotheses::{HypothesisError, RegisteredHypothesis, Uncovered, UncoveredInput};
-use crate::internal::cases as casemarks;
+use crate::internal::hypercases as hcmarks;
 use crate::internal::root as introot;
 use crate::internal::{diff, osfs, registry, subtree, tempwrite, walk};
 use crate::perturbations::trim_newline;
@@ -26,10 +26,10 @@ use crate::rootcheck::must_rel;
 use crate::run::{Called, Runner, and_list, call, problem_list};
 use crate::toolchain::{LANG, LATER_UPDATES, ROOT_POSSESSIVE, UPDATE_ORDER, UPDATE_RUNS};
 
-/// A corpus check: an assertion about a group of cases, read from their
+/// A corpus check: an assertion about a group of hypercases, read from their
 /// committed files. It never runs a suite, a morphism or a perturbation.
 /// The package that registers it owns it, and [`main`](crate::main) runs it
-/// as the case `checks/<name>`, once the package's cases have run.
+/// as the subtest `checks/<name>`, once the package's hypercases have run.
 ///
 /// Its findings are a golden, `checks/<name>.txt` in the package's harness
 /// directory, under `testdata/hypercase/` at the repository's top: one
@@ -42,15 +42,15 @@ pub struct Check {
     pub name: Name,
     /// What the check asserts. It is required.
     pub description: String,
-    /// Reads every case over the corpus root, known gaps included, and
+    /// Reads every hypercase over the corpus root, known gaps included, and
     /// returns the check's findings, each one line, not empty. An error is
-    /// a requirement the cases violate: it fails every run, updates
+    /// a requirement the hypercases violate: it fails every run, updates
     /// included, and an update then writes no findings. So does a panic.
     pub run: CheckFn,
 }
 
 /// A corpus check's function: [`Check::run`].
-pub type CheckFn = Arc<dyn Fn(&[Case]) -> Result<Vec<String>, Error> + Send + Sync>;
+pub type CheckFn = Arc<dyn Fn(&[Hypercase]) -> Result<Vec<String>, Error> + Send + Sync>;
 
 /// A check the package registered: a corpus check, or a hypothesis or a
 /// cross-check, whose findings the framework computes. Their findings
@@ -111,11 +111,11 @@ impl RegisteredCheck {
     }
 }
 
-/// A case as a corpus check sees it, one input through one test: what the
+/// A hypercase as a corpus check sees it, one input through one test: what the
 /// archives and the registries under the corpus root commit, read from
 /// disk.
 #[derive(Clone, Debug)]
-pub struct Case {
+pub struct Hypercase {
     /// The input's corpus, by its directory, `testdata/<type>/` under the
     /// corpus root.
     pub r#type: String,
@@ -123,22 +123,22 @@ pub struct Case {
     pub archive: String,
     /// The input within the archive: its base, or one of its variants.
     pub input: InputId,
-    /// The case's test: its name, and the language of the hypercase that
+    /// The hypercase's test: its name, and the language of the hypercase that
     /// ran it, which wrote the registry that records it. A test of one name
-    /// in two languages has a case in each.
+    /// in two languages has a hypercase in each.
     pub test: TestId,
-    /// The case's committed outcome, or `None` when the case has no outcome
+    /// The hypercase's committed outcome, or `None` when the hypercase has no outcome
     /// file. Go: the zero Outcome.
     pub outcome: Option<Outcome>,
-    /// The case's test, as its package's registry records it.
+    /// The hypercase's test, as its package's registry records it.
     pub entry: Entry,
     /// The morphisms the test's input passes through from the input's
     /// corpus type, nearest the test first, as the registry of the test's
-    /// package records them: resolve, then parse, for evaluate's case of a
+    /// package records them: resolve, then parse, for evaluate's hypercase of a
     /// sheet, and past a file morphism, resolve, parse, then import, for
-    /// its case of a CSV that import makes a sheet of. Each is a
+    /// its hypercase of a CSV that import makes a sheet of. Each is a
     /// morphism's test, in the test's language. Where the root-package
-    /// check passes, each morphism's case of the input is the one the case
+    /// check passes, each morphism's hypercase of the input is the one the hypercase
     /// is built through: a package that uses a morphism reaches it from
     /// each corpus by the path the morphism's owner records. It is empty
     /// for a test that consumes its corpus type, and for a suite that runs
@@ -148,45 +148,45 @@ pub struct Case {
     /// variant's own, or what a perturbation gives and each flaw it keeps
     /// that the base states.
     pub flaws: Vec<String>,
-    /// The case's committed files, the outcome among them, by their paths
+    /// The hypercase's committed files, the outcome among them, by their paths
     /// under `out/<test>/<lang>/`.
     pub files: BTreeMap<String, Vec<u8>>,
     /// A file morphism's committed product, by its files' paths under
     /// `via/<test>/<lang>/`, and empty when the input commits none. It is
     /// `None` for every other test.
     pub product: Option<BTreeMap<String, Vec<u8>>>,
-    /// The text of the gap that marks the case, which no update writes
+    /// The text of the gap that marks the hypercase, which no update writes
     /// while it has committed files: what is right, and the issue it waits
-    /// on. It is "" when no gap marks the case. A hand-written variant's
+    /// on. It is "" when no gap marks the hypercase. A hand-written variant's
     /// gaps are its own; a perturbation's variant's are the base's that
     /// start `perturbation/<name>/<lang>`. The framework exempts no known
     /// gap from a check: each check decides whether a known gap excuses a
-    /// case. The gap's bytes are read as UTF-8, each invalid sequence as
+    /// hypercase. The gap's bytes are read as UTF-8, each invalid sequence as
     /// U+FFFD, where Go's string holds them as they are.
     pub gap: String,
-    /// For a case on a perturbation's variant, the text of the gap that
+    /// For a hypercase on a perturbation's variant, the text of the gap that
     /// marks the variant itself, a line of the base's that starts
     /// `perturbation/<name>/<lang> *`, which says the variant is wrong, and
-    /// with it what each of its cases commits. It is "" where no gap marks
-    /// the variant. A check decides whether it excuses the case, as for
-    /// `gap`, and its bytes are read as `gap`'s are. Go: Case.VariantGap.
+    /// with it what each of its hypercases commits. It is "" where no gap marks
+    /// the variant. A check decides whether it excuses the hypercase, as for
+    /// `gap`, and its bytes are read as `gap`'s are. Go: Hypercase.VariantGap.
     pub variant_gap: String,
     /// What the input states of properties, which hypotheses read, and no
     /// corpus check.
     pub(crate) stated: Vec<Statement>,
 }
 
-impl Case {
-    /// The case's address, as a page's link names it: `<type>/<archive>`,
-    /// then `/<input>` for a variant, then `#<test>/<lang>`. Go: Case.ID.
-    pub fn id(&self) -> CaseId {
-        CaseId::new(&self.r#type, &self.archive, &self.input, &self.test)
+impl Hypercase {
+    /// The hypercase's address, as a page's link names it: `<type>/<archive>`,
+    /// then `/<input>` for a variant, then `#<test>/<lang>`. Go: Hypercase.ID.
+    pub fn id(&self) -> HypercaseId {
+        HypercaseId::new(&self.r#type, &self.archive, &self.input, &self.test)
     }
 
-    /// The case's input, as its node names it: `<type>/<archive>`, then
-    /// `/<input>` for a variant. Go: Case.inputName.
+    /// The hypercase's input, as its node names it: `<type>/<archive>`, then
+    /// `/<input>` for a variant. Go: Hypercase.inputName.
     pub(crate) fn input_name(&self) -> String {
-        CaseId::new(&self.r#type, &self.archive, &self.input, &TestId::ZERO).to_string()
+        HypercaseId::new(&self.r#type, &self.archive, &self.input, &TestId::ZERO).to_string()
     }
 }
 
@@ -266,19 +266,19 @@ impl Runner {
     }
 }
 
-/// What each check reads, once the cases have run: the cases, or why they
+/// What each check reads, once the hypercases have run: the hypercases, or why they
 /// can't be read.
-type CheckCases = Rc<RefCell<Option<Result<ReadCases, CasesError>>>>;
+type CheckHypercases = Rc<RefCell<Option<Result<ReadHypercases, HypercasesError>>>>;
 
-/// The cases over the corpus root, as [`Runner::read_cases`] gives them.
-struct ReadCases {
-    cases: Vec<Case>,
+/// The hypercases over the corpus root, as [`Runner::read_hypercases`] gives them.
+struct ReadHypercases {
+    hypercases: Vec<Hypercase>,
 }
 
 /// Plans the package's corpus checks, hypotheses and cross-checks, each
-/// the test checks/<name>, over the cases as the files on disk commit
+/// the test checks/<name>, over the hypercases as the files on disk commit
 /// them, and, before them, the work on the run's root that reads the
-/// cases, whichever checks the harness's filter selects. Go: runChecks.
+/// hypercases, whichever checks the harness's filter selects. Go: runChecks.
 pub(crate) fn run_checks(
     plan: &mut Plan<Runner>,
     declared: Result<registry::Declared, registry::DeclaredFailure>,
@@ -287,64 +287,64 @@ pub(crate) fn run_checks(
     if checks.is_empty() {
         return;
     }
-    let cases: CheckCases = Rc::default();
+    let hypercases: CheckHypercases = Rc::default();
     {
-        let cases = cases.clone();
+        let hypercases = hypercases.clone();
         plan.work(move |r, _| {
             let read = match &declared {
-                Ok(d) => r.read_cases(d),
+                Ok(d) => r.read_hypercases(d),
                 Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(_))) => {
-                    Err(CasesError::Refused)
+                    Err(HypercasesError::Refused)
                 }
                 Err(registry::DeclaredFailure::Set(registry::SetFailure::Reading(err))) => {
-                    Err(CasesError::Other(err.clone()))
+                    Err(HypercasesError::Other(err.clone()))
                 }
-                Err(registry::DeclaredFailure::Disagree(_)) => Err(CasesError::Disagree),
+                Err(registry::DeclaredFailure::Disagree(_)) => Err(HypercasesError::Disagree),
             };
-            *cases.borrow_mut() = Some(read.map(|cases| ReadCases { cases }))
+            *hypercases.borrow_mut() = Some(read.map(|hypercases| ReadHypercases { hypercases }))
         });
     }
     plan.checks();
     for c in checks {
-        let (name, cases) = (c.name.clone(), cases.clone());
+        let (name, hypercases) = (c.name.clone(), hypercases.clone());
         plan.check(name.as_str(), move |r, t| {
-            let cases = cases.borrow();
-            match cases.as_ref().expect("the cases, read before any check runs") {
-                Err(CasesError::Refused) if r.update => t.skip(format_args!(
-                    "{} can't read its cases yet: the run refuses registries of {}, and says why of each.\nThe {} update {}, so {} may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.",
+            let hypercases = hypercases.borrow();
+            match hypercases.as_ref().expect("the hypercases, read before any check runs") {
+                Err(HypercasesError::Refused) if r.update => t.skip(format_args!(
+                    "{} can't read its hypercases yet: the run refuses registries of {}, and says why of each.\nThe {} update {}, so {} may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.",
                     c.what(),
                     r.root_name(),
                     ROOT_POSSESSIVE.rust,
                     UPDATE_RUNS.rust,
                     LATER_UPDATES.rust
                 )),
-                Err(CasesError::Refused) => t.error(format_args!(
-                    "{} can't read its cases: the run refuses registries of {}, and says why of each. No check runs, and an update writes no findings.",
+                Err(HypercasesError::Refused) => t.error(format_args!(
+                    "{} can't read its hypercases: the run refuses registries of {}, and says why of each. No check runs, and an update writes no findings.",
                     c.what(),
                     r.root_name()
                 )),
-                Err(CasesError::Disagree) if r.update => t.skip(format_args!(
-                    "{} can't read its cases yet: the registries of {} disagree, and the run says how.\nThe {} update {}, so {} may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.",
+                Err(HypercasesError::Disagree) if r.update => t.skip(format_args!(
+                    "{} can't read its hypercases yet: the registries of {} disagree, and the run says how.\nThe {} update {}, so {} may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.",
                     c.what(),
                     r.root_name(),
                     ROOT_POSSESSIVE.rust,
                     UPDATE_RUNS.rust,
                     LATER_UPDATES.rust
                 )),
-                Err(CasesError::Disagree) => t.error(format_args!(
-                    "{} can't read its cases: the registries of {} disagree, and the run says how. No check runs, and an update writes no findings.",
+                Err(HypercasesError::Disagree) => t.error(format_args!(
+                    "{} can't read its hypercases: the registries of {} disagree, and the run says how. No check runs, and an update writes no findings.",
                     c.what(),
                     r.root_name()
                 )),
-                Err(CasesError::Other(err)) => match err.find::<walk::EntryError>() {
+                Err(HypercasesError::Other(err)) => match err.find::<walk::EntryError>() {
                     Some(entry) => t.error(format_args!(
-                        "{} can't read its cases: {}. No check runs, and an update writes no findings.\n{}.",
+                        "{} can't read its hypercases: {}. No check runs, and an update writes no findings.\n{}.",
                         c.what(),
                         entry.what(&entry.path),
                         entry.fix
                     )),
                     None => t.error(format_args!(
-                        "{} can't read its cases: {}\nFix what the message names. No check runs, and an update writes no findings.",
+                        "{} can't read its hypercases: {}\nFix what the message names. No check runs, and an update writes no findings.",
                         c.what(),
                         err
                     )),
@@ -359,18 +359,18 @@ pub(crate) fn run_checks(
 impl Runner {
     /// Runs one check, a corpus check's function or a hypothesis's or a
     /// cross-check's evaluation, and judges what it gave. The check reads
-    /// the cases through a shared reference, so no check sees what another
-    /// changed, as Go's copy of the cases for each check, cloneCases,
+    /// the hypercases through a shared reference, so no check sees what another
+    /// changed, as Go's copy of the hypercases for each check, cloneHypercases,
     /// ensures. Go: the body of runChecks' subtest.
-    fn run_check(&self, t: &mut NodeRun<'_>, c: &RegisteredCheck, read: &ReadCases) {
+    fn run_check(&self, t: &mut NodeRun<'_>, c: &RegisteredCheck, read: &ReadHypercases) {
         let mut ran = None;
         let p = match &c.of {
             CheckOf::Hypothesis(h) => {
-                let own = own_cases(&read.cases);
+                let own = own_hypercases(&read.hypercases);
                 let missing = self.unrun_inputs(h, &own);
                 if !missing.is_empty() {
                     t.skip(format_args!(
-                        "the hypothesis {} classifies inputs by its predicate, and the cases of {} didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
+                        "the hypothesis {} classifies inputs by its predicate, and the hypercases of {} didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it.",
                         h.name,
                         and_list(&missing)
                     ));
@@ -405,8 +405,8 @@ impl Runner {
             CheckOf::CrossCheck(cl) => {
                 let own: Vec<String> = self.tests.iter().map(|t| t.name.clone()).collect();
                 let mut got = None;
-                let cases = own_cases(&read.cases);
-                let p = call(|_| got = Some(evaluate_cross_check(cl, &cases, &own)));
+                let hypercases = own_hypercases(&read.hypercases);
+                let p = call(|_| got = Some(evaluate_cross_check(cl, &hypercases, &own)));
                 // The workspace's update runs packages one after another,
                 // so a package whose update runs later writes the files the
                 // cross-check compares after this one reads them.
@@ -427,7 +427,9 @@ impl Runner {
             }
             CheckOf::Corpus(run) => {
                 let p = call(|_| {
-                    ran = Some(run(&read.cases).map_err(|err| jenny::Error::new(err.to_string())))
+                    ran = Some(
+                        run(&read.hypercases).map_err(|err| jenny::Error::new(err.to_string())),
+                    )
                 });
                 p
             }
@@ -476,7 +478,7 @@ impl Runner {
                         c.what()
                     )),
                     CheckOf::Corpus(_) => t.error(format_args!(
-                        "the corpus check {} fails: {err}\nThe cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
+                        "the corpus check {} fails: {err}\nThe hypercases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
                         c.name,
                     )),
                 }
@@ -548,21 +550,21 @@ impl Runner {
         }
     }
 
-    /// Reads every case over the corpus root: each input of each archive in
+    /// Reads every hypercase over the corpus root: each input of each archive in
     /// each corpus `d`, its registries merged, has tests packages own over,
     /// and each such test. They are sorted by corpus, then archive, then
     /// input, the base first, then its hand-written variants in the order
     /// written, then its perturbations' by name, then test. An archive that
-    /// can't be read, or a case's outcome, is an error, and so is a
+    /// can't be read, or a hypercase's outcome, is an error, and so is a
     /// perturbation's variant whose flaws can't be known: one no corpus
     /// type lists, or one its perturbation declines by the flaws the base
     /// states, unless the archive records the decline, with the variant's
     /// declined section and none of its inputs, or a gap marks the variant,
     /// whose committed inputs no update rewrites while the gap stands. A
-    /// variant whose decline the archive records has no cases. An entry of
+    /// variant whose decline the archive records has no hypercases. An entry of
     /// a corpus's directory that [`walk::inputs`] refuses is a
-    /// [`walk::EntryError`]. Go: readCases.
-    fn read_cases(&self, d: &registry::Declared) -> Result<Vec<Case>, CasesError> {
+    /// [`walk::EntryError`]. Go: readHypercases.
+    fn read_hypercases(&self, d: &registry::Declared) -> Result<Vec<Hypercase>, HypercasesError> {
         /// A test over one corpus, and its path from the corpus.
         struct CorpusTest {
             entry: Entry,
@@ -618,7 +620,7 @@ impl Runner {
                 });
             }
         }
-        let mut cases = Vec::new();
+        let mut hypercases = Vec::new();
         for (corpus, tests) in &mut tests {
             tests.sort_by(|a, b| a.id.cmp(&b.id));
             let listed = walk::inputs(&self.root_fs(), &introot::corpus(corpus), self.update)?;
@@ -656,7 +658,7 @@ impl Runner {
                 let a = merged
                     .check_with_written()
                     .expect("an archive whose check passed, merged with harness directories");
-                /// An input whose cases the checks read.
+                /// An input whose hypercases the checks read.
                 struct CheckedInput {
                     id: InputId,
                     flaws: Vec<String>,
@@ -665,7 +667,7 @@ impl Runner {
                     /// variant.
                     variant_gap: String,
                 }
-                let (stated, marks) = (a.flaws(), casemarks::marks(&a));
+                let (stated, marks) = (a.flaws(), hcmarks::marks(&a));
                 let mut inputs = vec![CheckedInput {
                     id: InputId::BASE,
                     flaws: stated.clone(),
@@ -699,7 +701,7 @@ impl Runner {
                         // perturbation makes now, and the run of the package
                         // that owns it reports a decline.
                         let mark = marks
-                            .get(&casemarks::Case {
+                            .get(&hcmarks::Hypercase {
                                 input: v.id.clone(),
                                 test: TestId::ZERO,
                             })
@@ -728,7 +730,7 @@ impl Runner {
                 }
                 for c in &inputs {
                     for test in tests.iter() {
-                        // A perturbation's variant is made, and its cases
+                        // A perturbation's variant is made, and its hypercases
                         // run, by the hypercase of its language.
                         if c.id.kind() == Some(InputKind::Perturbation)
                             && c.id.lang() != test.id.lang()
@@ -736,12 +738,12 @@ impl Runner {
                             continue;
                         }
                         let e = &test.entry;
-                        let files = casemarks::committed(a.archive(), &c.id.out_dir(&test.id));
+                        let files = hcmarks::committed(a.archive(), &c.id.out_dir(&test.id));
                         let product = d
                             .test(&test.id)
                             .and_then(|l| l.morphism())
                             .is_some_and(|l| l.file)
-                            .then(|| casemarks::committed(a.archive(), &c.id.via_dir(&test.id)));
+                            .then(|| hcmarks::committed(a.archive(), &c.id.via_dir(&test.id)));
                         let outcome = match files.get(OUTCOME_FILE) {
                             None => None,
                             Some(data) => Some(parse_outcome(data).map_err(|err| {
@@ -753,7 +755,7 @@ impl Runner {
                                 ))
                             })?),
                         };
-                        cases.push(Case {
+                        hypercases.push(Hypercase {
                             r#type: corpus.clone(),
                             archive: name.to_owned(),
                             input: c.id.clone(),
@@ -765,7 +767,7 @@ impl Runner {
                             files,
                             product,
                             gap: marks
-                                .get(&casemarks::Case {
+                                .get(&hcmarks::Hypercase {
                                     input: c.id.clone(),
                                     test: test.id.clone(),
                                 })
@@ -778,11 +780,11 @@ impl Runner {
                 }
             }
         }
-        Ok(cases)
+        Ok(hypercases)
     }
 
     /// The directories under the corpus root's testdata/ whose archives
-    /// are inputs of none of `cases`, the cases of this language's tests,
+    /// are inputs of none of `hypercases`, the hypercases of this language's tests,
     /// since no registry of the language has a test over their corpus, and
     /// the inputs there, as [`walk::inputs`] lists them, that state
     /// `property`, P or anti-P, in their properties sections. An entry of
@@ -792,8 +794,8 @@ impl Runner {
     /// [`archive::CheckedArchive::properties`] and
     /// [`archive::CheckedArchive::variants`] read them. Go:
     /// uncoveredCorpora.
-    pub(crate) fn uncovered_corpora(&self, cases: &[Case], property: &str) -> Uncovered {
-        let covered: BTreeSet<String> = cases.iter().map(|c| c.r#type.clone()).collect();
+    pub(crate) fn uncovered_corpora(&self, hypercases: &[Hypercase], property: &str) -> Uncovered {
+        let covered: BTreeSet<String> = hypercases.iter().map(|c| c.r#type.clone()).collect();
         let td = self.abs(&self.root.testdata());
         let (outside, _, err) = walk::archives_outside(&td, &self.others, &covered);
         if let Some(err) = err
@@ -825,7 +827,7 @@ impl Runner {
                 if states(&properties) {
                     stating.push(UncoveredInput {
                         dir: dir.clone(),
-                        name: CaseId::new(dir, &input.name, &InputId::BASE, &TestId::ZERO)
+                        name: HypercaseId::new(dir, &input.name, &InputId::BASE, &TestId::ZERO)
                             .to_string(),
                     });
                 }
@@ -833,7 +835,8 @@ impl Runner {
                     if v.id.kind() == Some(InputKind::Variant) && states(&v.properties) {
                         stating.push(UncoveredInput {
                             dir: dir.clone(),
-                            name: CaseId::new(dir, &input.name, &v.id, &TestId::ZERO).to_string(),
+                            name: HypercaseId::new(dir, &input.name, &v.id, &TestId::ZERO)
+                                .to_string(),
                         });
                     }
                 }
@@ -843,19 +846,19 @@ impl Runner {
     }
 }
 
-/// The cases of this hypercase's tests: those whose test is in its
-/// language, which hypotheses and cross-checks compare. Go: ownCases.
-fn own_cases(cases: &[Case]) -> Vec<Case> {
-    cases
+/// The hypercases of this hypercase's tests: those whose test is in its
+/// language, which hypotheses and cross-checks compare. Go: ownHypercases.
+fn own_hypercases(hypercases: &[Hypercase]) -> Vec<Hypercase> {
+    hypercases
         .iter()
         .filter(|c| c.test.lang() == LANG.rust)
         .cloned()
         .collect()
 }
 
-/// Why the checks can't read the cases. Go: the error runChecks reads,
-/// ReadDeclared's or readCases', which it tells apart with errors.As.
-enum CasesError {
+/// Why the checks can't read the hypercases. Go: the error runChecks reads,
+/// ReadDeclared's or readHypercases', which it tells apart with errors.As.
+enum HypercasesError {
     /// The run refuses registries of the corpus root, as
     /// [`registry::SetFailure::Refused`] gives them, and the run's root
     /// says why of each. Go: registry.SetErrors.
@@ -868,8 +871,8 @@ enum CasesError {
     Other(jenny::Error),
 }
 
-impl From<jenny::Error> for CasesError {
-    fn from(err: jenny::Error) -> CasesError {
-        CasesError::Other(err)
+impl From<jenny::Error> for HypercasesError {
+    fn from(err: jenny::Error) -> HypercasesError {
+        HypercasesError::Other(err)
     }
 }

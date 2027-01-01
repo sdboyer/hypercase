@@ -2,8 +2,8 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use super::super::{
-    Case, Change, FileChange, FindingsChange, Flaw, GIVEN, Matrix, Problem, RANGES_ONLY, RangeLine,
-    Rank, Report, Rev, Row, Segment, Text,
+    Change, FileChange, FindingsChange, Flaw, GIVEN, Hypercase, Matrix, Problem, RANGES_ONLY,
+    RangeLine, Rank, Report, Rev, Row, Segment, Text,
 };
 use super::{DEFAULT_MAX_BYTES, MarkdownOptions, html_code, md_code, md_escape, md_url};
 use crate::internal::diff;
@@ -52,13 +52,13 @@ fn range(kind: u8, text: &str) -> RangeLine {
     }
 }
 
-fn case(test: &str, outcome: &str) -> Case {
-    Case {
+fn hypercase(test: &str, outcome: &str) -> Hypercase {
+    Hypercase {
         test: test.to_owned(),
         present: true,
         outcome: outcome.as_bytes().to_vec(),
         state: outcome.split(' ').next().unwrap_or_default().to_owned(),
-        ..Case::default()
+        ..Hypercase::default()
     }
 }
 
@@ -107,13 +107,13 @@ fn md_report() -> Report {
                 "main",
                 true,
                 "testdata/sheet/",
-                "the directory holds 1 case of z.",
+                "the directory holds 1 hypercase of z.",
             ),
         ],
         findings: vec![FindingsChange {
             package: "step09".to_owned(),
             check: "codes".to_owned(),
-            description: plain("Every code is some case's."),
+            description: plain("Every code is some hypercase's."),
             disappeared: strings(&["S101"]),
             appeared: strings(&["S202", "S203"]),
         }],
@@ -227,33 +227,33 @@ fn md_report() -> Report {
             rows: vec![
                 Row {
                     input: "sheet/div".to_owned(),
-                    cases: vec![
-                        case("calc", "passed"),
-                        Case {
+                    hypercases: vec![
+                        hypercase("calc", "passed"),
+                        Hypercase {
                             fails: true,
-                            ..case("evaluate", "panicked")
+                            ..hypercase("evaluate", "panicked")
                         },
                     ],
                     ..Row::default()
                 },
                 Row {
                     input: "sheet/twice/perturbation/looped/go".to_owned(),
-                    cases: vec![Case {
+                    hypercases: vec![Hypercase {
                         gap: issue.clone(),
                         fails: true,
                         closed: true,
-                        ..case("format", "passed")
+                        ..hypercase("format", "passed")
                     }],
                     ..Row::default()
                 },
-                // The run fails this case, its line aside, yet it is
+                // The run fails this hypercase, its line aside, yet it is
                 // labelled a known gap, as the view labels it: #136.
                 Row {
                     input: "sheet/twice/variant/skipped".to_owned(),
-                    cases: vec![Case {
+                    hypercases: vec![Hypercase {
                         gap: issue,
                         fails: true,
-                        ..case("format", "skipped no formulas")
+                        ..hypercase("format", "skipped no formulas")
                     }],
                     ..Row::default()
                 },
@@ -266,21 +266,21 @@ fn md_report() -> Report {
 
 /// Go: TestWriteMarkdown. With no view, the Markdown report opens with the
 /// state and the revisions, a revision named by its hash shown by its commit
-/// alone, and follows with the details' sections, each folded: the cases the
+/// alone, and follows with the details' sections, each folded: the hypercases the
 /// run fails at B, the known gaps closed, the changed findings, the problems at
 /// B, then those at A, which the state names for A, the ranked changes to the
-/// cases at A, each case a list item with its files' paths and line counts, and
-/// last the cases that appeared. A gap on a case whose test passed is labelled
-/// a closed gap, one on a case that ran nothing a misplaced gap, and any other
+/// hypercases at A, each hypercase a list item with its files' paths and line counts, and
+/// last the hypercases that appeared. A gap on a hypercase whose test passed is labelled
+/// a closed gap, one on a hypercase that ran nothing a misplaced gap, and any other
 /// a known gap.
 #[test]
 fn test_write_markdown() {
     let got = markdown(&md_report(), &opts());
     let want = concat!(
         "### hypercase report\n\n",
-        "**3 cases fail** · 4 cases changed · 1 case appeared · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n",
+        "**3 hypercases fail** · 4 hypercases changed · 1 hypercase appeared · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n",
         "From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n\n",
-        "<details><summary>3 cases fail at <code>fedcba987654</code></summary>\n\n",
+        "<details><summary>3 hypercases fail at <code>fedcba987654</code></summary>\n\n",
         "- `sheet/div` `evaluate`: `panicked`\n",
         "- `sheet/twice/perturbation/looped/go` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
         "- `sheet/twice/variant/skipped` `format`: `skipped no formulas`, known gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
@@ -289,7 +289,7 @@ fn test_write_markdown() {
         "- `sheet/negative` `parse`: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
         "\n</details>\n\n",
         "<details><summary>1 corpus check's findings changed</summary>\n\n",
-        "`step09` `codes`: Every code is some case\\'s\\.\n\n",
+        "`step09` `codes`: Every code is some hypercase\\'s\\.\n\n",
         "```diff\n- S101\n+ S202\n+ S203\n```\n\n",
         "</details>\n\n",
         "<details><summary>2 problems at <code>fedcba987654</code></summary>\n\n",
@@ -297,9 +297,9 @@ fn test_write_markdown() {
         "- two registries claim calc\\.\n",
         "\n</details>\n\n",
         "<details><summary>1 problem at <code>main</code> (<code>0123456789ab</code>)</summary>\n\n",
-        "- `testdata/sheet/`: the directory holds 1 case of z\\.\n",
+        "- `testdata/sheet/`: the directory holds 1 hypercase of z\\.\n",
         "\n</details>\n\n",
-        "<details><summary>4 cases changed: 1 outcome changed, 1 disappeared, 1 bytes changed, 1 ranges changed</summary>\n\n",
+        "<details><summary>4 hypercases changed: 1 outcome changed, 1 disappeared, 1 bytes changed, 1 ranges changed</summary>\n\n",
         "**outcome changed: 1**\n\n",
         "- `sheet/negative` `parse`: `failed; codes S101` to `passed`\n",
         "  - Known gap closed: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
@@ -318,7 +318,7 @@ fn test_write_markdown() {
         "  - `stdout.txt`: its reverse map changed\n",
         "  - Its inputs file changed\n",
         "\n</details>\n\n",
-        "<details><summary>1 case appeared</summary>\n\n",
+        "<details><summary>1 hypercase appeared</summary>\n\n",
         "- `sheet/twice/perturbation/looped/go` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
         "\n</details>\n",
     );
@@ -352,7 +352,7 @@ fn test_write_markdown_view() {
             md_report(),
             [
                 "### hypercase report\n\n",
-                "**3 cases fail** · 4 cases changed · 1 case appeared · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n",
+                "**3 hypercases fail** · 4 hypercases changed · 1 hypercase appeared · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n",
                 LINK,
                 REVS,
             ]
@@ -362,7 +362,7 @@ fn test_write_markdown_view() {
             unread,
             [
                 "### hypercase report\n\n",
-                "**3 cases fail** · no change shown · 2 problems\n\n",
+                "**3 hypercases fail** · no change shown · 2 problems\n\n",
                 "testdata\\/hypercase\\.json at main has registry format 1\\, so the report shows no change since main\\.\n\n",
                 LINK,
                 REVS,
@@ -496,7 +496,7 @@ fn test_write_markdown_problems_at_a() {
     let got = markdown(&r, &opts());
     let want = concat!(
         "### hypercase report\n\n",
-        "0 cases fail · 0 cases changed · 1 problem at `main` (`0123456789ab`)\n\n",
+        "0 hypercases fail · 0 hypercases changed · 1 problem at `main` (`0123456789ab`)\n\n",
         "From `main` (`0123456789ab`) to `HEAD` (`fedcba987654`), over the corpus root `step09`.\n\n",
         "<details><summary>1 problem at <code>main</code> (<code>0123456789ab</code>)</summary>\n\n",
         "- two registries claim calc\\.\n",
@@ -631,11 +631,11 @@ fn test_write_markdown_zero_cap() {
 }
 
 /// Go: TestWriteMarkdownAppearedCrowdsNothingOut. A change that adds many
-/// cases, each with a long outcome and long files, leaves the report room
-/// for the changes to cases that existed. Those come first; the cases that
+/// hypercases, each with a long outcome and long files, leaves the report room
+/// for the changes to hypercases that existed. Those come first; the hypercases that
 /// appeared come last, one line per input naming its tests, without their
 /// outcomes or files, so 400 of them fit under the cap, and a bytes changed
-/// case is shown whole.
+/// hypercase is shown whole.
 #[test]
 fn test_write_markdown_appeared_crowds_nothing_out() {
     let long = "A1 =B1 + C1 ".repeat(7);
@@ -690,9 +690,9 @@ fn test_write_markdown_appeared_crowds_nothing_out() {
     r.changes.sort_by_key(|ch| ch.rank);
     let got = markdown(&r, &opts());
     let mut wants = vec![
-        "0 cases fail · 1 case changed · 400 cases appeared\n".to_owned(),
-        "<details><summary>1 case changed: 1 bytes changed</summary>\n\n**bytes changed: 1**\n\n- `sheet/loop` `calc`: `passed; codes S201`\n  - `error.txt` changed, +1 -1\n".to_owned(),
-        "<details><summary>400 cases appeared</summary>\n\n".to_owned(),
+        "0 hypercases fail · 1 hypercase changed · 400 hypercases appeared\n".to_owned(),
+        "<details><summary>1 hypercase changed: 1 bytes changed</summary>\n\n**bytes changed: 1**\n\n- `sheet/loop` `calc`: `passed; codes S201`\n  - `error.txt` changed, +1 -1\n".to_owned(),
+        "<details><summary>400 hypercases appeared</summary>\n\n".to_owned(),
     ];
     for i in 0..80 {
         wants.push(format!(
@@ -708,13 +708,13 @@ fn test_write_markdown_appeared_crowds_nothing_out() {
     );
     assert!(
         !got.contains("details stop here") && !got.contains(&long) && !got.contains(&outcome),
-        "the report is cut, or shows an appeared case's outcome or file, in {} bytes",
+        "the report is cut, or shows an appeared hypercase's outcome or file, in {} bytes",
         got.len()
     );
 }
 
 /// Go: TestWriteMarkdownNoFileLines. The Markdown report shows no line of
-/// a case's files, nor of their reverse maps, under any rank: each file is
+/// a hypercase's files, nor of their reverse maps, under any rank: each file is
 /// its path, how it changed, how many lines it adds and removes and
 /// whether its reverse map changed too, or, for a file whose reverse map
 /// alone changed, that it did. The change commits every such file, and the
@@ -804,10 +804,10 @@ fn test_write_markdown_no_file_lines() {
     }
 }
 
-/// Go: TestWriteMarkdownAppearedStates. An appeared case that no gap
+/// Go: TestWriteMarkdownAppearedStates. An appeared hypercase that no gap
 /// marks is listed by its test, with its outcome's state where that isn't
 /// passed, so a new input that stops at a morphism reads otherwise than
-/// one whose cases all pass, though its outcomes are left out.
+/// one whose hypercases all pass, though its outcomes are left out.
 #[test]
 fn test_write_markdown_appeared_states() {
     let mut r = Report {

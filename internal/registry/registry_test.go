@@ -300,12 +300,12 @@ func parseNow() Registry {
 				Outputs: []Output{{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsAll}}},
 			{Name: "resolve", Input: TypeName{"*m.Parsed", "*example.com/m.Parsed"}, Product: TypeName{"*m.Graph", "*example.com/m.Graph"}, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Morphisms: []string{"parse"}}}},
 			// A product file's pattern may match error.txt: no product file
-			// is a case's error.txt.
+			// is a hypercase's error.txt.
 			{Name: "import", Input: TypeName{"m.CSV", "example.com/m.CSV"}, Product: TypeName{"m.Sheet", "example.com/m.Sheet"}, Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}, File: true,
 				ProductFiles: []Output{{Pattern: "*", Description: "A file.", Inputs: InputsFunc}}},
 		},
 		Properties: []Property{{Name: "circular", Description: "A cycle."}},
-		Checks: []Check{{Name: "failed", Description: "Lists the failed cases."}, {Name: "codes", Description: "Lists the codes."}, {Name: "circular", Description: "Cycles stop evaluate.", Hypothesis: &Hypothesis{
+		Checks: []Check{{Name: "failed", Description: "Lists the failed hypercases."}, {Name: "codes", Description: "Lists the codes."}, {Name: "circular", Description: "Cycles stop evaluate.", Hypothesis: &Hypothesis{
 			Property: "circular",
 			Predicate: &Predicate{Description: "Finds a cycle.", Consumes: TypeName{"*m.Parsed", "*example.com/m.Parsed"}, Corpora: []string{"sheet", "csv"},
 				Paths: []Path{{Corpus: "sheet", Morphisms: []string{"parse"}}, {Corpus: "csv", Morphisms: []string{"parse", "import"}}}},

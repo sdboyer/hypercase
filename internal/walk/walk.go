@@ -62,7 +62,7 @@ func Others(top string, own root.RepoDir, roots []root.RepoDir) []string {
 // writes in or reads.
 //
 // It reads the directories at each depth several at once: a harness
-// directory has a directory for each case of each archive, which reads
+// directory has a directory for each hypercase of each archive, which reads
 // one after another would wait on in turn.
 func Links(dir string) (links []string, err error) {
 	fi, err := os.Lstat(dir)
@@ -242,7 +242,7 @@ func IsFile(p string) bool {
 // testdata/<corpus>/<archive>.txtar under the root, where the corpus's
 // directory is not checks, the name of a harness directory's directory of
 // corpus checks' findings, and each name follows the naming rule. Only
-// such an archive's cases run, so only its cases' files are ones an update
+// such an archive's hypercases run, so only its hypercases' files are ones an update
 // writes. The error ends with the fix:
 // it is a [*PathError], but where the path can't be made relative to the
 // root.
@@ -335,7 +335,7 @@ func notTxtar(file string) string {
 // badName says why a file named <name>.txtar is no archive, and
 // renameArchive is the fix.
 func badName(name string) string {
-	return fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so none of its cases run, and no update writes its files", name, archive.NameRule)
+	return fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so no test runs on it, and no update writes its files", name, archive.NameRule)
 }
 
 const renameArchive = "Rename the archive"

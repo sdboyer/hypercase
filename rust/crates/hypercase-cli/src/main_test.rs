@@ -89,9 +89,9 @@ pub(crate) fn revisions(g: &Repo, revs: &[BTreeMap<String, String>]) -> Vec<Stri
 /// each archive among them, into the archive's packed file in the harness
 /// directory of the package whose update writes it, by the registries in
 /// the repository, as an update leaves it: a perturbation's variant's input
-/// in its owner's, a case's files in its test's owner's, and the rest in
+/// in its owner's, a hypercase's files in its test's owner's, and the rest in
 /// the first registry's of the file's language. So a fixture can give a
-/// case's files in its archive, and gives all of them: an archive with any
+/// hypercase's files in its archive, and gives all of them: an archive with any
 /// such file loses what its directory in each harness directory had. An
 /// archive that doesn't end with a newline stays as it is, as one whose
 /// name starts with . or _, which no corpus lists, does, and one under a
@@ -400,16 +400,16 @@ pub(crate) fn marshal(r: &Registry) -> String {
     String::from_utf8(r.marshal()).expect("a registry is UTF-8")
 }
 
-/// An archive with an inputs file for each case that ran and has none, as the
-/// update writes one for a case whose output declarations give no ranges: each
-/// of the case's files, its product's named as [`revmap::product`] names them,
+/// An archive with an inputs file for each hypercase that ran and has none, as the
+/// update writes one for a hypercase whose output declarations give no ranges: each
+/// of the hypercase's files, its product's named as [`revmap::product`] names them,
 /// by its path line alone. So a fixture written without inputs files is what an
-/// update would commit, and the report finds no case that ran without one. Each
+/// update would commit, and the report finds no hypercase that ran without one. Each
 /// inputs file is added after the archive's last section, and an archive that
-/// doesn't end with a newline is returned as it is. A skipped case gets none,
-/// as from the update, which writes skipped only where a probe skips the case:
+/// doesn't end with a newline is returned as it is. A skipped hypercase gets none,
+/// as from the update, which writes skipped only where a probe skips the hypercase:
 /// a fixture that commits one gives its test a probe, since the loader reads a
-/// skipped case in a test with none as one a run runs, which has an inputs
+/// skipped hypercase in a test with none as one a run runs, which has an inputs
 /// file.
 /// Go: mapped.
 pub(crate) fn mapped(data: &str) -> String {
@@ -417,34 +417,34 @@ pub(crate) fn mapped(data: &str) -> String {
         return data.to_owned();
     }
     #[derive(Default)]
-    struct Case {
+    struct Hypercase {
         ran: bool,
         has: bool,
         files: Vec<revmap::File>,
     }
-    // By the case's directory, <prefix>out/<test>/<lang>/.
-    let mut cases: BTreeMap<String, Case> = BTreeMap::new();
+    // By the hypercase's directory, <prefix>out/<test>/<lang>/.
+    let mut hypercases: BTreeMap<String, Hypercase> = BTreeMap::new();
     let mut order: Vec<String> = Vec::new();
-    fn case_of<'a>(
-        cases: &'a mut BTreeMap<String, Case>,
+    fn hypercase_of<'a>(
+        hypercases: &'a mut BTreeMap<String, Hypercase>,
         order: &mut Vec<String>,
         m: &Member,
-    ) -> &'a mut Case {
+    ) -> &'a mut Hypercase {
         let dir = m.input().out_dir(m.test());
-        if !cases.contains_key(&dir) {
+        if !hypercases.contains_key(&dir) {
             order.push(dir.clone());
         }
-        cases.entry(dir).or_default()
+        hypercases.entry(dir).or_default()
     }
     for s in archive::parse(data.as_bytes()).sections {
         let Ok(m) = archive::parse_member(&s.name) else {
-            continue; // a section no case has
+            continue; // a section no hypercase has
         };
         if m.path().is_empty() {
             continue;
         }
         if m.top() == OUT {
-            let c = case_of(&mut cases, &mut order, &m);
+            let c = hypercase_of(&mut hypercases, &mut order, &m);
             if m.path() == OUTCOME_FILE {
                 c.ran = archive::parse_outcome(&s.data)
                     .is_ok_and(|o| o.state() != SKIPPED && o.state() != STOPPED);
@@ -457,7 +457,7 @@ pub(crate) fn mapped(data: &str) -> String {
                 });
             }
         } else if m.top() == VIA {
-            let c = case_of(&mut cases, &mut order, &m);
+            let c = hypercase_of(&mut hypercases, &mut order, &m);
             c.files.push(revmap::File {
                 path: revmap::product(&InputId::BASE, m.test().name(), m.path()).into_bytes(),
                 ..revmap::File::default()
@@ -466,7 +466,7 @@ pub(crate) fn mapped(data: &str) -> String {
     }
     let mut data = data.to_owned();
     for dir in &order {
-        let c = &cases[dir];
+        let c = &hypercases[dir];
         if c.ran && !c.has {
             data.push_str(&format!("-- {dir}{} --\n", revmap::NAME));
             data.push_str(&String::from_utf8(revmap::format(&c.files)).expect("UTF-8 paths"));
@@ -722,7 +722,7 @@ fn test_markdown_cut() {
         md.len()
     );
     // The golden records a known gap, #130: a rank's heading gives the
-    // rank's whole count, here bytes changed: 4, over the three of its cases
+    // rank's whole count, here bytes changed: 4, over the three of its hypercases
     // shown before the details stop. Go's commits, in place of this run's,
     // are as long, so the report is cut where Go's is.
     golden("sheets-cut.md", &normalized(&md, &a, &b));
@@ -774,8 +774,8 @@ fn test_markdown_view_url() {
 }
 
 /// Go: TestMarkdownNoChange. The Markdown report of two revisions whose
-/// corpus is the same says that no case changed, and has no details but
-/// the cases the run fails, with no link where no view is given.
+/// corpus is the same says that no hypercase changed, and has no details but
+/// the hypercases the run fails, with no link where no view is given.
 #[test]
 fn test_markdown_no_change() {
     let same = module(&[
@@ -815,16 +815,16 @@ fn test_markdown_same_name() {
         "the report",
         &md,
         &[&format!(
-            "0 cases fail · 0 cases changed · 1 problem · 1 problem at `{}`\n",
+            "0 hypercases fail · 0 hypercases changed · 1 problem · 1 problem at `{}`\n",
             &c[1][..12]
         )],
     );
 }
 
-/// Go: TestMarkdownMisplacedGap. A gap on a case that ran nothing, here one
+/// Go: TestMarkdownMisplacedGap. A gap on a hypercase that ran nothing, here one
 /// the probe skipped, which the run refuses, is a problem of the report,
 /// which the state counts and the details list, as the view lists it; the
-/// case, which appeared, is listed with the gap, labelled a misplaced gap.
+/// hypercase, which appeared, is listed with the gap, labelled a misplaced gap.
 #[test]
 fn test_markdown_misplaced_gap() {
     let g = Repo::new();
@@ -843,11 +843,11 @@ fn test_markdown_misplaced_gap() {
         "the report",
         &md,
         &[
-            "0 cases fail · 0 cases changed · 1 case appeared · 1 problem\n",
+            "0 hypercases fail · 0 hypercases changed · 1 hypercase appeared · 1 problem\n",
             "- `sheet/x` `calc/go`: `skipped no formulas`, misplaced gap: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
             concat!(
                 "- `testdata/sheet/x.txtar, gaps, line 1`: ",
-                r"the line marks sheet\/x under calc\/go\, and the test\'s probe skipped it\: no formulas\, so the case ran nothing\. A gap marks a case whose test fails\, so the run refuses this one\.",
+                r"the line marks sheet\/x under calc\/go\, and the test\'s probe skipped it\: no formulas\, so the test ran nothing on it\. A gap marks a hypercase whose test fails\, so the run refuses this one\.",
                 "\n",
             ),
         ],

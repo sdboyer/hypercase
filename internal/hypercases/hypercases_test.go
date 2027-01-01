@@ -1,4 +1,4 @@
-package cases
+package hypercases
 
 import (
 	"maps"
@@ -8,28 +8,28 @@ import (
 	"github.com/sdboyer/hypercase/internal/lang"
 )
 
-// TestOf: a test's out/ or via/ section gives its case, in the base, a
+// TestOf: a test's out/ or via/ section gives its hypercase, in the base, a
 // hand-written variant and a perturbation's variant; a perturbation's
 // variant's in/, delete or declined gives the variant itself, with no test;
 // and no other section gives one.
 func TestOf(t *testing.T) {
 	for _, tt := range []struct {
 		section string
-		want    Case
+		want    Hypercase
 		ok      bool
 	}{
-		{"out/evaluate/go/outcome", Case{Test: goTest("evaluate")}, true},
-		{"via/import/go/sheet/A1", Case{Test: goTest("import")}, true},
-		{"variant/cycle/out/resolve/go/error.txt", Case{archive.VariantID("cycle"), goTest("resolve")}, true},
-		{"perturbation/looped/go/via/import/go/sheet/A1", Case{archive.PerturbationID("looped", lang.Go), goTest("import")}, true},
-		{"in/sheet/A1", Case{}, false},
-		{"gaps", Case{}, false},
-		{"perturbation/looped/go/in/sheet/A1", Case{Input: archive.PerturbationID("looped", lang.Go)}, true},
-		{"perturbation/looped/go/delete", Case{Input: archive.PerturbationID("looped", lang.Go)}, true},
-		{"perturbation/looped/go/declined", Case{Input: archive.PerturbationID("looped", lang.Go)}, true},
-		{"variant/cycle/in/sheet/A1", Case{}, false},
-		{"variant/cycle/delete", Case{}, false},
-		{"variant/cycle/about", Case{}, false},
+		{"out/evaluate/go/outcome", Hypercase{Test: goTest("evaluate")}, true},
+		{"via/import/go/sheet/A1", Hypercase{Test: goTest("import")}, true},
+		{"variant/cycle/out/resolve/go/error.txt", Hypercase{archive.VariantID("cycle"), goTest("resolve")}, true},
+		{"perturbation/looped/go/via/import/go/sheet/A1", Hypercase{archive.PerturbationID("looped", lang.Go), goTest("import")}, true},
+		{"in/sheet/A1", Hypercase{}, false},
+		{"gaps", Hypercase{}, false},
+		{"perturbation/looped/go/in/sheet/A1", Hypercase{Input: archive.PerturbationID("looped", lang.Go)}, true},
+		{"perturbation/looped/go/delete", Hypercase{Input: archive.PerturbationID("looped", lang.Go)}, true},
+		{"perturbation/looped/go/declined", Hypercase{Input: archive.PerturbationID("looped", lang.Go)}, true},
+		{"variant/cycle/in/sheet/A1", Hypercase{}, false},
+		{"variant/cycle/delete", Hypercase{}, false},
+		{"variant/cycle/about", Hypercase{}, false},
 	} {
 		m, err := archive.ParseMember(tt.section)
 		if err != nil {
@@ -41,7 +41,7 @@ func TestOf(t *testing.T) {
 	}
 }
 
-// TestPart: an out/ section is part of its case. A via/ section is, unless
+// TestPart: an out/ section is part of its hypercase. A via/ section is, unless
 // what is known says its test is no file morphism; a test nothing says
 // may be one.
 func TestPart(t *testing.T) {
@@ -68,7 +68,7 @@ func TestPart(t *testing.T) {
 	}
 }
 
-// TestMarks: the base's gaps mark the base's cases, and by a line that
+// TestMarks: the base's gaps mark the base's hypercases, and by a line that
 // names a perturbation, its variant's, or, by one that names no test, the
 // variant itself; a hand-written variant's gaps mark its own. Each mark
 // names its input, its section and its line.
@@ -87,7 +87,7 @@ resolve/go Says which cell to break the cycle at. Waits on sheets#6.
 -- variant/cycle/in/sheet/B1 --
 =A1
 `))
-	want := map[Case]Mark{
+	want := map[Hypercase]Mark{
 		{Test: goTest("evaluate")}:                                     {Gaps: "gaps", Line: 1, Text: "Evaluates A1 to 6. Waits on sheets#4."},
 		{archive.PerturbationID("looped", lang.Go), goTest("resolve")}: {Input: archive.PerturbationID("looped", lang.Go), Gaps: "gaps", Line: 2, Text: "Names the cycle's cells. Waits on sheets#5."},
 		{archive.VariantID("cycle"), goTest("resolve")}:                {Input: archive.VariantID("cycle"), Gaps: "variant/cycle/gaps", Line: 1, Text: "Says which cell to break the cycle at. Waits on sheets#6."},
@@ -99,9 +99,9 @@ resolve/go Says which cell to break the cycle at. Waits on sheets#6.
 }
 
 // TestMarksShared: a variant/* line of the base's marks each hand-written
-// variant's case of its test whose committed failure file is the base's,
+// variant's hypercase of its test whose committed failure file is the base's,
 // byte for byte, and where the variant's own gaps don't mark it. It marks
-// no case with no failure file, or with another, or whose outcome says
+// no hypercase with no failure file, or with another, or whose outcome says
 // panicked, nor a perturbation's variant's, and none where the base
 // commits no failure.
 func TestMarksShared(t *testing.T) {
@@ -171,7 +171,7 @@ can't parse the sheet: A1: unexpected "-"
 	if ps := a.CheckWithWritten(); len(ps) > 0 {
 		t.Fatal(ps)
 	}
-	want := map[Case]Mark{
+	want := map[Hypercase]Mark{
 		{Test: goTest("parse")}:                         {Gaps: "gaps", Line: 1, Text: "A negative number is valid. Waits on sheets#3."},
 		{Test: goTest("resolve")}:                       {Gaps: "gaps", Line: 3, Text: "Nothing to resolve. Waits on sheets#9."},
 		{archive.VariantID("doubled"), goTest("parse")}: {Input: archive.VariantID("doubled"), Gaps: "gaps", Line: 2, Text: "A negative number is valid. Waits on sheets#3."},

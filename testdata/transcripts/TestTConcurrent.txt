@@ -1,4 +1,4 @@
-$ edit testdata/script/fanout.txtar  # a case whose test fails from goroutines
+$ edit testdata/script/fanout.txtar  # a hypercase whose test fails from goroutines
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus

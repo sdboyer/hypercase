@@ -74,12 +74,12 @@ fn test_inputs_refusals() {
 // nothing in Inputs, naming it and what it may state, beside the check of
 // descriptions: a suite's, a morphism's, owned or used, and a product
 // file's, owned or used; and, at once, on the declarations that state
-// FromPositions in a project with no Positions. The cases still run: the
-// update still writes their outputs. A case with a file of such a
+// FromPositions in a project with no Positions. The hypercases still run: the
+// update still writes their outputs. A hypercase with a file of such a
 // declaration, a product file among them, gets no inputs file, and every
-// other case gets its own. The update leaves an inputs file such a case has
+// other hypercase gets its own. The update leaves an inputs file such a hypercase has
 // as it is, as it leaves any output it doesn't write, while it rewrites the
-// case's other files.
+// hypercase's other files.
 
 const TWICE: &str = "testdata/script/twice.txtar";
 
@@ -161,7 +161,7 @@ fn test_inputs_required_morphism() {
         s.write(
             noisy,
             b"parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n",
-            "an input whose parse case has a file of a declaration that states nothing",
+            "an input whose parse hypercase has a file of a declaration that states nothing",
         );
         let r = s.update("inputs-none-morphism-a", &[]);
         s.fails(&r, &want);
@@ -269,11 +269,11 @@ fn test_inputs_required_no_positions() {
     });
 }
 
-// TestInputsFaults: a range that names no lines of the view the case ran
+// TestInputsFaults: a range that names no lines of the view the hypercase ran
 // on, an Inputs that fails or panics, and a Positions that panics or gives
-// such a range, each fail the case in a note that names the file, what gave
+// such a range, each fail the hypercase in a note that names the file, what gave
 // its ranges, and the range, and says to fix it. An update writes nothing
-// for the case, and writes the others. Each holds for a suite's output, a
+// for the hypercase, and writes the others. Each holds for a suite's output, a
 // value morphism's error.txt and a file morphism's product file.
 
 /// Go: TestInputsFaults, its subtest suite.
@@ -290,27 +290,27 @@ fn test_inputs_faults_suite() {
             (
                 "range",
                 "A range past its file's last line, after one that holds.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\n1 1 do/out/values.txt\n1 2 do/out/values.txt\n",
-                "The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case.",
+                "The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this hypercase.",
             ),
             (
                 "failing",
                 "An Inputs that fails.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\nerror the map is lost\n",
-                "The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case.",
+                "The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this hypercase.",
             ),
             (
                 "panicking",
                 "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
-                "The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case.",
+                "The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this hypercase.",
             ),
             (
                 "finder",
                 "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- flaws --\ncircular\n",
-                "The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this case.",
+                "The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this hypercase.",
             ),
             (
                 "pointing",
                 "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- flaws --\ncircular\n",
-                "The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case.",
+                "The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this hypercase.",
             ),
         ];
         let mut want = Vec::new();
@@ -318,7 +318,7 @@ fn test_inputs_faults_suite() {
             s.write(
                 &format!("testdata/script/{name}.txtar"),
                 archive.as_bytes(),
-                "an input whose echo case has a fault in its inputs",
+                "an input whose echo hypercase has a fault in its inputs",
             );
             want.push(w);
         }
@@ -353,9 +353,9 @@ fn test_inputs_faults_morphism() {
         s.write(
             finder,
             b"A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- flaws --\nmalformed\n",
-            "an input whose parse case's Positions panics",
+            "an input whose parse hypercase's Positions panics",
         );
-        let want = "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this case.";
+        let want = "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this hypercase.";
         let r = s.update("ladder", &[]);
         s.fails(&r, &[want]);
         s.has_sections(
@@ -367,7 +367,7 @@ fn test_inputs_faults_morphism() {
             &[],
         );
         if holds(&s.read(finder), "-- out/parse/") {
-            s.error("the update wrote parse's case, whose Positions panicked");
+            s.error("the update wrote parse's hypercase, whose Positions panicked");
         }
         let r = s.normal("ladder", &[]);
         s.fails(&r, &[want]);
@@ -393,7 +393,7 @@ fn test_inputs_faults_product() {
             ),
         );
         let before = s.read(prices);
-        let want = "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case.";
+        let want = "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this hypercase.";
         let r = s.update("chain", &[]);
         s.fails(&r, &[want]);
         s.same(prices, &before);
@@ -403,11 +403,11 @@ fn test_inputs_faults_product() {
     });
 }
 
-/// A known gap that ran and lacks its inputs file, as a case a gap
+/// A known gap that ran and lacks its inputs file, as a hypercase a gap
 /// marked before inputs files were written does, fails each normal run,
-/// which says to run the update; when the case's other files match the
+/// which says to run the update; when the hypercase's other files match the
 /// run, the update adds it, as the run made it, and changes nothing else.
-/// A case that lacks the outcome too gains both in one update. A known gap
+/// A hypercase that lacks the outcome too gains both in one update. A known gap
 /// whose inputs file differs from the run's, as one does when an edit moves
 /// the lines it maps, fails as a known gap whose files differ does, and
 /// gains nothing, until a person deletes its files.
@@ -416,7 +416,7 @@ fn test_known_gap_inputs() {
     run("TestKnownGapInputs", || {
         let mut s = sandbox("TestKnownGapInputs", "gaps");
         let r#loop = "testdata/script/missed-loop.txtar";
-        let head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo/rust A cycle is an error. Waits on sheets#4.\"\n    ";
+        let head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the hypercase: \"echo/rust A cycle is an error. Waits on sheets#4.\"\n    ";
         let before = s.read(r#loop);
 
         s.edit(
@@ -427,7 +427,7 @@ fn test_known_gap_inputs() {
         let r = s.normal("judged", &[]);
         s.fails(
             &r,
-            &[&format!("{head}Its committed files match the run, and it has no out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the inputs file and changes nothing else.")],
+            &[&format!("{head}Its committed files match the run, and it has no out/echo/inputs, which every hypercase that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the inputs file and changes nothing else.")],
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -444,7 +444,7 @@ fn test_known_gap_inputs() {
         let r = s.normal("judged", &[]);
         s.fails(
             &r,
-            &[&format!("{head}Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add them. The update adds the outcome and the inputs file and changes nothing else.")],
+            &[&format!("{head}Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every hypercase that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add them. The update adds the outcome and the inputs file and changes nothing else.")],
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -461,7 +461,7 @@ fn test_known_gap_inputs() {
         );
         let edited = s.read(r#loop);
         let want = format!(
-            "{head}Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
+            "{head}Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files."
         );
         let r = s.normal("judged", &[]);
         s.fails(&r, &[&want]);
@@ -490,15 +490,15 @@ fn test_known_gap_inputs() {
     });
 }
 
-/// Each package's update writes the inputs files of its own tests' cases
+/// Each package's update writes the inputs files of its own tests' hypercases
 /// in an archive both run over, and leaves the other's; each normal run
-/// fails on its own cases' missing inputs alone.
+/// fails on its own hypercases' missing inputs alone.
 #[test]
 fn test_inputs_two_packages() {
     run("TestInputsTwoPackages", || {
         let mut s = sandbox("TestInputsTwoPackages", "shared");
         let before = s.read(TWICE);
-        s.edit(TWICE, "drop both cases' inputs", |a| {
+        s.edit(TWICE, "drop both hypercases' inputs", |a| {
             drop_sections("out/echo/rust/inputs")(a);
             drop_sections("out/shout/rust/inputs")(a);
         });
@@ -530,7 +530,7 @@ fn test_inputs_two_packages() {
 }
 
 /// One output declaration, of a morphism and of a suite, maps each one's
-/// files against the view its own case ran on: the base's in/, and a
+/// files against the view its own hypercase ran on: the base's in/, and a
 /// variant's own in/ where it replaces the file.
 #[test]
 fn test_inputs_shared() {
@@ -569,12 +569,12 @@ fn test_inputs_shared() {
     });
 }
 
-/// A package that uses a file morphism holds the cases past it back on
-/// what keeps the update from writing the morphism's case under any
+/// A package that uses a file morphism holds the hypercases past it back on
+/// what keeps the update from writing the morphism's hypercase under any
 /// Project, and its own Positions is no part of that. Here Positions panics
 /// on import's error in both packages: the owner's update writes nothing
-/// for import's case, whose committed outcome stays accepted, and b's
-/// writes its cases past import as stopped at it, as it does when the
+/// for import's hypercase, whose committed outcome stays accepted, and b's
+/// writes its hypercases past import as stopped at it, as it does when the
 /// owner's renderer panics.
 #[test]
 fn test_inputs_positions_of_another_package() {
@@ -610,7 +610,7 @@ fn test_inputs_positions_of_another_package() {
         let r = s.update("chain-a", &[]);
         s.fails(
             &r,
-            &["The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."],
+            &["The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this hypercase."],
         );
         let r = s.run("b", "chain-b", true, &[]);
         s.fails(
@@ -630,11 +630,11 @@ fn test_inputs_positions_of_another_package() {
     });
 }
 
-/// Positions receives the case's input view, and can read it to turn where
+/// Positions receives the hypercase's input view, and can read it to turn where
 /// an error points into a path in the view. Here the error names its file
 /// by an absolute path, under the root that the view's file loader/root
 /// names, and a variant that moves the root overlays a root of its own,
-/// which its case's Positions reads.
+/// which its hypercase's Positions reads.
 #[test]
 fn test_inputs_positions_read_the_view() {
     run("TestInputsPositionsReadTheView", || {
@@ -643,7 +643,7 @@ fn test_inputs_positions_read_the_view() {
         s.write(
             rooted,
             b"The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- flaws --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/flaws --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n",
-            "a case whose error names its file under the root its view names",
+            "a hypercase whose error names its file under the root its view names",
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -664,16 +664,16 @@ fn test_inputs_positions_read_the_view() {
     });
 }
 
-/// Positions receives the case's input view, the one RenderError receives,
-/// at every case of the chain, variant and perturbation fixtures. It runs each
+/// Positions receives the hypercase's input view, the one RenderError receives,
+/// at every hypercase of the chain, variant and perturbation fixtures. It runs each
 /// under recording_views, in an update and then a normal run, and requires
-/// the calls of Positions and the cases whose error.txt takes its ranges
-/// from Positions to match one to one: each case has a call whose error,
-/// rendered on the view the call received, is the case's error.txt, and
-/// whose view is the case's input view, as its Observed records them. It
+/// the calls of Positions and the hypercases whose error.txt takes its ranges
+/// from Positions to match one to one: each hypercase has a call whose error,
+/// rendered on the view the call received, is the hypercase's error.txt, and
+/// whose view is the hypercase's input view, as its Observed records them. It
 /// doesn't check RenderError's view: TestChainRenderError finds RenderError
 /// alone receiving another view past a file morphism, and at a variant's or a
-/// perturbation's cases no test does (#77). Among the cases it checks are a
+/// perturbation's hypercases no test does (#77). Among the hypercases it checks are a
 /// base's, a hand-written variant's, a perturbation's variant's, one past a
 /// file morphism, and a file morphism's own.
 ///
@@ -708,25 +708,25 @@ fn test_inputs_positions_view() {
                     r.text(),
                     r.output
                 );
-                let cases: Vec<Observed> = read_observed(&observed)
+                let hypercases: Vec<Observed> = read_observed(&observed)
                     .into_iter()
-                    .filter(|o| o.record == "case" && positioned(o))
+                    .filter(|o| o.record == "hypercase" && positioned(o))
                     .collect();
-                let (uncalled, unclaimed) = unmatched(&read_view_records(&hooks), &cases);
+                let (uncalled, unclaimed) = unmatched(&read_view_records(&hooks), &hypercases);
                 for o in uncalled {
                     errors.push(format!(
-                        "{fixture}: in the {run} run, {}: no call of Positions received the case's error.txt and input view",
-                        case_name(&o)
+                        "{fixture}: in the {run} run, {}: no call of Positions received the hypercase's error.txt and input view",
+                        hypercase_name(&o)
                     ));
                 }
                 for rec in unclaimed {
                     errors.push(format!(
-                        "{fixture}: the {run} run called Positions on the error {}, on the view {}, which no case checked has with that error.txt",
+                        "{fixture}: the {run} run called Positions on the error {}, on the view {}, which no hypercase checked has with that error.txt",
                         quote(&rec.error),
                         rec.positions.chars().take(12).collect::<String>()
                     ));
                 }
-                for o in &cases {
+                for o in &hypercases {
                     for k in view_kinds(o) {
                         checked.insert(k, true);
                     }
@@ -742,32 +742,32 @@ fn test_inputs_positions_view() {
             "a file morphism's own",
         ] {
             if !checked.get(k).copied().unwrap_or(false) {
-                errors.push(format!("no case checked is {k}"));
+                errors.push(format!("no hypercase checked is {k}"));
             }
         }
         assert!(errors.is_empty(), "{}", errors.join("\n"));
     });
 }
 
-/// Matches the calls of Positions the records give to the cases, each to
+/// Matches the calls of Positions the records give to the hypercases, each to
 /// one with its rendered error.txt and its input view's digest. It gives
-/// the cases left with no call of their own, in order of package, input,
-/// prefix and test, the order the cases take the calls in; and the
-/// records of the calls no case takes, in order of what they rendered, then
+/// the hypercases left with no call of their own, in order of package, input,
+/// prefix and test, the order the hypercases take the calls in; and the
+/// records of the calls no hypercase takes, in order of what they rendered, then
 /// of their view. Go: unmatched.
-fn unmatched(records: &[ViewRecord], cases: &[Observed]) -> (Vec<Observed>, Vec<ViewRecord>) {
+fn unmatched(records: &[ViewRecord], hypercases: &[Observed]) -> (Vec<Observed>, Vec<ViewRecord>) {
     let mut calls: HashMap<(String, String), usize> = HashMap::new();
     for rec in records {
         *calls
             .entry((rec.rendered.clone(), rec.positions.clone()))
             .or_default() += 1;
     }
-    let mut cases = cases.to_vec();
-    cases.sort_by(|a, b| {
+    let mut hypercases = hypercases.to_vec();
+    hypercases.sort_by(|a, b| {
         (&a.pkg, &a.input, &a.prefix, &a.test).cmp(&(&b.pkg, &b.input, &b.prefix, &b.test))
     });
     let mut uncalled = Vec::new();
-    for o in cases {
+    for o in hypercases {
         let c = (
             o.files.get("error.txt").cloned().unwrap_or_default(),
             view_digest(&o.view),
@@ -792,17 +792,17 @@ fn unmatched(records: &[ViewRecord], cases: &[Observed]) -> (Vec<Observed>, Vec<
     (uncalled, unclaimed)
 }
 
-/// A case, by its Observed, in a message. Go: caseName.
-fn case_name(o: &Observed) -> String {
+/// A hypercase, by its Observed, in a message. Go: hypercaseName.
+fn hypercase_name(o: &Observed) -> String {
     format!(
         "{} {}{}, in the package {}",
         o.input, o.prefix, o.test, o.pkg
     )
 }
 
-/// Of two cases with one error.txt on one view, and one call of Positions
+/// Of two hypercases with one error.txt on one view, and one call of Positions
 /// on them, the second, in order of input, takes no call; and a call on
-/// another view is taken by no case.
+/// another view is taken by no hypercase.
 #[test]
 fn test_unmatched() {
     let files = |pairs: &[(&str, &str)]| -> BTreeMap<String, String> {
@@ -813,7 +813,7 @@ fn test_unmatched() {
     };
     let view = files(&[("do/error", "boom\n")]);
     let other = files(&[("do/error", "boom\n"), ("do/x", "x\n")]);
-    let case = |c: &str| Observed {
+    let hc = |c: &str| Observed {
         pkg: ".".to_owned(),
         input: c.to_owned(),
         test: "echo".to_owned(),
@@ -833,13 +833,13 @@ fn test_unmatched() {
             positions: view_digest(&other),
         },
     ];
-    let (uncalled, unclaimed) = unmatched(&records, &[case("script/b"), case("script/a")]);
+    let (uncalled, unclaimed) = unmatched(&records, &[hc("script/b"), hc("script/a")]);
     assert!(
         uncalled.len() == 1 && uncalled[0].input == "script/b",
-        "the cases with no call are {:?}, want script/b's alone",
-        uncalled.iter().map(case_name).collect::<Vec<_>>()
+        "the hypercases with no call are {:?}, want script/b's alone",
+        uncalled.iter().map(hypercase_name).collect::<Vec<_>>()
     );
-    assert_eq!(unclaimed, records[1..2], "the calls no case takes");
+    assert_eq!(unclaimed, records[1..2], "the calls no hypercase takes");
 }
 
 /// recording_views records each call of Positions with the error, the
@@ -895,7 +895,7 @@ fn test_recording_views() {
     s.finish();
 }
 
-/// Whether a case's Observed records a call of Positions: the case has an
+/// Whether a hypercase's Observed records a call of Positions: the hypercase has an
 /// error.txt, which no panic gave it, and an inputs file, which doesn't map
 /// error.txt to all inputs. Go: positioned.
 fn positioned(o: &Observed) -> bool {
@@ -915,8 +915,8 @@ fn positioned(o: &Observed) -> bool {
         .is_some_and(|f| !f.all)
 }
 
-/// The kinds of input view a case's Observed records, as
-/// TestInputsPositionsView requires some case of each. Go: viewKinds.
+/// The kinds of input view a hypercase's Observed records, as
+/// TestInputsPositionsView requires some hypercase of each. Go: viewKinds.
 fn view_kinds(o: &Observed) -> Vec<&'static str> {
     let mut kinds = Vec::new();
     if o.prefix.starts_with("variant/") {
@@ -969,7 +969,7 @@ fn read_observed(path: &Path) -> Vec<Observed> {
 }
 
 /// A test's output under inputs/ is one no harness directory can keep
-/// beside the case's inputs file, as one under outcome/ is beside its
+/// beside the hypercase's inputs file, as one under outcome/ is beside its
 /// outcome (TestOutcomeClash).
 #[test]
 fn test_inputs_clash() {
@@ -979,12 +979,12 @@ fn test_inputs_clash() {
         s.write(
             clash,
             b"echo writes a file under inputs/.\n-- in/do/out/inputs/x --\nx\n",
-            "a case whose output is inputs/x",
+            "a hypercase whose output is inputs/x",
         );
         let r = s.update("nested", &[]);
         s.fails(
             &r,
-            &["script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be written: it is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this case."],
+            &["script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be written: it is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this hypercase."],
         );
         s.has_sections(clash, &[], &["out/"]);
         s.done();

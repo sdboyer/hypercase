@@ -80,7 +80,7 @@ func (sc *stripCommand) setup(parent *cobra.Command) {
 	cmd.Flags().Var(&sc.root, "root", "the corpus root, at `dir` relative to the current directory, or absolute")
 	cmd.Flags().Var(&sc.test, "test", "remove only the files of the test `name/lang`, by its name and the language of the hypercase that ran it, at every level, in the harness directory of the package that owns it")
 	cmd.Flags().Var(&sc.perturbation, "perturbation", "remove only the files under the variant of the perturbation `name/lang`, by its name and the language of the hypercase that made it, in every harness directory of that language")
-	cmd.Flags().VarPF(&sc.gaps, "gaps", "", "remove the files of cases and variants a gap marks too").NoOptDefVal = "true"
+	cmd.Flags().VarPF(&sc.gaps, "gaps", "", "remove the files of hypercases and variants a gap marks too").NoOptDefVal = "true"
 }
 
 func (sc *stripCommand) args(cmd *cobra.Command, args []string) error {
@@ -259,7 +259,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 
 	// What to remove, as slash paths from the top: with no flag, every
 	// file of a harness directory that is no archive's packed file, and of
-	// each archive's packed file, the members no case a gap marks keeps,
+	// each archive's packed file, the members no hypercase a gap marks keeps,
 	// each by its packed file's path, a slash and its name, which members
 	// says is a member.
 	var remove []string
@@ -368,7 +368,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		}
 		matched = true
 		// The archive merged with the files its readers read, whose gaps
-		// say which cases a gap marks, or, for an archive that's gone or
+		// say which hypercases a gap marks, or, for an archive that's gone or
 		// of a corpus no registry declares, none.
 		merged, read := &archive.Archive{}, map[string]bool{}
 		if ap, ok := inputs[corpus][name]; ok {
@@ -411,18 +411,18 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 				add(p, fmt.Sprintf("left the variant %s, which the gap on line %d of %s marks; %s strips it, with every other file under %s, and %s's variants of the other archives under the corpus root, those a gap marks among them", g.Input, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), g.Input.HarnessPrefix(), g.Input.NameAndLang()), false)
 				continue
 			}
-			// The command that strips the case: its test's files, under
-			// its perturbation for a perturbation's variant's case. No
+			// The command that strips the hypercase: its test's files, under
+			// its perturbation for a perturbation's variant's hypercase. No
 			// flag limits strip to one archive or to a hand-written
-			// variant, so it strips the test's other marked cases too.
-			caseName := g.Input.Prefix() + g.Test.String()
+			// variant, so it strips the test's other marked hypercases too.
+			hypercaseName := g.Input.Prefix() + g.Test.String()
 			gapSel := strip.Selection{Test: g.Test, Gaps: true}
-			reach := g.Test.String() + "'s other marked cases"
+			reach := g.Test.String() + "'s other marked hypercases"
 			if g.Input.Kind() == archive.Perturbation {
 				gapSel.Perturbation = g.Input
 				reach += " under " + g.Input.Prefix()
 			}
-			add(p, fmt.Sprintf("left the case %s, which the gap on line %d of %s marks; %s strips it, and %s", caseName, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), reach), false)
+			add(p, fmt.Sprintf("left the hypercase %s, which the gap on line %d of %s marks; %s strips it, and %s", hypercaseName, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), reach), false)
 		}
 	}
 	if !every && !matched {
@@ -494,7 +494,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		if err := subtree.Prune(onTop(hd), emptied[hd]); err != nil {
 			add(onTop(hd), fmt.Sprintf("left the directories below it that this run emptied: removing them failed: %v. Fix what failed, then run %s again.", err, again), true)
 		}
-		// A member of a packed file is a file of a case, and goes in the
+		// A member of a packed file is a file of a hypercase, and goes in the
 		// count as a file does.
 		if n := removed[hd]; n == 1 {
 			lines = append(lines, stripped{path: rel(onTop(hd)) + "/", text: "removed 1 file"})
@@ -564,7 +564,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 }
 
 // readHandWritten reads the archive at path, and returns it, or why strip
-// can't read which of its cases a gap marks, ending in the fix: it can't
+// can't read which of its hypercases a gap marks, ending in the fix: it can't
 // be read, or it has problems of form, so that no update writes its files.
 func readHandWritten(path string) (*archive.Archive, string) {
 	data, err := os.ReadFile(path)

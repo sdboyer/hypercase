@@ -16,8 +16,8 @@ import (
 
 // address is the address an input's name writes out, as a row's ID gives
 // it in a model the loader builds, for a model a test writes by hand.
-func address(input string) archive.CaseID {
-	id, err := archive.ParseCaseID(input)
+func address(input string) archive.HypercaseID {
+	id, err := archive.ParseHypercaseID(input)
 	if err != nil {
 		panic(err)
 	}
@@ -50,9 +50,9 @@ func goTest(c Test) Test {
 	return c
 }
 
-// goCase is a case a test writes by hand, by its test's name, as the
+// goHypercase is a hypercase a test writes by hand, by its test's name, as the
 // loader builds it for a test of the Go registries.
-func goCase(c Case) Case {
+func goHypercase(c Hypercase) Hypercase {
 	c.Test, c.TestID = goName(c.Test), goID(c.Test)
 	return c
 }
@@ -78,19 +78,19 @@ const (
 // missing: neither it nor a declined section is there. loop has only its
 // base, and looped declined it. empty's base is malformed, so the input
 // stops at parse, and looped and renamed declined it for one reason. The
-// grid corpus's wide has a gap on an evaluate case that doesn't exist. One
+// grid corpus's wide has a gap on an evaluate hypercase that doesn't exist. One
 // package, sheets, owns the perturbations.
 func sheets() *Model {
-	kase := func(test, state, detail string) Case {
+	hypercase := func(test, state, detail string) Hypercase {
 		outcome := state
 		if detail != "" {
 			outcome += " " + detail
 		}
-		return goCase(Case{Test: test, Present: true, Outcome: outcome, State: state, Detail: detail, Files: []string{}, Product: []string{}})
+		return goHypercase(Hypercase{Test: test, Present: true, Outcome: outcome, State: state, Detail: detail, Files: []string{}, Product: []string{}})
 	}
-	fails := func(c Case) Case { c.Fails = true; return c }
-	known := func(c Case, gap string) Case { c.KnownGap, c.Gap = true, Text{{Text: gap}}; return c }
-	withFiles := func(c Case, files ...string) Case { c.Files = files; return c }
+	fails := func(c Hypercase) Hypercase { c.Fails = true; return c }
+	known := func(c Hypercase, gap string) Hypercase { c.KnownGap, c.Gap = true, Text{{Text: gap}}; return c }
+	withFiles := func(c Hypercase, files ...string) Hypercase { c.Files = files; return c }
 	path := func(corpus string, morphisms ...string) Path {
 		return Path{Corpus: corpus, Morphisms: append([]string{}, morphisms...)}
 	}
@@ -116,8 +116,8 @@ func sheets() *Model {
 				Name: "csv", Type: "CSV", Perturbations: []Perturbation{},
 				Tests: goNames("import", "parse", "calc"),
 				Rows: []Row{
-					{Input: "csv/prices", ID: address("csv/prices"), Archive: pricesA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
-						kase("import", "passed", ""), kase("parse", "passed", ""), kase("calc", "passed", ""),
+					{Input: "csv/prices", ID: address("csv/prices"), Archive: pricesA, Kind: Base, Flaws: []Stated{}, Hypercases: []Hypercase{
+						hypercase("import", "passed", ""), hypercase("parse", "passed", ""), hypercase("calc", "passed", ""),
 					}},
 				},
 			},
@@ -125,9 +125,9 @@ func sheets() *Model {
 				Name: "grid", Type: "Grid", Perturbations: []Perturbation{},
 				Tests: goNames("gridparse", "count", "evaluate"),
 				Rows: []Row{
-					{Input: "grid/wide", ID: address("grid/wide"), Archive: wideA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
-						kase("gridparse", "passed", ""), kase("count", "passed", ""),
-						goCase(Case{Test: "evaluate", Gap: Text{{Text: "evaluate should run on wide (#4)"}}, Codes: []string{}, Files: []string{}, Product: []string{}}),
+					{Input: "grid/wide", ID: address("grid/wide"), Archive: wideA, Kind: Base, Flaws: []Stated{}, Hypercases: []Hypercase{
+						hypercase("gridparse", "passed", ""), hypercase("count", "passed", ""),
+						goHypercase(Hypercase{Test: "evaluate", Gap: Text{{Text: "evaluate should run on wide (#4)"}}, Codes: []string{}, Files: []string{}, Product: []string{}}),
 					}},
 				},
 			},
@@ -140,25 +140,25 @@ func sheets() *Model {
 				},
 				Tests: goNames("parse", "resolve", "calc", "format", "evaluate"),
 				Rows: []Row{
-					{Input: "sheet/divide", ID: address("sheet/divide"), Archive: divideA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
-						kase("parse", "passed", ""), kase("resolve", "passed", ""), kase("calc", "passed", ""),
-						kase("format", "skipped", "no formulas"), kase("evaluate", "passed", ""),
+					{Input: "sheet/divide", ID: address("sheet/divide"), Archive: divideA, Kind: Base, Flaws: []Stated{}, Hypercases: []Hypercase{
+						hypercase("parse", "passed", ""), hypercase("resolve", "passed", ""), hypercase("calc", "passed", ""),
+						hypercase("format", "skipped", "no formulas"), hypercase("evaluate", "passed", ""),
 					}},
-					{Input: "sheet/divide/variant/broken", ID: address("sheet/divide/variant/broken"), Archive: divideA, Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Flaws: []Stated{{Name: "malformed"}}, Cases: []Case{
-						kase("parse", "passed", ""), kase("resolve", "stopped", "parse"), kase("calc", "passed", ""),
-						kase("format", "stopped", "parse"), kase("evaluate", "stopped", "parse"),
+					{Input: "sheet/divide/variant/broken", ID: address("sheet/divide/variant/broken"), Archive: divideA, Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Flaws: []Stated{{Name: "malformed"}}, Hypercases: []Hypercase{
+						hypercase("parse", "passed", ""), hypercase("resolve", "stopped", "parse"), hypercase("calc", "passed", ""),
+						hypercase("format", "stopped", "parse"), hypercase("evaluate", "stopped", "parse"),
 					}},
-					{Input: "sheet/divide/perturbation/looped/go", ID: address("sheet/divide/perturbation/looped/go"), Archive: divideA, Prefix: "perturbation/looped/go/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{{Name: "circular", How: "given"}}, Cases: []Case{
-						kase("parse", "passed", ""), known(kase("resolve", "passed", ""), "resolve misses the cycle (#9)"), kase("calc", "passed", ""),
-						withFiles(kase("format", "passed", ""), "formulas.txt"), kase("evaluate", "passed", ""),
+					{Input: "sheet/divide/perturbation/looped/go", ID: address("sheet/divide/perturbation/looped/go"), Archive: divideA, Prefix: "perturbation/looped/go/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{{Name: "circular", How: "given"}}, Hypercases: []Hypercase{
+						hypercase("parse", "passed", ""), known(hypercase("resolve", "passed", ""), "resolve misses the cycle (#9)"), hypercase("calc", "passed", ""),
+						withFiles(hypercase("format", "passed", ""), "formulas.txt"), hypercase("evaluate", "passed", ""),
 					}},
-					{Input: "sheet/loop", ID: address("sheet/loop"), Archive: loopA, Kind: Base, Flaws: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cases: []Case{
-						kase("parse", "passed", ""), kase("resolve", "passed", ""), fails(kase("calc", "failed", "")),
-						fails(kase("format", "panicked", "")), kase("evaluate", "stopped", "resolve"),
+					{Input: "sheet/loop", ID: address("sheet/loop"), Archive: loopA, Kind: Base, Flaws: []Stated{{Name: "circular"}, {Name: "dangling"}}, Hypercases: []Hypercase{
+						hypercase("parse", "passed", ""), hypercase("resolve", "passed", ""), fails(hypercase("calc", "failed", "")),
+						fails(hypercase("format", "panicked", "")), hypercase("evaluate", "stopped", "resolve"),
 					}},
-					{Input: "sheet/empty", ID: address("sheet/empty"), Archive: emptyA, Kind: Base, Flaws: []Stated{{Name: "malformed"}}, Cases: []Case{
-						kase("parse", "passed", ""), kase("resolve", "stopped", "parse"), kase("calc", "passed", ""),
-						kase("format", "stopped", "parse"), kase("evaluate", "stopped", "parse"),
+					{Input: "sheet/empty", ID: address("sheet/empty"), Archive: emptyA, Kind: Base, Flaws: []Stated{{Name: "malformed"}}, Hypercases: []Hypercase{
+						hypercase("parse", "passed", ""), hypercase("resolve", "stopped", "parse"), hypercase("calc", "passed", ""),
+						hypercase("format", "stopped", "parse"), hypercase("evaluate", "stopped", "parse"),
 					}},
 				},
 			},
@@ -199,15 +199,15 @@ func input(t *testing.T, m *Matrix, archive string) Input {
 	return Input{}
 }
 
-// hypercase returns an input's hypercase under a test.
-func hypercase(t *testing.T, m *Matrix, archive, test string) Hypercase {
+// kase returns an input's Case under a test.
+func kase(t *testing.T, m *Matrix, archive, test string) Case {
 	t.Helper()
 	in := input(t, m, archive)
 	i := slices.Index(m.Tests, test)
-	if i < 0 || len(in.Hypercases) != len(m.Tests) {
-		t.Fatalf("%s has %d hypercases, and the matrix %d tests, %s among them at %d", archive, len(in.Hypercases), len(m.Tests), test, i)
+	if i < 0 || len(in.Cases) != len(m.Tests) {
+		t.Fatalf("%s has %d Cases, and the matrix %d tests, %s among them at %d", archive, len(in.Cases), len(m.Tests), test, i)
 	}
-	return in.Hypercases[i]
+	return in.Cases[i]
 }
 
 // TestNewMatrixOrder: rows grouped by corpus type and tests by the type
@@ -272,7 +272,7 @@ func TestNewMatrixOrderCycle(t *testing.T) {
 }
 
 // TestNewMatrixReach: each row group's reach of each test group, the
-// path axis of its hypercases: whether its type reaches the group's, and
+// path axis of its Cases: whether its type reaches the group's, and
 // the distinct paths the group's tests record from its corpora, none
 // where no test runs over them.
 func TestNewMatrixReach(t *testing.T) {
@@ -296,7 +296,7 @@ func TestNewMatrixReach(t *testing.T) {
 // inRust gives a model a Rust test of each name, as the loader builds it
 // from the Rust registries: Go's test of the name, over the corpus sheet
 // alone, its path from there through the Rust morphisms of the names Go's
-// goes through, with a case of each of the corpus's inputs, Go's case of
+// goes through, with a hypercase of each of the corpus's inputs, Go's hypercase of
 // it, but those of the variants a Go perturbation makes, as a Rust test
 // runs none.
 func inRust(m *Model, names ...string) {
@@ -329,9 +329,9 @@ func inRust(m *Model, names ...string) {
 			if r.Kind == PerturbationVariant {
 				continue
 			}
-			k := r.Cases[slices.IndexFunc(r.Cases, func(k Case) bool { return k.TestID == goID(name) })]
+			k := r.Hypercases[slices.IndexFunc(r.Hypercases, func(k Hypercase) bool { return k.TestID == goID(name) })]
 			k.Test, k.TestID = c.Name, c.ID
-			r.Cases = append(r.Cases, k)
+			r.Hypercases = append(r.Hypercases, k)
 		}
 	}
 }
@@ -366,8 +366,8 @@ func TestNewMatrixUnlisted(t *testing.T) {
 			}
 		}
 		for ri := range cp.Rows {
-			for ki := range cp.Rows[ri].Cases {
-				k := &cp.Rows[ri].Cases[ki]
+			for ki := range cp.Rows[ri].Hypercases {
+				k := &cp.Rows[ri].Hypercases[ki]
 				rename(&k.Test, &k.TestID)
 			}
 		}
@@ -401,7 +401,7 @@ func TestNewMatrixUnlisted(t *testing.T) {
 }
 
 // rawViews gives the sheets model m a test of count's name in each of
-// languages, with a case on each base and hand-written variant of the grid
+// languages, with a hypercase on each base and hand-written variant of the grid
 // corpus, a suite over the raw input view of the grid corpus, as Go's count
 // is: registries in which suites of one name run over the raw input views of
 // different corpora are refused.
@@ -414,7 +414,7 @@ func rawViews(m *Model, languages ...string) {
 		cp.Tests = append(cp.Tests, id.String())
 		for ri := range cp.Rows {
 			if r := &cp.Rows[ri]; r.Kind != PerturbationVariant {
-				r.Cases = append(r.Cases, Case{Test: id.String(), TestID: id, Present: true, Outcome: "passed", State: "passed", Files: []string{}, Product: []string{}})
+				r.Hypercases = append(r.Hypercases, Hypercase{Test: id.String(), TestID: id, Present: true, Outcome: "passed", State: "passed", Files: []string{}, Product: []string{}})
 			}
 		}
 	}
@@ -520,7 +520,7 @@ func TestNewMatrixLanguages(t *testing.T) {
 	if want := []string{"import/go", "calc/go", "parse/go", "parse/rust", "format/go", "format/rust", "resolve/go", "count/go", "gridparse/go", "evaluate/go"}; !slices.Equal(mx.Tests, want) {
 		t.Errorf("tests %q, want %q", mx.Tests, want)
 	}
-	if h := hypercase(t, mx, divideA, "format/rust"); h.Unreached != "" || h.NA != 1 || h.Members[1].Standing != StandStopped {
+	if h := kase(t, mx, divideA, "format/rust"); h.Unreached != "" || h.NA != 1 || h.Members[1].Standing != StandStopped {
 		t.Errorf("divide × format/rust: %+v, want reached, the base skipped and the hand-written variant stopped, as Go's", h)
 	}
 	for _, g := range mx.Rows {
@@ -540,7 +540,7 @@ func TestNewMatrixLanguages(t *testing.T) {
 
 // TestNewMatrixOwnVariants: a test has no member on a variant another
 // language's perturbation makes, or would make, as its language runs no
-// case of it: Rust's format has none on divide's looped, renamed and spill
+// hypercase of it: Rust's format has none on divide's looped, renamed and spill
 // variants, Go's. So its hypercase's standing, key and axes are of its own
 // members alone: divide's under Rust's format, whose base and broken
 // variant stopped at parse, stopped there, and empty's, of one member,
@@ -549,7 +549,7 @@ func TestNewMatrixLanguages(t *testing.T) {
 // base, Rust's tests changed nowhere.
 func TestNewMatrixOwnVariants(t *testing.T) {
 	m := sheets()
-	m.Corpora[2].Rows[0].Cases[3] = goCase(Case{Test: "format", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse", Files: []string{}, Product: []string{}})
+	m.Corpora[2].Rows[0].Hypercases[3] = goHypercase(Hypercase{Test: "format", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse", Files: []string{}, Product: []string{}})
 	inRust(m, "format", "parse")
 	mx := NewMatrix(m)
 	path := []Path{{Corpus: "sheet", Morphisms: []string{"parse/rust"}}}
@@ -558,32 +558,32 @@ func TestNewMatrixOwnVariants(t *testing.T) {
 	}
 	for _, tt := range []struct {
 		archive string
-		want    Hypercase
+		want    Case
 	}{
-		{divideA, Hypercase{Test: "format/rust", Expands: []string{AxisVariants}, Paths: path,
+		{divideA, Case{Test: "format/rust", Expands: []string{AxisVariants}, Paths: path,
 			Members:  []*Member{stopped(divideA), stopped(divideA), nil, nil, nil},
 			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)}},
-		{emptyA, Hypercase{Test: "format/rust", Expands: []string{}, Paths: path,
+		{emptyA, Case{Test: "format/rust", Expands: []string{}, Paths: path,
 			Members:  []*Member{stopped(emptyA), nil, nil, nil},
 			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)}},
 	} {
-		if got := hypercase(t, mx, tt.archive, "format/rust"); !reflect.DeepEqual(got, tt.want) {
+		if got := kase(t, mx, tt.archive, "format/rust"); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s × format/rust:\n got %+v\nwant %+v", tt.archive, got, tt.want)
 		}
 	}
 	// The JSON writes no member as null, as Rust's does.
-	data, err := json.Marshal(hypercase(t, mx, emptyA, "format/rust"))
+	data, err := json.Marshal(kase(t, mx, emptyA, "format/rust"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"test":"format/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"cases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}`; string(data) != want {
+	if want := `{"test":"format/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"hypercases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}`; string(data) != want {
 		t.Errorf("empty × format/rust's JSON\n got %s\nwant %s", data, want)
 	}
 	m.Matrix = mx
 	m.AddStages()
 	for _, l := range todoOf(m).Lists {
 		for _, g := range l.Groups {
-			for _, c := range g.Cases {
+			for _, c := range g.Hypercases {
 				if l.Kind == TodoNoOutcome && strings.HasSuffix(c.Test, "/rust") {
 					t.Errorf("the to-do lists list %s × %s with no outcome", c.Input, c.Test)
 				}
@@ -597,7 +597,7 @@ func TestNewMatrixOwnVariants(t *testing.T) {
 	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "perturbation/looped/go/declined", Data: "A1 already refers to itself\n"})
 	ch := Compare(base, head, ranked(KindAppeared, "sheet/divide/perturbation/looped/go", "parse", "resolve", "calc", "format", "evaluate"))
 	var changed []string
-	for _, h := range ch.Hypercases {
+	for _, h := range ch.Cases {
 		changed = append(changed, h.Test)
 	}
 	slices.Sort(changed)
@@ -607,7 +607,7 @@ func TestNewMatrixOwnVariants(t *testing.T) {
 }
 
 // TestNewMatrixRefuses: NewMatrix panics on a model the loader never
-// builds, rather than show it otherwise: one with a case of a Rust test on
+// builds, rather than show it otherwise: one with a hypercase of a Rust test on
 // Go's looped's variant, whose sections and gap line the archive's grammar
 // refuses (archive's TestVariantProblems and TestBaseGapsWithPerturbations),
 // one whose test's path names a morphism that is no test of the model,
@@ -621,11 +621,11 @@ func TestNewMatrixRefuses(t *testing.T) {
 		edit func(m *Model)
 		want string
 	}{
-		{"a Rust test's case on Go's variant", func(m *Model) {
+		{"a Rust test's hypercase on Go's variant", func(m *Model) {
 			inRust(m, "format", "parse")
 			looped := &m.Corpora[2].Rows[2]
-			looped.Cases = append(looped.Cases, Case{Test: "format/rust", TestID: archive.NewTestID("format", "rust"), Present: true, Outcome: "passed", State: "passed"})
-		}, "view: sheet/divide/perturbation/looped/go has a case of format/rust, a test of another language"},
+			looped.Hypercases = append(looped.Hypercases, Hypercase{Test: "format/rust", TestID: archive.NewTestID("format", "rust"), Present: true, Outcome: "passed", State: "passed"})
+		}, "view: sheet/divide/perturbation/looped/go has a hypercase of format/rust, a test of another language"},
 		{"a path through no test", func(m *Model) {
 			m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("format") })].Paths[0].Morphisms = []string{"reparse/go"}
 		}, "view: format/go's path from sheet names reparse/go, which is no test of the model"},
@@ -676,7 +676,7 @@ func TestNewMatrixTwoPaths(t *testing.T) {
 	}
 }
 
-// expandsOf returns the axes each input and each of its hypercases
+// expandsOf returns the axes each input and each of its Cases
 // expands, as "input" and "input × test", each test's, as "test", and the
 // matrix's, as "".
 func expandsOf(m *Matrix) map[string][]string {
@@ -689,7 +689,7 @@ func expandsOf(m *Matrix) map[string][]string {
 	for _, g := range m.Rows {
 		for _, in := range g.Inputs {
 			out[in.Name] = in.Expands
-			for i, h := range in.Hypercases {
+			for i, h := range in.Cases {
 				out[in.Name+" × "+m.Tests[i]] = h.Expands
 			}
 		}
@@ -697,12 +697,12 @@ func expandsOf(m *Matrix) map[string][]string {
 	return out
 }
 
-// TestNewMatrixExpands: a hypercase expands only its axes with more than
+// TestNewMatrixExpands: a Case expands only its axes with more than
 // one member: the variants of an input that has more than its base, the
 // paths where its row group's type has more than one to the test's test
 // group, and the variants of a test that has more than itself. An input
-// expands what one of its hypercases does, a test its variants where one
-// of its hypercases does, and the matrix each axis one hypercase does; so
+// expands what one of its Cases does, a test its variants where one of its
+// Cases does, and the matrix each axis one Case does; so
 // an axis of one member everywhere expands nowhere.
 func TestNewMatrixExpands(t *testing.T) {
 	v, vp, none := []string{AxisVariants}, []string{AxisVariants, AxisPaths}, []string{}
@@ -760,7 +760,7 @@ func TestNewMatrixExpands(t *testing.T) {
 }
 
 // TestNewMatrixNoPaths: where no test records paths, no reach of a test group whose tests run over
-// the row group's corpora has paths, nor any hypercase; a reach of a group
+// the row group's corpora has paths, nor any Case; a reach of a group
 // none of whose tests runs over them has none.
 func TestNewMatrixNoPaths(t *testing.T) {
 	model := sheets()
@@ -793,7 +793,7 @@ func TestNewMatrixNoPaths(t *testing.T) {
 			}
 		}
 	}
-	if h := hypercase(t, m, divideA, "evaluate/go"); h.Paths != nil {
+	if h := kase(t, m, divideA, "evaluate/go"); h.Paths != nil {
 		t.Errorf("divide × evaluate's paths %v without recorded paths, want nil", h.Paths)
 	}
 }
@@ -801,20 +801,22 @@ func TestNewMatrixNoPaths(t *testing.T) {
 // TestNewMatrixReadsIDs: the view takes an input's corpus, archive and
 // variant from the address the loader gives its row, as ID, and parses no
 // name it is given. So a row whose name the address grammar refuses, by a
-// model written by hand, still gives its input, its variant, its case's
+// model written by hand, still gives its input, its variant, its hypercase's
 // address and its perturbation's missing variant, each by its ID.
 func TestNewMatrixReadsIDs(t *testing.T) {
 	const a = "testdata/Sheet/x.txtar"
-	at := func(id archive.InputID) archive.CaseID { return archive.NewCaseID("Sheet", "x", id, archive.TestID{}) }
-	calc := goCase(Case{Test: "calc", Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
+	at := func(id archive.InputID) archive.HypercaseID {
+		return archive.NewHypercaseID("Sheet", "x", id, archive.TestID{})
+	}
+	calc := goHypercase(Hypercase{Test: "calc", Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
 	m := &Model{
 		Types: []Type{{ID: "Sheet", Corpus: "Sheet"}},
 		Tests: []Test{goTest(Test{Name: "calc", Kind: Suite, Consumes: "Sheet", Corpora: []string{"Sheet"}, Paths: []Path{{Corpus: "Sheet", Morphisms: []string{}}}})},
 		Corpora: []Corpus{{
 			Name: "Sheet", Type: "Sheet", Perturbations: []Perturbation{{Name: "looped", Gives: []string{}, Keeps: []string{}, Owner: "sheets", Lang: lang.Go}}, Tests: goNames("calc"),
 			Rows: []Row{
-				{Input: "Sheet/x", ID: at(archive.InputID{}), Archive: a, Kind: Base, Flaws: []Stated{}, Cases: []Case{calc}},
-				{Input: "Sheet/x/variant/v", ID: at(archive.VariantID("v")), Archive: a, Prefix: "variant/v/", Kind: HandVariant, Name: "v", Flaws: []Stated{}, Cases: []Case{calc}},
+				{Input: "Sheet/x", ID: at(archive.InputID{}), Archive: a, Kind: Base, Flaws: []Stated{}, Hypercases: []Hypercase{calc}},
+				{Input: "Sheet/x/variant/v", ID: at(archive.VariantID("v")), Archive: a, Prefix: "variant/v/", Kind: HandVariant, Name: "v", Flaws: []Stated{}, Hypercases: []Hypercase{calc}},
 			},
 		}},
 		Archives: []Archive{{Path: a, Sections: []Section{{Name: "in/sheet/A1", Data: "1\n"}, {Name: "variant/v/in/sheet/A1", Data: "2\n"}}}},
@@ -828,8 +830,8 @@ func TestNewMatrixReadsIDs(t *testing.T) {
 	if want := []string{"Sheet/x ", "Sheet/x/variant/v variant/v", "Sheet/x/perturbation/looped/go perturbation/looped/go"}; in.Name != "x" || in.Address != "Sheet/x" || !slices.Equal(got, want) {
 		t.Errorf("the input is %s, at %s, with the variants %q; want x, at Sheet/x, with %q", in.Name, in.Address, got, want)
 	}
-	if got := m.Corpora[0].Rows[1].Cases[0].Address; got != "Sheet/x/variant/v#calc/go" {
-		t.Errorf("the variant's case is at %q, want Sheet/x/variant/v#calc/go", got)
+	if got := m.Corpora[0].Rows[1].Hypercases[0].Address; got != "Sheet/x/variant/v#calc/go" {
+		t.Errorf("the variant's hypercase is at %q, want Sheet/x/variant/v#calc/go", got)
 	}
 }
 
@@ -874,16 +876,16 @@ func TestNewMatrixVariants(t *testing.T) {
 	}
 }
 
-// TestNewMatrixHypercases: each hypercase holds a member for each variant
-// of its input: a case, or why it is none, stopped at a morphism, skipped
+// TestNewMatrixCases: each Case holds a member for each variant
+// of its input: a hypercase, or why it is none, stopped at a morphism, skipped
 // by the probe, declined, with no outcome, or unreached, by type or because
-// the test doesn't run over the corpus; with the cases counted and marked,
+// the test doesn't run over the corpus; with the hypercases counted and marked,
 // and the n/a counted apart; a variant with no outcome with the text of the
-// gap that marks it; and each but a case and an n/a, which a page opens,
+// gap that marks it; and each but a hypercase and an n/a, which a page opens,
 // with a key of its standing and reason, so two perturbations that declined
-// the base for one reason share one; a case whose test failed or panicked
-// marks its hypercase failed.
-func TestNewMatrixHypercases(t *testing.T) {
+// the base for one reason share one; a hypercase whose test failed or panicked
+// marks its Case failed.
+func TestNewMatrixCases(t *testing.T) {
 	m := NewMatrix(sheets())
 	const renamed = "A1048576 is on the last row, so it can't move down"
 	declinedAt := func(archive string) []*Member {
@@ -899,86 +901,86 @@ func TestNewMatrixHypercases(t *testing.T) {
 		}
 		return ms
 	}
-	vs := []string{AxisVariants} // the axes a sheet input's hypercases expand: its variants
+	vs := []string{AxisVariants} // the axes a sheet input's cases expand: its variants
 	sheetPath := func(morphisms ...string) []Path {
 		return []Path{{Corpus: "sheet", Morphisms: append([]string{}, morphisms...)}}
 	}
 	for _, tt := range []struct {
 		archive, test string
-		want          Hypercase
+		want          Case
 	}{
-		{divideA, "format/go", Hypercase{Test: "format/go", Expands: vs, Paths: sheetPath("parse/go"),
+		{divideA, "format/go", Case{Test: "format/go", Expands: vs, Paths: sheetPath("parse/go"),
 			Members: append([]*Member{
 				{Standing: StandNA, Reason: "no formulas", Opens: true},
 				{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)},
-				{Standing: StandCase, Opens: true},
+				{Standing: StandHypercase, Opens: true},
 			}, declinedAt(divideA)...),
-			Cases: 1, NA: 1, Mark: MarkPassed}},
-		{divideA, "resolve/go", Hypercase{Test: "resolve/go", Expands: vs, Paths: sheetPath("parse/go"), Cases: 2, Mark: MarkGap, Gaps: 1,
-			Members: append([]*Member{{Standing: StandCase, Opens: true}, {Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)}, {Standing: StandCase, Opens: true}}, declinedAt(divideA)...)}},
-		{divideA, "import/go", Hypercase{Test: "import/go", Expands: vs, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "Sheet", 5), Key: mergeKey(StandUnreached, ByType, "Sheet")}},
-		{loopA, "calc/go", Hypercase{Test: "calc/go", Expands: vs, Paths: sheetPath(),
-			Members: []*Member{{Standing: StandCase, Opens: true},
+			Hypercases: 1, NA: 1, Mark: MarkPassed}},
+		{divideA, "resolve/go", Case{Test: "resolve/go", Expands: vs, Paths: sheetPath("parse/go"), Hypercases: 2, Mark: MarkGap, Gaps: 1,
+			Members: append([]*Member{{Standing: StandHypercase, Opens: true}, {Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)}, {Standing: StandHypercase, Opens: true}}, declinedAt(divideA)...)}},
+		{divideA, "import/go", Case{Test: "import/go", Expands: vs, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "Sheet", 5), Key: mergeKey(StandUnreached, ByType, "Sheet")}},
+		{loopA, "calc/go", Case{Test: "calc/go", Expands: vs, Paths: sheetPath(),
+			Members: []*Member{{Standing: StandHypercase, Opens: true},
 				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
-			Cases: 1, Mark: MarkFailed, Failed: 1}},
-		{loopA, "format/go", Hypercase{Test: "format/go", Expands: vs, Paths: sheetPath("parse/go"),
-			Members: []*Member{{Standing: StandCase, Opens: true},
+			Hypercases: 1, Mark: MarkFailed, Failed: 1}},
+		{loopA, "format/go", Case{Test: "format/go", Expands: vs, Paths: sheetPath("parse/go"),
+			Members: []*Member{{Standing: StandHypercase, Opens: true},
 				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
-			Cases: 1, Mark: MarkFailed, Failed: 1}},
-		{emptyA, "evaluate/go", Hypercase{Test: "evaluate/go", Expands: vs, Paths: sheetPath("resolve/go", "parse/go"),
+			Hypercases: 1, Mark: MarkFailed, Failed: 1}},
+		{emptyA, "evaluate/go", Case{Test: "evaluate/go", Expands: vs, Paths: sheetPath("resolve/go", "parse/go"),
 			Members: []*Member{{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)},
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, emptyA)}},
 			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)}},
-		{pricesA, "format/go", Hypercase{Test: "format/go", Expands: []string{}, Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
-		{pricesA, "count/go", Hypercase{Test: "count/go", Expands: []string{}, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
-		{wideA, "evaluate/go", Hypercase{Test: "evaluate/go", Expands: []string{}, Paths: []Path{{Corpus: "grid", Morphisms: []string{"gridparse/go"}}},
+		{pricesA, "format/go", Case{Test: "format/go", Expands: []string{}, Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
+		{pricesA, "count/go", Case{Test: "count/go", Expands: []string{}, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
+		{wideA, "evaluate/go", Case{Test: "evaluate/go", Expands: []string{}, Paths: []Path{{Corpus: "grid", Morphisms: []string{"gridparse/go"}}},
 			Members:  []*Member{{Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)", Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
 			Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)",
 			Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
 	} {
-		if got := hypercase(t, m, tt.archive, tt.test); !reflect.DeepEqual(got, tt.want) {
+		if got := kase(t, m, tt.archive, tt.test); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s × %s:\n got %+v\nwant %+v", tt.archive, tt.test, got, tt.want)
 		}
 	}
 }
 
-// ranked returns the report's changes of an input's cases under tests, each
+// ranked returns the report's changes of an input's hypercases under tests, each
 // of one rank and with no files.
-func ranked(rank, c string, tests ...string) []CaseChange {
-	var out []CaseChange
+func ranked(rank, c string, tests ...string) []HypercaseChange {
+	var out []HypercaseChange
 	for _, test := range tests {
-		out = append(out, CaseChange{Input: c, Test: goName(test), Rank: rank, Files: []FileChange{}})
+		out = append(out, HypercaseChange{Input: c, Test: goName(test), Rank: rank, Files: []FileChange{}})
 	}
 	return out
 }
 
 // TestCompare: a variant that appears, a perturbation that no longer
-// declines the base, a case where the input now stops, whose known gap
+// declines the base, a hypercase where the input now stops, whose known gap
 // goes, an outcome, an expectation and an inputs file that change are each
-// a member change of their hypercase, of the kinds the report ranks its
-// case on, and those it doesn't, and a hypercase with none isn't listed; a
+// a member change of their Case, of the kinds the report ranks its hypercase
+// on, and those it doesn't, and a Case with none isn't listed; a
 // hand-written variant only the base has is gone, and an input and a test
 // only the base has are named, with their types.
 func TestCompare(t *testing.T) {
 	base, head := sheets(), sheets()
 	sheet := &head.Corpora[2]
 	// A new hand-written variant of divide, in place of broken.
-	sheet.Rows[1] = Row{Input: "sheet/divide/variant/wide", ID: address("sheet/divide/variant/wide"), Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
-		goCase(Case{Test: "parse", Present: true, Outcome: "passed", State: "passed"}),
-		goCase(Case{Test: "resolve", Present: true, Outcome: "passed", State: "passed"}),
-		goCase(Case{Test: "calc", Present: true, Outcome: "passed", State: "passed"}),
-		goCase(Case{Test: "format", Present: true, Outcome: "passed", State: "passed"}),
-		goCase(Case{Test: "evaluate", Present: true, Outcome: "passed", State: "passed"}),
+	sheet.Rows[1] = Row{Input: "sheet/divide/variant/wide", ID: address("sheet/divide/variant/wide"), Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Hypercases: []Hypercase{
+		goHypercase(Hypercase{Test: "parse", Present: true, Outcome: "passed", State: "passed"}),
+		goHypercase(Hypercase{Test: "resolve", Present: true, Outcome: "passed", State: "passed"}),
+		goHypercase(Hypercase{Test: "calc", Present: true, Outcome: "passed", State: "passed"}),
+		goHypercase(Hypercase{Test: "format", Present: true, Outcome: "passed", State: "passed"}),
+		goHypercase(Hypercase{Test: "evaluate", Present: true, Outcome: "passed", State: "passed"}),
 	}}
 	looped := &sheet.Rows[2]
-	looped.Cases[0] = goCase(Case{Test: "parse", Present: true, Outcome: "passed; codes P1", State: "passed", Codes: []string{"P1"}}) // parse now errs on it
-	looped.Cases[1] = goCase(Case{Test: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"})
+	looped.Hypercases[0] = goHypercase(Hypercase{Test: "parse", Present: true, Outcome: "passed; codes P1", State: "passed", Codes: []string{"P1"}}) // parse now errs on it
+	looped.Hypercases[1] = goHypercase(Hypercase{Test: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"})
 	// empty goes, and so does the grid corpus, with its tests.
 	sheet.Rows = sheet.Rows[:4]
 	head.Corpora = []Corpus{head.Corpora[0], *sheet}
@@ -989,8 +991,8 @@ func TestCompare(t *testing.T) {
 	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "perturbation/looped/go/declined", Data: "A1 already refers to itself\n"})
 	// At the base, resolve ran on divide's base, with a known gap; at the
 	// head, the input stops at parse.
-	base.Corpora[2].Rows[0].Cases[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
-	sheet.Rows[0].Cases[1] = goCase(Case{Test: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"})
+	base.Corpora[2].Rows[0].Hypercases[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
+	sheet.Rows[0].Hypercases[1] = goHypercase(Hypercase{Test: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"})
 	all := []string{"parse", "resolve", "calc", "format", "evaluate"}
 	changes := slices.Concat(
 		ranked(KindOutcome, "sheet/divide", "resolve"),
@@ -1016,10 +1018,10 @@ func TestCompare(t *testing.T) {
 		t.Errorf("gone %+v, want %+v", ch.Gone, want)
 	}
 	if len(ch.Unplaced) != 0 {
-		t.Errorf("unplaced %+v, want every case's change in a member", ch.Unplaced)
+		t.Errorf("unplaced %+v, want every hypercase's change in a member", ch.Unplaced)
 	}
 	got := map[[2]string][]MemberChange{}
-	for _, h := range ch.Hypercases {
+	for _, h := range ch.Cases {
 		got[[2]string{h.Archive, h.Test}] = h.Members
 	}
 	member := func(archive, test, variant string) *MemberChange {
@@ -1031,8 +1033,8 @@ func TestCompare(t *testing.T) {
 		return nil
 	}
 	kinds := func(m *MemberChange, want ...string) bool { return m != nil && slices.Equal(m.Kinds, want) }
-	if m := member(divideA, "evaluate/go", "sheet/divide/variant/wide"); m == nil || m.From != StandNone || m.To != StandCase || m.ToOutcome != "passed" || !kinds(m, KindAppeared) {
-		t.Errorf("the new variant under evaluate: %+v, want none → case, passed, appeared", m)
+	if m := member(divideA, "evaluate/go", "sheet/divide/variant/wide"); m == nil || m.From != StandNone || m.To != StandHypercase || m.ToOutcome != "passed" || !kinds(m, KindAppeared) {
+		t.Errorf("the new variant under evaluate: %+v, want none → hypercase, passed, appeared", m)
 	}
 	if m := member(divideA, "evaluate/go", "sheet/divide/variant/broken"); m == nil || m.From != StandStopped || m.To != StandNone || m.Kind != HandVariant || !kinds(m, KindDisappeared) {
 		t.Errorf("the gone variant under evaluate: %+v, want stopped → none, disappeared", m)
@@ -1040,12 +1042,12 @@ func TestCompare(t *testing.T) {
 	if m := member(divideA, "resolve/go", "sheet/divide/perturbation/looped/go"); m == nil || m.From != StandDeclined || m.To != StandStopped || m.FromOutcome != "" || m.ToOutcome != "stopped parse" || !kinds(m, KindAppeared) || m.Kind != PerturbationVariant || m.Name != "looped" || m.Lang != lang.Go {
 		t.Errorf("looped under resolve: %+v, want declined → stopped, appeared, Go's looped's variant", m)
 	}
-	if m := member(divideA, "resolve/go", "sheet/divide"); m == nil || m.From != StandCase || m.To != StandStopped || !m.Gap || plainText(m.FromGap) != "resolve is slow on divide (#3)" || plainText(m.ToGap) != "" ||
+	if m := member(divideA, "resolve/go", "sheet/divide"); m == nil || m.From != StandHypercase || m.To != StandStopped || !m.Gap || plainText(m.FromGap) != "resolve is slow on divide (#3)" || plainText(m.ToGap) != "" ||
 		!kinds(m, KindOutcome, KindGap) || m.Mark != MarkGap {
-		t.Errorf("divide under resolve: %+v, want case → stopped, outcome changed and its known gap gone, marked gap", m)
+		t.Errorf("divide under resolve: %+v, want hypercase → stopped, outcome changed and its known gap gone, marked gap", m)
 	}
-	if m := member(emptyA, "parse/go", "sheet/empty"); m == nil || m.From != StandCase || m.To != StandNone || !kinds(m, KindDisappeared) {
-		t.Errorf("empty under parse: %+v, want case → none, disappeared", m)
+	if m := member(emptyA, "parse/go", "sheet/empty"); m == nil || m.From != StandHypercase || m.To != StandNone || !kinds(m, KindDisappeared) {
+		t.Errorf("empty under parse: %+v, want hypercase → none, disappeared", m)
 	}
 	if m := member(loopA, "parse/go", "sheet/loop"); m == nil || m.FromOutcome != m.ToOutcome || !kinds(m, KindRanges) {
 		t.Errorf("loop under parse: %+v, want only its ranges changed", m)
@@ -1060,37 +1062,37 @@ func TestCompare(t *testing.T) {
 		t.Errorf("divide × import is listed, though sheet reaches import at neither revision")
 	}
 
-	// A case whose outcome and files moved takes the report's rank and
+	// A hypercase whose outcome and files moved takes the report's rank and
 	// files; one whose outcome text alone moved, which the report doesn't
 	// rank, is no change.
 	moved := sheets()
-	moved.Corpora[2].Rows[2].Cases[0] = goCase(Case{Test: "parse", Present: true, Outcome: "passed; codes P1", State: "passed", Codes: []string{"P1"}})
-	moved.Corpora[2].Rows[0].Cases[0].Outcome = "passed again"
+	moved.Corpora[2].Rows[2].Hypercases[0] = goHypercase(Hypercase{Test: "parse", Present: true, Outcome: "passed; codes P1", State: "passed", Codes: []string{"P1"}})
+	moved.Corpora[2].Rows[0].Hypercases[0].Outcome = "passed again"
 	files := []FileChange{{Path: "formulas.txt", Section: "perturbation/looped/go/out/format/go/formulas.txt", How: "changed", Diff: []Line{{Kind: LineDel, Text: "- A1 =A1"}, {Kind: LineAdd, Text: "+ A1 =A1 "}}, Added: 1, Removed: 1, Ranges: []Line{}}}
-	ch = Compare(sheets(), moved, []CaseChange{
+	ch = Compare(sheets(), moved, []HypercaseChange{
 		{Input: "sheet/divide/perturbation/looped/go", Test: goName("format"), Rank: KindBytes, Files: files},
 		{Input: "sheet/divide/perturbation/looped/go", Test: goName("parse"), Rank: KindOutcome, Files: []FileChange{}},
 	})
 	got = map[[2]string][]MemberChange{}
-	for _, h := range ch.Hypercases {
+	for _, h := range ch.Cases {
 		got[[2]string{h.Archive, h.Test}] = h.Members
 	}
 	if m := member(divideA, "format/go", "sheet/divide/perturbation/looped/go"); m == nil || !reflect.DeepEqual(m.Files, files) || !kinds(m, KindBytes) {
 		t.Errorf("looped under format: %+v, want its formulas.txt changed, bytes changed", m)
 	}
-	if m := member(divideA, "parse/go", "sheet/divide/perturbation/looped/go"); m == nil || m.FromOutcome != "passed" || m.ToOutcome != "passed; codes P1" || m.From != StandCase || m.To != StandCase || !kinds(m, KindOutcome) {
+	if m := member(divideA, "parse/go", "sheet/divide/perturbation/looped/go"); m == nil || m.FromOutcome != "passed" || m.ToOutcome != "passed; codes P1" || m.From != StandHypercase || m.To != StandHypercase || !kinds(m, KindOutcome) {
 		t.Errorf("looped under parse: %+v, want passed → passed with codes P1, outcome changed", m)
 	}
 	if m := member(divideA, "parse/go", "sheet/divide"); m != nil {
 		t.Errorf("divide under parse: %+v, want no change where the report ranks none", m)
 	}
-	if same := Compare(base, base, nil); len(same.Hypercases)+len(same.Gone)+len(same.Inputs)+len(same.Tests)+len(same.NewInputs)+len(same.NewTests) != 0 {
+	if same := Compare(base, base, nil); len(same.Cases)+len(same.Gone)+len(same.Inputs)+len(same.Tests)+len(same.NewInputs)+len(same.NewTests) != 0 {
 		t.Errorf("a revision compared with itself changes %+v", same)
 	}
 }
 
 // TestNewMatrixUntypedTest: a test whose type the model doesn't know, as
-// for a test no registry lists that the sheet corpus's cases name, is
+// for a test no registry lists that the sheet corpus's hypercases name, is
 // unreached by a corpus that doesn't run it because it doesn't run there,
 // not by type: no type is known to reach.
 func TestNewMatrixUntypedTest(t *testing.T) {
@@ -1098,9 +1100,9 @@ func TestNewMatrixUntypedTest(t *testing.T) {
 	model.Tests = append(model.Tests, goTest(Test{Name: "orphan", Corpora: []string{"sheet"}}))
 	model.Corpora[2].Tests = append(model.Corpora[2].Tests, goName("orphan"))
 	m := NewMatrix(model)
-	want := Hypercase{Test: "orphan/go", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []*Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "csv")}},
+	want := Case{Test: "orphan/go", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []*Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		Key: mergeKey(StandUnreached, NotRun, "csv")}
-	if got := hypercase(t, m, pricesA, "orphan/go"); !reflect.DeepEqual(got, want) {
+	if got := kase(t, m, pricesA, "orphan/go"); !reflect.DeepEqual(got, want) {
 		t.Errorf("prices × orphan:\n got %+v\nwant %+v", got, want)
 	}
 }
@@ -1145,7 +1147,7 @@ func TestCompareDeclinedReason(t *testing.T) {
 	head.Archives[1].Sections[1].Data = "A1 already refers to itself\n"
 	ch := Compare(sheets(), head, nil)
 	var got []MemberChange
-	for _, h := range ch.Hypercases {
+	for _, h := range ch.Cases {
 		if h.Archive == loopA && h.Test == "calc/go" {
 			got = h.Members
 		}
@@ -1176,13 +1178,13 @@ func TestNewMatrixRawInputSuite(t *testing.T) {
 			t.Errorf("%s doesn't reach %s by type", g.Type, registry.RawInput)
 		}
 	}
-	want := Hypercase{Test: "lint/go", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []*Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "grid")}},
+	want := Case{Test: "lint/go", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []*Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "grid")}},
 		Key: mergeKey(StandUnreached, NotRun, "grid")}
-	if got := hypercase(t, m, wideA, "lint/go"); !reflect.DeepEqual(got, want) {
+	if got := kase(t, m, wideA, "lint/go"); !reflect.DeepEqual(got, want) {
 		t.Errorf("wide × lint:\n got %+v\nwant %+v", got, want)
 	}
 	for _, a := range []string{pricesA, divideA} {
-		if h := hypercase(t, m, a, "lint/go"); h.Unreached != "" {
+		if h := kase(t, m, a, "lint/go"); h.Unreached != "" {
 			t.Errorf("%s × lint: unreached %q, want reached", a, h.Unreached)
 		}
 	}
@@ -1209,8 +1211,8 @@ func TestCompareGoneDeclined(t *testing.T) {
 }
 
 // TestCompareDeclineAddedRemoved: a perturbation added where it declines
-// an input, or removed where it declined one, changed its standing in each
-// hypercase of the input, which no case records; one removed is among its
+// an input, or removed where it declined one, changed its standing in each Case
+// of the input, which no hypercase records; one removed is among its
 // input's variants with a change.
 func TestCompareDeclineAddedRemoved(t *testing.T) {
 	without := sheets()
@@ -1290,7 +1292,7 @@ func TestCompareGoneNoVariant(t *testing.T) {
 // as a perturbation that declined the base, whose variant is missing or
 // that has no recorded decline isn't, exactly where the model has a row of
 // it, and each row of the model is a variant of the matrix. A page reads a
-// variant's cases and its input view from its row, and opens a variant it
+// variant's hypercases and its input view from its row, and opens a variant it
 // finds made by that alone. Here the sheets model has a base, a
 // hand-written variant, a perturbation's variant, one that declined the
 // base and one whose variant is missing; then one with no recorded
@@ -1427,7 +1429,7 @@ func TestCompareDeclinedBytes(t *testing.T) {
 		return m
 	}
 	var got []MemberChange
-	for _, h := range Compare(model("starts with \xff\xfe\n"), model("starts with \xfe\n"), nil).Hypercases {
+	for _, h := range Compare(model("starts with \xff\xfe\n"), model("starts with \xfe\n"), nil).Cases {
 		if h.Archive == divideA && h.Test == "calc/go" {
 			got = h.Members
 		}
@@ -1438,36 +1440,36 @@ func TestCompareDeclinedBytes(t *testing.T) {
 }
 
 // TestCompareNowDeclined: a perturbation that made a variant at the base
-// and declines the base at the head is a member change from a case to
+// and declines the base at the head is a member change from a hypercase to
 // declined, with the head's reason.
 func TestCompareNowDeclined(t *testing.T) {
 	base := sheets()
-	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Input: "sheet/loop/perturbation/looped/go", ID: address("sheet/loop/perturbation/looped/go"), Archive: loopA, Prefix: "perturbation/looped/go/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{}, Cases: []Case{
-		goCase(Case{Test: "calc", Present: true, Outcome: "passed", State: "passed"}),
+	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Input: "sheet/loop/perturbation/looped/go", ID: address("sheet/loop/perturbation/looped/go"), Archive: loopA, Prefix: "perturbation/looped/go/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{}, Hypercases: []Hypercase{
+		goHypercase(Hypercase{Test: "calc", Present: true, Outcome: "passed", State: "passed"}),
 	}})
 	base.Archives[1].Sections = base.Archives[1].Sections[:1]
 	var got *MemberChange
-	for _, h := range Compare(base, sheets(), nil).Hypercases {
+	for _, h := range Compare(base, sheets(), nil).Cases {
 		for _, m := range h.Members {
 			if h.Archive == loopA && h.Test == "calc/go" && m.Input == "sheet/loop/perturbation/looped/go" {
 				got = &m
 			}
 		}
 	}
-	if got == nil || got.From != StandCase || got.To != StandDeclined || got.FromOutcome != "passed" || got.ToDeclined != "the base states dangling, which looped neither gives nor keeps" {
-		t.Errorf("looped under calc: %+v, want case → declined", got)
+	if got == nil || got.From != StandHypercase || got.To != StandDeclined || got.FromOutcome != "passed" || got.ToDeclined != "the base states dangling, which looped neither gives nor keeps" {
+		t.Errorf("looped under calc: %+v, want hypercase → declined", got)
 	}
 }
 
 // TestCompareGaps: a gap whose text changed is a member change, on a
-// case that exists and on one it marks that doesn't, with its links; one
+// hypercase that exists and on one it marks that doesn't, with its links; one
 // whose links alone changed is none.
 func TestCompareGaps(t *testing.T) {
 	head := sheets()
-	head.Corpora[2].Rows[2].Cases[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#10", URL: "https://example.com/sheets/issues/10"}, {Text: ")"}}
-	head.Corpora[1].Rows[0].Cases[2].Gap = Text{{Text: "evaluate should run on wide (#5)"}}
+	head.Corpora[2].Rows[2].Hypercases[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#10", URL: "https://example.com/sheets/issues/10"}, {Text: ")"}}
+	head.Corpora[1].Rows[0].Hypercases[2].Gap = Text{{Text: "evaluate should run on wide (#5)"}}
 	got := map[string]MemberChange{}
-	for _, h := range Compare(sheets(), head, nil).Hypercases {
+	for _, h := range Compare(sheets(), head, nil).Cases {
 		for _, m := range h.Members {
 			got[m.Input+" "+h.Test] = m
 		}
@@ -1484,9 +1486,9 @@ func TestCompareGaps(t *testing.T) {
 		t.Errorf("looped under resolve: its gap now %+v, want it with its link", m.ToGap)
 	}
 	head = sheets()
-	head.Corpora[2].Rows[2].Cases[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#9", URL: "https://example.com/sheets/issues/9"}, {Text: ")"}}
-	if ch := Compare(sheets(), head, nil); len(ch.Hypercases) != 0 {
-		t.Errorf("a gap whose links alone changed: %+v, want no change", ch.Hypercases)
+	head.Corpora[2].Rows[2].Hypercases[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#9", URL: "https://example.com/sheets/issues/9"}, {Text: ")"}}
+	if ch := Compare(sheets(), head, nil); len(ch.Cases) != 0 {
+		t.Errorf("a gap whose links alone changed: %+v, want no change", ch.Cases)
 	}
 }
 
@@ -1502,10 +1504,10 @@ func TestCompareUnrecorded(t *testing.T) {
 	for i := range base.Corpora[2].Perturbations {
 		base.Corpora[2].Perturbations[i].Owner = ""
 	}
-	if ch := Compare(base, sheets(), nil); len(ch.Hypercases)+len(ch.Gone) != 0 {
+	if ch := Compare(base, sheets(), nil); len(ch.Cases)+len(ch.Gone) != 0 {
 		t.Errorf("owned at the head alone, with no other change, changes %+v, want none", ch)
 	}
-	if ch := Compare(sheets(), base, nil); len(ch.Hypercases)+len(ch.Gone) != 0 {
+	if ch := Compare(sheets(), base, nil); len(ch.Cases)+len(ch.Gone) != 0 {
 		t.Errorf("owned at the base alone, with no other change, changes %+v, want none", ch)
 	}
 }
@@ -1520,13 +1522,13 @@ func TestCompareMissingDeclined(t *testing.T) {
 	}
 	ch := Compare(base, sheets(), nil)
 	found := false
-	for _, h := range ch.Hypercases {
+	for _, h := range ch.Cases {
 		for _, m := range h.Members {
 			found = found || m.From == StandMissing && m.To == StandDeclined
 		}
 	}
 	if !found {
-		t.Errorf("declined sections added change %+v, want a perturbation missing at the base and declined at the head", ch.Hypercases)
+		t.Errorf("declined sections added change %+v, want a perturbation missing at the base and declined at the head", ch.Cases)
 	}
 }
 
@@ -1551,27 +1553,27 @@ func TestNoProbe(t *testing.T) {
 	}
 }
 
-// TestNewMatrixNoProbeSkipped: a case whose outcome says skipped in a
-// test with no probe is a case the run fails, not n/a; in one whose
+// TestNewMatrixNoProbeSkipped: a hypercase whose outcome says skipped in a
+// test with no probe is a hypercase the run fails, not n/a; in one whose
 // registry doesn't say, it is n/a.
 func TestNewMatrixNoProbeSkipped(t *testing.T) {
 	model := sheets()
-	for i, c := range model.Corpora[2].Rows[0].Cases {
+	for i, c := range model.Corpora[2].Rows[0].Hypercases {
 		if c.TestID == goID("parse") {
-			model.Corpora[2].Rows[0].Cases[i].State, model.Corpora[2].Rows[0].Cases[i].Detail, model.Corpora[2].Rows[0].Cases[i].Fails = "skipped", "no formulas", true
+			model.Corpora[2].Rows[0].Hypercases[i].State, model.Corpora[2].Rows[0].Hypercases[i].Detail, model.Corpora[2].Rows[0].Hypercases[i].Fails = "skipped", "no formulas", true
 		}
 	}
-	h := hypercase(t, NewMatrix(model), divideA, "parse/go")
-	if m := h.Members[0]; m.Standing != StandCase || !m.Opens || h.NA != 0 || h.Failed != 1 || h.Mark != MarkFailed {
-		t.Errorf("divide × parse, its base skipped under a morphism: %+v, want a case the run fails", h)
+	h := kase(t, NewMatrix(model), divideA, "parse/go")
+	if m := h.Members[0]; m.Standing != StandHypercase || !m.Opens || h.NA != 0 || h.Failed != 1 || h.Mark != MarkFailed {
+		t.Errorf("divide × parse, its base skipped under a morphism: %+v, want a hypercase the run fails", h)
 	}
 	model = sheets()
-	for i, c := range model.Corpora[2].Rows[0].Cases {
+	for i, c := range model.Corpora[2].Rows[0].Hypercases {
 		if c.TestID == goID("calc") {
-			model.Corpora[2].Rows[0].Cases[i].State, model.Corpora[2].Rows[0].Cases[i].Detail = "skipped", "no formulas"
+			model.Corpora[2].Rows[0].Hypercases[i].State, model.Corpora[2].Rows[0].Hypercases[i].Detail = "skipped", "no formulas"
 		}
 	}
-	if h := hypercase(t, NewMatrix(model), divideA, "calc/go"); h.Members[0].Standing != StandNA || h.NA != 1 {
+	if h := kase(t, NewMatrix(model), divideA, "calc/go"); h.Members[0].Standing != StandNA || h.NA != 1 {
 		t.Errorf("divide × calc, its base skipped under a suite whose registry records no probe: %+v, want n/a", h)
 	}
 }
@@ -1608,19 +1610,19 @@ func TestNewMatrixMixedPaths(t *testing.T) {
 // TestNewMatrixStrayGap: a gap in one input's archive under a test
 // that doesn't run over its corpus, or that no registry lists, reaches
 // that input alone; the corpus's other inputs stay unreached. The loader
-// gives a test no registry lists the corpora its cases and gaps
+// gives a test no registry lists the corpora its hypercases and gaps
 // name.
 func TestNewMatrixStrayGap(t *testing.T) {
 	model := sheets()
 	sheet := &model.Corpora[2]
 	sheet.Tests = append(sheet.Tests, goName("import"))
-	sheet.Rows[0].Cases = append(sheet.Rows[0].Cases, goCase(Case{Test: "import", Gap: Text{{Text: "import should read a sheet too (#7)"}}, Codes: []string{}, Files: []string{}, Product: []string{}}))
+	sheet.Rows[0].Hypercases = append(sheet.Rows[0].Hypercases, goHypercase(Hypercase{Test: "import", Gap: Text{{Text: "import should read a sheet too (#7)"}}, Codes: []string{}, Files: []string{}, Product: []string{}}))
 	mx := NewMatrix(model)
-	if h := hypercase(t, mx, divideA, "import/go"); h.Unreached != "" || h.Members[0].Standing != StandNoOutcome || h.Members[0].Reason != "import should read a sheet too (#7)" {
+	if h := kase(t, mx, divideA, "import/go"); h.Unreached != "" || h.Members[0].Standing != StandNoOutcome || h.Members[0].Reason != "import should read a sheet too (#7)" {
 		t.Errorf("divide × import: %+v, want reached, its base with no outcome and the known gap", h)
 	}
 	for _, a := range []string{loopA, emptyA} {
-		if h := hypercase(t, mx, a, "import/go"); h.Unreached != ByType {
+		if h := kase(t, mx, a, "import/go"); h.Unreached != ByType {
 			t.Errorf("%s × import: unreached %q, want %q", a, h.Unreached, ByType)
 		}
 	}
@@ -1629,10 +1631,10 @@ func TestNewMatrixStrayGap(t *testing.T) {
 	model.Tests = append(model.Tests, goTest(Test{Name: "evalute", Corpora: []string{"sheet"}}))
 	sheet = &model.Corpora[2]
 	sheet.Tests = append(sheet.Tests, goName("evalute"))
-	sheet.Rows[0].Cases = append(sheet.Rows[0].Cases, goCase(Case{Test: "evalute", Gap: Text{{Text: "a mistyped test"}}, Codes: []string{}, Files: []string{}, Product: []string{}}))
+	sheet.Rows[0].Hypercases = append(sheet.Rows[0].Hypercases, goHypercase(Hypercase{Test: "evalute", Gap: Text{{Text: "a mistyped test"}}, Codes: []string{}, Files: []string{}, Product: []string{}}))
 	mx = NewMatrix(model)
 	// It runs over no corpus, so it has no path from one, known or not.
-	if h := hypercase(t, mx, divideA, "evalute/go"); h.Unreached != "" || h.Members[0].Standing != StandNoOutcome || h.Paths == nil || len(h.Paths) != 0 {
+	if h := kase(t, mx, divideA, "evalute/go"); h.Unreached != "" || h.Members[0].Standing != StandNoOutcome || h.Paths == nil || len(h.Paths) != 0 {
 		t.Errorf("divide × evalute: %+v, want reached, its base with no outcome, and no path", h)
 	}
 	gi := slices.IndexFunc(mx.TestGroups, func(g TestGroup) bool {
@@ -1643,47 +1645,47 @@ func TestNewMatrixStrayGap(t *testing.T) {
 		t.Errorf("the Sheet group's reach of evalute's group: %+v, want no path", r)
 	}
 	for _, a := range []string{loopA, emptyA} {
-		if h := hypercase(t, mx, a, "evalute/go"); h.Unreached != NotRun {
+		if h := kase(t, mx, a, "evalute/go"); h.Unreached != NotRun {
 			t.Errorf("%s × evalute: unreached %q, want %q", a, h.Unreached, NotRun)
 		}
 	}
 }
 
-// TestNewMatrixOpens: a page opens an input's case, one the probe skipped,
+// TestNewMatrixOpens: a page opens an input's hypercase, one the probe skipped,
 // and a stopped one that a gap marks or that holds files, each
-// apart; other stopped cases show as one.
+// apart; other stopped hypercases show as one.
 func TestNewMatrixOpens(t *testing.T) {
 	model := sheets()
 	sheet := &model.Corpora[2]
-	for i, c := range sheet.Rows[0].Cases {
+	for i, c := range sheet.Rows[0].Hypercases {
 		if c.TestID == goID("format") {
-			sheet.Rows[0].Cases[i].Gap, sheet.Rows[0].Cases[i].KnownGap = Text{{Text: "the probe should not skip divide (#9)"}}, true
+			sheet.Rows[0].Hypercases[i].Gap, sheet.Rows[0].Hypercases[i].KnownGap = Text{{Text: "the probe should not skip divide (#9)"}}, true
 		}
 	}
-	for i, c := range sheet.Rows[1].Cases {
+	for i, c := range sheet.Rows[1].Hypercases {
 		if c.TestID == goID("evaluate") {
-			sheet.Rows[1].Cases[i].Gap = Text{{Text: "evaluate should see the broken cell (#9)"}}
+			sheet.Rows[1].Hypercases[i].Gap = Text{{Text: "evaluate should see the broken cell (#9)"}}
 		}
 		if c.TestID == goID("resolve") {
-			sheet.Rows[1].Cases[i].Files = []string{"stray.txt"}
+			sheet.Rows[1].Hypercases[i].Files = []string{"stray.txt"}
 		}
 		if c.TestID == goID("format") {
-			sheet.Rows[1].Cases[i].Product = []string{"graph.txt"}
+			sheet.Rows[1].Hypercases[i].Product = []string{"graph.txt"}
 		}
 	}
-	for i, c := range sheet.Rows[2].Cases {
+	for i, c := range sheet.Rows[2].Hypercases {
 		if c.TestID == goID("format") {
-			sheet.Rows[2].Cases[i].State, sheet.Rows[2].Cases[i].Detail = "skipped", "no formulas"
+			sheet.Rows[2].Hypercases[i].State, sheet.Rows[2].Hypercases[i].Detail = "skipped", "no formulas"
 		}
 	}
-	for i, c := range sheet.Rows[3].Cases {
+	for i, c := range sheet.Rows[3].Hypercases {
 		if c.TestID == goID("format") {
-			sheet.Rows[3].Cases[i].State, sheet.Rows[3].Cases[i].Detail = "skipped", "no formulas"
+			sheet.Rows[3].Hypercases[i].State, sheet.Rows[3].Hypercases[i].Detail = "skipped", "no formulas"
 		}
 	}
-	for i, c := range sheet.Rows[4].Cases {
+	for i, c := range sheet.Rows[4].Hypercases {
 		if c.TestID == goID("evaluate") {
-			sheet.Rows[4].Cases[i].Gap = Text{{Text: "evaluate should see the empty sheet (#9)"}}
+			sheet.Rows[4].Hypercases[i].Gap = Text{{Text: "evaluate should see the empty sheet (#9)"}}
 		}
 	}
 	mx := NewMatrix(model)
@@ -1692,24 +1694,24 @@ func TestNewMatrixOpens(t *testing.T) {
 		i     int
 		opens bool
 	}{{"format/go", 0, true}, {"format/go", 1, true}, {"format/go", 2, true}, {"evaluate/go", 1, true}, {"resolve/go", 1, true}, {"calc/go", 0, true}} {
-		m := hypercase(t, mx, divideA, tt.test).Members[tt.i]
+		m := kase(t, mx, divideA, tt.test).Members[tt.i]
 		if m.Opens != tt.opens || (m.Opens && m.Key != "") || (!m.Opens && m.Key == "") {
 			t.Errorf("divide × %s, variant %d: %+v, want opens %v, with a key only where it doesn't", tt.test, tt.i, m, tt.opens)
 		}
 	}
-	if m := hypercase(t, mx, loopA, "evaluate/go").Members[0]; m.Standing != StandStopped || m.Opens || m.Key == "" {
+	if m := kase(t, mx, loopA, "evaluate/go").Members[0]; m.Standing != StandStopped || m.Opens || m.Key == "" {
 		t.Errorf("loop × evaluate's base: %+v, want stopped, with a key", m)
 	}
-	// A hypercase of no case whose variants a page opens has no key, and
+	// A Case with no hypercase whose variants a page opens has no key, and
 	// the standing they share, if they share one.
-	if h := hypercase(t, mx, emptyA, "evaluate/go"); !h.Members[0].Opens || h.Key != "" || h.Standing != StandStopped || h.Reason != "parse" {
+	if h := kase(t, mx, emptyA, "evaluate/go"); !h.Members[0].Opens || h.Key != "" || h.Standing != StandStopped || h.Reason != "parse" {
 		t.Errorf("empty × evaluate, its base stopped at parse with a gap: %+v, want no key, and stopped at parse", h)
 	}
-	if h := hypercase(t, mx, loopA, "format/go"); h.Key != "" || h.Standing != StandNA || h.Reason != "no formulas" {
+	if h := kase(t, mx, loopA, "format/go"); h.Key != "" || h.Standing != StandNA || h.Reason != "no formulas" {
 		t.Errorf("loop × format, its one variant that exists skipped: %+v, want no key, and n/a for no formulas", h)
 	}
-	if h := hypercase(t, mx, divideA, "format/go"); h.Cases != 0 || h.Key != "" || h.Standing != "" || h.Reason != "" {
-		t.Errorf("divide × format, of two variants skipped and one stopped: %+v, want no case, no key, and no standing", h)
+	if h := kase(t, mx, divideA, "format/go"); h.Hypercases != 0 || h.Key != "" || h.Standing != "" || h.Reason != "" {
+		t.Errorf("divide × format, of two variants skipped and one stopped: %+v, want no hypercase, no key, and no standing", h)
 	}
 }
 
@@ -1722,7 +1724,7 @@ func TestNewMatrixUnrecordedKey(t *testing.T) {
 	}
 	model.Corpora[2].Perturbations[1].Owner = ""
 	model.Corpora[2].Perturbations[2].Owner = ""
-	h := hypercase(t, NewMatrix(model), divideA, "parse/go")
+	h := kase(t, NewMatrix(model), divideA, "parse/go")
 	renamed, spill := h.Members[3], h.Members[4]
 	if renamed.Standing != StandUnrecorded || spill.Standing != StandUnrecorded || renamed.Key != spill.Key {
 		t.Errorf("renamed and spill, owned by no package: %+v and %+v, want of no recorded decline, with one key", renamed, spill)
@@ -1731,7 +1733,7 @@ func TestNewMatrixUnrecordedKey(t *testing.T) {
 
 // TestNewMatrixPartialPaths: a test over two corpora that records a path
 // from one alone leaves its paths from the other unknown, for its row
-// group and for its hypercases there.
+// group and for its Cases there.
 func TestNewMatrixPartialPaths(t *testing.T) {
 	model := sheets()
 	for i, c := range model.Tests {
@@ -1748,10 +1750,10 @@ func TestNewMatrixPartialPaths(t *testing.T) {
 			t.Errorf("Sheet's paths to Parsed %v, want nil: resolve runs over sheet and records no path from it", g.Reach[parsed].Paths)
 		}
 	}
-	if h := hypercase(t, mx, divideA, "resolve/go"); h.Paths != nil {
+	if h := kase(t, mx, divideA, "resolve/go"); h.Paths != nil {
 		t.Errorf("divide × resolve's paths %#v, want nil", h.Paths)
 	}
-	if h := hypercase(t, mx, pricesA, "resolve/go"); len(h.Paths) != 1 {
+	if h := kase(t, mx, pricesA, "resolve/go"); len(h.Paths) != 1 {
 		t.Errorf("prices × resolve's paths %#v, want its one", h.Paths)
 	}
 }
@@ -1769,14 +1771,14 @@ func TestCompareGoneTests(t *testing.T) {
 	}
 }
 
-// TestNewMatrixUndeclaredMark: a case under a test no registry lists is
-// marked by its verdict, as any case is.
+// TestNewMatrixUndeclaredMark: a hypercase under a test no registry lists is
+// marked by its verdict, as any hypercase is.
 func TestNewMatrixUndeclaredMark(t *testing.T) {
 	model := sheets()
 	model.Tests = append(model.Tests, goTest(Test{Name: "ghost", Corpora: []string{"csv"}}))
 	model.Corpora[0].Tests = append(model.Corpora[0].Tests, goName("ghost"))
-	model.Corpora[0].Rows[0].Cases = append(model.Corpora[0].Rows[0].Cases, goCase(Case{Test: "ghost", Present: true, Outcome: "failed", State: "failed", Fails: true, Files: []string{}, Product: []string{}}))
-	if h := hypercase(t, NewMatrix(model), pricesA, "ghost/go"); h.Cases != 1 || h.Mark != MarkFailed {
-		t.Errorf("prices × ghost: %d cases, marked %q, want 1, %q", h.Cases, h.Mark, MarkFailed)
+	model.Corpora[0].Rows[0].Hypercases = append(model.Corpora[0].Rows[0].Hypercases, goHypercase(Hypercase{Test: "ghost", Present: true, Outcome: "failed", State: "failed", Fails: true, Files: []string{}, Product: []string{}}))
+	if h := kase(t, NewMatrix(model), pricesA, "ghost/go"); h.Hypercases != 1 || h.Mark != MarkFailed {
+		t.Errorf("prices × ghost: %d hypercases, marked %q, want 1, %q", h.Hypercases, h.Mark, MarkFailed)
 	}
 }

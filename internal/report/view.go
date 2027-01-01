@@ -69,9 +69,9 @@ const viewCommand = "view"
 // registries' packages, flaws, types and tests; each corpus's
 // matrix; the archives' sections; and the problems the loader found.
 // Given a base, it reads the base too, and the model's changes are what
-// changed since it, of the cases as the report ranks them, of the corpus
+// changed since it, of the hypercases as the report ranks them, of the corpus
 // checks' findings as the report gives them, and of what the report
-// ranks no case on. It reads every registry of the corpus root before it
+// ranks no hypercase on. It reads every registry of the corpus root before it
 // reads anything else, and refuses one of a format it doesn't read at the
 // revision shown. At the base, it reads nothing else, and the model has
 // no changes, and a problem that says why, as a report says it. So it is
@@ -223,16 +223,16 @@ func newModel(s *snapshot, links *linker) *view.Model {
 	}))
 	m.Corpora = viewCorpora(s, d, tests, types, pairs, text)
 	for _, p := range misplacedGaps(s) {
-		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg, Case: p.Case})
+		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg, Hypercase: p.Hypercase})
 	}
 	m.Archives = viewArchives(s)
-	// Each test's end states, from its cases in every corpus.
-	cases := map[string][]view.Case{}
+	// Each test's end states, from its hypercases in every corpus.
+	hypercases := map[string][]view.Hypercase{}
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
-			for _, kase := range r.Cases {
-				if kase.Present {
-					cases[kase.Test] = append(cases[kase.Test], kase)
+			for _, hc := range r.Hypercases {
+				if hc.Present {
+					hypercases[hc.Test] = append(hypercases[hc.Test], hc)
 				}
 			}
 		}
@@ -240,7 +240,7 @@ func newModel(s *snapshot, links *linker) *view.Model {
 	m.Tests = []view.Test{}
 	for _, id := range slices.SortedFunc(maps.Keys(tests), archive.TestID.Compare) {
 		c := tests[id]
-		c.EndStates = list(endStates(c, cases[c.Name], codes[id]))
+		c.EndStates = list(endStates(c, hypercases[c.Name], codes[id]))
 		m.Tests = append(m.Tests, *c)
 	}
 	m.Matrix = view.NewMatrix(m)
@@ -312,21 +312,21 @@ func viewPackages(s *snapshot, d *registry.Declared, text func(string) view.Text
 }
 
 // viewCrossChecks returns each cross-check the registries list, by package,
-// in the packages' order, then by name, with the groups of tests it pairs among the tests that have cases,
-// and the standing of each input that some test of a group has a case of.
-// A case's files are those it commits under out/<test>/, its outcome and
+// in the packages' order, then by name, with the groups of tests it pairs among the tests that have hypercases,
+// and the standing of each input that some test of a group has a hypercase of.
+// A hypercase's files are those it commits under out/<test>/, its outcome and
 // its inputs file among them, as the run compares them.
 func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.Text) []view.CrossCheck {
 	out := []view.CrossCheck{}
-	byInput := map[inputKey]map[archive.TestID]map[string][]byte{} // input → test → the case's files
-	for k, kase := range s.cases {
-		files := maps.Clone(kase.files)
+	byInput := map[inputKey]map[archive.TestID]map[string][]byte{} // input → test → the hypercase's files
+	for k, hc := range s.hypercases {
+		files := maps.Clone(hc.files)
 		if files == nil {
 			files = map[string][]byte{}
 		}
-		files[archive.OutcomeFile] = []byte(kase.line)
-		if kase.inputs != nil {
-			files[revmap.Name] = kase.inputs.data
+		files[archive.OutcomeFile] = []byte(hc.line)
+		if hc.inputs != nil {
+			files[revmap.Name] = hc.inputs.data
 		}
 		if byInput[k.c] == nil {
 			byInput[k.c] = map[archive.TestID]map[string][]byte{}
@@ -334,7 +334,7 @@ func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.T
 		byInput[k.c][k.test] = files
 	}
 	ins := slices.SortedFunc(maps.Keys(byInput), inputKey.compare)
-	// A cross-check compares the cases of the tests in the language of
+	// A cross-check compares the hypercases of the tests in the language of
 	// its registry, as the run of that language compares them.
 	inLang := func(lang string, files map[archive.TestID]map[string][]byte) map[string]map[string][]byte {
 		out := map[string]map[string][]byte{}
@@ -355,7 +355,7 @@ func viewCrossChecks(s *snapshot, d *registry.Declared, text func(string) view.T
 	for _, g := range d.Regs {
 		lang := g.Lang
 		tests := map[string]bool{}
-		for k := range s.cases {
+		for k := range s.hypercases {
 			if k.test.Lang() == lang {
 				tests[k.test.Name()] = true
 			}
@@ -432,8 +432,8 @@ func langStanding(cn langs.Comparison) (standing string, files []langs.File, unw
 // cross-check for each test name that two or more languages run over a
 // corpus, whose group is those languages' tests, in the order of their
 // owners' registries, with an input for each comparison of the tests'
-// cases that has a standing. Where a perturbation is of fewer of a name's
-// languages than its tests, the comparisons of its variants' cases are a
+// hypercases that has a standing. Where a perturbation is of fewer of a name's
+// languages than its tests, the comparisons of its variants' hypercases are a
 // group of their own. Each comparison of a perturbation's variants that
 // has a standing is a variant pair of its corpus, by archive, then
 // perturbation name.
@@ -604,11 +604,11 @@ func (s *snapshot) pkgDirs(regs []registry.Reg) []string {
 }
 
 // viewTests returns every test the registries list, a morphism that
-// packages only use among them, and every test a case or a gap
+// packages only use among them, and every test a hypercase or a gap
 // names that none lists, by name and language, with whether the project
 // of the registry that declares each supplies Codes.
 func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (map[archive.TestID]*view.Test, map[archive.TestID]bool) {
-	// The corpora whose cases or gaps name a test.
+	// The corpora whose hypercases or gaps name a test.
 	named := map[archive.TestID]map[string]bool{}
 	name := func(test archive.TestID, corpus string) {
 		if named[test] == nil {
@@ -616,7 +616,7 @@ func viewTests(s *snapshot, d *registry.Declared, text func(string) view.Text) (
 		}
 		named[test][corpus] = true
 	}
-	for k := range s.cases {
+	for k := range s.hypercases {
 		name(k.test, k.c.corpus)
 	}
 	for k := range s.gaps {
@@ -818,7 +818,7 @@ func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*vi
 			})
 		}
 		names := s.testsOver(dir)
-		for k := range s.cases {
+		for k := range s.hypercases {
 			if k.c.corpus == dir {
 				names[k.test] = true
 			}
@@ -852,10 +852,10 @@ func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*vi
 	return out
 }
 
-// misplacedGaps returns a problem for each case that a gap marks and that
+// misplacedGaps returns a problem for each hypercase that a gap marks and that
 // ran nothing, which the run refuses (verdict.misplaced): one the probe
 // skipped, or where the input stopped. They come by where the gap is, then
-// by the case's address, since a variant/* gap marks the cases of several
+// by the hypercase's address, since a variant/* gap marks the hypercases of several
 // variants. The report and the view each list them with the snapshot's
 // problems.
 func misplacedGaps(s *snapshot) []Problem {
@@ -864,18 +864,20 @@ func misplacedGaps(s *snapshot) []Problem {
 		if !s.judge(ck).misplaced {
 			continue
 		}
-		c := s.cases[ck]
+		c := s.hypercases[ck]
 		why := fmt.Sprintf("the input stopped at %s", c.outcome.Detail)
 		if c.outcome.State == archive.Skipped {
 			why = fmt.Sprintf("the test's probe skipped it: %s", c.outcome.Detail)
 		}
-		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.id().String()})
+		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.", ck.c, ck.test, why), Hypercase: ck.id().String()})
 	}
-	slices.SortFunc(out, func(a, b Problem) int { return cmp.Or(cmp.Compare(a.Where, b.Where), cmp.Compare(a.Case, b.Case)) })
+	slices.SortFunc(out, func(a, b Problem) int {
+		return cmp.Or(cmp.Compare(a.Where, b.Where), cmp.Compare(a.Hypercase, b.Hypercase))
+	})
 	return out
 }
 
-// viewRow returns an input's row of its corpus's matrix, with a case for
+// viewRow returns an input's row of its corpus's matrix, with a hypercase for
 // each of the tests that exists or that a gap marks.
 func viewRow(s *snapshot, k inputKey, tests []archive.TestID, text func(string) view.Text) view.Row {
 	ca := s.inputs[k]
@@ -890,7 +892,7 @@ func viewRow(s *snapshot, k inputKey, tests []archive.TestID, text func(string) 
 	row := view.Row{
 		Input: k.String(), ID: k.id(), Archive: ca.path, Prefix: k.in.Prefix(),
 		Kind: kind, Name: k.in.Name(),
-		Description: text(ca.description), Flaws: []view.Stated{}, Cases: []view.Case{},
+		Description: text(ca.description), Flaws: []view.Stated{}, Hypercases: []view.Hypercase{},
 	}
 	for _, st := range ca.flaws {
 		row.Flaws = append(row.Flaws, view.Stated{Name: st.name, How: st.how})
@@ -899,45 +901,45 @@ func viewRow(s *snapshot, k inputKey, tests []archive.TestID, text func(string) 
 		row.Gap, row.GapClosed, row.GapUnrecorded = text(ca.gap), ca.gapClosed, ca.gapUnrecorded
 	}
 	for _, test := range tests {
-		ck := caseKey{c: k, test: test}
-		c := s.cases[ck]
+		ck := hypercaseKey{c: k, test: test}
+		c := s.hypercases[ck]
 		gap, marked := s.gaps[ck]
 		if c == nil && !marked {
 			continue
 		}
-		kase := view.Case{Test: test.String(), TestID: test, Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}
+		hc := view.Hypercase{Test: test.String(), TestID: test, Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}
 		if c != nil {
-			kase.Present, kase.Outcome = true, c.line
-			kase.State, kase.Detail = c.outcome.State, c.outcome.Detail
-			kase.Codes = append(kase.Codes, c.outcome.Codes...)
-			kase.Reads = append(kase.Reads, c.outcome.Reads...)
-			kase.Files = list(slices.Sorted(maps.Keys(c.files)))
-			// A case the run doesn't run has no inputs file, so one
+			hc.Present, hc.Outcome = true, c.line
+			hc.State, hc.Detail = c.outcome.State, c.outcome.Detail
+			hc.Codes = append(hc.Codes, c.outcome.Codes...)
+			hc.Reads = append(hc.Reads, c.outcome.Reads...)
+			hc.Files = list(slices.Sorted(maps.Keys(c.files)))
+			// A hypercase the run doesn't run has no inputs file, so one
 			// committed beside it is a file the run fails, as each of its
 			// others is.
 			if c.inputs != nil && !s.runs(ck, c) {
-				kase.Files = append(kase.Files, revmap.Name)
-				slices.Sort(kase.Files)
+				hc.Files = append(hc.Files, revmap.Name)
+				slices.Sort(hc.Files)
 			}
-			kase.Product = list(slices.Sorted(maps.Keys(c.product)))
+			hc.Product = list(slices.Sorted(maps.Keys(c.product)))
 			if c.inputs != nil && c.inputs.maps != nil {
-				kase.Inputs = []view.Map{}
+				hc.Inputs = []view.Map{}
 				for _, p := range slices.Sorted(maps.Keys(c.inputs.maps)) {
 					f, w := c.inputs.maps[p], c.inputs.written[p]
 					mp := view.Map{Path: w.Path, All: f.All, Ranges: []view.Range{}}
 					for i, r := range f.Ranges {
 						mp.Ranges = append(mp.Ranges, view.Range{Section: r.Section, Start: r.Start, End: r.End, Bad: badRange(r, w.Ranges[i].Section, sections)})
 					}
-					kase.Inputs = append(kase.Inputs, mp)
+					hc.Inputs = append(hc.Inputs, mp)
 				}
 			}
 		}
 		if marked {
-			kase.Gap, kase.Shared = text(gap), s.shared[ck]
+			hc.Gap, hc.Shared = text(gap), s.shared[ck]
 		}
 		v := s.judge(ck)
-		kase.Fails, kase.Closed, kase.KnownGap, kase.Misplaced = v.fails, v.closed, v.knownGap, v.misplaced
-		row.Cases = append(row.Cases, kase)
+		hc.Fails, hc.Closed, hc.KnownGap, hc.Misplaced = v.fails, v.closed, v.knownGap, v.misplaced
+		row.Hypercases = append(row.Hypercases, hc)
 	}
 	return row
 }
@@ -966,31 +968,31 @@ func viewArchives(s *snapshot) []view.Archive {
 // errorFile is the output file that holds a test's error.
 const errorFile = "error.txt"
 
-// endStates returns every outcome a test's cases could reach, and every
-// one they do reach, each with how many of cases, the test's cases that
-// exist, reach it; each case reaches exactly one. codes records that the
+// endStates returns every outcome a test's hypercases could reach, and every
+// one they do reach, each with how many of hypercases, the test's hypercases that
+// exist, reach it; each hypercase reaches exactly one. codes records that the
 // project of the registry that declares the test supplies Codes.
 //
 // What a test can reach is what its registry says: passed, failed and
-// panicked, by any case; with each set of codes some case's error has,
+// panicked, by any hypercase; with each set of codes some hypercase's error has,
 // where it declares error.txt, since no registry lists the codes; stopped
 // at each morphism on its paths; and, for a suite, skipped where its
-// registry records a probe. A state a case reaches that the registry says
+// registry records a probe. A state a hypercase reaches that the registry says
 // none can is unpredicted. A test that no registry declares predicts
-// nothing, and each state a case of it reaches is reached.
-func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
-	// stoppedAt names the morphism a stopped case stopped at, which its
-	// outcome names, as the model names a test: in the case's language.
-	stoppedAt := func(kase view.Case) string {
-		return archive.NewTestID(kase.Detail, kase.TestID.Lang()).String()
+// nothing, and each state a hypercase of it reaches is reached.
+func endStates(c *view.Test, hypercases []view.Hypercase, codes bool) []view.EndState {
+	// stoppedAt names the morphism a stopped hypercase stopped at, which its
+	// outcome names, as the model names a test: in the hypercase's language.
+	stoppedAt := func(hc view.Hypercase) string {
+		return archive.NewTestID(hc.Detail, hc.TestID.Lang()).String()
 	}
-	taken := make([]bool, len(cases))
+	taken := make([]bool, len(hypercases))
 	var out []view.EndState
-	add := func(es view.EndState, match func(view.Case) bool) {
-		for i, kase := range cases {
-			if !taken[i] && match(kase) {
+	add := func(es view.EndState, match func(view.Hypercase) bool) {
+		for i, hc := range hypercases {
+			if !taken[i] && match(hc) {
 				taken[i] = true
-				es.Cases++
+				es.Hypercases++
 			}
 		}
 		out = append(out, es)
@@ -1000,19 +1002,19 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 		ok, _ := path.Match(o.Pattern, errorFile)
 		return ok
 	})
-	// with is the cases of a state whose error has a set of codes, joined
+	// with is the hypercases of a state whose error has a set of codes, joined
 	// by spaces, or none, "".
-	with := func(state, set string) func(view.Case) bool {
-		return func(kase view.Case) bool {
-			return kase.State == state && strings.Join(kase.Codes, " ") == set
+	with := func(state, set string) func(view.Hypercase) bool {
+		return func(hc view.Hypercase) bool {
+			return hc.State == state && strings.Join(hc.Codes, " ") == set
 		}
 	}
 	if declared {
 		for _, state := range []string{archive.Passed, archive.Failed} {
-			// The sets of codes the state's cases reach, sorted.
+			// The sets of codes the state's hypercases reach, sorted.
 			var sets []string
-			for _, kase := range cases {
-				if set := strings.Join(kase.Codes, " "); kase.State == state && set != "" && !slices.Contains(sets, set) {
+			for _, hc := range hypercases {
+				if set := strings.Join(hc.Codes, " "); hc.State == state && set != "" && !slices.Contains(sets, set) {
 					sets = append(sets, set)
 				}
 			}
@@ -1038,28 +1040,28 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 			}
 		}
 		for _, l := range morphisms {
-			add(view.EndState{State: archive.Stopped, Morphism: l, Basis: view.Possible}, func(kase view.Case) bool {
-				return kase.State == archive.Stopped && stoppedAt(kase) == l
+			add(view.EndState{State: archive.Stopped, Morphism: l, Basis: view.Possible}, func(hc view.Hypercase) bool {
+				return hc.State == archive.Stopped && stoppedAt(hc) == l
 			})
 		}
 		if c.Kind == view.Suite && c.Probe != nil && *c.Probe {
-			add(view.EndState{State: archive.Skipped, Basis: view.Possible}, func(kase view.Case) bool { return kase.State == archive.Skipped })
+			add(view.EndState{State: archive.Skipped, Basis: view.Possible}, func(hc view.Hypercase) bool { return hc.State == archive.Skipped })
 		}
-		add(view.EndState{State: archive.Panicked, Basis: view.Possible}, func(kase view.Case) bool { return kase.State == archive.Panicked })
+		add(view.EndState{State: archive.Panicked, Basis: view.Possible}, func(hc view.Hypercase) bool { return hc.State == archive.Panicked })
 	}
-	// What cases reach that the declaration doesn't predict, or every
+	// What hypercases reach that the declaration doesn't predict, or every
 	// state, for a test with no declaration.
 	type left struct {
 		state, set, morphism string
 	}
 	var rest []left
-	for i, kase := range cases {
+	for i, hc := range hypercases {
 		if taken[i] {
 			continue
 		}
-		l := left{state: kase.State, set: strings.Join(kase.Codes, " ")}
-		if kase.State == archive.Stopped {
-			l.morphism = stoppedAt(kase)
+		l := left{state: hc.State, set: strings.Join(hc.Codes, " ")}
+		if hc.State == archive.Stopped {
+			l.morphism = stoppedAt(hc)
 		}
 		if !slices.Contains(rest, l) {
 			rest = append(rest, l)
@@ -1076,8 +1078,8 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 		if declared {
 			es.Basis = view.Unpredicted
 		}
-		add(es, func(kase view.Case) bool {
-			return kase.State == l.state && strings.Join(kase.Codes, " ") == l.set && (l.state != archive.Stopped || stoppedAt(kase) == l.morphism)
+		add(es, func(hc view.Hypercase) bool {
+			return hc.State == l.state && strings.Join(hc.Codes, " ") == l.set && (l.state != archive.Stopped || stoppedAt(hc) == l.morphism)
 		})
 	}
 	// Each state's place, as archive.States orders them.

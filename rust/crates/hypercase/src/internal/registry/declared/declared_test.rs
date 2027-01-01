@@ -1397,10 +1397,10 @@ fn test_declare_disagreements() {
             },
             want: vec![
                 format!(
-                    "the registries that own or use the morphism import/go differ in file and productFiles:\n  file:\n    ./a: true\n    ./a-b: false\n  productFiles:\n    ./a: sheet/* \"A cell.\" (inputs: func)\n    ./a-b: none\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it. Declare the morphism once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
+                    "the registries that own or use the morphism import/go differ in file and productFiles:\n  file:\n    ./a: true\n    ./a-b: false\n  productFiles:\n    ./a: sheet/* \"A cell.\" (inputs: func)\n    ./a-b: none\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's hypercase, and so the hypercases past it. Declare the morphism once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
                 ),
                 format!(
-                    "the registries that own or use the morphism parse/go differ in description:\n  description:\n    .: \"Parses.\"\n    ./a: \"Parses, as a says.\"\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a morphism runs its own declaration of it to stage the cases past it, and the morphism's case, which the package that owns it writes, records what the owner's declaration does. Declare the morphism once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
+                    "the registries that own or use the morphism parse/go differ in description:\n  description:\n    .: \"Parses.\"\n    ./a: \"Parses, as a says.\"\nEvery package that owns or uses a morphism registers one declaration of it: a package that only uses a morphism runs its own declaration of it to stage the hypercases past it, and the morphism's hypercase, which the package that owns it writes, records what the owner's declaration does. Declare the morphism once, in a package the others import, and register that declaration. {STALE}{GO_RUN}"
                 ),
             ],
         },

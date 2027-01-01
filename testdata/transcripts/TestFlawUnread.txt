@@ -3,7 +3,7 @@ $ go test  # judged
         echo: Does what the input's do/ tree says.
         echo failed:
           an error, and the input states none of circular, dangling: D1: not a number
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/calm

@@ -1,5 +1,5 @@
 Names that are Go string literals whose bytes are no UTF-8: a section's,
-an input's, a test's and a case's address, each with the byte 0xff where
+an input's, a test's and a hypercase's address, each with the byte 0xff where
 the grammar wants a name.
 -- in/names/sections --
 "in/tree/\xff"

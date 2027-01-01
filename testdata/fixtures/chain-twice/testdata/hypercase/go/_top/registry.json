@@ -157,7 +157,7 @@
         },
         {
           "pattern": "inputs/*",
-          "description": "A tree named as a case's inputs file is.",
+          "description": "A tree named as a hypercase's inputs file is.",
           "inputs": "func"
         },
         {
@@ -167,7 +167,7 @@
         },
         {
           "pattern": "names/*",
-          "description": "Files named as a case's own files are.",
+          "description": "Files named as a hypercase's own files are.",
           "inputs": "func"
         },
         {

@@ -56,7 +56,7 @@ var (
 //	<tree>/extranl/<path>  returned as <path>, with one more newline
 //	<tree>/marker/<path>   returned as <path>, with a line shaped like a section marker
 //	<tree>/twice/<path>    returned as <path>, twice
-//	<tree>/up/<path>       returned as ../<path>, outside the case's directory
+//	<tree>/up/<path>       returned as ../<path>, outside the hypercase's directory
 //	<tree>/stdout          written to stdout
 //	<tree>/stderr          written to stderr
 //	<tree>/error           written as the error, less its final newline
@@ -79,7 +79,7 @@ var (
 //	                       from the corpus root, then optionally a line:
 //	                       the run adds the line, or "edited", to it on
 //	                       disk, as a person's edit during the run would
-//	<tree>/meet            names a meeting, then how many cases meet there:
+//	<tree>/meet            names a meeting, then how many hypercases meet there:
 //	                       the run waits until that many have come
 //	<tree>/probe           read by withProbe's probe, and ignored by the run
 //	<tree>/probe-panic     read by withProbe's probe, and ignored by the run
@@ -245,9 +245,9 @@ func steeredErrOf(t *hypercase.T) error {
 
 // runSteered runs the instructions of an input's tree, by the file under it
 // each is in: out/<path> writes <path>, error writes the error, errorf
-// fails the case with its text, and fail-on fails it where a file that
+// fails the hypercase with its text, and fail-on fails it where a file that
 // out/ writes contains its text, as a perturbation's variant may where the
-// base doesn't; fail-on/<test> does so only in that test's case.
+// base doesn't; fail-on/<test> does so only in that test's hypercase.
 // concurrent fails with its text, reads circular and writes to stderr
 // from goroutines of the run's own, 1024 times in all; has asks Has of a
 // flaw named by its text, which no package registers; late fails
@@ -431,9 +431,9 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			}
 			wg.Wait()
 		case "late":
-			// The case's Go test's own cleanup, which the fixture reaches
+			// The hypercase's Go test's own cleanup, which the fixture reaches
 			// around T for, comes after the run returned and T's cleanups
-			// ran, with the case's verdict made: it lets the goroutine go,
+			// ran, with the hypercase's verdict made: it lets the goroutine go,
 			// and prints what its call panicked with.
 			start, panicked := make(chan struct{}), make(chan string)
 			go func() {
@@ -654,7 +654,7 @@ var registrations = map[string]func(){
 	"echo-shout": func() { hypercase.Register(project, rootPkg, scriptType, own(echo, shout)) },
 	// echo-shout, with two corpus checks, registered out of name order.
 	"echo-shout-checks": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(echo, shout), steeredCheck("none", nil, nil), casesCheck)
+		hypercase.Register(project, rootPkg, scriptType, own(echo, shout), steeredCheck("none", nil, nil), hypercasesCheck)
 	},
 	"two-corpora": func() {
 		hypercase.Register(project, rootPkg, scriptType, otherType, own(echo, steered[Other]("shout", "shout")))

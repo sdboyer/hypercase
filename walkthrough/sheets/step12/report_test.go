@@ -8,7 +8,7 @@ import (
 )
 
 // step is this corpus root, and the branch's change: six changes. Each of the
-// first three moves cases of one rank or two, as at step 9. The last three
+// first three moves hypercases of one rank or two, as at step 9. The last three
 // move what step 11 adds to the report: input lines, ranges alone, and
 // findings. Two updates write the corpus root, for the toy as copied and
 // for the change, as the normal run after them shows: the hypothesis
@@ -27,11 +27,11 @@ var step = reporttest.Step{
 	Updates:  2,
 	Prepare:  stale,
 	Change: []reporttest.Edit{
-		// calc gains a classifier, which refines the outcome of each case
+		// calc gains a classifier, which refines the outcome of each hypercase
 		// where calc warns: outcome changed.
 		{Path: "step12/cli/corpus_test.go", Old: calcRun, New: calcRun + warned},
 		// blank is renamed empty, and its packed files in the harness
-		// directories go: the cases of blank disappear, and the cases of
+		// directories go: the hypercases of blank disappear, and the hypercases of
 		// empty appear.
 		{Path: "step12/testdata/sheet/blank.txtar", To: "step12/testdata/sheet/empty.txtar"},
 		{Path: "testdata/hypercase/go/step12/sheet/blank.hypercase", Delete: true},
@@ -49,7 +49,7 @@ var step = reporttest.Step{
 			Old: "A price and a formula the export wrapped onto a second line, in a quoted field.\n-- in/csv/wrapped.csv --\n4,\"=A1*\n2\"\n",
 			New: "Two formulas the export wrapped onto a second line each, in quoted fields.\n-- in/csv/wrapped.csv --\n\"=1+\n3\",\"=A1*\n2\"\n"},
 		// twice's variant cycle writes out A1 too, as the base has it: its
-		// cases' files don't change, and each range that named the base's
+		// hypercases' files don't change, and each range that named the base's
 		// A1 names the variant's, so they change their ranges alone.
 		{Path: "step12/testdata/sheet/twice.txtar", Old: "-- variant/cycle/in/sheet/B1 --\n", New: "-- variant/cycle/in/sheet/A1 --\n=B1*2\n-- variant/cycle/in/sheet/B1 --\n"},
 		// The importer's code for a field past the last column or row is
@@ -62,12 +62,12 @@ var step = reporttest.Step{
 // TestReport runs hypercase report over the change, as reporttest.Step's
 // Report describes. The scratch commits also contain the corpus root's
 // archives and its packages' harness directories: their registries, their
-// cases' files and their corpus checks' findings.
-// The test makes a case of the copy stale, to show that main's update
+// hypercases' files and their corpus checks' findings.
+// The test makes a hypercase of the copy stale, to show that main's update
 // rewrites it.
 func TestReport(t *testing.T) { step.Report(t) }
 
-// stale makes a case of the copy differ from what the code writes for it:
+// stale makes a hypercase of the copy differ from what the code writes for it:
 // it writes prices' calc stdout.txt, in its packed file in the harness
 // directory of step12/cli, the package whose update writes it, as the line
 // stale alone, as a run before can leave a member. The update before
@@ -104,7 +104,7 @@ const warned = `	Classifier: hypercase.Classifier[sheetcorpus.Sheet]{
 `
 
 // TestCommit: a commit contains go.mod, the packages' harness directories,
-// with their registries, their cases' files and the corpus checks'
+// with their registries, their hypercases' files and the corpus checks'
 // findings, the packages' _test.go files and the archives, and none of the
 // rest of the toy: its other Go source and the report's own goldens.
 func TestCommit(t *testing.T) {

@@ -153,7 +153,7 @@ impl Runner {
     }
 }
 
-/// Where the files of a case's input view are committed: each in the
+/// Where the files of a hypercase's input view are committed: each in the
 /// sections of `files`, less those the input lays over its base, in those
 /// of `over`. Go: origin.
 pub(crate) struct Origin {
@@ -173,7 +173,7 @@ pub(crate) struct Origin {
 impl Origin {
     /// The section that commits the view's file `p`, as a range of an
     /// inputs file names it, as [`revmap::written`] writes it: without the
-    /// language of a perturbation's variant or of a morphism's case.
+    /// language of a perturbation's variant or of a morphism's hypercase.
     pub(crate) fn section(&self, p: &str) -> String {
         if self.own.contains(p) {
             return revmap::written(&self.over.r#in(p));
@@ -253,7 +253,7 @@ pub(crate) fn via_origin(
     }
 }
 
-/// What is wrong with a range of a case's input view. Go: rangeFault, whose
+/// What is wrong with a range of a hypercase's input view. Go: rangeFault, whose
 /// rangeNegative has no counterpart: a decl::Range's lines are unsigned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RangeFault {
@@ -285,11 +285,11 @@ impl RangeFault {
                 quote(&r.path)
             ),
             RangeFault::Dir => format!(
-                "{} is a directory of the input view the case ran on, not a file",
+                "{} is a directory of the input view the hypercase ran on, not a file",
                 r.path
             ),
             RangeFault::Absent => {
-                format!("the input view the case ran on has no file {}", r.path)
+                format!("the input view the hypercase ran on has no file {}", r.path)
             }
             RangeFault::Half => format!(
                 "its Start is {} and its End {}: Start and End both 0 is the whole file, and lines count from 1",
@@ -374,7 +374,7 @@ pub(crate) fn line_count(data: &[u8]) -> usize {
     n
 }
 
-/// A file a case's inputs file maps: its path under out/<test>/<lang>/, or
+/// A file a hypercase's inputs file maps: its path under out/<test>/<lang>/, or
 /// in a file morphism's product, its section, and its declaration.
 struct Mapped<'a> {
     rel: String,
@@ -384,11 +384,11 @@ struct Mapped<'a> {
 }
 
 impl Runner {
-    /// A case's inputs file, which maps each file of the case but its
+    /// A hypercase's inputs file, which maps each file of the hypercase but its
     /// outcome and its failure to the lines
     /// of its input view it comes from: the file's data, whether it has
-    /// one, and whether a fault of the case's Inputs or the project's
-    /// Positions keeps it from having one. A case with a file no one judged,
+    /// one, and whether a fault of the hypercase's Inputs or the project's
+    /// Positions keeps it from having one. A hypercase with a file no one judged,
     /// or a declaration that states no Inputs, has none, with no fault. Go:
     /// mapInputs.
     #[allow(clippy::too_many_arguments)]

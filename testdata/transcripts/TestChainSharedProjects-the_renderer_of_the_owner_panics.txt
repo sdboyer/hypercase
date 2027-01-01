@@ -47,27 +47,27 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-render
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         import: Imports the export as a script, as its import/ tree says.
         The project's RenderError panicked on import's error: the renderer panicked
-        Fix RenderError. An update writes nothing for this case.
+        Fix RenderError. An update writes nothing for this hypercase.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         parse: Parses the script, as its parse/ tree says.
-        The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on parse's path, nor for this case.
+        The hypercase of the morphism import, on parse's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on parse's path, nor for this hypercase.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the morphism import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on resolve's path, nor for this case.
+        The hypercase of the morphism import, on resolve's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on resolve's path, nor for this hypercase.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
         The project's RenderError panicked on import's error: the renderer panicked
-        Fix RenderError. An update writes nothing for this case.
+        Fix RenderError. An update writes nothing for this hypercase.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
-        The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on parse's path, nor for this case.
+        The hypercase of the morphism import, on parse's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on parse's path, nor for this hypercase.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the morphism import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on resolve's path, nor for this case.
+        The hypercase of the morphism import, on resolve's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on resolve's path, nor for this hypercase.
     what ran, in order:
         import ran
         import ran
@@ -88,27 +88,27 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
         out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         perturbation/louder/out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         perturbation/louder/out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
         perturbation/louder/out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         perturbation/louder/out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or louder's jenny, which makes the variant. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         import ran
         import ran
@@ -168,19 +168,19 @@ $ go test ./b  # chain-b
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit testdata/export/prices.txtar  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices.hypercase/out/list/files.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices.hypercase/out/list/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/parse/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/resolve/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/values.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/files.txt  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/parse/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
-$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/resolve/inputs  # projectRender no longer panics, and the cases' orphans are deleted by hand
+$ edit testdata/export/prices.txtar  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/inputs  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/list/files.txt  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/out/list/inputs  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/parse/inputs  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/resolve/inputs  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/inputs  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/evaluate/values.txt  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/files.txt  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/out/list/inputs  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/parse/inputs  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/out/resolve/inputs  # projectRender no longer panics, and the hypercases' orphans are deleted by hand
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-render
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/prices: the input stopped at import, on parse's path, where the morphism returned an error, so it has no product for the input.

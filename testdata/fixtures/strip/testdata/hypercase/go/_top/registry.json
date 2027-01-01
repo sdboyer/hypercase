@@ -105,7 +105,7 @@
         },
         {
           "pattern": "inputs/*",
-          "description": "A tree named as a case's inputs file is.",
+          "description": "A tree named as a hypercase's inputs file is.",
           "inputs": "func"
         },
         {
@@ -115,7 +115,7 @@
         },
         {
           "pattern": "names/*",
-          "description": "Files named as a case's own files are.",
+          "description": "Files named as a hypercase's own files are.",
           "inputs": "func"
         },
         {
@@ -228,8 +228,8 @@
   "suites": [],
   "checks": [
     {
-      "name": "cases",
-      "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
+      "name": "hypercases",
+      "description": "Lists every hypercase, with its outcome, its test's entry, its input's flaws and its files.",
       "hypothesis": null,
       "crossCheck": null
     }

@@ -11,17 +11,17 @@ import (
 // A Todo is what a person has to do about the revision, or, given
 // Changes, about the change: the lists a page shows a switch away from its
 // matrix, in the order a person takes them up, each one only where it has
-// something in it. A case
+// something in it. A hypercase
 // is in one list at most, the first of these that takes it:
 //
 //   - TodoFailed, TodoClosed, TodoMisplaced and TodoNoOutcome, which the
 //     run fails or refuses, or an update has yet to write, whatever
 //     changed, TodoNoOutcome's missing variant taking every change of its
 //     variant, under each test;
-//   - TodoApprove, given Changes: every other case that changed;
+//   - TodoApprove, given Changes: every other hypercase that changed;
 //   - TodoGaps: every other known gap.
 //
-// No list has a member of a hypercase whose corpus doesn't reach its test
+// No list has a member of a Case whose corpus doesn't reach its test
 // (StandUnreached), which the matrix counts in none. A page shows them in
 // Lists' order, which puts TodoApprove first.
 type Todo struct {
@@ -30,7 +30,7 @@ type Todo struct {
 
 // The kinds of a to-do list, in the order a page shows them.
 const (
-	// TodoApprove is, given Changes, the cases that changed and that no
+	// TodoApprove is, given Changes, the hypercases that changed and that no
 	// list before it in the order of taking takes: those whose outputs are
 	// new, changed or removed, which a person approves against what their
 	// test received, then those with a change no output records. Its
@@ -40,21 +40,21 @@ const (
 	// matrix doesn't show (Changes.Unplaced), none of which a page opens.
 	TodoUnplaced = "unplaced"
 	// TodoFindings is, given Changes, the corpus checks whose findings
-	// changed, which a person approves as a case's outputs.
+	// changed, which a person approves as a hypercase's outputs.
 	TodoFindings = "findings"
-	// TodoFailed is the cases the run fails as committed (Case.Fails) but
+	// TodoFailed is the hypercases the run fails as committed (Hypercase.Fails) but
 	// the closed gaps: grouped by their outcome's state, failed, panicked,
 	// or skipped under a test with no probe.
 	TodoFailed = "failed"
-	// TodoClosed is the cases a gap marks whose test passed
-	// (Case.Closed), and the perturbations' variants a gap marks that are
+	// TodoClosed is the hypercases a gap marks whose test passed
+	// (Hypercase.Closed), and the perturbations' variants a gap marks that are
 	// the same as the other languages' (Row.GapClosed), each with no test:
 	// a gap that is closed, which the run fails until the gap is removed.
 	TodoClosed = "closed"
-	// TodoMisplaced is the cases a gap marks that ran nothing
-	// (Case.Misplaced), which the run refuses.
+	// TodoMisplaced is the hypercases a gap marks that ran nothing
+	// (Hypercase.Misplaced), which the run refuses.
 	TodoMisplaced = "misplaced"
-	// TodoNoOutcome is what an update has yet to write: the cases with no
+	// TodoNoOutcome is what an update has yet to write: the hypercases with no
 	// outcome under a test their corpus reaches (StandNoOutcome), grouped
 	// apart from the perturbations whose variant is missing (StandMissing),
 	// each once, with no test.
@@ -68,8 +68,8 @@ const (
 	TodoGaps = "gaps"
 )
 
-// TodoKinds are the kinds of change, as TodoApprove groups its cases: the
-// new cases first, then those whose outputs changed, those removed, and
+// TodoKinds are the kinds of change, as TodoApprove groups its hypercases: the
+// new hypercases first, then those whose outputs changed, those removed, and
 // those with a change no output records.
 var TodoKinds = []string{KindAppeared, KindOutcome, KindBytes, KindRanges, KindDisappeared, KindGap, KindDeclined, KindStanding}
 
@@ -79,39 +79,39 @@ const (
 	TodoGroupMissing   = StandMissing
 )
 
-// A TodoList is one list of a Todo. A list of cases has its cases in
+// A TodoList is one list of a Todo. A list of hypercases has its hypercases in
 // Groups; TodoProblems has Problems instead, TodoFindings Findings, and
 // TodoUnplaced Unplaced.
 type TodoList struct {
 	Kind string `json:"kind"`
-	// N counts the list's items: its cases, its problems, its checks or
+	// N counts the list's items: its hypercases, its problems, its checks or
 	// its changes.
-	N        int              `json:"n"`
-	Groups   []TodoGroup      `json:"groups,omitempty"`
-	Problems []Problem        `json:"problems,omitempty"`
-	Findings []FindingsChange `json:"findings,omitempty"`
-	Unplaced []CaseChange     `json:"unplaced,omitempty"`
+	N        int               `json:"n"`
+	Groups   []TodoGroup       `json:"groups,omitempty"`
+	Problems []Problem         `json:"problems,omitempty"`
+	Findings []FindingsChange  `json:"findings,omitempty"`
+	Unplaced []HypercaseChange `json:"unplaced,omitempty"`
 }
 
-// A TodoGroup is cases of one list that share what the list groups them
+// A TodoGroup is hypercases of one list that share what the list groups them
 // by, in the head's matrix's order, or, in TodoApprove, in the order of
-// Changes' hypercases.
+// Changes' Cases.
 type TodoGroup struct {
-	// Kind is the group's: in TodoApprove, its cases' kind of change; in
+	// Kind is the group's: in TodoApprove, its hypercases' kind of change; in
 	// TodoFailed, their outcome's state; in TodoNoOutcome,
 	// TodoGroupNoOutcome or TodoGroupMissing; and "" in any other list.
 	Kind string `json:"kind,omitempty"`
 	// Issue is, in TodoGaps, the issue the group's gaps name: the
 	// first link of each gap's text. It is nil for the group of gaps
 	// that link to none, which comes last, and in any other list.
-	Issue *Segment   `json:"issue,omitempty"`
-	Cases []TodoCase `json:"cases"`
+	Issue      *Segment        `json:"issue,omitempty"`
+	Hypercases []TodoHypercase `json:"hypercases"`
 }
 
-// A TodoCase is one case of a to-do list, or, in TodoNoOutcome's group
+// A TodoHypercase is one hypercase of a to-do list, or, in TodoNoOutcome's group
 // TodoGroupMissing, one perturbation's missing variant, or, in TodoClosed
 // and TodoGaps, one perturbation's variant a gap marks.
-type TodoCase struct {
+type TodoHypercase struct {
 	// Archive is its archive's path, and Name the archive's input's name,
 	// its base's Row.Input.
 	Archive string `json:"archive"`
@@ -120,7 +120,7 @@ type TodoCase struct {
 	// variant's kind, name and language, a perturbation's, from whichever
 	// revision has it, the head first; id is the address Input writes out.
 	Input   string `json:"input"`
-	id      archive.CaseID
+	id      archive.HypercaseID
 	Kind    string `json:"kind"`
 	Variant string `json:"variant,omitempty"`
 	Lang    string `json:"lang,omitempty"`
@@ -132,30 +132,30 @@ type TodoCase struct {
 	// change.
 	Test  string   `json:"test,omitempty"`
 	Tests []string `json:"tests,omitempty"`
-	// Address is the case's, as Case.Address names it, where a page opens
+	// Address is the hypercase's, as Hypercase.Address names it, where a page opens
 	// it: where its member opens (Member.Opens), or, in TodoApprove, where
 	// it changed. It is "" where none does, as for a missing variant, a
-	// variant a gap marks and a case with no outcome.
+	// variant a gap marks and a hypercase with no outcome.
 	Address string `json:"address,omitempty"`
 	// Key names the item uniquely in the Todo, for a page to keep what it
 	// shows of it by: its address, or, where it has none, its list's kind,
 	// its group's kind, its input and its test.
 	Key string `json:"key"`
-	// L and R are the stages a page's handles open the case at, by ID: its
+	// L and R are the stages a page's handles open the hypercase at, by ID: its
 	// test's immediate input and its output. Its immediate input is what
-	// its test received, the stage just before the test's on the case's
+	// its test received, the stage just before the test's on the hypercase's
 	// first path. Its output is the test's stage. Both are "" where the
-	// head has no stages of the case.
+	// head has no stages of the hypercase.
 	L string `json:"l,omitempty"`
 	R string `json:"r,omitempty"`
-	// Prev and Next are the addresses of the cases a page opens before
+	// Prev and Next are the addresses of the hypercases a page opens before
 	// it and after it, in the order of the lists a page shows, then of
-	// their groups and cases, each "" at the end.
+	// their groups and hypercases, each "" at the end.
 	Prev string `json:"prev,omitempty"`
 	Next string `json:"next,omitempty"`
-	// Standing is its standing in its hypercase at the head, as
+	// Standing is its standing in its Case at the head, as
 	// Member.Standing gives it, or StandNone where the head lacks the
-	// case's variant or its hypercase, as for a variant a gap marks, which
+	// hypercase's variant or its Case, as for a variant a gap marks, which
 	// is in none.
 	Standing string `json:"standing"`
 	// Where is, in TodoMisplaced, where its gap is, as the loader's
@@ -181,12 +181,12 @@ func (m *Model) AddTodo() {
 			t.names[in.Archive] = in.Address
 		}
 	}
-	var gaps []TodoCase
+	var gaps []TodoHypercase
 	for _, g := range m.Matrix.Rows {
 		for _, in := range g.Inputs {
 			for vi, v := range in.Variants {
 				if v.Missing {
-					t.add(TodoNoOutcome, TodoGroupMissing, nil, t.newCase(&in, vi, "", Member{Standing: StandMissing}))
+					t.add(TodoNoOutcome, TodoGroupMissing, nil, t.newHypercase(&in, vi, "", Member{Standing: StandMissing}))
 					t.missing[v.Input] = true
 				}
 				// A gap that marks a perturbation's variant itself is an
@@ -194,7 +194,7 @@ func (m *Model) AddTodo() {
 				// one. One that marks a variant the archive doesn't record
 				// is neither.
 				if row, ok := t.rows[v.Input]; ok && row.Gap != nil {
-					tc := t.newCase(&in, vi, "", Member{Standing: StandNone})
+					tc := t.newHypercase(&in, vi, "", Member{Standing: StandNone})
 					switch {
 					case row.GapClosed:
 						tc.Issue = issueOf(row.Gap)
@@ -204,28 +204,28 @@ func (m *Model) AddTodo() {
 					}
 				}
 				for ti, test := range m.Matrix.Tests {
-					mb := in.Hypercases[ti].Members[vi]
+					mb := in.Cases[ti].Members[vi]
 					if mb == nil {
 						continue
 					}
 					row, hasRow := t.rows[v.Input]
-					kase, hasCase := caseAt(row, test)
-					tc := t.newCase(&in, vi, test, *mb)
+					hc, hasHypercase := hypercaseAt(row, test)
+					tc := t.newHypercase(&in, vi, test, *mb)
 					switch {
 					case mb.Standing == StandUnreached:
 					case mb.Standing == StandNoOutcome:
 						t.add(TodoNoOutcome, TodoGroupNoOutcome, nil, tc)
-					case !hasRow || !hasCase || !kase.Present:
-					case kase.Misplaced:
-						tc.Where, tc.Issue = t.where(kase.Address), issueOf(kase.Gap)
-						t.misplaced[kase.Address] = true
+					case !hasRow || !hasHypercase || !hc.Present:
+					case hc.Misplaced:
+						tc.Where, tc.Issue = t.where(hc.Address), issueOf(hc.Gap)
+						t.misplaced[hc.Address] = true
 						t.add(TodoMisplaced, "", nil, tc)
-					case kase.Closed:
-						tc.Issue = issueOf(kase.Gap)
+					case hc.Closed:
+						tc.Issue = issueOf(hc.Gap)
 						t.add(TodoClosed, "", nil, tc)
-					case kase.Fails:
-						t.add(TodoFailed, kase.State, nil, tc)
-					case kase.KnownGap:
+					case hc.Fails:
+						t.add(TodoFailed, hc.State, nil, tc)
+					case hc.KnownGap:
 						gaps = append(gaps, tc)
 					}
 				}
@@ -236,23 +236,23 @@ func (m *Model) AddTodo() {
 		// A variant's change, as one, under every test it changed under.
 		type change struct{ archive, input, kind string }
 		under := map[change][]string{}
-		for _, hc := range ch.Hypercases {
-			for _, mc := range hc.Members {
+		for _, cc := range ch.Cases {
+			for _, mc := range cc.Members {
 				if ofVariant(mc) {
-					k := change{hc.Archive, mc.Input, mc.Kinds[0]}
-					under[k] = append(under[k], hc.Test)
+					k := change{cc.Archive, mc.Input, mc.Kinds[0]}
+					under[k] = append(under[k], cc.Test)
 				}
 			}
 		}
 		added := map[change]bool{}
-		for _, hc := range ch.Hypercases {
-			for _, mc := range hc.Members {
-				if t.taken[[2]string{mc.Input, hc.Test}] || t.missing[mc.Input] {
+		for _, cc := range ch.Cases {
+			for _, mc := range cc.Members {
+				if t.taken[[2]string{mc.Input, cc.Test}] || t.missing[mc.Input] {
 					continue
 				}
-				tc := t.changedCase(hc, mc)
+				tc := t.changedHypercase(cc, mc)
 				if ofVariant(mc) {
-					k := change{hc.Archive, mc.Input, mc.Kinds[0]}
+					k := change{cc.Archive, mc.Input, mc.Kinds[0]}
 					if added[k] {
 						continue
 					}
@@ -275,13 +275,13 @@ func (m *Model) AddTodo() {
 		}
 		gap := t.rows[tc.Input].Gap
 		if tc.Test != "" {
-			kase, _ := caseAt(t.rows[tc.Input], tc.Test)
-			gap = kase.Gap
+			hc, _ := hypercaseAt(t.rows[tc.Input], tc.Test)
+			gap = hc.Gap
 		}
 		t.add(TodoGaps, "", issueOf(gap), tc)
 	}
 	for _, p := range m.Problems {
-		if !t.misplaced[p.Case] {
+		if !t.misplaced[p.Hypercase] {
 			l := t.list(TodoProblems)
 			l.Problems = append(l.Problems, p)
 		}
@@ -298,9 +298,9 @@ type todoer struct {
 	rows  map[string]Row
 	// names are the inputs' names, by archive, the head's first.
 	names map[string]string
-	// taken are the cases some list takes, by input and test, missing the
+	// taken are the hypercases some list takes, by input and test, missing the
 	// variants TodoNoOutcome takes, and misplaced the addresses of the
-	// cases TodoMisplaced takes.
+	// hypercases TodoMisplaced takes.
 	taken     map[[2]string]bool
 	missing   map[string]bool
 	misplaced map[string]bool
@@ -317,43 +317,43 @@ func (t *todoer) list(kind string) *TodoList {
 	return l
 }
 
-// add adds a case to a list, in its group of a kind and an issue, with
+// add adds a hypercase to a list, in its group of a kind and an issue, with
 // its handles.
-func (t *todoer) add(kind, group string, issue *Segment, tc TodoCase) {
+func (t *todoer) add(kind, group string, issue *Segment, tc TodoHypercase) {
 	tc.L, tc.R = t.judge(tc)
 	tc.Key = tc.Address
 	if tc.Key == "" {
-		tc.Key = kind + " " + group + " " + caseAddress(tc.id, t.tests[tc.Test])
+		tc.Key = kind + " " + group + " " + hypercaseAddress(tc.id, t.tests[tc.Test])
 	}
 	l := t.list(kind)
 	i := slices.IndexFunc(l.Groups, func(g TodoGroup) bool { return g.Kind == group && issueURL(g.Issue) == issueURL(issue) })
 	if i < 0 {
 		i = len(l.Groups)
-		l.Groups = append(l.Groups, TodoGroup{Kind: group, Issue: issue, Cases: []TodoCase{}})
+		l.Groups = append(l.Groups, TodoGroup{Kind: group, Issue: issue, Hypercases: []TodoHypercase{}})
 	}
-	l.Groups[i].Cases = append(l.Groups[i].Cases, tc)
+	l.Groups[i].Hypercases = append(l.Groups[i].Hypercases, tc)
 	if tc.Test != "" {
 		t.taken[[2]string{tc.Input, tc.Test}] = true
 	}
 }
 
-// newCase returns the to-do case of an input's variant and a test, its
-// member in their hypercase.
-func (t *todoer) newCase(in *Input, vi int, test string, mb Member) TodoCase {
+// newHypercase returns the to-do hypercase of an input's variant and a test, its
+// member in their Case.
+func (t *todoer) newHypercase(in *Input, vi int, test string, mb Member) TodoHypercase {
 	v := in.Variants[vi]
-	tc := TodoCase{Archive: in.Archive, Name: in.Address, Input: v.Input, id: v.id, Kind: v.Kind, Variant: v.Name, Lang: v.Lang, Test: test, Standing: mb.Standing}
+	tc := TodoHypercase{Archive: in.Archive, Name: in.Address, Input: v.Input, id: v.id, Kind: v.Kind, Variant: v.Name, Lang: v.Lang, Test: test, Standing: mb.Standing}
 	if row, ok := t.rows[v.Input]; ok && test != "" && mb.Opens {
-		if kase, ok := caseAt(row, test); ok {
-			tc.Address = kase.Address
+		if hc, ok := hypercaseAt(row, test); ok {
+			tc.Address = hc.Address
 		}
 	}
 	return tc
 }
 
-// changedCase returns the to-do case of a hypercase's member that changed.
-func (t *todoer) changedCase(hc HypercaseChange, mc MemberChange) TodoCase {
-	tc := TodoCase{Archive: hc.Archive, Name: t.names[hc.Archive], Input: mc.Input, id: mc.id, Kind: mc.Kind, Variant: mc.Name, Lang: mc.Lang, Test: hc.Test, Standing: mc.To}
-	// A page opens a change whether the head has its case or only the
+// changedHypercase returns the to-do hypercase of a Case's member that changed.
+func (t *todoer) changedHypercase(cc CaseChange, mc MemberChange) TodoHypercase {
+	tc := TodoHypercase{Archive: cc.Archive, Name: t.names[cc.Archive], Input: mc.Input, id: mc.id, Kind: mc.Kind, Variant: mc.Name, Lang: mc.Lang, Test: cc.Test, Standing: mc.To}
+	// A page opens a change whether the head has its hypercase or only the
 	// base does.
 	tc.Address = mc.Address
 	return tc
@@ -361,35 +361,35 @@ func (t *todoer) changedCase(hc HypercaseChange, mc MemberChange) TodoCase {
 
 // ofVariant reports whether a member's change is its variant's alone: a
 // perturbation's that made no variant at either revision, or that only
-// one revision has, which no case records.
+// one revision has, which no hypercase records.
 func ofVariant(mc MemberChange) bool {
 	none := func(s string) bool { return noVariant(s) || s == StandNone }
 	return none(mc.From) && none(mc.To)
 }
 
-// where returns where the gap that marks a case is, as the problem
+// where returns where the gap that marks a hypercase is, as the problem
 // the loader found with it names it, or "".
 func (t *todoer) where(address string) string {
 	for _, p := range t.m.Problems {
-		if p.Case == address {
+		if p.Hypercase == address {
 			return p.Where
 		}
 	}
 	return ""
 }
 
-// judge returns the stages a case opens at, as TodoCase's L and R say, or
+// judge returns the stages a hypercase opens at, as TodoHypercase's L and R say, or
 // "" for each where the head has no stages of it.
-func (t *todoer) judge(tc TodoCase) (l, r string) {
+func (t *todoer) judge(tc TodoHypercase) (l, r string) {
 	row, ok := t.rows[tc.Input]
 	if !ok || tc.Test == "" {
 		return "", ""
 	}
-	kase, ok := caseAt(row, tc.Test)
-	if !ok || len(kase.Paths) == 0 {
+	hc, ok := hypercaseAt(row, tc.Test)
+	if !ok || len(hc.Paths) == 0 {
 		return "", ""
 	}
-	p := kase.Paths[0]
+	p := hc.Paths[0]
 	at := slices.Index(p, ownStage(t.tests[tc.Test]))
 	if at < 1 {
 		return "", ""
@@ -398,7 +398,7 @@ func (t *todoer) judge(tc TodoCase) (l, r string) {
 }
 
 // done returns the Todo of the lists, in the order a page shows them,
-// with each list's count and each case's Prev and Next.
+// with each list's count and each hypercase's Prev and Next.
 func (t *todoer) done() *Todo {
 	td := &Todo{Lists: []TodoList{}}
 	for _, kind := range []string{TodoApprove, TodoUnplaced, TodoFindings, TodoFailed, TodoClosed, TodoMisplaced, TodoNoOutcome, TodoProblems, TodoGaps} {
@@ -416,17 +416,17 @@ func (t *todoer) done() *Todo {
 		}
 		l.N = len(l.Problems) + len(l.Findings) + len(l.Unplaced)
 		for _, g := range l.Groups {
-			l.N += len(g.Cases)
+			l.N += len(g.Hypercases)
 		}
 		td.Lists = append(td.Lists, *l)
 	}
-	var order []*TodoCase
+	var order []*TodoHypercase
 	for li := range td.Lists {
 		for gi := range td.Lists[li].Groups {
 			g := &td.Lists[li].Groups[gi]
-			for ci := range g.Cases {
-				if g.Cases[ci].Address != "" {
-					order = append(order, &g.Cases[ci])
+			for ci := range g.Hypercases {
+				if g.Hypercases[ci].Address != "" {
+					order = append(order, &g.Hypercases[ci])
 				}
 			}
 		}

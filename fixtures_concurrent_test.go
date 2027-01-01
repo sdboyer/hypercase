@@ -12,8 +12,8 @@ import (
 
 // The declaration sets of the packages that run their inputs at once.
 
-// A meeting is where the cases a meet instruction names wait for one
-// another: full is closed once count cases have come.
+// A meeting is where the hypercases a meet instruction names wait for one
+// another: full is closed once count hypercases have come.
 type meeting struct {
 	count, came int
 	full        chan struct{}
@@ -25,20 +25,20 @@ var meetings = struct {
 	byName map[string]*meeting
 }{byName: map[string]*meeting{}}
 
-// meetBound is how long a case waits at a meeting before it fails. The
-// cases of inputs that run at once come far sooner, so a case waits this
-// long only where its inputs run one at a time, and the case that came
+// meetBound is how long a hypercase waits at a meeting before it fails. The
+// hypercases of inputs that run at once come far sooner, so a hypercase waits this
+// long only where its inputs run one at a time, and the hypercase that came
 // first would wait for the others forever: the bound ends the run instead.
 const meetBound = time.Minute
 
 // meet waits at the meeting the instruction names, "<name> <count>", until
-// count cases have come, which only cases that run at once can do. Past
-// meetBound, it fails the case, and the run goes on.
+// count hypercases have come, which only hypercases that run at once can do. Past
+// meetBound, it fails the hypercase, and the run goes on.
 func meet(t *hypercase.T, instruction string) {
 	name, count, _ := strings.Cut(instruction, " ")
 	n, err := strconv.Atoi(count)
 	if name == "" || err != nil || n < 1 {
-		t.Fatalf("meet: %q names no meeting: give its name, then how many cases meet there", instruction)
+		t.Fatalf("meet: %q names no meeting: give its name, then how many hypercases meet there", instruction)
 	}
 	meetings.Lock()
 	m := meetings.byName[name]
@@ -54,33 +54,33 @@ func meet(t *hypercase.T, instruction string) {
 	select {
 	case <-m.full:
 	case <-time.After(meetBound):
-		t.Fatalf("the %d cases that meet at %s didn't all come within %gs: their inputs didn't run at once", n, name, meetBound.Seconds())
+		t.Fatalf("the %d hypercases that meet at %s didn't all come within %gs: their inputs didn't run at once", n, name, meetBound.Seconds())
 	}
 }
 
 // setenv and chdir are suites over Script that set what Go's testing
 // refuses in a test with a parallel ancestor: the environment, with
-// t.Setenv, and the working directory, with t.Chdir. Each fails its case
+// t.Setenv, and the working directory, with t.Chdir. Each fails its hypercase
 // where testing refuses the call, as refused tells.
 var (
 	setenv = hypercase.Suite[Script]{
 		Name:        "setenv",
-		Description: "Sets an environment variable for the case, with t.Setenv.",
+		Description: "Sets an environment variable for the hypercase, with t.Setenv.",
 		Run: func(t *hypercase.T, _ Script) {
 			refused(t, "t.Setenv", func() { t.Setenv("HYPERCASE_FIXTURE_SETENV", "set") })
 		},
 	}
 	chdir = hypercase.Suite[Script]{
 		Name:        "chdir",
-		Description: "Changes the working directory for the case to a temp dir, with t.Chdir.",
+		Description: "Changes the working directory for the hypercase to a temp dir, with t.Chdir.",
 		Run:         func(t *hypercase.T, _ Script) { refused(t, "t.Chdir", func() { t.Chdir(t.TempDir()) }) },
 	}
 )
 
-// refused runs set, which calls call, and fails the case where Go's testing
+// refused runs set, which calls call, and fails the hypercase where Go's testing
 // refuses the call as one in a test below a parallel test: where it panics
 // with a value that names t.Parallel. Testing's words for the refusal
-// differ between Go's releases, so the case's failure gives only that
+// differ between Go's releases, so the hypercase's failure gives only that
 // fact. Any other panic goes on.
 func refused(t *hypercase.T, call string, set func()) {
 	defer func() {
@@ -99,7 +99,7 @@ func refused(t *hypercase.T, call string, set func()) {
 // concurrentRegistrations are the declaration sets of the packages that
 // run their inputs at once, and of their twins that don't, by name.
 var concurrentRegistrations = map[string]func(){
-	// concurrent-meet's archives meet, so its cases pass only where its
+	// concurrent-meet's archives meet, so its hypercases pass only where its
 	// inputs run at once.
 	"concurrent-meet": func() {
 		hypercase.Register(project, rootPkg, scriptType, hypercase.ConcurrentInputs(), own(echo))
@@ -107,10 +107,10 @@ var concurrentRegistrations = map[string]func(){
 	// concurrent and one-at-a-time are one declaration set, which runs its
 	// inputs at once, and one at a time.
 	"concurrent": func() {
-		perturbations(hypercase.ConcurrentInputs(), perturbationType, own(echoJudged, shout, looped, upper), casesCheck)
+		perturbations(hypercase.ConcurrentInputs(), perturbationType, own(echoJudged, shout, looped, upper), hypercasesCheck)
 	},
 	"one-at-a-time": func() {
-		perturbations(perturbationType, own(echoJudged, shout, looped, upper), casesCheck)
+		perturbations(perturbationType, own(echoJudged, shout, looped, upper), hypercasesCheck)
 	},
 	"concurrent-twice": func() {
 		hypercase.Register(project, hypercase.ConcurrentInputs(), hypercase.ConcurrentInputs())

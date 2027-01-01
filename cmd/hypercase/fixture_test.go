@@ -11,8 +11,8 @@ import (
 // packages over it, as the walkthrough's sheets toy has, and the change of
 // the walkthrough's report: the archive ratio added, and a cycle worded
 // cycle: A1 -> B1 -> A1. It adds what the walkthrough's sample leaves out:
-// a case whose outcome changes alone, one whose outcome and files change
-// together, an archive removed, and a hand-written variant whose cases
+// a hypercase whose outcome changes alone, one whose outcome and files change
+// together, an archive removed, and a hand-written variant whose hypercases
 // panicked and were skipped, so the matrix shows every state; and the
 // toy's corpus check codes, whose findings gain the code the changed
 // division reaches. Its one Go source is an empty _test.go file in each
@@ -71,7 +71,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},
 			Morphisms: []registry.Morphism{parse, resolve},
 			Suites:    []registry.Suite{evaluate},
-			Checks:    []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some case's error."}},
+			Checks:    []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some hypercase's error."}},
 		}),
 		"testdata/hypercase/go/step09/checks/codes.txt": codes,
 		regPath("step09/format"): regIn("step09", registry.Registry{
@@ -272,7 +272,7 @@ passed
 codes S201
 `
 
-// negative's evaluate is a known gap; its calc gap marks a case
+// negative's evaluate is a known gap; its calc gap marks a hypercase
 // with no files.
 const negative = `A1 is a negative number, which sheets#3 is about.
 -- in/sheet/A1 --

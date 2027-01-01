@@ -62,7 +62,7 @@ $ go test  # two-types-paths
           grid format/go: through grid-parse/go
           grid grid-parse/go: through no morphism
         - script format/go: through parse/go
-        + script format/go: grid-parse/go has no case of script/a
+        + script format/go: grid-parse/go has no hypercase of script/a
         + script format/go: through grid-parse/go
           script parse/go: through no morphism
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.

@@ -13,16 +13,16 @@ import (
 )
 
 // The self-tests run a child with reverseEnv set to 1 to run each input's
-// cases in reverse test-name order.
+// hypercases in reverse test-name order.
 const reverseEnv = "HYPERCASE_SELFTEST_REVERSE"
 
 // The self-tests run a child with observeEnv set to a file's path to have
-// it append, one JSON object to a line, each case's result and fate, and
+// it append, one JSON object to a line, each hypercase's result and fate, and
 // each note's closing: the records TestClosings reads.
 const observeEnv = "HYPERCASE_SELFTEST_OBSERVE"
 
 func init() {
-	reverseCases = os.Getenv(reverseEnv) == "1"
+	reverseHypercases = os.Getenv(reverseEnv) == "1"
 	if p := os.Getenv(observeEnv); p != "" {
 		observeTo(p)
 	}
@@ -38,17 +38,17 @@ var GoTypePath = goTypePath
 // EmbedsInt is struct{ int } as package hypercase declares it.
 type EmbedsInt = struct{ int }
 
-// An Observed is one record of a child's run: a case's result and fate,
+// An Observed is one record of a child's run: a hypercase's result and fate,
 // a note's closing, or a run of a morphism's function.
 type Observed struct {
-	Record string `json:"record"` // "case", "note" or "morphism"
+	Record string `json:"record"` // "hypercase", "note" or "morphism"
 	Update bool   `json:"update"`
 	Pkg    string `json:"pkg"` // the package's directory, from the module root
 	Input  string `json:"input"`
 	Prefix string `json:"prefix"` // what the input's sections' names start with
-	Test   string `json:"test"`   // "" for a note of a variant about no one case
+	Test   string `json:"test"`   // "" for a note of a variant about no one hypercase
 
-	// A case's.
+	// A hypercase's.
 	Fate            string            `json:"fate,omitempty"` // as FateString words it
 	Ran             bool              `json:"ran,omitempty"`
 	Writable        bool              `json:"writable,omitempty"`
@@ -56,14 +56,14 @@ type Observed struct {
 	Via             bool              `json:"via,omitempty"`
 	Product         map[string]string `json:"product,omitempty"`
 	MarkedWithFiles bool              `json:"markedWithFiles,omitempty"`
-	// OnValue records that the case ran on a value, View the files of the
+	// OnValue records that the hypercase ran on a value, View the files of the
 	// input view the value comes from, Root those of the input's view,
-	// and Path the file morphisms on the case's path, the last first.
+	// and Path the file morphisms on the hypercase's path, the last first.
 	OnValue bool              `json:"onValue,omitempty"`
 	View    map[string]string `json:"view,omitempty"`
 	Root    map[string]string `json:"root,omitempty"`
 	Path    []string          `json:"path,omitempty"`
-	// Failed records that the case's test failed.
+	// Failed records that the hypercase's test failed.
 	Failed bool `json:"failed,omitempty"`
 
 	// A note's.
@@ -75,7 +75,7 @@ type Observed struct {
 	// Form is "default" where the closing is the note's default, "staged"
 	// where it says what the update does, and "cantTell".
 	Form string `json:"form,omitempty"`
-	// This is the case's fate in this run, Claims what the closing claims,
+	// This is the hypercase's fate in this run, Claims what the closing claims,
 	// and Declined records a note of a variant its perturbation declines.
 	This     string  `json:"this,omitempty"`
 	Claims   *Claims `json:"claims,omitempty"`
@@ -176,7 +176,7 @@ func observeTo(path string) {
 		}
 		return out
 	}
-	observe.kase = func(c *anInput, test *aTest, res *caseResult, failed bool) {
+	observe.hypercase = func(c *anInput, test *aTest, res *hypercaseResult, failed bool) {
 		r := c.state.r
 		_, marked := c.gap(test.name)
 		var path []string
@@ -192,7 +192,7 @@ func observeTo(path string) {
 			view = res.origin.view
 		}
 		write(Observed{
-			Record: "case", Update: r.update, Pkg: r.rel(r.pkgDir), Input: c.name, Prefix: c.id.Prefix(), Test: test.name,
+			Record: "hypercase", Update: r.update, Pkg: r.rel(r.pkgDir), Input: c.name, Prefix: c.id.Prefix(), Test: test.name,
 			Fate: FateString(res.fate), Ran: res.ran, Writable: res.writable, Files: strs(res.files),
 			Via: res.via, Product: strs(res.product), MarkedWithFiles: c.committed(test).markedWithFiles(marked),
 			OnValue: res.onValue, View: files(view), Root: files(c.state.origin.view), Path: path, Failed: failed,

@@ -30,11 +30,11 @@ func messagesOf(out, test string) string {
 }
 
 // TestConcurrentInputsMeet: a package that registers ConcurrentInputs runs
-// a corpus's inputs at once. The cases of a and b each wait at a meeting
+// a corpus's inputs at once. The hypercases of a and b each wait at a meeting
 // until both have come, which they can only where their inputs run at once.
-// Then a's case fails, and each case writes its values and its stderr: each
-// case's messages are its own, and the update writes b's case, to b's
-// directory in the harness directory alone, and nothing of a's, whose case
+// Then a's hypercase fails, and each hypercase writes its values and its stderr: each
+// hypercase's messages are its own, and the update writes b's hypercase, to b's
+// directory in the harness directory alone, and nothing of a's, whose hypercase
 // fails.
 func TestConcurrentInputsMeet(t *testing.T) {
 	t.Parallel()
@@ -45,10 +45,10 @@ func TestConcurrentInputsMeet(t *testing.T) {
 	own := func(r result) {
 		t.Helper()
 		if got := messagesOf(r.out, "TestCorpus/script/a/echo"); !strings.Contains(got, "a fails on purpose") {
-			t.Errorf("a's case doesn't say it fails:\n%s", got)
+			t.Errorf("a's hypercase doesn't say it fails:\n%s", got)
 		}
 		if got := messagesOf(r.out, "TestCorpus/script/b/echo"); strings.Contains(got, "a fails on purpose") || strings.Contains(got, "written by a") {
-			t.Errorf("b's case says what a's case did:\n%s", got)
+			t.Errorf("b's hypercase says what a's hypercase did:\n%s", got)
 		}
 	}
 	own(r)
@@ -61,10 +61,10 @@ func TestConcurrentInputsMeet(t *testing.T) {
 	s.bytesAre(harnessDir(".")+"script/b.hypercase/out/echo/stderr.txt", "written by b\n")
 	for _, p := range s.filesUnder(harnessDir(".") + "script/b.hypercase") {
 		if bytes.Contains(s.read(p), []byte("written by a")) {
-			t.Errorf("the update wrote what a's case did to b's file %s", p)
+			t.Errorf("the update wrote what a's hypercase did to b's file %s", p)
 		}
 	}
-	s.noneMatch("/script/a.hypercase/", "the update writes nothing of a's case, which fails")
+	s.noneMatch("/script/a.hypercase/", "the update writes nothing of a's hypercase, which fails")
 	r = s.runByTest("concurrent-meet", false, "-test.parallel=2")
 	s.fails(r, "a fails on purpose")
 	own(r)
@@ -72,10 +72,10 @@ func TestConcurrentInputsMeet(t *testing.T) {
 }
 
 // TestConcurrentInputsAsOneAtATime: a package that runs its inputs at once
-// gives each case the messages, and writes the files, that the package
+// gives each hypercase the messages, and writes the files, that the package
 // that runs them one at a time does, byte for byte, in normal runs and
 // updates, and gives its run's own messages in the same order: the
-// root-package check's before the cases, an update's note, and the corpus
+// root-package check's before the hypercases, an update's note, and the corpus
 // check's after them. The corpus's archives fail, write and are marked by
 // gaps in each way the run tells apart, with hand-written variants and
 // perturbations' variants, which run in order after their base.
@@ -107,7 +107,7 @@ func TestConcurrentInputsAsOneAtATime(t *testing.T) {
 		}
 	}
 	on.catInput("testdata/script/new.txtar")
-	on.cat(harnessDir(".") + "checks/cases.txt")
+	on.cat(harnessDir(".") + "checks/hypercases.txt")
 	r = on.runByTest("concurrent", false)
 	on.fails(r, "echo fails on purpose")
 	same(r, off.execByTest("one-at-a-time", nil))
@@ -127,7 +127,7 @@ func TestConcurrentInputsTwice(t *testing.T) {
 // a test with a parallel ancestor, and a package that registers
 // ConcurrentInputs runs each archive's subtest in parallel. So there, a
 // suite's t.Setenv or t.Chdir panics with testing's message, which the
-// suites recover, failing their cases. The package that runs its inputs
+// suites recover, failing their hypercases. The package that runs its inputs
 // one at a time passes.
 func TestConcurrentInputsSetenv(t *testing.T) {
 	t.Parallel()

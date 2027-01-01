@@ -6,7 +6,7 @@
 use reporttest::{Edit, Step};
 
 /// This corpus root, and the branch's change: three changes, each of
-/// which moves cases of one rank or two. Two updates write the corpus root:
+/// which moves hypercases of one rank or two. Two updates write the corpus root:
 /// stale writes a file in step09-cli's harness directory before the first,
 /// which has no registry until step09-cli's update writes one, so the corpus
 /// check codes can find the registries refused, and skip, in the first. Go:
@@ -28,7 +28,7 @@ fn step() -> Step {
         prepare: Some(stale),
         change: vec![
             // calc gains a classifier, which refines the outcome of each
-            // case where calc warns: outcome changed. A Rust struct literal
+            // hypercase where calc warns: outcome changed. A Rust struct literal
             // names every field, so the classifier replaces calc's None,
             // where Go's is added.
             Edit {
@@ -38,7 +38,7 @@ fn step() -> Step {
                 ..Edit::default()
             },
             // blank is renamed empty, and its packed files in the harness
-            // directories go: the cases of blank disappear, and the cases of
+            // directories go: the hypercases of blank disappear, and the hypercases of
             // empty appear.
             Edit {
                 path: "step09/testdata/sheet/blank.txtar",
@@ -76,15 +76,15 @@ fn step() -> Step {
 /// Go: TestReport. Runs hypercase report over the change, as
 /// [`Step::report`] describes. The scratch commits also contain the corpus
 /// root's archives and its packages' harness directories: their
-/// registries, their cases' files and their corpus checks' findings. The
-/// test makes a case of the copy stale, to show that main's update
+/// registries, their hypercases' files and their corpus checks' findings. The
+/// test makes a hypercase of the copy stale, to show that main's update
 /// rewrites it.
 #[test]
 fn test_report() {
     step().report();
 }
 
-/// Makes a case of the copy differ from what the code writes for it: it
+/// Makes a hypercase of the copy differ from what the code writes for it: it
 /// writes prices' calc stdout.txt, in its packed file in the harness
 /// directory of step09-cli, the package whose update writes it, as the line
 /// stale alone, as a run before can leave a member. The update before
@@ -128,7 +128,7 @@ const WARNED: &str = r#"        classifier: Some(hypercase::Classifier {
 "#;
 
 /// Go: TestCommit. A commit contains Cargo.toml, the packages' harness
-/// directories, with their registries, their cases' files and the corpus
+/// directories, with their registries, their hypercases' files and the corpus
 /// checks' findings, the packages' Cargo.toml and tests/*.rs files and the
 /// archives, and none of the rest of the toy: its other Rust source, the
 /// Cargo.lock beside Cargo.toml, and the report's own goldens.

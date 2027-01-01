@@ -320,7 +320,7 @@ func (d *Declared) Owned(dir string) []*Test {
 // FileMorphisms returns what the registries say of the tests over the
 // corpus dir, in the language of the registry that records each: whether
 // the test is a file morphism, whose via/<test>/<lang>/… is part of its
-// case. It names each test an entry runs over dir: a suite, which is none,
+// hypercase. It names each test an entry runs over dir: a suite, which is none,
 // and a morphism by any entry, owned or used, which is one where its
 // entry says so. hypercase strip, the root-package check and the report
 // read which tests are file morphisms through it.
@@ -950,9 +950,9 @@ func (d *Declared) morphismEntries() Disagreements {
 		if len(differ) == 0 {
 			continue
 		}
-		why := "a package that only uses a morphism runs its own declaration of it to stage the cases past it, and the morphism's case, which the package that owns it writes, records what the owner's declaration does"
+		why := "a package that only uses a morphism runs its own declaration of it to stage the hypercases past it, and the morphism's hypercase, which the package that owns it writes, records what the owner's declaration does"
 		if file {
-			why = "a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it"
+			why = "a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's hypercase, and so the hypercases past it"
 		}
 		var regs []Reg
 		for _, e := range entries {

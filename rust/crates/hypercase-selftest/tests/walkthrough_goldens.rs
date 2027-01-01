@@ -10,7 +10,7 @@
 //! the repository, in Rust's directory of them, named by the package's path
 //! from there, where Go's toy has the registry of the package at the same
 //! path below it in Go's. So the toy's corpus tests, which compare what each
-//! case and each package gives with those files, pass on Go's goldens, and
+//! hypercase and each package gives with those files, pass on Go's goldens, and
 //! an update of the toy that changes one fails here.
 //!
 //! Where one of Go's goldens records behavior the Rust framework doesn't

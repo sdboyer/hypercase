@@ -1,32 +1,32 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The harness: a run of [`main`](crate::main) as libtest-mimic's tests,
-//! one per case and one per corpus check, and the record stream of what it
+//! one per hypercase and one per corpus check, and the record stream of what it
 //! did ([`records`](crate::records)). It ports no Go file: Go's hypercase
-//! runs its inputs and cases as subtests of a `testing.T`.
+//! runs its inputs and hypercases as subtests of a `testing.T`.
 //!
 //! The runner plans the whole run before any of it runs, since libtest-mimic
 //! takes its tests whole. A [`Plan`] is a tree of nodes: the run itself, its
 //! corpora, their archives, the archives' variants and the corpus checks,
-//! whose leaves are the tests, the cases and the checks. The work of a node
+//! whose leaves are the tests, the hypercases and the checks. The work of a node
 //! that is no test, such as an archive's writes in an update, has its place
 //! among the tests. libtest-mimic runs the tests in order, on the main
-//! thread, and each test, once its case has run, runs the work that comes
+//! thread, and each test, once its hypercase has run, runs the work that comes
 //! before the next test the harness runs. So the run does what it would do
 //! node by node, whichever tests the harness's filter leaves out.
 //!
 //! A plan of concurrent inputs runs the archives of each corpus at once
 //! instead, each on a thread of its own: once the run reaches a corpus's
 //! first archive, threads run the corpus's archives, each its archive's work
-//! and cases in order, and record what each step reported, and what a panic
+//! and hypercases in order, and record what each step reported, and what a panic
 //! that nothing caught would have printed. Each test, and the work around
 //! it, then gives the run what its step reported, in the order a plan of one
 //! archive at a time runs them, so the run reports the same messages and
 //! results in the same order, and prints each panic where that plan does.
 //!
-//! A node reports through its handle, a [`CaseRun`] for a case and a
-//! [`NodeRun`] for any other: it logs a message, fails, or skips. A case
-//! fails only with a [`CaseFailure`], which only `report` makes. A test
+//! A node reports through its handle, a [`HypercaseRun`] for a hypercase and a
+//! [`NodeRun`] for any other: it logs a message, fails, or skips. A hypercase
+//! fails only with a [`HypercaseFailure`], which only `report` makes. A test
 //! fails, skips or passes as its node does, and carries its node's
 //! messages; another node's messages print as the run gives them. A failed
 //! node fails the run, so the process exits as libtest-mimic's does when a
@@ -45,7 +45,7 @@ use std::sync::{Arc, Once, mpsc};
 use libtest_mimic::{Arguments, Completion, Failed, Trial};
 
 use crate::archive::{self, InputId};
-use crate::closing::CaseFailure;
+use crate::closing::HypercaseFailure;
 use crate::records::{Record, Status, Stream};
 
 /// What the harness's arguments select: Go's `-run`, here the filter,
@@ -86,9 +86,9 @@ enum Kind {
     /// or `perturbation/<name>/<lang>`. Go: runArchive's t.Run(v.id.String())
     /// (run.go:830).
     Variant,
-    /// A case, by its test's name. Go: runCases' t.Run(test.name)
+    /// A hypercase, by its test's name. Go: runHypercases' t.Run(test.name)
     /// (run.go:777).
-    Case,
+    Hypercase,
     /// The corpus checks. Go: runChecks' t.Run(archive.ChecksDir)
     /// (checks.go:192).
     Checks,
@@ -100,7 +100,7 @@ enum Kind {
 impl Kind {
     /// Whether the node is a test of the harness.
     fn is_test(self) -> bool {
-        matches!(self, Kind::Case | Kind::Check)
+        matches!(self, Kind::Hypercase | Kind::Check)
     }
 
     /// The kinds of node a node of this kind may be below.
@@ -110,7 +110,7 @@ impl Kind {
             Kind::Corpus | Kind::Checks => &[Kind::Root],
             Kind::Archive => &[Kind::Corpus],
             Kind::Variant => &[Kind::Archive],
-            Kind::Case => &[Kind::Archive, Kind::Variant],
+            Kind::Hypercase => &[Kind::Archive, Kind::Variant],
             Kind::Check => &[Kind::Checks],
         }
     }
@@ -125,14 +125,14 @@ struct Info {
     path: Vec<String>,
 }
 
-/// What runs on a node that is no case: its work, or a corpus check.
+/// What runs on a node that is no hypercase: its work, or a corpus check.
 type NodeFn<S> = Box<dyn FnOnce(&S, &mut NodeRun<'_>)>;
 
-/// What runs as a case.
-type CaseFn<S> = Box<dyn FnOnce(&S, &mut CaseRun<'_>)>;
+/// What runs as a hypercase.
+type HypercaseFn<S> = Box<dyn FnOnce(&S, &mut HypercaseRun<'_>)>;
 
-/// What adds an archive's steps below its node: its cases, its variants and
-/// their cases, and its work. It is called as the plan is made, and, in a
+/// What adds an archive's steps below its node: its hypercases, its variants and
+/// their hypercases, and its work. It is called as the plan is made, and, in a
 /// plan of concurrent inputs, again on the thread that runs the archive, so
 /// that what the steps share is made there.
 type BuildFn<S> = Arc<dyn Fn(&mut Steps<S>) + Send + Sync>;
@@ -141,8 +141,8 @@ type BuildFn<S> = Arc<dyn Fn(&mut Steps<S>) + Send + Sync>;
 enum Entry<S> {
     /// Work on a node that is no test.
     Work(usize, NodeFn<S>),
-    /// A case's test.
-    Case(usize, CaseFn<S>),
+    /// A hypercase's test.
+    Hypercase(usize, HypercaseFn<S>),
     /// A corpus check's test.
     Check(usize, NodeFn<S>),
     /// The end of a node that is no test, which gives its result.
@@ -154,7 +154,7 @@ impl<S> Entry<S> {
     fn shape(&self) -> (u8, usize) {
         match self {
             Entry::Work(id, _) => (0, *id),
-            Entry::Case(id, _) => (1, *id),
+            Entry::Hypercase(id, _) => (1, *id),
             Entry::Check(id, _) => (2, *id),
             Entry::End(id) => (3, *id),
         }
@@ -219,11 +219,15 @@ impl<S> Steps<S> {
         self.entries.push(Entry::Work(self.current, Box::new(f)));
     }
 
-    /// Adds the case of the test `test` of the input entered last, an
+    /// Adds the hypercase of the test `test` of the input entered last, an
     /// archive's base or a variant, as a test.
-    pub(crate) fn case(&mut self, test: &str, f: impl FnOnce(&S, &mut CaseRun<'_>) + 'static) {
-        let id = self.node(Kind::Case, segment(test));
-        self.entries.push(Entry::Case(id, Box::new(f)));
+    pub(crate) fn hypercase(
+        &mut self,
+        test: &str,
+        f: impl FnOnce(&S, &mut HypercaseRun<'_>) + 'static,
+    ) {
+        let id = self.node(Kind::Hypercase, segment(test));
+        self.entries.push(Entry::Hypercase(id, Box::new(f)));
     }
 
     /// Adds a node of `kind`, named `seg`, below the current node: a new
@@ -586,7 +590,7 @@ impl Sink for Local {
     }
 }
 
-/// The handle through which a node that is no case reports: the run
+/// The handle through which a node that is no hypercase reports: the run
 /// itself, a corpus, an archive, a variant, the corpus checks, or a corpus
 /// check. Go: the node's testing.T, of which it has the methods that write
 /// a message, fail or skip, and Failed.
@@ -601,7 +605,7 @@ impl NodeRun<'_> {
         self.run.message(self.id, msg.to_string());
     }
 
-    /// Fails the node with a message, which is no case's note: an error
+    /// Fails the node with a message, which is no hypercase's note: an error
     /// of the run, an archive's or a check's. Go: t.Errorf.
     pub(crate) fn error(&mut self, msg: fmt::Arguments<'_>) {
         self.run.message(self.id, msg.to_string());
@@ -610,7 +614,7 @@ impl NodeRun<'_> {
 
     /// Fails the node with notes that [`report`](crate::closing::report)
     /// words, as a variant's are. Go: report, through the node's t.Errorf.
-    pub(crate) fn fail(&mut self, f: CaseFailure) {
+    pub(crate) fn fail(&mut self, f: HypercaseFailure) {
         self.run.message(self.id, f.text().to_string());
         self.run.fail(self.id);
     }
@@ -628,36 +632,36 @@ impl NodeRun<'_> {
     }
 }
 
-/// The handle through which a case reports. Its one way to fail is a
-/// [`CaseFailure`], so a case fails only with notes that
-/// [`report`](crate::closing::report) words. Go: the case's testing.T, of
+/// The handle through which a hypercase reports. Its one way to fail is a
+/// [`HypercaseFailure`], so a hypercase fails only with notes that
+/// [`report`](crate::closing::report) words. Go: the hypercase's testing.T, of
 /// which it has report's t.Errorf, t.Logf, t.Skipf and t.Failed.
-pub(crate) struct CaseRun<'a> {
+pub(crate) struct HypercaseRun<'a> {
     run: &'a mut dyn Sink,
     id: usize,
 }
 
-impl CaseRun<'_> {
-    /// Fails the case with notes that report words. Go: report, through the
-    /// case's t.Errorf.
-    pub(crate) fn fail(&mut self, f: CaseFailure) {
+impl HypercaseRun<'_> {
+    /// Fails the hypercase with notes that report words. Go: report, through the
+    /// hypercase's t.Errorf.
+    pub(crate) fn fail(&mut self, f: HypercaseFailure) {
         self.run.message(self.id, f.text().to_string());
         self.run.fail(self.id);
     }
 
-    /// Logs a message about the case. Go: t.Logf.
+    /// Logs a message about the hypercase. Go: t.Logf.
     pub(crate) fn log(&mut self, msg: fmt::Arguments<'_>) {
         self.run.message(self.id, msg.to_string());
     }
 
-    /// Skips the case, saying why. What does the skipping returns at once.
+    /// Skips the hypercase, saying why. What does the skipping returns at once.
     /// Go: t.Skipf.
     pub(crate) fn skip(&mut self, reason: fmt::Arguments<'_>) {
         self.run.message(self.id, reason.to_string());
         self.run.skip(self.id);
     }
 
-    /// Whether the case failed. Go: t.Failed.
+    /// Whether the hypercase failed. Go: t.Failed.
     pub(crate) fn failed(&self) -> bool {
         self.run.failed(self.id)
     }
@@ -816,7 +820,7 @@ impl<S: Sync + 'static> Session<S> {
         let mut tests = Vec::new();
         let mut trials = Vec::new();
         for (i, e) in entries.iter().enumerate() {
-            if let Entry::Case(id, _) | Entry::Check(id, _) = e {
+            if let Entry::Hypercase(id, _) | Entry::Check(id, _) = e {
                 let k = tests.len();
                 tests.push(i);
                 trials.push(Trial::ignorable_test(
@@ -877,7 +881,7 @@ impl<S: Sync + 'static> Session<S> {
             .copied()
             .find(|&e| {
                 let id = match &self.entries[e] {
-                    Some(Entry::Case(id, _) | Entry::Check(id, _)) => *id,
+                    Some(Entry::Hypercase(id, _) | Entry::Check(id, _)) => *id,
                     _ => return false,
                 };
                 self.run.nodes[id].selected
@@ -1009,7 +1013,7 @@ impl<S: Sync + 'static> Session<S> {
 }
 
 /// The stack of each thread that runs an archive: 8 MiB, the main thread's
-/// on Linux and macOS, where a plan of one archive at a time runs its cases.
+/// on Linux and macOS, where a plan of one archive at a time runs its hypercases.
 const ARCHIVE_STACK: usize = 8 << 20;
 
 #[cfg(test)]
@@ -1124,7 +1128,7 @@ impl Lost {
     ) {
         let message = crate::run::panic_text(&*self.payload);
         let selected = |e: usize| nodes[shapes[e].1].selected;
-        // A case's shape is 1, and a check's, which no archive has, 2.
+        // A hypercase's shape is 1, and a check's, which no archive has, 2.
         let test = |e: usize| matches!(shapes[e].0, 1 | 2) && selected(e);
         let gives = seg
             .entries
@@ -1218,11 +1222,11 @@ fn run_archive<S>(
                     ran.panic = Some(payload);
                 }
             }
-            Entry::Case(id, f) if local.node(id).selected => {
+            Entry::Hypercase(id, f) if local.node(id).selected => {
                 let run = &mut local;
-                if let Err(payload) =
-                    panic::catch_unwind(AssertUnwindSafe(|| f(state, &mut CaseRun { run, id })))
-                {
+                if let Err(payload) = panic::catch_unwind(AssertUnwindSafe(|| {
+                    f(state, &mut HypercaseRun { run, id })
+                })) {
                     local.fail(id);
                     ran.panic = Some(payload);
                 }
@@ -1238,8 +1242,8 @@ fn run_archive<S>(
 
 impl<S: Sync + 'static> Driver for Session<S> {
     /// Runs the `k`th test: first what the run reaches before it, then its
-    /// case or check, and then, unless it panicked, what comes before the
-    /// next test the harness runs. In a plan of concurrent inputs, a case
+    /// hypercase or check, and then, unless it panicked, what comes before the
+    /// next test the harness runs. In a plan of concurrent inputs, a hypercase
     /// a thread ran gives the run what it reported.
     fn test(&mut self, k: usize) -> Result<Completion, Failed> {
         let e = self.tests[k];
@@ -1248,8 +1252,8 @@ impl<S: Sync + 'static> Driver for Session<S> {
         self.cursor = e + 1;
         let entry = self.entries[e].take().expect("a test runs once");
         let id = match &entry {
-            Entry::Case(id, _) | Entry::Check(id, _) => *id,
-            _ => unreachable!("a test's entry is a case's or a check's"),
+            Entry::Hypercase(id, _) | Entry::Check(id, _) => *id,
+            _ => unreachable!("a test's entry is a hypercase's or a check's"),
         };
         self.run.test = Some((id, Vec::new()));
         let ran = match self.recorded(e) {
@@ -1257,7 +1261,7 @@ impl<S: Sync + 'static> Driver for Session<S> {
             None => {
                 let (state, run) = (&self.state, &mut self.run);
                 panic::catch_unwind(AssertUnwindSafe(|| match entry {
-                    Entry::Case(id, f) => f(state, &mut CaseRun { run, id }),
+                    Entry::Hypercase(id, f) => f(state, &mut HypercaseRun { run, id }),
                     Entry::Check(id, f) => f(state, &mut NodeRun { run, id }),
                     _ => unreachable!(),
                 }))
@@ -1314,7 +1318,7 @@ fn drive(k: usize) -> Result<Completion, Failed> {
 /// the process with its status.
 ///
 /// `plan` plans the run: it reports on the run's root, through the
-/// [`NodeRun`] it is given, what it finds before any case runs, and returns
+/// [`NodeRun`] it is given, what it finds before any hypercase runs, and returns
 /// the plan of the rest.
 pub(crate) fn main<S: Sync + 'static>(
     plan: impl FnOnce(&mut NodeRun<'_>, &Selection) -> Plan<S>,
@@ -1562,11 +1566,11 @@ mod tests {
         s.lock().unwrap().clone()
     }
 
-    /// A plan over two corpora: script, whose archive twice has a case per
-    /// test, echo and shout, and a variant with an echo case, and whose
-    /// archive blank has none; and grid, whose archive sheet has one case.
+    /// A plan over two corpora: script, whose archive twice has a hypercase per
+    /// test, echo and shout, and a variant with an echo hypercase, and whose
+    /// archive blank has none; and grid, whose archive sheet has one hypercase.
     /// Then the corpus check coverage. Each step pushes its name onto the
-    /// state, and the cases act as their names say.
+    /// state, and the hypercases act as their names say.
     fn matrix(_: &mut NodeRun<'_>, _: &Selection) -> Plan<Order> {
         let mut p = Plan::new(Order::default());
         p.work(|s: &Order, root| {
@@ -1575,13 +1579,13 @@ mod tests {
         });
         p.corpus("script");
         p.archive("twice", |a| {
-            a.case("echo", |s: &Order, c| {
+            a.hypercase("echo", |s: &Order, c| {
                 push(s, "echo");
                 c.log(format_args!("echo ran"));
             });
-            a.case("shout", |s: &Order, c| {
+            a.hypercase("shout", |s: &Order, c| {
                 push(s, "shout");
-                c.fail(CaseFailure::of_text("script/twice: shout fails"));
+                c.fail(HypercaseFailure::of_text("script/twice: shout fails"));
                 c.log(format_args!("stack of the panic:\nat shout"));
             });
             a.variant(&InputId::variant("cycle"));
@@ -1589,7 +1593,7 @@ mod tests {
                 push(s, "cycle before");
                 assert!(!v.failed());
             });
-            a.case("echo", |s: &Order, c| {
+            a.hypercase("echo", |s: &Order, c| {
                 push(s, "cycle echo");
                 c.skip(format_args!(
                     "script/twice/variant/cycle: echo's probe says the input isn't for it: no"
@@ -1597,7 +1601,7 @@ mod tests {
             });
             a.work(|s: &Order, v| {
                 push(s, "cycle after");
-                assert!(!v.failed(), "a skipped case fails no variant");
+                assert!(!v.failed(), "a skipped hypercase fails no variant");
             });
             a.end();
             a.work(|s: &Order, a| {
@@ -1620,7 +1624,7 @@ mod tests {
         });
         p.corpus("grid");
         p.archive("sheet", |a| {
-            a.case("echo", |s: &Order, _| push(s, "grid echo"));
+            a.hypercase("echo", |s: &Order, _| push(s, "grid echo"));
         });
         p.end();
         p.work(|s: &Order, root| {
@@ -1637,7 +1641,7 @@ mod tests {
         p
     }
 
-    /// The plan's cases and checks are tests named by their paths, as Go
+    /// The plan's hypercases and checks are tests named by their paths, as Go
     /// names its subtests below TestCorpus, and in the order of the run.
     #[test]
     fn tests_are_named_by_their_paths() {
@@ -1794,7 +1798,7 @@ mod tests {
             let mut p = Plan::new(());
             p.corpus("script");
             p.archive("twice", |a| {
-                a.case("echo", |_, _| {});
+                a.hypercase("echo", |_, _| {});
                 a.work(|_, a| {
                     a.error(format_args!(
                         "writing testdata/script/twice.txtar: the disk is full"
@@ -1829,7 +1833,7 @@ mod tests {
     }
 
     /// A run with no test runs its work and ends, and so does one whose
-    /// planning finds the run fails before any case.
+    /// planning finds the run fails before any hypercase.
     #[test]
     fn a_run_without_tests_runs_its_work() {
         let plan = |root: &mut NodeRun<'_>, _: &Selection| {
@@ -1973,7 +1977,7 @@ mod tests {
             p.work(|_, _| panic!("a listing runs no work"));
             p.corpus("script");
             p.archive("twice", |a| {
-                a.case("echo", |_, _| panic!("a listing runs no test"));
+                a.hypercase("echo", |_, _| panic!("a listing runs no test"));
             });
             p.end();
             p.work(|_, _| panic!("a listing runs nothing after"));
@@ -1994,14 +1998,14 @@ mod tests {
             let mut p = Plan::new(());
             p.corpus("script");
             p.archive("a", |a| {
-                a.case("echo", |_, c| {
+                a.hypercase("echo", |_, c| {
                     c.log(format_args!("before the panic"));
                     panic!("not yet implemented");
                 });
                 a.work(|_, a| a.log(format_args!("a's work")));
             });
             p.archive("b", |b| {
-                b.case("echo", |_, _| panic!("again"));
+                b.hypercase("echo", |_, _| panic!("again"));
                 b.work(|_, b| b.log(format_args!("b's work")));
             });
             p.end();
@@ -2054,8 +2058,8 @@ mod tests {
         }
     }
 
-    /// A plan over one corpus of `n` archives, each with one case, which
-    /// comes to a meeting of all `n` cases, and fails where they don't all
+    /// A plan over one corpus of `n` archives, each with one hypercase, which
+    /// comes to a meeting of all `n` hypercases, and fails where they don't all
     /// come within `within`.
     fn meeting(
         n: usize,
@@ -2070,10 +2074,10 @@ mod tests {
             p.corpus("script");
             for i in 0..n {
                 p.archive(&format!("a{i}"), move |a| {
-                    a.case("meet", move |m: &Meeting, c| {
+                    a.hypercase("meet", move |m: &Meeting, c| {
                         if !m.meet(n, within) {
-                            c.fail(CaseFailure::of_text(&format!(
-                                "the {n} cases that meet didn't all come: their inputs didn't run at once"
+                            c.fail(HypercaseFailure::of_text(&format!(
+                                "the {n} hypercases that meet didn't all come: their inputs didn't run at once"
                             )));
                         }
                     });
@@ -2085,7 +2089,7 @@ mod tests {
     }
 
     /// A plan of concurrent inputs runs a corpus's archives at once: each
-    /// archive's case waits until every archive's case has come.
+    /// archive's hypercase waits until every archive's hypercase has come.
     #[test]
     fn concurrent_inputs_run_at_once() {
         let ran = execute_with(
@@ -2125,7 +2129,7 @@ mod tests {
                         let now = c.now.fetch_add(1, Ordering::SeqCst) + 1;
                         c.most.fetch_max(now, Ordering::SeqCst);
                     });
-                    a.case("echo", |_, _| std::thread::yield_now());
+                    a.hypercase("echo", |_, _| std::thread::yield_now());
                     a.work(|c: &Count, _| {
                         c.now.fetch_sub(1, Ordering::SeqCst);
                     });
@@ -2162,7 +2166,7 @@ mod tests {
     const THREADS_CHILD: &str = "HYPERCASE_HARNESS_THREADS";
 
     /// Runs [`meeting`] and [`counting`] in a process [`threads_child`]
-    /// runs, as [`THREADS_CHILD`] asks: `n` archives' cases meet, and of
+    /// runs, as [`THREADS_CHILD`] asks: `n` archives' hypercases meet, and of
     /// `n + 1` archives, no more than `n` run at once. Anywhere else, it
     /// does nothing.
     #[test]
@@ -2270,11 +2274,11 @@ mod tests {
             p.concurrent_inputs();
             p.corpus("script");
             p.archive("a", |a| {
-                a.case("echo", |s: &Order, _| push(s, "a echo"));
+                a.hypercase("echo", |s: &Order, _| push(s, "a echo"));
                 a.work(|s: &Order, _| push(s, "a write"));
             });
             p.archive("b", |b| {
-                b.case("echo", |s: &Order, _| push(s, "b echo"));
+                b.hypercase("echo", |s: &Order, _| push(s, "b echo"));
                 b.work(|s: &Order, _| push(s, "b write"));
             });
             p.end();
@@ -2353,7 +2357,7 @@ mod tests {
             assert!(
                 ran.records.contains(&msg(
                     "script a0 meet",
-                    "the 2 cases that meet didn't all come: their inputs didn't run at once"
+                    "the 2 hypercases that meet didn't all come: their inputs didn't run at once"
                 )),
                 "concurrent: {concurrent}: {:?}",
                 ran.records
@@ -2388,8 +2392,8 @@ mod tests {
         let mut p = Plan::new(());
         p.corpus("script");
         p.archive("twice", |a| {
-            a.case("echo", |_, _| {});
-            a.case("echo", |_, _| {});
+            a.hypercase("echo", |_, _| {});
+            a.hypercase("echo", |_, _| {});
         });
     }
 
@@ -2426,9 +2430,9 @@ mod tests {
     }
 
     /// A plan whose work panics, as only a bug of hypercase's makes it, in
-    /// two archives: in a, after a case that panics, and in b, after a case
-    /// that passes, each before another case, then the archive's write,
-    /// which logs the cases of its archive that ran. Each case pushes its
+    /// two archives: in a, after a hypercase that panics, and in b, after a hypercase
+    /// that passes, each before another hypercase, then the archive's write,
+    /// which logs the hypercases of its archive that ran. Each hypercase pushes its
     /// name onto the state.
     fn step_panics(concurrent: bool) -> impl Fn(&mut NodeRun<'_>, &Selection) -> Plan<Order> {
         move |_, _| {
@@ -2439,14 +2443,14 @@ mod tests {
             p.corpus("script");
             for name in ["a", "b"] {
                 p.archive(name, move |a| {
-                    a.case("echo", move |s: &Order, _| {
+                    a.hypercase("echo", move |s: &Order, _| {
                         push(s, &format!("{name} echo"));
                         if name == "a" {
                             panic!("a echo panics");
                         }
                     });
                     a.work(move |_, _| panic!("{name}'s step panics"));
-                    a.case("again", move |s: &Order, _| {
+                    a.hypercase("again", move |s: &Order, _| {
                         push(s, &format!("{name} again"))
                     });
                     a.work(move |s: &Order, a| {
@@ -2465,13 +2469,13 @@ mod tests {
     /// hypercase's makes it, a plan of concurrent inputs and one of one
     /// archive at a time part, and this records how, until
     /// sdboyer/hypercase#268 decides what both should do. One at a time,
-    /// a step that comes after a case that panicked panics as the next test
-    /// begins, before its case runs, and that case doesn't run: a/again
+    /// a step that comes after a hypercase that panicked panics as the next test
+    /// begins, before its hypercase runs, and that hypercase doesn't run: a/again
     /// fails with a's step's panic, and has no result. At once, the
-    /// archive's thread runs the case anyway, before a's write, though the
+    /// archive's thread runs the hypercase anyway, before a's write, though the
     /// run reports a/again as one at a time does. A step that comes after a
-    /// case that passed panics in that case's test, which fails as it ends,
-    /// though its result says it passed, and the next case runs: there, as
+    /// hypercase that passed panics in that hypercase's test, which fails as it ends,
+    /// though its result says it passed, and the next hypercase runs: there, as
     /// in b, the two plans agree.
     #[test]
     fn a_panic_in_hypercases_own_step_parts_the_two_plans() {
@@ -2526,11 +2530,11 @@ mod tests {
                     0 => "echo",
                     _ => "shout",
                 };
-                a.case(test, |s: &Order, _| push(s, "a echo"));
-                a.case("again", |s: &Order, _| push(s, "a again"));
+                a.hypercase(test, |s: &Order, _| push(s, "a echo"));
+                a.hypercase("again", |s: &Order, _| push(s, "a again"));
             });
             p.archive("b", |b| {
-                b.case("echo", |s: &Order, c| {
+                b.hypercase("echo", |s: &Order, c| {
                     push(s, "b echo");
                     c.log(format_args!("b echo ran"));
                 });
@@ -2566,7 +2570,7 @@ mod tests {
     }
 
     /// Each archive's thread has the stack the main thread has on Linux and
-    /// macOS, where a plan of one archive at a time runs its cases: a case
+    /// macOS, where a plan of one archive at a time runs its hypercases: a hypercase
     /// that needs 4 MiB of it, twice what Rust gives a thread by default,
     /// passes.
     #[test]
@@ -2586,7 +2590,7 @@ mod tests {
             p.concurrent_inputs();
             p.corpus("script");
             p.archive("deep", |a| {
-                a.case("echo", |_, _| {
+                a.hypercase("echo", |_, _| {
                     std::hint::black_box(deep(4 << 10));
                 })
             });
@@ -2605,7 +2609,7 @@ mod tests {
             p.corpus("script");
             for name in ["a", "b"] {
                 p.archive(name, |a| {
-                    a.case("echo", |_, c| {
+                    a.hypercase("echo", |_, c| {
                         let thread = std::thread::current();
                         c.log(format_args!("on {}", thread.name().unwrap_or("<unnamed>")));
                     })
@@ -2626,26 +2630,26 @@ mod tests {
     /// once where it is `at-once`: see [`the_printing_plan`].
     const PRINTING: &str = "HYPERCASE_HARNESS_PRINTING";
 
-    /// A plan over one corpus of two archives: a, whose case and work log
-    /// messages, which the harness prints, and whose case catches a panic,
+    /// A plan over one corpus of two archives: a, whose hypercase and work log
+    /// messages, which the harness prints, and whose hypercase catches a panic,
     /// as hypercase catches the package's code's, which prints nothing; and
-    /// b and c, whose cases panic, as only a bug of hypercase's does, which
+    /// b and c, whose hypercases panic, as only a bug of hypercase's does, which
     /// the panic hook prints.
     fn printing_plan(_: &mut NodeRun<'_>, _: &Selection) -> Plan<()> {
         let mut p = Plan::new(());
         p.corpus("script");
         p.archive("a", |a| {
-            a.case("echo", |_, c| {
+            a.hypercase("echo", |_, c| {
                 crate::run::call(|_| panic!("a echo's panic, caught"));
                 c.log(format_args!("a echo ran"))
             });
             a.work(|_, a| a.log(format_args!("wrote a")));
         });
         p.archive("b", |b| {
-            b.case("echo", |_, _| panic!("b echo panics"));
+            b.hypercase("echo", |_, _| panic!("b echo panics"));
             b.work(|_, b| b.log(format_args!("wrote b")));
         });
-        p.archive("c", |c| c.case("echo", |_, _| panic!("c echo panics")));
+        p.archive("c", |c| c.hypercase("echo", |_, _| panic!("c echo panics")));
         p.end();
         p
     }
@@ -2801,7 +2805,7 @@ mod tests {
                     0 => "echo",
                     _ => "shout",
                 };
-                a.case(test, |_, _| {});
+                a.hypercase(test, |_, _| {});
             });
             p.end();
             p

@@ -344,7 +344,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![parse(), resolve(), looped(), upper()].into(),
         ])
     }),
-    // The input stops before evaluate's case of looped's variant: resolve
+    // The input stops before evaluate's hypercase of looped's variant: resolve
     // errs on it.
     ("tr-ladder-eval", || {
         perturbations([

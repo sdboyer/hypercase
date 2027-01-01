@@ -443,7 +443,7 @@ fn test_unread_base() {
                 &md,
                 &[
                     &format!(
-                        "### hypercase report\n\n**1 case fails** · no change shown · 1 problem\n\n{escaped}\n\n"
+                        "### hypercase report\n\n**1 hypercase fails** · no change shown · 1 problem\n\n{escaped}\n\n"
                     ),
                     "- `sheet/y` `calc/go`: `failed`\n",
                 ],
@@ -457,12 +457,12 @@ fn test_unread_base() {
                         r#"<p class="unread">{}</p>"#,
                         html_escape(&says("report", &c[1]))
                     ),
-                    r#"<td class="case s-failed fails">"#,
+                    r#"<td class="hypercase s-failed fails">"#,
                 ],
             );
             assert!(
-                !page.contains("No case changed."),
-                "the page says no case changed, though it read nothing at the base:\n{page}"
+                !page.contains("No hypercase changed."),
+                "the page says no hypercase changed, though it read nothing at the base:\n{page}"
             );
             let m = model(&g, "", &["--base", &c[0], "--rev", &c[1]]);
             assert!(
@@ -640,7 +640,9 @@ fn test_registries_disagree() {
         "the Markdown report",
         &md,
         &[
-            &format!("### hypercase report\n\n**1 case fails** · no change shown\n\n{escaped}\n\n"),
+            &format!(
+                "### hypercase report\n\n**1 hypercase fails** · no change shown\n\n{escaped}\n\n"
+            ),
             "- `sheet/y` `calc/go`: `failed`\n",
         ],
     );
@@ -650,7 +652,7 @@ fn test_registries_disagree() {
         &page,
         &[
             &format!(r#"<p class="unread">{}</p>"#, html_escape(&says("report"))),
-            r#"<td class="case s-failed fails">"#,
+            r#"<td class="hypercase s-failed fails">"#,
         ],
     );
     lacks("the page", &page, &[FIX]);
@@ -837,7 +839,9 @@ fn test_registries_unchecked() {
         "the Markdown report",
         &md,
         &[
-            &format!("### hypercase report\n\n**1 case fails** · no change shown\n\n{escaped}\n\n"),
+            &format!(
+                "### hypercase report\n\n**1 hypercase fails** · no change shown\n\n{escaped}\n\n"
+            ),
             "- `sheet/y` `calc/go`: `failed`\n",
         ],
     );
@@ -847,7 +851,7 @@ fn test_registries_unchecked() {
         &page,
         &[
             &format!(r#"<p class="unread">{}</p>"#, html_escape(&says("report"))),
-            r#"<td class="case s-failed fails">"#,
+            r#"<td class="hypercase s-failed fails">"#,
         ],
     );
     lacks("the page", &page, &[FIX]);
@@ -946,7 +950,9 @@ fn test_corpus_entry_refused() {
         "the Markdown report",
         &md,
         &[
-            &format!("### hypercase report\n\n**1 case fails** · no change shown\n\n{escaped}\n\n"),
+            &format!(
+                "### hypercase report\n\n**1 hypercase fails** · no change shown\n\n{escaped}\n\n"
+            ),
             "- `sheet/y` `calc/go`: `failed`\n",
         ],
     );
@@ -956,7 +962,7 @@ fn test_corpus_entry_refused() {
         &page,
         &[
             &format!(r#"<p class="unread">{}</p>"#, html_escape(&says("report"))),
-            r#"<td class="case s-failed fails">"#,
+            r#"<td class="hypercase s-failed fails">"#,
         ],
     );
     let m = model(&g, "", &["--base", &c[0], "--rev", &c[1]]);
@@ -1051,7 +1057,7 @@ fn test_untested_registry() {
 }
 
 /// Go: TestUnreadBaseRefused. Any registry at <a> that the registry set
-/// refuses leaves the whole of <a> unread, so a case whose outcome differs
+/// refuses leaves the whole of <a> unread, so a hypercase whose outcome differs
 /// there shows no change, and the report says why of each, in path order:
 /// one of a format this hypercase doesn't read, older beside others, or
 /// either recording no corpus root; one that is no registry; and one whose

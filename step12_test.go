@@ -83,9 +83,9 @@ func diffHas(t *testing.T, d string, added, removed []string) {
 }
 
 // TestHypothesis: an update evaluates each hypothesis as the subtest
-// checks/<name>, once the package's cases have run, and writes its
+// checks/<name>, once the package's hypercases have run, and writes its
 // findings: the polarity of every input under the corpus root, with where
-// it came from, and each case that breaks a prediction. circular
+// it came from, and each hypercase that breaks a prediction. circular
 // classifies by statements and by its predicate over parse's product, and
 // each polarity the predicate gave names parse; circular-stated classifies
 // by statements alone. negative's parse fails, a known gap, so the
@@ -225,7 +225,7 @@ func TestHypothesisPair(t *testing.T) {
 	s.done()
 }
 
-// TestHypothesisVariantGap: a case on a perturbation's variant that a gap
+// TestHypothesisVariantGap: a hypercase on a perturbation's variant that a gap
 // marks is a known gap to a hypothesis, whose line names the variant. Here
 // a gap marks twice's looped variant, and format's probe says no to it, as
 // in TestHypothesisPair, so the violation of circular's SameOutcome names
@@ -285,7 +285,7 @@ func TestHypothesisProvenance(t *testing.T) {
 }
 
 // TestNoTestPolarity: nothing labels a test P, anti-P or neutral. A
-// prediction names its test and what it predicts of the cases of P inputs,
+// prediction names its test and what it predicts of the hypercases of P inputs,
 // of anti-P inputs, and of pairs, and the registry records just that: a
 // test polarity has no field to be written in.
 func TestNoTestPolarity(t *testing.T) {
@@ -327,11 +327,11 @@ func TestHypothesisRefusals(t *testing.T) {
 		{"hyp-no-predictions", "panic: hypercase: the hypothesis circular has no predictions, so it predicts nothing. Give it a Prediction for each test it makes a claim about."},
 		{"hyp-no-classify", "panic: hypercase: the hypothesis circular-stated's predicate has no Classify. Give it the function that gives an input's polarity."},
 		{"hyp-bad-test", `panic: hypercase: the hypothesis circular has a prediction whose test, "", is no test's name`},
-		{"hyp-test-twice", "panic: hypercase: the hypothesis circular has two predictions of resolve. Give it one Prediction per test, with all it predicts of that test's cases."},
-		{"hyp-predicts-none", "panic: hypercase: the hypothesis circular's prediction of resolve predicts nothing. Give it the outcome of a P input's case, of an anti-P input's, or SameOutcome."},
+		{"hyp-test-twice", "panic: hypercase: the hypothesis circular has two predictions of resolve. Give it one Prediction per test, with all it predicts of that test's hypercases."},
+		{"hyp-predicts-none", "panic: hypercase: the hypothesis circular's prediction of resolve predicts nothing. Give it the outcome of a P input's hypercase, of an anti-P input's, or SameOutcome."},
 		{"hyp-no-outcome", `panic: hypercase: the hypothesis circular's prediction of resolve has the P outcome "accepted", which is no outcome: `},
 		{"hyp-reads", `panic: hypercase: the hypothesis circular's prediction of resolve has the AntiP outcome "passed; reads circular", which is no outcome: it predicts the flaws the test reads, circular, and a prediction is of the state, detail and codes alone.`},
-		{"hyp-contradicts", `panic: hypercase: the hypothesis circular's prediction of format predicts "passed" of a P input's case and "skipped no formulas" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.`},
+		{"hyp-contradicts", `panic: hypercase: the hypothesis circular's prediction of format predicts "passed" of a P input's hypercase and "skipped no formulas" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.`},
 		{"hyp-twice", "panic: hypercase: two hypotheses are named circular-stated. Hypothesis names are unique per package; rename one."},
 		{"hyp-check-and-hypothesis", "panic: hypercase: a corpus check and a hypothesis are named circular-stated. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."},
 		{"hyp-two-predicates", "panic: hypercase: the hypotheses circular and loops both classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact: give the predicate to one hypothesis, and let the other classify by statements."},
@@ -344,7 +344,7 @@ func TestHypothesisRefusals(t *testing.T) {
 }
 
 // TestHypothesisRelations: once registration is over, a run fails before
-// any case runs on a hypothesis whose property the package doesn't
+// any hypercase runs on a hypothesis whose property the package doesn't
 // register, or registers with another description, and on a hypothesis,
 // predicate or property with no description, beside the check of
 // descriptions.
@@ -369,12 +369,12 @@ func TestHypothesisRelations(t *testing.T) {
 // anti-P; a predicted stopped morphism on none of the predicted test's
 // paths, where the package registers the test. So does a statement the
 // predicate's neither disagrees with, and an input whose subtest ran and
-// ended before the predicate. A prediction of a test no case under the
+// ended before the predicate. A prediction of a test no hypercase under the
 // corpus root is of, and no package registers, fails a normal run, and an
 // update skips it, unless the hypothesis fails otherwise too. The
 // findings of a hypothesis the package no longer registers are a stale
 // entry, which a normal run fails on, and an update deletes. A predicate
-// over a type nothing reaches fails the run before any case runs. A
+// over a type nothing reaches fails the run before any hypercase runs. A
 // predicate over the corpus type follows no morphism, and its polarities
 // say so.
 func TestHypothesisFailures(t *testing.T) {
@@ -398,11 +398,11 @@ func TestHypothesisFailures(t *testing.T) {
 		// other package's update can settle this. P and anti-P predict
 		// alike, and the message says it once.
 		{"hyp-stopped-off-path", "the hypothesis circular fails: it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings."},
-		// Nor can it settle a test the package registers that no case is
+		// Nor can it settle a test the package registers that no hypercase is
 		// of, here over a corpus with no archive.
-		{"hyp-own-unknown", "the hypothesis circular fails: it predicts the outcomes of tally, and no go case under the corpus root is of a test of that name.\nAn update writes no findings."},
+		{"hyp-own-unknown", "the hypothesis circular fails: it predicts the outcomes of tally, and no go hypercase under the corpus root is of a test of that name.\nAn update writes no findings."},
 		// A fault another package can settle doesn't spare one it can't.
-		{"hyp-mixed", "the hypothesis circular fails: it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings."},
+		{"hyp-mixed", "the hypothesis circular fails: it predicts the outcomes of calc, and no go hypercase under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings."},
 	} {
 		for _, update := range []bool{false, true} {
 			s.fails(s.run("", tt.reg, update), tt.want)
@@ -419,11 +419,11 @@ func TestHypothesisFailures(t *testing.T) {
 	}
 	s.passes(s.update("hyp"))
 	s.same(circularFindings, findings)
-	// A predicted test no case is of, and no package registers, fails a
+	// A predicted test no hypercase is of, and no package registers, fails a
 	// normal run. An update skips the hypothesis, since another package
 	// may write the test's registry later in the update, but not when the
 	// hypothesis fails otherwise too.
-	refused := "it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name"
+	refused := "it predicts the outcomes of calc, and no go hypercase under the corpus root is of a test of that name"
 	s.fails(s.normal("hyp-unknown-test"), "the hypothesis circular fails: "+refused+".\nAn update writes no findings.")
 	r = s.update("hyp-unknown-test")
 	s.passes(r)
@@ -452,7 +452,7 @@ func TestHypothesisFailures(t *testing.T) {
 }
 
 // TestHypothesisRunFilter: under -run or -skip, a hypothesis whose
-// predicate didn't classify every input, since their cases didn't run, is
+// predicate didn't classify every input, since their hypercases didn't run, is
 // skipped, saying why, and leaves its findings as they are. One that
 // classifies by statements alone is evaluated from the committed files.
 func TestHypothesisRunFilter(t *testing.T) {
@@ -464,7 +464,7 @@ func TestHypothesisRunFilter(t *testing.T) {
 	s.passes(r)
 	s.contains(r,
 		"--- SKIP: TestCorpus/checks/circular",
-		"the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped/go, cells/loop, cells/loop/perturbation/looped/go, cells/missing, cells/missing/perturbation/looped/go, cells/negative and cells/negative/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
+		"the hypothesis circular classifies inputs by its predicate, and the hypercases of cells/interest, cells/interest/perturbation/looped/go, cells/loop, cells/loop/perturbation/looped/go, cells/missing, cells/missing/perturbation/looped/go, cells/negative and cells/negative/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it.",
 		"--- PASS: TestCorpus/checks/circular-stated")
 	s.passes(s.update("hyp", "-test.run=TestCorpus/(cells|checks)/(twice|circular)"))
 	s.same(circularFindings, findings)
@@ -472,7 +472,7 @@ func TestHypothesisRunFilter(t *testing.T) {
 	s.passes(r)
 	s.contains(r,
 		"--- SKIP: TestCorpus/checks/circular",
-		"the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
+		"the hypothesis circular classifies inputs by its predicate, and the hypercases of cells/negative and cells/negative/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it.",
 		"--- PASS: TestCorpus/checks/circular-stated")
 	s.passes(s.update("hyp", "-test.skip=TestCorpus/cells/negative"))
 	s.same(circularFindings, findings)
@@ -494,14 +494,14 @@ func TestHypothesisRootCheck(t *testing.T) {
 // the root package's hypotheses can read ./b's registry before ./b's update
 // writes it. An update skips a hypothesis whose every fault a registry yet
 // to be written may settle, and once ./b's update writes it, an update
-// evaluates the hypothesis. shown predicts show, which no case is of while
+// evaluates the hypothesis. shown predicts show, which no hypercase is of while
 // ./b's registry is missing. rowed classifies only rows/two, which states
 // it, in testdata/rows/, which only ./b's count tests, so it classifies
 // none while no registry has a test over that corpus: ./b's is missing,
 // then stale, from when count ran over cells. shown-parsed predicts show
 // stopped at parse, which the stale registry has on none of show's paths.
 // A hypothesis that classifies no input fails an update where no input of
-// no case would be classified, and the update skips it, and a normal run
+// no hypercase would be classified, and the update skips it, and a normal run
 // fails on it, where one would be. An archive below the directory of a
 // corpus a test runs over is none of these: the run refuses its
 // directory, and no check runs.
@@ -517,8 +517,8 @@ func TestHypothesisUnsettled(t *testing.T) {
 	r := s.update("hyp-unsettled")
 	s.passes(r)
 	s.contains(r,
-		"--- SKIP: TestCorpus/checks/shown", "the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no go case under the corpus root is of a test of that name"+later,
-		"--- SKIP: TestCorpus/checks/rowed", "the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no go case under the corpus root is of a test of that name; "+noRows+later)
+		"--- SKIP: TestCorpus/checks/shown", "the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no go hypercase under the corpus root is of a test of that name"+later,
+		"--- SKIP: TestCorpus/checks/rowed", "the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no go hypercase under the corpus root is of a test of that name; "+noRows+later)
 	notWritten := func(names ...string) {
 		t.Helper()
 		for _, name := range names {
@@ -560,7 +560,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 		s.cat("testdata/hypercase/go/_top/checks/" + name + ".txt")
 	}
 	s.passes(s.normal("hyp-unsettled"))
-	// Where every corpus's archives are inputs of cases, classifying no
+	// Where every corpus's archives are inputs of hypercases, classifying no
 	// input fails an update.
 	none := "it classifies no input as P or anti-P for first-row-empty, so it predicts nothing"
 	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty fails: "+none+". State the property in some input's properties section, or give the hypothesis a predicate.\nAn update writes no findings.")
@@ -570,7 +570,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 	s.write("testdata/grid/one.txtar", []byte("An input of a corpus no test runs over.\n-- in/do/a --\nx\n"), "a corpus no test runs over")
 	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty fails: "+none+". State the property in the properties section of an input a go test runs over, or give the hypothesis a predicate: no go registry has a test over testdata/grid/, so its archives are inputs no go test runs over.\nAn update writes no findings.")
 	// Where one of them states the property, a registry yet to be written
-	// may make it a case, so an update skips the hypothesis, and a normal
+	// may make it a hypercase, so an update skips the hypothesis, and a normal
 	// run fails on it.
 	s.write("testdata/grid/one.txtar", []byte("An input of a corpus no test runs over.\n-- in/do/a --\nx\n-- properties --\nfirst-row-empty\n"), "state first-row-empty")
 	grid := none + ", and grid/one, which it would classify, is an input no go test runs over, since no go registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry"
@@ -579,7 +579,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 	s.contains(r, "--- SKIP: TestCorpus/checks/first-row-empty", "the hypothesis first-row-empty can't be evaluated yet: "+grid+later)
 	notWritten("first-row-empty")
 	s.fails(s.normal("hyp-unsettled-none"), "the hypothesis first-row-empty fails: "+grid+".\nAn update writes no findings.")
-	// Another corpus of no case, whose archive states nothing, goes
+	// Another corpus of no hypercase, whose archive states nothing, goes
 	// unnamed.
 	s.write("testdata/plain/one.txtar", []byte("An input of another corpus no test runs over.\n-- in/do/a --\nx\n"), "another corpus no test runs over")
 	r = s.update("hyp-unsettled-none")
@@ -621,7 +621,7 @@ func TestChecksListCorpora(t *testing.T) {
 	const fix = "\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it."
 	s.write("testdata/rows/notes.md", []byte("Notes.\n"), "a file that is no archive, in a corpus only ./b tests")
 	before := s.snapshot()
-	s.fails(s.update("hyp-unsettled"), "the hypothesis rowed can't read its cases: "+fmt.Sprintf(notes, "rows")+". No check runs, and an update writes no findings."+fix)
+	s.fails(s.update("hyp-unsettled"), "the hypothesis rowed can't read its hypercases: "+fmt.Sprintf(notes, "rows")+". No check runs, and an update writes no findings."+fix)
 	s.unchanged(before)
 	s.remove("testdata/rows/notes.md", "the file removed again")
 
@@ -631,7 +631,7 @@ func TestChecksListCorpora(t *testing.T) {
 	before = s.snapshot()
 	s.link("testdata/rows", "")
 	s.fails(s.update("hyp-unsettled"), "testdata/ holds no symbolic links: testdata/rows is one, so the update wrote nothing.\nRemove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.")
-	s.fails(s.normal("hyp-unsettled"), "the hypothesis rowed can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.\nRemove it, or replace it with a copy of what it names, if it names anything.")
+	s.fails(s.normal("hyp-unsettled"), "the hypothesis rowed can't read its hypercases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.\nRemove it, or replace it with a copy of what it names, if it names anything.")
 	s.unlink("testdata/rows")
 	s.unchanged(before)
 
@@ -668,7 +668,7 @@ func TestHypothesisShared(t *testing.T) {
 	s.passes(r)
 	s.contains(r,
 		"--- SKIP: TestCorpus/checks/loops",
-		"the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.")
+		"the hypothesis loops classifies inputs by its predicate, and the hypercases of cells/twice/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it.")
 	loops := s.read("testdata/hypercase/go/b/checks/loops.txt")
 	r = s.run("b", "hyp-b-looped-fails", true)
 	s.passes(r)
@@ -698,12 +698,12 @@ func (s *sandbox) otherHypothesisHarness(types []registry.Type, suite registry.S
 }
 
 // TestHypothesisOtherLanguageVariants: a hypothesis is evaluated on the
-// cases of its own language's tests, and only those. The other language's
+// hypercases of its own language's tests, and only those. The other language's
 // harness r lists looped over testdata/cells/ too, and runs list over it,
 // so each archive has the other language's looped variant, the same as
-// this language's, and twice has list's cases, which this language's run
+// this language's, and twice has list's hypercases, which this language's run
 // never runs. circular, whose predicate classifies the inputs of its own
-// language's cases, is evaluated still, and its findings are as they
+// language's hypercases, is evaluated still, and its findings are as they
 // were.
 func TestHypothesisOtherLanguageVariants(t *testing.T) {
 	t.Parallel()
@@ -757,7 +757,7 @@ func TestHypothesisOtherLanguageVariants(t *testing.T) {
 }
 
 // TestHypothesisOtherLanguageCorpus: a corpus that only the other
-// language's tests run over has no case of this language's tests, so a
+// language's tests run over has no hypercase of this language's tests, so a
 // hypothesis looks there for inputs that state its property. The other
 // language's harness r runs tally over testdata/grid/, and no test of this
 // language runs over it. While grid/one states nothing, first-row-empty
@@ -766,7 +766,7 @@ func TestHypothesisOtherLanguageVariants(t *testing.T) {
 // first-row-empty, it is an input the hypothesis would classify that no
 // test of its language runs over: the update skips the hypothesis, and a
 // normal run fails on it. A directory in testdata/grid/ fails the
-// hypothesis as it reads its cases, the other language's among them,
+// hypothesis as it reads its hypercases, the other language's among them,
 // before it looks there for inputs.
 func TestHypothesisOtherLanguageCorpus(t *testing.T) {
 	t.Parallel()
@@ -793,15 +793,15 @@ func TestHypothesisOtherLanguageCorpus(t *testing.T) {
 	s.contains(r, "--- SKIP: TestCorpus/checks/first-row-empty", "the hypothesis first-row-empty can't be evaluated yet: "+grid+".\nThe module's update runs packages at once")
 	s.fails(s.normal("hyp-classifies-none"), "the hypothesis first-row-empty fails: "+grid+".\nAn update writes no findings.")
 	s.write("testdata/grid/sub/two.txtar", []byte("An input below a corpus only the other language's tests run over.\n-- in/do/a --\nx\n"), "a directory with an archive, in a corpus only the other language's tally runs over")
-	s.fails(s.update("hyp-classifies-none"), "the hypothesis first-row-empty can't read its cases: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. No check runs, and an update writes no findings.\nMove it out of the corpus's directory, or delete it.")
+	s.fails(s.update("hyp-classifies-none"), "the hypothesis first-row-empty can't read its hypercases: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. No check runs, and an update writes no findings.\nMove it out of the corpus's directory, or delete it.")
 	s.done()
 }
 
 // TestHypothesisOtherLanguageTest: a hypothesis predicts the outcomes of
 // its own language's tests. circular predicts calc, which only the other
-// language's harness r runs, over testdata/cells/, so no case of this
+// language's harness r runs, over testdata/cells/, so no hypercase of this
 // language's tests is of calc. The prediction fails a normal run, and an
-// update skips the hypothesis, each saying no case of this language is of
+// update skips the hypothesis, each saying no hypercase of this language is of
 // calc.
 func TestHypothesisOtherLanguageTest(t *testing.T) {
 	t.Parallel()
@@ -819,7 +819,7 @@ func TestHypothesisOtherLanguageTest(t *testing.T) {
 		Corpora: []string{"cells"}, Paths: []registry.Path{{Corpus: "cells", Morphisms: []string{}}},
 		Probe: new(false), Outputs: []registry.Output{},
 	}, "the registry the other language's update writes for its harness: calc, over testdata/cells/")
-	refused := "it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name"
+	refused := "it predicts the outcomes of calc, and no go hypercase under the corpus root is of a test of that name"
 	s.fails(s.normal("hyp-unknown-test"), "the hypothesis circular fails: "+refused+".\nAn update writes no findings.")
 	r := s.update("hyp-unknown-test")
 	s.passes(r)

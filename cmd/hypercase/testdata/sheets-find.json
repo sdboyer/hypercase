@@ -170,7 +170,7 @@
           "name": "malformed"
         }
       ],
-      "cases": [
+      "hypercases": [
         {
           "address": "csv/wrapped#parse/go",
           "test": "parse/go",
@@ -200,7 +200,7 @@
           "name": "malformed"
         }
       ],
-      "cases": [
+      "hypercases": [
         {
           "address": "sheet/blank#parse/go",
           "test": "parse/go",
@@ -230,7 +230,7 @@
           "name": "malformed"
         }
       ],
-      "cases": [
+      "hypercases": [
         {
           "address": "sheet/directory#parse/go",
           "test": "parse/go",
@@ -256,7 +256,7 @@
       "description": "A1 is a negative number.",
       "issues": [],
       "flaws": [],
-      "cases": [
+      "hypercases": [
         {
           "address": "sheet/negative#parse/go",
           "test": "parse/go",
@@ -282,7 +282,7 @@
       "description": "B1 is twice A1, so a formula refers to the negative number.",
       "issues": [],
       "flaws": [],
-      "cases": [
+      "hypercases": [
         {
           "address": "sheet/negative/variant/doubled#parse/go",
           "test": "parse/go",
@@ -308,7 +308,7 @@
       "description": "C1 adds A1 to B1, which is 4.",
       "issues": [],
       "flaws": [],
-      "cases": [
+      "hypercases": [
         {
           "address": "sheet/negative/variant/summed#parse/go",
           "test": "parse/go",
@@ -334,7 +334,7 @@
       "description": "Every cell moved one row down, A1 to A2, with every reference rewritten to the moved cell.",
       "issues": [],
       "flaws": [],
-      "cases": [
+      "hypercases": [
         {
           "address": "sheet/negative/perturbation/renamed/go#parse/go",
           "test": "parse/go",
@@ -364,7 +364,7 @@
           "name": "malformed"
         }
       ],
-      "cases": [
+      "hypercases": [
         {
           "address": "sheet/notes#parse/go",
           "test": "parse/go",
@@ -394,7 +394,7 @@
           "name": "malformed"
         }
       ],
-      "cases": [
+      "hypercases": [
         {
           "address": "sheet/notes-directory#parse/go",
           "test": "parse/go",
@@ -424,7 +424,7 @@
           "name": "malformed"
         }
       ],
-      "cases": [
+      "hypercases": [
         {
           "address": "sheet/stray#parse/go",
           "test": "parse/go",

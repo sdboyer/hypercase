@@ -1,6 +1,6 @@
-The addresses of cases, as a page's link names them: a base's case and a
+The addresses of hypercases, as a page's link names them: a base's hypercase and a
 variant's, each a test's name and its language after #, and an input's own
-address, with no test; and addresses that are no case's.
+address, with no test; and addresses that are no hypercase's.
 -- in/names/addresses --
 "csv/prices#evaluate/go"
 "sheet/twice/variant/cycle#resolve/go"

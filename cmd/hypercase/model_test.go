@@ -15,7 +15,7 @@ import (
 )
 
 // TestPageStates: each of an outcome's five states shows in the matrix,
-// with its detail, panicked among them, and the run fails each case that
+// with its detail, panicked among them, and the run fails each hypercase that
 // failed or panicked, and the one skipped under a test with no probe.
 func TestPageStates(t *testing.T) {
 	t.Parallel()
@@ -29,7 +29,7 @@ func TestPageStates(t *testing.T) {
 	files[regPath(".")] = regIn(".", reg)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
-	_, cases := matrixRow(t, ok(t, g, "", "report", c[0], c[1]), "sheet", "sheet/x")
+	_, hypercases := matrixRow(t, ok(t, g, "", "report", c[0], c[1]), "sheet", "sheet/x")
 	for i, want := range []string{"passed div-zero", "stopped resolve", "skipped no formulas", "panicked", "failed; codes S201 S202"} {
 		state, _, _ := strings.Cut(want, " ")
 		state = strings.TrimSuffix(state, ";")
@@ -37,7 +37,7 @@ func TestPageStates(t *testing.T) {
 		if i >= 2 {
 			class, badge = " fails", ` <span class="badge fails">fails</span>`
 		}
-		holds(t, "x's "+state+" case", cases[i], `class="case s-`+state+` appeared`+class+`"><span class="outcome">`+want+`</span>`+badge+` <span class="badge">appeared</span>`)
+		holds(t, "x's "+state+" hypercase", hypercases[i], `class="hypercase s-`+state+` appeared`+class+`"><span class="outcome">`+want+`</span>`+badge+` <span class="badge">appeared</span>`)
 	}
 }
 
@@ -64,7 +64,7 @@ func TestPageRows(t *testing.T) {
 	}}}
 	reg = consuming(reg, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})
 	calc := archive.NewTestID("calc", lang.Go)
-	// out is the input's case of calc, which passed.
+	// out is the input's hypercase of calc, which passed.
 	out := func(in archive.InputID) string {
 		return fmt.Sprintf("-- %s --\npassed\n", in.Out(calc, archive.OutcomeFile))
 	}
@@ -121,7 +121,7 @@ func TestTwoCorpora(t *testing.T) {
 }
 
 // TestTwoRoots: two corpus roots in one module. Each root's report merges
-// only the registries that name it, and shows only its own cases. Run in a
+// only the registries that name it, and shows only its own hypercases. Run in a
 // corpus root, the report finds it; --root names the second root,
 // relative to the current directory.
 func TestTwoRoots(t *testing.T) {
@@ -163,7 +163,7 @@ func TestTwoRoots(t *testing.T) {
 }
 
 // TestCorpusMissing: a revision before the corpus root's registries, at a,
-// makes every case at b appear, in the plain text and on the page. At b,
+// makes every hypercase at b appear, in the plain text and on the page. At b,
 // the root is wrong, and the report fails, saying so.
 func TestCorpusMissing(t *testing.T) {
 	t.Parallel()
@@ -186,9 +186,9 @@ func TestCorpusMissing(t *testing.T) {
 // TestProblems: what the report can't show as it is, it lists as a problem
 // at its revision, and doesn't pick: a stated name no registry lists; a
 // gap naming a test or a perturbation no registry has; a file of a harness
-// directory that no update writes, by the registries, such as a case's of
+// directory that no update writes, by the registries, such as a hypercase's of
 // a test no registry lists, a suite's under via/, or a variant's of a
-// perturbation no corpus type lists; a section it can't place; and a case
+// perturbation no corpus type lists; a section it can't place; and a hypercase
 // with files and no outcome.
 func TestProblems(t *testing.T) {
 	t.Parallel()
@@ -219,7 +219,7 @@ func TestProblems(t *testing.T) {
 		h + "perturbation/t/in/sheet/A1" + unwritten,
 		h + "perturbation/t/out/calc/inputs" + unwritten,
 		h + "perturbation/t/out/calc/outcome" + unwritten,
-		h + "via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+		h + "via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its hypercase&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
 		x + ", flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>",
 		x + ", properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>",
@@ -230,13 +230,13 @@ func TestProblems(t *testing.T) {
 		x + ", variant/v/flaws, line 1</code>: the input states missing, and no registry lists a flaw of that name.</li>",
 		x + ", variant/v/properties, line 1</code>: the input states missing, and no registry lists a property of that name.</li>",
 		x + ", perturbation/t/go/about</code>: the report can&#39;t place the section",
-		x + ", out/evaluate/</code>: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
+		x + ", out/evaluate/</code>: the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.</li>",
 	}
 	holds(t, "the problems", ps, want...)
 	if n := strings.Count(ps, "<li>"); n != 17 {
 		t.Errorf("the page lists %d problems, want 17:\n%s", n, ps)
 	}
-	_, cases := matrixRow(t, page, "sheet", "sheet/x")
+	_, hypercases := matrixRow(t, page, "sheet", "sheet/x")
 	var tests []string
 	m := section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>")
 	for _, c := range regexp.MustCompile(`<th scope="col"[^>]*>([^<]*)</th>`).FindAllStringSubmatch(m, -1) {
@@ -245,7 +245,7 @@ func TestProblems(t *testing.T) {
 	if want := []string{"input", "calc/go", "evaluate/go", "nope/go"}; !slices.Equal(tests, want) {
 		t.Errorf("the matrix's header is %q, want %q", tests, want)
 	}
-	holds(t, "x's nope", cases[2], `<div class="gap">Waits on`)
+	holds(t, "x's nope", hypercases[2], `<div class="gap">Waits on`)
 	if got := rowNames(t, page, "sheet"); !slices.Equal(got, []string{"sheet/x", "sheet/x/variant/v", "sheet/x/perturbation/gone/go"}) {
 		t.Errorf("the matrix's rows are %q", got)
 	}
@@ -264,7 +264,7 @@ func TestProblems(t *testing.T) {
 	}
 }
 
-// TestPageDiffs: each file of a changed case that changed shows its line
+// TestPageDiffs: each file of a changed hypercase that changed shows its line
 // diff, with how many lines it adds and removes: an added file as all
 // added, a removed one as all removed.
 func TestPageDiffs(t *testing.T) {
@@ -358,9 +358,9 @@ func TestPageEscapes(t *testing.T) {
 	page := ok(t, g, "", "report", c[0], c[1])
 	lacks(t, "the page", page, "<script", "</script")
 	const escaped = `&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;`
-	head, cases := matrixRow(t, page, "sheet", "sheet/x")
+	head, hypercases := matrixRow(t, page, "sheet", "sheet/x")
 	holds(t, "x's row", head, "An input "+escaped+".")
-	holds(t, "x's calc", cases[0], "Waits on "+escaped+".")
+	holds(t, "x's calc", hypercases[0], "Waits on "+escaped+".")
 	holds(t, "x calc's change", change(t, page, "sheet/x", "calc"), `<span class="add">&#43; `+escaped+`</span>`)
 }
 
@@ -432,13 +432,13 @@ func TestPageDescriptions(t *testing.T) {
 }
 
 // TestPageProducts: the page shows a change to a file morphism's product
-// in the morphism's case, with its line diff, and describes the
+// in the morphism's hypercase, with its line diff, and describes the
 // morphism's product declarations with its outputs, each as
 // via/<morphism>/<pattern>. A product's file of a test the registries
 // declare over its corpus as no file morphism, a suite, is a file no
 // update writes, as is one of a file morphism over another corpus: each
 // is a problem, which the report leaves out, and compares no product of
-// its case. A file morphism's case with
+// its hypercase. A file morphism's hypercase with
 // its product and no outcome file is a problem too.
 func TestPageProducts(t *testing.T) {
 	t.Parallel()
@@ -468,7 +468,7 @@ func TestPageProducts(t *testing.T) {
 			fmt.Sprintf(`<li><code>%s</code>: One file per cell, as a sheet&#39;s in/sheet/ holds them. <span class="statement">Its ranges come from a function.</span></li></ul></dd>`, revmap.Product(archive.InputID{}, "import", "sheet/*")))
 
 	holds(t, "the problems", section(t, page, `<section id="problems">`, "</section>"),
-		"<code>testdata/hypercase/go/_top/csv/x.hypercase/via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
-		"<code>testdata/hypercase/go/_top/sheet/y.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
-		"<code>testdata/csv/z.txtar, via/import/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>")
+		"<code>testdata/hypercase/go/_top/csv/x.hypercase/via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its hypercase&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+		"<code>testdata/hypercase/go/_top/sheet/y.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its hypercase&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+		"<code>testdata/csv/z.txtar, via/import/</code>: the archive commits a product and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.</li>")
 }

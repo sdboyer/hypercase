@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-// TestCompare: an input agrees when every test has a case and the cases
+// TestCompare: an input agrees when every test has a hypercase and the hypercases
 // commit the same files; it differs when a file's bytes differ or only
-// some cases have the file, and the detail lists those files, sorted; it is
-// unpaired when a test has no case, and the detail lists those tests in the
+// some hypercases have the file, and the detail lists those files, sorted; it is
+// unpaired when a test has no hypercase, and the detail lists those tests in the
 // cross-check's order. With a list of files to compare, a difference in any other
-// file doesn't count, and a listed file that no case has is the same in all
+// file doesn't count, and a listed file that no hypercase has is the same in all
 // of them.
 func TestCompare(t *testing.T) {
 	f := func(pairs ...string) map[string][]byte {
@@ -34,11 +34,11 @@ func TestCompare(t *testing.T) {
 		{"two files differ", map[string]map[string][]byte{"a": f("x", "1", "y", "2"), "b": f("x", "0", "y", "0"), "c": f("x", "1", "y", "2")}, nil, Differs, []string{"x", "y"}},
 		{"only the first test has a file", map[string]map[string][]byte{"a": f("x", "1", "z", ""), "b": f("x", "1"), "c": f("x", "1")}, nil, Differs, []string{"z"}},
 		{"only a later test has a file", map[string]map[string][]byte{"a": f("x", "1"), "b": f("x", "1", "z", ""), "c": f("x", "1")}, nil, Differs, []string{"z"}},
-		{"one test has no case", map[string]map[string][]byte{"a": f("x", "1"), "c": f("x", "1")}, nil, Unpaired, []string{"b"}},
-		{"two tests have no case", map[string]map[string][]byte{"b": f("x", "1")}, nil, Unpaired, []string{"a", "c"}},
+		{"one test has no hypercase", map[string]map[string][]byte{"a": f("x", "1"), "c": f("x", "1")}, nil, Unpaired, []string{"b"}},
+		{"two tests have no hypercase", map[string]map[string][]byte{"b": f("x", "1")}, nil, Unpaired, []string{"a", "c"}},
 		{"a difference outside the listed files", map[string]map[string][]byte{"a": f("x", "1", "y", "2"), "b": f("x", "1", "y", "3"), "c": f("x", "1")}, []string{"x"}, Agrees, nil},
 		{"a difference in a listed file", map[string]map[string][]byte{"a": f("x", "1", "y", "2"), "b": f("x", "1", "y", "3"), "c": f("x", "1", "y", "2")}, []string{"y", "x"}, Differs, []string{"y"}},
-		{"a listed file that no case has", map[string]map[string][]byte{"a": f("x", "1"), "b": f("x", "1"), "c": f("x", "1")}, []string{"w", "x"}, Agrees, nil},
+		{"a listed file that no hypercase has", map[string]map[string][]byte{"a": f("x", "1"), "b": f("x", "1"), "c": f("x", "1")}, []string{"w", "x"}, Agrees, nil},
 	} {
 		standing, detail := Compare(tests, tt.files, tt.only)
 		if standing != tt.standing || !slices.Equal(detail, tt.detail) {

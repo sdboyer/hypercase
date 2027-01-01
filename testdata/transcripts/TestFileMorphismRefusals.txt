@@ -25,7 +25,7 @@ panic: hypercase: the morphism import declares a product file with the pattern "
 $ go test  # file-unregistered
     the file morphism import's product, hypercase_test.Script, is a corpus type the package doesn't register.
         Register the corpus type, whose input view the morphism's product is.
-    No case runs until the registrations agree.
+    No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
@@ -86,7 +86,7 @@ $ go test  # file-product-nodesc
         -         },
         -         {
         -           "pattern": "inputs/*",
-        -           "description": "A tree named as a case's inputs file is.",
+        -           "description": "A tree named as a hypercase's inputs file is.",
         -           "inputs": "func"
         -         },
         -         {
@@ -96,7 +96,7 @@ $ go test  # file-product-nodesc
         -         },
         -         {
         -           "pattern": "names/*",
-        -           "description": "Files named as a case's own files are.",
+        -           "description": "Files named as a hypercase's own files are.",
         -           "inputs": "func"
         -         },
         -         {
@@ -246,23 +246,23 @@ $ go test  # file-product-nodesc
     export/looped: import makes a script with a cycle, on which resolve errs, and the export states.
         import: Imports the export as a script, as its import/ tree says.
         via/import/resolve/error is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
-    export/names: import makes files named as a case's own files are, which list reads.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/inputs/x is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.
         via/import/names/error.txt is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.
         via/import/names/outcome is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         via/import/evaluate/out/values.txt is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.
         via/import/quote/A1 is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.
         via/import/quote/B1 is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.
     export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         import: Imports the export as a script, as its import/ tree says.
         variant/unclosed/out/import/error.txt has no golden.
@@ -274,11 +274,11 @@ $ go test  # file-product-nodesc
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
         variant/doubled/via/import/evaluate/out/values.txt is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.
         variant/doubled/via/import/quote/A1 is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.
         variant/doubled/via/import/quote/B1 is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this hypercase.
     what ran, in order:
         import ran
         import ran

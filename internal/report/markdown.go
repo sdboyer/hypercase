@@ -27,46 +27,46 @@ type MarkdownOptions struct {
 }
 
 // WriteMarkdown writes the report as Markdown, for a comment on a pull or
-// merge request. It opens with the state, on one line: how many cases the
-// run fails at B, how many of the cases at A changed, then, where there
-// are any, how many cases appeared, how many known gaps the change
+// merge request. It opens with the state, on one line: how many hypercases the
+// run fails at B, how many of the hypercases at A changed, then, where there
+// are any, how many hypercases appeared, how many known gaps the change
 // closed, how many perturbations' variants' own gaps changed, how many
 // corpus checks' findings changed, how many problems the report found at
 // B, and how many at A, named.
 // Where the report read nothing at A (Report.Unread), the state says it
-// shows no change, in place of how many cases changed, and the next line
+// shows no change, in place of how many hypercases changed, and the next line
 // says why. The link to opts.ViewURL follows, where it is given, then the
 // revisions and the corpus root. These lines are the report's head.
 // Where opts.ViewURL is given, the report is its head alone, since the
 // view shows the details, and opts.MaxBytes is not read.
 // Otherwise the details come next, each section folded in a details element:
-// the cases the run fails at B, each with its outcome and the gap that marks
+// the hypercases the run fails at B, each with its outcome and the gap that marks
 // it, labelled a closed gap where its test passed; the known gaps closed, each
-// with its case and its gap at A, both lists naming the base's variant/* line
-// where it marks the case; the variants whose own gap changed, each with how it
+// with its hypercase and its gap at A, both lists naming the base's variant/* line
+// where it marks the hypercase; the variants whose own gap changed, each with how it
 // changed, labelled a known, a closed or an unrecorded gap, and its text, at B,
 // or at A for a gap removed; the corpus checks whose findings changed, each
 // with its findings only at A, marked -, then those only at B, marked +; the
-// problems at B, then those at A; the ranked changes to the cases at A, under a
-// heading for each rank, each case a list item with its outcomes, and under it
+// problems at B, then those at A; the ranked changes to the hypercases at A, under a
+// heading for each rank, each hypercase a list item with its outcomes, and under it
 // its flaws, its gap at the revision its change is read at, labelled a closed
-// gap where its test passed there and a misplaced gap where the case ran
+// gap where its test passed there and a misplaced gap where the hypercase ran
 // nothing there, and named the base's variant/* line where that line marks it,
 // the known gap it closed, named so too, each of its files that changed, by
 // path, with how it changed and how many lines it adds and removes, or that it
 // is partly unaligned, and whether its reverse map changed too, or that its
 // reverse map alone changed, and how its inputs file changed; and last, the
-// cases that appeared, a line for each input naming the tests of its cases that
+// hypercases that appeared, a line for each input naming the tests of its hypercases that
 // no gap marks, each with its outcome's state where that isn't passed, and a
-// line for each case a gap marks, with its outcome and its gap, labelled and
-// named as a change's. It shows no line of a case's files or of their reverse
+// line for each hypercase a gap marks, with its outcome and its gap, labelled and
+// named as a change's. It shows no line of a hypercase's files or of their reverse
 // maps, since the change commits them, and leaves out the flaws and the files
-// of the cases that appeared, the input lines each file comes from, the
+// of the hypercases that appeared, the input lines each file comes from, the
 // matrices and the descriptions, which the HTML page shows.
 //
 // Where the whole report is longer than opts.MaxBytes, the details stop
-// before the first entry that doesn't fit, an entry being a case, an
-// input's cases that appeared, a problem, a check's findings, a known gap
+// before the first entry that doesn't fit, an entry being a hypercase, an
+// input's hypercases that appeared, a problem, a check's findings, a known gap
 // or a variant's gap, and a line says so, and that hypercase report writes
 // the whole report as an HTML page. WriteMarkdown fails, writing nothing,
 // where the state and that line alone are longer than the cap.
@@ -198,23 +198,23 @@ func (c mdCount) String() string {
 }
 
 // mdCounts returns the counts the state gives, in its order. The first
-// is the cases the run fails, which the state marks where there are any.
-// The cases changed are those that existed at A; those that appeared are
+// is the hypercases the run fails, which the state marks where there are any.
+// The hypercases changed are those that existed at A; those that appeared are
 // counted apart.
 // The problems at A are named for their revision, since they are not the
 // state the change leaves. Where the report read nothing at A, the state
-// says it shows no change, in place of how many cases changed.
+// says it shows no change, in place of how many hypercases changed.
 func (r *Report) mdCounts() []mdCount {
 	atA := " at " + mdRev(r.A)
 	existing, appeared := r.split()
-	changed := mdCount{n: len(existing), one: "case changed", many: "cases changed", always: true}
+	changed := mdCount{n: len(existing), one: "hypercase changed", many: "hypercases changed", always: true}
 	if r.Unread != "" {
 		changed.phrase = "no change shown"
 	}
 	return []mdCount{
-		{n: len(r.failing()), one: "case fails", many: "cases fail", always: true},
+		{n: len(r.failing()), one: "hypercase fails", many: "hypercases fail", always: true},
 		changed,
-		{n: len(appeared), one: "case appeared", many: "cases appeared"},
+		{n: len(appeared), one: "hypercase appeared", many: "hypercases appeared"},
 		{n: len(r.closed()), one: "known gap closed", many: "known gaps closed"},
 		{n: len(r.VariantGaps), one: "variant's gap changed", many: "variants' gaps changed"},
 		{n: len(r.Findings), one: "corpus check's findings changed", many: "corpus checks' findings changed"},
@@ -234,20 +234,20 @@ func (r *Report) problemsAt(b bool) []Problem {
 	return out
 }
 
-// A failure is a case the run fails at B, with its input.
+// A failure is a hypercase the run fails at B, with its input.
 type failure struct {
 	input string
-	Case
+	Hypercase
 }
 
-// failing returns the cases the run fails at B, in the matrices' order.
+// failing returns the hypercases the run fails at B, in the matrices' order.
 func (r *Report) failing() []failure {
 	var out []failure
 	for _, m := range r.Matrices {
 		for _, row := range m.Rows {
-			for _, c := range row.Cases {
+			for _, c := range row.Hypercases {
 				if c.Fails {
-					out = append(out, failure{input: row.Input, Case: c})
+					out = append(out, failure{input: row.Input, Hypercase: c})
 				}
 			}
 		}
@@ -255,8 +255,8 @@ func (r *Report) failing() []failure {
 	return out
 }
 
-// split returns the changes to cases that existed at A, in rank order,
-// and the cases that appeared, in the inputs' order.
+// split returns the changes to hypercases that existed at A, in rank order,
+// and the hypercases that appeared, in the inputs' order.
 func (r *Report) split() (existing, appeared []Change) {
 	for _, ch := range r.Changes {
 		if ch.Rank == Appeared {
@@ -393,12 +393,12 @@ func (r *Report) mdSections() []mdSection {
 	return out
 }
 
-// mdAppeared returns the cases of one input that appeared as an entry: a
-// line naming the input and the tests of its cases that no gap
+// mdAppeared returns the hypercases of one input that appeared as an entry: a
+// line naming the input and the tests of its hypercases that no gap
 // marks, where there are any, each with its outcome's state where that
-// isn't passed, then a line for each case a gap marks, with its
+// isn't passed, then a line for each hypercase a gap marks, with its
 // outcome and its gap, labelled as a change labels it. It leaves out the
-// cases' flaws and files, which the change commits.
+// hypercases' flaws and files, which the change commits.
 func mdAppeared(chs []Change) string {
 	var b strings.Builder
 	var tests []string
@@ -433,7 +433,7 @@ func mdAppeared(chs []Change) string {
 	return b.String()
 }
 
-// mdChange returns a change as an entry: a list item naming its case and
+// mdChange returns a change as an entry: a list item naming its hypercase and
 // its outcomes, with an item under it for each of its flaws, its gap,
 // the known gap it closed, each of its files that changed, with
 // how it changed, how many lines it adds and removes and whether its

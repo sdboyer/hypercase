@@ -3,7 +3,7 @@ $ go test  # echo
         echo: Does what the input's do/ tree says.
         echo failed:
           the fixture's database won't start
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/fatal
@@ -16,7 +16,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
         echo: Does what the input's do/ tree says.
         echo failed:
           the fixture's database won't start
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/fatal

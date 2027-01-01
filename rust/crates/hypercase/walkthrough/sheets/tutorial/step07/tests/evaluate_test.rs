@@ -30,7 +30,7 @@ fn registration() -> Registration {
         circular().into(),
         sheet_type().into(),
         cells_type().into(),
-        // Own registers parse so this package runs and records its cases.
+        // Own registers parse so this package runs and records its hypercases.
         hypercase::own([parse().into()]).into(),
         evaluate().into(),
     ]);

@@ -12,7 +12,7 @@ import (
 )
 
 // rangesModule returns a module as module does, with the archives as they
-// are given: a case holds the inputs file it is given, or none.
+// are given: a hypercase holds the inputs file it is given, or none.
 func rangesModule(archives map[string]string) map[string]string {
 	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", regPath("."): regIn(".", moduleRegistry())}
 	for name, data := range archives {
@@ -21,20 +21,20 @@ func rangesModule(archives map[string]string) map[string]string {
 	return files
 }
 
-// TestRangesRank: a case whose files are the same and whose inputs file
+// TestRangesRank: a hypercase whose files are the same and whose inputs file
 // differs, byte for byte, ranks ranges changed, after bytes changed. Under
 // a file both revisions map, the lines of its map that only one holds are
 // listed, A's marked - and B's +, whether its bytes changed or not, and in
-// a case of any rank; an added or removed file lists none. The inputs file
+// a hypercase of any rank; an added or removed file lists none. The inputs file
 // is never listed as a file.
 //
 // What the report can't read is a problem at its revision: an inputs file
-// that doesn't parse, whose case ranks on its bytes and lists no ranges; a
-// case that ran with none; one beside a case that didn't run, whose maps
-// it shows none of; a file it maps that the case lacks; and a file of the
-// case it doesn't map, but its failure file, which no inputs file maps. A
+// that doesn't parse, whose hypercase ranks on its bytes and lists no ranges; a
+// hypercase that ran with none; one beside a hypercase that didn't run, whose maps
+// it shows none of; a file it maps that the hypercase lacks; and a file of the
+// hypercase it doesn't map, but its failure file, which no inputs file maps. A
 // product the report leaves out is a problem, and its maps are neither
-// files the case lacks nor compared: a change to them alone ranks no case.
+// files the hypercase lacks nor compared: a change to them alone ranks no hypercase.
 func TestRangesRank(t *testing.T) {
 	t.Parallel()
 	const head = "An input.\n-- in/sheet/A1 --\n1\n"
@@ -46,12 +46,12 @@ func TestRangesRank(t *testing.T) {
 	const failed = "-- out/calc/go/failure --\nthe sum is wrong\n-- out/calc/go/outcome --\nfailed\n-- out/calc/go/stdout.txt --\n1\n"
 	const x = "testdata/sheet/x.txtar, out/calc/"
 	noInputs := func(state string) string {
-		return x + ": the case is " + state + ", and has no inputs file, which every case that ran has. So the report shows no ranges for its files."
+		return x + ": the hypercase is " + state + ", and has no inputs file, which every hypercase that ran has. So the report shows no ranges for its files."
 	}
 	// A product of calc, which no registry declares a file morphism, in
 	// the harness directory, where no update writes it.
 	const product = "-- via/calc/go/sheet/A1 --\n4\n"
-	const leftOut = "testdata/hypercase/go/_top/sheet/x.hypercase/via/calc/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it."
+	const leftOut = "testdata/hypercase/go/_top/sheet/x.hypercase/via/calc/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its hypercase's product. Delete it, or run hypercase strip, which removes it."
 	productMap := func(stdout, via string) string {
 		return inputs("stdout.txt\n  " + stdout + "\nvia/calc/sheet/A1\n  " + via + "\n")
 	}
@@ -131,21 +131,21 @@ func TestRangesRank(t *testing.T) {
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/B1\n  in/sheet/A1\n") + passed("1"),
 			want: "ranges changed\n  sheet/x calc/go: passed\n",
-			text: [2]string{"", x + "inputs: the inputs file can't be read: it isn't as Format writes it: its files, or a file's ranges, are out of order, or two of a file's ranges are one. So the report shows no ranges for the case's files."},
+			text: [2]string{"", x + "inputs: the inputs file can't be read: it isn't as Format writes it: its files, or a file's ranges, are out of order, or two of a file's ranges are one. So the report shows no ranges for the hypercase's files."},
 		},
 		{
-			name: "a file the map names and the case lacks",
+			name: "a file the map names and the hypercase lacks",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/A1\nvalues.txt\n") + passed("1"),
 			want: "ranges changed\n  sheet/x calc/go: passed\n",
-			text: [2]string{"", x + "inputs: the inputs file maps values.txt, and the case has no such file."},
+			text: [2]string{"", x + "inputs: the inputs file maps values.txt, and the hypercase has no such file."},
 		},
 		{
-			name: "a file of the case the map doesn't name",
+			name: "a file of the hypercase the map doesn't name",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("") + passed("2"),
 			want: "bytes changed\n  sheet/x calc/go: passed\n    stdout.txt changed\n",
-			text: [2]string{"", x + "inputs: the inputs file doesn't map stdout.txt, a file of the case, so the report shows no ranges for it."},
+			text: [2]string{"", x + "inputs: the inputs file doesn't map stdout.txt, a file of the hypercase, so the report shows no ranges for it."},
 		},
 		{
 			name: "a failure file, which the map doesn't name",
@@ -154,23 +154,23 @@ func TestRangesRank(t *testing.T) {
 			want: "ranges changed\n  sheet/x calc/go: failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 		},
 		{
-			name: "an inputs file beside a case that didn't run",
+			name: "an inputs file beside a hypercase that didn't run",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + "-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/stdout.txt --\n1\n",
 			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + "-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/stdout.txt --\n1\n",
 			want: "ranges changed\n  sheet/x calc/go: skipped no formulas\n",
 			text: [2]string{
-				x + "inputs: the case is skipped, and a case that didn't run has no inputs file, so the report shows no ranges from it.",
-				x + "inputs: the case is skipped, and a case that didn't run has no inputs file, so the report shows no ranges from it.",
+				x + "inputs: the hypercase is skipped, and a hypercase that didn't run has no inputs file, so the report shows no ranges from it.",
+				x + "inputs: the hypercase is skipped, and a hypercase that didn't run has no inputs file, so the report shows no ranges from it.",
 			},
 		},
 		{
-			name: "an inputs file with no outcome file is no case's",
+			name: "an inputs file with no outcome file is no hypercase's",
 			a:    head + inputs(""),
 			b:    head + inputs("stdout.txt\n"),
 			want: "",
 			text: [2]string{
-				x + ": the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.",
-				x + ": the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.",
+				x + ": the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.",
+				x + ": the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.",
 			},
 		},
 	} {
@@ -188,21 +188,21 @@ func TestRangesRank(t *testing.T) {
 	}
 }
 
-// TestRangesNoProbeSkipped: a case whose outcome says skipped, in a test
-// that skips no case (evaluate, whose suite records no probe), is one the
-// run runs, so the report reads its inputs file as a case's that ran, and
+// TestRangesNoProbeSkipped: a hypercase whose outcome says skipped, in a test
+// that skips no hypercase (evaluate, whose suite records no probe), is one the
+// run runs, so the report reads its inputs file as a hypercase's that ran, and
 // shows its ranges, and records a problem where it has none, saying why
 // the run runs it.
 func TestRangesNoProbeSkipped(t *testing.T) {
 	t.Parallel()
-	const head = "A case.\n-- in/sheet/A1 --\n1\n"
+	const head = "An input.\n-- in/sheet/A1 --\n1\n"
 	skipped := func(inputs, stdout string) string {
 		if inputs != "" {
 			inputs = "-- out/evaluate/go/inputs --\nstdout.txt\n  " + inputs + "\n"
 		}
 		return head + inputs + "-- out/evaluate/go/outcome --\nskipped no formulas\n-- out/evaluate/go/stdout.txt --\n" + stdout + "\n"
 	}
-	const none = "testdata/sheet/x.txtar, out/evaluate/: the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the report shows no ranges for its files."
+	const none = "testdata/sheet/x.txtar, out/evaluate/: the hypercase is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every hypercase a run runs has. So the report shows no ranges for its files."
 	for _, tt := range []struct {
 		name string
 		a, b string
@@ -236,18 +236,18 @@ func TestRangesNoProbeSkipped(t *testing.T) {
 }
 
 // TestRangesPage: the page ranks a change to ranges alone under its own
-// heading, marks the case so in the matrix, and lists under each file what
+// heading, marks the hypercase so in the matrix, and lists under each file what
 // changed in its map, after the file's diff where its bytes changed too.
 func TestRangesPage(t *testing.T) {
 	t.Parallel()
 	const head = "An input.\n-- in/sheet/A1 --\n1\n"
-	kase := func(lines, stdout string) string {
+	hc := func(lines, stdout string) string {
 		return head + "-- out/calc/go/inputs --\nstdout.txt\n" + lines + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n" + stdout + "\n"
 	}
 	g := gittest.New(t)
 	c := revisions(t, g,
-		rangesModule(map[string]string{"r": kase("  in/sheet/A1\n", "1"), "s": kase("  in/sheet/A1\n", "1")}),
-		rangesModule(map[string]string{"r": kase("  in/sheet/A1:1-1\n", "1"), "s": kase("  all inputs\n", "2")}))
+		rangesModule(map[string]string{"r": hc("  in/sheet/A1\n", "1"), "s": hc("  in/sheet/A1\n", "1")}),
+		rangesModule(map[string]string{"r": hc("  in/sheet/A1:1-1\n", "1"), "s": hc("  all inputs\n", "2")}))
 	page := ok(t, g, "", "report", c[0], c[1])
 	changes := section(t, page, `<section id="changes">`, "</section>")
 	holds(t, "the changes", changes, `<h3 class="rank ranges-changed">ranges changed <span class="count">1</span></h3>`)
@@ -257,13 +257,13 @@ func TestRangesPage(t *testing.T) {
 	holds(t, "s calc's change", change(t, page, "sheet/s", "calc"),
 		`<pre class="diff"><span class="del">- 1</span><span class="add">&#43; 2</span></pre></details>`+"\n"+
 			`<pre class="ranges"><span class="del">- in/sheet/A1</span><span class="add">&#43; all inputs</span></pre>`+"\n"+`<details class="inputs">`)
-	_, cases := matrixRow(t, page, "sheet", "sheet/r")
-	holds(t, "r's calc", cases[0], `class="case s-passed ranges-changed"`, `<span class="badge">ranges changed</span>`)
+	_, hypercases := matrixRow(t, page, "sheet", "sheet/r")
+	holds(t, "r's calc", hypercases[0], `class="hypercase s-passed ranges-changed"`, `<span class="badge">ranges changed</span>`)
 	lacks(t, "the page", page, "<code>inputs</code>")
 }
 
-// TestRangesGenerated: over every pair of generated states of a case, each
-// an outcome, its one file's bytes and that file's reverse map, the case
+// TestRangesGenerated: over every pair of generated states of a hypercase, each
+// an outcome, its one file's bytes and that file's reverse map, the hypercase
 // ranks outcome changed where its outcome differs, bytes changed where
 // only its file does, ranges changed where only its inputs file does, and
 // is no change otherwise; and its file lists the lines of its map that

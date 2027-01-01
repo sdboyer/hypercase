@@ -58,11 +58,11 @@ var subtreeRegistrations = map[string]func(){
 	// changed.
 	"strip-b-nolist":  func() { stripB(exportType, own(evaluate, louder, exportCheck)) },
 	"strip-b-nocheck": func() { stripB(exportType, own(evaluate, list, louder)) },
-	"strip-a-list":    func() { chain(project, exportType, own(importMorphism, parse, resolve, casesCheck, list)) },
+	"strip-a-list":    func() { chain(project, exportType, own(importMorphism, parse, resolve, hypercasesCheck, list)) },
 
 	// The fixture strip's packages, each running its inputs at once.
 	"strip-a-concurrent": func() {
-		chain(project, hypercase.ConcurrentInputs(), exportType, own(importMorphism, parse, resolve, casesCheck))
+		chain(project, hypercase.ConcurrentInputs(), exportType, own(importMorphism, parse, resolve, hypercasesCheck))
 	},
 	"strip-b-concurrent": func() {
 		hypercase.Register(append([]any{project, hypercase.ConcurrentInputs(), scriptType, exportType, hypercase.Use(importMorphism, parse, resolve), own(evaluate, list, louder, exportCheck)}, chainFlaws...)...)
@@ -371,7 +371,7 @@ func TestUpdateWritesOnlyItsDirectory(t *testing.T) {
 // TestOutputsByteForByte: what an update writes is stored as the code made
 // it, byte for byte: a file with no final newline, one with a line shaped
 // like an archive's section marker, and one with CRLF line ends. That goes
-// for a case's outputs, a file morphism's product, and the inputs a
+// for a hypercase's outputs, a file morphism's product, and the inputs a
 // perturbation makes.
 func TestOutputsByteForByte(t *testing.T) {
 	t.Parallel()
@@ -415,10 +415,10 @@ func TestOutputsByteForByte(t *testing.T) {
 
 // TestOutputNames: an update writes what a run makes under any name a
 // test gives it, since it is a member of a packed file and not a file on
-// disk, and a normal run reads it back. Among a case's outputs: two names
+// disk, and a normal run reads it back. Among a hypercase's outputs: two names
 // that differ only in case, a name with a colon, one with an element
 // named .git, and one that starts with the prefix of hypercase's temp
-// files. A case whose output c.txt becomes c.txt/d, then c.txt again,
+// files. A hypercase whose output c.txt becomes c.txt/d, then c.txt again,
 // then C.txt, has the new one written at each update beside the old, which
 // the update leaves in place as an output the run no longer produces, and
 // the variant a perturbation makes of it has its inputs replaced.
@@ -438,7 +438,7 @@ func TestOutputNames(t *testing.T) {
 		for _, o := range outputs {
 			in += "-- in/do/out/" + o.name + " --\n" + o.data
 		}
-		s.write("testdata/script/names.txtar", []byte(in), "a case whose outputs have names no file on disk could have")
+		s.write("testdata/script/names.txtar", []byte(in), "a hypercase whose outputs have names no file on disk could have")
 		s.passes(s.update("nested"))
 		file := harnessDir(".") + "script/names.hypercase/out/echo/"
 		for _, o := range outputs {
@@ -636,7 +636,7 @@ func TestHarnessTouchesOnlyItsDirectory(t *testing.T) {
 // whose files of import the root package's harness directory has until
 // the root package's update deletes them. ./b reads import's files from
 // there, and leaves out those of a variant the archive no longer lists,
-// so its update, run before the root package's, runs no case of doubled
+// so its update, run before the root package's, runs no hypercase of doubled
 // and writes none of its files, and its normal run then runs none either
 // and passes. The root package's normal run fails on its stale entry, and
 // once its update deletes it, both normal runs pass.
@@ -673,7 +673,7 @@ func TestStaleVariantOfOwner(t *testing.T) {
 // longer lists, of a corpus check the package no longer registers, and of
 // a corpus the package registers no type of. A normal run fails on each,
 // naming the update. What decides is registration and the archives on
-// disk, so an update filtered to no input deletes the same. A file a case
+// disk, so an update filtered to no input deletes the same. A file a hypercase
 // no longer makes is no such file: the update leaves it, a normal run
 // reports it, and strip removes it.
 func TestStaleEntries(t *testing.T) {
@@ -740,7 +740,7 @@ func TestStaleEntries(t *testing.T) {
 				return []childRun{{"", "strip-a", true}, {"b", "strip-b-nocheck", true}}
 			},
 			gone: []string{"go/b/checks/products.txt"},
-			kept: []string{"go/" + topHarness + "/checks/cases.txt"},
+			kept: []string{"go/" + topHarness + "/checks/hypercases.txt"},
 		},
 		{
 			name: "left", why: "files a morphism, a test, a perturbation and a corpus no longer registered left",
@@ -799,7 +799,7 @@ func TestStaleEntries(t *testing.T) {
 		s.write(old, []byte("stale\n"), "an output list no longer makes")
 		s.run("b", "strip-b", true)
 		if !s.exists(old) {
-			t.Errorf("the update deleted %s, a file of a case that ran, which it leaves", old)
+			t.Errorf("the update deleted %s, a file of a hypercase that ran, which it leaves", old)
 		}
 		s.fails(s.run("b", "strip-b", false), "old.txt")
 		s.passes(s.strip())

@@ -4,15 +4,15 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
-use super::super::hypercase::hypercase_test::{
-    EMPTY_A, LOOP_A, PRICES_A, address, go_case, go_name, ranked, sheets,
+use super::super::case::case_test::{
+    EMPTY_A, LOOP_A, PRICES_A, address, go_hypercase, go_name, ranked, sheets,
 };
 use super::super::stages::stages_test::{grid, layouts};
 use super::super::{
-    BASE, Case, CaseChange, FileChange, FindingsChange, KIND_APPEARED, KIND_BYTES,
+    BASE, FileChange, FindingsChange, Hypercase, HypercaseChange, KIND_APPEARED, KIND_BYTES,
     KIND_DISAPPEARED, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, Model, PERTURBATION_VARIANT,
     Problem, Row, STAND_NONE, STAND_STOPPED, Segment, TODO_APPROVE, TODO_CLOSED, TODO_GAPS,
-    TODO_GROUP_MISSING, TODO_MISPLACED, TODO_NO_OUTCOME, TODO_PROBLEMS, Text, Todo, TodoCase,
+    TODO_GROUP_MISSING, TODO_MISPLACED, TODO_NO_OUTCOME, TODO_PROBLEMS, Text, Todo, TodoHypercase,
     compare, new_matrix,
 };
 use super::{Todoer, natural};
@@ -35,7 +35,7 @@ fn outline(td: &Todo) -> Vec<String> {
                 Some(issue) => out.push(format!("  {}", issue.text)),
                 None => out.push(format!("  {}", g.kind)),
             }
-            for c in &g.cases {
+            for c in &g.hypercases {
                 let mut id = c.address.clone();
                 if id.is_empty() && !c.test.is_empty() {
                     id = format!("{}#{} (no address)", c.input, c.test);
@@ -73,14 +73,14 @@ fn todo_of(mut m: Model) -> Todo {
     m.todo.expect("add_todo gives the model its to-do lists")
 }
 
-/// The to-do lists' case of an address, failing the test where they have
-/// none. Go: todoCase.
-fn todo_case<'t>(td: &'t Todo, address: &str) -> &'t TodoCase {
-    let cases = td.lists.iter().flat_map(|l| &l.groups);
-    cases
-        .flat_map(|g| &g.cases)
+/// The to-do lists' hypercase of an address, failing the test where they have
+/// none. Go: todoHypercase.
+fn todo_hypercase<'t>(td: &'t Todo, address: &str) -> &'t TodoHypercase {
+    let hypercases = td.lists.iter().flat_map(|l| &l.groups);
+    hypercases
+        .flat_map(|g| &g.hypercases)
         .find(|c| c.address == address)
-        .unwrap_or_else(|| panic!("the to-do lists have no case {address}"))
+        .unwrap_or_else(|| panic!("the to-do lists have no hypercase {address}"))
 }
 
 /// The text of a gap that names an issue, linked.
@@ -102,34 +102,34 @@ fn link(words: &str, issue: &str) -> Text {
     ])
 }
 
-/// The sheets model with a case of each list: csv/prices's calc passed, and
+/// The sheets model with a hypercase of each list: csv/prices's calc passed, and
 /// a gap marks it, a closed gap; divide's broken variant's resolve,
 /// where the input stopped, has a gap, which is misplaced; and known
 /// gaps on divide's evaluate, of #12, on empty's calc, of #3, and, as the
 /// model has it, on divide's looped variant's resolve, which links to no
-/// issue. Two problems: the misplaced gap's, and one of no case. Go:
+/// issue. Two problems: the misplaced gap's, and one of no hypercase. Go:
 /// sheetsTodo.
 fn sheets_todo() -> Model {
     let mut m = sheets();
-    let prices = &mut m.corpora[0].rows[0].cases[2];
+    let prices = &mut m.corpora[0].rows[0].hypercases[2];
     prices.gap = link("calc should refuse the empty row.", "#2");
     (prices.fails, prices.closed) = (true, true);
-    let broken = &mut m.corpora[2].rows[1].cases[1];
+    let broken = &mut m.corpora[2].rows[1].hypercases[1];
     broken.gap = link("resolve should see the broken cell.", "#5");
     broken.misplaced = true;
-    let divide = &mut m.corpora[2].rows[0].cases[4];
+    let divide = &mut m.corpora[2].rows[0].hypercases[4];
     (divide.state, divide.outcome) = ("failed".to_owned(), "failed".to_owned());
     divide.known_gap = true;
     divide.gap = link("evaluate should divide.", "#12");
-    let empty = &mut m.corpora[2].rows[4].cases[2];
+    let empty = &mut m.corpora[2].rows[4].hypercases[2];
     (empty.state, empty.outcome) = ("failed".to_owned(), "failed".to_owned());
     empty.known_gap = true;
     empty.gap = link("calc should sum nothing to 0.", "#3");
     m.problems = vec![
         Problem {
             r#where: "testdata/sheet/divide.txtar, gaps, line 1".to_owned(),
-            msg: "the line marks a case that ran nothing".to_owned(),
-            case: "sheet/divide/variant/broken#resolve/go".to_owned(),
+            msg: "the line marks a hypercase that ran nothing".to_owned(),
+            hypercase: "sheet/divide/variant/broken#resolve/go".to_owned(),
         },
         Problem {
             r#where: "testdata/sheet/loop.txtar, out/calc/go/inputs".to_owned(),
@@ -140,14 +140,14 @@ fn sheets_todo() -> Model {
     m
 }
 
-/// Go: TestTodoLists. Without a base, the lists are the cases the run fails,
+/// Go: TestTodoLists. Without a base, the lists are the hypercases the run fails,
 /// grouped by state; the closed gaps; the misplaced gaps, each with where its
-/// gap is; the cases with no outcome, then the perturbations whose variant is
+/// gap is; the hypercases with no outcome, then the perturbations whose variant is
 /// missing, each once; the problems that aren't a misplaced gap's; and the
 /// known gaps by issue, in natural order, those that link to none last. Each
 /// list is in the matrix's order, and a list with nothing in it is left out. A
-/// case with no outcome has no address, even where a gap marks it, as
-/// grid/wide's evaluate, since a page opens no case its member doesn't.
+/// hypercase with no outcome has no address, even where a gap marks it, as
+/// grid/wide's evaluate, since a page opens no hypercase its member doesn't.
 #[test]
 fn test_todo_lists() {
     let td = todo_of(sheets_todo());
@@ -182,21 +182,21 @@ fn test_todo_lists() {
         "    sheet/divide/perturbation/looped/go#resolve/go",
     ]);
     assert_eq!(outline(&td), want, "the to-do lists");
-    let c = todo_case(&td, "sheet/divide/variant/broken#resolve/go");
+    let c = todo_hypercase(&td, "sheet/divide/variant/broken#resolve/go");
     assert!(
         c.r#where == "testdata/sheet/divide.txtar, gaps, line 1"
             && c.issue.as_ref().is_some_and(|i| i.text == "#5")
             && c.standing == STAND_STOPPED,
-        "the misplaced gap's case {c:?}, want its gap's place, its issue #5 and its standing stopped"
+        "the misplaced gap's hypercase {c:?}, want its gap's place, its issue #5 and its standing stopped"
     );
-    let c = todo_case(&td, "csv/prices#calc/go");
+    let c = todo_hypercase(&td, "csv/prices#calc/go");
     assert!(
         c.issue
             .as_ref()
             .is_some_and(|i| i.url == "https://example.com/2")
             && c.name == "csv/prices"
             && c.kind == BASE,
-        "the closed gap's case {c:?}, want its issue #2, its input csv/prices and its base"
+        "the closed gap's hypercase {c:?}, want its issue #2, its input csv/prices and its base"
     );
 }
 
@@ -263,7 +263,7 @@ fn test_todo_variant_gaps() {
         "the to-do lists"
     );
     for l in td.lists.iter().filter(|l| l.kind == TODO_CLOSED) {
-        for c in l.groups.iter().flat_map(|g| &g.cases) {
+        for c in l.groups.iter().flat_map(|g| &g.hypercases) {
             if c.input == "sheet/loop/perturbation/looped/go" {
                 assert!(
                     c.issue.as_ref().is_some_and(|i| i.text == "#7")
@@ -282,15 +282,15 @@ fn test_todo_variant_gaps() {
 fn test_todo_nothing() {
     let mut m = grid();
     for r in &mut m.corpora[0].rows {
-        r.cases = ["a", "b", "c"]
+        r.hypercases = ["a", "b", "c"]
             .iter()
             .map(|test| {
-                go_case(Case {
+                go_hypercase(Hypercase {
                     test: (*test).to_owned(),
                     present: true,
                     outcome: "passed".to_owned(),
                     state: "passed".to_owned(),
-                    ..Case::default()
+                    ..Hypercase::default()
                 })
             })
             .collect();
@@ -303,9 +303,9 @@ fn test_todo_nothing() {
     );
 }
 
-/// Go: TestTodoNav. Each case a page opens has the cases before it and
+/// Go: TestTodoNav. Each hypercase a page opens has the hypercases before it and
 /// after it, across every list, in the lists' order; one with no address,
-/// as a missing variant or a case with no outcome, is passed over.
+/// as a missing variant or a hypercase with no outcome, is passed over.
 #[test]
 fn test_todo_nav() {
     let td = todo_of(sheets_todo());
@@ -314,7 +314,7 @@ fn test_todo_nav() {
         .lists
         .iter()
         .flat_map(|l| &l.groups)
-        .flat_map(|g| &g.cases)
+        .flat_map(|g| &g.hypercases)
     {
         if !c.address.is_empty() {
             got.push([c.prev.as_str(), c.address.as_str(), c.next.as_str()]);
@@ -361,15 +361,15 @@ fn test_todo_nav() {
             "",
         ],
     ];
-    assert_eq!(got, want, "the cases before and after each");
+    assert_eq!(got, want, "the hypercases before and after each");
 }
 
-/// Go: TestTodoHandles. A case opens with its left handle on what its test
+/// Go: TestTodoHandles. A hypercase opens with its left handle on what its test
 /// received, the stage just before the test's, and its right on its output,
 /// the test's stage: a suite after a file morphism, on the morphism's
 /// stage; a value morphism on the input, or the variant; and a file
 /// morphism on the stage before its own, which has its product and its
-/// case's own files alike.
+/// hypercase's own files alike.
 #[test]
 fn test_todo_handles() {
     let mut m = layouts();
@@ -392,13 +392,13 @@ fn test_todo_handles() {
             "out/format/go",
         ),
         ("sheet/divide", "layout", "out/parse/go", "out/layout/go"),
-        ("sheet/divide/variant/wide", "render", "", ""), // no such case
+        ("sheet/divide/variant/wide", "render", "", ""), // no such hypercase
     ];
     for (input, test, l, r) in cases {
-        let tc = TodoCase {
+        let tc = TodoHypercase {
             input: input.to_owned(),
             test: go_name(test),
-            ..TodoCase::default()
+            ..TodoHypercase::default()
         };
         assert_eq!(
             tt.judge(&tc),
@@ -408,21 +408,21 @@ fn test_todo_handles() {
     }
 }
 
-/// Go: TestTodoApprove. Given a base, the cases that changed are to
-/// approve, grouped by their kind of change, the new cases first, each
-/// group in the changes' order; a case that changed and that the run fails
+/// Go: TestTodoApprove. Given a base, the hypercases that changed are to
+/// approve, grouped by their kind of change, the new hypercases first, each
+/// group in the changes' order; a hypercase that changed and that the run fails
 /// is failing, not to approve; a perturbation's decline that changed is one
 /// item, under every test it changed in, in the changes' order, which opens
-/// no case; and the corpus checks whose findings changed are a list of
+/// no hypercase; and the corpus checks whose findings changed are a list of
 /// their own, after.
 #[test]
 fn test_todo_approve() {
     let (base, mut head) = (sheets(), sheets());
     // renamed declines divide for another reason.
     head.archives[0].sections[6].data = "the base's last row is full\n".to_owned();
-    // Each case keeps its outcome; the report ranks some changed.
+    // Each hypercase keeps its outcome; the report ranks some changed.
     let changes = [
-        vec![CaseChange {
+        vec![HypercaseChange {
             input: "csv/prices".to_owned(),
             test: go_name("calc"),
             rank: KIND_BYTES.to_owned(),
@@ -431,7 +431,7 @@ fn test_todo_approve() {
                 how: "changed".to_owned(),
                 ..FileChange::default()
             }],
-            ..CaseChange::default()
+            ..HypercaseChange::default()
         }],
         ranked(KIND_OUTCOME, "sheet/loop", &["calc"]), // which the run fails
         ranked(KIND_APPEARED, "sheet/divide", &["parse"]),
@@ -474,7 +474,7 @@ fn test_todo_approve() {
         got.starts_with(&want),
         "the to-do lists given a base\n got {got:?}\nwant them to start {want:?}"
     );
-    let c = todo_case(&td, "csv/prices#calc/go");
+    let c = todo_hypercase(&td, "csv/prices#calc/go");
     assert_eq!(
         (c.l.as_str(), c.r.as_str()),
         ("out/import/go", "out/calc/go"),
@@ -482,16 +482,16 @@ fn test_todo_approve() {
     );
 }
 
-/// The addresses of the cases a list of a kind has.
+/// The addresses of the hypercases a list of a kind has.
 fn addresses_in(td: &Todo, kind: &str) -> BTreeSet<String> {
     let lists = td.lists.iter().filter(|l| l.kind == kind);
-    let cases = lists.flat_map(|l| &l.groups).flat_map(|g| &g.cases);
-    cases.map(|c| c.address.clone()).collect()
+    let hypercases = lists.flat_map(|l| &l.groups).flat_map(|g| &g.hypercases);
+    hypercases.map(|c| c.address.clone()).collect()
 }
 
-/// Go: TestTodoApproveTaken. Given a base, a case that changed and that a
+/// Go: TestTodoApproveTaken. Given a base, a hypercase that changed and that a
 /// list before approve takes is only in that list: a gap added to a
-/// case that passed is a closed gap, and one added to a case that ran
+/// hypercase that passed is a closed gap, and one added to a hypercase that ran
 /// nothing is misplaced.
 #[test]
 fn test_todo_approve_taken() {
@@ -507,12 +507,12 @@ fn test_todo_approve_taken() {
             !approve.contains(address),
             "{address} is to approve, and {taker} takes it"
         );
-        todo_case(&td, address);
+        todo_hypercase(&td, address);
     }
 }
 
 /// Go: TestTodoUnplaced. Given a base, the report's changed hypercases that the
-/// matrix doesn't show are a list of their own, after the cases to approve, so
+/// matrix doesn't show are a list of their own, after the hypercases to approve, so
 /// a change that only they have still leaves something to do.
 #[test]
 fn test_todo_unplaced() {
@@ -541,8 +541,8 @@ fn test_todo_problems_kept() {
     let mut m = sheets_todo();
     let ghost = Problem {
         r#where: "testdata/sheet/ghost.txtar, gaps, line 1".to_owned(),
-        msg: "the line marks a case that ran nothing".to_owned(),
-        case: "sheet/ghost#calc/go".to_owned(),
+        msg: "the line marks a hypercase that ran nothing".to_owned(),
+        hypercase: "sheet/ghost#calc/go".to_owned(),
     };
     m.problems.push(ghost.clone());
     let td = todo_of(m);
@@ -568,9 +568,9 @@ fn test_todo_keys() {
     head.archives[0].sections[6].data = "the base's last row is full\n".to_owned();
     let mut ch = compare(&base, &head, &[]);
     // renamed's change under evaluate is of another kind.
-    for hc in &mut ch.hypercases {
-        for mc in &mut hc.members {
-            if hc.test == "evaluate/go" && mc.input == "sheet/divide/perturbation/renamed/go" {
+    for cc in &mut ch.cases {
+        for mc in &mut cc.members {
+            if cc.test == "evaluate/go" && mc.input == "sheet/divide/perturbation/renamed/go" {
                 mc.kinds = strs(&[KIND_STANDING]);
             }
         }
@@ -581,7 +581,7 @@ fn test_todo_keys() {
         let mut keys = BTreeSet::new();
         let mut renamed = 0;
         for l in &td.lists {
-            for c in l.groups.iter().flat_map(|g| &g.cases) {
+            for c in l.groups.iter().flat_map(|g| &g.hypercases) {
                 assert!(
                     !c.key.is_empty()
                         && !keys.contains(&c.key)
@@ -609,8 +609,8 @@ fn test_todo_keys() {
 }
 
 /// Go: TestTodoMissingTakes. A perturbation whose variant is missing takes
-/// every change of its variant, which is no case to approve. Its item, of
-/// no case, is keyed by its list, its group and the variant's address.
+/// every change of its variant, which is no hypercase to approve. Its item, of
+/// no hypercase, is keyed by its list, its group and the variant's address.
 #[test]
 fn test_todo_missing_takes() {
     const SPILL: &str = "sheet/divide/perturbation/spill/go";
@@ -623,7 +623,7 @@ fn test_todo_missing_takes() {
     let td = todo_of(head);
     for l in &td.lists {
         for g in &l.groups {
-            for c in &g.cases {
+            for c in &g.hypercases {
                 if c.input != SPILL {
                     continue;
                 }
@@ -645,7 +645,7 @@ fn test_todo_missing_takes() {
     }
 }
 
-/// Go: TestTodoUnreached. A case of a hypercase whose corpus doesn't reach
+/// Go: TestTodoUnreached. A hypercase of a Case whose corpus doesn't reach
 /// its test is in no list, though it failed, as the matrix counts it in
 /// none.
 #[test]
@@ -657,18 +657,20 @@ fn test_todo_unreached() {
         "the test needs grid/wide, of a corpus that doesn't reach calc; the fixture has {}",
         m.corpora[1].rows[0].input
     );
-    m.corpora[1].rows[0].cases.push(go_case(Case {
-        test: "calc".to_owned(),
-        present: true,
-        outcome: "failed".to_owned(),
-        state: "failed".to_owned(),
-        fails: true,
-        address: "grid/wide#calc/go".to_owned(),
-        ..Case::default()
-    }));
+    m.corpora[1].rows[0]
+        .hypercases
+        .push(go_hypercase(Hypercase {
+            test: "calc".to_owned(),
+            present: true,
+            outcome: "failed".to_owned(),
+            state: "failed".to_owned(),
+            fails: true,
+            address: "grid/wide#calc/go".to_owned(),
+            ..Hypercase::default()
+        }));
     let td = todo_of(m);
     for l in &td.lists {
-        for c in l.groups.iter().flat_map(|g| &g.cases) {
+        for c in l.groups.iter().flat_map(|g| &g.hypercases) {
             assert!(
                 c.input != "grid/wide" || c.test != "calc/go",
                 "grid/wide × calc, unreached, is in {}",
@@ -678,7 +680,7 @@ fn test_todo_unreached() {
     }
 }
 
-/// Given a base, each change of a case of an input only the base has names
+/// Given a base, each change of a hypercase of an input only the base has names
 /// the input as the changes' gone inputs do: csv/prices, which the head
 /// lacks, is csv/prices in each of its changes. Not in Go's tests.
 #[test]
@@ -688,9 +690,9 @@ fn test_todo_gone_input_name() {
     head.archives.retain(|a| a.path != PRICES_A);
     head.changes = Some(compare(&base, &head, &[]));
     let td = todo_of(head);
-    let cases = td.lists.iter().flat_map(|l| &l.groups);
-    let got: Vec<(&str, &str)> = cases
-        .flat_map(|g| &g.cases)
+    let hypercases = td.lists.iter().flat_map(|l| &l.groups);
+    let got: Vec<(&str, &str)> = hypercases
+        .flat_map(|g| &g.hypercases)
         .filter(|c| c.archive == PRICES_A)
         .map(|c| (c.address.as_str(), c.name.as_str()))
         .collect();
@@ -710,10 +712,10 @@ fn test_todo_misplaced_no_problem() {
     let mut m = sheets_todo();
     m.problems = Vec::new();
     let td = todo_of(m);
-    let c = todo_case(&td, "sheet/divide/variant/broken#resolve/go");
+    let c = todo_hypercase(&td, "sheet/divide/variant/broken#resolve/go");
     assert!(
         c.r#where.is_empty() && c.issue.as_ref().is_some_and(|i| i.text == "#5"),
-        "the misplaced gap's case {c:?}, want its issue #5 and no place"
+        "the misplaced gap's hypercase {c:?}, want its issue #5 and no place"
     );
 }
 
@@ -724,10 +726,10 @@ fn test_todo_misplaced_no_problem() {
 #[test]
 fn test_todo_gaps_same_text() {
     let mut m = sheets_todo();
-    let empty = &mut m.corpora[2].rows[4].cases[2];
+    let empty = &mut m.corpora[2].rows[4].hypercases[2];
     empty.gap = link("calc should sum nothing to 0.", "#3");
     empty.gap.0[1].url = "https://example.com/a/3".to_owned();
-    let divide = &mut m.corpora[2].rows[0].cases[4];
+    let divide = &mut m.corpora[2].rows[0].hypercases[4];
     divide.gap = link("evaluate should divide.", "#3");
     divide.gap.0[1].url = "https://example.com/b/3".to_owned();
     let td = todo_of(m);
@@ -741,7 +743,10 @@ fn test_todo_gaps_same_text() {
         .iter()
         .map(|g| {
             let url = g.issue.as_ref().map(|i| i.url.as_str());
-            (url, g.cases.iter().map(|c| c.address.as_str()).collect())
+            (
+                url,
+                g.hypercases.iter().map(|c| c.address.as_str()).collect(),
+            )
         })
         .collect();
     let want = vec![

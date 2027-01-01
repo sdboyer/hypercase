@@ -188,7 +188,7 @@ pub fn unchecked_refusal(root: &str, lang: &str) -> String {
 #[allow(dead_code)]
 pub fn skipped_check(name: &str) -> String {
     format!(
-        "the corpus check {name} can't read its cases yet: the run refuses registries of the workspace-root corpus, and says why of each.\nThe workspace's update runs packages one after another, so a later package's update may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them."
+        "the corpus check {name} can't read its hypercases yet: the run refuses registries of the workspace-root corpus, and says why of each.\nThe workspace's update runs packages one after another, so a later package's update may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them."
     )
 }
 
@@ -197,6 +197,6 @@ pub fn skipped_check(name: &str) -> String {
 #[allow(dead_code)]
 pub fn refused_check(name: &str) -> String {
     format!(
-        "the corpus check {name} can't read its cases: the run refuses registries of the workspace-root corpus, and says why of each. No check runs, and an update writes no findings."
+        "the corpus check {name} can't read its hypercases: the run refuses registries of the workspace-root corpus, and says why of each. No check runs, and an update writes no findings."
     )
 }

@@ -100,7 +100,7 @@ func checkProductInputs(l *morphism) {
 // nothing in Inputs, a suite's, a morphism's, owned or used, and a file
 // morphism's product file's, each with the statements it may make; and,
 // when the project has no Positions, on the declarations that state
-// FromPositions, at once. Cases still run, and an update still writes their
+// FromPositions, at once. Hypercases still run, and an update still writes their
 // outputs, as after a missing description: so one run names every
 // declaration to edit.
 func (r *runner) checkStatements(t *testing.T) {
@@ -152,9 +152,9 @@ func (r *runner) checkStatements(t *testing.T) {
 // the update writes it: a base's files under in/; a variant's own files,
 // those its in/ sections hold, under the variant's in/, and the files it
 // keeps of the base's under in/; and, past a file morphism, every file of
-// the product the cases read under the morphism's via/. A range names
+// the product the hypercases read under the morphism's via/. A range names
 // each section as revmap.Written writes it, without the language of a
-// perturbation's variant or of a morphism's case.
+// perturbation's variant or of a morphism's hypercase.
 type origin struct {
 	view fs.FS
 	// files is the input whose sections commit the view's files but a
@@ -244,9 +244,9 @@ func (f rangeFault) says(r decl.Range, lines int) string {
 	case rangeInvalid:
 		return fmt.Sprintf("its Path, %q, is no valid slash path of a view: one that is unrooted, with no empty, . or .. element", r.Path)
 	case rangeDir:
-		return fmt.Sprintf("%s is a directory of the input view the case ran on, not a file", r.Path)
+		return fmt.Sprintf("%s is a directory of the input view the hypercase ran on, not a file", r.Path)
 	case rangeAbsent:
-		return fmt.Sprintf("the input view the case ran on has no file %s", r.Path)
+		return fmt.Sprintf("the input view the hypercase ran on has no file %s", r.Path)
 	case rangeNegative:
 		return fmt.Sprintf("its Start, %d, or its End, %d, is negative", r.Start, r.End)
 	case rangeHalf:
@@ -270,7 +270,7 @@ func lineWords(n int) string {
 	return fmt.Sprintf("%d lines", n)
 }
 
-// check checks a range against the view, the view the case ran on, never
+// check checks a range against the view, the view the hypercase ran on, never
 // the archive's bytes, and returns it as the inputs file records it, in
 // the section that commits its file, as section names it. When the view
 // has no such lines, it returns the fault, with the number of lines of
@@ -321,7 +321,7 @@ func lineCount(data []byte) int {
 	return n
 }
 
-// A mapped is one file a case's inputs file maps: rel, its path under
+// A mapped is one file a hypercase's inputs file maps: rel, its path under
 // out/<test>/<lang>/, or a file morphism's product file's under via/<morphism>/<lang>/;
 // section, the section that commits it; and the declaration it matches,
 // in a test's Outputs, or in the morphism's Product.
@@ -331,20 +331,20 @@ type mapped struct {
 	decl         decl.Output
 }
 
-// mapInputs computes a case's inputs file: for each of the case's files but
+// mapInputs computes a hypercase's inputs file: for each of the hypercase's files but
 // its outcome and its failure, and each file of a file morphism's product,
-// the ranges of the case's input view, from, it comes from, as its
-// declaration's Inputs states. from is the input view a morphism's case
-// runs its morphism on. lr is the run of a file morphism's case, and nil
+// the ranges of the hypercase's input view, from, it comes from, as its
+// declaration's Inputs states. from is the input view a morphism's hypercase
+// runs its morphism on. lr is the run of a file morphism's hypercase, and nil
 // for any other test.
 //
 // It returns the file's bytes, with ok, or leaves it unjudged: where a
-// file of the case is unjudged, a product file among them, so the map
+// file of the hypercase is unjudged, a product file among them, so the map
 // would leave it out; where a file's declaration states nothing, or
 // FromPositions in a project with no Positions, which fails the run, and
-// leaves the case's other files to the update; and where an Inputs or
+// leaves the hypercase's other files to the update; and where an Inputs or
 // Positions fails, which it reports in a note, and in fault, which keeps
-// an update from writing the case. A panic's error.txt, under
+// an update from writing the hypercase. A panic's error.txt, under
 // FromPositions, maps to no range: there is no error to find positions of.
 func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, files map[string][]byte, unjudged map[string]bool, out *called, lr *morphismRun) (data []byte, ok, fault bool) {
 	if len(unjudged) > 0 || lr != nil && len(lr.problems) > 0 {

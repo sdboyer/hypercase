@@ -10,8 +10,8 @@ import (
 )
 
 // viewChanges returns what changed from bs, the base's snapshot, to hs,
-// the head's, as the view's model has it: the cases' changes as the
-// report ranks them, each placed in its hypercase by view.Compare, the
+// the head's, as the view's model has it: the hypercases' changes as the
+// report ranks them, each placed in its Case by view.Compare, the
 // corpus checks' findings changes and the base's problems, as its model
 // gives them. bm and hm are the two snapshots' models.
 func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Changes {
@@ -25,15 +25,15 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 			ins[k.String()] = k.in
 		}
 	}
-	var cases []view.CaseChange
+	var hypercases []view.HypercaseChange
 	for _, c := range changes(bs, hs, flaws, links) {
-		cc := view.CaseChange{Input: c.Input, Test: c.Test, Rank: c.Rank.String(), Files: []view.FileChange{}, Inputs: c.Inputs}
+		hc := view.HypercaseChange{Input: c.Input, Test: c.Test, Rank: c.Rank.String(), Files: []view.FileChange{}, Inputs: c.Inputs}
 		for _, f := range c.Files {
-			cc.Files = append(cc.Files, viewFile(f, ins[c.Input], c.testID))
+			hc.Files = append(hc.Files, viewFile(f, ins[c.Input], c.testID))
 		}
-		cases = append(cases, cc)
+		hypercases = append(hypercases, hc)
 	}
-	ch := view.Compare(bm, hm, cases)
+	ch := view.Compare(bm, hm, hypercases)
 	hm.AddSince(bm)
 	for _, f := range findingsChanges(bs, hs, links) {
 		ch.Findings = append(ch.Findings, view.FindingsChange{
@@ -45,7 +45,7 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 	return ch
 }
 
-// viewFile returns a changed file of a case of the input in as the model
+// viewFile returns a changed file of a hypercase of the input in as the model
 // has it, with the archive section that contains it: the input's
 // out/<test>/<lang>/ member of it, or, for its product's, its
 // via/<test>/<lang>/ member. A product's file's path is under

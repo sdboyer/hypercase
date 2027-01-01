@@ -9,7 +9,7 @@
 //! the page reads, but the highlighting of its sections, which the page
 //! derives from it.
 //!
-//! Every field is derived from registries and cases: one revision's, and,
+//! Every field is derived from registries and hypercases: one revision's, and,
 //! for [`Model::changes`], a base revision's as well. Nothing in a Model is
 //! written by hand, and nothing in it depends on map iteration order, so
 //! one revision gives one Model, and one Model gives the same bytes.
@@ -24,17 +24,17 @@
 //! each byte that starts no character, which the JSON writes as the
 //! character itself, where Go writes the escape `\ufffd`.
 
+mod case;
 mod changes;
 mod find;
-mod hypercase;
 mod model;
 pub mod page;
 mod stages;
 mod todo;
 
+pub use case::*;
 pub use changes::*;
 pub use find::*;
-pub use hypercase::*;
 pub use model::*;
 pub use stages::*;
 pub use todo::*;

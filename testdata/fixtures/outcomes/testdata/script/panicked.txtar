@@ -1,4 +1,4 @@
-echo panics, and a known gap marks the case.
+echo panics, and a known gap marks the hypercase.
 -- in/do/panic --
 boom
 -- gaps --

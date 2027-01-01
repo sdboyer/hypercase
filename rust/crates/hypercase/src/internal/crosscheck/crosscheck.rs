@@ -36,7 +36,7 @@ pub(crate) fn r#match<'a>(pattern: &str, name: &'a str) -> Option<&'a str> {
 
 /// The groups of tests a cross-check pairs, from its tests as it gives
 /// them, each a test's name or a pattern, and the tests there are. The
-/// cases of each group's tests of an input commit the same files.
+/// hypercases of each group's tests of an input commit the same files.
 ///
 /// Where the tests given are names, they are one group, in the order
 /// given. Where they are patterns, the first picks the tests: each test of
@@ -72,19 +72,19 @@ pub fn pairs(given: &[String], tests: &[String]) -> Vec<Vec<String>> {
 /// Differs, Unpaired and Exempt, strings, which [`Standing::as_str`] gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
-    /// Every test of the cross-check has a case of the input, and the cases
+    /// Every test of the cross-check has a hypercase of the input, and the hypercases
     /// commit the same files.
     Agrees,
-    /// Every test of the cross-check has a case of the input, and some file
+    /// Every test of the cross-check has a hypercase of the input, and some file
     /// is not the same in all of them.
     Differs,
-    /// Some tests of the cross-check have a case of the input and others
+    /// Some tests of the cross-check have a hypercase of the input and others
     /// have none.
     Unpaired,
-    /// Gaps leave fewer than two cases to compare: a gap marks the case of
-    /// one of the tests, or the perturbation's variant the case is on, which
+    /// Gaps leave fewer than two hypercases to compare: a gap marks the hypercase of
+    /// one of the tests, or the perturbation's variant the hypercase is on, which
     /// says that language's files are wrong, so the cross-check leaves the
-    /// case out, and fewer than two cases written remain that no gap marks.
+    /// hypercase out, and fewer than two hypercases written remain that no gap marks.
     /// Only the cross-check hypercase has built in, of a test's languages,
     /// has it.
     Exempt,
@@ -106,15 +106,15 @@ impl Standing {
 /// A cross-check's standing for one input, and its detail.
 ///
 /// `tests` are the cross-check's tests, in the cross-check's order. `files`
-/// has, for each test that has a case of the input, the files that case
-/// commits, by path under `out/<test>/<lang>/`. At least one test has a case.
+/// has, for each test that has a hypercase of the input, the files that hypercase
+/// commits, by path under `out/<test>/<lang>/`. At least one test has a hypercase.
 /// `only` lists the files the cross-check compares; when it is empty, the
 /// cross-check compares every file.
 ///
 /// For [`Standing::Differs`], the detail lists the files that are not the
-/// same in every case, sorted. A file that one case has and another lacks
+/// same in every hypercase, sorted. A file that one hypercase has and another lacks
 /// counts as different. For [`Standing::Unpaired`], it lists the tests
-/// that have no case, in the cross-check's order. For
+/// that have no hypercase, in the cross-check's order. For
 /// [`Standing::Agrees`], it is empty. Go: Compare, whose detail for Agrees
 /// is nil.
 pub fn compare(

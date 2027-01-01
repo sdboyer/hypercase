@@ -5,18 +5,18 @@
 //! revisions, read from the repository's object store.
 //!
 //! It reads registries, archives and corpus checks' findings files, never
-//! source code, and works from the cases' committed outcomes alone: a case
+//! source code, and works from the hypercases' committed outcomes alone: a hypercase
 //! exists at a revision when its outcome file does. It shows each corpus check
 //! whose findings changed, and each perturbation's variant whose own gap
-//! changed, and ranks the changes: changed outcomes first, then cases that
-//! disappeared, then cases whose files changed under the same outcome, then
-//! cases whose inputs file alone changed, then cases that appeared, each with a
+//! changed, and ranks the changes: changed outcomes first, then hypercases that
+//! disappeared, then hypercases whose files changed under the same outcome, then
+//! hypercases whose inputs file alone changed, then hypercases that appeared, each with a
 //! line diff of its files, what changed in their reverse maps, and the input
 //! lines they come from, and the known gap the change closed, where it closed
 //! one. It shows the matrix of each corpus at the second revision, each input
 //! with the flaws it states, and, for a perturbation's variant, the gap that
-//! marks it, each known gap on the case it marks, linked to its issue, and each
-//! case as the run judges it, as the view does; the descriptions of what the
+//! marks it, each known gap on the hypercase it marks, linked to its issue, and each
+//! hypercase as the run judges it, as the view does; the descriptions of what the
 //! registries and archives declare; and the problems it found, where it doesn't
 //! pick. It writes the report as an HTML page, as plain text, or as Markdown
 //! for a comment on a pull or merge request.

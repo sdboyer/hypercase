@@ -14,7 +14,7 @@ fn test_two_tests() {
         let mut s = sandbox("TestTwoTests", "two-tests");
         let r = s.normal("echo-shout", &[]);
         s.passes(&r);
-        // A change to what one test writes fails only its case.
+        // A change to what one test writes fails only its hypercase.
         let twice =
             String::from_utf8(s.read("testdata/script/twice.txtar")).expect("a UTF-8 archive");
         s.write(
@@ -37,9 +37,9 @@ fn test_two_tests() {
 }
 
 #[test]
-fn test_gap_marks_one_case() {
-    run("TestGapMarksOneCase", || {
-        let mut s = sandbox("TestGapMarksOneCase", "two-tests");
+fn test_gap_marks_one_hypercase() {
+    run("TestGapMarksOneHypercase", || {
+        let mut s = sandbox("TestGapMarksOneHypercase", "two-tests");
         let marked =
             String::from_utf8(s.read("testdata/script/gap.txtar")).expect("a UTF-8 archive");
         let marked = marked
@@ -58,12 +58,12 @@ fn test_gap_marks_one_case() {
             marked.as_bytes(),
             "both tests now print something else",
         );
-        let gap = r#"gaps, line 1, marks the case: "shout/rust A1 is SIX, not SIX!. Waits on sheets#11.""#;
+        let gap = r#"gaps, line 1, marks the hypercase: "shout/rust A1 is SIX, not SIX!. Waits on sheets#11.""#;
         let r = s.normal("echo-shout", &[]);
         s.fails(&r, &["out/echo/values.txt differs (-golden +got):", gap]);
         s.result(&r, "script/gap/echo", Status::Fail);
         s.result(&r, "script/gap/shout", Status::Fail);
-        // The update writes echo's case, and leaves shout's as committed.
+        // The update writes echo's hypercase, and leaves shout's as committed.
         let r = s.update("echo-shout", &[]);
         s.fails(&r, &[gap]);
         s.cat_input("testdata/script/gap.txtar");
@@ -103,12 +103,12 @@ fn test_probes() {
             "echo's probe says the input isn't for it: already serves 4",
             "echo's probe said the input isn't for it, and gave no reason.\nFix the probe: when it says no, it says why.",
             "out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas\nIf the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
-            "gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\nRemove the line, or fix the probe.",
-            "echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this case.",
+            "gaps, line 1, marks the hypercase, and echo's probe says the input isn't for it: no formulas\nRemove the line, or fix the probe.",
+            "echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this hypercase.",
         ];
-        // A skipped case isn't run, so its test can't fail: no states
+        // A skipped hypercase isn't run, so its test can't fail: no states
         // circular, which echo's test reads, and echo didn't run to err.
-        let cases = |s: &mut Sandbox, r: &Run| {
+        let hypercases = |s: &mut Sandbox, r: &Run| {
             s.result(r, "script/no/echo", Status::Skip);
             s.result(r, "script/noreason/echo", Status::Fail);
         };
@@ -116,10 +116,10 @@ fn test_probes() {
         let r = s.normal("probe", &[]);
         s.fails(&r, &want);
         s.result(&r, "script/yes/echo", Status::Pass);
-        cases(&mut s, &r);
+        hypercases(&mut s, &r);
         let r = s.update("probe", &[]);
         s.fails(&r, &want);
-        cases(&mut s, &r);
+        hypercases(&mut s, &r);
         s.same("testdata/script/stale.txtar", &stale);
         s.same("testdata/script/no.txtar", &no);
         s.same("testdata/script/panics.txtar", &panics);
@@ -132,7 +132,7 @@ fn test_probes() {
         s.write(
             "testdata/script/panics.txtar",
             &marked,
-            "mark the case as a known gap",
+            "mark the hypercase as a known gap",
         );
         let r = s.update("probe", &[]);
         s.result(&r, "script/panics/echo", Status::Pass);
@@ -209,7 +209,7 @@ fn test_applies_to_no_input() {
         s.result(&r, "script/b/echo", Status::Skip);
         let r = s.update("probe", &[]);
         s.fails(&r, &[want]);
-        // With the harness's filter leaving a case out, the verdict isn't
+        // With the harness's filter leaving a hypercase out, the verdict isn't
         // given.
         let r = s.normal("probe", &["script/a/"]);
         s.passes(&r);
@@ -219,7 +219,7 @@ fn test_applies_to_no_input() {
         let r = empty.normal("echo", &[]);
         empty.fails(
             &r,
-            &["the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose cases run.\nA suite that applies to no input checks nothing. Add an input it applies to."],
+            &["the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.\nA suite that applies to no input checks nothing. Add an input it applies to."],
         );
         s.take_steps(empty);
         s.done();
@@ -236,11 +236,11 @@ fn test_declared_outputs() {
             .map(|n| s.read(&format!("testdata/script/{n}.txtar")))
             .collect();
         let want = [
-            "out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.",
+            "out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this hypercase.",
             "out/echo/stdout.txt, which holds what the run wrote to stdout, is not declared.",
             "out/echo/stderr.txt, which holds what the run wrote to stderr, is not declared.",
             "out/echo/error.txt, which holds the error the test wrote, is not declared.",
-            "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this case.",
+            "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this hypercase.",
         ];
         let r = s.normal("narrow", &[]);
         s.fails(&r, &want);
@@ -355,7 +355,7 @@ fn test_registry() {
             &["testdata/hypercase/rust/_top/registry.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."],
         );
         s.lacks(&lost, &["testdata/hypercase/rust/_top can't be read"]);
-        // The registry holds what was registered, whichever cases the
+        // The registry holds what was registered, whichever hypercases the
         // harness's filter selects.
         let r = s.update("echo-shout", &["script/twice/shout"]);
         s.passes(&r);
@@ -401,7 +401,7 @@ fn test_registry() {
             &r,
             &[
                 "testdata/hypercase/rust/_top/registry.json differs from what the package registers (-committed +registered):",
-                "+       \"name\": \"cases\",\n        +       \"description\": \"Lists every case,",
+                "+       \"name\": \"hypercases\",\n        +       \"description\": \"Lists every hypercase,",
                 "+       \"name\": \"none\",\n        +       \"description\": \"Gives the findings it was declared with.\"",
             ],
         );

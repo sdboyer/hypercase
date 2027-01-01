@@ -10,7 +10,7 @@ use jenny::fs::{
 
 use crate::internal::dirs;
 
-/// A case's input view: a read-only file system holding files by slash
+/// A hypercase's input view: a read-only file system holding files by slash
 /// path, with the trees as its top-level directories. Directories are
 /// implied by the paths. Clones share the files, and no reader can change
 /// them. Go: the fs.FS that NewFS returns, a memFS.

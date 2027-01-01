@@ -206,9 +206,9 @@ table.hx td.lk-on-unpaired { outline-color: var(--gap); }
 .m-gap .dot::before, .dot.m-gap::before { content: "◆"; }
 .m-failed .dot, .dot.m-failed { color: var(--bad); }
 .m-failed .dot::before, .dot.m-failed::before { content: "✕"; font-weight: 700; }
-.m-nocase .dot { display: none; }
+.m-nohypercase .dot { display: none; }
 table.hx td.agg .nac, table.hx td .side.agg .nac { color: var(--muted); margin-left: 4px; font-size: 11px; }
-table.hx td.case .det, table.hx td .side.case .det { display: inline-block; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-size: 12px; }
+table.hx td.hypercase .det, table.hx td .side.hypercase .det { display: inline-block; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-size: 12px; }
 table.hx td .prose { font-size: 12px; }
 /* Unreached is said in muted italics, as its legend entry is. */
 table.hx td.u, table.hx td .side.u, #legend .u-key { color: var(--muted); font-style: italic; font-size: 11px; }
@@ -239,7 +239,7 @@ pre.diff .d-add { background: var(--d-add); color: var(--d-add-fg); }
 pre.diff .d-del { background: var(--d-del); color: var(--d-del-fg); }
 pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 .note { color: var(--muted); margin: 4px 0; }
-#case details.fdiff { margin-bottom: 10px; }
+#hypercase details.fdiff { margin-bottom: 10px; }
 
 /* Legend: below a rule apart from the matrix, its groups side by side, each a list, an entry a line. A group's keys, terms and words each line up in a track as wide as the group's widest key or term, and the words wrap within the page and a reading width. */
 #legend { display: flex; flex-wrap: wrap; gap: 10px 40px; margin: 32px 0 0; padding-top: 16px; border-top: 1px solid var(--line); align-items: flex-start; }
@@ -251,92 +251,92 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 
 /* Popovers */
 #pop { position: fixed; inset: auto; margin: 0; max-width: min(560px, 90vw); max-height: 70vh; overflow: auto; padding: 10px 14px; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
-#pop dl, #case dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; margin: 0 0 8px; }
-#pop dt, #case dt { padding-top: 1px; }
-#pop dd, #case dd { margin: 0; overflow-wrap: anywhere; }
+#pop dl, #hypercase dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; margin: 0 0 8px; }
+#pop dt, #hypercase dt { padding-top: 1px; }
+#pop dd, #hypercase dd { margin: 0; overflow-wrap: anywhere; }
 #pop table { border-collapse: collapse; width: 100%; }
 #pop td, #pop th { border-bottom: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
 #pop ul.drill { list-style: none; padding-left: 0; margin: 4px 0; }
 #pop ul.drill li { margin: 3px 0; }
 #pop ul.drill .since { margin-left: 1.4em; }
 
-/* The case view: a modal of one case's stages, its rail and two panes */
-#case { width: min(1500px, 96vw); height: 92vh; max-width: none; max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
-#case::backdrop { background: rgba(20, 20, 18, .45); }
-#case:focus { outline: none; }
-#case-body { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-/* The title block: one dimension of the case a line, a framework word and what the case has of it. */
-#case .chead { position: relative; padding: 12px 150px 12px 16px; }
-#case .chead h3 { margin: 0 0 4px; }
-#case .chead .state { margin: 0 0 4px; }
-#case .chead .since { margin-left: 8px; }
-#case .chead details.more > summary { cursor: pointer; display: inline-block; margin: 2px 0; }
-#case .chead dl { margin-top: 4px; }
-#case .close { position: absolute; right: 10px; top: 6px; font-size: 20px; text-decoration: none; }
-/* The nearest cases: one button each way, in a corner. */
-#case .compass { position: absolute; right: 44px; top: 6px; display: grid; grid-template-columns: repeat(3, 24px); grid-template-rows: repeat(3, 20px); gap: 1px; }
-#case .compass .go { display: flex; align-items: center; justify-content: center; font-size: 13px; border-radius: 3px; }
-#case .compass button.go { background: none; border: 1px solid var(--act-line); color: var(--act); cursor: pointer; padding: 0; }
-#case .compass button.go:hover, #case .compass button.go:focus-visible { border-color: var(--act); box-shadow: inset 0 0 0 1px var(--act); }
-#case .compass .go.none { color: var(--line); }
-#case .compass.todo { grid-template-columns: 24px; grid-template-rows: repeat(2, 20px); right: 50px; }
-#case .compass.todo .g0, #case .compass.todo .g1 { grid-area: auto; }
-#case .compass .g0 { grid-area: 1 / 2; } #case .compass .g2 { grid-area: 2 / 1; } #case .compass .g3 { grid-area: 2 / 3; } #case .compass .g1 { grid-area: 3 / 2; }
+/* The hypercase view: a modal of one hypercase's stages, its rail and two panes */
+#hypercase { width: min(1500px, 96vw); height: 92vh; max-width: none; max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
+#hypercase::backdrop { background: rgba(20, 20, 18, .45); }
+#hypercase:focus { outline: none; }
+#hypercase-body { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+/* The title block: one dimension of the hypercase a line, a framework word and what the hypercase has of it. */
+#hypercase .chead { position: relative; padding: 12px 150px 12px 16px; }
+#hypercase .chead h3 { margin: 0 0 4px; }
+#hypercase .chead .state { margin: 0 0 4px; }
+#hypercase .chead .since { margin-left: 8px; }
+#hypercase .chead details.more > summary { cursor: pointer; display: inline-block; margin: 2px 0; }
+#hypercase .chead dl { margin-top: 4px; }
+#hypercase .close { position: absolute; right: 10px; top: 6px; font-size: 20px; text-decoration: none; }
+/* The nearest hypercases: one button each way, in a corner. */
+#hypercase .compass { position: absolute; right: 44px; top: 6px; display: grid; grid-template-columns: repeat(3, 24px); grid-template-rows: repeat(3, 20px); gap: 1px; }
+#hypercase .compass .go { display: flex; align-items: center; justify-content: center; font-size: 13px; border-radius: 3px; }
+#hypercase .compass button.go { background: none; border: 1px solid var(--act-line); color: var(--act); cursor: pointer; padding: 0; }
+#hypercase .compass button.go:hover, #hypercase .compass button.go:focus-visible { border-color: var(--act); box-shadow: inset 0 0 0 1px var(--act); }
+#hypercase .compass .go.none { color: var(--line); }
+#hypercase .compass.todo { grid-template-columns: 24px; grid-template-rows: repeat(2, 20px); right: 50px; }
+#hypercase .compass.todo .g0, #hypercase .compass.todo .g1 { grid-area: auto; }
+#hypercase .compass .g0 { grid-area: 1 / 2; } #hypercase .compass .g2 { grid-area: 2 / 1; } #hypercase .compass .g3 { grid-area: 2 / 3; } #hypercase .compass .g1 { grid-area: 3 / 2; }
 /* The rail, a band across the modal: each stage a node, in order, the handles on tracks of their own below them. */
-#case .rail { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 18px; padding: 10px 16px 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-#case .rail .node { position: relative; text-align: left; background: none; border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; cursor: pointer; min-width: 0; overflow: hidden; white-space: normal; line-height: 18px; }
-#case .rail button.node:hover { border-color: var(--act); }
-#case .rail .node:not(:last-of-type)::after { content: "→"; position: absolute; right: -15px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-#case .rail .node { overflow: visible; }
-#case .rail .node.opaque { border-style: dashed; background: none; }
-#case .nfiles { color: var(--muted); font-size: 11px; white-space: nowrap; }
-#case .track { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 18px; margin-top: 3px; }
-#case .slot { height: 18px; border-radius: 3px; cursor: pointer; display: flex; justify-content: center; }
-#case .slot:hover { box-shadow: inset 0 0 0 1px var(--line); }
-#case .handle { display: inline-block; min-width: 34px; text-align: center; font: 700 10px/14px system-ui, sans-serif; border: 2px solid; border-radius: 3px; cursor: grab; touch-action: none; user-select: none; }
-#case .handle.h-l { color: var(--hl); }
-#case .handle.h-r { color: var(--side-r); }
-#case .handle.dragging { cursor: grabbing; opacity: .85; }
-#case .handle:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+#hypercase .rail { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 18px; padding: 10px 16px 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#hypercase .rail .node { position: relative; text-align: left; background: none; border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; cursor: pointer; min-width: 0; overflow: hidden; white-space: normal; line-height: 18px; }
+#hypercase .rail button.node:hover { border-color: var(--act); }
+#hypercase .rail .node:not(:last-of-type)::after { content: "→"; position: absolute; right: -15px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+#hypercase .rail .node { overflow: visible; }
+#hypercase .rail .node.opaque { border-style: dashed; background: none; }
+#hypercase .nfiles { color: var(--muted); font-size: 11px; white-space: nowrap; }
+#hypercase .track { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 18px; margin-top: 3px; }
+#hypercase .slot { height: 18px; border-radius: 3px; cursor: pointer; display: flex; justify-content: center; }
+#hypercase .slot:hover { box-shadow: inset 0 0 0 1px var(--line); }
+#hypercase .handle { display: inline-block; min-width: 34px; text-align: center; font: 700 10px/14px system-ui, sans-serif; border: 2px solid; border-radius: 3px; cursor: grab; touch-action: none; user-select: none; }
+#hypercase .handle.h-l { color: var(--hl); }
+#hypercase .handle.h-r { color: var(--side-r); }
+#hypercase .handle.dragging { cursor: grabbing; opacity: .85; }
+#hypercase .handle:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
 /* The panes in a frame, its toolbar the diff they show. */
-#case .frame { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 12px 16px 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-#case .cbar { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; padding: 5px 12px; border-bottom: 1px solid var(--line); }
-#case .cbar .ctl { display: inline-flex; gap: 6px; align-items: center; }
+#hypercase .frame { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 12px 16px 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+#hypercase .cbar { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; padding: 5px 12px; border-bottom: 1px solid var(--line); }
+#hypercase .cbar .ctl { display: inline-flex; gap: 6px; align-items: center; }
 /* The panes: the left stage's files and the right's, each scrolling. */
-#case .panes { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-#case .panes.one { grid-template-columns: minmax(0, 1fr); }
-#case .pane { overflow: auto; padding: 6px 14px 14px; min-width: 0; }
-#case .pane + .pane { border-left: 1px solid var(--line); }
-#case .phead { position: sticky; top: -6px; background: var(--panel); padding: 6px 0 6px; z-index: 1; margin-bottom: 2px; font-size: 14px; }
-#case details.sf { margin: 6px 0 10px; border-radius: 4px; }
-#case details.sf > summary { cursor: pointer; margin: 2px 0 4px; }
-#case details.sf.gone > summary { color: var(--muted); }
-#case details.sf > summary .sdesc { display: block; margin: 1px 0 0 1.1em; }
-/* A file morphism's stage names its product's files and its case's outputs, each group above its first file. */
-#case .sgroup { margin: 10px 0 0; }
+#hypercase .panes { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#hypercase .panes.one { grid-template-columns: minmax(0, 1fr); }
+#hypercase .pane { overflow: auto; padding: 6px 14px 14px; min-width: 0; }
+#hypercase .pane + .pane { border-left: 1px solid var(--line); }
+#hypercase .phead { position: sticky; top: -6px; background: var(--panel); padding: 6px 0 6px; z-index: 1; margin-bottom: 2px; font-size: 14px; }
+#hypercase details.sf { margin: 6px 0 10px; border-radius: 4px; }
+#hypercase details.sf > summary { cursor: pointer; margin: 2px 0 4px; }
+#hypercase details.sf.gone > summary { color: var(--muted); }
+#hypercase details.sf > summary .sdesc { display: block; margin: 1px 0 0 1.1em; }
+/* A file morphism's stage names its product's files and its hypercase's outputs, each group above its first file. */
+#hypercase .sgroup { margin: 10px 0 0; }
 .fw.pair { color: var(--hl); }
-#case .chroma, #case .gonebody pre { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 6px 0; overflow: auto; margin: 2px 0; white-space: pre; }
-#case .chroma .line { display: block; padding: 0 8px; }
-#case .chroma .ln { color: var(--muted); display: inline-block; min-width: 3ch; margin-right: 8px; text-align: right; user-select: none; }
-#case [data-pane="l"] .chroma .line { cursor: pointer; }
+#hypercase .chroma, #hypercase .gonebody pre { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 6px 0; overflow: auto; margin: 2px 0; white-space: pre; }
+#hypercase .chroma .line { display: block; padding: 0 8px; }
+#hypercase .chroma .ln { color: var(--muted); display: inline-block; min-width: 3ch; margin-right: 8px; text-align: right; user-select: none; }
+#hypercase [data-pane="l"] .chroma .line { cursor: pointer; }
 /* A line some file on the right comes from is barred; under the pointer, its own are outlined, and the rest fade. */
-#case .chroma .line.pl { box-shadow: inset 2px 0 0 var(--hl); }
-#case .chroma .line.d-add { background: var(--d-add); }
-#case .chroma .line.d-add .ln::before { content: "+"; color: var(--d-add-fg); }
-#case .chroma .line.rm { background: var(--d-del); color: var(--d-del-fg); }
-#case .chroma .line.hot { box-shadow: inset 4px 0 0 var(--hl); outline: 1px solid var(--hl); outline-offset: -1px; }
-#case .panes.pointing details.sf[data-rf]:not(.hot) { opacity: .45; }
-#case details.sf.hot { box-shadow: 0 0 0 2px var(--hl); }
-#case .gonebody { overflow: auto; padding: 6px 16px; }
-#case .keys { margin: 0; padding: 6px 16px 8px; color: var(--muted); font-size: 11px; }
+#hypercase .chroma .line.pl { box-shadow: inset 2px 0 0 var(--hl); }
+#hypercase .chroma .line.d-add { background: var(--d-add); }
+#hypercase .chroma .line.d-add .ln::before { content: "+"; color: var(--d-add-fg); }
+#hypercase .chroma .line.rm { background: var(--d-del); color: var(--d-del-fg); }
+#hypercase .chroma .line.hot { box-shadow: inset 4px 0 0 var(--hl); outline: 1px solid var(--hl); outline-offset: -1px; }
+#hypercase .panes.pointing details.sf[data-rf]:not(.hot) { opacity: .45; }
+#hypercase details.sf.hot { box-shadow: 0 0 0 2px var(--hl); }
+#hypercase .gonebody { overflow: auto; padding: 6px 16px; }
+#hypercase .keys { margin: 0; padding: 6px 16px 8px; color: var(--muted); font-size: 11px; }
 @media (max-width: 900px) {
-  #case { width: 100vw; height: 100vh; border-radius: 0; }
-  #case .chead { padding-right: 130px; }
-  #case .frame { margin: 10px 0 0; border-radius: 0; border-left: 0; border-right: 0; }
-  #case .panes { grid-template-columns: minmax(0, 1fr); overflow: auto; }
-  #case .pane { overflow: visible; }
-  #case .pane + .pane { border-left: 0; border-top: 1px solid var(--line); }
-  #case .rail { gap: 0 14px; overflow-x: auto; }
+  #hypercase { width: 100vw; height: 100vh; border-radius: 0; }
+  #hypercase .chead { padding-right: 130px; }
+  #hypercase .frame { margin: 10px 0 0; border-radius: 0; border-left: 0; border-right: 0; }
+  #hypercase .panes { grid-template-columns: minmax(0, 1fr); overflow: auto; }
+  #hypercase .pane { overflow: visible; }
+  #hypercase .pane + .pane { border-left: 0; border-top: 1px solid var(--line); }
+  #hypercase .rail { gap: 0 14px; overflow-x: auto; }
 }
 button.link code, button.name code { color: inherit; }
 /* A delta is shaded, and is the only thing that is: added or only after, removed or only before, changed in both directions. */
@@ -344,18 +344,18 @@ button.link code, button.name code { color: inherit; }
 .dl-del, table.hx th.dl-del, table.hx td.dl-del { background: var(--d-del); }
 .dl-chg, table.hx th.dl-chg, table.hx td.dl-chg { background: var(--d-chg); }
 code.dl-add, code.dl-del, code.dl-chg { padding: 0 3px; border-radius: 3px; }
-/* The case's title block */
+/* The hypercase's title block */
 .what { color: var(--muted); font-family: var(--prose); font-size: 13px; }
-#case .dims { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; align-items: baseline; }
-#case .dim { display: contents; }
-#case .dim .lab { justify-self: end; }
-/* A case's cross-checks are one section, a line for each. */
-#case .dim .val .cl { display: block; }
-#case .dim .val .cl + .cl { margin-top: 4px; }
-#case .dim.d-input .val code { font-size: 15px; font-weight: 600; }
-#case .dim.d-problem .lab .fw { color: var(--bad); }
+#hypercase .dims { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; align-items: baseline; }
+#hypercase .dim { display: contents; }
+#hypercase .dim .lab { justify-self: end; }
+/* A hypercase's cross-checks are one section, a line for each. */
+#hypercase .dim .val .cl { display: block; }
+#hypercase .dim .val .cl + .cl { margin-top: 4px; }
+#hypercase .dim.d-input .val code { font-size: 15px; font-weight: 600; }
+#hypercase .dim.d-problem .lab .fw { color: var(--bad); }
 
-/* The to-do view: an index of the lists beside them; each list a section under a title; its groups under headings; a case a line, its columns aligned across the list. */
+/* The to-do view: an index of the lists beside them; each list a section under a title; its groups under headings; a hypercase a line, its columns aligned across the list. */
 #app[data-view="todo"] #matrix-pane, #app[data-view="matrix"] #todo-pane { display: none; }
 #todo-pane { overflow: auto; }
 #todo { display: grid; grid-template-columns: 13.5em minmax(0, 1fr); gap: 0 32px; align-items: start; max-width: 1280px; }
@@ -376,7 +376,7 @@ code.dl-add, code.dl-del, code.dl-chg { padding: 0 3px; border-radius: 3px; }
 button.twhy { font: 600 10px/14px system-ui, sans-serif; color: var(--act); background: none; border: 1px solid var(--act-line); border-radius: 50%; width: 16px; height: 16px; padding: 0; cursor: pointer; align-self: center; }
 button.twhy:hover { border-color: var(--act); }
 .tl .tw { margin: -4px 0 10px; max-width: 46em; }
-/* A list's lines are one grid, so its columns line up across its groups: the disclosure, the input, the variant, the test, and what the line says of the case. */
+/* A list's lines are one grid, so its columns line up across its groups: the disclosure, the input, the variant, the test, and what the line says of the hypercase. */
 .titems { display: grid; grid-template-columns: 1.3em max-content max-content max-content minmax(0, 1fr); column-gap: 16px; }
 .titems.tp { grid-template-columns: 1.3em max-content minmax(0, 1fr); }
 .titems.tf { grid-template-columns: 1.3em max-content max-content minmax(0, 1fr); }

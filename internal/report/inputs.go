@@ -54,11 +54,11 @@ type Cut struct {
 // A Map is what one revision's reverse map of a changed file states.
 type Map struct {
 	At string // the revision's name
-	// All records that the file depends on all of its case's inputs, and
+	// All records that the file depends on all of its hypercase's inputs, and
 	// Ranges that it comes from some ranges: a file with neither comes from
 	// no input lines.
 	All, Ranges bool
-	// Note says why the map may not be what the case's run gives, or is "".
+	// Note says why the map may not be what the hypercase's run gives, or is "".
 	Note string
 }
 
@@ -82,7 +82,7 @@ type Excerpt struct {
 	// DiffAt is the path of the file of the change that shows the
 	// section's diff, where an earlier file does, or "".
 	DiffAt string
-	// Note says why the lines may not be the ones the case read, or is "".
+	// Note says why the lines may not be the ones the hypercase read, or is "".
 	Note string
 }
 
@@ -104,24 +104,24 @@ type ExcerptLine struct {
 	Mark string
 }
 
-// inputsOf returns the input lines a changed file of a case comes from, or
+// inputsOf returns the input lines a changed file of a hypercase comes from, or
 // nil where the page shows none: where no revision it shows maps the file,
 // or each range it maps names lines the archive doesn't hold, which the
-// problems list. at says whether the file is at A and at B, and cases are
-// the case at each, nil where it isn't.
-func inputsOf(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, fc FileChange, at [2]bool) *Inputs {
+// problems list. at says whether the file is at A and at B, and hypercases are
+// the hypercase at each, nil where it isn't.
+func inputsOf(snaps [2]*snapshot, hypercases [2]*hypercaseAt, k hypercaseKey, fc FileChange, at [2]bool) *Inputs {
 	shown := [2]bool{!at[1] || len(fc.Ranges) > 0, at[1]}
 	in := &Inputs{}
 	var ranges [2]map[string][]revmap.Range // by section
 	for i := range 2 {
 		var m *revmap.File
 		if shown[i] {
-			m = cases[i].mapOf(mapKey(fc, k.test))
+			m = hypercases[i].mapOf(mapKey(fc, k.test))
 		}
 		if m == nil {
 			continue
 		}
-		in.Maps[i] = &Map{At: snaps[i].rev.Name, All: m.All, Ranges: len(m.Ranges) > 0, Note: snaps[i].kept(k, cases[i])}
+		in.Maps[i] = &Map{At: snaps[i].rev.Name, All: m.All, Ranges: len(m.Ranges) > 0, Note: snaps[i].kept(k, hypercases[i])}
 		ranges[i] = map[string][]revmap.Range{}
 		for _, r := range m.Ranges {
 			ranges[i][r.Section] = append(ranges[i][r.Section], r)
@@ -321,13 +321,13 @@ func excerptLines(data []byte, ranges [2][]revmap.Range, marks bool) []ExcerptLi
 	return out
 }
 
-// note says why lines of a section that a case's ranges point at may not be
-// the ones the case read, where the report can tell from the revision's
-// files, or is "": past a file morphism whose case a gap marks while it
-// has committed files, whose product stays as committed while the cases
+// note says why lines of a section that a hypercase's ranges point at may not be
+// the ones the hypercase read, where the report can tell from the revision's
+// files, or is "": past a file morphism whose hypercase a gap marks while it
+// has committed files, whose product stays as committed while the hypercases
 // past it run on what the morphism makes now; and in the own inputs of a
 // perturbation's variant that no registry lists, so that no package owns
-// it, and no update writes them. c is the case's input.
+// it, and no update writes them. c is the hypercase's input.
 func (s *snapshot) note(c inputKey, section string) string {
 	m, err := archive.ParseMember(section)
 	if err != nil {
@@ -337,22 +337,22 @@ func (s *snapshot) note(c inputKey, section string) string {
 	switch {
 	case m.Top() == archive.Via:
 		morphism := m.Test()
-		ck := caseKey{c: inputKey{corpus: c.corpus, archive: c.archive, in: in}, test: morphism}
-		if _, marked := s.gaps[ck]; marked && s.cases[ck] != nil {
-			return fmt.Sprintf("The case of %s that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what %s makes now, and they may not be the lines this case read.", morphism, morphism)
+		ck := hypercaseKey{c: inputKey{corpus: c.corpus, archive: c.archive, in: in}, test: morphism}
+		if _, marked := s.gaps[ck]; marked && s.hypercases[ck] != nil {
+			return fmt.Sprintf("The hypercase of %s that makes these lines has committed files, and a gap marks it, so they stay as committed while the hypercases past it run on what %s makes now, and they may not be the lines this hypercase read.", morphism, morphism)
 		}
 	}
 	return ""
 }
 
-// kept says why a case's committed inputs file may not be the map its run
+// kept says why a hypercase's committed inputs file may not be the map its run
 // gives, where its test's declarations tell, or is "": a file of the
-// case, its product's among them, is of a declaration that states no
+// hypercase, its product's among them, is of a declaration that states no
 // source of ranges, or that takes its ranges from Positions where the
 // project doesn't supply Positions. Such a declaration fails the run, and
-// the update leaves the case's inputs file as it is. A file that more than
+// the update leaves the hypercase's inputs file as it is. A file that more than
 // one declaration matches can't be judged, so no declaration decides it.
-func (s *snapshot) kept(k caseKey, c *caseAt) string {
+func (s *snapshot) kept(k hypercaseKey, c *hypercaseAt) string {
 	test, ok := s.test(k.c.corpus, k.test)
 	if !ok {
 		return ""
@@ -379,7 +379,7 @@ func (s *snapshot) kept(k caseKey, c *caseAt) string {
 		default:
 			continue
 		}
-		return why + ", so no update writes the case's inputs file, and its ranges may not be what the case read."
+		return why + ", so no update writes the hypercase's inputs file, and its ranges may not be what the hypercase read."
 	}
 	return ""
 }

@@ -47,12 +47,12 @@ import (
 // chain the perturbation t, whose variant is one to an archive, so its
 // scenarios each run on an archive of its own.
 
-// maxChain is the longest chain a topology has. On a case's path, a closing
+// maxChain is the longest chain a topology has. On a hypercase's path, a closing
 // tells apart the morphism that fails, F, the last file morphism at or
 // before it, R, which the update reruns, the file morphism whose committed
 // product the scenario edits, E, the last file morphism, L, and the last
-// one the case's package doesn't own, U. Chains of up to four morphisms
-// stand them, and the case, in every order but the eight that
+// one the hypercase's package doesn't own, U. Chains of up to four morphisms
+// stand them, and the hypercase, in every order but the eight that
 // ordersPastMaxChain lists, which take five morphisms, and
 // TestTopologyOrders checks that the grids give each of the others. Five
 // morphisms would give every order, in nearly five times the scenarios,
@@ -119,11 +119,11 @@ func (tp topology) start(pkg byte) int {
 // topologies are every chain of one to maxChain morphisms, crossed with
 // every assignment of its file morphisms and list to a and b in which a
 // owns one at least, with a owning every stage. A stage's owner moves only
-// the stage's own case: a package runs the stages on its tests' paths in
+// the stage's own hypercase: a package runs the stages on its tests' paths in
 // both runs, owned or used, where it reads a file morphism's committed
 // product in a normal run unless it owns the morphism. And where b owns a
 // stage, swapping a and b gives a topology here in which a does, whose
-// cases stand to the file morphisms' owners as the stage's did.
+// hypercases stand to the file morphisms' owners as the stage's did.
 func topologies() []topology {
 	chains := []string{""}
 	var all []string
@@ -504,7 +504,7 @@ func topologyGrids() []closingGrid {
 // writes, with t's variant. One that adds l1's error to the base's t/add/
 // tree makes l1 err on what t makes, which the update stages the variant
 // on, and not the inputs the archive holds for it: in the update,
-// the input stops at l1, before the variant's cases past it and every file
+// the input stops at l1, before the variant's hypercases past it and every file
 // morphism on their paths. Each is crossed with an edit of what the
 // archive commits for the variant.
 func perturbationGrid() closingGrid {
@@ -617,7 +617,7 @@ func (tp topology) grid() closingGrid {
 	if two {
 		g.pkgs = append(g.pkgs, childRun{pkg: "b", registration: tp.registration('b')})
 	}
-	// Each test's case, in the package that owns it, past the last file
+	// Each test's hypercase, in the package that owns it, past the last file
 	// morphism on its path that the package doesn't own.
 	testName := func(i int) string {
 		if i == n {
@@ -655,14 +655,14 @@ func (tp topology) grid() closingGrid {
 }
 
 // pathOrder words the order in which the morphisms a closing tells apart
-// stand on the path of a case, and the case, c, on a chain of kinds: the
-// case is the test at position c, list's past the chain. The morphism at
+// stand on the path of a hypercase, and the hypercase, c, on a chain of kinds: the
+// hypercase is the test at position c, list's past the chain. The morphism at
 // position f fails, F, for f other than 0, and R is the last file morphism
-// at or before it, where it is on the case's path; E is the file morphism
+// at or before it, where it is on the hypercase's path; E is the file morphism
 // at position e, whose committed product the scenario edits, for e other
-// than 0; L is the last file morphism on the case's path, and U the last
-// there that unowned says the case's package doesn't own. A morphism past
-// the case is none of its: neither the case's run nor what the archive
+// than 0; L is the last file morphism on the hypercase's path, and U the last
+// there that unowned says the hypercase's package doesn't own. A morphism past
+// the hypercase is none of its: neither the hypercase's run nor what the archive
 // commits for it reads what that morphism makes. Labels at one position
 // are joined by =, in their order, and positions by <, along the chain.
 func pathOrder(kinds string, c, f, e int, unowned func(j int) bool) string {
@@ -699,7 +699,7 @@ func pathOrder(kinds string, c, f, e int, unowned func(j int) bool) string {
 }
 
 // An orderChain is the shortest chain that gives an order, as chainOrders
-// finds it: its kinds, the case's position, the failing morphism's, the
+// finds it: its kinds, the hypercase's position, the failing morphism's, the
 // edited product's, and the last unowned file morphism's, 0 for none.
 type orderChain struct {
 	kinds         string
@@ -707,8 +707,8 @@ type orderChain struct {
 }
 
 // chainOrders gives each order pathOrder words on some chain of up to
-// longest morphisms, of each kind, for each case, failing morphism or
-// none, edited product or none, and last file morphism on the case's path
+// longest morphisms, of each kind, for each hypercase, failing morphism or
+// none, edited product or none, and last file morphism on the hypercase's path
 // that its package doesn't own or none, with the shortest such chain.
 func chainOrders(longest int) map[string]orderChain {
 	out := map[string]orderChain{}
@@ -758,8 +758,8 @@ var ordersPastMaxChain = []string{
 
 // TestTopologyOrders: the topology grids give each order, as pathOrder
 // words it, in which a chain of up to maxChain morphisms stands the
-// morphisms a closing tells apart on a case's path, and the case: some
-// scenario of some topology gives a case whose path stands them so.
+// morphisms a closing tells apart on a hypercase's path, and the hypercase: some
+// scenario of some topology gives a hypercase whose path stands them so.
 // ordersPastMaxChain lists the orders only a longer chain gives. An order
 // labels five morphisms, and a morphism no label names can be dropped
 // from a chain with the order kept, so chains of six morphisms give every
@@ -768,13 +768,13 @@ func TestTopologyOrders(t *testing.T) {
 	t.Parallel()
 	const longest = 6
 	possible := chainOrders(longest)
-	realized := map[string]string{} // each order, and the first scenario and case that gives it
+	realized := map[string]string{} // each order, and the first scenario and hypercase that gives it
 	for _, tp := range topologies() {
 		for _, sc := range tp.scenarios() {
 			for i := range tp.owners {
 				o := pathOrder(tp.kinds, i+1, sc.fail.at, sc.commit.at, func(j int) bool { return tp.owners[j-1] != tp.owners[i] })
 				if _, ok := realized[o]; !ok {
-					realized[o] = fmt.Sprintf("%s, %s, the case of the test at %d", tp.name(), sc.name, i+1)
+					realized[o] = fmt.Sprintf("%s, %s, the hypercase of the test at %d", tp.name(), sc.name, i+1)
 				}
 			}
 		}
@@ -792,7 +792,7 @@ func TestTopologyOrders(t *testing.T) {
 				t.Errorf("%s gives the order %s, which only a chain of %d morphisms gives", realized[o], o, n)
 			}
 		case !ok:
-			t.Errorf("no scenario of the topology grids gives a case whose path stands the morphisms in the order %s, which a chain of %d morphisms gives: %+v", o, n, ch)
+			t.Errorf("no scenario of the topology grids gives a hypercase whose path stands the morphisms in the order %s, which a chain of %d morphisms gives: %+v", o, n, ch)
 		}
 	}
 	for _, o := range slices.Sorted(maps.Keys(realized)) {
@@ -1159,13 +1159,13 @@ type pathTopology interface {
 // exactly where refusals, worked out from the topology alone, says: the
 // failures name the users, owners, corpora, morphisms and paths it gives,
 // each once. Every other run of a topology it accepts passes. In one it
-// refuses, a package's run may fail in its cases too, each a case of an
+// refuses, a package's run may fail in its hypercases too, each a hypercase of an
 // input of a corpus refusals gives the package, past a morphism refusals
-// gives it from that corpus, whose case of the input no package writes: the
+// gives it from that corpus, whose hypercase of the input no package writes: the
 // run reads the morphism's committed outcome. A run fails in nothing else,
 // but the root package's, where the root-package check fails on used
 // morphisms, and a package's run other than the root package's that fails,
-// fails in such a case.
+// fails in such a hypercase.
 func TestTopologyPaths(t *testing.T) {
 	t.Parallel()
 	var tps []pathTopology
@@ -1228,7 +1228,7 @@ func TestTopologyPaths(t *testing.T) {
 				}
 				failed := map[string]bool{}
 				for _, o := range readObserved(t, filepath.Join(dir, fmt.Sprintf("normal-%d.jsonl", i))) {
-					if o.Record != "case" || !o.Failed {
+					if o.Record != "hypercase" || !o.Failed {
 						continue
 					}
 					failed["TestCorpus/"+o.Input+"/"+o.Test] = true
@@ -1236,14 +1236,14 @@ func TestTopologyPaths(t *testing.T) {
 					if !slices.ContainsFunc(want, func(w usedRefusal) bool {
 						return w.user == user && w.corpus == corpus && slices.Contains(o.Path, w.morphism)
 					}) {
-						t.Errorf("%s's case %s of %s failed, past the file morphisms %v, of which refusals gives it none from testdata/%s/:\n%s", user, o.Test, o.Input, o.Path, corpus, s.shown(r))
+						t.Errorf("%s's hypercase %s of %s failed, past the file morphisms %v, of which refusals gives it none from testdata/%s/:\n%s", user, o.Test, o.Input, o.Path, corpus, s.shown(r))
 					}
 				}
 				if i > 0 && len(failed) == 0 {
-					t.Errorf("the run of %s failed in none of its cases:\n%s", user, s.shown(r))
+					t.Errorf("the run of %s failed in none of its hypercases:\n%s", user, s.shown(r))
 				}
 				if test, msg, ok := failureOutside(string(r.out), failed, i == 0); ok {
-					t.Errorf("the run of %s fails in %s, which is none of its failed cases, and not on a used morphism: %s\n%s", user, test, msg, s.shown(r))
+					t.Errorf("the run of %s fails in %s, which is none of its failed hypercases, and not on a used morphism: %s\n%s", user, test, msg, s.shown(r))
 				}
 			}
 			tp.checkPaths(t, s)
@@ -1257,7 +1257,7 @@ func TestTopologyPaths(t *testing.T) {
 // testdata/top0/ through l1, where . doesn't run l2. The root-package
 // check fails once, and applying the second way the failure states ends
 // it: ./c no longer reaches l2 from testdata/top0/, starting from Top1B,
-// and its update deletes its cases of top0's base, which it writes no
+// and its update deletes its hypercases of top0's base, which it writes no
 // longer. Every run passes then. TestChainRootCheckUsedPath applies the
 // first way, and TestRootCheckUsedPath both ways a failure over a path
 // other than the owner's states.
@@ -1270,7 +1270,7 @@ func TestTopologyUsedPathLeft(t *testing.T) {
 	}
 	s, _ := tp.sandbox(t)
 	r := s.normal(tp.registration('a'))
-	s.fails(r, "the morphism l2/go is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its cases of that corpus's inputs, which ./c's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.")
+	s.fails(r, "the morphism l2/go is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its hypercases of that corpus's inputs, which ./c's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.")
 	if n := strings.Count(r.out, " is used by "); n != 1 {
 		t.Errorf("the root-package check fails %d times on used morphisms, and should fail once", n)
 	}
@@ -1278,7 +1278,7 @@ func TestTopologyUsedPathLeft(t *testing.T) {
 	left := tp
 	left.third = 2
 	s.passes(s.run("c", left.registration('c'), true))
-	s.noneMatch("/top0/base.hypercase/out/listc/", "./c writes no case of top0's base now")
+	s.noneMatch("/top0/base.hypercase/out/listc/", "./c writes no hypercase of top0's base now")
 	s.passes(s.normal(left.registration('a')))
 	s.passes(s.run("b", left.registration('b'), false))
 	s.passes(s.run("c", left.registration('c'), false))
@@ -1318,7 +1318,7 @@ var cycleRegistrations = func() map[string]func() {
 // may need other registrations to change. Taking the first way alone, .
 // using l2b to run l3 over testdata/top1/ as ./b does, closes the cycle
 // l3, l1, l2b, which the update refuses. Giving up l1 too makes every run
-// pass, and the update deletes l1's cases.
+// pass, and the update deletes l1's hypercases.
 func TestUsedPathWayClosesCycle(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "empty")
@@ -1328,7 +1328,7 @@ func TestUsedPathWayClosesCycle(t *testing.T) {
 	s.passes(s.run("b", "cycle-b", true))
 	s.passes(s.update("cycle-a"))
 	r := s.normal("cycle-a")
-	s.fails(r, "the morphism l3/go is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.")
+	s.fails(r, "the morphism l3/go is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its hypercases of that corpus's inputs, which ./b's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.")
 	if n := strings.Count(r.out, " is used by "); n != 1 {
 		t.Errorf("the root-package check fails %d times on used morphisms, and should fail once", n)
 	}
@@ -1346,17 +1346,17 @@ func TestUsedPathWayClosesCycle(t *testing.T) {
 var messageHead = regexp.MustCompile(`^\s*\w+\.go:\d+: (.*)$`)
 
 // failureOutside returns the first message of a run's output, out, that a
-// test gives other than the failed cases, which cases names, and the test
+// test gives other than the failed hypercases, which hypercases names, and the test
 // that gives it. It passes over the harness's log of what ran, and, where
 // root is set, the root-package check's failures on used morphisms.
-func failureOutside(out string, cases map[string]bool, root bool) (test, msg string, ok bool) {
+func failureOutside(out string, hypercases map[string]bool, root bool) (test, msg string, ok bool) {
 	for _, line := range strings.Split(out, "\n") {
 		if f := strings.Fields(line); len(f) == 3 && (f[0]+" "+f[1] == "=== RUN" || f[0]+" "+f[1] == "=== CONT" || f[0]+" "+f[1] == "=== NAME") {
 			test = f[2]
 			continue
 		}
 		m := messageHead.FindStringSubmatch(line)
-		if m == nil || cases[test] || m[1] == "what ran, in order:" || root && strings.Contains(m[1], " is used by ") {
+		if m == nil || hypercases[test] || m[1] == "what ran, in order:" || root && strings.Contains(m[1], " is used by ") {
 			continue
 		}
 		return test, m[1], true

@@ -6,7 +6,7 @@
 use reporttest::{Edit, Step};
 
 /// This corpus root and the branch change that closes the gap on
-/// negative's parse case. Go: step.
+/// negative's parse hypercase. Go: step.
 fn step() -> Step {
     Step {
         dir: "tutorial/step09",
@@ -67,7 +67,7 @@ fn test_report() {
 }
 
 /// Go: TestCommit. A commit contains Cargo.toml, the package's harness
-/// directory, with its registry and its cases' files, its Cargo.toml and
+/// directory, with its registry and its hypercases' files, its Cargo.toml and
 /// tests/*.rs files and the archives, and none of the rest of the toy: its
 /// other Rust source, the tutorial crate's included, the Cargo.lock beside
 /// Cargo.toml, and the report's own goldens.

@@ -687,7 +687,7 @@ pub fn read_archive(
     let a = archive::parse(&data);
     if let Err(ps) = a.check() {
         return Err(jenny::Error::new(format!(
-            "{shown_file} has problems of form, so none of its cases run, and no update writes their files:\n{}\nFix the archive by hand.",
+            "{shown_file} has problems of form, so no test runs on it, and no update writes its files:\n{}\nFix the archive by hand.",
             problem_lines(&ps)
         )));
     }

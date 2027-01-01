@@ -79,8 +79,8 @@ func TestSharedCorpus(t *testing.T) {
 }
 
 // TestUpdateRereads: an update reads each archive again before it writes
-// its cases' files, and writes nothing for one whose bytes changed since
-// its cases ran on them. A change to another package's files doesn't stop
+// its hypercases' files, and writes nothing for one whose bytes changed since
+// its hypercases ran on them. A change to another package's files doesn't stop
 // it.
 func TestUpdateRereads(t *testing.T) {
 	t.Parallel()
@@ -93,7 +93,7 @@ func TestUpdateRereads(t *testing.T) {
 		archive = strings.Replace(archive, "-- in/do/out/", "-- in/note/text --\nA note.\n-- flaws --\ncircular\n-- gaps --\nshout/go A1 is SIX. Waits on sheets#14.\n-- in/do/out/", 1)
 		s.write(twice, []byte(archive), "echo's run adds a line to "+section+", as a person's edit during the update would")
 		s.removeAll("testdata/hypercase/go/_top/script", "remove the root package's files")
-		s.fails(s.update("pkg-a"), "testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... again.")
+		s.fails(s.update("pkg-a"), "testdata/script/twice.txtar changed while the update ran: its bytes differ from those its hypercases ran on, so the update wrote nothing for it.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... again.")
 		if s.exists(echoValues) {
 			t.Errorf("the update wrote the files of an archive whose %s changed", section)
 		}

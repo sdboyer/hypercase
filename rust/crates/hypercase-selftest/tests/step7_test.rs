@@ -19,7 +19,7 @@ use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, insert, set}
 const TWICE: &str = "testdata/script/twice.txtar";
 
 /// TestVariants: each hand-written variant is an input, laid over the base,
-/// whose cases run as subtests named for it, and whose outputs an update
+/// whose hypercases run as subtests named for it, and whose outputs an update
 /// writes beside its hand-written sections.
 #[test]
 fn test_variants() {
@@ -27,13 +27,13 @@ fn test_variants() {
         let mut s = sandbox("TestVariants", "variants");
         let u = s.update("variants", &[]);
         s.passes(&u);
-        for case in [
+        for hc in [
             "script/twice/echo",
             "script/twice/variant/cycle/echo",
             "script/twice/variant/blank/echo",
             "script/twice/variant/more/echo",
         ] {
-            s.result(&u, case, Status::Pass);
+            s.result(&u, hc, Status::Pass);
         }
         s.cat_input(TWICE);
         s.has_sections(
@@ -55,7 +55,7 @@ fn test_variants() {
         let r = s.normal("variants", &[]);
         s.passes(&r);
 
-        // The harness's filter picks a variant's case by its name.
+        // The harness's filter picks a variant's hypercase by its name.
         let r = s.normal("variants", &["script/twice/variant/cycle/echo"]);
         s.passes(&r);
         s.result(&r, "script/twice/variant/cycle/echo", Status::Pass);
@@ -81,7 +81,7 @@ fn test_variants() {
     });
 }
 
-/// TestVariantGaps: a hand-written variant's gaps mark its own cases, as
+/// TestVariantGaps: a hand-written variant's gaps mark its own hypercases, as
 /// known gaps as the base's do.
 #[test]
 fn test_variant_gaps() {
@@ -91,7 +91,7 @@ fn test_variant_gaps() {
         s.passes(&r);
         s.edit(
             TWICE,
-            "mark more's case, and change what it prints, which its test fails",
+            "mark more's hypercase, and change what it prints, which its test fails",
             |a| {
                 insert(
                     "variant/more/gaps",
@@ -109,7 +109,7 @@ fn test_variant_gaps() {
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    variant/more/gaps, line 1, marks the case: \"echo/rust b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):"],
+            &["script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    variant/more/gaps, line 1, marks the hypercase: \"echo/rust b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):"],
         );
         if r.status("script/twice/echo") == Some(Status::Fail) {
             s.error("script/twice/echo fails, and shouldn't");
@@ -117,7 +117,7 @@ fn test_variant_gaps() {
         // An update leaves the known gap as it is.
         let before = s.merged(TWICE);
         let r = s.update("variants", &[]);
-        s.fails(&r, &["marks the case: \""]);
+        s.fails(&r, &["marks the hypercase: \""]);
         s.same_merged(TWICE, &before);
         s.done();
     });
@@ -170,10 +170,10 @@ a1 3
 ";
 
 /// TestSharedGaps: a variant/* line of the base's gaps marks each
-/// hand-written variant's case of its test whose failure is the base's,
-/// where the variant's own gaps don't mark it, as a known gap. A case that
+/// hand-written variant's hypercase of its test whose failure is the base's,
+/// where the variant's own gaps don't mark it, as a known gap. A hypercase that
 /// passes, or fails otherwise, it doesn't mark. Removing it unmarks every
-/// case it marked, and a line that marks no case fails.
+/// hypercase it marked, and a line that marks no hypercase fails.
 #[test]
 fn test_shared_gaps() {
     run("TestSharedGaps", || {
@@ -207,16 +207,16 @@ fn test_shared_gaps() {
         let r = s.normal("variants", &[]);
         s.passes(&r);
 
-        // A case the line marks is a known gap.
+        // A hypercase the line marks is a known gap.
         s.edit(
             negative,
-            "edit what doubled's case of echo records",
+            "edit what doubled's hypercase of echo records",
             set(
                 "variant/doubled/out/echo/rust/b.txt",
                 "b1 is three times a1\n",
             ),
         );
-        let want = "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):";
+        let want = "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the hypercase: \"variant/* echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):";
         let r = s.normal("variants", &[]);
         s.fails(&r, &[want]);
         not_failed(&mut s, &r, "script/negative/echo");
@@ -227,21 +227,21 @@ fn test_shared_gaps() {
         s.same_merged(negative, &before);
         s.restore_merged(negative, &written, "put it back");
 
-        // A variant's own line outranks it, whatever the case's failure.
+        // A variant's own line outranks it, whatever the hypercase's failure.
         s.edit(
             negative,
-            "edit what kept's case of echo records",
+            "edit what kept's hypercase of echo records",
             set("variant/kept/out/echo/rust/b.txt", "b1 5\n"),
         );
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["variant/kept/gaps, line 1, marks the case: \"echo/rust A negative number beside another is valid. Waits on sheets#4.\""],
+            &["variant/kept/gaps, line 1, marks the hypercase: \"echo/rust A negative number beside another is valid. Waits on sheets#4.\""],
         );
         s.restore_merged(negative, &written, "put it back");
 
-        // A case that fails otherwise isn't marked, and fails as an
-        // unmarked case does, naming the line and the failure it marks.
+        // A hypercase that fails otherwise isn't marked, and fails as an
+        // unmarked hypercase does, naming the line and the failure it marks.
         s.edit(
             negative,
             "summed errs otherwise",
@@ -254,7 +254,7 @@ fn test_shared_gaps() {
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the case where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gap of its own."],
+            &["script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the hypercase where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gap of its own."],
         );
         not_failed(&mut s, &r, "script/negative/variant/doubled/echo");
         let before = s.merged(negative);
@@ -266,7 +266,7 @@ fn test_shared_gaps() {
         s.same_merged(negative, &before);
         s.restore_merged(negative, &written, "put it back");
 
-        // Removing the line unmarks every case it marked.
+        // Removing the line unmarks every hypercase it marked.
         s.edit(
             negative,
             "remove the variant/* line",
@@ -286,35 +286,35 @@ fn test_shared_gaps() {
         not_failed(&mut s, &r, "script/negative/variant/moved/echo");
         s.restore_merged(negative, &written, "put it back");
 
-        // Where the base's case passes, its own line is closed, and the
-        // variant/* line marks no case, which fails too.
+        // Where the base's hypercase passes, its own line is closed, and the
+        // variant/* line marks no hypercase, which fails too.
         s.edit(
             negative,
-            "the base states circular, so its case passes",
+            "the base states circular, so its hypercase passes",
             insert("flaws", "circular\n", "gaps"),
         );
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
             &[
-                "gaps, line 1, marks the case, and its test passes.\n    If the gap is closed, remove the line.",
-                "script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the case of echo/rust in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/rust has no failure.\n    If the gap is closed, remove the line.",
-                "gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.",
+                "gaps, line 1, marks the hypercase, and its test passes.\n    If the gap is closed, remove the line.",
+                "script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the hypercase of echo/rust in each hand-written variant whose failure is the base's, and it marks none: the base's hypercase of echo/rust has no failure.\n    If the gap is closed, remove the line.",
+                "gaps, line 2, marks the hypercase where it fails with the base's failure, and the base's hypercase has none.",
             ],
         );
         s.restore_merged(negative, &written, "put it back");
 
-        // A line that marks no case fails, in every run, updates included.
+        // A line that marks no hypercase fails, in every run, updates included.
         s.edit(negative, "drop the variants the line marks", |a| {
             drop_sections("variant/doubled/")(a);
             drop_sections("variant/summed/")(a);
         });
-        let marks_none = "script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the case of echo/rust in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/rust that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line.";
+        let marks_none = "script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the hypercase of echo/rust in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of echo/rust that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line.";
         let r = s.normal("variants", &[]);
         s.fails(&r, &[marks_none]);
         let r = s.update("variants", &[]);
         s.fails(&r, &[marks_none]);
-        // A run that leaves a hand-written variant's case out doesn't judge
+        // A run that leaves a hand-written variant's hypercase out doesn't judge
         // it.
         let r = s.normal("variants", &["script/negative/variant/kept/"]);
         s.passes(&r);
@@ -330,14 +330,14 @@ fn test_shared_gaps() {
         s.passes(&r);
         s.restore_merged(negative, &written, "put it back");
 
-        // The harness's filter can pick a marked case alone: the base's
+        // The harness's filter can pick a marked hypercase alone: the base's
         // committed failure stands in for its run's.
         let r = s.normal("variants", &["script/negative/variant/doubled/echo"]);
         s.passes(&r);
         s.result(&r, "script/negative/variant/doubled/echo", Status::Pass);
         s.no_result(&r, "script/negative/echo");
 
-        // A base's case that panics without failing has no failure for the
+        // A base's hypercase that panics without failing has no failure for the
         // line to match, so the line marks none, and says why.
         let panics = "testdata/script/panics.txtar";
         s.write(
@@ -353,9 +353,9 @@ B1 doubles A1, and echo panics on A1 as on the base.
 -- variant/doubled/in/do/out/b.txt --
 b1 is twice a1
 ",
-            "a base whose case panics, as its variant's does",
+            "a base whose hypercase panics, as its variant's does",
         );
-        let panics_none = "script/panics: A1 is a negative number, on which echo panics.\n    gaps, line 2, marks the case of echo/rust in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/rust panicked without failing, and the line matches only a failure.\n    Give each variant that panics as the base does a gap of its own, and remove this one.";
+        let panics_none = "script/panics: A1 is a negative number, on which echo panics.\n    gaps, line 2, marks the hypercase of echo/rust in each hand-written variant whose failure is the base's, and it marks none: the base's hypercase of echo/rust panicked without failing, and the line matches only a failure.\n    Give each variant that panics as the base does a gap of its own, and remove this one.";
         let r = s.update("variants", &["script/panics/"]);
         s.fails(&r, &[panics_none]);
         let r = s.normal("variants", &["script/panics/"]);
@@ -364,7 +364,7 @@ b1 is twice a1
         not_failed(&mut s, &r, "script/panics/echo");
         s.remove_archive(panics, "remove it");
 
-        // A case that fails with the base's failure and then panics isn't
+        // A hypercase that fails with the base's failure and then panics isn't
         // marked: the panic is no part of the base's gap.
         s.edit(
             negative,
@@ -381,7 +381,7 @@ b1 is twice a1
         s.restore_merged(negative, &written, "put it back");
 
         // Where the base and its one variant each fail and then panic, the
-        // line marks no case, and says the variant's case panicked too.
+        // line marks no hypercase, and says the variant's hypercase panicked too.
         let boom = "testdata/script/boom.txtar";
         s.write(
             boom,
@@ -403,15 +403,15 @@ b1 is twice a1
         let r = s.normal("variants", &["script/boom/"]);
         s.fails(
             &r,
-            &["script/boom: A1 is a negative number, on which echo fails, then panics.\n    gaps, line 2, marks the case of echo/rust in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo/rust that fails with the base's failure panicked too, and the line marks no case that panicked.\n    Fix what panics, or give each such variant a gap of its own, and remove this one."],
+            &["script/boom: A1 is a negative number, on which echo fails, then panics.\n    gaps, line 2, marks the hypercase of echo/rust in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's hypercase of echo/rust that fails with the base's failure panicked too, and the line marks no hypercase that panicked.\n    Fix what panics, or give each such variant a gap of its own, and remove this one."],
         );
         s.lacks(
             &r,
-            &["no hand-written variant's case of echo/rust that the variant's own gaps don't mark fails"],
+            &["no hand-written variant's hypercase of echo/rust that the variant's own gaps don't mark fails"],
         );
         s.remove_archive(boom, "remove it");
 
-        // A variant whose case panics without failing didn't fail with the
+        // A variant whose hypercase panics without failing didn't fail with the
         // base's failure, even where the base's has no text.
         let mute = "testdata/script/mute.txtar";
         s.write(
@@ -433,7 +433,7 @@ do/fail
         let r = s.normal("variants", &["script/mute/"]);
         s.fails(
             &r,
-            &["gaps, line 2, marks the case of echo/rust in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/rust that the variant's own gaps don't mark fails with the base's failure."],
+            &["gaps, line 2, marks the hypercase of echo/rust in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of echo/rust that the variant's own gaps don't mark fails with the base's failure."],
         );
         s.lacks(&r, &["panicked too"]);
         s.remove_archive(mute, "remove it");
@@ -475,7 +475,7 @@ do/fail
     });
 }
 
-/// TestSharedGapsHandWritten: a variant/* line marks no case of a
+/// TestSharedGapsHandWritten: a variant/* line marks no hypercase of a
 /// perturbation's variant, even one whose test fails with the base's
 /// failure: a line of the base's that names the perturbation marks that.
 #[test]
@@ -509,7 +509,7 @@ b1 is twice a1
         not_failed(&mut s, &r, "script/negative/echo");
         s.edit(
             negative,
-            "mark upper's case by a line that names upper",
+            "mark upper's hypercase by a line that names upper",
             set(
                 "gaps",
                 "echo/rust A negative number is valid. Waits on sheets#3.\nvariant/* echo/rust A negative number is valid. Waits on sheets#3.\nperturbation/upper/rust echo/rust A negative number is valid. Waits on sheets#3.\n",
@@ -580,7 +580,7 @@ fn test_variant_root_check() {
     });
 }
 
-/// TestVariantForm: a variant's problems of form stop the archive's cases,
+/// TestVariantForm: a variant's problems of form stop the archive's hypercases,
 /// as the base's do, and an update writes nothing to it.
 #[test]
 fn test_variant_form() {
@@ -607,19 +607,19 @@ fn test_variant_form() {
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes its files:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together"],
+            &["testdata/script/twice.txtar has problems of form, so no test runs on it, and no update writes its files:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together"],
         );
         let r = s.update("variants", &[]);
         s.contains(
             &r,
-            &["testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them."],
+            &["testdata/script/twice.txtar has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them."],
         );
         s.same_merged(TWICE, &before);
         s.done();
     });
 }
 
-/// TestVariantsShared: a variant's cases are each test's, in the package
+/// TestVariantsShared: a variant's hypercases are each test's, in the package
 /// that owns the test.
 #[test]
 fn test_variants_shared() {
@@ -655,7 +655,7 @@ fn test_variants_shared() {
 }
 
 /// TestPerturbations: an update writes each perturbation's variant of each base
-/// it doesn't decline, and each test's cases on it; a normal run checks
+/// it doesn't decline, and each test's hypercases on it; a normal run checks
 /// them like goldens. For each base a perturbation declines, the update writes
 /// why, in its declined section: the probe's reason as the probe gives it,
 /// or, for a base that states a flaw the perturbation neither gives nor
@@ -758,7 +758,7 @@ fn test_perturbation_inputs() {
             &[
                 "script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n    upper's variant of the base differs from its committed inputs:\n    perturbation/upper/in/do/out/values.txt differs (-committed +made):",
                 "perturbation/upper/in/do/out/z.txt is no longer made\n    If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing.",
-                // The cases read the committed inputs.
+                // The hypercases read the committed inputs.
                 "perturbation/upper/out/echo/values.txt differs (-golden +got):",
                 "perturbation/upper/out/echo/z.txt has no golden.",
             ],
@@ -871,7 +871,7 @@ fn test_perturbation_base_edited() {
 /// TestPerturbationInvalidInputs: a perturbation's committed inputs edited by
 /// hand into ones that make no input view are judged as inputs, never as
 /// problems of form: a normal run, in any package, would read them, so it
-/// fails the variant's cases, and the owner's update rewrites them. When
+/// fails the variant's hypercases, and the owner's update rewrites them. When
 /// the perturbation declines the base, no run reads them, and only the
 /// owner's fails, on their being there at all.
 #[test]
@@ -884,7 +884,7 @@ fn test_perturbation_invalid_inputs() {
         let r = s.run("b", "tr-b", true, &[]);
         s.passes(&r);
         let fresh = s.merged(TWICE);
-        let failure = "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    The committed inputs for looped's variant are invalid, and no case runs on them:\n      ";
+        let failure = "script/twice/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    The committed inputs for looped's variant are invalid, and no test runs on them:\n      ";
         let repair = "\n    The workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns looped.";
         for (desc, section, data, before, problem) in [
             (
@@ -943,7 +943,7 @@ fn test_perturbation_invalid_inputs() {
             s.passes(&r);
         }
 
-        // Inputs for a base the perturbation declines are read by no case. The
+        // Inputs for a base the perturbation declines are read by no hypercase. The
         // owner's normal run fails on them, valid or not, and its update
         // removes them; another package's run passes the variant by.
         let errs = "testdata/script/errs.txtar";
@@ -1069,7 +1069,7 @@ fn test_perturbation_declines() {
         s.same_merged(TWICE, &declined);
 
         // When looped applies again, the update replaces the declined section
-        // with the variant's inputs, and writes its cases. The base doesn't
+        // with the variant's inputs, and writes its hypercases. The base doesn't
         // err, and the archive records that looped declines it, as it did.
         s.restore_merged(
             TWICE,
@@ -1124,9 +1124,9 @@ fn test_perturbation_declines() {
         s.done();
     });
 }
-/// TestPerturbationGaps: a known gap in a case of a perturbation's variant is a
+/// TestPerturbationGaps: a known gap in a hypercase of a perturbation's variant is a
 /// line of the base's gaps that names the perturbation, and marks the
-/// case, whose test fails on the variant and passes on the base.
+/// hypercase, whose test fails on the variant and passes on the base.
 #[test]
 fn test_perturbation_gaps() {
     run("TestPerturbationGaps", || {
@@ -1134,7 +1134,7 @@ fn test_perturbation_gaps() {
         let errs = "testdata/script/errs.txtar";
         s.edit(
             errs,
-            "mark upper's case of echo, whose test fails on what upper makes",
+            "mark upper's hypercase of echo, whose test fails on what upper makes",
             |a| {
                 insert(
                     "gaps",
@@ -1161,10 +1161,10 @@ fn test_perturbation_gaps() {
         s.passes(&r);
 
         // The known gap's files record today's behavior, so one edited by
-        // hand fails it, and no other case.
+        // hand fails it, and no other hypercase.
         s.edit(
             errs,
-            "edit what upper's case of echo records",
+            "edit what upper's hypercase of echo records",
             set(
                 "perturbation/upper/rust/out/echo/rust/values.txt",
                 "partial\n",
@@ -1173,7 +1173,7 @@ fn test_perturbation_gaps() {
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &["script/errs/perturbation/upper/rust: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"perturbation/upper/rust echo/rust partial stays lowercase. Waits on sheets#7.\""],
+            &["script/errs/perturbation/upper/rust: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the hypercase: \"perturbation/upper/rust echo/rust partial stays lowercase. Waits on sheets#7.\""],
         );
         if r.status("script/errs/echo") == Some(Status::Fail) {
             s.error("script/errs/echo fails, and shouldn't");
@@ -1187,11 +1187,11 @@ fn test_perturbation_gaps() {
             ),
         );
 
-        // A line that marks a case of a variant its perturbation declines
+        // A line that marks a hypercase of a variant its perturbation declines
         // fails.
         s.edit(
             "testdata/script/garbled.txtar",
-            "mark looped's case of echo",
+            "mark looped's hypercase of echo",
             insert(
                 "gaps",
                 "perturbation/looped/rust echo/rust Waits on sheets#8.\n",
@@ -1201,7 +1201,7 @@ fn test_perturbation_gaps() {
         let r = s.normal("perturbations", &[]);
         s.fails(
         &r,
-        &["script/garbled/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    gaps, line 1, marks the case of perturbation/looped/rust echo/rust, and looped declines the base: the base states malformed, which looped neither gives nor keeps\n    Remove the line, or fix the perturbation."],
+        &["script/garbled/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    gaps, line 1, marks perturbation/looped/rust echo/rust, where no hypercase exists, since looped declines the base: the base states malformed, which looped neither gives nor keeps\n    Remove the line, or fix the perturbation."],
     );
         s.done();
     });
@@ -1210,9 +1210,9 @@ fn test_perturbation_gaps() {
 /// TestPerturbationVariantGap: a line of the base's gaps that names a
 /// perturbation's variant, and then no test, marks the variant itself,
 /// whose committed sections record today's behavior. No update rewrites
-/// them, and every run's cases read them. The owner's runs, normal and
+/// them, and every run's hypercases read them. The owner's runs, normal and
 /// update alike, fail where what the perturbation makes of the base differs
-/// from them, as a run fails where a known gap's case changes: here upper's
+/// from them, as a run fails where a known gap's hypercase changes: here upper's
 /// jenny doubles what it uppercases, and looped declines a base whose
 /// variant the archive commits, then makes the variant of a base the
 /// archive records it declining. A marked variant whose sections are gone
@@ -1241,7 +1241,7 @@ fn test_perturbation_variant_gap() {
 
         // upper's jenny now doubles what it uppercases. The update fails on
         // the change, and writes nothing to the variant; the normal run
-        // fails on it too, and its case reads the committed inputs.
+        // fails on it too, and its hypercase reads the committed inputs.
         let changed = "script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n\
             gaps, line 1, marks the variant: \"perturbation/upper/rust * upper keeps the case of each letter. Waits on sheets#11.\"\n\
             Its committed files record today's behavior, and upper now gives different ones:\n\
@@ -1286,7 +1286,7 @@ fn test_perturbation_variant_gap() {
         s.passes(&r);
 
         // A person gives the marked variant inputs that make no input view.
-        // Every run fails on them, and no case runs on them; the update
+        // Every run fails on them, and no test runs on them; the update
         // leaves them, for a person to fix.
         s.edit(
             TWICE,
@@ -1298,7 +1298,7 @@ fn test_perturbation_variant_gap() {
             ),
         );
         let invalid = s.merged(TWICE);
-        let broken = "The committed inputs for upper's variant are invalid, and no case runs on them:\n\
+        let broken = "The committed inputs for upper's variant are invalid, and no test runs on them:\n\
             perturbation/upper/delete: the section is empty; a variant that removes nothing has no delete section\n\
             A gap marks the variant: fix them by hand.";
         let r = s.update("tr-jenny", &[]);
@@ -1317,7 +1317,7 @@ fn test_perturbation_variant_gap() {
 
         // looped's variant, marked, and a base that errs, which looped
         // declines. The update fails on the change and leaves the variant's
-        // inputs, which its cases read, in place of a declined section.
+        // inputs, which its hypercases read, in place of a declined section.
         s.restore_merged(TWICE, &marked, "upper's variant as upper made it");
         s.edit(
             TWICE,
@@ -1435,7 +1435,7 @@ fn test_perturbation_variant_gap() {
 
 /// TestPerturbationMorphisms: a morphism is a test on every variant too:
 /// resolve errs on each of looped's variants, which give circular, and
-/// the input stops at parse, on a variant it errs on, before the cases
+/// the input stops at parse, on a variant it errs on, before the hypercases
 /// past it.
 #[test]
 fn test_perturbation_morphisms() {
@@ -1478,7 +1478,7 @@ fn test_perturbation_morphisms() {
 /// TestPerturbationExpectedErrors: a perturbation's variant states what the
 /// perturbation gives and keeps, so a failure of a test that read the
 /// variant's flaws says what the variant states, and names the
-/// perturbation's jenny, Gives and Keeps, where a case's names its
+/// perturbation's jenny, Gives and Keeps, where a hypercase's names its
 /// flaws.
 #[test]
 fn test_perturbation_expected_errors() {
@@ -1499,7 +1499,7 @@ fn test_perturbation_expected_errors() {
 
 /// TestPerturbationsShared: one package owns each perturbation, and writes and
 /// judges its variants' inputs. Every package that runs the type runs each
-/// variant's cases: an update on what the perturbation makes, and a normal
+/// variant's hypercases: an update on what the perturbation makes, and a normal
 /// run on the committed inputs.
 #[test]
 fn test_perturbations_shared() {
@@ -1539,11 +1539,11 @@ fn test_perturbations_shared() {
             &b,
             &[
                 "perturbation/upper/out/copy/values.txt differs (-golden +got):",
-                "A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+                "A hypercase of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
             ],
         );
         s.lacks(&b, &["differs from its committed inputs"]);
-        // b's update runs the cases on what upper makes, and leaves the inputs
+        // b's update runs the hypercases on what upper makes, and leaves the inputs
         // to upper's owner, so b's normal run fails until the owner's update
         // rewrites them.
         let r = s.run("b", "tr-b", true, &[]);
@@ -1589,7 +1589,7 @@ fn both(root: &'static str, b: &'static str) -> [ChildRun<'static>; 2] {
 }
 
 /// TestPerturbationJennyChanges: when a perturbation's jenny changes, every
-/// package's update runs the cases on the variant it now makes, so the
+/// package's update runs the hypercases on the variant it now makes, so the
 /// workspace's update settles in one pass, in either order or at once.
 /// Another package's update alone leaves its normal run failing on the
 /// inputs the archive holds, and the failure names the workspace's update.
@@ -1605,7 +1605,7 @@ fn test_perturbation_jenny_changes() {
         let before = s.merged(TWICE);
 
         // upper's jenny now doubles what it uppercases. b's update alone
-        // writes its cases on what upper makes, and b's normal run, on the
+        // writes its hypercases on what upper makes, and b's normal run, on the
         // committed inputs, fails and names the workspace's update.
         let r = s.run("b", "tr-b-jenny", true, &[]);
         s.passes(&r);
@@ -1625,7 +1625,7 @@ fn test_perturbation_jenny_changes() {
         &r,
         &[
             "perturbation/upper/out/copy/values.txt differs (-golden +got):",
-            "A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n  A1 SIX\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+            "A hypercase of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n  A1 SIX\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
         ],
     );
         // The rest of the workspace's update, the owner's, settles it.
@@ -1698,12 +1698,12 @@ fn test_perturbation_jenny_changes() {
 /// the workspace's update settling a jenny's change. No update writes it, so
 /// when the change moves its output, every update of the package that owns its
 /// test fails on it, and so does each of that package's normal runs once the
-/// perturbation's owner has rewritten the inputs. Before that, the case reads
+/// perturbation's owner has rewritten the inputs. Before that, the hypercase reads
 /// the old inputs, and that package's run of the known gap passes, while the
 /// perturbation owner's normal run fails on the inputs, which differ from what
 /// the perturbation makes. It fails until a person deletes its files, or fixes
 /// its test and removes its gap, and then the package that owns its test runs
-/// its update, which writes the case, and removes the failure file of one whose
+/// its update, which writes the hypercase, and removes the failure file of one whose
 /// test passes. Until then, that package's normal run still fails on it, since
 /// no other package's update writes it.
 #[test]
@@ -1721,7 +1721,7 @@ fn test_perturbation_jenny_known_gap() {
         s.write_package_tests("b", "a package b over the corpus");
         s.edit(
             TWICE,
-            "mark upper's cases of echo and copy, whose tests fail on what upper makes",
+            "mark upper's hypercases of echo and copy, whose tests fail on what upper makes",
             |a| {
                 insert("in/do/fail-on/copy", "SIX\n", "in/do/out/")(a);
                 insert("in/do/fail-on/echo", "SIX\n", "in/do/out/")(a);
@@ -1759,7 +1759,7 @@ fn test_perturbation_jenny_known_gap() {
         // its known gap, and b's normal run, on the old inputs, passes it.
         let known = |test: &str, line: &str| {
             format!(
-                "script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n    {test}: Does what the input's do/ tree says.\n    gaps, line {line}, marks the case: \"perturbation/upper/rust {} Waits on sheets#",
+                "script/twice/perturbation/upper/rust: Uppercases every file under do/out/.\n    {test}: Does what the input's do/ tree says.\n    gaps, line {line}, marks the hypercase: \"perturbation/upper/rust {} Waits on sheets#",
                 rust_test(test)
             )
         };
@@ -1784,7 +1784,7 @@ fn test_perturbation_jenny_known_gap() {
             "script/twice/perturbation/upper/rust/echo",
             Status::Pass,
         );
-        s.lacks(&r, &["marks the case: \""]);
+        s.lacks(&r, &["marks the hypercase: \""]);
 
         // The owner's update rewrites the inputs, and leaves its known gap.
         let r = s.update("tr-jenny", &[]);
@@ -1833,9 +1833,9 @@ fn test_perturbation_jenny_known_gap() {
 
         // A person deletes echo's known gap, and fixes copy's test and
         // removes its gap, so no package's update fails on a known
-        // gap. Each package's normal run fails on its own case until its
+        // gap. Each package's normal run fails on its own hypercase until its
         // update writes it, and the other package's update, which passes,
-        // leaves that case as it is: first with the root package's update
+        // leaves that hypercase as it is: first with the root package's update
         // first, then with b's. b's update removes copy's failure file.
         s.edit(
             TWICE,
@@ -1929,12 +1929,12 @@ fn test_perturbation_jenny_known_gap() {
 
 /// TestPerturbationStaleInputs: another package's normal run on a variant
 /// whose committed inputs differ from what its perturbation makes notes it
-/// once for the variant, however a case fails: here a test that fails, a
+/// once for the variant, however a hypercase fails: here a test that fails, a
 /// probe that says no with no reason, and a known gap. The variant's note
-/// says what an update does with the inputs, and each case's own note what
-/// it does with the case, which it runs on what the perturbation makes,
+/// says what an update does with the inputs, and each hypercase's own note what
+/// it does with the hypercase, which it runs on what the perturbation makes,
 /// whether or not a gap marks it, so the variant's note names no
-/// case.
+/// hypercase.
 #[test]
 fn test_perturbation_stale_inputs() {
     run("TestPerturbationStaleInputs", || {
@@ -1961,7 +1961,7 @@ fn test_perturbation_stale_inputs() {
             &r,
             &[
                 &format!("copy failed:\n  stop\n{restaged}"),
-                "A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/fatal is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+                "A hypercase of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/fatal is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
             ],
         );
 
@@ -1982,7 +1982,7 @@ fn test_perturbation_stale_inputs() {
             &r,
             &[
                 "copy's probe said the input isn't for it, and gave no reason.",
-                "A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/probe is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+                "A hypercase of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/probe is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
             ],
         );
 
@@ -1991,7 +1991,7 @@ fn test_perturbation_stale_inputs() {
         s.restore_merged(TWICE, &settled, "restore the settled archive");
         s.edit(
             TWICE,
-            "mark upper's case of copy, whose test fails on what upper makes, and delete its files",
+            "mark upper's hypercase of copy, whose test fails on what upper makes, and delete its files",
             |a| {
                 insert("in/do/fail-on/copy", "A1\n", "in/do/out/")(a);
                 insert(
@@ -2014,17 +2014,17 @@ fn test_perturbation_stale_inputs() {
         s.fails(
             &r,
             &[
-                &format!("gaps, line 1, marks the case: \"perturbation/upper/rust copy/rust Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n{restaged}"),
-                &format!("A case of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n{rewrites}"),
+                &format!("gaps, line 1, marks the hypercase: \"perturbation/upper/rust copy/rust Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n{restaged}"),
+                &format!("A hypercase of the variant failed, and the committed inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n{rewrites}"),
             ],
         );
         s.lacks(&r, &["known gaps", "copy's"]);
 
-        // Only the cases that failed are noted: not a known gap that passes.
+        // Only the hypercases that failed are noted: not a known gap that passes.
         s.restore_merged(TWICE, &settled, "restore the settled archive");
         s.edit(
             TWICE,
-            "mark upper's case of keep, whose test fails on what upper makes",
+            "mark upper's hypercase of keep, whose test fails on what upper makes",
             |a| {
                 insert("in/do/fail-on/keep", "A1\n", "in/do/out/")(a);
                 insert(
@@ -2038,7 +2038,7 @@ fn test_perturbation_stale_inputs() {
         s.passes(&r);
         s.edit(
             TWICE,
-            "mark upper's case of copy too, and add a probe instruction to upper's input by hand",
+            "mark upper's hypercase of copy too, and add a probe instruction to upper's input by hand",
             |a| {
                 set(
                     "gaps",
@@ -2055,7 +2055,7 @@ fn test_perturbation_stale_inputs() {
         s.fails(
             &r,
             &[
-                "gaps, line 1, marks the case, and copy's probe says the input isn't for it: not for copy",
+                "gaps, line 1, marks the hypercase, and copy's probe says the input isn't for it: not for copy",
                 rewrites,
             ],
         );
@@ -2069,7 +2069,7 @@ fn test_perturbation_stale_inputs() {
 
 /// TestPerturbationUnowned: a perturbation's variants' inputs are in the
 /// harness directory of the package that owns it, so where no package
-/// does, none has them: every package runs the variants' cases on what the
+/// does, none has them: every package runs the variants' hypercases on what the
 /// perturbation makes, and the registries disagree, which every normal run
 /// says. Here the root package gives its perturbations up, and its update
 /// removes their variants' inputs from its harness directory. Inputs a
@@ -2133,7 +2133,7 @@ fn test_perturbation_unowned() {
 /// root-package check registered as with one. While the registries
 /// disagree, the run says nothing of the missing check. No harness
 /// directory has the variant's inputs in either state, and every package
-/// runs its cases on what the perturbation makes.
+/// runs its hypercases on what the perturbation makes.
 #[test]
 fn test_perturbation_unowned_no_root_check() {
     run("TestPerturbationUnownedNoRootCheck", || {
@@ -2490,7 +2490,7 @@ fn test_perturbation_refusals() {
 
 /// TestPerturbationRelations: what relates a perturbation to the rest of the
 /// registrations is checked once the registration is built, before any
-/// case runs.
+/// hypercase runs.
 #[test]
 fn test_perturbation_relations() {
     run("TestPerturbationRelations", || {
@@ -2540,7 +2540,7 @@ fn test_perturbation_relations() {
             ),
         ] {
             let r = s.normal(reg, &[]);
-            s.fails(&r, &[&want, "No case runs until the registrations agree."]);
+            s.fails(&r, &[&want, "No test runs until the registrations agree."]);
             s.no_result(&r, "script");
         }
         // A perturbation with no description fails the run, and its
@@ -2559,10 +2559,10 @@ fn test_perturbation_relations() {
     });
 }
 
-/// TestSharedGapsRanNothing: a hand-written variant's case that a variant/*
+/// TestSharedGapsRanNothing: a hand-written variant's hypercase that a variant/*
 /// line marks by its committed failure stays marked when its test no
 /// longer runs, as everything that reads the archive sees it: where its
-/// probe skips it, the run fails the case as one a gap marks and
+/// probe skips it, the run fails the hypercase as one a gap marks and
 /// that ran nothing, and an update leaves its files as they are.
 #[test]
 fn test_shared_gaps_ran_nothing() {
@@ -2597,17 +2597,17 @@ b1 is twice a1
         );
         s.edit(
             negative,
-            "doubled's probe now skips its case",
+            "doubled's probe now skips its hypercase",
             insert(
                 "variant/doubled/in/do/probe",
                 "B1 doubles nothing yet\n",
                 "variant/doubled/in/do/out/",
             ),
         );
-        let marked = "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case, and echo's probe says the input isn't for it: B1 doubles nothing yet\n    Remove the line, or fix the probe.";
+        let marked = "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the hypercase, and echo's probe says the input isn't for it: B1 doubles nothing yet\n    Remove the line, or fix the probe.";
         let r = s.normal("probe", only);
         s.fails(&r, &[marked]);
-        // The line marks doubled's case, so it marks one.
+        // The line marks doubled's hypercase, so it marks one.
         s.lacks(&r, &["and it marks none"]);
         let before = s.merged(negative);
         let r = s.update("probe", only);
@@ -2616,7 +2616,7 @@ b1 is twice a1
 
         // Where its committed outcome says panicked, the line doesn't mark
         // it, though its failure is the base's. Nothing panicked in this
-        // run, which skipped the case, so the line that marks none gives
+        // run, which skipped the hypercase, so the line that marks none gives
         // the run's reason.
         s.edit(
             negative,
@@ -2626,11 +2626,11 @@ b1 is twice a1
         let r = s.normal("probe", only);
         s.fails(
             &r,
-            &["gaps, line 2, marks the case of echo/rust in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/rust that the variant's own gaps don't mark fails with the base's failure."],
+            &["gaps, line 2, marks the hypercase of echo/rust in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of echo/rust that the variant's own gaps don't mark fails with the base's failure."],
         );
         s.lacks(&r, &["panicked too"]);
-        // So it does where the probe panics: the case's test didn't run,
-        // and the case reports the probe's panic.
+        // So it does where the probe panics: the hypercase's test didn't run,
+        // and the hypercase reports the probe's panic.
         s.edit(negative, "doubled's probe now panics", |a| {
             drop_sections("variant/doubled/in/do/probe")(a);
             insert(
@@ -2644,7 +2644,7 @@ b1 is twice a1
             &r,
             &[
                 "echo's probe panicked: probe boom",
-                "gaps, line 2, marks the case of echo/rust in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/rust that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line.",
+                "gaps, line 2, marks the hypercase of echo/rust in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of echo/rust that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line.",
             ],
         );
         s.lacks(&r, &["panicked too"]);
@@ -2667,9 +2667,9 @@ b1 is twice a1
         s.fails(&r, &[probe_failed]);
         s.same_merged(negative, &before);
 
-        // And one whose probe panics: the line marks the case by its
-        // committed files, as it would the case of an own line, so the run
-        // fails the case as a known gap whose run differs.
+        // And one whose probe panics: the line marks the hypercase by its
+        // committed files, as it would the hypercase of an own line, so the run
+        // fails the hypercase as a known gap whose run differs.
         s.edit(negative, "doubled's probe now panics", |a| {
             drop_sections("variant/doubled/in/do/probe")(a);
             insert(
@@ -2681,12 +2681,12 @@ b1 is twice a1
         let r = s.normal("probe", only);
         s.fails(
             &r,
-            &["script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):"],
+            &["script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the hypercase: \"variant/* echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):"],
         );
         s.lacks(&r, &["and it marks none", "echo's probe panicked"]);
         s.edit(
             negative,
-            "doubled's own line marks the case",
+            "doubled's own line marks the hypercase",
             insert(
                 "variant/doubled/gaps",
                 "echo/rust A negative number is valid. Waits on sheets#3.\n",
@@ -2696,7 +2696,7 @@ b1 is twice a1
         let r = s.normal("probe", only);
         s.fails(
             &r,
-            &["variant/doubled/gaps, line 1, marks the case: \"echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):"],
+            &["variant/doubled/gaps, line 1, marks the hypercase: \"echo/rust A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):"],
         );
         s.lacks(&r, &["echo's probe panicked"]);
 
@@ -2720,16 +2720,16 @@ b1 is twice a1
         let r = s.normal("probe", &["script/probed/"]);
         s.fails(
             &r,
-            &["gaps, line 2, marks the case of echo/rust in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/rust ran nothing, and commits no failure.\n    Fix what keeps the base's case from running, or remove the line."],
+            &["gaps, line 2, marks the hypercase of echo/rust in each hand-written variant whose failure is the base's, and it marks none: the base's hypercase of echo/rust ran nothing, and commits no failure.\n    Fix what keeps the base's hypercase from running, or remove the line."],
         );
         s.lacks(&r, &["panicked without failing", "If the gap is closed"]);
 
-        // A filter that leaves the base's case out doesn't say it ran
+        // A filter that leaves the base's hypercase out doesn't say it ran
         // nothing.
         let r = s.normal("probe", &["script/probed/variant/"]);
         s.fails(
             &r,
-            &["gaps, line 2, marks the case of echo/rust in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/rust commits no failure, and this run left it out.\n    Run the base's case too, to learn why."],
+            &["gaps, line 2, marks the hypercase of echo/rust in each hand-written variant whose failure is the base's, and it marks none: the base's hypercase of echo/rust commits no failure, and this run left it out.\n    Run the base's hypercase too, to learn why."],
         );
         s.lacks(&r, &["ran nothing", "If the gap is closed"]);
         s.done();
@@ -2737,11 +2737,11 @@ b1 is twice a1
 }
 
 /// TestSharedGapsStopped: where the input stops before a hand-written
-/// variant's case, the base's variant/* line marks it by its committed
+/// variant's hypercase, the base's variant/* line marks it by its committed
 /// failure, as everything that reads the archive does, so the update keeps
-/// its files and the run fails it as a marked case that ran nothing; and so
-/// it does where the input stops before the base's case too, with no
-/// committed failure of the base's lost, and where the base's case passes,
+/// its files and the run fails it as a marked hypercase that ran nothing; and so
+/// it does where the input stops before the base's hypercase too, with no
+/// committed failure of the base's lost, and where the base's hypercase passes,
 /// whose closed line keeps its committed failure, so that a second update
 /// changes nothing.
 #[test]
@@ -2791,7 +2791,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
                 "variant/doubled/out/",
             )(a);
         });
-        let stopped = "script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.\n    evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n    gaps, line 2, marks the case, and the input stopped at parse, on evaluate's path, where the morphism has no product for it, so the case runs nothing.\n    Remove the line, or fix the morphism or the input.";
+        let stopped = "script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.\n    evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n    gaps, line 2, marks the hypercase, and the input stopped at parse, on evaluate's path, where the morphism has no product for it, so the hypercase runs nothing.\n    Remove the line, or fix the morphism or the input.";
         let r = s.update("ladder", only);
         s.fails(&r, &[stopped]);
         s.lacks(&r, &["and it marks none"]);
@@ -2828,13 +2828,13 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
         );
         s.restore_merged(neg, &written, "put it back");
 
-        // The base's case passes, while the input stops before doubled's.
-        // The base's closed line keeps its case as committed, with its
-        // failure, so the variant/* line still marks doubled's case, and a
+        // The base's hypercase passes, while the input stops before doubled's.
+        // The base's closed line keeps its hypercase as committed, with its
+        // failure, so the variant/* line still marks doubled's hypercase, and a
         // second update changes nothing.
         s.edit(
             neg,
-            "the base's case passes, and parse errs on doubled",
+            "the base's hypercase passes, and parse errs on doubled",
             |a| {
                 drop_sections("in/evaluate/errorf")(a);
                 insert(

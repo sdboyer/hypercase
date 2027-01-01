@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -189,7 +189,7 @@ $ edit testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt  
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     reading the files of testdata/export/prices.txtar: testdata/hypercase/go/b/export/prices.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
-    the corpus check cases can't read its cases: reading the files of testdata/export/prices.txtar in the harness directories: testdata/hypercase/go/b/export/prices.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
+    the corpus check hypercases can't read its hypercases: reading the files of testdata/export/prices.txtar in the harness directories: testdata/hypercase/go/b/export/prices.hypercase is a symbolic link, and a revision's tree has no files under a link, so only a reader of the files on disk would find what it links to
         Fix what the message names. No check runs, and an update writes no findings.
     what ran, in order:
         parse ran on plain
@@ -206,7 +206,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
 FAIL
 [exit 1]
 # testdata/hypercase/go/b/export/prices.hypercase moves back, in place of the link
@@ -250,7 +250,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ edit testdata/hypercase/go/b/export/prices.hypercase/out/evaluate/values.txt  # evaluate's values, wrong, which ./b's update writes again
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
@@ -336,5 +336,5 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS

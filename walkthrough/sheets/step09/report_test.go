@@ -8,7 +8,7 @@ import (
 )
 
 // step is this corpus root, and the branch's change: three changes, each of
-// which moves cases of one rank or two. Two updates write the corpus root:
+// which moves hypercases of one rank or two. Two updates write the corpus root:
 // stale writes a file in step09/cli's harness directory before the first,
 // which has no registry until step09/cli's update writes one, so the corpus
 // check codes can find the registries refused, and skip, in the first.
@@ -25,11 +25,11 @@ var step = reporttest.Step{
 	Updates:  2,
 	Prepare:  stale,
 	Change: []reporttest.Edit{
-		// calc gains a classifier, which refines the outcome of each case
+		// calc gains a classifier, which refines the outcome of each hypercase
 		// where calc warns: outcome changed.
 		{Path: "step09/cli/corpus_test.go", Old: calcRun, New: calcRun + warned},
 		// blank is renamed empty, and its packed files in the harness
-		// directories go: the cases of blank disappear, and the cases of
+		// directories go: the hypercases of blank disappear, and the hypercases of
 		// empty appear.
 		{Path: "step09/testdata/sheet/blank.txtar", To: "step09/testdata/sheet/empty.txtar"},
 		{Path: "testdata/hypercase/go/step09/sheet/blank.hypercase", Delete: true},
@@ -44,12 +44,12 @@ var step = reporttest.Step{
 // TestReport runs hypercase report over the change, as reporttest.Step's
 // Report describes. The scratch commits also contain the corpus root's
 // archives and its packages' harness directories: their registries, their
-// cases' files and their corpus checks' findings.
-// The test makes a case of the copy stale, to show that main's update
+// hypercases' files and their corpus checks' findings.
+// The test makes a hypercase of the copy stale, to show that main's update
 // rewrites it.
 func TestReport(t *testing.T) { step.Report(t) }
 
-// stale makes a case of the copy differ from what the code writes for it:
+// stale makes a hypercase of the copy differ from what the code writes for it:
 // it writes prices' calc stdout.txt, in its packed file in the harness
 // directory of step09/cli, the package whose update writes it, as the line
 // stale alone, as a run before can leave a member. The update before
@@ -86,7 +86,7 @@ const warned = `	Classifier: hypercase.Classifier[sheetcorpus.Sheet]{
 `
 
 // TestCommit: a commit contains go.mod, the packages' harness directories,
-// with their registries, their cases' files and the corpus checks'
+// with their registries, their hypercases' files and the corpus checks'
 // findings, the packages' _test.go files and the archives, and none of the
 // rest of the toy: its other Go source and the report's own goldens.
 func TestCommit(t *testing.T) {

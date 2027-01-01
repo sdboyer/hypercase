@@ -4,7 +4,7 @@ A Rust implementation of hypercase, ported from the Go implementation at
 commit `38d7609`, and caught up with the Go implementation in this
 repository: no test waits on code not yet ported. Every line of
 `pending.txt` and `unreplayed.txt` gives `form` as its reason, for a Go
-case that Rust's types make impossible to write, or that they write
+test that Rust's types make impossible to write, or that they write
 differently (see "Tests that can't pass"). Rust's registries are format
 24, as Go's are. Where the two read the same corpus, they are meant to
 write the same bytes: the same registries, records, outputs, transcripts
@@ -64,10 +64,10 @@ Go's alone: they test how Go finds its modules and packages.
 
 A test of one name is one test in both languages, so `names` and `listing`
 describe themselves, their outputs and their corpus types as Go's do, and
-each of their cases commits the same files in both. The root-package check
-of each language's normal run fails where they differ, but for a case a
+on each variant their hypercases in both commit the same files. The root-package check
+of each language's normal run fails where they differ, but for a hypercase a
 gap marks in either language. Rust's update writes Rust's files, its
-cases' outputs and its registry, in its harness directory,
+hypercases' outputs and its registry, in its harness directory,
 `testdata/hypercase/rust/rust~crates~hypercase-selftest/`:
 
 ```
@@ -114,7 +114,7 @@ reason is `form` or a part of catching up (below). The self-tests expect
 a listed test to fail as its reason allows. They fail it when it passes,
 so that its line is removed, and when it fails in another way:
 
-- `form` marks a Go case that Rust's types make impossible to write, or
+- `form` marks a Go test that Rust's types make impossible to write, or
   that they write differently. The test runs to its end, so it must fail
   on its comparison with its transcript: its failure is the report of
   `Sandbox::done`, and one of the report's errors is that the run differs

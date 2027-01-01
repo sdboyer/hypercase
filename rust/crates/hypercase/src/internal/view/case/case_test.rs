@@ -6,18 +6,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::super::changes::changes_test::member_of;
 use super::super::changes::rows_by_input;
 use super::super::{
-    AXIS_PATHS, AXIS_TEST_VARIANTS, AXIS_VARIANTS, Archive, BASE, BY_TYPE, Case, CaseChange,
-    Changes, Corpus, Declined, FileChange, GoneInput, GoneTest, GoneVariant, HAND_VARIANT,
-    Hypercase, Input, InputFile, KIND_APPEARED, KIND_BYTES, KIND_DISAPPEARED, KIND_GAP,
+    AXIS_PATHS, AXIS_TEST_VARIANTS, AXIS_VARIANTS, Archive, BASE, BY_TYPE, Case, Changes, Corpus,
+    Declined, FileChange, GoneInput, GoneTest, GoneVariant, HAND_VARIANT, Hypercase,
+    HypercaseChange, Input, InputFile, KIND_APPEARED, KIND_BYTES, KIND_DISAPPEARED, KIND_GAP,
     KIND_OUTCOME, KIND_RANGES, KIND_STANDING, LINE_ADD, LINE_DEL, Line, MARK_FAILED, MARK_GAP,
     MARK_PASSED, MORPHISM, Matrix, Member, MemberChange, Model, NOT_RUN, PERTURBATION_VARIANT,
-    Package, Path, Perturbation, Reach, Row, STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NA,
-    STAND_NO_OUTCOME, STAND_NONE, STAND_STOPPED, STAND_UNREACHED, STAND_UNRECORDED, SUITE, Section,
-    Segment, Stated, TODO_NO_OUTCOME, Test, TestLang, Text, Type, Variant, compare, new_matrix,
-    plain_text,
+    Package, Path, Perturbation, Reach, Row, STAND_DECLINED, STAND_HYPERCASE, STAND_MISSING,
+    STAND_NA, STAND_NO_OUTCOME, STAND_NONE, STAND_STOPPED, STAND_UNREACHED, STAND_UNRECORDED,
+    SUITE, Section, Segment, Stated, TODO_NO_OUTCOME, Test, TestLang, Text, Type, Variant, compare,
+    new_matrix, plain_text,
 };
 use super::merge_key;
-use crate::archive::{CaseId, InputId, TestId, parse_case_id};
+use crate::archive::{HypercaseId, InputId, TestId, parse_hypercase_id};
 use crate::internal::registry::{RAW_INPUT, raw_id};
 use crate::internal::{base64, json};
 use crate::toolchain::LANG;
@@ -31,8 +31,8 @@ pub(crate) const WIDE_A: &str = "testdata/grid/wide.txtar";
 
 /// The address an input's name writes out, as a row's id gives it in a
 /// model the loader builds, for a model a test writes by hand. Go: address.
-pub(crate) fn address(input: &str) -> CaseId {
-    parse_case_id(input).unwrap_or_else(|err| panic!("{input}: {err}"))
+pub(crate) fn address(input: &str) -> HypercaseId {
+    parse_hypercase_id(input).unwrap_or_else(|err| panic!("{input}: {err}"))
 }
 
 /// Strings, as a list.
@@ -68,9 +68,9 @@ pub(crate) fn go_test(mut c: Test) -> Test {
     c
 }
 
-/// A case a test writes by hand, by its test's name, as the loader builds
-/// it for a test of the Go registries. Go: goCase.
-pub(crate) fn go_case(mut c: Case) -> Case {
+/// A hypercase a test writes by hand, by its test's name, as the loader builds
+/// it for a test of the Go registries. Go: goHypercase.
+pub(crate) fn go_hypercase(mut c: Hypercase) -> Hypercase {
     c.test_id = go_id(&c.test);
     c.test = go_name(&c.test);
     c
@@ -92,39 +92,39 @@ pub(crate) fn path(corpus: &str, morphisms: &[&str]) -> Path {
     }
 }
 
-/// A case of a test of the Go registries' name that exists, of a state and
+/// A hypercase of a test of the Go registries' name that exists, of a state and
 /// its detail, with no files, as the loader builds it.
-pub(crate) fn kase(test: &str, state: &str, detail: &str) -> Case {
+pub(crate) fn hypercase(test: &str, state: &str, detail: &str) -> Hypercase {
     let mut outcome = state.to_owned();
     if !detail.is_empty() {
         outcome += " ";
         outcome += detail;
     }
-    go_case(Case {
+    go_hypercase(Hypercase {
         test: test.to_owned(),
         present: true,
         outcome,
         state: state.to_owned(),
         detail: detail.to_owned(),
-        ..Case::default()
+        ..Hypercase::default()
     })
 }
 
-/// The case, which the run fails.
-fn fails(mut c: Case) -> Case {
+/// The hypercase, which the run fails.
+fn fails(mut c: Hypercase) -> Hypercase {
     c.fails = true;
     c
 }
 
-/// The case, a known gap the gap of the text marks.
-fn known(mut c: Case, gap: &str) -> Case {
+/// The hypercase, a known gap the gap of the text marks.
+fn known(mut c: Hypercase, gap: &str) -> Hypercase {
     c.known_gap = true;
     c.gap = text(gap);
     c
 }
 
-/// The case, with files.
-fn with_files(mut c: Case, files: &[&str]) -> Case {
+/// The hypercase, with files.
+fn with_files(mut c: Hypercase, files: &[&str]) -> Hypercase {
     c.files = strs(files);
     c
 }
@@ -167,7 +167,7 @@ pub(crate) fn row(
     kind: &str,
     name: &str,
     flaws: Vec<Stated>,
-    cases: Vec<Case>,
+    hypercases: Vec<Hypercase>,
 ) -> Row {
     Row {
         input: input.to_owned(),
@@ -177,7 +177,7 @@ pub(crate) fn row(
         kind: kind.to_owned(),
         name: name.to_owned(),
         flaws,
-        cases,
+        hypercases,
         ..Row::default()
     }
 }
@@ -252,7 +252,7 @@ pub(crate) fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -
 /// nor a declined section is there. loop has only its base, and looped
 /// declined it. empty's base is malformed, so the input stops at parse, and
 /// looped and renamed declined it for one reason. The grid corpus's wide
-/// has a gap on an evaluate case that doesn't exist. One package,
+/// has a gap on an evaluate hypercase that doesn't exist. One package,
 /// sheets, owns the perturbations. Go: sheets.
 pub(crate) fn sheets() -> Model {
     Model {
@@ -329,9 +329,9 @@ pub(crate) fn sheets() -> Model {
                     "",
                     vec![],
                     vec![
-                        kase("import", "passed", ""),
-                        kase("parse", "passed", ""),
-                        kase("calc", "passed", ""),
+                        hypercase("import", "passed", ""),
+                        hypercase("parse", "passed", ""),
+                        hypercase("calc", "passed", ""),
                     ],
                 )],
             ),
@@ -347,12 +347,12 @@ pub(crate) fn sheets() -> Model {
                     "",
                     vec![],
                     vec![
-                        kase("gridparse", "passed", ""),
-                        kase("count", "passed", ""),
-                        go_case(Case {
+                        hypercase("gridparse", "passed", ""),
+                        hypercase("count", "passed", ""),
+                        go_hypercase(Hypercase {
                             test: "evaluate".to_owned(),
                             gap: text("evaluate should run on wide (#4)"),
-                            ..Case::default()
+                            ..Hypercase::default()
                         }),
                     ],
                 )],
@@ -376,11 +376,11 @@ pub(crate) fn sheets() -> Model {
                             "",
                             vec![],
                             vec![
-                                kase("parse", "passed", ""),
-                                kase("resolve", "passed", ""),
-                                kase("calc", "passed", ""),
-                                kase("format", "skipped", "no formulas"),
-                                kase("evaluate", "passed", ""),
+                                hypercase("parse", "passed", ""),
+                                hypercase("resolve", "passed", ""),
+                                hypercase("calc", "passed", ""),
+                                hypercase("format", "skipped", "no formulas"),
+                                hypercase("evaluate", "passed", ""),
                             ],
                         ),
                         row(
@@ -391,11 +391,11 @@ pub(crate) fn sheets() -> Model {
                             "broken",
                             vec![stated("malformed", "")],
                             vec![
-                                kase("parse", "passed", ""),
-                                kase("resolve", "stopped", "parse"),
-                                kase("calc", "passed", ""),
-                                kase("format", "stopped", "parse"),
-                                kase("evaluate", "stopped", "parse"),
+                                hypercase("parse", "passed", ""),
+                                hypercase("resolve", "stopped", "parse"),
+                                hypercase("calc", "passed", ""),
+                                hypercase("format", "stopped", "parse"),
+                                hypercase("evaluate", "stopped", "parse"),
                             ],
                         ),
                         row(
@@ -406,14 +406,14 @@ pub(crate) fn sheets() -> Model {
                             "looped",
                             vec![stated("circular", "given")],
                             vec![
-                                kase("parse", "passed", ""),
+                                hypercase("parse", "passed", ""),
                                 known(
-                                    kase("resolve", "passed", ""),
+                                    hypercase("resolve", "passed", ""),
                                     "resolve misses the cycle (#9)",
                                 ),
-                                kase("calc", "passed", ""),
-                                with_files(kase("format", "passed", ""), &["formulas.txt"]),
-                                kase("evaluate", "passed", ""),
+                                hypercase("calc", "passed", ""),
+                                with_files(hypercase("format", "passed", ""), &["formulas.txt"]),
+                                hypercase("evaluate", "passed", ""),
                             ],
                         ),
                         row(
@@ -424,11 +424,11 @@ pub(crate) fn sheets() -> Model {
                             "",
                             vec![stated("circular", ""), stated("dangling", "")],
                             vec![
-                                kase("parse", "passed", ""),
-                                kase("resolve", "passed", ""),
-                                fails(kase("calc", "failed", "")),
-                                fails(kase("format", "panicked", "")),
-                                kase("evaluate", "stopped", "resolve"),
+                                hypercase("parse", "passed", ""),
+                                hypercase("resolve", "passed", ""),
+                                fails(hypercase("calc", "failed", "")),
+                                fails(hypercase("format", "panicked", "")),
+                                hypercase("evaluate", "stopped", "resolve"),
                             ],
                         ),
                         row(
@@ -439,11 +439,11 @@ pub(crate) fn sheets() -> Model {
                             "",
                             vec![stated("malformed", "")],
                             vec![
-                                kase("parse", "passed", ""),
-                                kase("resolve", "stopped", "parse"),
-                                kase("calc", "passed", ""),
-                                kase("format", "stopped", "parse"),
-                                kase("evaluate", "stopped", "parse"),
+                                hypercase("parse", "passed", ""),
+                                hypercase("resolve", "stopped", "parse"),
+                                hypercase("calc", "passed", ""),
+                                hypercase("format", "stopped", "parse"),
+                                hypercase("evaluate", "stopped", "parse"),
                             ],
                         ),
                     ],
@@ -512,15 +512,15 @@ pub(crate) fn input(m: &Matrix, archive: &str) -> Input {
     panic!("no input of {archive}");
 }
 
-/// An input's hypercase under a test. Go: hypercase.
-pub(crate) fn hypercase(m: &Matrix, archive: &str, test: &str) -> Hypercase {
+/// An input's Case under a test. Go: kase.
+pub(crate) fn kase(m: &Matrix, archive: &str, test: &str) -> Case {
     let input = input(m, archive);
     let i = m.tests.iter().position(|t| t == test);
     match i {
-        Some(i) if input.hypercases.len() == m.tests.len() => input.hypercases[i].clone(),
+        Some(i) if input.cases.len() == m.tests.len() => input.cases[i].clone(),
         _ => panic!(
-            "{archive} has {} hypercases, and the matrix {} tests, {test} among them at {i:?}",
-            input.hypercases.len(),
+            "{archive} has {} Cases, and the matrix {} tests, {test} among them at {i:?}",
+            input.cases.len(),
             m.tests.len()
         ),
     }
@@ -534,12 +534,12 @@ fn test_of<'a>(m: &'a mut Model, name: &str) -> &'a mut Test {
         .unwrap_or_else(|| panic!("no test {name}"))
 }
 
-/// The row's case under a test of the Go registries' name.
-fn case_of<'a>(r: &'a mut Row, test: &str) -> &'a mut Case {
-    r.cases
+/// The row's hypercase under a test of the Go registries' name.
+fn hypercase_of<'a>(r: &'a mut Row, test: &str) -> &'a mut Hypercase {
+    r.hypercases
         .iter_mut()
         .find(|c| c.test_id == go_id(test))
-        .unwrap_or_else(|| panic!("no case of {test} in {}", r.input))
+        .unwrap_or_else(|| panic!("no hypercase of {test} in {}", r.input))
 }
 
 /// The archive's section of the name.
@@ -672,7 +672,7 @@ fn test_new_matrix_order_cycle() {
 }
 
 /// Go: TestNewMatrixReach. Each row group's reach of each test group, the
-/// path axis of its hypercases: whether its type reaches the group's, and
+/// path axis of its Cases: whether its type reaches the group's, and
 /// the distinct paths the group's tests record from its corpora, none where
 /// no test runs over them.
 #[test]
@@ -729,7 +729,7 @@ fn test_new_matrix_reach() {
 /// Gives a model a Rust test of each name, as the loader builds it from the
 /// Rust registries: Go's test of the name, over the corpus sheet alone, its
 /// path from there through the Rust morphisms of the names Go's goes
-/// through, with a case of each of the corpus's inputs, Go's case of it,
+/// through, with a hypercase of each of the corpus's inputs, Go's hypercase of it,
 /// but those of the variants a Go perturbation makes, as a Rust test runs
 /// none. Go: inRust.
 pub(crate) fn in_rust(m: &mut Model, names: &[&str]) {
@@ -776,21 +776,21 @@ pub(crate) fn in_rust(m: &mut Model, names: &[&str]) {
                 continue;
             }
             let mut k = r
-                .cases
+                .hypercases
                 .iter()
                 .find(|k| k.test_id == go_id(name))
-                .unwrap_or_else(|| panic!("no case of {name} in {}", r.input))
+                .unwrap_or_else(|| panic!("no hypercase of {name} in {}", r.input))
                 .clone();
             k.test = c.name.clone();
             k.test_id = c.id.clone();
-            r.cases.push(k);
+            r.hypercases.push(k);
         }
         m.tests.push(c);
     }
 }
 
 /// Gives the sheets model `m` a test of count's name in each of `languages`,
-/// with a case on each base and hand-written variant of the grid corpus, a
+/// with a hypercase on each base and hand-written variant of the grid corpus, a
 /// suite over the raw input view of the grid corpus, as Go's count is:
 /// registries in which suites of one name run over the raw input views of
 /// different corpora are refused. Go: rawViews.
@@ -814,13 +814,13 @@ pub(crate) fn raw_views(m: &mut Model, languages: &[&str]) {
         cp.tests.push(id.to_string());
         for r in &mut cp.rows {
             if r.kind != PERTURBATION_VARIANT {
-                r.cases.push(Case {
+                r.hypercases.push(Hypercase {
                     test: id.to_string(),
                     test_id: id.clone(),
                     present: true,
                     outcome: "passed".to_owned(),
                     state: "passed".to_owned(),
-                    ..Case::default()
+                    ..Hypercase::default()
                 });
             }
         }
@@ -954,7 +954,7 @@ fn test_new_matrix_unlisted() {
             }
         }
         for r in &mut cp.rows {
-            for k in &mut r.cases {
+            for k in &mut r.hypercases {
                 rename(&mut k.test, &mut k.test_id);
             }
         }
@@ -1062,7 +1062,7 @@ fn test_new_matrix_languages() {
         ]),
         "tests"
     );
-    let h = hypercase(&mx, DIVIDE_A, "format/rust");
+    let h = kase(&mx, DIVIDE_A, "format/rust");
     assert!(
         h.unreached.is_empty() && h.na == 1 && nth_member(&h, 1).standing == STAND_STOPPED,
         "divide × format/rust: {h:?}, want reached, the base skipped and the hand-written variant stopped, as Go's"
@@ -1090,7 +1090,7 @@ fn test_new_matrix_languages() {
 
 /// Go: TestNewMatrixOwnVariants. A test has no member on a variant another
 /// language's perturbation makes, or would make, as its language runs no
-/// case of it: Rust's format has none on divide's looped, renamed and spill
+/// hypercase of it: Rust's format has none on divide's looped, renamed and spill
 /// variants, Go's. So its hypercase's standing, key and axes are of its own
 /// members alone: divide's under Rust's format, whose base and broken
 /// variant stopped at parse, stopped there, and empty's, of one member,
@@ -1100,7 +1100,7 @@ fn test_new_matrix_languages() {
 #[test]
 fn test_new_matrix_own_variants() {
     let mut m = sheets();
-    m.corpora[2].rows[0].cases[3] = kase("format", "stopped", "parse");
+    m.corpora[2].rows[0].hypercases[3] = hypercase("format", "stopped", "parse");
     in_rust(&mut m, &["format", "parse"]);
     let mx = new_matrix(&m);
     let stopped = |archive: &str| {
@@ -1110,7 +1110,7 @@ fn test_new_matrix_own_variants() {
             merge_key(&[STAND_STOPPED, "parse", archive]),
         )
     };
-    let want = |archive: &str, expands: &[&str], members: Vec<Option<Member>>| Hypercase {
+    let want = |archive: &str, expands: &[&str], members: Vec<Option<Member>>| Case {
         test: "format/rust".to_owned(),
         expands: strs(expands),
         paths: Some(vec![path("sheet", &["parse/rust"])]),
@@ -1118,7 +1118,7 @@ fn test_new_matrix_own_variants() {
         standing: STAND_STOPPED.to_owned(),
         reason: "parse".to_owned(),
         key: merge_key(&[STAND_STOPPED, "parse", archive]),
-        ..Hypercase::default()
+        ..Case::default()
     };
     for (archive, want) in [
         (
@@ -1135,16 +1135,16 @@ fn test_new_matrix_own_variants() {
         ),
     ] {
         assert_eq!(
-            hypercase(&mx, archive, "format/rust"),
+            kase(&mx, archive, "format/rust"),
             want,
             "{archive} × format/rust"
         );
     }
     // The JSON writes no member as null, as Go's does.
-    let data = json::marshal(&hypercase(&mx, EMPTY_A, "format/rust")).expect("a hypercase encodes");
+    let data = json::marshal(&kase(&mx, EMPTY_A, "format/rust")).expect("a Case encodes");
     assert_eq!(
         String::from_utf8(data).expect("JSON is UTF-8"),
-        r#"{"test":"format/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"cases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}"#,
+        r#"{"test":"format/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"hypercases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}"#,
         "empty × format/rust's JSON"
     );
     m.matrix = Some(mx);
@@ -1156,7 +1156,7 @@ fn test_new_matrix_own_variants() {
         .expect("add_todo gives the model its to-do lists")
         .lists
     {
-        for c in l.groups.iter().flat_map(|g| &g.cases) {
+        for c in l.groups.iter().flat_map(|g| &g.hypercases) {
             assert!(
                 l.kind != TODO_NO_OUTCOME || !c.test.ends_with("/rust"),
                 "the to-do lists list {} × {} with no outcome",
@@ -1182,7 +1182,7 @@ fn test_new_matrix_own_variants() {
             &["parse", "resolve", "calc", "format", "evaluate"],
         ),
     );
-    let mut changed: Vec<&str> = ch.hypercases.iter().map(|h| h.test.as_str()).collect();
+    let mut changed: Vec<&str> = ch.cases.iter().map(|h| h.test.as_str()).collect();
     changed.sort();
     assert_eq!(
         changed,
@@ -1197,21 +1197,21 @@ fn test_new_matrix_own_variants() {
     );
 }
 
-/// Go: TestNewMatrixRefuses, of a model with a case of a Rust test on Go's
+/// Go: TestNewMatrixRefuses, of a model with a hypercase of a Rust test on Go's
 /// looped's variant, whose sections and gap line the archive's grammar
 /// refuses (archive's test_variant_problems and
 /// test_base_gaps_with_perturbations).
 #[test]
 #[should_panic(
-    expected = "view: sheet/divide/perturbation/looped/go has a case of format/rust, a test of another language"
+    expected = "view: sheet/divide/perturbation/looped/go has a hypercase of format/rust, a test of another language"
 )]
-fn test_new_matrix_refuses_case_of_another_language() {
+fn test_new_matrix_refuses_hypercase_of_another_language() {
     let mut m = sheets();
     in_rust(&mut m, &["format", "parse"]);
-    m.corpora[2].rows[2].cases.push(Case {
+    m.corpora[2].rows[2].hypercases.push(Hypercase {
         test: "format/rust".to_owned(),
         test_id: TestId::new("format", "rust"),
-        ..kase("format", "passed", "")
+        ..hypercase("format", "passed", "")
     });
     new_matrix(&m);
 }
@@ -1303,7 +1303,7 @@ fn test_new_matrix_two_paths() {
     assert!(seen, "no Sheet row group");
 }
 
-/// The axes each input and each of its hypercases expands, as `input` and
+/// The axes each input and each of its Cases expands, as `input` and
 /// `input × test`, each test's, as `test`, and the matrix's, as the empty
 /// string. Go: expandsOf.
 fn expands_of(m: &Matrix) -> BTreeMap<String, Vec<String>> {
@@ -1316,7 +1316,7 @@ fn expands_of(m: &Matrix) -> BTreeMap<String, Vec<String>> {
     for g in &m.rows {
         for input in &g.inputs {
             out.insert(input.name.clone(), input.expands.clone());
-            for (i, h) in input.hypercases.iter().enumerate() {
+            for (i, h) in input.cases.iter().enumerate() {
                 out.insert(
                     format!("{} × {}", input.name, m.tests[i]),
                     h.expands.clone(),
@@ -1327,12 +1327,12 @@ fn expands_of(m: &Matrix) -> BTreeMap<String, Vec<String>> {
     out
 }
 
-/// Go: TestNewMatrixExpands. A hypercase expands only its axes with more
+/// Go: TestNewMatrixExpands. A Case expands only its axes with more
 /// than one member: the variants of an input that has more than its base,
 /// the paths where its row group's type has more than one to the test's
 /// test group, and the variants of a test that has more than itself. An
-/// input expands what one of its hypercases does, a test its variants where
-/// one of its hypercases does, and the matrix each axis one hypercase does;
+/// input expands what one of its Cases does, a test its variants where one of
+/// its Cases does, and the matrix each axis one Case does;
 /// so an axis of one member everywhere expands nowhere.
 #[test]
 fn test_new_matrix_expands() {
@@ -1424,7 +1424,7 @@ fn test_new_matrix_expands() {
 
 /// Go: TestNewMatrixNoPaths. Where no test records paths, no reach of a
 /// test group whose tests run over the row group's corpora has paths, nor
-/// any hypercase; a reach of a group none of whose tests runs over them has
+/// any Case; a reach of a group none of whose tests runs over them has
 /// none.
 #[test]
 fn test_new_matrix_no_paths() {
@@ -1469,7 +1469,7 @@ fn test_new_matrix_no_paths() {
         }
     }
     assert_eq!(
-        hypercase(&m, DIVIDE_A, "evaluate/go").paths,
+        kase(&m, DIVIDE_A, "evaluate/go").paths,
         None,
         "divide × evaluate's paths without recorded paths"
     );
@@ -1479,13 +1479,13 @@ fn test_new_matrix_no_paths() {
 /// and variant from the address the loader gives its row, as its id, and
 /// parses no name it is given. So a row whose name the address grammar
 /// refuses, by a model written by hand, still gives its input, its
-/// variant, its case's address and its perturbation's missing variant,
+/// variant, its hypercase's address and its perturbation's missing variant,
 /// each by its id.
 #[test]
 fn test_new_matrix_reads_ids() {
     const A: &str = "testdata/Sheet/x.txtar";
-    let at = |id: InputId| CaseId::new("Sheet", "x", &id, &TestId::ZERO);
-    let calc = kase("calc", "passed", "");
+    let at = |id: InputId| HypercaseId::new("Sheet", "x", &id, &TestId::ZERO);
+    let calc = hypercase("calc", "passed", "");
     let mut m = Model {
         types: vec![Type {
             id: "Sheet".to_owned(),
@@ -1506,7 +1506,7 @@ fn test_new_matrix_reads_ids() {
                     id: at(InputId::BASE),
                     archive: A.to_owned(),
                     kind: BASE.to_owned(),
-                    cases: vec![calc.clone()],
+                    hypercases: vec![calc.clone()],
                     ..Row::default()
                 },
                 Row {
@@ -1516,7 +1516,7 @@ fn test_new_matrix_reads_ids() {
                     prefix: "variant/v/".to_owned(),
                     kind: HAND_VARIANT.to_owned(),
                     name: "v".to_owned(),
-                    cases: vec![calc],
+                    hypercases: vec![calc],
                     ..Row::default()
                 },
             ],
@@ -1557,8 +1557,8 @@ fn test_new_matrix_reads_ids() {
         "the input's name, address and variants"
     );
     assert_eq!(
-        m.corpora[0].rows[1].cases[0].address, "Sheet/x/variant/v#calc/go",
-        "the variant's case's address"
+        m.corpora[0].rows[1].hypercases[0].address, "Sheet/x/variant/v#calc/go",
+        "the variant's hypercase's address"
     );
 }
 
@@ -1587,7 +1587,7 @@ fn test_new_matrix_variants() {
     let variant =
         |input: &str, kind: &str, name: &str, files: Vec<InputFile>, deleted: &[&str]| Variant {
             input: input.to_owned(),
-            case_id: address(input),
+            hypercase_id: address(input),
             // The variant's ID is its input past the corpus and archive.
             id: input.splitn(3, '/').nth(2).unwrap_or_default().to_owned(),
             kind: kind.to_owned(),
@@ -1689,22 +1689,22 @@ fn opens(standing: &str, reason: &str) -> Option<Member> {
     })
 }
 
-/// A hypercase's member of its input's ith variant, which it has.
-fn nth_member(h: &Hypercase, i: usize) -> &Member {
+/// A Case's member of its input's ith variant, which it has.
+fn nth_member(h: &Case, i: usize) -> &Member {
     h.members[i].as_ref().expect("a member of the variant")
 }
 
-/// Go: TestNewMatrixHypercases. Each hypercase has a member for each
-/// variant of its input: a case, or why it is none, stopped at a morphism,
+/// Go: TestNewMatrixCases. Each Case has a member for each
+/// variant of its input: a hypercase, or why it is none, stopped at a morphism,
 /// skipped by the probe, declined, with no outcome, or unreached, by type or
-/// because the test doesn't run over the corpus; with the cases counted and
+/// because the test doesn't run over the corpus; with the hypercases counted and
 /// marked, and the n/a counted apart; a variant with no outcome with the
-/// text of the gap that marks it; and each but a case and an n/a,
+/// text of the gap that marks it; and each but a hypercase and an n/a,
 /// which a page opens, with a key of its standing and reason, so two
-/// perturbations that declined the base for one reason share one; a case
-/// whose test failed or panicked marks its hypercase failed.
+/// perturbations that declined the base for one reason share one; a hypercase
+/// whose test failed or panicked marks its Case failed.
 #[test]
-fn test_new_matrix_hypercases() {
+fn test_new_matrix_cases() {
     let m = new_matrix(&sheets());
     const RENAMED: &str = "A1048576 is on the last row, so it can't move down";
     const DANGLING: &str = "the base states dangling, which looped neither gives nor keeps";
@@ -1728,18 +1728,18 @@ fn test_new_matrix_hypercases() {
             n
         ]
     };
-    let vs = strs(&[AXIS_VARIANTS]); // the axes a sheet input's hypercases expand: its variants
+    let vs = strs(&[AXIS_VARIANTS]); // the axes a sheet input's cases expand: its variants
     let sheet_path = |morphisms: &[&str]| Some(vec![path("sheet", morphisms)]);
-    let h = |test: &str| Hypercase {
+    let h = |test: &str| Case {
         test: test.to_owned(),
         expands: vs.clone(),
-        ..Hypercase::default()
+        ..Case::default()
     };
     let cases = vec![
         (
             DIVIDE_A,
             "format/go",
-            Hypercase {
+            Case {
                 paths: sheet_path(&["parse/go"]),
                 members: [
                     vec![
@@ -1749,12 +1749,12 @@ fn test_new_matrix_hypercases() {
                             "parse",
                             merge_key(&[STAND_STOPPED, "parse", DIVIDE_A]),
                         ),
-                        opens(STAND_CASE, ""),
+                        opens(STAND_HYPERCASE, ""),
                     ],
                     declined_at(DIVIDE_A),
                 ]
                 .concat(),
-                cases: 1,
+                hypercases: 1,
                 na: 1,
                 mark: MARK_PASSED.to_owned(),
                 ..h("format/go")
@@ -1763,20 +1763,20 @@ fn test_new_matrix_hypercases() {
         (
             DIVIDE_A,
             "resolve/go",
-            Hypercase {
+            Case {
                 paths: sheet_path(&["parse/go"]),
-                cases: 2,
+                hypercases: 2,
                 mark: MARK_GAP.to_owned(),
                 gaps: 1,
                 members: [
                     vec![
-                        opens(STAND_CASE, ""),
+                        opens(STAND_HYPERCASE, ""),
                         member(
                             STAND_STOPPED,
                             "parse",
                             merge_key(&[STAND_STOPPED, "parse", DIVIDE_A]),
                         ),
-                        opens(STAND_CASE, ""),
+                        opens(STAND_HYPERCASE, ""),
                     ],
                     declined_at(DIVIDE_A),
                 ]
@@ -1787,7 +1787,7 @@ fn test_new_matrix_hypercases() {
         (
             DIVIDE_A,
             "import/go",
-            Hypercase {
+            Case {
                 unreached: BY_TYPE.to_owned(),
                 paths: Some(vec![]),
                 members: unreached(BY_TYPE, "Sheet", 5),
@@ -1798,10 +1798,10 @@ fn test_new_matrix_hypercases() {
         (
             LOOP_A,
             "calc/go",
-            Hypercase {
+            Case {
                 paths: sheet_path(&[]),
                 members: vec![
-                    opens(STAND_CASE, ""),
+                    opens(STAND_HYPERCASE, ""),
                     member(
                         STAND_DECLINED,
                         DANGLING,
@@ -1810,7 +1810,7 @@ fn test_new_matrix_hypercases() {
                     member(STAND_MISSING, "", merge_key(&[STAND_MISSING, LOOP_A])),
                     member(STAND_MISSING, "", merge_key(&[STAND_MISSING, LOOP_A])),
                 ],
-                cases: 1,
+                hypercases: 1,
                 mark: MARK_FAILED.to_owned(),
                 failed: 1,
                 ..h("calc/go")
@@ -1819,10 +1819,10 @@ fn test_new_matrix_hypercases() {
         (
             LOOP_A,
             "format/go",
-            Hypercase {
+            Case {
                 paths: sheet_path(&["parse/go"]),
                 members: vec![
-                    opens(STAND_CASE, ""),
+                    opens(STAND_HYPERCASE, ""),
                     member(
                         STAND_DECLINED,
                         DANGLING,
@@ -1831,7 +1831,7 @@ fn test_new_matrix_hypercases() {
                     member(STAND_MISSING, "", merge_key(&[STAND_MISSING, LOOP_A])),
                     member(STAND_MISSING, "", merge_key(&[STAND_MISSING, LOOP_A])),
                 ],
-                cases: 1,
+                hypercases: 1,
                 mark: MARK_FAILED.to_owned(),
                 failed: 1,
                 ..h("format/go")
@@ -1840,7 +1840,7 @@ fn test_new_matrix_hypercases() {
         (
             EMPTY_A,
             "evaluate/go",
-            Hypercase {
+            Case {
                 paths: sheet_path(&["resolve/go", "parse/go"]),
                 members: vec![
                     member(
@@ -1869,7 +1869,7 @@ fn test_new_matrix_hypercases() {
         (
             PRICES_A,
             "format/go",
-            Hypercase {
+            Case {
                 expands: vec![],
                 unreached: NOT_RUN.to_owned(),
                 paths: Some(vec![]),
@@ -1881,7 +1881,7 @@ fn test_new_matrix_hypercases() {
         (
             PRICES_A,
             "count/go",
-            Hypercase {
+            Case {
                 expands: vec![],
                 unreached: BY_TYPE.to_owned(),
                 paths: Some(vec![]),
@@ -1893,7 +1893,7 @@ fn test_new_matrix_hypercases() {
         (
             WIDE_A,
             "evaluate/go",
-            Hypercase {
+            Case {
                 expands: vec![],
                 paths: Some(vec![path("grid", &["gridparse/go"])]),
                 members: vec![member(
@@ -1909,28 +1909,28 @@ fn test_new_matrix_hypercases() {
         ),
     ];
     for (archive, test, want) in cases {
-        assert_eq!(hypercase(&m, archive, test), want, "{archive} × {test}");
+        assert_eq!(kase(&m, archive, test), want, "{archive} × {test}");
     }
 }
 
-/// The report's changes of an input's cases under tests of the Go
+/// The report's changes of an input's hypercases under tests of the Go
 /// registries' names, each of one rank and with no files. Go: ranked.
-pub(crate) fn ranked(rank: &str, c: &str, tests: &[&str]) -> Vec<CaseChange> {
+pub(crate) fn ranked(rank: &str, c: &str, tests: &[&str]) -> Vec<HypercaseChange> {
     tests
         .iter()
-        .map(|test| CaseChange {
+        .map(|test| HypercaseChange {
             input: c.to_owned(),
             test: go_name(test),
             rank: rank.to_owned(),
-            ..CaseChange::default()
+            ..HypercaseChange::default()
         })
         .collect()
 }
 
-/// The members of the changes' hypercase of an archive and a test, the
+/// The members of the changes' Case of an archive and a test, the
 /// last where there are more, or none.
 fn members_of<'a>(ch: &'a Changes, archive: &str, test: &str) -> &'a [MemberChange] {
-    ch.hypercases
+    ch.cases
         .iter()
         .rfind(|h| h.archive == archive && h.test == test)
         .map_or(&[], |h| &h.members)
@@ -1963,10 +1963,10 @@ fn gone_test(name: &str, r#type: &str) -> GoneTest {
 }
 
 /// Go: TestCompare. A variant that appears, a perturbation that no longer
-/// declines the base, a case where the input now stops, whose known gap
+/// declines the base, a hypercase where the input now stops, whose known gap
 /// goes, an outcome, an expectation and an inputs file that change are each
-/// a member change of their hypercase, of the kinds the report ranks its
-/// case on, and those it doesn't, and a hypercase with none isn't listed; a
+/// a member change of their Case, of the kinds the report ranks its hypercase
+/// on, and those it doesn't, and a Case with none isn't listed; a
 /// hand-written variant only the base has is gone, and an input and a test
 /// only the base has are named, with their types.
 #[test]
@@ -1982,15 +1982,15 @@ fn test_compare() {
         HAND_VARIANT,
         "wide",
         vec![],
-        all.iter().map(|t| kase(t, "passed", "")).collect(),
+        all.iter().map(|t| hypercase(t, "passed", "")).collect(),
     );
     let looped = &mut sheet.rows[2];
-    looped.cases[0] = Case {
+    looped.hypercases[0] = Hypercase {
         outcome: "passed; codes P1".to_owned(),
         codes: strs(&["P1"]),
-        ..kase("parse", "passed", "")
+        ..hypercase("parse", "passed", "")
     }; // parse now errs on it
-    looped.cases[1] = kase("resolve", "stopped", "parse");
+    looped.hypercases[1] = hypercase("resolve", "stopped", "parse");
     // empty goes, and so does the grid corpus, with its tests.
     sheet.rows.truncate(4);
     head.corpora = vec![head.corpora[0].clone(), head.corpora[2].clone()];
@@ -2004,8 +2004,8 @@ fn test_compare() {
     ));
     // At the base, resolve ran on divide's base, with a known gap; at the
     // head, the input stops at parse.
-    base.corpora[2].rows[0].cases[1].gap = text("resolve is slow on divide (#3)");
-    head.corpora[1].rows[0].cases[1] = kase("resolve", "stopped", "parse");
+    base.corpora[2].rows[0].hypercases[1].gap = text("resolve is slow on divide (#3)");
+    head.corpora[1].rows[0].hypercases[1] = hypercase("resolve", "stopped", "parse");
     let changes = [
         ranked(KIND_OUTCOME, "sheet/divide", &["resolve"]),
         ranked(KIND_APPEARED, "sheet/divide/variant/wide", &all),
@@ -2071,11 +2071,11 @@ fn test_compare() {
     assert_eq!(ch.gone, want, "gone");
     assert!(
         ch.unplaced.is_empty(),
-        "unplaced {:?}, want every case's change in a member",
+        "unplaced {:?}, want every hypercase's change in a member",
         ch.unplaced
     );
     let got = |ch: &Changes| -> BTreeMap<(String, String), Vec<MemberChange>> {
-        ch.hypercases
+        ch.cases
             .iter()
             .map(|h| ((h.archive.clone(), h.test.clone()), h.members.clone()))
             .collect()
@@ -2093,10 +2093,10 @@ fn test_compare() {
     let m = member(&g, DIVIDE_A, "evaluate/go", "sheet/divide/variant/wide");
     assert!(
         m.as_ref().is_some_and(|m| m.from == STAND_NONE
-            && m.to == STAND_CASE
+            && m.to == STAND_HYPERCASE
             && m.to_outcome == "passed"
             && kinds(m, &[KIND_APPEARED])),
-        "the new variant under evaluate: {m:?}, want none → case, passed, appeared"
+        "the new variant under evaluate: {m:?}, want none → hypercase, passed, appeared"
     );
     let m = member(&g, DIVIDE_A, "evaluate/go", "sheet/divide/variant/broken");
     assert!(
@@ -2125,21 +2125,21 @@ fn test_compare() {
     );
     let m = member(&g, DIVIDE_A, "resolve/go", "sheet/divide");
     assert!(
-        m.as_ref().is_some_and(|m| m.from == STAND_CASE
+        m.as_ref().is_some_and(|m| m.from == STAND_HYPERCASE
             && m.to == STAND_STOPPED
             && m.gap
             && plain_text(&m.from_gap) == "resolve is slow on divide (#3)"
             && plain_text(&m.to_gap).is_empty()
             && kinds(m, &[KIND_OUTCOME, KIND_GAP])
             && m.mark == MARK_GAP),
-        "divide under resolve: {m:?}, want case → stopped, outcome changed and its known gap gone, marked gap"
+        "divide under resolve: {m:?}, want hypercase → stopped, outcome changed and its known gap gone, marked gap"
     );
     let m = member(&g, EMPTY_A, "parse/go", "sheet/empty");
     assert!(
-        m.as_ref().is_some_and(|m| m.from == STAND_CASE
+        m.as_ref().is_some_and(|m| m.from == STAND_HYPERCASE
             && m.to == STAND_NONE
             && kinds(m, &[KIND_DISAPPEARED])),
-        "empty under parse: {m:?}, want case → none, disappeared"
+        "empty under parse: {m:?}, want hypercase → none, disappeared"
     );
     let m = member(&g, LOOP_A, "parse/go", "sheet/loop");
     assert!(
@@ -2170,16 +2170,16 @@ fn test_compare() {
         "divide × import is listed, though sheet reaches import at neither revision"
     );
 
-    // A case whose outcome and files moved takes the report's rank and
+    // A hypercase whose outcome and files moved takes the report's rank and
     // files; one whose outcome text alone moved, which the report doesn't
     // rank, is no change.
     let mut moved = sheets();
-    moved.corpora[2].rows[2].cases[0] = Case {
+    moved.corpora[2].rows[2].hypercases[0] = Hypercase {
         outcome: "passed; codes P1".to_owned(),
         codes: strs(&["P1"]),
-        ..kase("parse", "passed", "")
+        ..hypercase("parse", "passed", "")
     };
-    moved.corpora[2].rows[0].cases[0].outcome = "passed again".to_owned();
+    moved.corpora[2].rows[0].hypercases[0].outcome = "passed again".to_owned();
     let line = |kind: &str, text: &str| Line {
         kind: kind.to_owned(),
         text: text.to_owned(),
@@ -2197,18 +2197,18 @@ fn test_compare() {
         &sheets(),
         &moved,
         &[
-            CaseChange {
+            HypercaseChange {
                 input: "sheet/divide/perturbation/looped/go".to_owned(),
                 test: go_name("format"),
                 rank: KIND_BYTES.to_owned(),
                 files: files.clone(),
-                ..CaseChange::default()
+                ..HypercaseChange::default()
             },
-            CaseChange {
+            HypercaseChange {
                 input: "sheet/divide/perturbation/looped/go".to_owned(),
                 test: go_name("parse"),
                 rank: KIND_OUTCOME.to_owned(),
-                ..CaseChange::default()
+                ..HypercaseChange::default()
             },
         ],
     );
@@ -2233,8 +2233,8 @@ fn test_compare() {
     assert!(
         m.as_ref().is_some_and(|m| m.from_outcome == "passed"
             && m.to_outcome == "passed; codes P1"
-            && m.from == STAND_CASE
-            && m.to == STAND_CASE
+            && m.from == STAND_HYPERCASE
+            && m.to == STAND_HYPERCASE
             && kinds(m, &[KIND_OUTCOME])),
         "looped under parse: {m:?}, want passed → passed with codes P1, outcome changed"
     );
@@ -2245,7 +2245,7 @@ fn test_compare() {
     );
     let same = compare(&base, &base, &[]);
     assert!(
-        same.hypercases.is_empty()
+        same.cases.is_empty()
             && same.gone.is_empty()
             && same.inputs.is_empty()
             && same.tests.is_empty()
@@ -2256,7 +2256,7 @@ fn test_compare() {
 }
 
 /// Go: TestNewMatrixUntypedTest. A test whose type the model doesn't know,
-/// as for a test no registry lists that the sheet corpus's cases name, is
+/// as for a test no registry lists that the sheet corpus's hypercases name, is
 /// unreached by a corpus that doesn't run it because it doesn't run there,
 /// not by type: no type is known to reach.
 #[test]
@@ -2270,19 +2270,15 @@ fn test_new_matrix_untyped_test() {
     model.corpora[2].tests.push(go_name("orphan"));
     let m = new_matrix(&model);
     let key = merge_key(&[STAND_UNREACHED, NOT_RUN, "csv"]);
-    let want = Hypercase {
+    let want = Case {
         test: "orphan/go".to_owned(),
         unreached: NOT_RUN.to_owned(),
         paths: Some(vec![]),
         members: vec![member(STAND_UNREACHED, "", key.clone())],
         key,
-        ..Hypercase::default()
+        ..Case::default()
     };
-    assert_eq!(
-        hypercase(&m, PRICES_A, "orphan/go"),
-        want,
-        "prices × orphan/go"
-    );
+    assert_eq!(kase(&m, PRICES_A, "orphan/go"), want, "prices × orphan/go");
 }
 
 /// Go: TestNewMatrixVariantView. A variant's input view is made as a run
@@ -2369,18 +2365,18 @@ fn test_new_matrix_raw_input_suite() {
         );
     }
     let key = merge_key(&[STAND_UNREACHED, NOT_RUN, "grid"]);
-    let want = Hypercase {
+    let want = Case {
         test: "lint/go".to_owned(),
         unreached: NOT_RUN.to_owned(),
         paths: Some(vec![]),
         members: vec![member(STAND_UNREACHED, "", key.clone())],
         key,
-        ..Hypercase::default()
+        ..Case::default()
     };
-    assert_eq!(hypercase(&m, WIDE_A, "lint/go"), want, "wide × lint/go");
+    assert_eq!(kase(&m, WIDE_A, "lint/go"), want, "wide × lint/go");
     for a in [PRICES_A, DIVIDE_A] {
         assert_eq!(
-            hypercase(&m, a, "lint/go").unreached,
+            kase(&m, a, "lint/go").unreached,
             "",
             "{a} × lint: want reached"
         );
@@ -2418,7 +2414,7 @@ fn test_compare_gone_declined() {
 
 /// Go: TestCompareDeclineAddedRemoved. A perturbation added where it
 /// declines an input, or removed where it declined one, changed its
-/// standing in each hypercase of the input, which no case records; one
+/// standing in each Case of the input, which no hypercase records; one
 /// removed is among its input's variants with a change.
 #[test]
 fn test_compare_decline_added_removed() {
@@ -2566,7 +2562,7 @@ fn test_new_matrix_raw_path() {
 /// made, as a perturbation that declined the base, whose variant is missing
 /// or that has no recorded decline isn't, exactly where the model has a row
 /// of it, and each row of the model is a variant of the matrix. A page reads
-/// a variant's cases and its input view from its row, and opens a variant it
+/// a variant's hypercases and its input view from its row, and opens a variant it
 /// finds made by that alone. Here the sheets model has a base, a
 /// hand-written variant, a perturbation's variant, one that declined the
 /// base and one whose variant is missing; then one with no recorded
@@ -2808,7 +2804,7 @@ fn test_compare_declined_bytes() {
 }
 
 /// Go: TestCompareNowDeclined. A perturbation that made a variant at the
-/// base and declines the base at the head is a member change from a case
+/// base and declines the base at the head is a member change from a hypercase
 /// to declined, with the head's reason.
 #[test]
 fn test_compare_now_declined() {
@@ -2820,22 +2816,22 @@ fn test_compare_now_declined() {
         PERTURBATION_VARIANT,
         "looped",
         vec![],
-        vec![kase("calc", "passed", "")],
+        vec![hypercase("calc", "passed", "")],
     ));
     base.archives[1].sections.truncate(1);
     let ch = compare(&base, &sheets(), &[]);
     let got = member_of(&ch, LOOP_A, "calc/go", "sheet/loop/perturbation/looped/go");
     assert!(
-        got.is_some_and(|m| m.from == STAND_CASE
+        got.is_some_and(|m| m.from == STAND_HYPERCASE
             && m.to == STAND_DECLINED
             && m.from_outcome == "passed"
             && m.to_declined == "the base states dangling, which looped neither gives nor keeps"),
-        "looped under calc: {got:?}, want case → declined"
+        "looped under calc: {got:?}, want hypercase → declined"
     );
 }
 
 /// Go: TestCompareGaps. A gap whose text changed is a member change,
-/// on a case that exists and on one it marks that doesn't, with its links;
+/// on a hypercase that exists and on one it marks that doesn't, with its links;
 /// one whose links alone changed is none.
 #[test]
 fn test_compare_gaps() {
@@ -2856,11 +2852,11 @@ fn test_compare_gaps() {
         ])
     };
     let mut head = sheets();
-    head.corpora[2].rows[2].cases[1].gap = linked("10");
-    head.corpora[1].rows[0].cases[2].gap = text("evaluate should run on wide (#5)");
+    head.corpora[2].rows[2].hypercases[1].gap = linked("10");
+    head.corpora[1].rows[0].hypercases[2].gap = text("evaluate should run on wide (#5)");
     let ch = compare(&sheets(), &head, &[]);
     let got: BTreeMap<String, &MemberChange> = ch
-        .hypercases
+        .cases
         .iter()
         .flat_map(|h| {
             h.members
@@ -2903,12 +2899,12 @@ fn test_compare_gaps() {
         m.map(|m| &m.to_gap)
     );
     let mut head = sheets();
-    head.corpora[2].rows[2].cases[1].gap = linked("9");
+    head.corpora[2].rows[2].hypercases[1].gap = linked("9");
     let ch = compare(&sheets(), &head, &[]);
     assert!(
-        ch.hypercases.is_empty(),
+        ch.cases.is_empty(),
         "a gap whose links alone changed: {:?}, want no change",
-        ch.hypercases
+        ch.cases
     );
 }
 
@@ -2924,12 +2920,12 @@ fn test_compare_unrecorded() {
     }
     let ch = compare(&base, &sheets(), &[]);
     assert!(
-        ch.hypercases.is_empty() && ch.gone.is_empty(),
+        ch.cases.is_empty() && ch.gone.is_empty(),
         "owned at the head alone, with no other change, changes {ch:?}, want none"
     );
     let ch = compare(&sheets(), &base, &[]);
     assert!(
-        ch.hypercases.is_empty() && ch.gone.is_empty(),
+        ch.cases.is_empty() && ch.gone.is_empty(),
         "owned at the base alone, with no other change, changes {ch:?}, want none"
     );
 }
@@ -2941,14 +2937,14 @@ fn test_compare_unrecorded() {
 fn test_compare_missing_declined() {
     let ch = compare(&no_declined(sheets()), &sheets(), &[]);
     let found = ch
-        .hypercases
+        .cases
         .iter()
         .flat_map(|h| &h.members)
         .any(|m| m.from == STAND_MISSING && m.to == STAND_DECLINED);
     assert!(
         found,
         "declined sections added change {:?}, want a perturbation missing at the base and declined at the head",
-        ch.hypercases
+        ch.cases
     );
 }
 
@@ -2974,24 +2970,28 @@ fn test_no_probe() {
     }
 }
 
-/// Go: TestNewMatrixNoProbeSkipped. A case whose outcome says skipped in a
-/// test with no probe is a case the run fails, not n/a; in one whose
+/// Go: TestNewMatrixNoProbeSkipped. A hypercase whose outcome says skipped in a
+/// test with no probe is a hypercase the run fails, not n/a; in one whose
 /// registry doesn't say, it is n/a.
 #[test]
 fn test_new_matrix_no_probe_skipped() {
     let mut model = sheets();
-    let c = case_of(&mut model.corpora[2].rows[0], "parse");
+    let c = hypercase_of(&mut model.corpora[2].rows[0], "parse");
     (c.state, c.detail, c.fails) = ("skipped".to_owned(), "no formulas".to_owned(), true);
-    let h = hypercase(&new_matrix(&model), DIVIDE_A, "parse/go");
+    let h = kase(&new_matrix(&model), DIVIDE_A, "parse/go");
     let m = nth_member(&h, 0);
     assert!(
-        m.standing == STAND_CASE && m.opens && h.na == 0 && h.failed == 1 && h.mark == MARK_FAILED,
-        "divide × parse, its base skipped under a morphism: {h:?}, want a case the run fails"
+        m.standing == STAND_HYPERCASE
+            && m.opens
+            && h.na == 0
+            && h.failed == 1
+            && h.mark == MARK_FAILED,
+        "divide × parse, its base skipped under a morphism: {h:?}, want a hypercase the run fails"
     );
     let mut model = sheets();
-    let c = case_of(&mut model.corpora[2].rows[0], "calc");
+    let c = hypercase_of(&mut model.corpora[2].rows[0], "calc");
     (c.state, c.detail) = ("skipped".to_owned(), "no formulas".to_owned());
-    let h = hypercase(&new_matrix(&model), DIVIDE_A, "calc/go");
+    let h = kase(&new_matrix(&model), DIVIDE_A, "calc/go");
     assert!(
         nth_member(&h, 0).standing == STAND_NA && h.na == 1,
         "divide × calc, its base skipped under a suite whose registry records no probe: {h:?}, want n/a"
@@ -3035,19 +3035,19 @@ fn test_new_matrix_mixed_paths() {
 /// Go: TestNewMatrixStrayGap. A gap in one input's archive under a
 /// test that doesn't run over its corpus, or that no registry lists,
 /// reaches that input alone; the corpus's other inputs stay unreached. The
-/// loader gives a test no registry lists the corpora its cases and gaps name.
+/// loader gives a test no registry lists the corpora its hypercases and gaps name.
 #[test]
 fn test_new_matrix_stray_gap() {
     let mut model = sheets();
     let sheet = &mut model.corpora[2];
     sheet.tests.push(go_name("import"));
-    sheet.rows[0].cases.push(go_case(Case {
+    sheet.rows[0].hypercases.push(go_hypercase(Hypercase {
         test: "import".to_owned(),
         gap: text("import should read a sheet too (#7)"),
-        ..Case::default()
+        ..Hypercase::default()
     }));
     let mx = new_matrix(&model);
-    let h = hypercase(&mx, DIVIDE_A, "import/go");
+    let h = kase(&mx, DIVIDE_A, "import/go");
     assert!(
         h.unreached.is_empty()
             && nth_member(&h, 0).standing == STAND_NO_OUTCOME
@@ -3055,11 +3055,7 @@ fn test_new_matrix_stray_gap() {
         "divide × import: {h:?}, want reached, its base with no outcome and the known gap"
     );
     for a in [LOOP_A, EMPTY_A] {
-        assert_eq!(
-            hypercase(&mx, a, "import/go").unreached,
-            BY_TYPE,
-            "{a} × import"
-        );
+        assert_eq!(kase(&mx, a, "import/go").unreached, BY_TYPE, "{a} × import");
     }
 
     let mut model = sheets();
@@ -3070,14 +3066,14 @@ fn test_new_matrix_stray_gap() {
     }));
     let sheet = &mut model.corpora[2];
     sheet.tests.push(go_name("evalute"));
-    sheet.rows[0].cases.push(go_case(Case {
+    sheet.rows[0].hypercases.push(go_hypercase(Hypercase {
         test: "evalute".to_owned(),
         gap: text("a mistyped test"),
-        ..Case::default()
+        ..Hypercase::default()
     }));
     let mx = new_matrix(&model);
     // It runs over no corpus, so it has no path from one, known or not.
-    let h = hypercase(&mx, DIVIDE_A, "evalute/go");
+    let h = kase(&mx, DIVIDE_A, "evalute/go");
     assert!(
         h.unreached.is_empty()
             && nth_member(&h, 0).standing == STAND_NO_OUTCOME
@@ -3102,30 +3098,32 @@ fn test_new_matrix_stray_gap() {
     );
     for a in [LOOP_A, EMPTY_A] {
         assert_eq!(
-            hypercase(&mx, a, "evalute/go").unreached,
+            kase(&mx, a, "evalute/go").unreached,
             NOT_RUN,
             "{a} × evalute"
         );
     }
 }
 
-/// Go: TestNewMatrixOpens. A page opens an input's case, one the probe
+/// Go: TestNewMatrixOpens. A page opens an input's hypercase, one the probe
 /// skipped, and a stopped one that a gap marks or that has files,
-/// each apart; other stopped cases show as one.
+/// each apart; other stopped hypercases show as one.
 #[test]
 fn test_new_matrix_opens() {
     let mut model = sheets();
     let sheet = &mut model.corpora[2];
-    let c = case_of(&mut sheet.rows[0], "format");
+    let c = hypercase_of(&mut sheet.rows[0], "format");
     (c.gap, c.known_gap) = (text("the probe should not skip divide (#9)"), true);
-    case_of(&mut sheet.rows[1], "evaluate").gap = text("evaluate should see the broken cell (#9)");
-    case_of(&mut sheet.rows[1], "resolve").files = strs(&["stray.txt"]);
-    case_of(&mut sheet.rows[1], "format").product = strs(&["graph.txt"]);
+    hypercase_of(&mut sheet.rows[1], "evaluate").gap =
+        text("evaluate should see the broken cell (#9)");
+    hypercase_of(&mut sheet.rows[1], "resolve").files = strs(&["stray.txt"]);
+    hypercase_of(&mut sheet.rows[1], "format").product = strs(&["graph.txt"]);
     for r in [2, 3] {
-        let c = case_of(&mut sheet.rows[r], "format");
+        let c = hypercase_of(&mut sheet.rows[r], "format");
         (c.state, c.detail) = ("skipped".to_owned(), "no formulas".to_owned());
     }
-    case_of(&mut sheet.rows[4], "evaluate").gap = text("evaluate should see the empty sheet (#9)");
+    hypercase_of(&mut sheet.rows[4], "evaluate").gap =
+        text("evaluate should see the empty sheet (#9)");
     let mx = new_matrix(&model);
     for (test, i, want) in [
         ("format/go", 0, true),
@@ -3135,22 +3133,22 @@ fn test_new_matrix_opens() {
         ("resolve/go", 1, true),
         ("calc/go", 0, true),
     ] {
-        let h = hypercase(&mx, DIVIDE_A, test);
+        let h = kase(&mx, DIVIDE_A, test);
         let m = nth_member(&h, i);
         assert!(
             m.opens == want && (m.opens == m.key.is_empty()),
             "divide × {test}, variant {i}: {m:?}, want opens {want}, with a key only where it doesn't"
         );
     }
-    let h = hypercase(&mx, LOOP_A, "evaluate/go");
+    let h = kase(&mx, LOOP_A, "evaluate/go");
     let m = nth_member(&h, 0);
     assert!(
         m.standing == STAND_STOPPED && !m.opens && !m.key.is_empty(),
         "loop × evaluate's base: {m:?}, want stopped, with a key"
     );
-    // A hypercase of no case whose variants a page opens has no key, and the
+    // A Case with no hypercase whose variants a page opens has no key, and the
     // standing they share, if they share one.
-    let h = hypercase(&mx, EMPTY_A, "evaluate/go");
+    let h = kase(&mx, EMPTY_A, "evaluate/go");
     assert!(
         nth_member(&h, 0).opens
             && h.key.is_empty()
@@ -3158,15 +3156,15 @@ fn test_new_matrix_opens() {
             && h.reason == "parse",
         "empty × evaluate, its base stopped at parse with a gap: {h:?}, want no key, and stopped at parse"
     );
-    let h = hypercase(&mx, LOOP_A, "format/go");
+    let h = kase(&mx, LOOP_A, "format/go");
     assert!(
         h.key.is_empty() && h.standing == STAND_NA && h.reason == "no formulas",
         "loop × format, its one variant that exists skipped: {h:?}, want no key, and n/a for no formulas"
     );
-    let h = hypercase(&mx, DIVIDE_A, "format/go");
+    let h = kase(&mx, DIVIDE_A, "format/go");
     assert!(
-        h.cases == 0 && h.key.is_empty() && h.standing.is_empty() && h.reason.is_empty(),
-        "divide × format, of two variants skipped and one stopped: {h:?}, want no case, no key, and no standing"
+        h.hypercases == 0 && h.key.is_empty() && h.standing.is_empty() && h.reason.is_empty(),
+        "divide × format, of two variants skipped and one stopped: {h:?}, want no hypercase, no key, and no standing"
     );
 }
 
@@ -3185,7 +3183,7 @@ fn test_new_matrix_unrecorded_key() {
     let mut model = no_declined(sheets());
     model.corpora[2].perturbations[1].owner = String::new();
     model.corpora[2].perturbations[2].owner = String::new();
-    let h = hypercase(&new_matrix(&model), DIVIDE_A, "parse/go");
+    let h = kase(&new_matrix(&model), DIVIDE_A, "parse/go");
     let (renamed, spill) = (nth_member(&h, 3), nth_member(&h, 4));
     assert!(
         renamed.standing == STAND_UNRECORDED
@@ -3197,7 +3195,7 @@ fn test_new_matrix_unrecorded_key() {
 
 /// Go: TestNewMatrixPartialPaths. A test over two corpora that records a
 /// path from one alone leaves its paths from the other unknown, for its row
-/// group and for its hypercases there.
+/// group and for its Cases there.
 #[test]
 fn test_new_matrix_partial_paths() {
     let mut model = sheets();
@@ -3220,11 +3218,11 @@ fn test_new_matrix_partial_paths() {
         }
     }
     assert_eq!(
-        hypercase(&mx, DIVIDE_A, "resolve/go").paths,
+        kase(&mx, DIVIDE_A, "resolve/go").paths,
         None,
         "divide × resolve's paths"
     );
-    let paths = hypercase(&mx, PRICES_A, "resolve/go").paths;
+    let paths = kase(&mx, PRICES_A, "resolve/go").paths;
     assert_eq!(
         paths.as_ref().map(Vec::len),
         Some(1),
@@ -3255,8 +3253,8 @@ fn test_compare_gone_tests() {
     );
 }
 
-/// Go: TestNewMatrixUndeclaredMark. A case under a test no registry lists
-/// is marked by its verdict, as any case is.
+/// Go: TestNewMatrixUndeclaredMark. A hypercase under a test no registry lists
+/// is marked by its verdict, as any hypercase is.
 #[test]
 fn test_new_matrix_undeclared_mark() {
     let mut model = sheets();
@@ -3267,13 +3265,13 @@ fn test_new_matrix_undeclared_mark() {
     }));
     model.corpora[0].tests.push(go_name("ghost"));
     model.corpora[0].rows[0]
-        .cases
-        .push(fails(kase("ghost", "failed", "")));
-    let h = hypercase(&new_matrix(&model), PRICES_A, "ghost/go");
+        .hypercases
+        .push(fails(hypercase("ghost", "failed", "")));
+    let h = kase(&new_matrix(&model), PRICES_A, "ghost/go");
     assert!(
-        h.cases == 1 && h.mark == MARK_FAILED,
-        "prices × ghost: {} cases, marked {:?}, want 1, {MARK_FAILED:?}",
-        h.cases,
+        h.hypercases == 1 && h.mark == MARK_FAILED,
+        "prices × ghost: {} hypercases, marked {:?}, want 1, {MARK_FAILED:?}",
+        h.hypercases,
         h.mark
     );
 }

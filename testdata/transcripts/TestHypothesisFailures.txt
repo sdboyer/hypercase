@@ -964,9 +964,9 @@ $ go test  # hyp-own-unknown
     cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    the suite tally applies to no input: its corpus, testdata/tallies/, holds no archive whose cases run.
+    the suite tally applies to no input: its corpus, testdata/tallies/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
-    the hypothesis circular fails: it predicts the outcomes of tally, and no go case under the corpus root is of a test of that name.
+    the hypothesis circular fails: it predicts the outcomes of tally, and no go hypercase under the corpus root is of a test of that name.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -1046,9 +1046,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-own-unknown
     cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    the suite tally applies to no input: its corpus, testdata/tallies/, holds no archive whose cases run.
+    the suite tally applies to no input: its corpus, testdata/tallies/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
-    the hypothesis circular fails: it predicts the outcomes of tally, and no go case under the corpus root is of a test of that name.
+    the hypothesis circular fails: it predicts the outcomes of tally, and no go hypercase under the corpus root is of a test of that name.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -1171,7 +1171,7 @@ $ go test  # hyp-mixed
     cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    the hypothesis circular fails: it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name; it predicts "stopped format" of resolve, and format is on none of resolve's paths.
+    the hypothesis circular fails: it predicts the outcomes of calc, and no go hypercase under the corpus root is of a test of that name; it predicts "stopped format" of resolve, and format is on none of resolve's paths.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -1250,7 +1250,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-mixed
     cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    the hypothesis circular fails: it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name; it predicts "stopped format" of resolve, and format is on none of resolve's paths.
+    the hypothesis circular fails: it predicts the outcomes of calc, and no go hypercase under the corpus root is of a test of that name; it predicts "stopped format" of resolve, and format is on none of resolve's paths.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -1674,7 +1674,7 @@ $ go test  # hyp-unknown-test
     cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    the hypothesis circular fails: it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name.
+    the hypothesis circular fails: it predicts the outcomes of calc, and no go hypercase under the corpus root is of a test of that name.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -1753,7 +1753,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unknown-test
     cells/negative/perturbation/looped/go: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    the hypothesis circular can't be evaluated yet: it predicts the outcomes of calc, and no go case under the corpus root is of a test of that name.
+    the hypothesis circular can't be evaluated yet: it predicts the outcomes of calc, and no go hypercase under the corpus root is of a test of that name.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
@@ -2048,7 +2048,7 @@ $ edit testdata/cells/missing.txtar  # take the statement back
 $ go test  # hyp-predicate-unreached
     the predicate of the hypothesis circular consumes *hypercase_test.hypError, which no registered corpus type reaches.
         Register the morphism that produces it, or the corpus type.
-    No case runs until each type a test consumes is reached by one path.
+    No test runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]

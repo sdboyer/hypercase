@@ -4,8 +4,8 @@
 //! The closings' self-test: every closing a run gives says what the update
 //! then does. Each grid takes a fixture whose archive one update has
 //! written, and runs scenarios on it: an edit of what a morphism or the
-//! case makes now (the code's side, F) crossed with an edit of what the
-//! archive commits for a file morphism, a perturbation's variant or a case
+//! hypercase makes now (the code's side, F) crossed with an edit of what the
+//! archive commits for a file morphism, a perturbation's variant or a hypercase
 //! (the committed side, C). The hand-picked grids, [`closing_grids`], each
 //! take one fixture's chain of morphisms and its packages. The topology
 //! grids, [`topology::topology_grids`], take every chain of up to
@@ -21,12 +21,12 @@
 //!
 //! Each scenario runs a normal run, then an update, of each of the grid's
 //! packages, as `cargo test --workspace` runs them, in children that record
-//! each case's fate and files and whether its test failed, each run of a
+//! each hypercase's fate and files and whether its test failed, each run of a
 //! morphism's function, and each note's closing and what it claims, in
 //! both runs ([`hypercase::testkit::Observed`]). A packed grid's scenarios,
 //! every topology grid's but the perturbation grid's, are variants of one
 //! archive, which each run reads at once. Where a note is of a known gap
-//! with cases past it, or its closing claims what normal runs after the
+//! with hypercases past it, or its closing claims what normal runs after the
 //! update do, the scenario runs one. Then a [`Judge`] checks every note's
 //! closing holds, and each claim it makes ([`crate::claim_checks`]).
 
@@ -147,8 +147,8 @@ pub fn edits_of(l: &[GridEdit], prefixes: &[&str]) -> Vec<GridEdit> {
         .collect()
 }
 
-/// A gap marks a test's case of a grid's base with a gap, in the
-/// grid's prep, before the first update, which writes the case, a known
+/// A gap marks a test's hypercase of a grid's base with a gap, in the
+/// grid's prep, before the first update, which writes the hypercase, a known
 /// gap: its test fails on the base, through the fail-on instruction at the
 /// section `at`, whose text a file the test reads contains. The
 /// instruction goes before the first section whose name starts with
@@ -163,7 +163,7 @@ pub struct Gap {
 }
 
 impl Gap {
-    /// The grid's prep that marks the case, in `archive`, after `first`,
+    /// The grid's prep that marks the hypercase, in `archive`, after `first`,
     /// if it is some. Go: gap.prep.
     pub fn prep(self, archive: &str, first: Option<Prep>) -> Prep {
         let archive = archive.to_owned();
@@ -184,7 +184,10 @@ impl Gap {
             ]);
             s.edit(
                 &archive,
-                &format!("mark {}'s case, whose test fails on the base", self.test),
+                &format!(
+                    "mark {}'s hypercase, whose test fails on the base",
+                    self.test
+                ),
                 |a| f(a),
             );
         })
@@ -214,7 +217,7 @@ pub type Prep = Arc<dyn Fn(&mut Sandbox) + Send + Sync>;
 
 /// A fixture, the packages that run over it, and the scenarios run on its
 /// archive. A packed grid's scenarios are hand-written variants of its
-/// archive, which its prep writes and the first update writes the cases
+/// archive, which its prep writes and the first update writes the hypercases
 /// of, each named for its scenario and then edited by it, so that each run
 /// reads them all at once, and each update writes the archive once: an
 /// update's every write of an archive syncs it to disk. Go: closingGrid.
@@ -353,14 +356,14 @@ impl ClosingGrid {
         let u = Updated::new(
             after,
             self.owners(&s),
-            cases(&update),
+            hypercases(&update),
             morphism_runs(&update, false),
-            cases(&normal),
+            hypercases(&normal),
             morphism_runs(&normal, true),
         );
         let mut j = Judge::new(self, before, normal, update, u);
         if j.needs_post() {
-            j.u.post = cases(&runs("post", false));
+            j.u.post = hypercases(&runs("post", false));
         }
         j.judge();
         let mut errors = j.errors;
@@ -488,9 +491,9 @@ impl ClosingGrid {
             let u = Updated::new(
                 after.clone(),
                 owners.clone(),
-                cases(&up),
+                hypercases(&up),
                 morphism_runs(&up, false),
-                cases(&n),
+                hypercases(&n),
                 morphism_runs(&n, true),
             );
             let j = Judge::new(self, before.clone(), n, up, u);
@@ -500,7 +503,7 @@ impl ClosingGrid {
         if post {
             let obs = runs("post", false);
             for (j, c) in judges.iter_mut().zip(&input_names) {
-                j.u.post = cases(obs.get(c).unwrap_or(&empty));
+                j.u.post = hypercases(obs.get(c).unwrap_or(&empty));
             }
         }
         // The base is judged as each scenario is, and what its notes reach
@@ -575,7 +578,7 @@ pub fn read_observed(path: &Path) -> Vec<Observed> {
 /// A note's kind, and the form of its closing: default, cantTell, or, for
 /// a staged closing, the first word of the update's fate, and
 /// runs-another for a fate of runs on another value than the normal
-/// run's, which ran the case on one. Go: closingPair, ordered as
+/// run's, which ran the hypercase on one. Go: closingPair, ordered as
 /// comparePairs orders them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClosingPair {
@@ -609,32 +612,32 @@ pub fn closing_pairs() -> (Vec<ClosingPair>, Vec<String>) {
         (
             "fault",
             vec!["runs"],
-            "a fault is of a case the normal run ran on a value, which the update doesn't run as a case that ran nothing",
+            "a fault is of a hypercase the normal run ran on a value, which the update doesn't run as a hypercase that ran nothing",
         ),
         (
             "file",
             vec!["runs"],
-            "a file is one the normal run's run of the case made, so the case ran on a value",
+            "a file is one the normal run's run of the hypercase made, so the hypercase ran on a value",
         ),
         (
             "knownGap",
             vec!["runs"],
-            "a known gap's note is of its run on a value, or its committed files, which a case that ran nothing has none of",
+            "a known gap's note is of its run on a value, or its committed files, which a hypercase that ran nothing has none of",
         ),
         (
             "closed",
             vec!["runs"],
-            "a closed gap's note is of a case whose test ran on a value and passed, which the update doesn't run as a case that ran nothing",
+            "a closed gap's note is of a hypercase whose test ran on a value and passed, which the update doesn't run as a hypercase that ran nothing",
         ),
         (
             "gap",
             vec!["runs-another"],
-            "a gap's note is of a case that ran nothing, which the update never runs on another value",
+            "a gap's note is of a hypercase that ran nothing, which the update never runs on another value",
         ),
         (
             "probeFault",
             vec!["runs-another"],
-            "a probe's fault is of a case that ran nothing, which the update never runs on another value",
+            "a probe's fault is of a hypercase that ran nothing, which the update never runs on another value",
         ),
         (
             "productOrphan",
@@ -644,12 +647,12 @@ pub fn closing_pairs() -> (Vec<ClosingPair>, Vec<String>) {
         (
             "inputs",
             staged.clone(),
-            "a note of a variant's inputs is about no one case, so it closes on its default",
+            "a note of a variant's inputs is about no one hypercase, so it closes on its default",
         ),
         (
             "variantsGap",
             staged,
-            "a variant/* line that marks no case is about no one case, so it closes on its default",
+            "a variant/* line that marks no hypercase is about no one hypercase, so it closes on its default",
         ),
     ];
     let mut names: Vec<&str> = NOTE_KINDS.to_vec();
@@ -752,7 +755,7 @@ pub fn claim_fields(cl: &Claims) -> [(&'static str, bool); 23] {
 /// the fields of the claims some note sets, and some note leaves unset, and
 /// whether a normal run's closing says the update stages a perturbation's
 /// variant on what the perturbation makes and the input stops at a
-/// morphism before every file morphism on the case's path, where it names
+/// morphism before every file morphism on the hypercase's path, where it names
 /// no file morphism: restaged. Go: reach.
 #[derive(Clone, Debug, Default)]
 pub struct Reach {
@@ -762,21 +765,21 @@ pub struct Reach {
     pub restaged: bool,
 }
 
-/// A case of a run: its package, its input, its input's prefix, and its
-/// test, ordered as Go's compareCases orders them, by package, input and
-/// test. Go: caseKey.
+/// A hypercase of a run: its package, its input, its input's prefix, and its
+/// test, ordered as Go's compareHypercases orders them, by package, input and
+/// test. Go: hypercaseKey.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CaseKey {
+pub struct HypercaseKey {
     pub pkg: String,
     pub c: String,
     pub prefix: String,
     pub test: String,
 }
 
-impl CaseKey {
-    /// The case a record is of.
-    pub fn of(o: &Observed) -> CaseKey {
-        CaseKey {
+impl HypercaseKey {
+    /// The hypercase a record is of.
+    pub fn of(o: &Observed) -> HypercaseKey {
+        HypercaseKey {
             pkg: o.pkg.clone(),
             c: o.input.clone(),
             prefix: o.prefix.clone(),
@@ -785,25 +788,25 @@ impl CaseKey {
     }
 }
 
-impl Ord for CaseKey {
-    fn cmp(&self, other: &CaseKey) -> Ordering {
+impl Ord for HypercaseKey {
+    fn cmp(&self, other: &HypercaseKey) -> Ordering {
         format!("{} {} {}", self.pkg, self.c, self.test)
             .cmp(&format!("{} {} {}", other.pkg, other.c, other.test))
             .then_with(|| self.prefix.cmp(&other.prefix))
     }
 }
 
-impl PartialOrd for CaseKey {
-    fn partial_cmp(&self, other: &CaseKey) -> Option<Ordering> {
+impl PartialOrd for HypercaseKey {
+    fn partial_cmp(&self, other: &HypercaseKey) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-/// Each case's record of a run. Go: cases.
-pub fn cases(obs: &[Observed]) -> BTreeMap<CaseKey, Observed> {
+/// Each hypercase's record of a run. Go: hypercases.
+pub fn hypercases(obs: &[Observed]) -> BTreeMap<HypercaseKey, Observed> {
     obs.iter()
-        .filter(|o| o.record == "case")
-        .map(|o| (CaseKey::of(o), o.clone()))
+        .filter(|o| o.record == "hypercase")
+        .map(|o| (HypercaseKey::of(o), o.clone()))
         .collect()
 }
 
@@ -836,10 +839,10 @@ pub fn morphism_runs(obs: &[Observed], as_update: bool) -> BTreeSet<MorphismKey>
         .collect()
 }
 
-/// The cases past a note's case, in its package and input, by the update's
-/// records: those whose path holds the case's test. Go: past.
-pub fn past(cases: &BTreeMap<CaseKey, Observed>, n: &Observed) -> Vec<CaseKey> {
-    cases
+/// The hypercases past a note's hypercase, in its package and input, by the update's
+/// records: those whose path holds the hypercase's test. Go: past.
+pub fn past(hypercases: &BTreeMap<HypercaseKey, Observed>, n: &Observed) -> Vec<HypercaseKey> {
+    hypercases
         .iter()
         .filter(|(k, o)| {
             !n.test.is_empty() && k.pkg == n.pkg && k.c == n.input && o.path.contains(&n.test)
@@ -871,17 +874,17 @@ fn run_name(update: bool) -> &'static str {
 
 /// What a claim's check reads of the run that gave the note: the note,
 /// what its closing claims, the note's kind, as [`NOTE_KINDS`] names it,
-/// the archive before the runs, and, for a note of a case, this run's
-/// record of the case: the normal run's, or, for an update's note, the
+/// the archive before the runs, and, for a note of a hypercase, this run's
+/// record of the hypercase: the normal run's, or, for an update's note, the
 /// update's. What the runs did, the update and the normal run's records of
-/// the cases and morphisms, is the check's other argument, an
+/// the hypercases and morphisms, is the check's other argument, an
 /// [`Updated`]. Go: noteCheck.
 pub struct NoteCheck<'a> {
     pub g: &'a ClosingGrid,
     pub n: Observed,
     pub cl: Claims,
     pub kind: String,
-    pub case: bool,
+    pub hypercase: bool,
     pub this: Observed,
     pub before: Rc<Indexed>,
 }
@@ -893,7 +896,7 @@ impl NoteCheck<'_> {
         !self.cl.does.is_empty() || !self.cl.cant_tell.is_empty()
     }
 
-    /// Names a file of the note's case, by its path under
+    /// Names a file of the note's hypercase, by its path under
     /// `out/<test>/<lang>/`. Go: out.
     pub fn out(&self, p: &str) -> String {
         input_at(&self.n.prefix)
@@ -902,7 +905,7 @@ impl NoteCheck<'_> {
     }
 }
 
-/// The test of the name that the Rust hypercase runs, which runs every case
+/// The test of the name that the Rust hypercase runs, which runs every hypercase
 /// of the closings' fixtures. Go: goTest.
 pub fn rust_test(name: &str) -> TestId {
     TestId::new(name, LANG.rust)
@@ -960,19 +963,20 @@ impl<'a> Judge<'a> {
     }
 
     /// Whether the scenario's claims need a normal run after the update:
-    /// for a known gap's note of a case with cases past it, whose closing says
+    /// for a known gap's note of a hypercase with hypercases past it, whose closing says
     /// whether they fail in normal runs, or a note that claims they do.
     /// Go: needsPost.
     fn needs_post(&self) -> bool {
         self.normal.iter().chain(&self.update).any(|n| {
             n.record == "note"
                 && (n.claims.as_ref().is_some_and(|cl| cl.past_fresh)
-                    || Judge::kind(n) == Some("knownGap") && !past(&self.u.cases, n).is_empty())
+                    || Judge::kind(n) == Some("knownGap")
+                        && !past(&self.u.hypercases, n).is_empty())
         })
     }
 
     fn judge(&mut self) {
-        let nc = cases(&self.normal);
+        let nc = hypercases(&self.normal);
         self.reach.set.clear();
         self.reach.unset.clear();
         let notes: Vec<Observed> = self
@@ -983,7 +987,7 @@ impl<'a> Judge<'a> {
             .cloned()
             .collect();
         for n in notes {
-            let key = CaseKey::of(&n);
+            let key = HypercaseKey::of(&n);
             let mut u = self.u.clone();
             let cl = n
                 .claims
@@ -994,14 +998,14 @@ impl<'a> Judge<'a> {
                 n: n.clone(),
                 cl: in_merged_names(&cl),
                 kind: Judge::kind(&n).unwrap_or("").to_owned(),
-                case: false,
+                hypercase: false,
                 this: Observed::default(),
                 before: self.before.clone(),
             };
             let mut nr = Observed::default();
-            let bad = |errors: &mut Vec<String>, nr: &Observed, ucase: &Observed, msg: String| {
+            let bad = |errors: &mut Vec<String>, nr: &Observed, uhc: &Observed, msg: String| {
                 errors.push(format!(
-                    "{}, {}, in {}, in the {}: {msg}\nthe note: {}\n{}\nits claims: {cl:?}\nthe normal run's case: {nr:?}\nthe update's: {ucase:?}",
+                    "{}, {}, in {}, in the {}: {msg}\nthe note: {}\n{}\nits claims: {cl:?}\nthe normal run's hypercase: {nr:?}\nthe update's: {uhc:?}",
                     n.input,
                     n.test,
                     n.pkg,
@@ -1011,9 +1015,9 @@ impl<'a> Judge<'a> {
                 ));
             };
             if !n.test.is_empty() {
-                // A normal run's note is of a case both runs record, and an
+                // A normal run's note is of a hypercase both runs record, and an
                 // update's of one the update records: a normal run that
-                // finds a variant's inputs invalid runs none of its cases.
+                // finds a variant's inputs invalid runs none of its hypercases.
                 let nok = match nc.get(&key) {
                     Some(r) => {
                         nr = r.clone();
@@ -1021,13 +1025,13 @@ impl<'a> Judge<'a> {
                     }
                     None => false,
                 };
-                let uok = match self.u.cases.get(&key) {
+                let uok = match self.u.hypercases.get(&key) {
                     Some(r) => {
-                        u.case = r.clone();
+                        u.hypercase = r.clone();
                         true
                     }
                     None => {
-                        u.case = Observed::default();
+                        u.hypercase = Observed::default();
                         false
                     }
                 };
@@ -1035,20 +1039,24 @@ impl<'a> Judge<'a> {
                     bad(
                         &mut self.errors,
                         &nr,
-                        &u.case,
-                        format!("the normal run recorded the case: {nok}, the update: {uok}"),
+                        &u.hypercase,
+                        format!("the normal run recorded the hypercase: {nok}, the update: {uok}"),
                     );
                     continue;
                 }
-                c.case = true;
-                c.this = if n.update { u.case.clone() } else { nr.clone() };
+                c.hypercase = true;
+                c.this = if n.update {
+                    u.hypercase.clone()
+                } else {
+                    nr.clone()
+                };
                 if c.this.fate != n.this {
                     bad(
                         &mut self.errors,
                         &nr,
-                        &u.case,
+                        &u.hypercase,
                         format!(
-                            "the note's staging has this run's fate as {:?}, and the case's is {:?}",
+                            "the note's staging has this run's fate as {:?}, and the hypercase's is {:?}",
                             n.this, c.this.fate
                         ),
                     );
@@ -1059,7 +1067,7 @@ impl<'a> Judge<'a> {
                 bad(
                     &mut self.errors,
                     &nr,
-                    &u.case,
+                    &u.hypercase,
                     format!(
                         "the note's body mentions the update, by {how}, which is its closing's to name"
                     ),
@@ -1079,7 +1087,7 @@ impl<'a> Judge<'a> {
                         bad(
                             &mut self.errors,
                             &nr,
-                            &u.case,
+                            &u.hypercase,
                             "the closing is the default, and differs from it".to_owned(),
                         );
                     }
@@ -1098,14 +1106,19 @@ impl<'a> Judge<'a> {
                 _ => bad(
                     &mut self.errors,
                     &nr,
-                    &u.case,
+                    &u.hypercase,
                     format!("the note's form is {form:?}"),
                 ),
             }
             for (name, check) in CLAIM_CHECKS {
                 let msg = check(&c, &u).message();
                 if !msg.is_empty() {
-                    bad(&mut self.errors, &nr, &u.case, format!("{name}: {msg}"));
+                    bad(
+                        &mut self.errors,
+                        &nr,
+                        &u.hypercase,
+                        format!("{name}: {msg}"),
+                    );
                 }
             }
             if n.update {
@@ -1115,7 +1128,7 @@ impl<'a> Judge<'a> {
                     bad(
                         &mut self.errors,
                         &nr,
-                        &u.case,
+                        &u.hypercase,
                         format!("an update's note has a {form} closing"),
                     );
                 }
@@ -1125,27 +1138,27 @@ impl<'a> Judge<'a> {
                 bad(
                     &mut self.errors,
                     &nr,
-                    &u.case,
-                    format!("a variant's note about no one case has a {form} closing"),
+                    &u.hypercase,
+                    format!("a variant's note about no one hypercase has a {form} closing"),
                 );
             }
             if !c.cl.variant.is_empty()
                 && c.cl.does.starts_with("stopped ")
                 && c.cl.reruns.is_empty()
-                && !u.case.path.is_empty()
+                && !u.hypercase.path.is_empty()
             {
                 self.reach.restaged = true;
             }
             if n.declined {
                 // The update declines the variant too.
-                for k in self.u.cases.keys() {
+                for k in self.u.hypercases.keys() {
                     if k.pkg == n.pkg && k.c == n.input {
                         bad(
                             &mut self.errors,
                             &nr,
-                            &u.case,
+                            &u.hypercase,
                             format!(
-                                "the update runs {}'s case of the variant the normal run finds declined",
+                                "the update runs {}'s hypercase of the variant the normal run finds declined",
                                 k.test
                             ),
                         );
@@ -1157,7 +1170,7 @@ impl<'a> Judge<'a> {
                 bad(
                     &mut self.errors,
                     &nr,
-                    &u.case,
+                    &u.hypercase,
                     format!("the note's kind is {}, which no noteKind is", n.kind),
                 );
             }
@@ -1170,24 +1183,24 @@ impl<'a> Judge<'a> {
         self.failed_with_notes();
     }
 
-    /// Checks that, in each run, a case's test fails where the run gives
-    /// notes of the case, which report closes, and only there. Go:
+    /// Checks that, in each run, a hypercase's test fails where the run gives
+    /// notes of the hypercase, which report closes, and only there. Go:
     /// failedWithNotes.
     fn failed_with_notes(&mut self) {
         for run in [&self.normal, &self.update] {
-            let noted: BTreeSet<CaseKey> = run
+            let noted: BTreeSet<HypercaseKey> = run
                 .iter()
                 .filter(|o| o.record == "note" && !o.test.is_empty())
-                .map(CaseKey::of)
+                .map(HypercaseKey::of)
                 .collect();
             for o in run {
-                if o.record != "case" {
+                if o.record != "hypercase" {
                     continue;
                 }
-                let k = CaseKey::of(o);
+                let k = HypercaseKey::of(o);
                 if o.failed && !noted.contains(&k) {
                     self.errors.push(format!(
-                        "{}, {}, in {}: the case's test fails in the {} with no note of the case: {o:?}",
+                        "{}, {}, in {}: the hypercase's test fails in the {} with no note of the hypercase: {o:?}",
                         o.input,
                         o.test,
                         o.pkg,
@@ -1195,7 +1208,7 @@ impl<'a> Judge<'a> {
                     ));
                 } else if !o.failed && noted.contains(&k) {
                     self.errors.push(format!(
-                        "{}, {}, in {}: the {} gives notes of the case, and its test passes: {o:?}",
+                        "{}, {}, in {}: the {} gives notes of the hypercase, and its test passes: {o:?}",
                         o.input,
                         o.test,
                         o.pkg,
@@ -1206,28 +1219,28 @@ impl<'a> Judge<'a> {
         }
     }
 
-    /// Checks each case the update records against the archive after it: a
-    /// case it wrote holds its files, and a file morphism's its product,
-    /// and a case it didn't write is as it was. Each range of an inputs
-    /// file it wrote names a section of the case's view's directories,
+    /// Checks each hypercase the update records against the archive after it: a
+    /// hypercase it wrote holds its files, and a file morphism's its product,
+    /// and a hypercase it didn't write is as it was. Each range of an inputs
+    /// file it wrote names a section of the hypercase's view's directories,
     /// which holds the bytes the view had at the range's path, and lines of
     /// them ([`inputs_held`]). Go: written.
     fn written(&mut self) {
-        let mut keys: Vec<&CaseKey> = self.u.cases.keys().collect();
+        let mut keys: Vec<&HypercaseKey> = self.u.hypercases.keys().collect();
         keys.sort_by(|a, b| format!("{} {}", a.c, a.test).cmp(&format!("{} {}", b.c, b.test)));
         let mut errors = Vec::new();
         for k in keys {
-            let ur = &self.u.cases[k];
+            let ur = &self.u.hypercases[k];
             let prefix = &ur.prefix;
             if !ur.ran || !ur.writable {
-                if case_sections(&self.before, prefix, &k.test)
-                    != case_sections(&self.u.after, prefix, &k.test)
+                if hypercase_sections(&self.before, prefix, &k.test)
+                    != hypercase_sections(&self.u.after, prefix, &k.test)
                 {
-                    errors.push(format!("{}, {}, in {}: the update records it wrote nothing for the case, and the case changed: {ur:?}", k.c, k.test, k.pkg));
+                    errors.push(format!("{}, {}, in {}: the update records it wrote nothing for the hypercase, and the hypercase changed: {ur:?}", k.c, k.test, k.pkg));
                 }
                 continue;
             }
-            let msg = case_written(&self.u.after, ur);
+            let msg = hypercase_written(&self.u.after, ur);
             if !msg.is_empty() {
                 errors.push(format!("{}, {}, in {}: {msg}", k.c, k.test, k.pkg));
             }
@@ -1241,37 +1254,37 @@ impl<'a> Judge<'a> {
         self.errors.extend(errors);
     }
 
-    /// Whether a case is of a perturbation's variant that no package owns: no
+    /// Whether a hypercase is of a perturbation's variant that no package owns: no
     /// update rewrites the variant's inputs, so its own sections keep the
-    /// bytes they had, and the update ran the case on what the perturbation
+    /// bytes they had, and the update ran the hypercase on what the perturbation
     /// makes. Go: unowned.
     fn unowned(&self, ur: &Observed) -> bool {
         let (id, _) = archive::split_input(&ur.prefix);
         id.kind() == Some(InputKind::Perturbation) && !self.u.owners.contains(id.name())
     }
 
-    /// Whether the last file morphism on a case's path, the one whose
-    /// product the case's ranges name, has a case that a gap marks
+    /// Whether the last file morphism on a hypercase's path, the one whose
+    /// product the hypercase's ranges name, has a hypercase that a gap marks
     /// and that has committed files in the update, in any package: the
-    /// archive then keeps the morphism's committed product, and the case's
+    /// archive then keeps the morphism's committed product, and the hypercase's
     /// view is what the morphism made. Go: gapOnPath.
     fn gap_on_path(&self, ur: &Observed) -> bool {
         let Some(last) = ur.path.first() else {
             return false;
         };
-        self.u.cases.iter().any(|(k, o)| {
+        self.u.hypercases.iter().any(|(k, o)| {
             k.c == ur.input && k.prefix == ur.prefix && k.test == *last && o.marked_with_files
         })
     }
 }
 
-/// Whether the update did with a case what the normal run did: the same
+/// Whether the update did with a hypercase what the normal run did: the same
 /// fate, files and product, written alike, and where both ran it, on the
-/// same input view. A probe that fails the case in both, alike, fails it
+/// same input view. A probe that fails the hypercase in both, alike, fails it
 /// alike on any value. An update writes a known gap only to add
 /// framework files it lacks, [`UPGRADED`], which the normal run says, as
-/// the normal run made them. Go: sameCase.
-pub fn same_case(n: &Observed, u: &Observed) -> bool {
+/// the normal run made them. Go: sameHypercase.
+pub fn same_hypercase(n: &Observed, u: &Observed) -> bool {
     if n.fate != u.fate
         || n.marked_with_files != u.marked_with_files
         || n.product != u.product
@@ -1299,7 +1312,7 @@ pub fn same_case(n: &Observed, u: &Observed) -> bool {
 /// them, by path under its test's directory. Go: upgraded.
 pub const UPGRADED: [&str; 2] = ["outcome", "inputs"];
 
-/// An archive whose sections are indexed once: by name, by the case whose
+/// An archive whose sections are indexed once: by name, by the hypercase whose
 /// files or product each is, and by the perturbation whose variant's inputs
 /// each is. A packed grid's judges read its one archive for each of its
 /// scenarios, so a scan of every section at each look would be quadratic
@@ -1308,20 +1321,20 @@ pub const UPGRADED: [&str; 2] = ["outcome", "inputs"];
 pub struct Indexed {
     pub a: Archive,
     pub by_name: BTreeMap<String, String>,
-    /// Each case's `out/<test>/<lang>/` and `via/<test>/<lang>/` sections,
+    /// Each hypercase's `out/<test>/<lang>/` and `via/<test>/<lang>/` sections,
     /// by name, under its input's prefix and its test.
-    pub cases: BTreeMap<CaseAt, BTreeMap<String, String>>,
-    /// Each file morphism's case's `via/<test>/<lang>/` files, by their
+    pub hypercases: BTreeMap<HypercaseAt, BTreeMap<String, String>>,
+    /// Each file morphism's hypercase's `via/<test>/<lang>/` files, by their
     /// paths below it.
-    pub products: BTreeMap<CaseAt, BTreeMap<String, String>>,
+    pub products: BTreeMap<HypercaseAt, BTreeMap<String, String>>,
     /// Each perturbation's variant's in/ and delete sections, by name, under
     /// the perturbation's name.
     pub inputs: BTreeMap<String, BTreeMap<String, String>>,
 }
 
-/// A case of an archive: its input's prefix, and its test. Go: caseAt.
+/// A hypercase of an archive: its input's prefix, and its test. Go: hypercaseAt.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct CaseAt {
+pub struct HypercaseAt {
     pub prefix: String,
     pub test: String,
 }
@@ -1349,7 +1362,7 @@ pub fn index(a: Archive) -> Indexed {
     let mut x = Indexed {
         a: Archive::default(),
         by_name: BTreeMap::new(),
-        cases: BTreeMap::new(),
+        hypercases: BTreeMap::new(),
         products: BTreeMap::new(),
         inputs: BTreeMap::new(),
     };
@@ -1361,11 +1374,11 @@ pub fn index(a: Archive) -> Indexed {
         };
         let (input, top) = (m.input(), m.top());
         if (top == archive::OUT || top == archive::VIA) && m.test().lang() == LANG.rust {
-            let at = CaseAt {
+            let at = HypercaseAt {
                 prefix: input.prefix(),
                 test: m.test().name().to_owned(),
             };
-            x.cases
+            x.hypercases
                 .entry(at.clone())
                 .or_default()
                 .insert(s.name.clone(), data.clone());
@@ -1388,20 +1401,20 @@ pub fn index(a: Archive) -> Indexed {
     x
 }
 
-/// A case's files and product in an archive, by section. Go:
-/// caseSections.
-pub fn case_sections(x: &Indexed, prefix: &str, test: &str) -> BTreeMap<String, String> {
-    x.cases
-        .get(&case_at(prefix, test))
+/// A hypercase's files and product in an archive, by section. Go:
+/// hypercaseSections.
+pub fn hypercase_sections(x: &Indexed, prefix: &str, test: &str) -> BTreeMap<String, String> {
+    x.hypercases
+        .get(&hypercase_at(prefix, test))
         .cloned()
         .unwrap_or_default()
 }
 
-/// A file morphism's case's product in an archive, by its files' paths
+/// A file morphism's hypercase's product in an archive, by its files' paths
 /// below `via/<test>/<lang>/`. Go: product.
 pub fn product(x: &Indexed, prefix: &str, test: &str) -> BTreeMap<String, String> {
     x.products
-        .get(&case_at(prefix, test))
+        .get(&hypercase_at(prefix, test))
         .cloned()
         .unwrap_or_default()
 }
@@ -1412,18 +1425,18 @@ pub fn inputs(x: &Indexed, tr: &str) -> BTreeMap<String, String> {
     x.inputs.get(tr).cloned().unwrap_or_default()
 }
 
-fn case_at(prefix: &str, test: &str) -> CaseAt {
-    CaseAt {
+fn hypercase_at(prefix: &str, test: &str) -> HypercaseAt {
+    HypercaseAt {
         prefix: prefix.to_owned(),
         test: test.to_owned(),
     }
 }
 
-/// Whether a gap marks a case, by its input's prefix and its test,
+/// Whether a gap marks a hypercase, by its input's prefix and its test,
 /// as the judge reads the gaps itself, apart from the archive package: the
-/// base's gaps marks the base's cases and, with lines that start with
+/// base's gaps marks the base's hypercases and, with lines that start with
 /// `perturbation/<name>/<lang>`, a perturbation's variant's, and a
-/// hand-written variant's own gaps mark its cases. Go: marked.
+/// hand-written variant's own gaps mark its hypercases. Go: marked.
 pub fn marked(x: &Indexed, prefix: &str, test: &str) -> bool {
     let mut section = archive::GAPS.to_owned();
     let mut lead = format!("{} ", rust_test(test));
@@ -1449,14 +1462,14 @@ pub fn view_files(view: &View) -> Result<BTreeMap<String, String>, String> {
     Ok(out)
 }
 
-/// Says how the inputs file an update wrote for a case doesn't map it into
-/// the case's view, or "". Each range names, as [`revmap::File::resolve`]
-/// resolves it in the case's language, a section under the directory that
+/// Says how the inputs file an update wrote for a hypercase doesn't map it into
+/// the hypercase's view, or "". Each range names, as [`revmap::File::resolve`]
+/// resolves it in the hypercase's language, a section under the directory that
 /// commits the view's files: past a file morphism, the last one's
 /// product's, `<prefix>via/<morphism>/<lang>/`; otherwise in/, or the
 /// input's own `<prefix>in/`. The section holds the bytes the view had at
 /// its path, and the range's lines are lines of them, unless the update
-/// left the section as it was: past a file morphism whose case a gap marks
+/// left the section as it was: past a file morphism whose hypercase a gap marks
 /// while it has committed files, `gap_past`, or in the own in/ of a
 /// perturbation's variant no package owns, `unowned`. Go: inputsHeld.
 pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) -> String {
@@ -1478,7 +1491,7 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) ->
             let sec = String::from_utf8_lossy(&r.section).into_owned();
             let Some(p) = dirs.iter().find_map(|d| sec.strip_prefix(d.as_str())) else {
                 return format!(
-                    "the inputs file maps {path} to the section {sec}, under none of {dirs:?}, which commit the files of the case's view"
+                    "the inputs file maps {path} to the section {sec}, under none of {dirs:?}, which commit the files of the hypercase's view"
                 );
             };
             if gap_past
@@ -1495,12 +1508,12 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) ->
             }
             if view.is_none() {
                 return format!(
-                    "the inputs file maps {path} to the section {sec}, and the case's view has no file {p}"
+                    "the inputs file maps {path} to the section {sec}, and the hypercase's view has no file {p}"
                 );
             }
             if !held || got != v {
                 return format!(
-                    "the inputs file maps {path} to the section {sec}, which holds {got:?}, and the case's view had {v:?} at {p}"
+                    "the inputs file maps {path} to the section {sec}, which holds {got:?}, and the hypercase's view had {v:?} at {p}"
                 );
             }
             if r.end > lines {
@@ -1515,8 +1528,8 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) ->
 }
 
 /// Says how an archive doesn't hold what an update records it wrote for a
-/// case: its files, and a file morphism's product, or "". Go: caseWritten.
-pub fn case_written(x: &Indexed, ur: &Observed) -> String {
+/// hypercase: its files, and a file morphism's product, or "". Go: hypercaseWritten.
+pub fn hypercase_written(x: &Indexed, ur: &Observed) -> String {
     let out = input_at(&ur.prefix).out_dir(&rust_test(&ur.test));
     for (p, data) in &ur.files {
         let (got, ok) = section(x, &format!("{out}{p}"));
@@ -1538,12 +1551,12 @@ pub fn case_written(x: &Indexed, ur: &Observed) -> String {
     String::new()
 }
 
-/// Checks that `r`, a normal run's record of a case with no file morphism
+/// Checks that `r`, a normal run's record of a hypercase with no file morphism
 /// between it and the file morphism `l` on its path, took what the archive
 /// before the runs commits for `l`. At an outcome other than passed or
-/// failed, or one with an error.txt, the input stops before the case, at
+/// failed, or one with an error.txt, the input stops before the hypercase, at
 /// the morphism a stopped one names, or at `l` itself. Any other gives its
-/// product, which is the case's input view, or which a morphism past `l`
+/// product, which is the hypercase's input view, or which a morphism past `l`
 /// fails on: one that isn't a file morphism on `path`, and whose stop
 /// isn't the fate `not_fate`. It returns what is wrong, or "". Go:
 /// readsCommitted.
@@ -1833,7 +1846,7 @@ fn chain_c() -> Vec<GridEdit> {
 }
 
 /// The edits of louder's variant of prices: its committed inputs, and
-/// what its cases commit. Go: louderC.
+/// what its hypercases commit. Go: louderC.
 fn louder_c() -> Vec<GridEdit> {
     vec![
         edit("V0 none", none()),
@@ -2258,7 +2271,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
             louder_c.clone(),
         ]),
     );
-    // gap-<test>: a gap marks a case of import, or past it,
+    // gap-<test>: a gap marks a hypercase of import, or past it,
     // whose test fails on the base's b1, which the doubled variant and
     // louder's change.
     let chain_gaps = |test: &str| match test {
@@ -2297,7 +2310,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
             ]),
         );
     }
-    // gap-outcome-<test>: a gap marks a case that commits no
+    // gap-outcome-<test>: a gap marks a hypercase that commits no
     // outcome.
     for test in ["evaluate", "import"] {
         let mut g = chain.clone();
@@ -2318,7 +2331,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
             ]),
         );
     }
-    // variants-gap: a variant/* line for import, whose case fails on the
+    // variants-gap: a variant/* line for import, whose hypercase fails on the
     // base's b1, marks none: doubled's import passes, and unclosed's errs as
     // its flaw says.
     {
@@ -2340,8 +2353,8 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         );
     }
     // chain-render: import errs on quoted, and the project's RenderError
-    // panics on its error, so the update writes nothing for import's case,
-    // or for the cases past it.
+    // panics on its error, so the update writes nothing for import's hypercase,
+    // or for the hypercases past it.
     let render = ClosingGrid {
         fixture: "chain-render".to_owned(),
         archive: "testdata/export/quoted.txtar".to_owned(),
@@ -2370,7 +2383,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         twice.clone(),
         cross(&[twice_f.clone(), twice_c.clone()]),
     );
-    // chain-twice-gap-<test>: a gap marks a case of export,
+    // chain-twice-gap-<test>: a gap marks a hypercase of export,
     // or past it, whose test fails on the grid's A1, which T7 changes.
     let twice_gaps = |test: &str| match test {
         "export" => Gap {
@@ -2454,7 +2467,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         cs.clone(),
         cross(&[cs_f.clone(), cs_c.clone()]),
     );
-    // chain-shared-gap-evaluate: a gap marks evaluate's case,
+    // chain-shared-gap-evaluate: a gap marks evaluate's hypercase,
     // whose test fails on the base's a1.
     let mut cs_gap = cs;
     cs_gap.prep = Some(

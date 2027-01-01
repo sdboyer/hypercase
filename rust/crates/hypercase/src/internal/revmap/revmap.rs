@@ -9,7 +9,7 @@ use jenny::quote::{quote_bytes, unquote_char};
 use crate::archive::{InputId, InputKind, Member, PERTURBATION, TestId, VARIANT, VIA, split_input};
 use crate::internal::utf8;
 
-/// The inputs file's name in its case's test's directory, as in
+/// The inputs file's name in its hypercase's test's directory, as in
 /// `out/<test>/<lang>/inputs`. Go: Name.
 pub const NAME: &str = "inputs";
 
@@ -25,7 +25,7 @@ pub struct File {
     /// file morphism's product file, `via/<morphism>/<path>`, as
     /// [`product`] writes it of the base.
     pub path: Vec<u8>,
-    /// The file depends on all of the case's inputs, as its declaration's
+    /// The file depends on all of the hypercase's inputs, as its declaration's
     /// AllInputs states. Such a file has no ranges.
     pub all: bool,
     /// The lines it comes from.
@@ -79,13 +79,13 @@ impl File {
         self.ranges.iter().map(Range::to_string).collect()
     }
 
-    /// The reverse map, of a file of a case of `test`, with each name the
+    /// The reverse map, of a file of a hypercase of `test`, with each name the
     /// inputs file writes as [`written`] does resolved to the name of the
     /// section it names, in `test`'s language: its path, where `product`
     /// says that `test` is a file morphism and the path is a file of its
     /// product, `via/<test>/<p>`; and each range's section, the language of
     /// a perturbation's variant after `perturbation/<name>/`, and that of a
-    /// file morphism's case after `via/<morphism>/` in an input. Any
+    /// file morphism's hypercase after `via/<morphism>/` in an input. Any
     /// other name is left as it is, and so is one that isn't UTF-8, as no
     /// section's name is. A name of a section the archive doesn't commit in
     /// that language resolves to a section the archive doesn't have. A name
@@ -128,10 +128,10 @@ pub fn product(input: &InputId, morphism: &str, p: &str) -> String {
 }
 
 /// How an inputs file names the section `m`: `m`'s name, less the language
-/// of a file morphism's case, `via/<morphism>/<p>` for
+/// of a file morphism's hypercase, `via/<morphism>/<p>` for
 /// `via/<morphism>/<lang>/<p>`, and less the language of a perturbation's
 /// variant, `perturbation/<name>/` for the prefix
-/// `perturbation/<name>/<lang>/`. Each is the language of a case that reads
+/// `perturbation/<name>/<lang>/`. Each is the language of a hypercase that reads
 /// the section. Go: Written.
 pub fn written(m: &Member) -> String {
     if m.top() == VIA {
@@ -152,7 +152,7 @@ fn prefix(input: &InputId) -> String {
 }
 
 /// The name of the section that a range's section, as an inputs file of a
-/// case of the language `lang` writes it, names: `lang` after
+/// hypercase of the language `lang` writes it, names: `lang` after
 /// `perturbation/<name>/`, and, after the input's prefix, `lang` after
 /// `via/<morphism>/` where a path follows. Any other name is the section
 /// of that name. Go: section.

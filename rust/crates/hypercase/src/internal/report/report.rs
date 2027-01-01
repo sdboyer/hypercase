@@ -10,8 +10,8 @@ use super::findings::{findings_changes, only};
 use super::inputs::{inputs_of, line_diff, once_diffs};
 use super::links::{Linker, new_linker};
 use super::load::{
-    CaseAt, CaseKey, InputKey, InputsFile, RefusedEntry, Snapshot, UnreadSet, and_list, load,
-    path_join, read_registries, registered, unlisted_base, unread_base,
+    HypercaseAt, HypercaseKey, InputKey, InputsFile, RefusedEntry, Snapshot, UnreadSet, and_list,
+    load, path_join, read_registries, registered, unlisted_base, unread_base,
 };
 use super::view::misplaced_gaps;
 use super::{
@@ -73,7 +73,7 @@ pub struct Report {
     pub findings: Vec<FindingsChange>,
     /// The perturbations' variants whose own gap changed, by input.
     pub variant_gaps: Vec<VariantGapChange>,
-    /// The cases that changed, in rank order, and within a rank by input,
+    /// The hypercases that changed, in rank order, and within a rank by input,
     /// then test.
     pub changes: Vec<Change>,
     /// The corpora at B, by name.
@@ -97,26 +97,26 @@ pub struct Problem {
     /// repository, or empty for the corpus root as a whole.
     pub r#where: String,
     pub msg: String,
-    /// For a gap that marks a case that ran nothing, the case's
+    /// For a gap that marks a hypercase that ran nothing, the hypercase's
     /// address, as the view names it; empty for any other problem.
-    pub case: String,
+    pub hypercase: String,
 }
 
-/// A class of change to a case. The ranks go in the order a report lists
-/// them: first the changes to cases that existed at A, then the cases that
+/// A class of change to a hypercase. The ranks go in the order a report lists
+/// them: first the changes to hypercases that existed at A, then the hypercases that
 /// appeared.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Rank {
-    /// The case's outcome differs. It is the default, as Go's zero Rank.
+    /// The hypercase's outcome differs. It is the default, as Go's zero Rank.
     #[default]
     OutcomeChanged,
-    /// The case is only at A.
+    /// The hypercase is only at A.
     Disappeared,
     /// Another of its files differs, under the same outcome.
     BytesChanged,
     /// Its inputs file alone differs, under the same outcome.
     RangesChanged,
-    /// The case is only at B.
+    /// The hypercase is only at B.
     Appeared,
 }
 
@@ -134,48 +134,48 @@ impl fmt::Display for Rank {
     }
 }
 
-/// One case's change.
+/// One hypercase's change.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Change {
     pub rank: Rank,
     pub input: String,
-    /// The case's test, written `<name>/<lang>`, and `test_id` the same, as
+    /// The hypercase's test, written `<name>/<lang>`, and `test_id` the same, as
     /// the loader built it.
     pub test: String,
     pub(super) test_id: TestId,
     /// The outcome at A, as the outcome file has it less its newline, or
-    /// empty where the case isn't. It is bytes, as the file has it.
+    /// empty where the hypercase isn't. It is bytes, as the file has it.
     pub before: Vec<u8>,
     /// The outcome at B, as `before` is at A.
     pub after: Vec<u8>,
-    /// The case's other files that were added, changed or removed, or whose
+    /// The hypercase's other files that were added, changed or removed, or whose
     /// reverse maps alone changed, by path, then, for a file morphism's
-    /// case, its product's, by path. Its inputs file is none of them.
+    /// hypercase, its product's, by path. Its inputs file is none of them.
     pub files: Vec<FileChange>,
     /// How its inputs file changed, as a file's `how` says: added, changed
-    /// or removed, or empty where it didn't. Of a file morphism's case
+    /// or removed, or empty where it didn't. Of a file morphism's hypercase
     /// whose product the report leaves out, its product's maps aren't
     /// compared.
     pub inputs: String,
-    /// What the input states, at B, or at A for a case that disappeared.
+    /// What the input states, at B, or at A for a hypercase that disappeared.
     pub flaws: Vec<Flaw>,
-    /// The text of the gap that marks the case, at the same revision,
+    /// The text of the gap that marks the hypercase, at the same revision,
     /// or empty.
     pub gap: Text,
-    /// The case's test passed where `gap` marks it, so the gap is closed,
-    /// and the run fails the case until the gap is removed.
+    /// The hypercase's test passed where `gap` marks it, so the gap is closed,
+    /// and the run fails the hypercase until the gap is removed.
     pub gap_closed: bool,
-    /// The case ran nothing where `gap` marks it, so the run refuses the
+    /// The test ran nothing where `gap` marks it, so the run refuses the
     /// gap.
     pub gap_misplaced: bool,
-    /// `gap` is a `variant/*` gap of the base's, which marks the case of a
+    /// `gap` is a `variant/*` gap of the base's, which marks the hypercase of a
     /// hand-written variant whose failure is the base's.
     pub gap_shared: bool,
-    /// The text of the gap that marked the case as a known gap at A, where
-    /// the change closed the gap: no gap marks the case at B, and its
+    /// The text of the gap that marked the hypercase as a known gap at A, where
+    /// the change closed the gap: no gap marks the hypercase at B, and its
     /// outcome there says passed. It is empty otherwise, as it is for a gap
-    /// at A that marked no known gap: on no case, on a case that ran
-    /// nothing, or on one the run failed, as one whose test passed.
+    /// at A that marked no known gap: on no hypercase, where the test ran
+    /// nothing, or on a hypercase the run failed, as one whose test passed.
     pub closed: Text,
     /// `closed` was a `variant/*` gap of the base's.
     pub closed_shared: bool,
@@ -254,17 +254,17 @@ pub(super) fn variant_gap_changes(
         .collect()
 }
 
-/// One file of a case that changed, by its path under the test's directory,
+/// One file of a hypercase that changed, by its path under the test's directory,
 /// or, for a file of a file morphism's product, by its path from the
 /// input's `via/`, as `via/<morphism>/<lang>/<path>`: its bytes, with a
 /// line diff from A to B, or its reverse map alone.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileChange {
-    /// The file's path in its case's out/ directory, or, for a file of the
-    /// case's product, its path under via/, which starts with via/, the
-    /// case's test and the test's language.
+    /// The file's path in its hypercase's out/ directory, or, for a file of the
+    /// hypercase's product, its path under via/, which starts with via/, the
+    /// hypercase's test and the test's language.
     pub path: String,
-    /// The file is one of the case's product.
+    /// The file is one of the hypercase's product.
     pub product: bool,
     /// `added`, `changed` or `removed`, or [`RANGES_ONLY`].
     pub how: String,
@@ -599,9 +599,9 @@ impl Located {
     }
 }
 
-/// Compares every case of the two snapshots, and ranks those that changed.
-/// A case whose product either revision leaves out has no product to
-/// compare. A case whose files are the same ranks on its inputs file, byte
+/// Compares every hypercase of the two snapshots, and ranks those that changed.
+/// A hypercase whose product either revision leaves out has no product to
+/// compare. A hypercase whose files are the same ranks on its inputs file, byte
 /// for byte, less the maps of a product either revision leaves out.
 /// `flaws` has each flaw's description. Go: changes.
 pub(super) fn changes(
@@ -610,13 +610,13 @@ pub(super) fn changes(
     flaws: &BTreeMap<String, String>,
     links: &Linker,
 ) -> Vec<Change> {
-    let mut keys: Vec<&CaseKey> = a.cases.keys().chain(b.cases.keys()).collect();
+    let mut keys: Vec<&HypercaseKey> = a.hypercases.keys().chain(b.hypercases.keys()).collect();
     keys.sort();
     keys.dedup();
 
     let mut out = Vec::new();
     for k in keys {
-        let (ca, cb) = (a.cases.get(k), b.cases.get(k));
+        let (ca, cb) = (a.hypercases.get(k), b.hypercases.get(k));
         let mut ch = Change {
             input: k.c.to_string(),
             test: k.test.to_string(),
@@ -638,14 +638,14 @@ pub(super) fn changes(
                 (ch.rank, ch.before, ch.after) =
                     (Rank::BytesChanged, ca.line.clone(), cb.line.clone());
             }
-            (None, None) => unreachable!("a case at A or at B"),
+            (None, None) => unreachable!("a hypercase at A or at B"),
         }
         let left_out = a.left_out.contains(k) || b.left_out.contains(k);
         ch.files = file_changes([a, b], k, !left_out);
         once_diffs(&mut ch.files);
         // An inputs file maps a product's files under product_prefix,
         // which a revision that leaves the product out reads as no file of
-        // the case.
+        // the hypercase.
         let product = if left_out {
             product_prefix(&k.test)
         } else {
@@ -681,12 +681,12 @@ pub(super) fn changes(
     out
 }
 
-/// A case's inputs file, where it is and has one.
-fn inputs(c: Option<&CaseAt>) -> Option<&InputsFile> {
+/// A hypercase's inputs file, where it is and has one.
+fn inputs(c: Option<&HypercaseAt>) -> Option<&InputsFile> {
     c?.inputs.as_ref()
 }
 
-/// How a case's inputs file changed from `a` to `b`, as a file's `how`
+/// How a hypercase's inputs file changed from `a` to `b`, as a file's `how`
 /// says, or empty where it didn't: where both are absent, or both present
 /// with the same bytes, less the maps of the files under `product`, where
 /// `product` isn't empty. Go: inputsChange.
@@ -700,17 +700,17 @@ fn inputs_change(a: Option<&InputsFile>, b: Option<&InputsFile>, product: &str) 
     }
 }
 
-/// A case's files, other than its outcome and its inputs file, that differ
+/// A hypercase's files, other than its outcome and its inputs file, that differ
 /// between two revisions, or whose reverse maps alone do, by path, then its
 /// product's, by path, each with its diff and its input lines, when
 /// `products` says to compare them. `snaps` are the revisions, either of
-/// which may lack the case. Go: fileChanges.
-fn file_changes(snaps: [&Snapshot; 2], k: &CaseKey, products: bool) -> Vec<FileChange> {
-    let cases = [snaps[0].cases.get(k), snaps[1].cases.get(k)];
+/// which may lack the hypercase. Go: fileChanges.
+fn file_changes(snaps: [&Snapshot; 2], k: &HypercaseKey, products: bool) -> Vec<FileChange> {
+    let hypercases = [snaps[0].hypercases.get(k), snaps[1].hypercases.get(k)];
     let none = BTreeMap::new();
     let mut files = [&none, &none];
     let mut product = [&none, &none];
-    for (i, c) in cases.iter().enumerate() {
+    for (i, c) in hypercases.iter().enumerate() {
         if let Some(c) = c {
             (files[i], product[i]) = (&c.files, &c.product);
         }
@@ -718,8 +718,8 @@ fn file_changes(snaps: [&Snapshot; 2], k: &CaseKey, products: bool) -> Vec<FileC
     if !products {
         product = [&none, &none];
     }
-    let mut out = changed_files(snaps, cases, k, files, false);
-    out.extend(changed_files(snaps, cases, k, product, true));
+    let mut out = changed_files(snaps, hypercases, k, files, false);
+    out.extend(changed_files(snaps, hypercases, k, product, true));
     out
 }
 
@@ -730,8 +730,8 @@ pub(super) fn product_prefix(morphism: &TestId) -> String {
     revmap::product(&InputId::BASE, morphism.name(), "")
 }
 
-/// The path a case's inputs file maps the changed file `fc` under, in the
-/// case's reverse maps: its path, or for a file of its product, the name
+/// The path a hypercase's inputs file maps the changed file `fc` under, in the
+/// hypercase's reverse maps: its path, or for a file of its product, the name
 /// of the base's `via/<morphism>/<lang>/` section that commits it. Go:
 /// mapKey.
 pub(super) fn map_key(fc: &FileChange, test: &TestId) -> String {
@@ -744,19 +744,19 @@ pub(super) fn map_key(fc: &FileChange, test: &TestId) -> String {
         .to_string()
 }
 
-/// The files that differ between two revisions' sets of a case's files, or
+/// The files that differ between two revisions' sets of a hypercase's files, or
 /// of its product's, as `product` says, or whose reverse maps alone do, by
 /// path, each with its diff, what changed in its map and its input lines.
-/// A product's file's path is under [`product_prefix`]. Either case may be
+/// A product's file's path is under [`product_prefix`]. Either hypercase may be
 /// `None`. Go: changedFiles.
 fn changed_files(
     snaps: [&Snapshot; 2],
-    cases: [Option<&CaseAt>; 2],
-    k: &CaseKey,
+    hypercases: [Option<&HypercaseAt>; 2],
+    k: &HypercaseKey,
     set: [&BTreeMap<String, Vec<u8>>; 2],
     product: bool,
 ) -> Vec<FileChange> {
-    let (ca, cb) = (cases[0], cases[1]);
+    let (ca, cb) = (hypercases[0], hypercases[1]);
     let (fa, fb) = (set[0], set[1]);
     let mut paths: Vec<&String> = fa.keys().chain(fb.keys()).collect();
     paths.sort();
@@ -775,8 +775,8 @@ fn changed_files(
         if da.is_some() && db.is_some() {
             let key = map_key(&fc, &k.test);
             fc.ranges = range_changes(
-                super::load::case_written_of(ca, &key),
-                super::load::case_written_of(cb, &key),
+                super::load::hypercase_written_of(ca, &key),
+                super::load::hypercase_written_of(cb, &key),
             );
         }
         fc.how = match (da, db) {
@@ -792,7 +792,7 @@ fn changed_files(
             (fc.diff, fc.added, fc.removed, fc.unaligned) =
                 line_diff(da.unwrap_or(&none), db.unwrap_or(&none));
         }
-        fc.inputs = inputs_of(snaps, cases, k, &fc, [da.is_some(), db.is_some()]);
+        fc.inputs = inputs_of(snaps, hypercases, k, &fc, [da.is_some(), db.is_some()]);
         out.push(fc);
     }
     out

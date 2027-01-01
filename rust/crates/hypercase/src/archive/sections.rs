@@ -304,27 +304,27 @@ fn problem(section: &str, line: usize, msg: String) -> Problem {
     }
 }
 
-/// One line of a gaps section: a known gap, which marks one case as known
+/// One line of a gaps section: a known gap, which marks one hypercase as known
 /// to be wrong, so that no update rewrites its files, or, for a line of
-/// the base's that starts `variant/*`, the cases of one test that the
+/// the base's that starts `variant/*`, the hypercases of one test that the
 /// base's hand-written variants share the base's gap in, or, for a line of
 /// the base's that names a perturbation's variant, then `*`, the variant
 /// itself, so that no update rewrites its in/, delete and declined
 /// sections.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Gap {
-    /// The perturbation's variant that is the input of the case the line
+    /// The perturbation's variant that is the input of the hypercase the line
     /// marks, or the variant the line marks, for a line of the base's gaps
     /// that starts `perturbation/<name>/<lang>`. It is the base,
-    /// [`InputId::BASE`], for a line that marks a case of the section's own
+    /// [`InputId::BASE`], for a line that marks a hypercase of the section's own
     /// input.
     pub perturbation: InputId,
     /// The line is one of the base's gaps that starts `variant/*`: it marks
-    /// each hand-written variant's case of its test whose failure file is
-    /// the base's case's, byte for byte, where the variant's own gaps don't
-    /// mark the case.
+    /// each hand-written variant's hypercase of its test whose failure file is
+    /// the base's hypercase's, byte for byte, where the variant's own gaps don't
+    /// mark the hypercase.
     pub variants: bool,
-    /// The test whose case the line marks, or [`TestId::ZERO`] for a line
+    /// The test whose hypercase the line marks, or [`TestId::ZERO`] for a line
     /// that marks a perturbation's variant itself, whose test is written
     /// [`ANY_TEST`].
     pub test: TestId,
@@ -338,7 +338,7 @@ pub struct Gap {
     pub raw: Vec<u8>,
 }
 
-/// What starts a line of the base's gaps that marks the case of its test
+/// What starts a line of the base's gaps that marks the hypercase of its test
 /// in each hand-written variant that shares the base's gap, after which
 /// one space, the test, one space and the text follow. Go: VariantsMark.
 pub const VARIANTS_MARK: &str = "variant/*";
@@ -365,13 +365,13 @@ impl Gap {
         self.test.lang()
     }
 
-    /// The case the line marks, in a message: the test, after
-    /// `perturbation/<name>/<lang>` for a case of a perturbation's variant,
-    /// or after `variant/*` for the cases of the hand-written variants that
+    /// The hypercase the line marks, in a message: the test, after
+    /// `perturbation/<name>/<lang>` for a hypercase of a perturbation's variant,
+    /// or after `variant/*` for the hypercases of the hand-written variants that
     /// share the base's gap; or, for a line that marks a perturbation's
     /// variant, the variant, `perturbation/<name>/<lang>`, then
-    /// [`ANY_TEST`]. Go: Gap.Case.
-    pub fn case(&self) -> String {
+    /// [`ANY_TEST`]. Go: Gap.Hypercase.
+    pub fn hypercase(&self) -> String {
         if self.marks_variant() {
             return format!("{} {ANY_TEST}", self.perturbation);
         }
@@ -388,21 +388,21 @@ impl Gap {
 /// Parses the base's gaps section. Each line is one of these, each space
 /// in it one space:
 ///
-///   - `<test> <text>`, which marks the base's case of the test;
+///   - `<test> <text>`, which marks the base's hypercase of the test;
 ///   - `perturbation/<name>/<lang> <test> <text>`, where the test is one of
-///     the language `<lang>`, which marks the test's case on the variant of
+///     the language `<lang>`, which marks the test's hypercase on the variant of
 ///     the perturbation `<name>` that the hypercase of `<lang>` makes;
 ///   - `perturbation/<name>/<lang> * <text>`, which marks that variant
 ///     itself, whatever the test;
-///   - `variant/* <test> <text>`, which marks the test's case in each
+///   - `variant/* <test> <text>`, which marks the test's hypercase in each
 ///     hand-written variant that shares the base's gap.
 ///
 /// A test is written `<name>/<lang>`, as [`parse_test_id`] takes it, and
 /// the text, which says what is right and names the issue it waits on,
 /// runs to the end of the line. Text that is empty or starts with a space,
-/// a blank line, two lines for one case or one variant, a perturbation's
+/// a blank line, two lines for one hypercase or one variant, a perturbation's
 /// line whose next word is neither `*` nor a test of the variant's
-/// language, a `variant/*` line for a test whose base's case no line marks,
+/// language, a `variant/*` line for a test whose base's hypercase no line marks,
 /// and an empty section are each a problem of form. Go: ParseGaps.
 pub fn parse_gaps(data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
     parse_gaps_in(GAPS, data)
@@ -419,7 +419,7 @@ fn cut_space(s: &[u8]) -> (&[u8], &[u8]) {
 /// Parses the gaps section of the given name: the base's, gaps, or a
 /// hand-written variant's, `variant/<name>/gaps`. Only the base's has lines
 /// for perturbations' variants, and `variant/*` lines: a hand-written
-/// variant's marks its own cases. Its problems name the section, in the
+/// variant's marks its own hypercases. Its problems name the section, in the
 /// order of their lines.
 pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
     let base = split_input(section).0.is_base();
@@ -461,7 +461,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
         if is_variants {
             (written, text) = cut_space(text);
         } else if is_perturbation {
-            // The next word is the test whose case on the variant the line
+            // The next word is the test whose hypercase on the variant the line
             // marks, or ANY_TEST, for the variant itself.
             (written, text) = cut_space(text);
             marks_variant = written == ANY_TEST.as_bytes();
@@ -499,7 +499,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                 section,
                 n,
                 format!(
-                    "the line starts with {}, and a hand-written variant's gaps mark its own cases. A known gap in a perturbation's variant is a line of the base's gaps",
+                    "the line starts with {}, and a hand-written variant's gaps mark its own hypercases. A known gap in a perturbation's variant is a line of the base's gaps",
                     line_string(head)
                 ),
             ));
@@ -508,7 +508,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                 section,
                 n,
                 format!(
-                    "the line starts with {}, and a hand-written variant's gaps mark its own cases. A gap the base's hand-written variants share is a line of the base's gaps",
+                    "the line starts with {}, and a hand-written variant's gaps mark its own hypercases. A gap the base's hand-written variants share is a line of the base's gaps",
                     line_string(head)
                 ),
             ));
@@ -526,7 +526,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                 section,
                 n,
                 format!(
-                    "the line starts with {}, which is not {VARIANTS_MARK}: a hand-written variant's own gaps mark its cases",
+                    "the line starts with {}, which is not {VARIANTS_MARK}: a hand-written variant's own gaps mark its hypercases",
                     quote_bytes(head)
                 ),
             ));
@@ -557,7 +557,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                 section,
                 n,
                 format!(
-                    "the line names {}, then {}, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is {}",
+                    "the line names {}, then {}, a test of another language: the hypercase that makes a perturbation's variant runs its hypercases, so the test is {}",
                     line_string(head),
                     g.test,
                     TestId::new(g.test.name(), id.lang())
@@ -569,7 +569,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                 n,
                 format!(
                     "the line names {} and has no text: say what is right, and the issue it waits on",
-                    g.case()
+                    g.hypercase()
                 ),
             ));
         } else if text[0] == b' ' {
@@ -579,20 +579,23 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                 "the test is followed by more than one space".to_owned()
             };
             ps.push(problem(section, n, msg));
-        } else if let Some(&first) = seen.get(&g.case()) {
+        } else if let Some(&first) = seen.get(&g.hypercase()) {
             let msg = if is_variants {
-                format!("lines {first} and {n} are both {}", g.case())
+                format!("lines {first} and {n} are both {}", g.hypercase())
             } else if marks_variant {
                 format!(
                     "lines {first} and {n} both mark the variant {}",
                     g.perturbation
                 )
             } else {
-                format!("lines {first} and {n} both mark the case of {}", g.case())
+                format!(
+                    "lines {first} and {n} both mark the hypercase of {}",
+                    g.hypercase()
+                )
             };
             ps.push(problem(section, n, msg));
         } else {
-            seen.insert(g.case(), n);
+            seen.insert(g.hypercase(), n);
             gaps.push(g);
         }
     }
@@ -605,7 +608,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                 section,
                 g.line,
                 format!(
-                    "the line marks the case of {} in each hand-written variant whose failure is the base's, and no line marks the base's case of {}. Add the base's line, or remove this one",
+                    "the line marks the hypercase of {} in each hand-written variant whose failure is the base's, and no line marks the base's hypercase of {}. Add the base's line, or remove this one",
                     g.test, g.test
                 ),
             ));

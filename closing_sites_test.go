@@ -14,8 +14,8 @@ import (
 	"unicode"
 )
 
-// TestOneClosing: report is the one way a case's notes fail its test, so
-// close gives every closing of a message about a case. The type checker
+// TestOneClosing: report is the one way a hypercase's notes fail its test, so
+// close gives every closing of a message about a hypercase. The type checker
 // reads every function of the package, its func literals and its
 // package-level variables' initializers among them, and finds every use of
 // a testing value: a value of *testing.T, testing.TB, a type that embeds
@@ -31,7 +31,7 @@ import (
 // another function, assigned, converted, returned or made part of a
 // composite literal, and any other use. Each is report's one t.Errorf, or
 // a site messageSites lists for its function by what it is and its
-// message, saying what it reports, which is no case's note: each listed
+// message, saying what it reports, which is no hypercase's note: each listed
 // site is one use. A message method's call gives its message's words in
 // the constant it formats, which names it. And no note's body gives
 // advice, which is its closing's: no body holds a run of the words of a
@@ -84,7 +84,7 @@ func TestOneClosing(t *testing.T) {
 		}
 		for _, k := range slices.SortedFunc(maps.Keys(found), func(a, b key) int { return strings.Compare(a.what+" "+a.msg, b.what+" "+b.msg) }) {
 			for _, st := range found[k][min(len(listed[k]), len(found[k])):] {
-				t.Errorf("%s: %s uses %s, with the message %q, a site messageSites doesn't list.\nA message about a case is a list of notes, which report fails its test with, so close gives its closings. If it is about no case, list it in messageSites, under %s, by what it is and its message, saying what it reports.", st.at, name, st.what, st.msg, name)
+				t.Errorf("%s: %s uses %s, with the message %q, a site messageSites doesn't list.\nA message about a hypercase is a list of notes, which report fails its test with, so close gives its closings. If it is about no hypercase, list it in messageSites, under %s, by what it is and its message, saying what it reports.", st.at, name, st.what, st.msg, name)
 			}
 		}
 		for _, k := range slices.SortedFunc(maps.Keys(listed), func(a, b key) int { return strings.Compare(a.what+" "+a.msg, b.what+" "+b.msg) }) {
@@ -501,7 +501,7 @@ func indexed(t *testing.T, msg, fix string) { t.Errorf("%[1]s\n%[2]s", msg, fix)
 
 func starred(t *testing.T, n int, msg string) { t.Errorf("%*d: %s", n, n, msg) }
 
-func worded(t *testing.T, msg string) { t.Errorf("the case %[1]s fails", msg) }
+func worded(t *testing.T, msg string) { t.Errorf("the hypercase %[1]s fails", msg) }
 `})
 	s, err := typeCheck(dir)
 	if err != nil {
@@ -551,20 +551,20 @@ var (
 )
 
 // A messageSite is a site a function lists: what it is, as a site names
-// it, its message, and what it reports, which is no case's note.
+// it, its message, and what it reports, which is no hypercase's note.
 type messageSite struct{ what, msg, reports string }
 
 // messageSites are the sites of each function but report, each by what it
 // is and its message, with what it reports. Their order is free.
 var messageSites = map[string][]messageSite{
 	"FileMorphism.morphism": {
-		{"pass", "run", "the file morphism's Run, given the morphism's T, which records what Run reports through it: runMorphism follows that with the morphism's run, whose case's note gives it"},
+		{"pass", "run", "the file morphism's Run, given the morphism's T, which records what Run reports through it: runMorphism follows that with the morphism's run, whose hypercase's note gives it"},
 	},
 	"Morphism.morphism": {
-		{"pass", "run", "the value morphism's Run, given the morphism's T, which records what Run reports through it: runMorphism follows that with the morphism's run, whose case's note gives it"},
+		{"pass", "run", "the value morphism's Run, given the morphism's T, which records what Run reports through it: runMorphism follows that with the morphism's run, whose hypercase's note gives it"},
 	},
 	"anInput.mark": {
-		{"use", "out.t == nil", "whether the case's run, which has a T, ran its test, whose failure a variant/* line of the base's compares with the base's: no message"},
+		{"use", "out.t == nil", "whether the hypercase's run, which has a T, ran its test, whose failure a variant/* line of the base's compares with the base's: no message"},
 	},
 	"anInput.setView": {
 		{"compose", "inputState{ r: r, c: c, tb: tb, plan: p, root: p.root.new(from.view), origin: from, runs: map[*morphism]*morphismRun{}, reads: map[*morphism]*morphismRead{}, update: r.update, }", "the input's Go test, which the input's state keeps to make each morphism's T: no message"},
@@ -574,8 +574,8 @@ var messageSites = map[string][]messageSite{
 	},
 	"inputState.runMorphism": {
 		{"assign", "t := s.newT(s.tb, l.name, true)", "the morphism's T on the input, which records what its Run reports: no message"},
-		{"pass", "l.run", "the value morphism's Run, given its T: the morphism's run records what it reports, and its case's note gives it"},
-		{"pass", "l.files", "the file morphism's Run, given its T: the morphism's run records what it reports, and its case's note gives it"},
+		{"pass", "l.run", "the value morphism's Run, given its T: the morphism's run records what it reports, and its hypercase's note gives it"},
+		{"pass", "l.files", "the file morphism's Run, given its T: the morphism's run records what it reports, and its hypercase's note gives it"},
 	},
 	"inputState.updateFate": {
 		{"assign", "s.asUpdate.tb = s.tb", "the input's Go test, which the state an update would run keeps to make each morphism's T: no message"},
@@ -587,41 +587,41 @@ var messageSites = map[string][]messageSite{
 	},
 	"runT": {
 		{"compose", "called{t: t}", "the T of a test's run, which the call keeps for its note: no message"},
-		{"Errorf", "A cleanup of %s's run panicked: %v", "a cleanup's panic, past which a Goexit through the testing.TB ends the case's Go test with no note"},
+		{"Errorf", "A cleanup of %s's run panicked: %v", "a cleanup's panic, past which a Goexit through the testing.TB ends the hypercase's Go test with no note"},
 		{"Logf", "stack of the panic: %s", "the stack of that panic"},
 	},
 	"T.failRecords": {
-		{"Errorf", "%s failed: %s", "the failures T recorded, where a Goexit T didn't make ends the case's Go test with no note"},
+		{"Errorf", "%s failed: %s", "the failures T recorded, where a Goexit T didn't make ends the hypercase's Go test with no note"},
 		{"Errorf", "%s failed, with no message.", "a failure with no message T recorded, on that path"},
 		{"Errorf", "%s misused T: %s %s", "a misuse of T, on that path"},
-		{"Logf", "%s wrote to stderr: %s", "what the test wrote to stderr, on that path, where no case writes stderr.txt"},
+		{"Logf", "%s wrote to stderr: %s", "what the test wrote to stderr, on that path, where no hypercase writes stderr.txt"},
 	},
 	"T.Cleanup": {
-		{"Errorf", "A cleanup of the morphism %s on %s panicked: %v", "a morphism's cleanup's panic, on the input's Go test, past every case of the input"},
+		{"Errorf", "A cleanup of the morphism %s on %s panicked: %v", "a morphism's cleanup's panic, on the input's Go test, past every hypercase of the input"},
 		{"Logf", "stack of the panic: %s", "the stack of that panic"},
 	},
 	"T.Stdout": {
-		{"compose", "tWriter{t, &t.stdout, \"a write to Stdout\"}", "the writer of the case's stdout.txt, which writes under T's lock: no message"},
+		{"compose", "tWriter{t, &t.stdout, \"a write to Stdout\"}", "the writer of the hypercase's stdout.txt, which writes under T's lock: no message"},
 	},
 	"T.Stderr": {
-		{"compose", "tWriter{t, &t.stderr, \"a write to Stderr\"}", "the writer of the case's stderr.txt, which writes under T's lock: no message"},
+		{"compose", "tWriter{t, &t.stderr, \"a write to Stderr\"}", "the writer of the hypercase's stderr.txt, which writes under T's lock: no message"},
 	},
 	"runner.outcome": {
-		{"use", "out.t == nil", "whether a case with no outcome had a test's run, which has a T, whose failure a note then reports: no message"},
+		{"use", "out.t == nil", "whether a hypercase with no outcome had a test's run, which has a T, whose failure a note then reports: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 		{"use", "out.t != nil", "whether the morphism's run, which has a T, failed with a text, which its fault quotes: no message"},
 		{"use", "out.t != nil", "whether the morphism's run, which has a T, failed with no text, which its fault says: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
 	"runner.outputs": {
-		{"assign", "t := out.t", "the T of the test's run, whose files the case's outputs are: no message"},
+		{"assign", "t := out.t", "the T of the test's run, whose files the hypercase's outputs are: no message"},
 		{"use", "t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
 	"runner.runArchive": {
 		{"pass", "base.setView", "the archive's Go test, which the base's state keeps to make each morphism's T: no message"},
 	},
 	"Suite.test": {
-		{"pass", "run", "the suite's Run, which may fail the case's test through it: runCase follows that with failedTest's note"},
+		{"pass", "run", "the suite's Run, which may fail the hypercase's test through it: runHypercase follows that with failedTest's note"},
 	},
 	"Test": {
 		{"Logf", "The root-package check for %s runs in normal runs, so it runs after the update: go test ./...", "when the root-package check runs, in an update"},
@@ -645,22 +645,22 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the package registers the root-package check for the module-root corpus, and is not the module's root package, %s. Register hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", "a root-package check for the module-root corpus registered outside the root package"},
 	},
 	"runner.appliesToNoInput": {
-		{"Errorf", "the suite %s applies to no input: %s no archive whose cases run. A suite that applies to no input checks nothing. Add an input it applies to.", "a suite with no archive whose cases run"},
+		{"Errorf", "the suite %s applies to no input: %s no archive whose hypercases run. A suite that applies to no input checks nothing. Add an input it applies to.", "a suite with no archive whose hypercases run"},
 		{"Errorf", "the suite %s applies to no input: its probe says no to every input of %s. A suite that applies to no input checks nothing. Add an input it applies to, or fix the probe.", "a suite whose probe says no to every input"},
 	},
 	"runner.checkArchive": {
 		{"Errorf", "reading %s: %v", "an archive that can't be read, in the root-package check"},
-		{"Errorf", "%s has problems of form, so none of its cases run, and no update writes its files: %s Fix the archive by hand.", "an archive's problems of form, in the root-package check"},
+		{"Errorf", "%s has problems of form, so no test runs on it, and no update writes its files: %s Fix the archive by hand.", "an archive's problems of form, in the root-package check"},
 		{"Errorf", "%s: %s Write the input's description, in prose, as the archive's comment, the text before its first section.", "an archive with no description, in the root-package check"},
 		{"Errorf", "%s: %s Write each variant's description, in prose, in its about section.", "a variant with no description, in the root-package check"},
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a flaw of that name. Declare the flaw, or correct the line.", "a flaws line naming no registered flaw, in the root-package check"},
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a property of that name. Declare the property, or correct the line.", "a properties line naming no registered property, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s. List the perturbation, or remove the line.", "a gap naming no perturbation, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no %s registry has a test named %s over the corpus %s. Register the test, or remove the line.", "a gap naming no test, in the root-package check"},
-		{"Errorf", "reading the files of %s in the harness directories: %v", "the files of an archive's cases in the harness directories of the corpus root's registries, which can't be read, in the root-package check"},
+		{"Errorf", "reading the files of %s in the harness directories: %v", "the files of an archive's hypercases in the harness directories of the corpus root's registries, which can't be read, in the root-package check"},
 	},
 	"runner.compareLangs": {
-		{"Errorf", "%s: %s and %s commit different files. %s A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.", "the cases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check"},
+		{"Errorf", "%s: %s and %s commit different files. %s A test of one name is one test, which each language runs, so on each variant, the base included, its hypercases in every language commit the same files. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.", "the hypercases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check"},
 		{"Errorf", "%s: %s and %s are different variants. %s A perturbation of one name is one perturbation, which each language runs, so it makes the same variant of each input in every language, or declines it alike. Fix the code of the language whose variant is wrong, then run that language's update: %s's is %s, and %s's is %s.", "the variants of a perturbation that two languages run, of one input, whose committed sections differ between them, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, marks %s, which is the same variant as %s: the gap is closed. Remove the line.", "a gap that marks a perturbation's variant that the variants of every other language that runs the perturbation match, a closed gap, in the root-package check"},
 	},
@@ -705,7 +705,7 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.checkRelations": {
 		{"Errorf", "the file morphism %s's product, %s, is a corpus type the package doesn't register. Register the corpus type, whose input view the morphism's product is.", "a file morphism's product, a corpus type the package doesn't register"},
-		{"Log", "No case runs until the registrations agree.", "that no case runs until the registrations agree"},
+		{"Log", "No test runs until the registrations agree.", "that no test runs until the registrations agree"},
 	},
 	"runner.checkStatements": {
 		{"Errorf", "the %s %s declares the output %s with no Inputs. State where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.", "an error.txt declared with no Inputs"},
@@ -715,8 +715,8 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the project has no Positions, and %s %s decl.FromPositions, which takes error.txt's ranges from it. Give the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions.", "declarations that state FromPositions in a project with no Positions"},
 	},
 	"runner.checkHypothesisRelations": {
-		{"Errorf", "the hypothesis %s classifies inputs by the property %s, and the package registers no property of that name. Register the property.", "a hypothesis whose property the package doesn't register, before any case runs"},
-		{"Errorf", "the hypothesis %s classifies inputs by a property named %s, which the package registers with another description. Keep one declaration of %s, with one description: register it, and give it to the hypothesis.", "a hypothesis whose property the package registers with another description, before any case runs"},
+		{"Errorf", "the hypothesis %s classifies inputs by the property %s, and the package registers no property of that name. Register the property.", "a hypothesis whose property the package doesn't register, before any hypercase runs"},
+		{"Errorf", "the hypothesis %s classifies inputs by a property named %s, which the package registers with another description. Keep one declaration of %s, with one description: register it, and give it to the hypothesis.", "a hypothesis whose property the package registers with another description, before any hypercase runs"},
 	},
 	"runner.checkPerturbationRelations": {
 		{"Errorf", "the package owns the perturbation %s, of the corpus type %s, and registers no such corpus type. Register the corpus type, which lists the perturbation in its Perturbations.", "an owned perturbation of a corpus type the package doesn't register"},
@@ -727,24 +727,24 @@ var messageSites = map[string][]messageSite{
 		{"Skipf", "%s: %s declines the base: %s", "a variant its perturbation declines, with no note, which it skips: it fails nothing"},
 	},
 	"runner.listCorpora": {
-		{"Errorf", "%s is a temp file left by a write that was cut short. %s.", "a temp file a write left in a corpus's directory, as walk.Inputs refuses it, in a normal run, before any case runs"},
-		{"Errorf", "%s is no archive a run reads: %s. %s.", "an entry of a corpus's directory that is no input, as walk.Inputs refuses it, before any case runs"},
-		{"Errorf", "reading %s: %v", "a corpus directory that can't be read, before any case runs"},
-		{"Errorf", "reading %s: %v", "a corpus directory that can't be walked for symbolic links, before any case runs"},
-		{"Errorf", "%s. Remove %s, or replace it with a copy of what it names, if it names anything.", "the symbolic links in place of testdata/ or of a corpus's directory, or in one, as walk.LinkReason words them, before any case runs"},
+		{"Errorf", "%s is a temp file left by a write that was cut short. %s.", "a temp file a write left in a corpus's directory, as walk.Inputs refuses it, in a normal run, before any hypercase runs"},
+		{"Errorf", "%s is no archive a run reads: %s. %s.", "an entry of a corpus's directory that is no input, as walk.Inputs refuses it, before any hypercase runs"},
+		{"Errorf", "reading %s: %v", "a corpus directory that can't be read, before any hypercase runs"},
+		{"Errorf", "reading %s: %v", "a corpus directory that can't be walked for symbolic links, before any hypercase runs"},
+		{"Errorf", "%s. Remove %s, or replace it with a copy of what it names, if it names anything.", "the symbolic links in place of testdata/ or of a corpus's directory, or in one, as walk.LinkReason words them, before any hypercase runs"},
 	},
 	"runner.planCorpus": {
-		{"Logf", "%s has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.", "an archive whose problems of form keep its cases from running, which the root-package check reports"},
-		{"Errorf", "reading the files of %s: %v", "the files of an archive's cases in the harness directories the package reads, which can't be read"},
+		{"Logf", "%s has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them.", "an archive whose problems of form keep its hypercases from running, which the root-package check reports"},
+		{"Errorf", "reading the files of %s: %v", "the files of an archive's hypercases in the harness directories the package reads, which can't be read"},
 	},
 	"runner.readArchives": {
 		{"Errorf", "reading %s: %v", "an archive that can't be read"},
 	},
 	"runner.planPaths": {
-		{"Errorf", "from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.", "a type reached by more than one path, before any case runs"},
-		{"Errorf", "%s fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.", "a test that consumes fs.FS, before any case runs"},
-		{"Errorf", "%s %s, which no registered corpus type reaches. Register the morphism that produces it, or the corpus type.", "a type no corpus type reaches, before any case runs"},
-		{"Log", "No case runs until each type a test consumes is reached by one path.", "that no case runs until each type has one path"},
+		{"Errorf", "from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.", "a type reached by more than one path, before any hypercase runs"},
+		{"Errorf", "%s fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.", "a test that consumes fs.FS, before any hypercase runs"},
+		{"Errorf", "%s %s, which no registered corpus type reaches. Register the morphism that produces it, or the corpus type.", "a type no corpus type reaches, before any hypercase runs"},
+		{"Log", "No test runs until each type a test consumes is reached by one path.", "that no test runs until each type has one path"},
 	},
 	"runner.refuseLinks": {
 		{"Errorf", "reading %s: %v, so the update wrote nothing. Fix what failed, then run %s again.", "testdata/, which an update can't read for symbolic links, so it writes nothing"},
@@ -752,20 +752,20 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.refuseRegistries": {
 		{"Logf", "The update fails on none of the disagreements of the registries of %s: %s The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...", "the disagreements of the corpus root's registries, in an update, which fails on none of them"},
-		{"Errorf", "the registries of %s disagree: %s %s", "a disagreement of the corpus root's registries, as registry.Declare words it, with how to end it, before any case runs"},
-		{"Errorf", "reading the registries of %s: %v", "the corpus root's registries, which can't be read, before any case runs"},
+		{"Errorf", "the registries of %s disagree: %s %s", "a disagreement of the corpus root's registries, as registry.Declare words it, with how to end it, before any hypercase runs"},
+		{"Errorf", "reading the registries of %s: %v", "the corpus root's registries, which can't be read, before any hypercase runs"},
 		{"Logf", "The update fails on none of the registries the run refuses: %s The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...", "the registries the corpus root's registry set refuses, in an update, which fails on none of them"},
-		{"Errorf", "%s has git's conflict markers at byte %d. %s", "a registry of the repository a merge left git's conflict markers in, as conflict.Error words it, with how to end the conflict, before any case runs"},
-		{"Errorf", "%s is a registry, and %v. Delete its harness directory, %s, or restore its package's tests.", "a registry of the repository whose package has no tests, before any case runs"},
-		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file a write left among the repository's registries, of any package, in a normal run, before any case runs"},
-		{"Errorf", "%s is a registry, and %v. Delete its harness directory, %s, and run its package's tests by the package's real path.", "a registry of the repository whose package's path goes through a symbolic link, before any case runs"},
-		{"Errorf", "%s is a registry, and %v. Delete its harness directory, %s, and pass hypercase.Root, in its package, a corpus root in the package's repository.", "a registry of the repository whose package is in a repository nested in it, before any case runs"},
-		{"Errorf", "%s is a registry, and %v. Delete its harness directory, %s, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.", "a registry of the repository whose corpus root registry.CheckRoot refuses, before any case runs"},
-		{"Errorf", "%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it. Delete it, or run the update that writes its %s.", "a harness directory with no registry, before any case runs"},
-		{"Errorf", "%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete its harness directory, %s.", "a registry.json no update writes, by its head, before any case runs"},
-		{"Errorf", "%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete it.", "a file of the repository's registries no update writes, by its place or its name, before any case runs"},
-		{"Errorf", "%s can't be read: %v. Run %s to write it.", "the package's own registry, which the registry set refuses, before any case runs"},
-		{"Errorf", "%s can't be read: %v. Run the update of the %s package in %s to write it.", "another package's registry, which the registry set refuses, before any case runs"},
+		{"Errorf", "%s has git's conflict markers at byte %d. %s", "a registry of the repository a merge left git's conflict markers in, as conflict.Error words it, with how to end the conflict, before any hypercase runs"},
+		{"Errorf", "%s is a registry, and %v. Delete its harness directory, %s, or restore its package's tests.", "a registry of the repository whose package has no tests, before any hypercase runs"},
+		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file a write left among the repository's registries, of any package, in a normal run, before any hypercase runs"},
+		{"Errorf", "%s is a registry, and %v. Delete its harness directory, %s, and run its package's tests by the package's real path.", "a registry of the repository whose package's path goes through a symbolic link, before any hypercase runs"},
+		{"Errorf", "%s is a registry, and %v. Delete its harness directory, %s, and pass hypercase.Root, in its package, a corpus root in the package's repository.", "a registry of the repository whose package is in a repository nested in it, before any hypercase runs"},
+		{"Errorf", "%s is a registry, and %v. Delete its harness directory, %s, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.", "a registry of the repository whose corpus root registry.CheckRoot refuses, before any hypercase runs"},
+		{"Errorf", "%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it. Delete it, or run the update that writes its %s.", "a harness directory with no registry, before any hypercase runs"},
+		{"Errorf", "%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete its harness directory, %s.", "a registry.json no update writes, by its head, before any hypercase runs"},
+		{"Errorf", "%s can't be read: %v, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete it.", "a file of the repository's registries no update writes, by its place or its name, before any hypercase runs"},
+		{"Errorf", "%s can't be read: %v. Run %s to write it.", "the package's own registry, which the registry set refuses, before any hypercase runs"},
+		{"Errorf", "%s can't be read: %v. Run the update of the %s package in %s to write it.", "another package's registry, which the registry set refuses, before any hypercase runs"},
 	},
 	"runner.requireRootCheck": {
 		{"Errorf", "for %s, %v. %s", "a language of the corpus root's registries none of which records the root-package check, as registry.RootCheckError words it"},
@@ -782,20 +782,20 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/. Move the archives into one, or delete them.", "archives directly under testdata/, in the root-package check"},
 		{"Errorf", "%s holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus. Declare a decl.Type with that Dir, or move or delete the archives.", "a directory of archives no registry declares, in the root-package check"},
 	},
-	"runner.runCase": {
-		{"pass", "test.run", "the test's run, which may fail the case's test through it: failedTest follows that with a note"},
-		{"assign", "tt := c.state.newT(t, test.name, false)", "the test's T on the case, which records what it reports: no message"},
-		{"pass", "c.state.newT", "the case's Go test, which the test's T embeds: no message"},
+	"runner.runHypercase": {
+		{"pass", "test.run", "the test's run, which may fail the hypercase's test through it: failedTest follows that with a note"},
+		{"assign", "tt := c.state.newT(t, test.name, false)", "the test's T on the hypercase, which records what it reports: no message"},
+		{"pass", "c.state.newT", "the hypercase's Go test, which the test's T embeds: no message"},
 		{"Logf", "stack of the panic: %s", "the stack of a panic, after report gives the panic's note: a log, it fails nothing"},
-		{"use", "out.t != nil", "whether the case's test ran, without which its failure is the committed one for its variants' variant/* marks: no message"},
+		{"use", "out.t != nil", "whether the hypercase's test ran, without which its failure is the committed one for its variants' variant/* marks: no message"},
 		{"use", "out.t != nil", "whether the test's run, which has a T, failed, whose failure the base's keeps for its variants' variant/* marks: no message"},
 	},
 	"runner.judgeCheck": {
 		{"Errorf", "%s panicked: %v Fix the check. An update writes no findings.", "a corpus check, or a hypothesis's evaluation, that panicked"},
 		{"Errorf", "%s fails: %v. An update writes no findings.", "a hypothesis that can't be evaluated"},
 		{"Errorf", "%s can't read the inputs no %s test runs over: %s. An update writes no findings. %s.", "a hypothesis that looks for inputs no test of its language runs over in a directory with an entry that is no input, as walk.Inputs refuses it"},
-		{"Errorf", "%s fails: %v An update writes no findings.", "a cross-check whose tests don't agree, or that names a test with no case"},
-		{"Errorf", "the corpus check %s fails: %v The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", "a corpus check that failed"},
+		{"Errorf", "%s fails: %v An update writes no findings.", "a cross-check whose tests don't agree, or that names a test with no hypercase"},
+		{"Errorf", "the corpus check %s fails: %v The hypercases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", "a corpus check that failed"},
 		{"Errorf", "%s gave an empty finding. Fix the check: a finding says something, on one line. An update writes no findings.", "a corpus check's empty finding"},
 		{"Errorf", "%s gave a finding that holds a newline: %q. Fix the check: a finding is one line. An update writes no findings.", "a corpus check's finding with a newline"},
 		{"Errorf", "reading %s: %v", "a corpus check's findings file, which can't be read"},
@@ -805,13 +805,13 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s, %s's findings, differs (-golden +got): %s If the change is intended, run %s and read the diff before committing.", "a corpus check's or a hypothesis's findings that differ from their golden"},
 	},
 	"runner.runChecks": {
-		{"Skipf", "%s can't read its cases yet: the run refuses registries of %s, and says why of each. The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.", "a corpus check or hypothesis whose corpus root's registry set is refused, in an update, which skips it"},
-		{"Errorf", "%s can't read its cases: the run refuses registries of %s, and says why of each. No check runs, and an update writes no findings.", "a corpus check or hypothesis whose corpus root's registry set the run refuses"},
-		{"Skipf", "%s can't read its cases yet: the registries of %s disagree, and the run says how. The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.", "a corpus check or hypothesis whose corpus root's registries disagree, in an update, which skips it"},
-		{"Errorf", "%s can't read its cases: the registries of %s disagree, and the run says how. No check runs, and an update writes no findings.", "a corpus check or hypothesis whose corpus root's registries disagree"},
-		{"Errorf", "%s can't read its cases: %v Fix what the message names. No check runs, and an update writes no findings.", "a corpus check or hypothesis that can't read its cases"},
-		{"Errorf", "%s can't read its cases: %s. No check runs, and an update writes no findings. %s.", "a corpus check or hypothesis whose corpus has an entry that is no input, as walk.Inputs refuses it"},
-		{"Skipf", "the hypothesis %s classifies inputs by its predicate, and the cases of %s didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.", "a hypothesis whose predicate's inputs' subtests didn't run, as under -run or -skip, which it skips: it fails nothing"},
+		{"Skipf", "%s can't read its hypercases yet: the run refuses registries of %s, and says why of each. The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.", "a corpus check or hypothesis whose corpus root's registry set is refused, in an update, which skips it"},
+		{"Errorf", "%s can't read its hypercases: the run refuses registries of %s, and says why of each. No check runs, and an update writes no findings.", "a corpus check or hypothesis whose corpus root's registry set the run refuses"},
+		{"Skipf", "%s can't read its hypercases yet: the registries of %s disagree, and the run says how. The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.", "a corpus check or hypothesis whose corpus root's registries disagree, in an update, which skips it"},
+		{"Errorf", "%s can't read its hypercases: the registries of %s disagree, and the run says how. No check runs, and an update writes no findings.", "a corpus check or hypothesis whose corpus root's registries disagree"},
+		{"Errorf", "%s can't read its hypercases: %v Fix what the message names. No check runs, and an update writes no findings.", "a corpus check or hypothesis that can't read its hypercases"},
+		{"Errorf", "%s can't read its hypercases: %s. No check runs, and an update writes no findings. %s.", "a corpus check or hypothesis whose corpus has an entry that is no input, as walk.Inputs refuses it"},
+		{"Skipf", "the hypothesis %s classifies inputs by its predicate, and the hypercases of %s didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it.", "a hypothesis whose predicate's inputs' subtests didn't run, as under -run or -skip, which it skips: it fails nothing"},
 		{"Skipf", "the hypothesis %s can't be evaluated yet: %v. The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.", "a hypothesis whose every fault a registry yet to be written may settle, in an update, which it skips: another package may write its registry later in the update"},
 		{"Skipf", "the cross-check %s can't be checked yet: %v The module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.", "a cross-check whose every fault rests on a test another package registers, in an update, which it skips: that package may write the files it compares later in the update"},
 	},
@@ -823,42 +823,42 @@ var messageSites = map[string][]messageSite{
 		{"Skipf", "%s: the perturbation %s failed on the base, and the package that owns it reports why.", "a variant whose perturbation failed on the base, which the perturbation's owner reports: it fails nothing"},
 	},
 	"runner.skipped": {
-		{"Skipf", "%s: %s's probe says the input isn't for it: %s", "a case whose probe says the input isn't for it, with no note, which it skips: it fails nothing"},
+		{"Skipf", "%s: %s's probe says the input isn't for it: %s", "a hypercase whose probe says the input isn't for it, with no note, which it skips: it fails nothing"},
 	},
 	"runner.stopped": {
-		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s holds no %s, the morphism's outcome, which the cases past it read in a normal run.", "a case before which the input stopped at a morphism with no committed outcome, which it skips: it fails nothing"},
-		{"Skipf", "%s: the morphism %s, on %s's path, has the committed outcome %q, in %s, %s, which records that the input stopped at %s.", "a case past a file morphism whose committed outcome records that the input stopped at another morphism, which it skips: it fails nothing"},
-		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s, %s, records the morphism's outcome as %q.", "a case before which the input stopped at a file morphism by its committed outcome, which it skips: it fails nothing"},
-		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism has no product for the input: it returned no product and no error.", "a case before which the input stopped at a morphism with no product and no error, which it skips: it fails nothing"},
-		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism returned an error, so it has no product for the input, and %s, %s, records the error.", "a case before which the input stopped at a morphism whose committed error matches, which it skips: it fails nothing"},
-		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism returned an error, so it has no product for the input.", "a case before which the input stopped at a morphism that returned an error no section records yet, as in an update, which it skips: it fails nothing"},
-		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s, %s, records the morphism's error.", "a case before which the input stopped at a file morphism by its committed error, which it skips: it fails nothing"},
-		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism has no product for the input: its run ended before it returned.", "a case before which the input stopped at a morphism whose run ended through FailNow, which the morphism's own case reports, and which it skips: it fails nothing"},
-		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism panicked on the input.", "a case before which the input stopped at a morphism that panicked, which the morphism's own case reports, and which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s holds no %s, the morphism's outcome, which the hypercases past it read in a normal run.", "a hypercase before which the input stopped at a morphism with no committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: the morphism %s, on %s's path, has the committed outcome %q, in %s, %s, which records that the input stopped at %s.", "a hypercase past a file morphism whose committed outcome records that the input stopped at another morphism, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s, %s, records the morphism's outcome as %q.", "a hypercase before which the input stopped at a file morphism by its committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism has no product for the input: it returned no product and no error.", "a hypercase before which the input stopped at a morphism with no product and no error, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism returned an error, so it has no product for the input, and %s, %s, records the error.", "a hypercase before which the input stopped at a morphism whose committed error matches, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism returned an error, so it has no product for the input.", "a hypercase before which the input stopped at a morphism that returned an error no section records yet, as in an update, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s, %s, records the morphism's error.", "a hypercase before which the input stopped at a file morphism by its committed error, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism has no product for the input: its run ended before it returned.", "a hypercase before which the input stopped at a morphism whose run ended through FailNow, which the morphism's own hypercase reports, and which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism panicked on the input.", "a hypercase before which the input stopped at a morphism that panicked, which the morphism's own hypercase reports, and which it skips: it fails nothing"},
 	},
 	"runner.staleFiles": {
-		{"Errorf", "reading %s: %v", "the package's harness directory, which can't be read, before any case runs"},
-		{"Errorf", "reading %s: %v", "the checks/ directory of the package's harness directory, which can't be read, before any case runs"},
-		{"Errorf", "reading %s: %v", "a corpus's directory in the package's harness directory, which can't be read, before any case runs"},
-		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file a write left in the package's harness directory, before any case runs"},
-		{"Errorf", "%s is a file a harness directory has no place for: %s. Delete it, or run hypercase strip, which removes it.", "an entry of the package's harness directory that the layout has no place for, before any case runs"},
-		{"Errorf", "%s is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base. Delete it, or run hypercase strip, which removes it.", "a perturbation's declined member, in a packed file of the package's harness directory, whose bytes aren't UTF-8, before any case runs"},
-		{"Errorf", "%s is a member a packed file has no place for: %s. Delete it, or run hypercase strip, which removes it.", "a member of a packed file of the package's harness directory that the layout has no place for, before any case runs"},
-		{"Errorf", "%s is left by an update, and no update of the package writes it any longer: %s. Run %s to delete it.", "a stale entry of the package's harness directory, in a normal run, before any case runs"},
+		{"Errorf", "reading %s: %v", "the package's harness directory, which can't be read, before any hypercase runs"},
+		{"Errorf", "reading %s: %v", "the checks/ directory of the package's harness directory, which can't be read, before any hypercase runs"},
+		{"Errorf", "reading %s: %v", "a corpus's directory in the package's harness directory, which can't be read, before any hypercase runs"},
+		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a temp file a write left in the package's harness directory, before any hypercase runs"},
+		{"Errorf", "%s is a file a harness directory has no place for: %s. Delete it, or run hypercase strip, which removes it.", "an entry of the package's harness directory that the layout has no place for, before any hypercase runs"},
+		{"Errorf", "%s is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base. Delete it, or run hypercase strip, which removes it.", "a perturbation's declined member, in a packed file of the package's harness directory, whose bytes aren't UTF-8, before any hypercase runs"},
+		{"Errorf", "%s is a member a packed file has no place for: %s. Delete it, or run hypercase strip, which removes it.", "a member of a packed file of the package's harness directory that the layout has no place for, before any hypercase runs"},
+		{"Errorf", "%s is left by an update, and no update of the package writes it any longer: %s. Run %s to delete it.", "a stale entry of the package's harness directory, in a normal run, before any hypercase runs"},
 		{"Errorf", "taking the lock of %s to delete what no update writes: %v", "the corpus root's lock, which the update can't take to delete the stale entries of the package's harness directory"},
 		{"Errorf", "deleting %s: %v", "a stale entry of the package's harness directory, which the update can't delete"},
 		{"Errorf", "deleting the members of %s that no update writes: %v", "a packed file of the package's harness directory, which the update can't rewrite without its stale members"},
 		{"Errorf", "deleting the directories it emptied in %s: %v", "the directories of the package's harness directory that the update emptied, which it can't delete"},
 	},
 	"runner.usedPaths": {
-		{"Errorf", "the morphism %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s", "a morphism used from a corpus its owner doesn't run it over, in the root-package check"},
-		{"Errorf", "the morphism %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s", "a morphism used by a path other than its owner's, in the root-package check"},
+		{"Errorf", "the morphism %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its hypercases of that corpus's inputs, which %s's hypercases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s", "a morphism used from a corpus its owner doesn't run it over, in the root-package check"},
+		{"Errorf", "the morphism %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the hypercases of %s that %s's hypercases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s", "a morphism used by a path other than its owner's, in the root-package check"},
 	},
 	"runner.write": {
-		{"Errorf", "taking the lock of %s to write the files of %s: %v", "the corpus root's lock, which the update can't take to write the files of an archive's cases"},
-		{"Errorf", "reading %s again: %v", "an archive the update can't read again before it writes the files of its cases"},
-		{"Errorf", "%s changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it. Run %s again.", "an archive that changed while the update ran, for which it writes nothing"},
-		{"Errorf", "writing the files of %s: %v", "the files of an archive's cases, which the update can't write in the package's harness directory"},
+		{"Errorf", "taking the lock of %s to write the files of %s: %v", "the corpus root's lock, which the update can't take to write the files of an archive's hypercases"},
+		{"Errorf", "reading %s again: %v", "an archive the update can't read again before it writes the files of its hypercases"},
+		{"Errorf", "%s changed while the update ran: its bytes differ from those its hypercases ran on, so the update wrote nothing for it. Run %s again.", "an archive that changed while the update ran, for which it writes nothing"},
+		{"Errorf", "writing the files of %s: %v", "the files of an archive's hypercases, which the update can't write in the package's harness directory"},
 	},
 }
 

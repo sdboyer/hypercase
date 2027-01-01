@@ -95,7 +95,7 @@ $ edit testdata/hypercase/go/b/registry.json  # drop evaluate's path from export
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -123,7 +123,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-paths
           testdata/hypercase/go/b/registry.json: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order
         The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the corpus check paths can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.
+    the corpus check paths can't read its hypercases yet: the run refuses registries of the module-root corpus, and says why of each.
         The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.
     what ran, in order:
         import ran
@@ -150,7 +150,7 @@ $ edit testdata/hypercase/go/b/registry.json  # give evaluate a second path from
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/ and testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -177,7 +177,7 @@ $ edit testdata/hypercase/go/b/registry.json  # give evaluate no paths in b's re
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -204,7 +204,7 @@ $ edit testdata/hypercase/go/b/registry.json  # list evaluate's paths in the oth
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/ and testdata/export/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -231,7 +231,7 @@ $ edit testdata/hypercase/go/b/registry.json  # give evaluate a third path, from
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/export/, testdata/script/ and testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -258,7 +258,7 @@ $ edit testdata/hypercase/go/b/registry.json  # name a morphism b's registry doe
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no morphism of that name, where every morphism on a test's path is one its package registers.
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -285,7 +285,7 @@ $ edit testdata/hypercase/go/b/registry.json  # record evaluate's values.txt wit
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the suite evaluate declares the output values.txt with inputs "lines", where a registry records "func", "positions", "all" or "none".
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -312,7 +312,7 @@ $ edit testdata/hypercase/go/b/registry.json  # list the corpus check codes twic
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the registry lists the corpus check codes twice, where each corpus check a package registers has a name of its own.
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -339,7 +339,7 @@ $ edit testdata/hypercase/go/b/registry.json  # give b's registry no list of cor
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none.
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -366,7 +366,7 @@ $ edit testdata/hypercase/go/b/registry.json  # drop the paths from export of th
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the morphism parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -393,7 +393,7 @@ $ edit testdata/hypercase/go/b/registry.json  # name resolve on its own path fro
 $ go test  # chain-a-paths
     testdata/hypercase/go/b/registry.json can't be read: the morphism resolve's path from testdata/script/ names the morphism itself, where a test's path names the morphisms before it.
         Run the update of the go package in b to write it.
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices

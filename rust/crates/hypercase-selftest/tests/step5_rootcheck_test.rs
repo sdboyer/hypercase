@@ -18,7 +18,7 @@ use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, rust_harness
 
 const TWICE: &str = "testdata/script/twice.txtar";
 
-/// A removed suite's files, in a case a gap marks. The gap keeps none of
+/// A removed suite's files, in a hypercase a gap marks. The gap keeps none of
 /// them: the update of the package whose harness directory has them
 /// deletes them, as it does any file of a test it no longer owns. The
 /// root-package check fails on the gap's line, which names a test no
@@ -29,7 +29,7 @@ fn test_root_check_removed_suite_marked() {
         let mut s = sandbox("TestRootCheckRemovedSuiteMarked", "shared");
         s.edit(
             TWICE,
-            "a gap marks shout's case",
+            "a gap marks shout's hypercase",
             set("gaps", "shout/rust Prints A1 as SIX. Waits on sheets#15.\n"),
         );
         s.note("b's code drops shout");
@@ -42,7 +42,7 @@ fn test_root_check_removed_suite_marked() {
         s.passes(&r);
         s.none_match(
             "/rust/b/script/",
-            "b's update deletes the files of shout, which b no longer owns, though a gap marks its case",
+            "b's update deletes the files of shout, which b no longer owns, though a gap marks its hypercase",
         );
         let r = s.normal("pkg-a", &[]);
         s.fails(
@@ -239,7 +239,7 @@ fn test_root_check_stale_entries() {
     });
 }
 
-/// A package checks its cases against the flaws an input states and the
+/// A package checks its hypercases against the flaws an input states and the
 /// gaps naming its own tests, and leaves the rest to the package
 /// that registers them.
 #[test]
@@ -253,25 +253,25 @@ fn test_statements_of_another_package() {
         );
         s.write(
             "testdata/script/gapped.txtar",
-            b"shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout/rust A1 is SIX. Waits on sheets#15.\n",
-            "a gap naming b's test, whose case now differs",
+            b"shout prints A1 wrongly, which its test finds, a known gap in b's hypercase.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout/rust A1 is SIX. Waits on sheets#15.\n",
+            "a gap naming b's test, whose hypercase now differs",
         );
         let gapped = format!("{}script/gapped.hypercase/out/shout/", rust_harness("b"));
-        let why = "b's committed case of it, from before the case changed";
+        let why = "b's committed hypercase of it, from before the hypercase changed";
         s.write(&format!("{gapped}failure"), b"A1 is not SIX.\n", why);
         s.write(&format!("{gapped}outcome"), b"failed\n", why);
         s.write(&format!("{gapped}values.txt"), b"A1 SIX\n", why);
         let r = s.update("pkg-a", &[]);
         s.passes(&r);
-        // b's update writes loop's case, and fails on its known gap, as
+        // b's update writes loop's hypercase, and fails on its known gap, as
         // committed.
         let r = s.run("b", "pkg-b-circular", true, &[]);
-        s.fails(&r, &["marks the case: \""]);
+        s.fails(&r, &["marks the hypercase: \""]);
         s.cat_input("testdata/script/gapped.txtar");
         let r = s.normal("pkg-a", &[]);
         s.passes(&r);
         let r = s.run("b", "pkg-b-circular", false, &[]);
-        s.fails(&r, &["marks the case: \""]);
+        s.fails(&r, &["marks the hypercase: \""]);
         s.result(&r, "script/loop/shout", Status::Pass);
         s.result(&r, "script/gapped/shout", Status::Fail);
         s.done();
@@ -279,7 +279,7 @@ fn test_statements_of_another_package() {
 }
 
 /// The problems of an archive as a whole fail the root-package check
-/// alone, and no package's cases.
+/// alone, and no package's hypercases.
 #[test]
 fn test_root_check_archives() {
     run("TestRootCheckArchives", || {
@@ -321,7 +321,7 @@ fn test_root_check_archives() {
         s.passes(&b);
         s.contains(
             &b,
-            &["testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them."],
+            &["testdata/script/typo.txtar has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them."],
         );
         let r = s.normal("pkg-a", &[]);
         s.fails(
@@ -330,7 +330,7 @@ fn test_root_check_archives() {
                 "testdata/script/nameless.txtar: the archive has no description",
                 "testdata/script/loopy.txtar: flaws states loopy, and no registry under the workspace-root corpus lists a flaw of that name.",
                 "testdata/script/loopy.txtar: gaps, line 1, names format/rust, and no rust registry has a test named format over the corpus script.",
-                "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
+                "testdata/script/typo.txtar has problems of form, so no test runs on it, and no update writes its files:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
                 "testdata/renamed/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.",
                 "testdata/ holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.\nMove the archives into one, or delete them.",
             ],

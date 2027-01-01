@@ -125,8 +125,8 @@ func TestEnclosing(t *testing.T) {
 	}
 }
 
-// TestPanicError: a panicked case's error.txt is the panic's value, then
-// the function it came from, on a line of its own.
+// TestPanicError: a panicked hypercase's error.txt is the panic's value,
+// then the function it came from, on a line of its own.
 func TestPanicError(t *testing.T) {
 	t.Parallel()
 	out := call(func(*called) { (&evaluator{}).eval("A1") })

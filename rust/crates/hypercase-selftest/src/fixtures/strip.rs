@@ -3,7 +3,7 @@
 
 //! The strip self-tests' declarations, over the fixture strip: a workspace
 //! of two packages over one corpus root. The root package owns import,
-//! parse and resolve, and the check cases; ./b uses them, and owns
+//! parse and resolve, and the check hypercases; ./b uses them, and owns
 //! evaluate, list, the perturbation louder and the check products. Its
 //! archives hold only hand-written sections: an export, prices, with the
 //! hand-written variant doubled, which import makes a script of, and a
@@ -17,7 +17,7 @@ use super::chain::{
     plain_export_type,
 };
 use super::morphisms::{evaluate, parse, resolve};
-use super::outcomes::cases_check;
+use super::outcomes::hypercases_check;
 use super::{Registered, echo, project, script_type};
 
 /// The strip self-tests' declaration sets, by name. Go:
@@ -56,13 +56,13 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
 ];
 
 /// What the root package owns: import, parse, resolve and the check
-/// cases. Go: strip-a's own(importMorphism, parse, resolve, casesCheck).
+/// hypercases. Go: strip-a's own(importMorphism, parse, resolve, hypercasesCheck).
 fn owned_a() -> RegisterOption {
     hypercase::own([
         Owned::from(import_morphism()),
         parse().into(),
         resolve().into(),
-        cases_check().into(),
+        hypercases_check().into(),
     ])
 }
 

@@ -13,9 +13,9 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
-	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/crosscheck/langs"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/hypercases"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/walk"
@@ -146,8 +146,8 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 
 // usedPaths fails where a package that uses a morphism reaches it from a
 // corpus otherwise than the morphism's owner does, so that the morphism's
-// cases the owner writes are the ones the user's cases past it are built
-// through, as a corpus check reads them on a case's Path. A morphism with
+// hypercases the owner writes are the ones the user's hypercases past it are built
+// through, as a corpus check reads them on a hypercase's Path. A morphism with
 // no owner has no path to compare with, and rootCheck fails on it
 // otherwise.
 //
@@ -176,11 +176,11 @@ func (r *runner) usedPaths(t *testing.T, d *registry.Declared) {
 				theirs, ok := owned[p.Corpus]
 				switch {
 				case !ok:
-					t.Errorf("the morphism %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s",
+					t.Errorf("the morphism %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its hypercases of that corpus's inputs, which %s's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. %s",
 						c.ID, user, route(p.Corpus, mine, name), owner, p.Corpus, user,
 						owner, name, p.Corpus, user, name, p.Corpus, registry.Rewrite([]registry.Reg{*c.Owner, u.Reg}))
 				case !slices.Equal(mine, theirs):
-					t.Errorf("the morphism %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s",
+					t.Errorf("the morphism %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the hypercases of %s that %s's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. %s",
 						c.ID, user, route(p.Corpus, mine, name), owner, route(p.Corpus, theirs, name), name, user,
 						user, name, p.Corpus, owner, owner, user, registry.Rewrite([]registry.Reg{*c.Owner, u.Reg}))
 				}
@@ -224,7 +224,7 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 	}
 	a := archive.Parse(data)
 	if ps := a.Check(); len(ps) > 0 {
-		t.Errorf("%s has problems of form, so none of its cases run, and no update writes its files:\n%s\nFix the archive by hand.", rel, problemList(ps))
+		t.Errorf("%s has problems of form, so no test runs on it, and no update writes its files:\n%s\nFix the archive by hand.", rel, problemList(ps))
 		return
 	}
 	if ps := a.Description(); len(ps) > 0 {
@@ -278,22 +278,22 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 // compareLangs fails where two languages commit different files, in the archive
 // a, at rel, of the given name in the corpus c, for what is one in every
 // language, as langs.Compare compares them by the registries d. A test of one
-// name is one test, so each of its cases commits the same files in every
-// language. A perturbation of one name is one perturbation, so it makes the
-// same variant of each input in every language, or declines it alike, with the
-// same reason. It reports each side that differs from the first side it
-// compares, file by file, a file one of them commits and the other doesn't
-// among them, so a variant one language makes and another declines differs. It
-// compares the sides written that no gap marks, so a side a gap marks is left
-// out, and a comparison that leaves fewer than two, which the gap exempts,
-// reports none; but where a gap that marks a perturbation's variant is closed,
-// as Comparison.Closed judges it, it fails, since the variant the gap says is
-// wrong is the same as the others. It runs in normal runs only, as the
-// root-package check does, so an update, which writes only its own language's
-// files, never fails on it.
+// name is one test, so on each variant, the base included, its hypercases in
+// every language commit the same files. A perturbation of one name is one
+// perturbation, so it makes the same variant of each input in every language,
+// or declines it alike, with the same reason. It reports each side that differs
+// from the first side it compares, file by file, a file one of them commits and
+// the other doesn't among them, so a variant one language makes and another
+// declines differs. It compares the sides written that no gap marks, so a side
+// a gap marks is left out, and a comparison that leaves fewer than two, which
+// the gap exempts, reports none; but where a gap that marks a perturbation's
+// variant is closed, as Comparison.Closed judges it, it fails, since the
+// variant the gap says is wrong is the same as the others. It runs in normal
+// runs only, as the root-package check does, so an update, which writes only
+// its own language's files, never fails on it.
 func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *registry.Corpus, name string, d *registry.Declared) {
 	t.Helper()
-	addr := func(x langs.Side) archive.CaseID { return archive.NewCaseID(c.Dir, name, x.Input, x.Test) }
+	addr := func(x langs.Side) archive.HypercaseID { return archive.NewHypercaseID(c.Dir, name, x.Input, x.Test) }
 	for _, cn := range langs.Compare(d, c, a) {
 		for _, df := range cn.Differences() {
 			x, y := cn.Sides[df.Against], cn.Sides[df.Of]
@@ -318,7 +318,7 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *r
 					rel, addr(x), addr(y), strings.Join(lines, "\n"), x.Lang(), x.Reg.Registry.Update, y.Lang(), y.Reg.Registry.Update)
 				continue
 			}
-			t.Errorf("%s: %s and %s commit different files.\n%s\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.",
+			t.Errorf("%s: %s and %s commit different files.\n%s\nA test of one name is one test, which each language runs, so on each variant, the base included, its hypercases in every language commit the same files. Fix the code of the language whose files are wrong, then run that language's update: %s's is %s, and %s's is %s.",
 				rel, addr(x), addr(y), strings.Join(lines, "\n"), x.Lang(), x.Reg.Registry.Update, y.Lang(), y.Reg.Registry.Update)
 		}
 		closed := cn.Closed()
@@ -331,10 +331,10 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *r
 				others = append(others, addr(y).String())
 			}
 		}
-		marks := cases.Marks(a)
+		marks := hypercases.Marks(a)
 		for _, i := range closed {
 			x := cn.Sides[i]
-			m := marks[cases.Case{Input: x.Input}]
+			m := marks[hypercases.Hypercase{Input: x.Input}]
 			t.Errorf("%s: %s, line %d, marks %s, which is the same variant as %s: the gap is closed.\nRemove the line.", rel, m.Gaps, m.Line, addr(x), andList(others))
 		}
 	}

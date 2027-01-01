@@ -25,7 +25,7 @@ import (
 // root and the patterns of its package's test files. The fixture langs is
 // a module, the top of its repository, whose root package runs echo over
 // testdata/script/. Each test gives the module the other language's
-// package, its registry and the files of its case of shout, as
+// package, its registry and the files of its hypercase of shout, as
 // otherHarness writes them.
 
 // otherLang is the language of the other port's hypercase, whose
@@ -76,7 +76,7 @@ func (s *sandbox) harnessRegistry(testFiles []string, root bool) *registry.Regis
 	return g
 }
 
-// otherFiles are the files of the other language's case of shout on the
+// otherFiles are the files of the other language's hypercase of shout on the
 // fixture's input, as its update writes them, by their paths below the
 // archive's directory in its harness directory.
 var otherFiles = map[string]string{
@@ -87,13 +87,13 @@ var otherFiles = map[string]string{
 
 // otherHarness gives dir the other language's harness of shout, its test
 // file, its registry, with its root-package check registered or not, and
-// the files of its case.
+// the files of its hypercase.
 func (s *sandbox) otherHarness(dir string, root bool) {
 	s.t.Helper()
 	s.write(path.Join(dir, otherTestFile), []byte("// The other language's harness.\n"), "the test file of the other language's harness")
 	s.write(s.registryOf(otherLang, dir), s.harnessRegistry(otherTestFiles, root).Marshal(), "the registry the other language's update writes for its harness")
 	for _, p := range slices.Sorted(maps.Keys(otherFiles)) {
-		s.write(path.Join(registry.DirOf(otherLang, s.pkgOf(dir)), "script", "twice", p), []byte(otherFiles[p]), "a file of the other language's case")
+		s.write(path.Join(registry.DirOf(otherLang, s.pkgOf(dir)), "script", "twice", p), []byte(otherFiles[p]), "a file of the other language's hypercase")
 	}
 }
 
@@ -169,7 +169,7 @@ func TestLangsNames(t *testing.T) {
 
 // TestLangsAnyLanguage: a registry's language is a name the readers don't
 // interpret. They take a registry of a language neither port writes, py
-// here, as any other, beside the files of its test's case in its harness
+// here, as any other, beside the files of its test's hypercase in its harness
 // directory. With the registry gone, the run refuses the harness
 // directory, which no registry names.
 func TestLangsAnyLanguage(t *testing.T) {
@@ -180,7 +180,7 @@ func TestLangsAnyLanguage(t *testing.T) {
 	s.write("p/test_shout.py", []byte("# The py harness.\n"), "the test file of a py harness")
 	s.write(s.registryOf("py", "p"), s.harnessRegistry([]string{"test_*.py"}, true).Marshal(), "the registry py's update writes for it, its root package's")
 	for _, p := range slices.Sorted(maps.Keys(otherFiles)) {
-		s.write(path.Join(registry.DirOf("py", s.pkgOf("p")), "script", "twice", p), []byte(otherFiles[p]), "a file of py's case")
+		s.write(path.Join(registry.DirOf("py", s.pkgOf("p")), "script", "twice", p), []byte(otherFiles[p]), "a file of py's hypercase")
 	}
 	s.passes(s.normal("raw-pkg-a"))
 	s.remove(s.registryOf("py", "p"), "remove py's registry")
@@ -252,7 +252,7 @@ func TestLangsRootCheckRequired(t *testing.T) {
 // other language is refused, by the language whose registries register it.
 // Each language's files are in its own harness directories: with the
 // other language's registry gone, the run refuses its harness directory,
-// which has the files of its case, and names no corpus root.
+// which has the files of its hypercase, and names no corpus root.
 func TestLangsRootPackages(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
@@ -277,7 +277,7 @@ func TestLangsRootPackages(t *testing.T) {
 // registry, named by its package's path from the fixture's top, go, which
 // records the update that writes it, run in go, the module's root. Until
 // the other language's registry is there too, the run refuses its harness
-// directory, which has the files of its case. With it, named rust, a
+// directory, which has the files of its hypercase. With it, named rust, a
 // normal run takes both, and passes.
 // Where the two disagree, the fix names each registry's own update: Go's,
 // in go, and the other language's, in rust. A suite of one name in both,
@@ -394,31 +394,31 @@ func (s *sandbox) mirrorAs(l, who, dir, corpus string) {
 	}
 }
 
-// TestLangsCompared: a test of one name in two languages is one test, so each
-// of its cases commits the same files in both, as the root-package check of
-// each language compares them. With the other language's harness registering
+// TestLangsCompared: a test of one name in two languages is one test, so on
+// each variant its hypercases in both commit the same files, as the
+// root-package check of each language compares them. With the other language's harness registering
 // what the root package does, and each archive committing the other language's
 // sections as a copy of this one's, a normal run passes. The other language's
-// echo described otherwise is refused. A file of the other language's case of a
+// echo described otherwise is refused. A file of the other language's hypercase of a
 // base, or of a hand-written variant, that differs from this one's fails the
-// normal run, which names both cases, each file, and each language's update; an
-// update passes, since the other language's update writes its files. A case a
+// normal run, which names both hypercases, each file, and each language's update; an
+// update passes, since the other language's update writes its files. A hypercase a
 // gap marks, in either language, isn't compared. A perturbation of one name in
-// two languages is one perturbation: a file of the other language's case on the
+// two languages is one perturbation: a file of the other language's hypercase on the
 // variant its upper makes that differs from this one's on the variant this
 // language's upper makes fails the normal run, until a gap marks it. A file
-// that one language's case commits and the other's doesn't fails the normal
+// that one language's hypercase commits and the other's doesn't fails the normal
 // run. So does a variant of the other language's upper whose in/ tree differs
 // from this one's, and a variant this language's looped makes that the other
 // language's looped declines, until a gap marks the other language's variant. A
-// variant a gap marks isn't compared, nor are the cases on it, but where it is
+// variant a gap marks isn't compared, nor are the hypercases on it, but where it is
 // the same as the variants no gap marks, the gap is closed, and the normal run
 // fails; another marked variant closes no gap, so two languages may mark the
 // same variant. A variant a language's update hasn't written isn't compared:
 // the run of the language whose variant it is fails on it, and names its
 // update. A gap that marks a variant the archive doesn't record, none of whose
 // in/, delete and declined sections it commits, marks nothing, as the run
-// judges it: where the variant's cases' sections stay, the run fails on the
+// judges it: where the variant's hypercases' sections stay, the run fails on the
 // variant, which isn't written, and the root-package check compares it, as it
 // compares a variant no gap marks.
 func TestLangsCompared(t *testing.T) {
@@ -449,10 +449,10 @@ func TestLangsCompared(t *testing.T) {
 	})
 	updates := "go's is " + fixtureUpdate + "=1 go test ./... at the repository's top, and rust's is " + otherUpdate + " at the repository's top."
 	s.fails(s.normal("perturbations"),
-		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.\nout/echo/go/values.txt and out/echo/rust/values.txt differ (-go +rust):\n- a1 six\n+ a1 seven\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates,
+		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.\nout/echo/go/values.txt and out/echo/rust/values.txt differ (-go +rust):\n- a1 six\n+ a1 seven\nA test of one name is one test, which each language runs, so on each variant, the base included, its hypercases in every language commit the same files. Fix the code of the language whose files are wrong, then run that language's update: "+updates,
 		"testdata/script/twice.txtar: script/twice/variant/doubled#echo/go and script/twice/variant/doubled#echo/rust commit different files.\nvariant/doubled/out/echo/go/values.txt and variant/doubled/out/echo/rust/values.txt differ (-go +rust):\n- a1 twelve\n+ a1 thirteen\n")
 	s.passes(s.update("perturbations"))
-	s.edit(twice, "gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go", func(a *archive.Archive) {
+	s.edit(twice, "gaps mark the other language's hypercase of the base, and this one's of doubled, which errs now, and whose files go", func(a *archive.Archive) {
 		insert("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\n", "out/")(a)
 		insert("variant/doubled/gaps", "echo/go echo errs on no input. Waits on sheets#9.\n", "variant/doubled/in/")(a)
 		set("variant/doubled/in/do/error", "A1: doubled\n")(a)
@@ -462,17 +462,17 @@ func TestLangsCompared(t *testing.T) {
 	s.passes(s.normal("perturbations"))
 	s.edit(twice, "the other language's upper's variant prints another value", set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SEVEN\n"))
 	s.fails(s.normal("perturbations"),
-		"testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.\nperturbation/upper/go/out/echo/go/values.txt and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):\n- A1 SIX\n+ A1 SEVEN\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates)
-	s.edit(twice, "a gap marks the other language's case of its upper's variant", set("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\nperturbation/upper/rust echo/rust The other language's echo prints A1 SIX. Waits on sheets#9.\n"))
+		"testdata/script/twice.txtar: script/twice/perturbation/upper/go#echo/go and script/twice/perturbation/upper/rust#echo/rust commit different files.\nperturbation/upper/go/out/echo/go/values.txt and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):\n- A1 SIX\n+ A1 SEVEN\nA test of one name is one test, which each language runs, so on each variant, the base included, its hypercases in every language commit the same files. Fix the code of the language whose files are wrong, then run that language's update: "+updates)
+	s.edit(twice, "a gap marks the other language's hypercase of its upper's variant", set("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\nperturbation/upper/rust echo/rust The other language's echo prints A1 SIX. Waits on sheets#9.\n"))
 	s.passes(s.normal("perturbations"))
-	s.edit(twice, "the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's case of the base commits no values.txt", func(a *archive.Archive) {
+	s.edit(twice, "the gaps of the base are gone, the other language's upper's variant prints A1 SIX again, and the other language's hypercase of the base commits no values.txt", func(a *archive.Archive) {
 		drop("gaps")(a)
 		set("perturbation/upper/rust/out/echo/rust/values.txt", "A1 SIX\n")(a)
 		drop("out/echo/rust/values.txt")(a)
 	})
 	s.fails(s.normal("perturbations"),
 		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/rust commit different files.\nout/echo/go/values.txt is committed, and out/echo/rust/values.txt isn't.\nA test of one name is one test")
-	s.edit(twice, "the other language's case of the base commits values.txt again", func(a *archive.Archive) {
+	s.edit(twice, "the other language's hypercase of the base commits values.txt again", func(a *archive.Archive) {
 		set("out/echo/rust/values.txt", "a1 six\n")(a)
 		*a = *a.Place()
 	})
@@ -524,7 +524,7 @@ func TestLangsCompared(t *testing.T) {
 	s.lacks(r, "different variants")
 	s.restoreMerged(twice, made, "this language's looped variant, written again")
 	s.passes(s.normal("perturbations"))
-	s.edit(twice, "a gap marks this language's looped variant, whose in/ tree goes, and the sections of its cases stay", func(a *archive.Archive) {
+	s.edit(twice, "a gap marks this language's looped variant, whose in/ tree goes, and the sections of its hypercases stay", func(a *archive.Archive) {
 		insert("gaps", "perturbation/looped/go * This language's looped adds do/error. Waits on sheets#11.\n", "out/")(a)
 		drop("perturbation/looped/go/in/")(a)
 	})
@@ -538,8 +538,8 @@ func TestLangsCompared(t *testing.T) {
 }
 
 // TestLangsComparedProducts: a file morphism's product is a file of each
-// of its cases, so the root-package check compares it as it compares the
-// case's outputs. With the other language's harness registering what the
+// of its hypercases, so the root-package check compares it as it compares the
+// hypercase's outputs. With the other language's harness registering what the
 // root package does, and each archive committing the other language's
 // sections as a copy of this one's, a normal run passes. A file of the
 // product of the other language's import that differs from this one's
@@ -556,17 +556,17 @@ func TestLangsComparedProducts(t *testing.T) {
 }
 
 // TestLangsMarkedOfThree: where three languages run a test of one name, and
-// list a perturbation of one name, a gap that marks one language's case, or
+// list a perturbation of one name, a gap that marks one language's hypercase, or
 // its variant, leaves that side out, and the root-package check compares
 // the other two. With the other language's harness and zig's each
 // registering what the root package does, and each archive committing their
 // sections as a copy of this one's, a normal run passes. Where a gap marks
-// the other language's case of the base, and zig's echo prints another
-// value, the normal run fails on this language's case and zig's, and the
-// view shows the base's cases differ, the other language's left out. Where a
+// the other language's hypercase of the base, and zig's echo prints another
+// value, the normal run fails on this language's hypercase and zig's, and the
+// view shows the base's hypercases differ, the other language's left out. Where a
 // gap marks the other language's variant of upper instead, and zig's upper
 // makes another do/out/values.txt, the normal run fails on this language's
-// variant and zig's, and the view shows the cases on the variants agree, the
+// variant and zig's, and the view shows the hypercases on the variants agree, the
 // other language's left out by its variant's gap.
 func TestLangsMarkedOfThree(t *testing.T) {
 	t.Parallel()
@@ -593,12 +593,12 @@ func TestLangsMarkedOfThree(t *testing.T) {
 	want(base+" agrees", looped+" agrees", upper+" agrees")
 
 	updates := "go's is " + fixtureUpdate + "=1 go test ./... at the repository's top, and zig's is " + otherUpdate + " at the repository's top."
-	s.edit(twice, "a gap marks the other language's case of the base, and zig's echo prints another value", func(a *archive.Archive) {
+	s.edit(twice, "a gap marks the other language's hypercase of the base, and zig's echo prints another value", func(a *archive.Archive) {
 		insert("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\n", "out/")(a)
 		set("out/echo/zig/values.txt", "a1 seven\n")(a)
 	})
 	s.fails(s.normal("perturbations"),
-		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/zig commit different files.\nout/echo/go/values.txt and out/echo/zig/values.txt differ (-go +zig):\n- a1 six\n+ a1 seven\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: "+updates)
+		"testdata/script/twice.txtar: script/twice#echo/go and script/twice#echo/zig commit different files.\nout/echo/go/values.txt and out/echo/zig/values.txt differ (-go +zig):\n- a1 six\n+ a1 seven\nA test of one name is one test, which each language runs, so on each variant, the base included, its hypercases in every language commit the same files. Fix the code of the language whose files are wrong, then run that language's update: "+updates)
 	want(base+" differs values.txt marked echo/rust", looped+" agrees", upper+" agrees")
 
 	s.edit(twice, "zig's echo prints a1 six again, a gap marks the other language's variant of upper instead, and zig's upper makes another do/out/values.txt", func(a *archive.Archive) {
@@ -615,7 +615,7 @@ func TestLangsMarkedOfThree(t *testing.T) {
 // viewed returns the inputs of the cross-check hypercase view shows built in
 // for the test name, as the view of the sandbox's working tree has them, each a
 // line of its inputs, its standing, and its detail and its product's files that
-// differ, then the tests whose case a gap marks, which it leaves out, and those
+// differ, then the tests whose hypercase a gap marks, which it leaves out, and those
 // of them whose variant's gap marks them, and notes them in the transcript. The
 // first time, it makes the sandbox a git repository, which the view reads.
 func (s *sandbox) viewed(name string) []string {
@@ -654,18 +654,18 @@ func (s *sandbox) viewed(name string) []string {
 // the root-package check makes, so it says what a normal run says. With
 // the other language's harness registering what the root package does, and
 // each archive committing the other language's sections as a copy of this
-// one's, a normal run passes, and echo's cases agree on the base, on the
+// one's, a normal run passes, and echo's hypercases agree on the base, on the
 // hand-written variant doubled and on each perturbation's variants, each
-// language's on its own. Where the other language's cases of the base and
+// language's on its own. Where the other language's hypercases of the base and
 // of doubled print other values, the normal run fails on each, and the view
-// shows each input's cases differ in values.txt. Where gaps mark the other
-// language's case of the base and this one's of doubled, the normal run
+// shows each input's hypercases differ in values.txt. Where gaps mark the other
+// language's hypercase of the base and this one's of doubled, the normal run
 // passes, and the view shows each exempt, with the test whose gap exempts
-// it. Where the other language's case of its upper's variant prints another
-// value, the normal run fails, and the view shows the two variants' cases
+// it. Where the other language's hypercase of its upper's variant prints another
+// value, the normal run fails, and the view shows the two variants' hypercases
 // differ. Where the other language's update hasn't written its looped
 // variant, the normal run passes, and the view shows looped's variants'
-// cases unpaired, with the other language's test, which has no case.
+// hypercases unpaired, with the other language's test, which has no hypercase.
 func TestLangsViewed(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -700,7 +700,7 @@ func TestLangsViewed(t *testing.T) {
 		"testdata/script/twice.txtar: script/twice/variant/doubled#echo/go and script/twice/variant/doubled#echo/rust commit different files.\nvariant/doubled/out/echo/go/values.txt and variant/doubled/out/echo/rust/values.txt differ (-go +rust):\n")
 	want(base+" differs values.txt", doubled+" differs values.txt", looped+" agrees", upper+" agrees")
 
-	s.edit(twice, "gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go", func(a *archive.Archive) {
+	s.edit(twice, "gaps mark the other language's hypercase of the base, and this one's of doubled, which errs now, and whose files go", func(a *archive.Archive) {
 		insert("gaps", "echo/rust The other language's echo prints a1 six. Waits on sheets#9.\n", "out/")(a)
 		insert("variant/doubled/gaps", "echo/go echo errs on no input. Waits on sheets#9.\n", "variant/doubled/in/")(a)
 		set("variant/doubled/in/do/error", "A1: doubled\n")(a)

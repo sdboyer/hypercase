@@ -10,12 +10,12 @@ use super::findings::CheckKey;
 use super::report::Located;
 use super::{Problem, Rev};
 use crate::archive::{
-    self, ABOUT, Archive, CaseId, DECLINED, DELETE, FAILURE_FILE, FLAWS, GAPS, IN, InputId,
+    self, ABOUT, Archive, DECLINED, DELETE, FAILURE_FILE, FLAWS, GAPS, HypercaseId, IN, InputId,
     InputKind, OUT, OUTCOME_FILE, Outcome, PASSED, PROPERTIES, SKIPPED, STOPPED, TestId, VIA,
 };
-use crate::internal::cases::{self, Case};
 use crate::internal::crosscheck::langs;
 use crate::internal::gitfs::{Tree, WorkTree, trim_space};
+use crate::internal::hypercases::{self, Hypercase};
 use crate::internal::registry::{
     self, DeclaredFailure, Disagreement, FormatError, IssueLink, Refusal, RootCheckError, SetError,
     SetFailure,
@@ -27,7 +27,7 @@ use crate::internal::{rootlock, subtree};
 use crate::toolchain::{RUN_HYPERCASE, WORKSPACE};
 
 /// A corpus root as one revision commits it: its registries, and the inputs
-/// and cases of the archives in the corpora they declare. Go: snapshot.
+/// and hypercases of the archives in the corpora they declare. Go: snapshot.
 ///
 /// Go's maps that only ever store true are sets here, and every map is
 /// ordered, so that a walk over one is in the sorted order Go walks it in
@@ -67,21 +67,21 @@ pub(super) struct Snapshot {
     /// What the registries say of the tests over each corpus, as
     /// [`registry::Declared::file_morphisms`] reads them, as `hypercase
     /// strip` and the root-package check read them: whether each is a file
-    /// morphism, whose case commits a product under
+    /// morphism, whose hypercase commits a product under
     /// `via/<morphism>/<lang>/`.
     pub(super) file_morphisms: BTreeMap<String, BTreeMap<TestId, bool>>,
     pub(super) inputs: BTreeMap<InputKey, InputAt>,
-    pub(super) cases: BTreeMap<CaseKey, CaseAt>,
+    pub(super) hypercases: BTreeMap<HypercaseKey, HypercaseAt>,
     /// The morphisms packages only use, which no package owns, which skip
     /// nothing, as every morphism.
     pub(super) used_morphisms: BTreeSet<TestId>,
-    /// The text of the gap that marks a case.
-    pub(super) gaps: BTreeMap<CaseKey, Vec<u8>>,
+    /// The text of the gap that marks a hypercase.
+    pub(super) gaps: BTreeMap<HypercaseKey, Vec<u8>>,
     /// Where that line is, as a problem names it.
-    pub(super) gap_at: BTreeMap<CaseKey, String>,
-    /// The hand-written variants' cases that a `variant/*` line of the
+    pub(super) gap_at: BTreeMap<HypercaseKey, String>,
+    /// The hand-written variants' hypercases that a `variant/*` line of the
     /// base's marks.
-    pub(super) shared: BTreeSet<CaseKey>,
+    pub(super) shared: BTreeSet<HypercaseKey>,
     /// Each archive's sections, by their whole names, which a range names.
     /// The names are the bytes of the archive's section names, as a range
     /// names a section by its bytes.
@@ -92,11 +92,11 @@ pub(super) struct Snapshot {
     /// problem that says why, by name.
     pub(super) dropped: BTreeMap<ArchiveKey, BTreeSet<String>>,
     pub(super) problems: Vec<Problem>,
-    /// The cases whose product the report leaves out: those with a member
+    /// The hypercases whose product the report leaves out: those with a member
     /// under `via/<morphism>/` in a packed file that no update writes, as
     /// a revision whose registries declare no file morphism of that name
     /// over the corpus has.
-    pub(super) left_out: BTreeSet<CaseKey>,
+    pub(super) left_out: BTreeSet<HypercaseKey>,
     /// The description of each corpus check a registry lists; `findings`
     /// each check's findings, as its findings file has them; and `unread`
     /// the checks whose findings the report can't read: a listed check with
@@ -162,30 +162,30 @@ impl InputKey {
     }
 
     /// The input's address. Go: inputKey.id.
-    pub(super) fn id(&self) -> CaseId {
-        CaseId::new(&self.corpus, &self.archive, &self.input, &TestId::ZERO)
+    pub(super) fn id(&self) -> HypercaseId {
+        HypercaseId::new(&self.corpus, &self.archive, &self.input, &TestId::ZERO)
     }
 }
 
-/// The input's address, as a case's name has it. Go: inputKey.String.
+/// The input's address, as a hypercase's name has it. Go: inputKey.String.
 impl fmt::Display for InputKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.id().fmt(f)
     }
 }
 
-/// Names a case: its input, then its test, in the order cases sort in. Go:
-/// caseKey, and caseKey.compare.
+/// Names a hypercase: its input, then its test, in the order hypercases sort in. Go:
+/// hypercaseKey, and hypercaseKey.compare.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) struct CaseKey {
+pub(super) struct HypercaseKey {
     pub(super) c: InputKey,
     pub(super) test: TestId,
 }
 
-impl CaseKey {
-    /// The case's address. Go: caseKey.id.
-    pub(super) fn id(&self) -> CaseId {
-        CaseId::new(&self.c.corpus, &self.c.archive, &self.c.input, &self.test)
+impl HypercaseKey {
+    /// The hypercase's address. Go: hypercaseKey.id.
+    pub(super) fn id(&self) -> HypercaseId {
+        HypercaseId::new(&self.c.corpus, &self.c.archive, &self.c.input, &self.test)
     }
 }
 
@@ -219,13 +219,13 @@ pub const GIVEN: &str = "given";
 /// the base states. Go: Kept.
 pub const KEPT: &str = "kept";
 
-/// A case's committed files: its outcome, its inputs file, the rest of its
-/// files under `out/<test>/<lang>/`, and, for a file morphism's case, its
-/// product under `via/<test>/<lang>/`. A case exists at a revision when its
-/// outcome file does. Go: caseAt.
-pub(super) struct CaseAt {
+/// A hypercase's committed files: its outcome, its inputs file, the rest of its
+/// files under `out/<test>/<lang>/`, and, for a file morphism's hypercase, its
+/// product under `via/<test>/<lang>/`. A hypercase exists at a revision when its
+/// outcome file does. Go: hypercaseAt.
+pub(super) struct HypercaseAt {
     /// Its outcome, where its outcome file is read. add_archive leaves no
-    /// case without one in the snapshot. Go: known and outcome.
+    /// hypercase without one in the snapshot. Go: known and outcome.
     pub(super) outcome: Option<Outcome>,
     /// The outcome file, less its newline.
     pub(super) line: Vec<u8>,
@@ -233,17 +233,17 @@ pub(super) struct CaseAt {
     pub(super) files: BTreeMap<String, Vec<u8>>,
     /// By path under `via/<test>/<lang>/`.
     pub(super) product: BTreeMap<String, Vec<u8>>,
-    /// The case's inputs file, or `None` where it has none.
+    /// The hypercase's inputs file, or `None` where it has none.
     pub(super) inputs: Option<InputsFile>,
 }
 
-/// A case's inputs file: its bytes, and its reverse maps, by the file each
+/// A hypercase's inputs file: its bytes, and its reverse maps, by the file each
 /// maps, a product's file as `via/<test>/<lang>/<path>`: in `maps`, each
-/// as [`revmap::File::resolve`] resolves it in the case's language, naming
+/// as [`revmap::File::resolve`] resolves it in the hypercase's language, naming
 /// the sections the archive commits, which the report shows, and in
 /// `written`, each as the file writes it, its ranges in the same order.
 /// `maps` and `written` are `None` where the report shows none of them:
-/// where the file doesn't parse, or the case didn't run. Go: inputsFile.
+/// where the file doesn't parse, or the hypercase didn't run. Go: inputsFile.
 pub(super) struct InputsFile {
     pub(super) data: Vec<u8>,
     pub(super) maps: Option<BTreeMap<Vec<u8>, revmap::File>>,
@@ -268,10 +268,10 @@ impl InputsFile {
     }
 }
 
-impl CaseAt {
-    /// A case with no files, before its outcome file is read.
-    fn empty() -> CaseAt {
-        CaseAt {
+impl HypercaseAt {
+    /// A hypercase with no files, before its outcome file is read.
+    fn empty() -> HypercaseAt {
+        HypercaseAt {
             outcome: None,
             line: Vec::new(),
             files: BTreeMap::new(),
@@ -281,44 +281,50 @@ impl CaseAt {
     }
 
     /// Whether its outcome file is read: whether it has an outcome. Go:
-    /// caseAt.known.
+    /// hypercaseAt.known.
     pub(super) fn known(&self) -> bool {
         self.outcome.is_some()
     }
 
     /// Its outcome's state, or empty where it has no outcome. Go:
-    /// caseAt.outcome.State, of the zero Outcome where it has none.
+    /// hypercaseAt.outcome.State, of the zero Outcome where it has none.
     pub(super) fn state(&self) -> &'static str {
         self.outcome.as_ref().map_or("", Outcome::state)
     }
 
-    /// Whether the case ran: whether it is passed, failed or panicked, and
-    /// so has an inputs file. Go: caseAt.ran.
+    /// Whether the hypercase ran: whether it is passed, failed or panicked, and
+    /// so has an inputs file. Go: hypercaseAt.ran.
     pub(super) fn ran(&self) -> bool {
         self.state() != SKIPPED && self.state() != STOPPED
     }
 
-    /// The reverse map of one of the case's files, by its path under
+    /// The reverse map of one of the hypercase's files, by its path under
     /// `out/<test>/<lang>/`, or as `via/<test>/<lang>/<path>` for its
-    /// product's, or `None` where the case's inputs file gives none: where
-    /// the case has none, the report shows none of its maps, or it doesn't
+    /// product's, or `None` where the hypercase's inputs file gives none: where
+    /// the hypercase has none, the report shows none of its maps, or it doesn't
     /// map the file. Its ranges name the sections the archive commits them
-    /// in. Go: caseAt.mapOf, whose nil case is `case_map_of`'s `None`.
+    /// in. Go: hypercaseAt.mapOf, whose nil case is `hypercase_map_of`'s `None`.
     pub(super) fn map_of(&self, path: &str) -> Option<&revmap::File> {
         self.inputs.as_ref()?.maps.as_ref()?.get(path.as_bytes())
     }
 }
 
-/// [`CaseAt::map_of`] of a case that may not be. Go: caseAt.mapOf, of a
-/// nil case.
-pub(super) fn case_map_of<'a>(c: Option<&'a CaseAt>, path: &str) -> Option<&'a revmap::File> {
+/// [`HypercaseAt::map_of`] of a hypercase that may not be. Go: hypercaseAt.mapOf, of a
+/// nil hypercase.
+pub(super) fn hypercase_map_of<'a>(
+    c: Option<&'a HypercaseAt>,
+    path: &str,
+) -> Option<&'a revmap::File> {
     c?.map_of(path)
 }
 
-/// The reverse map of a case's file as [`case_map_of`] gives it, but as
+/// The reverse map of a hypercase's file as [`hypercase_map_of`] gives it, but as
 /// the inputs file writes it, with no language in its names. Go:
-/// caseAt.writtenOf, of a case that may be nil.
-pub(super) fn case_written_of<'a>(c: Option<&'a CaseAt>, path: &str) -> Option<&'a revmap::File> {
+/// hypercaseAt.writtenOf, of a hypercase that may be nil.
+pub(super) fn hypercase_written_of<'a>(
+    c: Option<&'a HypercaseAt>,
+    path: &str,
+) -> Option<&'a revmap::File> {
     c?.map_of(path)?;
     c?.inputs.as_ref()?.written.as_ref()?.get(path.as_bytes())
 }
@@ -334,17 +340,17 @@ impl Snapshot {
         }
     }
 
-    /// Whether a run runs a case: one that ran, or one whose outcome says
+    /// Whether a run runs a hypercase: one that ran, or one whose outcome says
     /// skipped under a test that skips nothing, which the run runs and
     /// whose outcome it fails. Go: snapshot.runs.
-    pub(super) fn runs(&self, ck: &CaseKey, c: &CaseAt) -> bool {
+    pub(super) fn runs(&self, ck: &HypercaseKey, c: &HypercaseAt) -> bool {
         c.ran() || (c.state() == SKIPPED && self.no_probe(&ck.test))
     }
 
-    /// How the run judges a case as the snapshot commits it, or no verdict
-    /// for a case that isn't. Go: snapshot.judge.
-    pub(super) fn judge(&self, ck: &CaseKey) -> Verdict {
-        let Some(c) = self.cases.get(ck) else {
+    /// How the run judges a hypercase as the snapshot commits it, or no verdict
+    /// for a hypercase that isn't. Go: snapshot.judge.
+    pub(super) fn judge(&self, ck: &HypercaseKey) -> Verdict {
+        let Some(c) = self.hypercases.get(ck) else {
             return Verdict::default();
         };
         let state = c.state();
@@ -355,7 +361,7 @@ impl Snapshot {
                     ..Verdict::default()
                 };
             }
-            // A case the run runs that says skipped is under a test with no
+            // A hypercase the run runs that says skipped is under a test with no
             // probe.
             let closed = state == PASSED;
             let fails = closed || state == SKIPPED;
@@ -380,24 +386,24 @@ impl Snapshot {
     }
 }
 
-/// How the run judges a case as committed. The report's matrix and its
+/// How the run judges a hypercase as committed. The report's matrix and its
 /// changes both read it, so they agree. Go: verdict.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Verdict {
-    /// The run fails the case: its outcome says failed or panicked, the
+    /// The run fails the hypercase: its outcome says failed or panicked, the
     /// test's own verdict, and no gap marks it; it says skipped under
     /// a test that skips nothing, which the run runs and which can't keep
     /// that outcome, whether or not a gap marks it; or it is closed.
     pub(super) fails: bool,
-    /// A gap marks the case and its test passed, so the gap is
-    /// closed, and the run fails the case until the gap is removed.
+    /// A gap marks the hypercase and its test passed, so the gap is
+    /// closed, and the run fails the hypercase until the gap is removed.
     pub(super) closed: bool,
-    /// The case is a known gap: a gap marks a case the run runs, and
+    /// The hypercase is a known gap: a gap marks a hypercase the run runs, and
     /// judges failed, its test's failure known to be wrong.
     pub(super) known_gap: bool,
-    /// A gap marks a case that ran nothing, which the run refuses: one the
+    /// A gap marks a hypercase that ran nothing, which the run refuses: one the
     /// probe skipped, or where the input stopped. Such a gap neither fails
-    /// the case nor makes it a known gap.
+    /// the hypercase nor makes it a known gap.
     pub(super) misplaced: bool,
 }
 
@@ -589,7 +595,7 @@ pub(super) fn load_harnessed(
 /// update-written section of each archive of a corpus's directory moved to
 /// the member an update writes of it, in the archive's packed file in the
 /// harness directory of the package that `d` says writes it: the package
-/// that owns the test, for a case's file, and the one that owns the
+/// that owns the test, for a hypercase's file, and the one that owns the
 /// perturbation, for a perturbation's variant's in/, delete and declined. A
 /// section of a test or perturbation no package owns goes to the harness
 /// directory of the first registry of its language, where no update writes
@@ -884,7 +890,7 @@ pub(super) fn load(
         perturbations: BTreeMap::new(),
         file_morphisms: BTreeMap::new(),
         inputs: BTreeMap::new(),
-        cases: BTreeMap::new(),
+        hypercases: BTreeMap::new(),
         used_morphisms: BTreeSet::new(),
         gaps: BTreeMap::new(),
         gap_at: BTreeMap::new(),
@@ -1008,11 +1014,11 @@ struct ArchiveState {
     path: String,
     /// The archive's perturbations' variants.
     perturbations: Vec<InputKey>,
-    /// The archive's cases, in the order found. Go: inArchive.
-    in_archive: Vec<CaseKey>,
+    /// The archive's hypercases, in the order found. Go: inArchive.
+    in_archive: Vec<HypercaseKey>,
     /// The variants a gap marks.
     marking: Vec<InputKey>,
-    /// The sections the loader leaves out, until the cases with no outcome
+    /// The sections the loader leaves out, until the hypercases with no outcome
     /// file are gone, when the snapshot takes them.
     dropped: BTreeSet<String>,
 }
@@ -1038,23 +1044,25 @@ impl Snapshot {
     fn cant_place(&mut self, st: &mut ArchiveState, p: &str, section: &str) {
         st.dropped.insert(section.to_owned());
         let msg = format!(
-            "the {} can't place the section in an input or a case, and leaves it out.",
+            "the {} can't place the section in an input or a hypercase, and leaves it out.",
             self.cmd
         );
         self.problem(&format!("{p}, {section}"), msg);
     }
 
-    /// The case of the key, made where the archive has none yet. Go:
-    /// addArchive's caseOf.
-    fn case_of(&mut self, st: &mut ArchiveState, ck: &CaseKey) -> &mut CaseAt {
-        if !self.cases.contains_key(ck) {
+    /// The hypercase of the key, made where the archive has none yet. Go:
+    /// addArchive's hypercaseOf.
+    fn hypercase_of(&mut self, st: &mut ArchiveState, ck: &HypercaseKey) -> &mut HypercaseAt {
+        if !self.hypercases.contains_key(ck) {
             st.in_archive.push(ck.clone());
         }
-        self.cases.entry(ck.clone()).or_insert_with(CaseAt::empty)
+        self.hypercases
+            .entry(ck.clone())
+            .or_insert_with(HypercaseAt::empty)
     }
 
-    /// Reads the inputs and cases of the archive at `p`, whose bytes are
-    /// `data`, merged with the files of its cases in harness directories in
+    /// Reads the inputs and hypercases of the archive at `p`, whose bytes are
+    /// `data`, merged with the files of its hypercases in harness directories in
     /// `tree`, as [`subtree::read_declared`] reads them: those the
     /// registries `d` say each package's update writes. A section of the
     /// archive an update writes is a problem, since an archive has only
@@ -1062,14 +1070,14 @@ impl Snapshot {
     /// leaves out. It places each section by its name: an input's in/
     /// sections and its other hand-written sections, and a perturbation's
     /// in/ and delete, belong to the input, its `out/<test>/<lang>/`
-    /// sections to its cases, and its `via/<morphism>/<lang>/` sections, a
-    /// file morphism's product, to the morphism's case. A perturbation's
+    /// sections to its hypercases, and its `via/<morphism>/<lang>/` sections, a
+    /// file morphism's product, to the morphism's hypercase. A perturbation's
     /// declined section says why the perturbation declines the base, and it
     /// places it in no input: the report doesn't show it. A section it
-    /// can't place is a problem, and so is a case with no outcome file,
-    /// which doesn't exist. It reads what an input states and what a case's
+    /// can't place is a problem, and so is a hypercase with no outcome file,
+    /// which doesn't exist. It reads what an input states and what a hypercase's
     /// outcome is with the archive module's parsers, and fails on a section
-    /// of those it can't read. A problem names a case's file by its
+    /// of those it can't read. A problem names a hypercase's file by its
     /// member's name in the archive's packed file in a harness directory. It
     /// judges the gaps that mark its perturbations' variants by `d`. Go:
     /// snapshot.addArchive.
@@ -1153,7 +1161,7 @@ impl Snapshot {
             // the name over the corpus, is the members of the packed file in
             // the harness directory of the package that owns it, which
             // read_declared read: a member it leaves out, in another, takes
-            // nothing from the case.
+            // nothing from the hypercase.
             if let Some(k) = self.product_of(d, corpus, name, &f).filter(|k| {
                 !self
                     .file_morphisms
@@ -1161,7 +1169,7 @@ impl Snapshot {
                     .is_some_and(|fc| fc.get(&k.test).copied().unwrap_or(false))
             }) {
                 self.left_out.insert(k);
-                also = self.also(", and doesn't compare its case's product");
+                also = self.also(", and doesn't compare its hypercase's product");
             }
             let why = if not_text.contains(&f) {
                 "its bytes aren't UTF-8, and a perturbation's declined member says, in text, why the perturbation declines the base"
@@ -1215,7 +1223,7 @@ impl Snapshot {
             let top = m.top();
             if top == OUT {
                 self.input_of(&mut st, &k);
-                let ck = CaseKey {
+                let ck = HypercaseKey {
                     c: k.clone(),
                     test: m.test().clone(),
                 };
@@ -1223,9 +1231,11 @@ impl Snapshot {
                 if file == revmap::NAME {
                     let parsed = revmap::parse(&sec.data);
                     let none = BTreeMap::new();
-                    let product =
-                        cases::product(m.test(), self.file_morphisms.get(corpus).unwrap_or(&none));
-                    let c = self.case_of(&mut st, &ck);
+                    let product = hypercases::product(
+                        m.test(),
+                        self.file_morphisms.get(corpus).unwrap_or(&none),
+                    );
+                    let c = self.hypercase_of(&mut st, &ck);
                     c.inputs = Some(InputsFile {
                         data: sec.data.clone(),
                         maps: None,
@@ -1234,7 +1244,7 @@ impl Snapshot {
                     match parsed {
                         Err(err) => {
                             let msg = format!(
-                                "the inputs file can't be read: {err}. So the {} shows no ranges for the case's files.",
+                                "the inputs file can't be read: {err}. So the {} shows no ranges for the hypercase's files.",
                                 self.cmd
                             );
                             self.problem(&format!("{p}, {}", m.harness_path()), msg);
@@ -1254,24 +1264,24 @@ impl Snapshot {
                     continue;
                 }
                 if file != OUTCOME_FILE {
-                    let c = self.case_of(&mut st, &ck);
+                    let c = self.hypercase_of(&mut st, &ck);
                     c.files.insert(file.to_owned(), sec.data.clone());
                     continue;
                 }
-                let c = self.case_of(&mut st, &ck);
+                let c = self.hypercase_of(&mut st, &ck);
                 let o = archive::parse_outcome(&sec.data)
                     .map_err(|err| problem(&sec.name, 0, &err.to_string()))?;
                 c.line = o.line();
                 c.outcome = Some(o);
             } else if top == VIA {
                 // A file of a file morphism's product, which belongs to
-                // the morphism's case.
-                let ck = CaseKey {
+                // the morphism's hypercase.
+                let ck = HypercaseKey {
                     c: k.clone(),
                     test: m.test().clone(),
                 };
                 self.input_of(&mut st, &k);
-                self.case_of(&mut st, &ck)
+                self.hypercase_of(&mut st, &ck)
                     .product
                     .insert(m.path().to_owned(), sec.data.clone());
             } else if top == IN || top == DELETE {
@@ -1320,7 +1330,7 @@ impl Snapshot {
                 self.input_of(&mut st, &k);
                 for g in gaps {
                     if g.variants {
-                        // The line marks hand-written variants' cases by
+                        // The line marks hand-written variants' hypercases by
                         // their failure files, which shared_gaps reads once
                         // every section is placed. The base's own line for
                         // its test names the test too.
@@ -1352,12 +1362,12 @@ impl Snapshot {
                         }
                         continue;
                     }
-                    let mut ck = CaseKey {
+                    let mut ck = HypercaseKey {
                         c: k.clone(),
                         test: g.test.clone(),
                     };
                     if !g.perturbation.is_base() {
-                        // The line is the base's, and marks a case of the
+                        // The line is the base's, and marks a hypercase of the
                         // perturbation's variant, which is shown even where
                         // the variant has no sections.
                         ck.c = InputKey {
@@ -1400,11 +1410,11 @@ impl Snapshot {
         };
         self.sections.insert(akey.clone(), sections);
         for ck in &st.in_archive {
-            let c = &self.cases[ck];
+            let c = &self.hypercases[ck];
             if c.known() {
                 continue;
             }
-            // The case's files are under out/<test>/<lang>/, and a file
+            // The hypercase's files are under out/<test>/<lang>/, and a file
             // morphism's product under via/<test>/<lang>/.
             let mut dirs = Vec::new();
             let mut has = "files";
@@ -1413,17 +1423,17 @@ impl Snapshot {
             }
             if !c.product.is_empty() {
                 dirs.push(via_dir(ck));
-                has = "files and its product,";
+                has = "files and a product,";
                 if c.files.is_empty() && c.inputs.is_none() {
-                    has = "its product";
+                    has = "a product";
                 }
             }
             let msg = format!(
-                "the case has {has} and no outcome file. A case exists where its outcome file does, so the {} shows no case here.",
+                "the archive commits {has} and no outcome file. A hypercase exists where its outcome file does, so the {} shows no hypercase here.",
                 self.cmd
             );
             self.problem(&format!("{p}, {}", dirs.join(" and ")), msg);
-            let c = self.cases.remove(ck).expect("the case checked");
+            let c = self.hypercases.remove(ck).expect("the hypercase checked");
             for f in c.files.keys() {
                 st.dropped.insert(ck.c.input.out(&ck.test, f).to_string());
             }
@@ -1438,7 +1448,7 @@ impl Snapshot {
         self.dropped
             .insert(akey.clone(), std::mem::take(&mut st.dropped));
         for ck in &st.in_archive {
-            if self.cases.contains_key(ck) {
+            if self.hypercases.contains_key(ck) {
                 self.check_inputs(p, ck);
             }
         }
@@ -1513,20 +1523,20 @@ impl Snapshot {
         }
     }
 
-    /// Records the cases of an archive's hand-written variants that the
-    /// base's `variant/*` lines mark, as [`cases::marks_of`] reads them from
+    /// Records the hypercases of an archive's hand-written variants that the
+    /// base's `variant/*` lines mark, as [`hypercases::marks_of`] reads them from
     /// the failure files the archive commits, and a problem for each such
     /// line that marks none, which the run fails. `p` is the archive's path.
     /// Go: snapshot.sharedGaps.
     fn shared_gaps(&mut self, corpus: &str, name: &str, p: &str, a: &Archive) {
-        let mut marked = BTreeSet::new(); // the lines of the base's gaps that mark a variant's case
-        let marks = cases::marks_of(a);
+        let mut marked = BTreeSet::new(); // the lines of the base's gaps that mark a variant's hypercase
+        let marks = hypercases::marks_of(a);
         for (c, m) in &marks {
             if c.input.kind() != Some(InputKind::Variant) || m.gaps != GAPS {
                 continue;
             }
             marked.insert(m.line);
-            let ck = CaseKey {
+            let ck = HypercaseKey {
                 c: InputKey {
                     corpus: corpus.to_owned(),
                     archive: name.to_owned(),
@@ -1534,8 +1544,8 @@ impl Snapshot {
                 },
                 test: c.test.clone(),
             };
-            if !self.cases.contains_key(&ck) {
-                // The report leaves the case out, as one with files and no
+            if !self.hypercases.contains_key(&ck) {
+                // The report leaves the hypercase out, as one with files and no
                 // outcome, so it shows no gap on it.
                 continue;
             }
@@ -1552,10 +1562,10 @@ impl Snapshot {
                 continue;
             }
             let why = match a.section(&InputId::BASE.out(&g.test, FAILURE_FILE).to_string()) {
-                None => format!("the base's case of {} commits no failure", g.test),
+                None => format!("the base's hypercase of {} commits no failure", g.test),
                 Some(base)
                     if archive::variants(a).iter().any(|v| {
-                        let own = marks.contains_key(&Case {
+                        let own = marks.contains_key(&Hypercase {
                             input: v.id.clone(),
                             test: g.test.clone(),
                         });
@@ -1563,46 +1573,46 @@ impl Snapshot {
                         v.id.kind() == Some(InputKind::Variant)
                             && !own
                             && got == Some(base)
-                            && cases::commits_panic(a, &v.id, &g.test)
+                            && hypercases::commits_panic(a, &v.id, &g.test)
                     }) =>
                 {
                     format!(
-                        "each hand-written variant's case of {} that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark",
+                        "each hand-written variant's hypercase of {} that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark",
                         g.test
                     )
                 }
                 Some(_) => format!(
-                    "no hand-written variant's case of {} that the variant's own gaps don't mark commits the base's failure",
+                    "no hand-written variant's hypercase of {} that the variant's own gaps don't mark commits the base's failure",
                     g.test
                 ),
             };
             let msg = format!(
-                "the line marks the case of {} in each hand-written variant whose failure is the base's, and it marks none: {why}. The run fails such a line.",
+                "the line marks the hypercase of {} in each hand-written variant whose failure is the base's, and it marks none: {why}. The run fails such a line.",
                 g.test
             );
             self.problem(&format!("{p}, {GAPS}, line {}", g.line), msg);
         }
     }
 
-    /// Records a problem for each way a case's inputs file disagrees with
-    /// the case: a case the run runs ([`Snapshot::runs`]) and has none; one
-    /// beside a case it doesn't run, whose maps the report shows none of;
-    /// and, in one the report reads, each file it maps that the case lacks,
-    /// each of the case's files it doesn't map but its failure file, which
+    /// Records a problem for each way a hypercase's inputs file disagrees with
+    /// the hypercase: a hypercase the run runs ([`Snapshot::runs`]) and has none; one
+    /// beside a hypercase it doesn't run, whose maps the report shows none of;
+    /// and, in one the report reads, each file it maps that the hypercase lacks,
+    /// each of the hypercase's files it doesn't map but its failure file, which
     /// no inputs file maps, and each range that names a section the archive
     /// doesn't have, or lines past its last. A product's files are mapped as
     /// [`revmap::product`] names them. Each problem names a file and a
     /// section as the inputs file names them, with no language in the name,
-    /// and a file of the case it doesn't map as [`revmap::product`] names a
+    /// and a file of the hypercase it doesn't map as [`revmap::product`] names a
     /// product's; one an inputs file names as it did before registry format
     /// 22, with a language in the name, which resolves to no file or
-    /// section, has a problem that says how to name it, as a case a gap
+    /// section, has a problem that says how to name it, as a hypercase a gap
     /// marks keeps such a file, which no update rewrites. `p` is the
     /// archive's path. Go: snapshot.checkInputs.
-    fn check_inputs(&mut self, p: &str, ck: &CaseKey) {
+    fn check_inputs(&mut self, p: &str, ck: &HypercaseKey) {
         let dir = format!("{p}, {}", out_dir(ck));
         let inputs_path = format!("{dir}{}", revmap::NAME);
-        let c = &self.cases[ck];
+        let c = &self.hypercases[ck];
         let state = c.state();
         let runs = self.runs(ck, c);
         let Some(inputs) = &c.inputs else {
@@ -1611,12 +1621,12 @@ impl Snapshot {
             }
             let msg = if c.ran() {
                 format!(
-                    "the case is {state}, and has no inputs file, which every case that ran has. So the {} shows no ranges for its files.",
+                    "the hypercase is {state}, and has no inputs file, which every hypercase that ran has. So the {} shows no ranges for its files.",
                     self.cmd
                 )
             } else {
                 format!(
-                    "the case is {state}, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the {} shows no ranges for its files.",
+                    "the hypercase is {state}, under a test that skips no input, so a run runs it, and it has no inputs file, which every hypercase a run runs has. So the {} shows no ranges for its files.",
                     self.cmd
                 )
             };
@@ -1625,7 +1635,7 @@ impl Snapshot {
         };
         if !runs {
             let msg = format!(
-                "the case is {state}, and a case that didn't run has no inputs file, so the {} shows no ranges from it.",
+                "the hypercase is {state}, and a hypercase that didn't run has no inputs file, so the {} shows no ranges from it.",
                 self.cmd
             );
             self.problem(&inputs_path, msg);
@@ -1637,9 +1647,9 @@ impl Snapshot {
                 .expect("add_archive made the archive's set")
                 .insert(ck.c.input.out(&ck.test, revmap::NAME).to_string());
             let inputs = self
-                .cases
+                .hypercases
                 .get_mut(ck)
-                .expect("the case checked")
+                .expect("the hypercase checked")
                 .inputs
                 .as_mut()
                 .expect("its inputs file");
@@ -1652,7 +1662,7 @@ impl Snapshot {
         };
         // An inputs file maps a product's files by the base's via/ names,
         // which resolve to the base's sections. files names each file of
-        // the case by the section it resolves to, as the inputs file names
+        // the hypercase by the section it resolves to, as the inputs file names
         // it.
         let via = InputId::BASE.via_dir(&ck.test);
         let mut files: BTreeMap<Vec<u8>, String> = BTreeMap::new();
@@ -1684,7 +1694,7 @@ impl Snapshot {
             } else if let Some(p) = was.filter(|_| w.path != *f && files.contains_key(&w.path)) {
                 old.insert(w.path.clone());
                 msgs.push(format!(
-                    "the inputs file maps {}, which names the case's file as inputs files did before registry format 22, with a language in the name, so the {} shows no ranges for it. {KEPT_INPUTS}, name the file {}.",
+                    "the inputs file maps {}, which names the hypercase's file as inputs files did before registry format 22, with a language in the name, so the {} shows no ranges for it. {KEPT_INPUTS}, name the file {}.",
                     String::from_utf8_lossy(&w.path),
                     self.cmd,
                     revmap::product(&InputId::BASE, ck.test.name(), &String::from_utf8_lossy(p))
@@ -1692,7 +1702,7 @@ impl Snapshot {
             } else if self.left_out.contains(ck) && w.path.starts_with(own.as_bytes()) {
             } else {
                 msgs.push(format!(
-                    "the inputs file maps {}, and the case has no such file.",
+                    "the inputs file maps {}, and the hypercase has no such file.",
                     String::from_utf8_lossy(&w.path)
                 ));
             }
@@ -1726,7 +1736,7 @@ impl Snapshot {
         for (f, named) in &files {
             if !maps.contains_key(f) && !old.contains(f) {
                 msgs.push(format!(
-                    "the inputs file doesn't map {named}, a file of the case, so the {} shows no ranges for it.",
+                    "the inputs file doesn't map {named}, a file of the hypercase, so the {} shows no ranges for it.",
                     self.cmd
                 ));
             }
@@ -1807,7 +1817,7 @@ impl Snapshot {
         Ok(())
     }
 
-    /// The case whose product the member `f` of a harness directory, by its
+    /// The hypercase whose product the member `f` of a harness directory, by its
     /// packed file's path from the top of the repository, a slash and its
     /// name, would be a file of, if it is one: a member under
     /// `via/<morphism>/` of the given archive's packed file, in a harness
@@ -1818,7 +1828,7 @@ impl Snapshot {
         corpus: &str,
         name: &str,
         f: &str,
-    ) -> Option<CaseKey> {
+    ) -> Option<HypercaseKey> {
         for g in &d.regs {
             let file = path_join(&[
                 &registry::dir_of(&g.lang, &g.dir),
@@ -1830,7 +1840,7 @@ impl Snapshot {
             if let Ok(m) = archive::parse_harness_path(&g.lang, rel)
                 && m.top() == VIA
             {
-                return Some(CaseKey {
+                return Some(HypercaseKey {
                     c: InputKey {
                         corpus: corpus.to_owned(),
                         archive: name.to_owned(),
@@ -1885,24 +1895,24 @@ pub(super) fn and_list(names: &[String]) -> String {
 /// directory that no reader reads ends. Go: harnessFix.
 const HARNESS_FIX: &str = "Delete it, or run hypercase strip, which removes it.";
 
-/// The directory of a case's files, in its archive's packed file in a
+/// The directory of a hypercase's files, in its archive's packed file in a
 /// harness directory, as a problem names it: `<prefix>out/<test>/`. Go:
 /// outDir.
-fn out_dir(ck: &CaseKey) -> String {
+fn out_dir(ck: &HypercaseKey) -> String {
     format!("{}{OUT}/{}/", ck.c.input.harness_prefix(), ck.test.name())
 }
 
-/// The directory of a case's product, in its archive's packed file in a
+/// The directory of a hypercase's product, in its archive's packed file in a
 /// harness directory, as a problem names it: `<prefix>via/<test>/`. Go:
 /// viaDir.
-fn via_dir(ck: &CaseKey) -> String {
+fn via_dir(ck: &HypercaseKey) -> String {
     format!("{}{VIA}/{}/", ck.c.input.harness_prefix(), ck.test.name())
 }
 
 /// How the fix of a problem of a name an inputs file writes as it did
 /// before registry format 22 starts. Go: keptInputs.
 const KEPT_INPUTS: &str =
-    "An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file";
+    "An update doesn't rewrite the inputs file of a hypercase a gap marks: in the inputs file";
 
 /// The bad range, as [`super::inputs`] reads it.
 use super::inputs::bad_range;

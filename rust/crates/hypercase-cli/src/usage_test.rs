@@ -781,7 +781,7 @@ fn test_missing_blob() {
         &g,
         &[
             module(&[]),
-            module(&[("x", "A case.\n-- out/calc/go/outcome --\npassed\n")]),
+            module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]),
         ],
     );
     let hash = g
@@ -875,9 +875,9 @@ fn test_archive_form() {
             "gaps, line 2: the line names evaluate/go and has no text",
         ),
         (
-            "two gaps for one case",
+            "two gaps for one hypercase",
             "-- gaps --\ncalc/go Waits on sheets#1.\ncalc/go Waits on sheets#2.\n",
-            "gaps, line 2: lines 1 and 2 both mark the case of calc/go",
+            "gaps, line 2: lines 1 and 2 both mark the hypercase of calc/go",
         ),
         (
             "a perturbation's gap with no test",
@@ -892,7 +892,7 @@ fn test_archive_form() {
         (
             "a perturbation's line in a variant's gaps",
             "-- variant/v/gaps --\nperturbation/t/go calc/go Waits.\n",
-            "variant/v/gaps, line 1: the line starts with perturbation/t/go, and a hand-written variant's gaps mark its own cases",
+            "variant/v/gaps, line 1: the line starts with perturbation/t/go, and a hand-written variant's gaps mark its own hypercases",
         ),
         (
             "a blank line in a variant's flaws",

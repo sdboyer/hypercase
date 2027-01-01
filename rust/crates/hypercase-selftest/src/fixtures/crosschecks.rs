@@ -15,13 +15,13 @@ fn strings(s: &[&str]) -> Vec<String> {
     s.iter().map(|s| (*s).to_owned()).collect()
 }
 
-/// A suite that follows the input's do/ tree, as echo does, so its case of
+/// A suite that follows the input's do/ tree, as echo does, so its hypercase of
 /// an input commits the files echo's does. Go: again.
 pub fn again() -> Suite<Script> {
     steered("again", "do")
 }
 
-/// Compares one file of echo's and shout's cases, which an input steers
+/// Compares one file of echo's and shout's hypercases, which an input steers
 /// apart. Go: sameValues.
 pub fn same_values() -> CrossCheck {
     CrossCheck {
@@ -32,7 +32,7 @@ pub fn same_values() -> CrossCheck {
     }
 }
 
-/// Compares every file of echo's and again's cases, which are the same on
+/// Compares every file of echo's and again's hypercases, which are the same on
 /// every input. Go: sameFiles.
 pub fn same_files() -> CrossCheck {
     CrossCheck {
@@ -98,7 +98,7 @@ fn changed(f: impl FnOnce(&mut CrossCheck)) -> CrossCheck {
 /// crossCheckRegistrations.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("cross-checks", || cross_checked(same_values())),
-    // same-values over every file of echo's and shout's cases, whose
+    // same-values over every file of echo's and shout's hypercases, whose
     // inputs files differ on every input.
     ("cross-check-every-file", || {
         cross_checked(changed(|c| c.files = Vec::new()))
@@ -108,7 +108,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         cross_checked(changed(|c| c.tests = strings(&["echo", "nosuch"])))
     }),
     // same-values over two tests no package registers.
-    ("cross-check-no-cases", || {
+    ("cross-check-no-hypercases", || {
         cross_checked(changed(|c| c.tests = strings(&["nosuch", "nothing"])))
     }),
     // same-values in ., which registers echo, where ./b registers shout.

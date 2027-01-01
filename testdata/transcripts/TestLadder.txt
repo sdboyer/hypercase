@@ -178,7 +178,7 @@ $ cat testdata/hypercase/go/_top/script/loop.hypercase/out/resolve/outcome
 passed
 reads circular
 $ cat testdata/script/both.txtar
-The script is malformed and circular. parse errs on it, so the input stops before resolve's case, and resolve's test never runs on it.
+The script is malformed and circular. parse errs on it, so the input stops before resolve's hypercase, and resolve's test never runs on it.
 -- in/parse/error --
 D1: not a number
 -- in/resolve/error --

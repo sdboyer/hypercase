@@ -2,7 +2,7 @@ $ edit testdata/script/twice.txtar  # echo's run adds a line to in/note/text, as
 $ rm -r testdata/hypercase/go/_top/script  # remove the root package's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.
+    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its hypercases ran on, so the update wrote nothing for it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -21,7 +21,7 @@ $ edit testdata/script/twice.txtar  # echo's run adds a line to comment, as a pe
 $ rm -r testdata/hypercase/go/_top/script  # remove the root package's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.
+    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its hypercases ran on, so the update wrote nothing for it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -40,7 +40,7 @@ $ edit testdata/script/twice.txtar  # echo's run adds a line to flaws, as a pers
 $ rm -r testdata/hypercase/go/_top/script  # remove the root package's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.
+    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its hypercases ran on, so the update wrote nothing for it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -59,7 +59,7 @@ $ edit testdata/script/twice.txtar  # echo's run adds a line to gaps, as a perso
 $ rm -r testdata/hypercase/go/_top/script  # remove the root package's files
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.
+    testdata/script/twice.txtar changed while the update ran: its bytes differ from those its hypercases ran on, so the update wrote nothing for it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
