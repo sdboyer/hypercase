@@ -1645,10 +1645,12 @@ func inRuntime(function string) bool {
 // the first closure written in F F.func1, the first in a copy of F inlined
 // into another function F.1, and a closure in a closure after both, so
 // which name a closure has depends on what the compiler inlined. The body
-// of a loop over a function in F is a function of its own, F-range1. A
-// closure in a package-level variable's initializer is the package's init
-// function's. A method named as a closure is, as T.func1, is read as a
-// closure in T (#334).
+// of a loop over a function in F is a function of its own, F-range1, and so
+// is the call the compiler writes for F's second defer statement,
+// F.deferwrap2, which the stack has where that call panics itself, as defer
+// panic(v) does. A closure in a package-level variable's initializer is the
+// package's init function's. A method named as a closure is, as T.func1, is
+// read as a closure in T (#334).
 func enclosing(function string) string {
 	for {
 		if i := strings.LastIndex(function, "-range"); i >= 0 && digits(function[i+len("-range"):]) {
@@ -1659,7 +1661,13 @@ func enclosing(function string) string {
 		if i < 0 {
 			return function
 		}
-		n := strings.TrimPrefix(function[i+1:], "func")
+		n := function[i+1:]
+		for _, made := range []string{"func", "deferwrap"} {
+			if rest, ok := strings.CutPrefix(n, made); ok {
+				n = rest
+				break
+			}
+		}
 		// What remains names a function in a package, not the package
 		// alone: a function may be named func1 itself.
 		pkg := strings.LastIndexByte(function[:i], '/') + 1

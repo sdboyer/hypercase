@@ -64,6 +64,15 @@ func deferred() {
 	close(ch)
 }
 
+// deferredPanic panics in its second defer statement. The call the
+// compiler writes for the statement, deferredPanic.deferwrap2, panics
+// itself, so the stack has it.
+func deferredPanic() {
+	ch := make(chan int)
+	defer close(ch)
+	defer panic("a cycle through A1")
+}
+
 // ranged panics in the body of a loop over a function, which the compiler
 // makes a function of its own.
 func ranged() {
@@ -81,16 +90,16 @@ var parsed = func() { panic("a cycle through A1") }
 // func1 is named as the compiler names a closure, and is none.
 func func1() { panic("a cycle through A1") }
 
-// TestPanicSite: a recovered panic records the function it came from,
-// by name alone, the innermost frame outside the runtime: the runtime's
-// own frames, which raise a nil dereference, an index out of range or an
+// TestPanicSite: a recovered panic records the function it came from, by
+// name alone, the innermost frame outside the runtime: the runtime's own
+// frames, which raise a nil dereference, an index out of range or an
 // assignment to a nil map, are passed over, and a panic raised in a
-// dependency, as strings raises one, names the dependency's function.
-// Two panics of one value, from two functions, differ by it. A closure's
-// panic names the function the closure is written in, as the compiler
-// inlined it here; TestEnclosing checks the names it gives a closure
-// inlined and not. So does a panic in a deferred call or in the body of a
-// loop over a function. A panic in a test's run, which runs on a
+// dependency, as strings raises one, names the dependency's function. Two
+// panics of one value, from two functions, differ by it. A closure's panic
+// names the function the closure is written in, as the compiler inlined it
+// here; TestEnclosing checks the names it gives a closure inlined and not.
+// So does a panic in a deferred call, or a deferred panic, or one in the
+// body of a loop over a function. A panic in a test's run, which runs on a
 // goroutine of its own, records it as a call does.
 func TestPanicSite(t *testing.T) {
 	t.Parallel()
@@ -110,6 +119,7 @@ func TestPanicSite(t *testing.T) {
 		{"in a closure, inlined", func() { summed([]int{1}) }, pkg + "summed"},
 		{"in a closure in a closure", nested, pkg + "nested"},
 		{"in a deferred call", deferred, pkg + "deferred"},
+		{"a deferred panic", deferredPanic, pkg + "deferredPanic"},
 		{"in a loop over a function", ranged, pkg + "ranged"},
 		{"in a package-level closure", parsed, pkg + "init"},
 		{"named as a closure", func1, pkg + "func1"},
@@ -145,7 +155,8 @@ func TestPanicSiteOfAStdHelper(t *testing.T) {
 
 // TestEnclosing: a closure's name gives the function it is written in, as
 // does the name of the function the compiler makes of the body of a loop
-// over a function, and any other name is kept as it is. A method named as
+// over a function, or writes for a defer statement, and any other name is
+// kept as it is. A method named as
 // a closure is, func1 of a value receiver, is read as a closure, today
 // (#334).
 func TestEnclosing(t *testing.T) {
@@ -166,6 +177,9 @@ func TestEnclosing(t *testing.T) {
 		{"example.com/sheets.eval-range1-range2", "example.com/sheets.eval"},
 		{"example.com/sheets.eval.func1-range1.func2", "example.com/sheets.eval"},
 		{"example.com/sheets-range1.eval", "example.com/sheets-range1.eval"},
+		{"example.com/sheets.eval.deferwrap2", "example.com/sheets.eval"},
+		{"example.com/sheets.eval.func1.deferwrap1", "example.com/sheets.eval"},
+		{"example.com/sheets.deferwrap1", "example.com/sheets.deferwrap1"},
 		{"example.com/sheets.Evaluator.func1", "example.com/sheets.Evaluator"},
 		{"strings.Repeat", "strings.Repeat"},
 	} {

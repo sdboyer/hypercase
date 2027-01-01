@@ -2915,29 +2915,34 @@ fn of_panic_macro(name: &str) -> bool {
 
 /// Whether a function, named as a backtrace names it, is the standard
 /// library's, or a part of the panic runtime with no path: `__rustc::`'s, or
-/// one the backtrace couldn't name. A method of an impl of a trait,
-/// `<Type as Trait>::method`, is the standard library's where the trait is
-/// and its type is too; a method of an inherent impl, v0's
-/// `<Type>::method`, where its type is. A primitive, a slice or an array,
-/// or any type named with no path, is the standard library's, which alone
-/// defines inherent impls on them. The names can't tell the two apart
+/// one the backtrace couldn't name. A name is read as v0 spells it, which
+/// [`as_v0_impl`] gives of legacy's `module::<impl Trait for Type>`. A
+/// method of an impl of a trait, `<Type as Trait>::method`, is the standard
+/// library's where the trait is and its type is too; a method of an
+/// inherent impl, `<Type>::method`, where its type is. A primitive, a slice
+/// or an array, or any type named with no path, is the standard library's,
+/// which alone defines inherent impls on them. Legacy mangling spells an
+/// inherent method of the standard library's with its type's path, as
+/// `core::option::Option<T>::unwrap`.
+///
+/// The names can't tell the standard library's code from a crate's
 /// everywhere, today (hypercase#338). A crate's impl of a standard library
-/// trait for a standard library type, with a type of the crate's among the
-/// trait's arguments, reads as the standard library's: v0 spells the
-/// standard library's own impls with the crate's type there too, as
+/// trait for a standard library type, a `Box` of its own type included,
+/// with a type of the crate's among the trait's arguments, reads as the
+/// standard library's: v0 spells the standard library's own impls with the
+/// crate's type there too, as
 /// `<HashMap<sheets::Key, u8> as Index<&sheets::Key>>::index`, so reading
 /// the arguments would name that impl with v0 and its caller with legacy.
 /// And code of the standard library's run for a crate's type, as a trait's
 /// provided method is, v0 spells with that type, so it reads as the
-/// crate's. Legacy mangling spells an
-/// inherent method with its type's path, `core::option::Option<T>::unwrap`,
-/// or its module's and the impl, `core::slice::<impl [T]>::len`.
+/// crate's.
 fn in_std(name: &str) -> bool {
     if name == "<unknown>" || name.starts_with("__rustc::") {
         return true;
     }
+    let name = as_v0_impl(name);
     let Some(inner) = name.strip_prefix('<') else {
-        return std_path(name);
+        return std_path(&name);
     };
     let mut depth = 0usize;
     let mut prev = ' ';
@@ -5374,8 +5379,9 @@ mod tests {
     /// one printed by hand, less its `at` lines: the legacy ones by rustc
     /// 1.89, the v0 ones by rustc 1.100 (not tested). A panic in `Ord::clamp`,
     /// run for the crate's type, and one in the crate's impl of `From` for a
-    /// tuple, reached through `Into`, are named differently by each, today
-    /// (hypercase#338).
+    /// tuple, reached through `Into`, are named differently by each, today,
+    /// and one in the crate's impl of `From` for `String` is named as its
+    /// caller by both (hypercase#338).
     #[test]
     fn panic_site_is_one_name_for_either_mangling() {
         let legacy = [
@@ -5724,6 +5730,49 @@ mod tests {
   14: sheets::main::{closure#14}
 ";
         assert_eq!(panic_site(legacy_tupled), "sheets::tupled", "legacy tupled");
+        // Wrong today, but the same under both: a panic in the crate's impl
+        // of `From` for `String` reads as std's, so the caller is named,
+        // where legacy spells the impl in its module, `sheets::<impl ...>`,
+        // and v0 as `<alloc::string::String as ...>` (hypercase#338).
+        let legacy_stringed = "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_bounds_check
+  11: <usize as core::slice::index::SliceIndex<[T]>>::index
+  12: core::slice::index::<impl core::ops::index::Index<I> for [T]>::index
+  13: <alloc::vec::Vec<T,A> as core::ops::index::Index<I>>::index
+  14: sheets::<impl core::convert::From<sheets::Cell> for alloc::string::String>::from
+  15: sheets::stringed
+  16: sheets::main::{{closure}}
+";
+        let v0_stringed = "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic_bounds_check
+   8: <usize as core::slice::index::SliceIndex<[i32]>>::index
+   9: <[i32] as core::ops::index::Index<usize>>::index
+  10: <alloc::vec::Vec<i32> as core::ops::index::Index<usize>>::index
+  11: <alloc::string::String as core::convert::From<sheets::Cell>>::from
+  12: sheets::stringed
+  13: sheets::main::{closure#16}
+";
+        assert_eq!(
+            panic_site(legacy_stringed),
+            "sheets::stringed",
+            "legacy stringed"
+        );
+        assert_eq!(panic_site(v0_stringed), "sheets::stringed", "v0 stringed");
         assert_eq!(
             panic_site(v0_tupled),
             "<sheets::Range as core::convert::Into>::into",
@@ -5846,8 +5895,8 @@ mod tests {
     }
 
     /// A function is the standard library's by its crate; a method of a
-    /// trait's impl, by its trait, its type and the trait's arguments; a
-    /// method of an inherent impl, by its type.
+    /// trait's impl, by its trait and its type, in either mangling; a method
+    /// of an inherent impl, by its type.
     #[test]
     fn in_std_by_crate_trait_and_type() {
         for (name, want) in [
@@ -5942,11 +5991,16 @@ mod tests {
                 true,
             ),
             (
+                "sheets::<impl core::convert::From<sheets::Cell> for alloc::string::String>::from",
+                true,
+            ),
+            (
                 "<alloc::string::String as core::convert::From<alloc::boxed::Box<sheets::Cell>>>::from",
                 true,
             ),
-            // A `Box` of the crate's type is the crate's own to the orphan
-            // rule, but std's blanket impls on it are spelled the same way.
+            // Wrong today: a `Box` of the crate's type is the crate's own to
+            // the orphan rule, but std's blanket impls on it are spelled the
+            // same way (hypercase#338).
             (
                 "<alloc::boxed::Box<sheets::Cell> as core::fmt::Display>::fmt",
                 true,
