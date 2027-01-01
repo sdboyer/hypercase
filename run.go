@@ -947,10 +947,11 @@ type anInput struct {
 	shared map[string]archive.Gap
 	base   *anInput
 	// judged records the tests whose case of the input this run judged,
-	// ran each whose test ran, failures the failure of each whose test
-	// failed, panics each whose test panicked, byShared each that a
-	// variant/* line of the base's marked, and byPanic each it would have
-	// marked but that the case's test panicked in this run, by test.
+	// ran each whose test ran on an input it could judge, failures the
+	// failure of each whose test failed, panics each whose test panicked,
+	// byShared each that a variant/* line of the base's marked, and
+	// byPanic each it would have marked but that the case's test panicked
+	// in this run, by test.
 	judged   map[string]bool
 	ran      map[string]bool
 	failures map[string][]byte
@@ -1027,9 +1028,10 @@ func (c *anInput) gap(test string) (archive.Gap, bool) {
 // where the case's test failed with the base's failure, byte for byte,
 // and didn't panic. Where the case's test didn't run, out being nil or
 // holding no T, as where the input stopped before it or its probe skipped
-// it, failed or panicked, the case's committed files and the base's say
-// how they failed, as cases.Marks reads them, so that the run, like
-// everything that reads the archive, takes the case as marked.
+// it, failed or panicked, or where its run said the input can't be judged,
+// which the caller passes as nil, the case's committed files and the
+// base's say how they failed, as cases.Marks reads them, so that the run,
+// like everything that reads the archive, takes the case as marked.
 func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 	if g, ok := c.gap(test); ok {
 		return g, true
@@ -1056,8 +1058,9 @@ func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 // has one: what the test said where the input's case's test ran in this
 // run and failed, or the failure file the input commits for the case
 // where its test didn't run, as under a -run that leaves the case out,
-// or where the input stopped before it or its probe said no or panicked. A
-// case whose committed files are its run's commits its run's failure.
+// or where the input stopped before it or its probe said no or panicked,
+// or where its run said the input can't be judged. A case whose committed
+// files are its run's commits its run's failure.
 func (c *anInput) failure(test string) ([]byte, bool) {
 	if c.ran[test] {
 		f, ok := c.failures[test]
@@ -1685,14 +1688,21 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		tt := c.state.newT(t, test.name, false)
 		out = runT(tt, func(*called) { test.run(tt, in) })
 	}
-	c.ran[test.name] = out.t != nil
-	if out.t != nil && out.t.failed {
+	// A run whose input can't be judged tells nothing of how the case
+	// fails: its committed files tell, as for a case that ran nothing.
+	fault := inputFault(out)
+	c.ran[test.name] = out.t != nil && !fault
+	if out.t != nil && out.t.failed && !fault {
 		c.failures[test.name] = out.t.failure()
 	}
-	c.panics[test.name] = out.panicked && !out.inProbe
+	c.panics[test.name] = out.panicked && !out.inProbe && !fault
 	// A variant/* line of the base's marks the case by how its test
 	// failed, which only its run tells.
-	gap, marked = c.mark(test.name, out)
+	marking := out
+	if fault {
+		marking = nil
+	}
+	gap, marked = c.mark(test.name, marking)
 	c.byShared[test.name] = marked && gap.Variants
 	markedWithFiles := cf.markedWithFiles(marked)
 	// What the update does with the case, which a normal run tells once,
@@ -1713,7 +1723,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	} else {
 		files, unjudged, writable = r.verdict(&ns, c, test, in, from, out, nil)
 	}
-	if inputFault(out) {
+	if fault {
 		// The input can't be judged, as the verdict's note says: the case
 		// has nothing to compare, and a gap that marks it changes nothing.
 		report(t, header, ns, stg)
@@ -1829,10 +1839,11 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 // panic, if it had any.
 func (r *runner) verdict(ns *notes, c *anInput, test *aTest, in any, from *origin, out *called, lr *morphismRun) (files map[string][]byte, unjudged map[string]bool, writable bool) {
 	if inputFault(out) {
-		ns.add(aboutFault, fmt.Sprintf("%s says the input can't be judged: %v", test.name, out.err), closing{"Fix the input.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("%s says the input can't be judged: %s", test.name, indent(strings.TrimSuffix(out.err.Error(), "\n"), "  ")), closing{"Fix the input.", claims{Nothing: true}})
 		// The faults of T and the test's panic are the code's, whatever
 		// the input. Its failure is its verdict on an input it can't
-		// judge, which says nothing.
+		// judge, which says nothing, and the files it wrote come from
+		// that input, so none is checked.
 		if out.t != nil {
 			for _, f := range out.t.faults {
 				ns.add(aboutFault, f.body, closing{f.advice, claims{Nothing: true}})

@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        2052,
+        2056,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        761,
+        765,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1721,21 +1721,21 @@ pub const RULES: &[Rule] = &[
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 5080,
+        fires: 5091,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_LINE.go,
         to: LANG_LINE.rust,
         why: LANG_WHY,
-        fires: 2834,
+        fires: 2840,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: LANG_COLON.go,
         to: LANG_COLON.rust,
         why: LANG_WHY,
-        fires: 2085,
+        fires: 2087,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -3053,6 +3053,11 @@ pub const SELECTIONS: &[Selection] = &[
         go: "-run=TestCorpus/script/panics/",
         rust: &["script/panics/"],
         why: "the cases of the input script/panics, whose name is the only one of the fixture variants' that Go's pattern panics matches",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/shared/",
+        rust: &["script/shared/"],
+        why: "the cases of the input script/shared, whose name is the only one of the input-fault fixture's that Go's pattern shared matches",
     },
     Selection {
         go: "-run=TestCorpus/script/boom/",

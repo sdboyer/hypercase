@@ -181,10 +181,11 @@ type Flaw struct {
 // it. A morphism's Run returns one, or a test writes one with
 // T.WriteError, itself or wrapped, and hypercase finds it with errors.As.
 // The case then fails in every run, with the error's text, whether or not
-// a gap marks it, and an update writes nothing for it. A misuse of T or a
-// panic in the same run is reported beside it, and the test's failure
-// isn't: it judged an input that can't be judged. The project's
-// RenderError, Codes and Positions never receive it.
+// a gap marks it, and an update writes nothing for it. The faults T
+// records in the same run, such as a call of Has with no flaw, and a panic
+// are reported beside it. The test's failure and the files it wrote
+// aren't checked: they come from an input that can't be judged. The
+// project's RenderError, Codes and Positions never receive it.
 type InputFault struct {
 	// Err says what the input lacks: no sheet/ tree.
 	Err error

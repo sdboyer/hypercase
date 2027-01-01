@@ -357,10 +357,12 @@ fn test_render_error() {
 /// render_error, codes and positions never receive the error, and the
 /// test's verdict on it, as whether it states a flaw, isn't reported: each
 /// test here fails on an error where the input states no flaw it reads.
-/// What is the code's fault is reported: each fault of T, and the test's
-/// panic. The update writes nothing for the case, and the cases past the
-/// morphism stop there, as on any error. A faulted case's committed files
-/// stay as they are, and no note names them.
+/// Nor are the files it wrote checked. What is the code's fault is
+/// reported: each fault of T, and the test's panic. A reason of more than
+/// one line is indented under the note's first. The update writes nothing
+/// for the case, and the cases past the morphism stop there, as on any
+/// error. A faulted case's committed files stay as they are, and no note
+/// names them.
 #[test]
 fn test_input_fault() {
     run("TestInputFault", || {
@@ -376,7 +378,7 @@ fn test_input_fault() {
                 "noisy-fault",
                 "calc",
                 vec![
-                    two_files,
+                    "calc says the input can't be judged: reading the view: the view has two index files\n  and no sheet/ tree\nFix the input.",
                     "The test called Has with no flaw.",
                     "calc panicked too: calc panics",
                 ],
@@ -398,6 +400,7 @@ fn test_input_fault() {
                     "received the input's fault",
                     "failed",
                     "gaps, line 1, marks the case",
+                    "a name the framework owns",
                 ],
             );
             for a in ["parse-fault", "flawed-fault", "gapped-fault"] {
@@ -463,6 +466,62 @@ fn test_input_fault() {
             s.lacks(&r, &["out/parse/outcome"]);
         }
         s.same_files(parse_fault, &before);
+        s.done();
+    });
+}
+
+/// A base's run that says its input can't be judged tells nothing of how
+/// its case fails, so a `variant/*` line of its gaps marks each
+/// hand-written variant's case by the failure the base commits, as where
+/// the base's case ran nothing.
+#[test]
+fn test_input_fault_shared_gap() {
+    run("TestInputFaultSharedGap", || {
+        let mut s = sandbox("TestInputFaultSharedGap", "input-fault");
+        let shared = "testdata/script/shared.txtar";
+        let only = ["script/shared/"];
+        s.write(
+            shared,
+            br#"calc errs on A1, which the input doesn't state, and its variant shares the gap.
+-- in/calc/error --
+A1: unexpected "-"
+-- gaps --
+calc/rust A negative number is valid. Waits on sheets#3.
+variant/* calc/rust A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and calc errs on A1 as on the base.
+-- variant/doubled/in/calc/out/b.txt --
+b1 is twice a1
+"#,
+            "a base whose gap its variant shares",
+        );
+        let r = s.update("ladder-input-fault", &only);
+        s.passes(&r);
+        s.edit(
+            shared,
+            "the base's input can't be judged now, and doubled errs as the base did",
+            |a| {
+                drop_sections("in/calc/error")(a);
+                insert("in/calc/input-fault", "the view has no sheet/ tree\n", "gaps")(a);
+                insert("variant/doubled/delete", "calc/input-fault\n", "variant/doubled/in/")(a);
+                insert(
+                    "variant/doubled/in/calc/error",
+                    "A1: unexpected \"-\"\n",
+                    "variant/doubled/in/",
+                )(a);
+            },
+        );
+        let before = s.files_of(shared);
+        for update in [false, true] {
+            let r = s.run("", "ladder-input-fault", update, &only);
+            s.fails(
+                &r,
+                &["calc says the input can't be judged: reading the view: the view has no sheet/ tree"],
+            );
+            s.result(&r, "script/shared/variant/doubled/calc", Status::Pass);
+            s.lacks(&r, &["the base's failure"]);
+        }
+        s.same_files(shared, &before);
         s.done();
     });
 }

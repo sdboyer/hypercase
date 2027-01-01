@@ -1837,10 +1837,11 @@ impl AnInput {
     /// test, where the case's test failed with the base's failure, byte
     /// for byte, and didn't panic. Where the case's test didn't run, `out`
     /// being none or having no T, as where the input stopped before it or
-    /// its probe skipped it, failed or panicked, the case's committed files
-    /// and the base's say how they failed, as [`cases::marks`] reads them,
-    /// so that the run, like everything that reads the archive, takes the
-    /// case as marked. Go: mark.
+    /// its probe skipped it, failed or panicked, or where its run said the
+    /// input can't be judged, which the caller passes as none, the case's
+    /// committed files and the base's say how they failed, as
+    /// [`cases::marks`] reads them, so that the run, like everything that
+    /// reads the archive, takes the case as marked. Go: mark.
     pub(crate) fn mark(&self, test: &str, out: Option<&Called>) -> Option<&Gap> {
         if let Some(g) = self.gap(test) {
             return Some(g);
@@ -1881,9 +1882,9 @@ impl AnInput {
     /// where the input's case's test ran in this run and failed, or the
     /// failure file the input commits for the case where its test didn't
     /// run, as under a filter that leaves the case out, or where the input
-    /// stopped before it or its probe said no or panicked. A case whose
-    /// committed files are its run's commits its run's failure. Go:
-    /// failure.
+    /// stopped before it or its probe said no or panicked, or where its run
+    /// said the input can't be judged. A case whose committed files are its
+    /// run's commits its run's failure. Go: failure.
     pub(crate) fn failure(&self, test: &str) -> Option<Vec<u8>> {
         let seen = self.seen.borrow();
         if seen.ran.contains(test) {
@@ -1929,18 +1930,19 @@ impl AnInput {
     }
 
     /// Records how a test's case ran: whether its test ran, its failure if
-    /// it failed, and whether it panicked. Go: the assignments of c.ran,
-    /// c.failures and c.panics in runCase.
-    fn ran(&self, test: &str, out: &Called) {
+    /// it failed, and whether it panicked. A run whose input can't be
+    /// judged, `fault`, records none of them, as a case that ran nothing.
+    /// Go: the assignments of c.ran, c.failures and c.panics in runCase.
+    fn ran(&self, test: &str, out: &Called, fault: bool) {
         let mut seen = self.seen.borrow_mut();
-        put(&mut seen.ran, test, out.t.is_some());
+        put(&mut seen.ran, test, out.t.is_some() && !fault);
         if let Some(t) = &out.t {
             let st = t.st();
-            if st.failed {
+            if st.failed && !fault {
                 seen.failures.insert(test.to_owned(), st.failure());
             }
         }
-        put(&mut seen.panics, test, out.panicked && !out.in_probe);
+        put(&mut seen.panics, test, out.panicked && !out.in_probe && !fault);
     }
 
     /// The directory of a test's files in the input, which a message names
@@ -2771,10 +2773,13 @@ impl Runner {
                 Rc::new(run_t(&tt, |tt, _| run(tt, &*input)))
             }
         };
-        c.ran(&test.name, &out);
+        // A run whose input can't be judged tells nothing of how the case
+        // fails: its committed files tell, as for a case that ran nothing.
+        let fault = input_fault(&out);
+        c.ran(&test.name, &out, fault);
         // A variant/* line of the base's marks the case by how its test
         // failed, which only its run tells.
-        let gap = c.mark(&test.name, Some(&out));
+        let gap = c.mark(&test.name, if fault { None } else { Some(&*out) });
         let marked = gap.is_some();
         c.by_shared(&test.name, gap);
         let marked_with_files = cf.marked_with_files(marked);
@@ -2795,7 +2800,7 @@ impl Runner {
             }
             _ => self.verdict(&self.hooks, &mut ns, c, test, &input, &from, &out, None),
         };
-        if input_fault(&out) {
+        if fault {
             // The input can't be judged, as the verdict's note says: the
             // case has nothing to compare, and a gap that marks it changes
             // nothing.
@@ -2966,12 +2971,17 @@ impl Runner {
         {
             ns.add(
                 NoteKind::Fault,
-                format!("{} says the input can't be judged: {err}", test.name),
+                format!(
+                    "{} says the input can't be judged: {}",
+                    test.name,
+                    indent(trim_newline(&err.to_string()), "  ")
+                ),
                 Closing::new("Fix the input.", nothing()),
             );
             // The faults of T and the test's panic are the code's, whatever
             // the input. Its failure is its verdict on an input it can't
-            // judge, which says nothing.
+            // judge, which says nothing, and the files it wrote come from
+            // that input, so none is checked.
             if let Some(t) = &out.t {
                 for f in &t.st().faults {
                     ns.add(

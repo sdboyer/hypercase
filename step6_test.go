@@ -236,10 +236,11 @@ func TestRenderError(t *testing.T) {
 // project's RenderError, Codes and Positions never receive the error, and
 // the test's verdict on it, as whether it states a flaw, isn't reported:
 // each test here fails on an error where the input states no flaw it reads.
-// What is the code's fault is reported: each fault of T, and the test's
-// panic. The update writes nothing for the case, and the cases
-// past the morphism stop there, as on any error. A faulted case's
-// committed files stay as they are, and no note names them.
+// Nor are the files it wrote checked. What is the code's fault is reported:
+// each fault of T, and the test's panic. A reason of more than one line is
+// indented under the note's first. The update writes nothing for the case,
+// and the cases past the morphism stop there, as on any error. A faulted
+// case's committed files stay as they are, and no note names them.
 func TestInputFault(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "input-fault")
@@ -253,7 +254,7 @@ func TestInputFault(t *testing.T) {
 		"flawed-fault": {noTree},
 		"gapped-fault": {noTree},
 		"noisy-fault": {
-			twoFiles,
+			"calc says the input can't be judged: reading the view: the view has two index files\n  and no sheet/ tree\nFix the input.",
 			"The test called Has with no flaw.",
 			"calc panicked too: calc panics",
 		},
@@ -264,7 +265,7 @@ func TestInputFault(t *testing.T) {
 		for _, a := range slices.Sorted(maps.Keys(faults)) {
 			s.fails(r, append([]string{"script/" + a + ": "}, faults[a]...)...)
 		}
-		s.lacks(r, "The project's", "received the input's fault", "failed", "gaps, line 1, marks the case")
+		s.lacks(r, "The project's", "received the input's fault", "failed", "gaps, line 1, marks the case", "a name the framework owns")
 		for _, a := range []string{"parse-fault", "flawed-fault", "gapped-fault"} {
 			s.contains(r, "script/"+a+": the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.")
 		}
@@ -297,6 +298,44 @@ func TestInputFault(t *testing.T) {
 		s.lacks(r, "out/parse/outcome")
 	}
 	s.sameFiles(parseFault, before)
+	s.done()
+}
+
+// TestInputFaultSharedGap: a base's run that says its input can't be
+// judged tells nothing of how its case fails, so a variant/* line of its
+// gaps marks each hand-written variant's case by the failure the base
+// commits, as where the base's case ran nothing.
+func TestInputFaultSharedGap(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "input-fault")
+	const shared = "testdata/script/shared.txtar"
+	only := "-test.run=TestCorpus/script/shared/"
+	s.write(shared, []byte(`calc errs on A1, which the input doesn't state, and its variant shares the gap.
+-- in/calc/error --
+A1: unexpected "-"
+-- gaps --
+calc/go A negative number is valid. Waits on sheets#3.
+variant/* calc/go A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and calc errs on A1 as on the base.
+-- variant/doubled/in/calc/out/b.txt --
+b1 is twice a1
+`), "a base whose gap its variant shares")
+	s.passes(s.update("ladder-input-fault", only))
+	s.edit(shared, "the base's input can't be judged now, and doubled errs as the base did", func(a *archive.Archive) {
+		drop("in/calc/error")(a)
+		insert("in/calc/input-fault", "the view has no sheet/ tree\n", "gaps")(a)
+		insert("variant/doubled/delete", "calc/input-fault\n", "variant/doubled/in/")(a)
+		insert("variant/doubled/in/calc/error", "A1: unexpected \"-\"\n", "variant/doubled/in/")(a)
+	})
+	before := s.filesOf(shared)
+	for _, update := range []bool{false, true} {
+		r := s.run("", "ladder-input-fault", update, only)
+		s.fails(r, "calc says the input can't be judged: reading the view: the view has no sheet/ tree")
+		s.contains(r, "--- PASS: TestCorpus/script/shared/variant/doubled/calc")
+		s.lacks(r, "the base's failure")
+	}
+	s.sameFiles(shared, before)
 	s.done()
 }
 

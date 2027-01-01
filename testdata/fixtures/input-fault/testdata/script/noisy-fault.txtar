@@ -1,8 +1,11 @@
-calc finds two files where it reads one, and writes that as the input's fault, but its run also fails, misuses T, and panics.
+calc finds two index files and no sheet/ tree, and writes that as the input's fault, but its run also fails, writes a file named outcome, misuses T, and panics.
 -- in/calc/errorf --
 calc gives up
 -- in/calc/has-none --
 -- in/calc/input-fault --
 the view has two index files
+and no sheet/ tree
+-- in/calc/out/outcome --
+passed
 -- in/calc/panic --
 calc panics
