@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -87,7 +87,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
 PASS
 $ edit testdata/hypercase/go/_top/registry.json  # drop parse's path from export, by hand
 $ edit testdata/hypercase/go/b/registry.json  # drop parse's path from export, by hand
-$ rm testdata/.hypercase.lock  # the lock, which the update takes to write the files of an archive's cases
+$ rm testdata/.hypercase.lock  # the lock, which the update takes to write the files of an archive's hypercases
 # testdata/export moves to shared/, and a symbolic link to ../shared/export.d takes its place
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     testdata/ holds no symbolic links: testdata/export is one, so the update wrote nothing.
@@ -101,7 +101,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
           testdata/hypercase/go/b/registry.json: the morphism parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order
         The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the corpus check cases can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.
+    the corpus check hypercases can't read its hypercases yet: the run refuses registries of the module-root corpus, and says why of each.
         The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.
     what ran, in order:
         import ran
@@ -139,7 +139,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- SKIP: TestCorpus/checks/cases
+        --- SKIP: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -225,7 +225,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ go test  # strip-a
     what ran, in order:
@@ -264,7 +264,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ go test ./b  # strip-b
     what ran, in order:

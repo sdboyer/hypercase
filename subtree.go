@@ -26,7 +26,7 @@ import (
 // directories of the repository on disk, as subtree.Read reads them. It
 // reads an archive's packed file in the run's own harness directory once,
 // and keeps what it read: a run reads it for the root-package check, its
-// stale step, its cases' inputs and its corpus checks, so without it the
+// stale step, its hypercases' inputs and its corpus checks, so without it the
 // run would read each packed file once for each. It reads an archive's
 // packed file in another package's harness directory afresh each time, as
 // that package's update may write it whenever the run lets go of the
@@ -344,7 +344,7 @@ func (r *runner) ownersOf(corpus string) []introot.RepoDir {
 }
 
 // ownedBy reports whether the package in o owns what the member m, of the
-// corpus, is a file of, for the run to read: a case's file or a product's
+// corpus, is a file of, for the run to read: a hypercase's file or a product's
 // of a file morphism the package uses, or the inputs of the variant of a
 // perturbation it uses.
 func (r *runner) ownedBy(corpus string, m archive.Member, o introot.RepoDir) bool {
@@ -385,7 +385,7 @@ type staleEntry struct{ path, why, file string }
 // directory or packed file it can't read fails the run too, and it goes
 // on with the rest, so an update still deletes what else is stale.
 //
-// It runs before any case does, so no write of the update is in flight in
+// It runs before any hypercase does, so no write of the update is in flight in
 // the harness directory while it deletes.
 func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 	t.Helper()
@@ -518,7 +518,7 @@ func declined(name string) bool {
 
 // noPlace says what a harness directory has, in a message about a file it
 // has no place for.
-const noPlace = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's cases in its packed file, <corpus>/<archive>.hypercase"
+const noPlace = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's hypercases in its packed file, <corpus>/<archive>.hypercase"
 
 // staleArchives finds the stale entries, the files the layout has no place
 // for, the members it has no place for and the temp files under the

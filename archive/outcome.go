@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// OutcomeFile is the name of a case's outcome, in its test's directory:
+// OutcomeFile is the name of a hypercase's outcome, in its test's directory:
 // out/<test>/<lang>/outcome, and the same under a variant's prefix.
 const OutcomeFile = "outcome"
 
@@ -37,25 +37,25 @@ const (
 	readsKey = "reads"
 )
 
-// An Outcome is a case's outcome, as its outcome file holds it: the test's
-// verdict on the case, with the codes of the error the case wrote and the
+// An Outcome is a hypercase's outcome, as its outcome file holds it: the test's
+// verdict on the hypercase, with the codes of the error the hypercase wrote and the
 // flaws its input states that its test read.
 type Outcome struct {
 	// State is one of [States].
 	State string
 	// Detail is what follows the state: a classifier's detail, for a passed
-	// or a failed case; the morphism where the input stopped, for a
-	// stopped one; the probe's reason, for a skipped one. A panicked case
+	// or a failed hypercase; the morphism where the input stopped, for a
+	// stopped one; the probe's reason, for a skipped one. A panicked hypercase
 	// has none.
 	Detail string
-	// Codes are the codes of the error a passed or a failed case wrote,
+	// Codes are the codes of the error a passed or a failed hypercase wrote,
 	// as the project's Codes gives them, sorted byte by byte, each once.
 	// Every other state has none.
 	Codes []string
-	// Reads are the flaws the case's input states that its test read, by
+	// Reads are the flaws the hypercase's input states that its test read, by
 	// name, sorted byte by byte, each once. A flaw the input doesn't state
 	// is none of them, whether or not the test read it. A stopped or a
-	// skipped case ran nothing, and has none.
+	// skipped hypercase ran nothing, and has none.
 	Reads []string
 }
 

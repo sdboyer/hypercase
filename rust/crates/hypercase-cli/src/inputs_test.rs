@@ -13,10 +13,10 @@ use crate::page_test::{change, holds, lacks, perturbation};
 use crate::ranks_test::product_registry;
 use crate::strip_test::go_test;
 
-/// The sections of a case of the Go test named `test`, under the input
+/// The sections of a hypercase of the Go test named `test`, under the input
 /// prefix given: its inputs file, with the maps given, its outcome, and its
-/// files. Go: caseOf.
-pub(crate) fn case_of(
+/// files. Go: hypercaseOf.
+pub(crate) fn hypercase_of(
     prefix: &str,
     test: &str,
     outcome: &str,
@@ -69,10 +69,10 @@ pub(crate) fn file_map(path: &str, ranges: Vec<Range>) -> File {
 /// overlay, a perturbation's variant's own inputs, a file morphism's
 /// product and a variant's product.
 ///
-/// Lines that may not be the ones the case read carry a note: past a file
-/// morphism whose case a gap marks while it has committed files, in
+/// Lines that may not be the ones the hypercase read carry a note: past a file
+/// morphism whose hypercase a gap marks while it has committed files, in
 /// the base, a variant or a perturbation's variant. A gap that marks a morphism's
-/// case the revision doesn't have gives no note. A range into a section the
+/// hypercase the revision doesn't have gives no note. A range into a section the
 /// archive doesn't contain, or past its last line, is a problem at its
 /// revision, and the page shows no lines of it. The text list shows no
 /// lines.
@@ -97,7 +97,7 @@ fn test_input_lines() {
             "later",
             both(format!(
                 "An input.\n{W4}{}",
-                case_of(
+                hypercase_of(
                     "",
                     "calc",
                     "passed",
@@ -111,7 +111,7 @@ fn test_input_lines() {
             [
                 format!(
                     "An input.\n{W4}{}",
-                    case_of(
+                    hypercase_of(
                         "",
                         "calc",
                         "passed",
@@ -121,7 +121,7 @@ fn test_input_lines() {
                 ),
                 format!(
                     "An input.\n{W4}{}",
-                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![])])
+                    hypercase_of("", "calc", "passed", &out("1\n"), &[std(vec![])])
                 ),
             ],
         ),
@@ -130,11 +130,11 @@ fn test_input_lines() {
             [
                 format!(
                     "An input.\n-- in/sheet/A1 --\n1\n2\n{}",
-                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])])
+                    hypercase_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])])
                 ),
                 format!(
                     "An input.\n-- in/sheet/A1 --\n1\n3\n{}",
-                    case_of("", "calc", "passed", &out("2\n"), &[std(vec![a1(0, 0)])])
+                    hypercase_of("", "calc", "passed", &out("2\n"), &[std(vec![a1(0, 0)])])
                 ),
             ],
         ),
@@ -143,11 +143,11 @@ fn test_input_lines() {
             [
                 format!(
                     "An input.\n{W4}{}",
-                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(1, 2)])])
+                    hypercase_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(1, 2)])])
                 ),
                 format!(
                     "An input.\n{W4}{}",
-                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(2, 3)])])
+                    hypercase_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(2, 3)])])
                 ),
             ],
         ),
@@ -156,11 +156,11 @@ fn test_input_lines() {
             [
                 format!(
                     "An input.\n-- in/sheet/A1 --\nw\nx\n{}",
-                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(2, 2)])])
+                    hypercase_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(2, 2)])])
                 ),
                 format!(
                     "An input.\n-- in/sheet/A1 --\nv\nw\nx\n{}",
-                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(3, 3)])])
+                    hypercase_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(3, 3)])])
                 ),
             ],
         ),
@@ -168,14 +168,14 @@ fn test_input_lines() {
             "all",
             both(format!(
                 "An input.\n{W4}{}",
-                case_of("", "calc", "passed", &out("V\n"), &[all("stdout.txt")])
+                hypercase_of("", "calc", "passed", &out("V\n"), &[all("stdout.txt")])
             )),
         ),
         (
             "allerr",
             both(format!(
                 "An input.\n{W4}{}",
-                case_of(
+                hypercase_of(
                     "",
                     "calc",
                     "failed\ncodes S201",
@@ -188,15 +188,15 @@ fn test_input_lines() {
             "none",
             both(format!(
                 "An input.\n{W4}{}",
-                case_of("", "calc", "passed", &out("V\n"), &[std(vec![])])
+                hypercase_of("", "calc", "passed", &out("V\n"), &[std(vec![])])
             )),
         ),
         (
             "overlay",
             both(format!(
                 "An input.\n-- in/sheet/A1 --\n1\n{}-- variant/v/about --\nA variant.\n-- variant/v/in/sheet/A1 --\n2\n{}",
-                case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])]),
-                case_of(
+                hypercase_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])]),
+                hypercase_of(
                     "variant/v/",
                     "calc",
                     "passed",
@@ -209,8 +209,8 @@ fn test_input_lines() {
             "owned",
             both(format!(
                 "An input.\n-- in/sheet/A1 --\n1\n{}-- perturbation/t/go/in/sheet/A1 --\n=A1\n{}",
-                case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])]),
-                case_of(
+                hypercase_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])]),
+                hypercase_of(
                     "perturbation/t/go/",
                     "calc",
                     "passed",
@@ -224,11 +224,11 @@ fn test_input_lines() {
             [
                 format!(
                     "An input.\n{W4}{}",
-                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(1, 1)])])
+                    hypercase_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(1, 1)])])
                 ),
                 format!(
                     "An input.\n{W4}{}",
-                    case_of(
+                    hypercase_of(
                         "",
                         "calc",
                         "passed",
@@ -239,21 +239,21 @@ fn test_input_lines() {
             ],
         ),
     ];
-    // A CSV's case past its import reads the product import makes, which
+    // A CSV's hypercase past its import reads the product import makes, which
     // its inputs file names without the language.
     let csv = |prefix: &str, gap: &str| {
         let (input, _) = split_input(prefix);
         let via = format!("{prefix}via/import/go/sheet/A1");
         format!(
             "-- {prefix}in/csv/data --\na\n{gap}{}-- {via} --\n4\n{}",
-            case_of(
+            hypercase_of(
                 prefix,
                 "import",
                 "passed",
                 &[],
                 &[file_map("via/import/sheet/A1", vec![])]
             ),
-            case_of(
+            hypercase_of(
                 prefix,
                 "calc",
                 "passed",
@@ -307,13 +307,13 @@ fn test_input_lines() {
                 csv("perturbation/t/go/", "")
             )),
         ),
-        // A gap marks import's case, and the archive has its product
-        // but no outcome, so no such case.
+        // A gap marks import's hypercase, and the archive has its product
+        // but no outcome, so no such hypercase.
         (
             "unborn",
             both(format!(
                 "A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport/go Waits on sheets#4.\n-- via/import/go/sheet/A1 --\n4\n{}",
-                case_of(
+                hypercase_of(
                     "",
                     "calc",
                     "passed",
@@ -480,7 +480,7 @@ fn test_input_lines() {
 
     let gap_note = |morphism: &str| {
         format!(
-            r#"<p class="note">The case of {morphism} that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what {morphism} makes now, and they may not be the lines this case read.</p></div>"#
+            r#"<p class="note">The hypercase of {morphism} that makes these lines has committed files, and a gap marks it, so they stay as committed while the hypercases past it run on what {morphism} makes now, and they may not be the lines this hypercase read.</p></div>"#
         )
     };
     let one4 = r#"<span class="ctx">   1  4</span></pre>"#;
@@ -584,9 +584,9 @@ fn test_input_lines() {
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     const X: &str =
         "testdata/sheet/bad.txtar, out/calc/inputs: the inputs file maps stdout.txt to ";
-    const UNBORN_CASE: &str = "    testdata/csv/unborn.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n";
+    const UNBORN_HYPERCASE: &str = "    testdata/csv/unborn.txtar, via/import/: the archive commits a product and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.\n";
     let want = format!(
-        "problems\n  at {}\n{UNBORN_CASE}    {X}in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n    {X}in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n  at {}\n{UNBORN_CASE}",
+        "problems\n  at {}\n{UNBORN_HYPERCASE}    {X}in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n    {X}in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n  at {}\n{UNBORN_HYPERCASE}",
         c[1], c[0]
     );
     assert!(
@@ -598,7 +598,7 @@ fn test_input_lines() {
 
 /// Go: TestInputsOutputUnderVia. An output of a test that is no file
 /// morphism, at a path under via/ and its test's name, as a file of a
-/// product is, is the case's output, and its inputs file maps it by that
+/// product is, is the hypercase's output, and its inputs file maps it by that
 /// path: the report finds no problem in the map, and shows the output's
 /// ranges. No test registers such an output, but an archive may commit one
 /// from before hypercase refused it.
@@ -607,7 +607,7 @@ fn test_inputs_output_under_via() {
     let arc = |v: &str| {
         format!(
             "A sheet.\n-- in/sheet/A1 --\nw\nx\n{}",
-            case_of(
+            hypercase_of(
                 "",
                 "calc",
                 "passed",
@@ -651,7 +651,7 @@ fn test_inputs_output_under_via() {
 /// names of other files of the product were written before registry format
 /// 22: via/import/go/sheet/A1 names go/sheet/A1 now, and named sheet/A1
 /// then. The report reads such a name only as it is written now, as a file
-/// of the case and as a range's section alike, and finds no problem in it.
+/// of the hypercase and as a range's section alike, and finds no problem in it.
 #[test]
 fn test_inputs_named_two_ways() {
     let mut reg = product_registry();
@@ -666,7 +666,7 @@ fn test_inputs_named_two_ways() {
     let arc = |product: Range, calc: Range| {
         format!(
             "A CSV.\n-- in/csv/data --\na\n{}-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n{}",
-            case_of(
+            hypercase_of(
                 "",
                 "import",
                 "passed",
@@ -676,7 +676,7 @@ fn test_inputs_named_two_ways() {
                     file_map("via/import/sheet/A1", vec![lines("in/csv/data", 1, 1)]),
                 ]
             ),
-            case_of(
+            hypercase_of(
                 "",
                 "calc",
                 "passed",
@@ -733,7 +733,7 @@ fn test_inputs_named_two_ways_past_end() {
     let out = [("stdout.txt", "4\n")];
     let arc = format!(
         "A CSV.\n-- in/csv/data --\na\n{}-- via/import/go/go/sheet/A1 --\n5\n-- via/import/go/sheet/A1 --\n4\n4\n{}",
-        case_of(
+        hypercase_of(
             "",
             "import",
             "passed",
@@ -743,7 +743,7 @@ fn test_inputs_named_two_ways_past_end() {
                 file_map("via/import/sheet/A1", vec![lines("in/csv/data", 1, 1)]),
             ]
         ),
-        case_of(
+        hypercase_of(
             "",
             "calc",
             "passed",
@@ -773,13 +773,13 @@ fn test_inputs_named_two_ways_past_end() {
     assert_eq!(text, want, "the text list");
 }
 
-/// Go: TestInputsNamedWithLanguage. A case a gap marks keeps its inputs
+/// Go: TestInputsNamedWithLanguage. A hypercase a gap marks keeps its inputs
 /// file, as no update rewrites it, and one written before registry format
-/// 22 names sections with a language in the name: a file of the case's own
+/// 22 names sections with a language in the name: a file of the hypercase's own
 /// product, a range into a product, in the base and in a perturbation's
 /// variant, and a range into a perturbation's variant's own inputs. Each
 /// such name is a problem at its revision, which says so, and how to name
-/// it, and the case's file it names is no second problem.
+/// it, and the hypercase's file it names is no second problem.
 #[test]
 fn test_inputs_named_with_language() {
     let mut reg = product_registry();
@@ -789,15 +789,15 @@ fn test_inputs_named_with_language() {
     let std = |section: &str| file_map("stdout.txt", vec![lines(section, 0, 0)]);
     let arc = format!(
         "A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport/go Waits on sheets#4.\ncalc/go Waits on sheets#5.\nperturbation/t/go import/go Waits on sheets#4.\nperturbation/t/go calc/go Waits on sheets#5.\n{}-- via/import/go/sheet/A1 --\n4\n{}-- perturbation/t/go/in/csv/data --\nb\n{}-- perturbation/t/go/via/import/go/sheet/A1 --\n4\n{}",
-        case_of(
+        hypercase_of(
             "",
             "import",
             "passed",
             &[],
             &[file_map("via/import/go/sheet/A1", vec![])]
         ),
-        case_of("", "calc", "passed", &out, &[std("via/import/go/sheet/A1")]),
-        case_of(
+        hypercase_of("", "calc", "passed", &out, &[std("via/import/go/sheet/A1")]),
+        hypercase_of(
             "perturbation/t/go/",
             "import",
             "passed",
@@ -807,7 +807,7 @@ fn test_inputs_named_with_language() {
                 vec![lines("perturbation/t/go/in/csv/data", 1, 1)]
             )]
         ),
-        case_of(
+        hypercase_of(
             "perturbation/t/go/",
             "calc",
             "passed",
@@ -828,10 +828,10 @@ fn test_inputs_named_with_language() {
         .collect();
     let g = Repo::new();
     let c = revisions(&g, &revs);
-    const FIX: &str = " An update doesn't rewrite the inputs file of a case a gap marks: in the inputs file, name the ";
+    const FIX: &str = " An update doesn't rewrite the inputs file of a hypercase a gap marks: in the inputs file, name the ";
     const X: &str = "    testdata/csv/x.txtar, ";
     let problems = format!(
-        "{X}out/import/inputs: the inputs file maps via/import/go/sheet/A1, which names the case's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it.{FIX}file via/import/sheet/A1.\n\
+        "{X}out/import/inputs: the inputs file maps via/import/go/sheet/A1, which names the hypercase's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it.{FIX}file via/import/sheet/A1.\n\
          {X}out/calc/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section via/import/sheet/A1.\n\
          {X}perturbation/t/out/import/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/in/csv/data.\n\
          {X}perturbation/t/out/calc/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/via/import/sheet/A1.\n"

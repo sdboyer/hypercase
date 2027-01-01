@@ -43,12 +43,12 @@ use super::morphisms::{morphism_outputs, steer_morphism};
 use super::{Registered, project};
 use super::{judge_err, judge_result};
 
-/// The longest chain a topology has. On a case's path, a closing tells
+/// The longest chain a topology has. On a hypercase's path, a closing tells
 /// apart the morphism that fails, F, the last file morphism at or before
 /// it, R, which the update reruns, the file morphism whose committed
 /// product the scenario edits, E, the last file morphism, L, and the last
-/// one the case's package doesn't own, U. Chains of up to four morphisms
-/// stand them, and the case, in every order but the eight that
+/// one the hypercase's package doesn't own, U. Chains of up to four morphisms
+/// stand them, and the hypercase, in every order but the eight that
 /// ORDERS_PAST_MAX_CHAIN lists, which take five morphisms, and the
 /// self-test of the orders checks that the grids give each of the others.
 /// Go: maxChain.
@@ -503,10 +503,10 @@ impl Topology {
 /// Every chain of one to [`MAX_CHAIN`] morphisms, crossed with every
 /// assignment of its file morphisms and list to a and b in which a owns
 /// one at least, with a owning every stage. A stage's owner moves only the
-/// stage's own case: a package runs the stages on its tests' paths in both
+/// stage's own hypercase: a package runs the stages on its tests' paths in both
 /// runs, owned or used, where it reads a file morphism's committed product
 /// in a normal run unless it owns the morphism. And where b owns a stage,
-/// swapping a and b gives a topology here in which a does, whose cases
+/// swapping a and b gives a topology here in which a does, whose hypercases
 /// stand to the file morphisms' owners as the stage's did. Go: topologies.
 pub fn topologies() -> Vec<Topology> {
     let mut chains = vec![String::new()];

@@ -42,5 +42,5 @@ var evaluate = hypercase.Suite[fs.FS]{
 	},
 }
 
-// Runs every case registered in this package.
+// Runs every hypercase registered in this package.
 func TestCorpus(t *testing.T) { hypercase.Test(t) }

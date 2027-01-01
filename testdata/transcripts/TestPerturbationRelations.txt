@@ -1,49 +1,49 @@
 $ go test  # tr-own-unlisted
     the package owns the perturbation upper, and the corpus type hypercase_test.Script lists no perturbation of that name.
         List the perturbation in the type's Perturbations, or remove it from hypercase.Own.
-    No case runs until the registrations agree.
+    No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-own-no-type
     the package owns the perturbation looped, of the corpus type hypercase_test.Script, and registers no such corpus type.
         Register the corpus type, which lists the perturbation in its Perturbations.
-    No case runs until the registrations agree.
+    No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-own-differs
     the package owns a perturbation named looped that differs from the one the corpus type hypercase_test.Script lists.
         Own the declaration the type lists: declare the perturbation once, and use that declaration in both places.
-    No case runs until the registrations agree.
+    No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-unregistered-gives
     the perturbation looped, of the corpus type hypercase_test.Script, gives circular, and the package registers no flaw of that name.
         Register the flaw, or remove it from looped's Gives.
-    No case runs until the registrations agree.
+    No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-unregistered-keeps
     the perturbation upper, of the corpus type hypercase_test.Script, keeps circular, and the package registers no flaw of that name.
         Register the flaw, or remove it from upper's Keeps.
-    No case runs until the registrations agree.
+    No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-other-description
     the perturbation upper, of the corpus type hypercase_test.Script, keeps a flaw named circular, which the package registers with another description.
         Keep one declaration of circular, with one description: register it, and list it in upper's Keeps.
-    No case runs until the registrations agree.
+    No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-other-gives
     the perturbation looped, of the corpus type hypercase_test.Script, gives a flaw named circular, which the package registers with another description.
         Keep one declaration of circular, with one description: register it, and list it in looped's Gives.
-    No case runs until the registrations agree.
+    No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]

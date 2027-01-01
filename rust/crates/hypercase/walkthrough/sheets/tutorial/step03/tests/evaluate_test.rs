@@ -42,7 +42,7 @@ fn evaluate() -> RawSuite {
     .raw(Name::new("sheet"))
 }
 
-// Runs every case registered in this package.
+// Runs every hypercase registered in this package.
 fn main() {
     hypercase::main(registration)
 }

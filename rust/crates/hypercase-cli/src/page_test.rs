@@ -29,7 +29,7 @@ pub(crate) fn section<'p>(page: &'p str, start: &str, end: &str) -> &'p str {
     &page[i..i + j]
 }
 
-/// The head of an input's row in a corpus's matrix, and its cases, one per
+/// The head of an input's row in a corpus's matrix, and its hypercases, one per
 /// test. Go: matrixRow.
 #[track_caller]
 pub(crate) fn matrix_row<'p>(page: &'p str, corpus: &str, name: &str) -> (&'p str, Vec<&'p str>) {
@@ -48,7 +48,7 @@ pub(crate) fn matrix_row<'p>(page: &'p str, corpus: &str, name: &str) -> (&'p st
     (head, parts.collect())
 }
 
-/// The entry in the ranked changes of a case of the Go test named `test`.
+/// The entry in the ranked changes of a hypercase of the Go test named `test`.
 /// Go: change.
 #[track_caller]
 pub(crate) fn change<'p>(page: &'p str, name: &str, test: &str) -> &'p str {
@@ -140,7 +140,7 @@ fn test_page() {
 }
 
 /// Go: TestPageMatrix. The page shows the matrix of each corpus at b: its
-/// tests, its inputs, and each case's outcome, with the cases that changed
+/// tests, its inputs, and each hypercase's outcome, with the hypercases that changed
 /// marked by how. An input only at a is not in it.
 #[test]
 fn test_page_matrix() {
@@ -174,38 +174,42 @@ fn test_page_matrix() {
     ];
     assert_eq!(rows, want, "the matrix's rows");
 
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/loop");
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/loop");
     holds(
         "loop's calc",
-        cases[0],
+        hypercases[0],
         &[
-            r#"class="case s-passed bytes-changed""#,
+            r#"class="hypercase s-passed bytes-changed""#,
             "passed; codes S201",
         ],
     );
     holds(
         "loop's evaluate",
-        cases[1],
-        &[r#"class="case s-stopped""#, "stopped resolve"],
+        hypercases[1],
+        &[r#"class="hypercase s-stopped""#, "stopped resolve"],
     );
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/div");
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/div");
     holds(
         "div's evaluate",
-        cases[1],
+        hypercases[1],
         &[
-            r#"class="case s-passed outcome-changed""#,
+            r#"class="hypercase s-passed outcome-changed""#,
             "passed div-zero",
         ],
     );
-    holds("div's format", cases[2], &[r#"class="case s-empty""#]);
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/ratio");
+    holds(
+        "div's format",
+        hypercases[2],
+        &[r#"class="hypercase s-empty""#],
+    );
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/ratio");
     holds(
         "ratio's parse",
-        cases[3],
-        &[r#"class="case s-passed appeared""#],
+        hypercases[3],
+        &[r#"class="hypercase s-passed appeared""#],
     );
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/twice");
-    lacks("twice's calc", cases[0], &["changed", "appeared"]);
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/twice");
+    lacks("twice's calc", hypercases[0], &["changed", "appeared"]);
     lacks("the matrix", m, &["sheet/blank"]);
     holds(
         "the matrix",
@@ -491,21 +495,21 @@ fn test_page_perturbation_flaws() {
     }
 }
 
-/// Go: TestPageGaps. Each gap is shown on the case it marks, linked to its
-/// issue, and marks as a known gap a case the run runs and judges failed,
+/// Go: TestPageGaps. Each gap is shown on the hypercase it marks, linked to its
+/// issue, and marks as a known gap a hypercase the run runs and judges failed,
 /// but not one whose test passed, a gap that is closed, which the page
 /// marks as one the run fails, as it marks one that panicked. A base's gap
-/// marks the base's case, never a variant's, and a perturbation's gap, in
-/// its base's gaps, marks the perturbation's variant's case.
+/// marks the base's hypercase, never a variant's, and a perturbation's gap, in
+/// its base's gaps, marks the perturbation's variant's hypercase.
 #[test]
 fn test_page_gaps() {
     let (g, a, b) = sheets();
     let page = ok(&g, "step09", &["report", &a, &b]);
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/negative");
-    lacks("negative's evaluate", cases[1], &["fails"]);
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/negative");
+    lacks("negative's evaluate", hypercases[1], &["fails"]);
     holds(
         "negative's evaluate",
-        cases[1],
+        hypercases[1],
         &[
             "known gap",
             r#"<div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>"#,
@@ -513,63 +517,63 @@ fn test_page_gaps() {
     );
     holds(
         "negative's calc",
-        cases[0],
+        hypercases[0],
         &[
-            r#"class="case s-empty""#,
+            r#"class="hypercase s-empty""#,
             r#"<div class="gap">A negative number is valid. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>"#,
         ],
     );
-    lacks("negative's calc", cases[0], &["known gap"]);
-    lacks("negative's format", cases[2], &["gap"]);
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/negative/variant/positive");
+    lacks("negative's calc", hypercases[0], &["known gap"]);
+    lacks("negative's format", hypercases[2], &["gap"]);
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/negative/variant/positive");
     holds(
         "negative/variant/positive's evaluate",
-        cases[1],
-        &[r#"class="case s-passed""#],
+        hypercases[1],
+        &[r#"class="hypercase s-passed""#],
     );
     lacks(
         "negative/variant/positive's evaluate",
-        cases[1],
+        hypercases[1],
         &["known gap", "gap", "fails"],
     );
     holds(
         "negative/variant/positive's calc",
-        cases[0],
+        hypercases[0],
         &[
-            r#"class="case s-panicked fails""#,
+            r#"class="hypercase s-panicked fails""#,
             r#"<span class="badge fails">fails</span>"#,
         ],
     );
 
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/twice/perturbation/looped/go");
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/twice/perturbation/looped/go");
     holds(
         "twice/perturbation/looped's format",
-        cases[2],
+        hypercases[2],
         &[
-            r#"class="case s-passed fails""#,
+            r#"class="hypercase s-passed fails""#,
             r#"<span class="badge fails">fails</span>"#,
             r#"Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>."#,
         ],
     );
     lacks(
         "twice/perturbation/looped's format",
-        cases[2],
+        hypercases[2],
         &["known gap"],
     );
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/twice");
-    lacks("twice's format", cases[2], &["known gap", "gap"]);
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/twice/variant/cycle");
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/twice");
+    lacks("twice's format", hypercases[2], &["known gap", "gap"]);
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/twice/variant/cycle");
     lacks(
         "twice/variant/cycle's format",
-        cases[2],
+        hypercases[2],
         &["known gap", "gap"],
     );
 }
 
-/// Go: TestPageGapWithoutCase. A gap is shown on the case it marks
-/// even where the case, or its input, has no sections.
+/// Go: TestPageGapWithoutHypercase. A gap is shown on the hypercase it marks
+/// even where the hypercase, or its input, has no sections.
 #[test]
-fn test_page_gap_without_case() {
+fn test_page_gap_without_hypercase() {
     let g = Repo::new();
     let c = revisions(
         &g,
@@ -582,18 +586,18 @@ fn test_page_gap_without_case() {
         ],
     );
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/x/perturbation/doubled/go");
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/x/perturbation/doubled/go");
     holds(
         "x/perturbation/doubled's evaluate",
-        cases[1],
+        hypercases[1],
         &[
-            r#"class="case s-empty""#,
+            r#"class="hypercase s-empty""#,
             r#"Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>."#,
         ],
     );
     lacks(
         "x/perturbation/doubled's evaluate",
-        cases[1],
+        hypercases[1],
         &["known gap"],
     );
 }
@@ -661,7 +665,7 @@ fn test_page_two_trackers() {
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
-    let (head, cases) = matrix_row(&page, "sheet", "sheet/x");
+    let (head, hypercases) = matrix_row(&page, "sheet", "sheet/x");
     holds(
         "x's description",
         head,
@@ -671,14 +675,14 @@ fn test_page_two_trackers() {
     );
     holds(
         "x's calc",
-        cases[0],
+        hypercases[0],
         &[
             r#"<div class="gap">Waits on <a href="https://example.com/calc-lib/pull/4">calc-lib#4</a>.</div>"#,
         ],
     );
     holds(
         "x's evaluate",
-        cases[1],
+        hypercases[1],
         &[
             r#"<div class="gap">Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>, not other#6.</div>"#,
         ],

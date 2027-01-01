@@ -95,7 +95,7 @@ pub struct Registry {
     /// The package runs the root-package check for its corpus root. JSON:
     /// `rootPackage`.
     pub root_package: bool,
-    /// The project supplies Codes, which gives the outcome of each case
+    /// The project supplies Codes, which gives the outcome of each hypercase
     /// that wrote an error its codes. JSON: `codes`.
     pub codes: bool,
     /// The project supplies Positions, which finds where an error points:
@@ -253,7 +253,7 @@ pub struct Morphism {
     /// The package owns the morphism's test. JSON: `owned`.
     pub owned: bool,
     /// A file morphism: its product is a corpus type's input view, which each
-    /// case commits under `via/<name>/<lang>/`, beside the morphism's case's
+    /// hypercase commits under `via/<name>/<lang>/`, beside the morphism's hypercase's
     /// files under `out/<name>/<lang>/`. JSON: `file`.
     pub file: bool,
     /// The directories of the corpus types that reach the morphism's
@@ -293,7 +293,7 @@ pub struct Suite {
     pub probe: Option<bool>,
     /// JSON: `outputs`.
     pub outputs: Vec<Output>,
-    /// The suite's classifier, which refines its cases' outcomes, or
+    /// The suite's classifier, which refines its hypercases' outcomes, or
     /// `None`. JSON: `classifier`.
     pub classifier: Option<Classifier>,
 }
@@ -331,7 +331,7 @@ pub struct Check {
     pub cross_check: Option<CrossCheck>,
 }
 
-/// What a registered cross-check declares: that the cases of the tests it
+/// What a registered cross-check declares: that the hypercases of the tests it
 /// pairs commit the same files for every input.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
@@ -377,7 +377,7 @@ pub struct Predicate {
     pub paths: Vec<Path>,
 }
 
-/// What a hypothesis predicts of one test's cases. `p` and `anti_p` are
+/// What a hypothesis predicts of one test's hypercases. `p` and `anti_p` are
 /// outcomes on one line, as an outcome's line gives them less its reads,
 /// or "" for none.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -7,7 +7,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 )
 
-// TestHTMLChangeGap: a changed case that a gap marks shows the gap
+// TestHTMLChangeGap: a changed hypercase that a gap marks shows the gap
 // under the change, marked as a known gap, with its issue linked.
 func TestHTMLChangeGap(t *testing.T) {
 	r := &Report{Changes: []Change{{
@@ -79,9 +79,9 @@ func TestDiffLine(t *testing.T) {
 	}
 }
 
-// TestHTMLChangeGapLabel: a changed case's gap is labelled as the
-// view labels it: a closed gap where the case's test passed, which the run
-// fails until the gap is removed; a misplaced gap where the case ran
+// TestHTMLChangeGapLabel: a changed hypercase's gap is labelled as the
+// view labels it: a closed gap where the hypercase's test passed, which the run
+// fails until the gap is removed; a misplaced gap where the hypercase ran
 // nothing, which the run refuses; and a known gap otherwise.
 func TestHTMLChangeGapLabel(t *testing.T) {
 	for _, tt := range []struct {

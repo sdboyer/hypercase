@@ -3,7 +3,7 @@ $ go test  # judged
         echo: Does what the input's do/ tree says.
         echo failed:
           no error, and the input states one of circular, dangling
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/loop
@@ -16,7 +16,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
         echo: Does what the input's do/ tree says.
         echo failed:
           no error, and the input states one of circular, dangling
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/loop

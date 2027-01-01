@@ -2,8 +2,8 @@ $ go test  # concurrent
 === NAME  TestCorpus
     testdata/hypercase/go/_top/script/calm.hypercase/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-=== NAME  TestCorpus/checks/cases
-    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+=== NAME  TestCorpus/checks/hypercases
+    testdata/hypercase/go/_top/checks/hypercases.txt, the corpus check hypercases's findings, differs (-golden +got):
           script/gap/perturbation/looped/go shout/go: no outcome; the suite shout of .; states [circular]; files []
           script/gap/perturbation/upper/go echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
           script/gap/perturbation/upper/go shout/go: no outcome; the suite shout of .; states []; files []
@@ -28,33 +28,33 @@ $ go test  # concurrent
         echo: Does what the input's do/ tree says.
         echo failed:
           echo fails on purpose
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/fails/perturbation/looped/go/echo
     script/fails/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         echo: Does what the input's do/ tree says.
         echo failed:
           echo fails on purpose
         The variant states what looped gives, and each flaw it keeps that the base states. Here, that is circular.
-        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/fails/perturbation/upper/go/echo
     script/fails/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
         echo failed:
           echo fails on purpose
         The variant states what upper gives, and each flaw it keeps that the base states. Here, that is nothing.
-        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/gap/perturbation/looped/go/shout
     script/gap/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         shout: Does what the input's shout/ tree says.
         shout failed:
           shout fails here
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/gap/perturbation/upper/go/shout
     script/gap/perturbation/upper/go: Uppercases every file under do/out/.
         shout: Does what the input's shout/ tree says.
         shout failed:
           shout fails here
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/new/echo
     script/new: echo prints a1 new, and shout A1 NEW, and neither has its outputs committed yet.
         echo: Does what the input's do/ tree says.
@@ -121,7 +121,7 @@ $ go test  # concurrent
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/calm
             --- PASS: TestCorpus/script/calm/echo
@@ -193,36 +193,36 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # concurrent
         echo: Does what the input's do/ tree says.
         echo failed:
           echo fails on purpose
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/fails/perturbation/looped/go/echo
     script/fails/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         echo: Does what the input's do/ tree says.
         echo failed:
           echo fails on purpose
         The variant states what looped gives, and each flaw it keeps that the base states. Here, that is circular.
-        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/fails/perturbation/upper/go/echo
     script/fails/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
         echo failed:
           echo fails on purpose
         The variant states what upper gives, and each flaw it keeps that the base states. Here, that is nothing.
-        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/gap/perturbation/looped/go/shout
     script/gap/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         shout: Does what the input's shout/ tree says.
         shout failed:
           shout fails here
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/gap/perturbation/upper/go/shout
     script/gap/perturbation/upper/go: Uppercases every file under do/out/.
         shout: Does what the input's shout/ tree says.
         shout failed:
           shout fails here
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/calm
             --- PASS: TestCorpus/script/calm/echo
@@ -340,7 +340,7 @@ $ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/upper/out/sho
 passed
 $ cat testdata/hypercase/go/_top/script/new.hypercase/perturbation/upper/out/shout/values.txt
 A1 NEW
-$ cat testdata/hypercase/go/_top/checks/cases.txt
+$ cat testdata/hypercase/go/_top/checks/hypercases.txt
 script/calm echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
 script/calm shout/go: passed; the suite shout of .; states []; files [inputs outcome values.txt]
 script/calm/perturbation/looped/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
@@ -387,36 +387,36 @@ $ go test  # concurrent
         echo: Does what the input's do/ tree says.
         echo failed:
           echo fails on purpose
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/fails/perturbation/looped/go/echo
     script/fails/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         echo: Does what the input's do/ tree says.
         echo failed:
           echo fails on purpose
         The variant states what looped gives, and each flaw it keeps that the base states. Here, that is circular.
-        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/fails/perturbation/upper/go/echo
     script/fails/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
         echo failed:
           echo fails on purpose
         The variant states what upper gives, and each flaw it keeps that the base states. Here, that is nothing.
-        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/gap/perturbation/looped/go/shout
     script/gap/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         shout: Does what the input's shout/ tree says.
         shout failed:
           shout fails here
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 === NAME  TestCorpus/script/gap/perturbation/upper/go/shout
     script/gap/perturbation/upper/go: Uppercases every file under do/out/.
         shout: Does what the input's shout/ tree says.
         shout failed:
           shout fails here
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/calm
             --- PASS: TestCorpus/script/calm/echo

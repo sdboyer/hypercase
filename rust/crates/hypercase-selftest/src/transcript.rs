@@ -536,7 +536,7 @@ mod tests {
     }
 
     /// A variant's subtest is one level, though its name holds a slash,
-    /// and its cases are below it; a level up ends the levels below.
+    /// and its hypercases are below it; a level up ends the levels below.
     #[test]
     fn variants_nest() {
         let t = parse(concat!(

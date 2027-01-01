@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use jenny::fs::FileMode;
 
 use super::super::load::{
-    CaseAt, CaseKey, InputKey, OwnedTest, Snapshot, declare, declare_regs, load_harnessed, reg_at,
+    HypercaseAt, HypercaseKey, InputKey, OwnedTest, Snapshot, declare, declare_regs, load_harnessed, reg_at,
     unreadable,
 };
 use super::super::matrix::matrices;
@@ -26,7 +26,7 @@ use crate::internal::registry::{
 };
 use crate::internal::root::top_dir;
 use crate::internal::view::{
-    self, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff, MARK_FAILED,
+    self, Hypercase, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff, MARK_FAILED,
     MARK_GAP, MORPHISM, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
     UNPREDICTED, VariantPair,
 };
@@ -195,7 +195,7 @@ fn no_text(_: &[u8]) -> Text {
 /// Go: endStateTests. Tests of each kind a model has: declared, as a suite
 /// or a morphism, with or without error.txt among its outputs, with paths
 /// that have morphisms, paths that have none, or none recorded, and, for a
-/// suite, with a probe or without one; and named only by cases.
+/// suite, with a probe or without one; and named only by hypercases.
 fn end_state_tests() -> Vec<Test> {
     let mut tests = Vec::new();
     for kind in [SUITE, MORPHISM, ""] {
@@ -246,53 +246,53 @@ fn end_state_tests() -> Vec<Test> {
     tests
 }
 
-/// Go: endStateCases. One case of each outcome a test's cases take, each
+/// Go: endStateHypercases. One hypercase of each outcome a test's hypercases take, each
 /// of end_state_tests' test: each state, passed and failed with no code,
 /// one and two, stopped at a morphism on a path and by one on none, and
 /// passed with no code and with one twice over.
-fn end_state_cases() -> Vec<Case> {
-    let kase = |state: &str, codes: &[&str], detail: &str| Case {
+fn end_state_hypercases() -> Vec<Hypercase> {
+    let hc = |state: &str, codes: &[&str], detail: &str| Hypercase {
         test: "c/go".to_owned(),
         test_id: TestId::new("c", LANG.go),
         state: state.to_owned(),
         codes: strs(codes),
         detail: detail.to_owned(),
-        ..Case::default()
+        ..Hypercase::default()
     };
     vec![
-        kase(PASSED, &[], ""),
-        kase(PASSED, &[], ""),
-        kase(PASSED, &["S1"], ""),
-        kase(PASSED, &["S1"], ""),
-        kase(FAILED, &["S1", "S2"], ""),
-        kase(FAILED, &[], ""),
-        kase(STOPPED, &[], "p"),
-        kase(STOPPED, &[], "z"),
-        kase(SKIPPED, &[], "no formulas"),
-        kase(PANICKED, &[], ""),
+        hc(PASSED, &[], ""),
+        hc(PASSED, &[], ""),
+        hc(PASSED, &["S1"], ""),
+        hc(PASSED, &["S1"], ""),
+        hc(FAILED, &["S1", "S2"], ""),
+        hc(FAILED, &[], ""),
+        hc(STOPPED, &[], "p"),
+        hc(STOPPED, &[], "z"),
+        hc(SKIPPED, &[], "no formulas"),
+        hc(PANICKED, &[], ""),
     ]
 }
 
 /// Go: TestEndStatesGenerated. Over each test of end_state_tests, whether
-/// its project supplies codes or not, and each subset of end_state_cases,
-/// every case reaches exactly one end state, which counts exactly the cases
+/// its project supplies codes or not, and each subset of end_state_hypercases,
+/// every hypercase reaches exactly one end state, which counts exactly the hypercases
 /// that reach it, and no two end states are one; the states come in the
 /// order archive::STATES gives; every state the test's declaration
 /// predicts is listed, reached or not, on the basis the declaration gives
-/// it; and every state a case reaches that it doesn't is unpredicted, or,
+/// it; and every state a hypercase reaches that it doesn't is unpredicted, or,
 /// for a test no registry declares, reached.
 #[test]
 fn test_end_states_generated() {
     let place = |state: &str| STATES.iter().position(|s| *s == state);
     // Go's key: an end state's state, codes and morphism.
     let key = |es: &EndState| (es.state.clone(), es.codes.clone(), es.morphism.clone());
-    let reaches = |es: &EndState, kase: &Case| {
-        es.state == kase.state
-            && es.codes.join(" ") == kase.codes.join(" ")
-            && (kase.state != STOPPED
-                || es.morphism == TestId::new(&kase.detail, LANG.go).to_string())
+    let reaches = |es: &EndState, hc: &Hypercase| {
+        es.state == hc.state
+            && es.codes.join(" ") == hc.codes.join(" ")
+            && (hc.state != STOPPED
+                || es.morphism == TestId::new(&hc.detail, LANG.go).to_string())
     };
-    let all_cases = end_state_cases();
+    let all_hypercases = end_state_hypercases();
     for c in end_state_tests() {
         let declared = !c.kind.is_empty();
         let declares_error = c
@@ -306,7 +306,7 @@ fn test_end_states_generated() {
             .flat_map(|p| &p.morphisms)
             .collect();
         // The basis the declaration gives each state it predicts, by key,
-        // whether a case reaches it or not.
+        // whether a hypercase reaches it or not.
         let predicted = || {
             let mut m = BTreeMap::new();
             if !declared {
@@ -328,8 +328,8 @@ fn test_end_states_generated() {
             }
             m
         };
-        // The basis of a state some case reaches that the declaration
-        // doesn't list whatever the cases.
+        // The basis of a state some hypercase reaches that the declaration
+        // doesn't list whatever the hypercases.
         let basis = |es: &EndState, codes: bool| {
             if !declared {
                 return REACHED;
@@ -344,21 +344,21 @@ fn test_end_states_generated() {
             UNPREDICTED
         };
         for codes in [false, true] {
-            for subset in 0..1u32 << all_cases.len() {
-                let cases: Vec<Case> = all_cases
+            for subset in 0..1u32 << all_hypercases.len() {
+                let hypercases: Vec<Hypercase> = all_hypercases
                     .iter()
                     .enumerate()
                     .filter(|(i, _)| subset & (1 << i) != 0)
-                    .map(|(_, kase)| kase.clone())
+                    .map(|(_, hc)| hc.clone())
                     .collect();
-                let name = || format!("test {c:?}, codes {codes}, cases {cases:?}");
-                let got = end_states(&c, &cases, codes);
-                for kase in &cases {
-                    let n = got.iter().filter(|es| reaches(es, kase)).count();
+                let name = || format!("test {c:?}, codes {codes}, hypercases {hypercases:?}");
+                let got = end_states(&c, &hypercases, codes);
+                for hc in &hypercases {
+                    let n = got.iter().filter(|es| reaches(es, hc)).count();
                     assert_eq!(
                         n,
                         1,
-                        "{}: the case {kase:?} reaches {n} end states of {got:?}",
+                        "{}: the hypercase {hc:?} reaches {n} end states of {got:?}",
                         name()
                     );
                 }
@@ -371,13 +371,13 @@ fn test_end_states_generated() {
                         "{}: {k:?} is listed twice: {got:?}",
                         name()
                     );
-                    let n = cases.iter().filter(|kase| reaches(es, kase)).count();
+                    let n = hypercases.iter().filter(|hc| reaches(es, hc)).count();
                     assert_eq!(
-                        es.cases,
+                        es.hypercases,
                         n,
-                        "{}: {k:?} counts {} cases, and {n} reach it",
+                        "{}: {k:?} counts {} hypercases, and {n} reach it",
                         name(),
-                        es.cases
+                        es.hypercases
                     );
                     if i > 0 {
                         assert!(
@@ -393,7 +393,7 @@ fn test_end_states_generated() {
                         None => {
                             assert!(
                                 n > 0,
-                                "{}: {k:?}, which the test doesn't predict, is listed with no case",
+                                "{}: {k:?}, which the test doesn't predict, is listed with no hypercase",
                                 name()
                             );
                             basis(es, codes)
@@ -413,11 +413,11 @@ fn test_end_states_generated() {
     }
 }
 
-/// Go: TestViewMisplacedGaps. A gap that marks a case that ran nothing, one
+/// Go: TestViewMisplacedGaps. A gap that marks a hypercase that ran nothing, one
 /// the probe skipped or one where the input stopped, is misplaced, not a
-/// known gap: its case is misplaced and no known gap, and the model has a
-/// problem of it, at the gap, saying why the case ran nothing, which names
-/// the case by its address. One that marks a case its test failed on makes
+/// known gap: its hypercase is misplaced and no known gap, and the model has a
+/// problem of it, at the gap, saying why the test ran nothing, which names
+/// the hypercase by its address. One that marks a hypercase its test failed on makes
 /// it a known gap.
 #[test]
 fn test_view_misplaced_gaps() {
@@ -438,7 +438,7 @@ fn test_view_misplaced_gaps() {
         ("format/go", (true, false)),
         ("evaluate/go", (false, true)),
     ]);
-    for c in &m.corpora[0].rows[0].cases {
+    for c in &m.corpora[0].rows[0].hypercases {
         let w = want[c.test.as_str()];
         assert_eq!(
             (c.misplaced, c.known_gap),
@@ -450,13 +450,13 @@ fn test_view_misplaced_gaps() {
     for p in [
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 1".to_owned(),
-            msg: "the line marks sheet/x under calc/go, and the test's probe skipped it: no formulas, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
-            case: "sheet/x#calc/go".to_owned(),
+            msg: "the line marks sheet/x under calc/go, and the test's probe skipped it: no formulas, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.".to_owned(),
+            hypercase: "sheet/x#calc/go".to_owned(),
         },
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 2".to_owned(),
-            msg: "the line marks sheet/x under format/go, and the input stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
-            case: "sheet/x#format/go".to_owned(),
+            msg: "the line marks sheet/x under format/go, and the input stopped at parse, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.".to_owned(),
+            hypercase: "sheet/x#format/go".to_owned(),
         },
     ] {
         assert!(
@@ -468,7 +468,7 @@ fn test_view_misplaced_gaps() {
     for p in &m.problems {
         assert!(
             !p.r#where.contains("line 3"),
-            "a problem of the line on a case that ran: {p:?}"
+            "a problem of the line on a hypercase that ran: {p:?}"
         );
     }
 }
@@ -478,12 +478,12 @@ fn test_view_misplaced_gaps() {
 /// files it compares, and the groups of tests it pairs: one, for a
 /// cross-check that names its tests, and one for each test the first
 /// pattern matches, for a cross-check by pattern. Each group has the
-/// standing of each input that some test of the group has a case of, from
-/// the committed files: agrees where the cases commit the same files, the
+/// standing of each input that some test of the group has a hypercase of, from
+/// the committed files: agrees where the hypercases commit the same files, the
 /// outcome and the inputs file among them; differs, with the files that
-/// differ; and unpaired, with the tests that have no case. A cross-check
+/// differ; and unpaired, with the tests that have no hypercase. A cross-check
 /// that lists files compares those alone. An input no test of a group has a
-/// case of is none of the group's.
+/// hypercase of is none of the group's.
 #[test]
 fn test_view_cross_checks() {
     let suite = |name: &str| runs(name, "a.Sheet", &[], Some(false));
@@ -524,12 +524,12 @@ fn test_view_cross_checks() {
                 "Each iterative test commits its twin's files.",
                 Some((&["*-iterative", "*"], &[])),
             ),
-            check("failed", "Lists the failed cases.", None),
+            check("failed", "Lists the failed hypercases.", None),
         ]),
         ..Registry::default()
     };
     let regs = declare(vec![(".", reg)]);
-    let kase = |prefix: &str, test: &str, outcome: &str, values: &str| {
+    let hc = |prefix: &str, test: &str, outcome: &str, values: &str| {
         let (input, _) = split_input(prefix);
         let id = TestId::new(test, LANG.go);
         format!(
@@ -539,25 +539,25 @@ fn test_view_cross_checks() {
         )
     };
     let head = "A sheet.\n-- in/sheet/A1 --\n1\n";
-    // The base's cases commit the same files. The variant's differ in
+    // The base's hypercases commit the same files. The variant's differ in
     // values.txt alone.
     let a = head.to_owned()
-        + &kase("", "evaluate", "passed", "A1 1")
-        + &kase("", "evaluate-iterative", "passed", "A1 1")
+        + &hc("", "evaluate", "passed", "A1 1")
+        + &hc("", "evaluate-iterative", "passed", "A1 1")
         + "-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n"
-        + &kase("variant/two/", "evaluate", "passed", "A1 2")
-        + &kase("variant/two/", "evaluate-iterative", "passed", "A1 3");
-    // The cases print the same values, and their outcomes differ.
+        + &hc("variant/two/", "evaluate", "passed", "A1 2")
+        + &hc("variant/two/", "evaluate-iterative", "passed", "A1 3");
+    // The hypercases print the same values, and their outcomes differ.
     let b = head.to_owned()
-        + &kase("", "evaluate", "passed", "A1 1")
-        + &kase("", "evaluate-iterative", "passed\ncodes S1", "A1 1");
-    // Only evaluate has a case.
-    let c = head.to_owned() + &kase("", "evaluate", "passed", "A1 1");
-    // Only format and format-iterative have cases, which no cross-check
+        + &hc("", "evaluate", "passed", "A1 1")
+        + &hc("", "evaluate-iterative", "passed\ncodes S1", "A1 1");
+    // Only evaluate has a hypercase.
+    let c = head.to_owned() + &hc("", "evaluate", "passed", "A1 1");
+    // Only format and format-iterative have hypercases, which no cross-check
     // names, and twins pairs.
     let d = head.to_owned()
-        + &kase("", "format", "passed", "A1 1")
-        + &kase("", "format-iterative", "passed", "A1 1");
+        + &hc("", "format", "passed", "A1 1")
+        + &hc("", "format-iterative", "passed", "A1 1");
     let mut s = load_at(
         VIEW_COMMAND,
         false,
@@ -675,13 +675,13 @@ fn test_view_cross_checks() {
 
 /// Go: TestViewCrossCheckTestsInMatrix. Each test of a group of a
 /// cross-check is a test of the matrix, as the view's page finds each by
-/// the matrix: a group pairs the tests that have cases, a case is read only
+/// the matrix: a group pairs the tests that have hypercases, a hypercase is read only
 /// for a test a package owns over a corpus a registry declares, and each
-/// test with a case in a corpus is the corpus's, which the matrix has. Here
+/// test with a hypercase in a corpus is the corpus's, which the matrix has. Here
 /// the cross-check twins pairs format-iterative with format, and
 /// evaluate-iterative with evaluate. A file of a test that no registry
 /// lists, stray-iterative, or that the registry lists over no corpus,
-/// lone-iterative, is no case, so no group pairs its test.
+/// lone-iterative, is no hypercase, so no group pairs its test.
 #[test]
 fn test_view_cross_check_tests_in_matrix() {
     let over_none = Suite {
@@ -714,19 +714,19 @@ fn test_view_cross_check_tests_in_matrix() {
         ..Registry::default()
     };
     let regs = declare(vec![(".", reg)]);
-    let kase = |test: &str| {
+    let hc = |test: &str| {
         format!(
             "-- {} --\npassed\n",
             InputId::default().out(&TestId::new(test, LANG.go), OUTCOME_FILE)
         )
     };
     let a = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + &kase("evaluate")
-        + &kase("evaluate-iterative")
-        + &kase("format")
-        + &kase("format-iterative")
-        + &kase("lone-iterative")
-        + &kase("stray-iterative");
+        + &hc("evaluate")
+        + &hc("evaluate-iterative")
+        + &hc("format")
+        + &hc("format-iterative")
+        + &hc("lone-iterative")
+        + &hc("stray-iterative");
     let mut s = load_at(
         VIEW_COMMAND,
         false,
@@ -757,15 +757,15 @@ fn test_view_cross_check_tests_in_matrix() {
     }
 }
 
-/// Go: TestViewCrossChecksByLanguage. A cross-check compares the cases of
+/// Go: TestViewCrossChecksByLanguage. A cross-check compares the hypercases of
 /// the tests in the language of its registry. Where the registries of two
 /// languages list the same cross-checks over tests of the same names, each
-/// pairs its own language's cases: here the Go cases agree, and the Rust
+/// pairs its own language's hypercases: here the Go hypercases agree, and the Rust
 /// ones differ. A cross-check by pattern pairs the tests of its own
 /// language alone: Rust's format and format-iterative, which only Rust
 /// has, make a group of Rust's twins, and none of Go's. After them come the
 /// cross-checks hypercase has built in, one for each test name both
-/// languages run, of the two languages' cases: evaluate's agree, and
+/// languages run, of the two languages' hypercases: evaluate's agree, and
 /// evaluate-iterative's differ. Only Rust runs format and
 /// format-iterative, so neither has one.
 #[test]
@@ -815,7 +815,7 @@ fn test_view_cross_checks_by_language() {
             ]),
         ),
     ]);
-    let kase = |l: &str, test: &str, values: &str| {
+    let hc = |l: &str, test: &str, values: &str| {
         let id = TestId::new(test, l);
         format!(
             "-- {} --\npassed\n-- {} --\n{values}\n",
@@ -824,12 +824,12 @@ fn test_view_cross_checks_by_language() {
         )
     };
     let a = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + &kase(LANG.go, "evaluate", "A1 1")
-        + &kase(LANG.go, "evaluate-iterative", "A1 1")
-        + &kase(LANG.rust, "evaluate", "A1 1")
-        + &kase(LANG.rust, "evaluate-iterative", "A1 2")
-        + &kase(LANG.rust, "format", "A1 1")
-        + &kase(LANG.rust, "format-iterative", "A1 1");
+        + &hc(LANG.go, "evaluate", "A1 1")
+        + &hc(LANG.go, "evaluate-iterative", "A1 1")
+        + &hc(LANG.rust, "evaluate", "A1 1")
+        + &hc(LANG.rust, "evaluate-iterative", "A1 2")
+        + &hc(LANG.rust, "format", "A1 1")
+        + &hc(LANG.rust, "format-iterative", "A1 1");
     let mut s = load_at(VIEW_COMMAND, false, &d, &[("testdata/sheet/a.txtar", &a)]);
     let links = s.linker();
     let m = new_model(&s, &links);
@@ -941,15 +941,15 @@ fn test_view_cross_checks_by_language() {
 /// corpus, the model has a cross-check hypercase has built in, named for the
 /// test, after the registered ones, whose one group is the two languages'
 /// tests, in the order of their owners' registries, and which compares
-/// their cases as the root-package check does. evaluate's cases agree on
+/// their hypercases as the root-package check does. evaluate's hypercases agree on
 /// a's base, and differ on its variant two in values.txt; on the variants
 /// each language's looped makes of a, each test's input is its own
-/// language's variant, and they differ. On b, only Go's case is written, so
-/// b is unpaired, with Rust's test, which has no case. On c, a gap marks
-/// Rust's case, so c is exempt, with Rust's test, whose gap exempts it,
-/// though the cases differ. import, a file morphism, commits products that
+/// language's variant, and they differ. On b, only Go's hypercase is written, so
+/// b is unpaired, with Rust's test, which has no hypercase. On c, a gap marks
+/// Rust's hypercase, so c is exempt, with Rust's test, whose gap exempts it,
+/// though the hypercases differ. import, a file morphism, commits products that
 /// differ in sheet/A1, which the input names as a product's file, apart
-/// from the case's files under out/. Only Go runs format, so it has none.
+/// from the hypercase's files under out/. Only Go runs format, so it has none.
 /// The sheet corpus has a variant pair for each archive whose variants of
 /// looped some language's update wrote: a's agree; Go's looped made a
 /// variant of b, where Rust's declined b, so b's differ in their declined
@@ -1027,7 +1027,7 @@ fn test_view_lang_checks() {
             reg(&|t| named(&format!("a::{t}")), &["evaluate"]),
         ),
     ]);
-    let kase = |input: &InputId, l: &str, test: &str, values: &str| {
+    let hc = |input: &InputId, l: &str, test: &str, values: &str| {
         let id = TestId::new(test, l);
         format!(
             "-- {} --\npassed\n-- {} --\n{values}\n",
@@ -1045,18 +1045,18 @@ fn test_view_lang_checks() {
         TestId::new("import", LANG.rust),
     );
     let a = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + &kase(&base, LANG.go, "evaluate", "A1 1")
-        + &kase(&base, LANG.rust, "evaluate", "A1 1")
-        + &kase(&base, LANG.go, "format", "A1 1")
+        + &hc(&base, LANG.go, "evaluate", "A1 1")
+        + &hc(&base, LANG.rust, "evaluate", "A1 1")
+        + &hc(&base, LANG.go, "format", "A1 1")
         + "-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n"
-        + &kase(&two, LANG.go, "evaluate", "A1 2")
-        + &kase(&two, LANG.rust, "evaluate", "A1 3")
+        + &hc(&two, LANG.go, "evaluate", "A1 2")
+        + &hc(&two, LANG.rust, "evaluate", "A1 3")
         + &format!("-- {} --\n=A1\n", looped_go.r#in("sheet/A1"))
-        + &kase(&looped_go, LANG.go, "evaluate", "A1 cycle")
+        + &hc(&looped_go, LANG.go, "evaluate", "A1 cycle")
         + &format!("-- {} --\n=A1\n", looped_rust.r#in("sheet/A1"))
-        + &kase(&looped_rust, LANG.rust, "evaluate", "A1 loop");
+        + &hc(&looped_rust, LANG.rust, "evaluate", "A1 loop");
     let b = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + &kase(&base, LANG.go, "evaluate", "A1 1")
+        + &hc(&base, LANG.go, "evaluate", "A1 1")
         + &format!(
             "-- {} --\n=A1\n-- {} --\nA1 is no number.\n",
             looped_go.r#in("sheet/A1"),
@@ -1065,8 +1065,8 @@ fn test_view_lang_checks() {
     let c =
         "A sheet.\n-- gaps --\nevaluate/rust A1 is 1. Waits on sheets#1.\n-- in/sheet/A1 --\n1\n"
             .to_owned()
-            + &kase(&base, LANG.go, "evaluate", "A1 1")
-            + &kase(&base, LANG.rust, "evaluate", "A1 9");
+            + &hc(&base, LANG.go, "evaluate", "A1 1")
+            + &hc(&base, LANG.rust, "evaluate", "A1 9");
     let d_archive = format!(
         "A sheet.\n-- in/sheet/A1 --\n1\n-- {} --\n=A1\n",
         looped_go.r#in("sheet/A1")
@@ -1205,10 +1205,10 @@ fn test_view_lang_checks() {
 /// Go: TestViewLangChecksUnwritten. Where a third language registers a test
 /// of the name two others run, and a perturbation of the name they list, as
 /// a language's directory of registries can, and its update hasn't written
-/// its cases or its variants, the built-in cross-check still compares the
-/// other two, as the root-package check does. Where their cases differ, as
+/// its hypercases or its variants, the built-in cross-check still compares the
+/// other two, as the root-package check does. Where their hypercases differ, as
 /// on a, the input differs, with the third language's test, which has no
-/// case; where they agree, as on b, the input is unpaired. Where the
+/// hypercase; where they agree, as on b, the input is unpaired. Where the
 /// variants of looped the two others made differ, as of a, the pair
 /// differs, with the third language's variant, which isn't written; where
 /// they agree, as of b, the pair is unpaired.
@@ -1249,7 +1249,7 @@ fn test_view_lang_checks_unwritten() {
         reg_at(LANG.rust, "sheets", reg(LANG.rust)),
         reg_at(ZIG, "zig", reg(ZIG)),
     ]);
-    let kase = |l: &str, values: &str| {
+    let hc = |l: &str, values: &str| {
         let id = TestId::new("evaluate", l);
         format!(
             "-- {} --\npassed\n-- {} --\n{values}\n",
@@ -1264,13 +1264,13 @@ fn test_view_lang_checks_unwritten() {
         )
     };
     let a = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + &kase(LANG.go, "A1 1")
-        + &kase(LANG.rust, "A1 2")
+        + &hc(LANG.go, "A1 1")
+        + &hc(LANG.rust, "A1 2")
         + &variant(LANG.go, "=A1")
         + &variant(LANG.rust, "=B1");
     let b = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + &kase(LANG.go, "A1 1")
-        + &kase(LANG.rust, "A1 1")
+        + &hc(LANG.go, "A1 1")
+        + &hc(LANG.rust, "A1 1")
         + &variant(LANG.go, "=A1")
         + &variant(LANG.rust, "=A1");
     let mut s = load_at(
@@ -1345,14 +1345,14 @@ fn test_view_lang_checks_unwritten() {
 }
 
 /// Go: TestViewLangChecksMarked. Where three languages run a test of one name,
-/// and list a perturbation of one name, a gap that marks one language's case,
+/// and list a perturbation of one name, a gap that marks one language's hypercase,
 /// or its variant, leaves that side out, and the built-in cross-check compares
-/// the other two, as the root-package check does. Where a gap marks Go's case
+/// the other two, as the root-package check does. Where a gap marks Go's hypercase
 /// and the other two differ, as on a, the input differs, with Go's test among
 /// those a gap marks; where they agree, as on b, it agrees; and where the third
-/// language has no case, as on c, too few are left to compare, so the input is
+/// language has no hypercase, as on c, too few are left to compare, so the input is
 /// exempt. Where a gap marks Go's variant of looped, each pair of looped's
-/// variants leaves Go's out in the same way, and Go's case on its variant is
+/// variants leaves Go's out in the same way, and Go's hypercase on its variant is
 /// marked by its variant's gap.
 #[test]
 fn test_view_lang_checks_marked() {
@@ -1391,9 +1391,9 @@ fn test_view_lang_checks_marked() {
         reg_at(LANG.rust, "sheets", reg(LANG.rust)),
         reg_at(ZIG, "zig", reg(ZIG)),
     ]);
-    // The case of l's evaluate on input that prints values, and l's
-    // looped's variant, whose A1 is formula, with its case.
-    let kase = |input: &InputId, l: &str, values: &str| {
+    // The hypercase of l's evaluate on input that prints values, and l's
+    // looped's variant, whose A1 is formula, with its hypercase.
+    let hc = |input: &InputId, l: &str, values: &str| {
         let id = TestId::new("evaluate", l);
         format!(
             "-- {} --\npassed\n-- {} --\n{values}\n",
@@ -1403,28 +1403,28 @@ fn test_view_lang_checks_marked() {
     };
     let variant = |l: &str, formula: &str| {
         let input = InputId::perturbation("looped", l);
-        format!("-- {} --\n{formula}\n", input.r#in("sheet/A1")) + &kase(&input, l, "A1 cycle")
+        format!("-- {} --\n{formula}\n", input.r#in("sheet/A1")) + &hc(&input, l, "A1 cycle")
     };
     const GAPS: &str = "-- gaps --\nevaluate/go Go's evaluate prints A1 0. Waits on sheets#1.\nperturbation/looped/go * Go's looped makes =A2. Waits on sheets#2.\n";
     let base = InputId::BASE;
     let head = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned() + GAPS;
     let a = head.clone()
-        + &kase(&base, LANG.go, "A1 0")
-        + &kase(&base, LANG.rust, "A1 1")
-        + &kase(&base, ZIG, "A1 2")
+        + &hc(&base, LANG.go, "A1 0")
+        + &hc(&base, LANG.rust, "A1 1")
+        + &hc(&base, ZIG, "A1 2")
         + &variant(LANG.go, "=A2")
         + &variant(LANG.rust, "=A1")
         + &variant(ZIG, "=B1");
     let b = head.clone()
-        + &kase(&base, LANG.go, "A1 0")
-        + &kase(&base, LANG.rust, "A1 1")
-        + &kase(&base, ZIG, "A1 1")
+        + &hc(&base, LANG.go, "A1 0")
+        + &hc(&base, LANG.rust, "A1 1")
+        + &hc(&base, ZIG, "A1 1")
         + &variant(LANG.go, "=A2")
         + &variant(LANG.rust, "=A1")
         + &variant(ZIG, "=A1");
     let c = head
-        + &kase(&base, LANG.go, "A1 0")
-        + &kase(&base, LANG.rust, "A1 1")
+        + &hc(&base, LANG.go, "A1 0")
+        + &hc(&base, LANG.rust, "A1 1")
         + &variant(LANG.go, "=A2")
         + &variant(LANG.rust, "=A1");
     let mut s = load_at(
@@ -1691,7 +1691,7 @@ fn test_view_variant_gap() {
 /// Go: TestViewVariantGapStates. A gap that marks a perturbation's variant is
 /// judged as the run judges it. It is unrecorded where the archive has none of
 /// the variant's in/, delete and declined sections (renamed), even where it
-/// commits a case of the variant (spare). It is closed where the other
+/// commits a hypercase of the variant (spare). It is closed where the other
 /// language's variant, which no gap marks, is the same (looped, declined alike
 /// by dropped), and a known gap where it differs (upper), where the other
 /// language commits no section of its variant (lone), or where a gap marks the
@@ -1724,7 +1724,7 @@ fn test_view_variant_gap_states() {
         }],
         ..Registry::default()
     };
-    // calc, a Go suite, commits spare's case.
+    // calc, a Go suite, commits spare's hypercase.
     let go_reg = Registry {
         suites: vec![Suite {
             name: "calc".to_owned(),
@@ -1985,7 +1985,7 @@ fn test_snapshot_no_probe() {
     ] {
         assert_eq!(s.no_probe(&go(name)), want, "no_probe({name:?})");
     }
-    let skipped = CaseAt {
+    let skipped = HypercaseAt {
         outcome: Some(Outcome::Skipped {
             reason: Detail::parse("no formulas").expect("a detail"),
         }),
@@ -1994,20 +1994,20 @@ fn test_snapshot_no_probe() {
         product: BTreeMap::new(),
         inputs: None,
     };
-    let key = |test: &str| CaseKey {
+    let key = |test: &str| HypercaseKey {
         c: InputKey::base("", ""),
         test: go(test),
     };
     assert!(
         s.runs(&key("morphism"), &skipped) && !s.runs(&key("probed"), &skipped),
-        "a skipped case runs in a test that skips nothing alone"
+        "a skipped hypercase runs in a test that skips nothing alone"
     );
 }
 
 /// Go: TestNoProbeAgrees. The loader's rule of which tests skip nothing,
-/// which decides the files and inputs maps of a skipped case, and the
+/// which decides the files and inputs maps of a skipped hypercase, and the
 /// model's, Test::no_probe, which decides whether the run fails it as a
-/// case, agree on every test, over registries that declare it as an owned
+/// hypercase, agree on every test, over registries that declare it as an owned
 /// morphism, one another package uses too, a morphism packages only use,
 /// and a suite with a probe and one with none.
 #[test]
@@ -2072,12 +2072,12 @@ fn test_no_probe_agrees() {
     }
 }
 
-/// Go: TestViewClosedGap. A gap on a case whose test passed marks a
-/// gap that is closed, which the run fails until the gap is removed, so the case
-/// is closed, fails and is no known gap, and its hypercase is marked
-/// failed; so does a case that says skipped under a test with no probe,
+/// Go: TestViewClosedGap. A gap on a hypercase whose test passed marks a
+/// gap that is closed, which the run fails until the gap is removed, so the hypercase
+/// is closed, fails and is no known gap, and its Case is marked
+/// failed; so does a hypercase that says skipped under a test with no probe,
 /// which the run runs, with a gap or without, though it isn't
-/// closed; a gap on a case whose test failed makes it a known gap.
+/// closed; a gap on a hypercase whose test failed makes it a known gap.
 /// The report's matrix has the same known gaps.
 #[test]
 fn test_view_closed_gap() {
@@ -2110,7 +2110,7 @@ fn test_view_closed_gap() {
         ("evaluate/go", (false, true, false)),
         ("lint/go", (true, false, false)),
     ]);
-    for c in &m.corpora[0].rows[0].cases {
+    for c in &m.corpora[0].rows[0].hypercases {
         assert_eq!(
             (c.fails, c.known_gap, c.closed),
             want[c.test.as_str()],
@@ -2118,7 +2118,7 @@ fn test_view_closed_gap() {
             c.test
         );
     }
-    for c in &matrices(&s, &[], &s.flaws, &links)[0].rows[0].cases {
+    for c in &matrices(&s, &[], &s.flaws, &links)[0].rows[0].hypercases {
         assert_eq!(
             c.known_gap,
             want[c.test.as_str()].1,
@@ -2129,7 +2129,7 @@ fn test_view_closed_gap() {
     let mut marks = BTreeMap::new();
     for g in view::new_matrix(&m).rows {
         for input in g.inputs {
-            for h in input.hypercases {
+            for h in input.cases {
                 marks.insert(h.test, h.mark);
             }
         }
@@ -2145,7 +2145,7 @@ fn test_view_closed_gap() {
 /// The files of a revision of TestViewBaseLinks' repository: a project
 /// whose root package is at the corpus root, with the link patterns and
 /// the corpus checks given, each check with a findings file, and an archive
-/// whose case under calc failed with a gap of the text given. Go:
+/// whose hypercase under calc failed with a gap of the text given. Go:
 /// TestViewBaseLinks' rev.
 fn base_links_rev(
     links: Vec<IssueLink>,
@@ -2248,7 +2248,7 @@ fn test_view_base_links() {
         .as_ref()
         .expect("the model's changes, given a base");
     let mc = changes
-        .hypercases
+        .cases
         .iter()
         .filter(|h| h.test == "calc/go")
         .flat_map(|h| &h.members)
@@ -2256,7 +2256,7 @@ fn test_view_base_links() {
         .unwrap_or_else(|| {
             panic!(
                 "x × calc has no change, and the test needs its gap's: {:?}",
-                changes.hypercases
+                changes.cases
             )
         });
     let segment = |text: &str, url: &str| Segment {
@@ -2385,7 +2385,7 @@ fn test_view_since() {
 }
 
 /// The model has its to-do lists, as BuildView gives it them with
-/// Model.AddTodo: x × calc, which failed with no gap, is the one case
+/// Model.AddTodo: x × calc, which failed with no gap, is the one hypercase
 /// to do, a failure, which opens at its input and calc's outputs. Not in
 /// Go's tests.
 #[test]
@@ -2427,7 +2427,7 @@ fn test_view_todo() {
     })
     .unwrap_or_else(|err| panic!("{err}"));
     let got = json::marshal(&m.todo).expect("the to-do lists encode");
-    let want = r#"{"lists":[{"kind":"failed","n":1,"groups":[{"kind":"failed","cases":[{"archive":"testdata/sheet/x.txtar","name":"sheet/x","input":"sheet/x","kind":"base","test":"calc/go","address":"sheet/x#calc/go","key":"sheet/x#calc/go","l":"in","r":"out/calc/go","standing":"case"}]}]}]}"#;
+    let want = r#"{"lists":[{"kind":"failed","n":1,"groups":[{"kind":"failed","hypercases":[{"archive":"testdata/sheet/x.txtar","name":"sheet/x","input":"sheet/x","kind":"base","test":"calc/go","address":"sheet/x#calc/go","key":"sheet/x#calc/go","l":"in","r":"out/calc/go","standing":"hypercase"}]}]}]}"#;
     assert_eq!(
         String::from_utf8_lossy(&got),
         want,
@@ -2640,7 +2640,7 @@ fn test_view_work_tree_name_not_utf8() {
             Ok(_) => panic!("the view at {rev_name}: got no error"),
         }
     };
-    let want = "testdata/sheet/\u{fffd}.txtar at <rev> is no archive a run reads: the archive's name, \"\\xff\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes its files.\nRename the archive.";
+    let want = "testdata/sheet/\u{fffd}.txtar at <rev> is no archive a run reads: the archive's name, \"\\xff\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so no test runs on it, and no update writes its files.\nRename the archive.";
     assert_eq!(read("HEAD", "HEAD"), want, "the view of HEAD");
     assert_eq!(read("", WORKING_TREE), want, "the view of the working tree");
 }
@@ -2761,8 +2761,8 @@ fn test_view_harness_dirs() {
 /// files, with its sections in their order, and the rows of its inputs name
 /// it by its path. A section that isn't UTF-8 is base64. A section the
 /// loader leaves out, with a problem that says why, is dropped: one it
-/// can't place, a file of a case with no outcome file, and the inputs file
-/// of a case that didn't run, which is among the case's files. A harness
+/// can't place, a file of a hypercase with no outcome file, and the inputs file
+/// of a hypercase that didn't run, which is among the hypercase's files. A harness
 /// file no update writes, a product of a morphism that no registry
 /// declares as a file morphism or a file of a test no package owns, is no
 /// section of the archive, and has a problem too. Go's view tests leave
@@ -2848,15 +2848,15 @@ fn test_view_archives() {
             ),
             problem(
                 "testdata/sheet/x.txtar, stray",
-                "the view can't place the section in an input or a case, and leaves it out."
+                "the view can't place the section in an input or a hypercase, and leaves it out."
             ),
             problem(
                 "testdata/sheet/x.txtar, out/lint/",
-                "the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here."
+                "the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the view shows no hypercase here."
             ),
             problem(
                 "testdata/sheet/x.txtar, out/calc/inputs",
-                "the case is stopped, and a case that didn't run has no inputs file, so the view shows no ranges from it."
+                "the hypercase is stopped, and a hypercase that didn't run has no inputs file, so the view shows no ranges from it."
             ),
         ],
         "the model's problems"
@@ -2864,9 +2864,9 @@ fn test_view_archives() {
     let row = &m.corpora[0].rows[0];
     assert_eq!(row.archive, "testdata/sheet/x.txtar", "the row's archive");
     assert_eq!(
-        row.cases[0].files,
+        row.hypercases[0].files,
         ["inputs", "values.txt"],
-        "the files of the case that didn't run"
+        "the files of the hypercase that didn't run"
     );
 }
 
@@ -2994,9 +2994,9 @@ fn test_view_raw_path_type_no_corpus() {
 }
 
 /// Go: TestMisplacedSharedGapsOrder. A `variant/*` line that marks the
-/// cases of many hand-written variants, each where the input stopped,
-/// gives a problem of each case at the one line, and the problems come by
-/// the case's address, whatever order the archive has the variants in.
+/// hypercases of many hand-written variants, each where the input stopped,
+/// gives a problem of each hypercase at the one line, and the problems come by
+/// the hypercase's address, whatever order the archive has the variants in.
 #[test]
 fn test_misplaced_shared_gaps_order() {
     let reg = sheet_registry(vec![format_suite("format")]);
@@ -3019,11 +3019,11 @@ fn test_misplaced_shared_gaps_order() {
             p.r#where, "testdata/sheet/x.txtar, gaps, line 2",
             "a problem not at the variant/* line: {p:?}"
         );
-        got.push(p.case);
+        got.push(p.hypercase);
     }
     assert_eq!(
         got, want,
-        "the problems are of the wrong cases, or out of order"
+        "the problems are of the wrong hypercases, or out of order"
     );
 }
 

@@ -77,8 +77,8 @@ fn later() -> String {
 }
 
 /// An update evaluates each hypothesis as the test checks/<name>, once the
-/// package's cases have run, and writes its findings: the polarity of every
-/// input under the corpus root, with where it came from, and each case
+/// package's hypercases have run, and writes its findings: the polarity of every
+/// input under the corpus root, with where it came from, and each hypercase
 /// that breaks a prediction. circular classifies by statements and by its
 /// predicate over parse's product, and each polarity the predicate gave
 /// names parse; circular-stated classifies by statements alone. negative's
@@ -280,7 +280,7 @@ fn test_hypothesis_pair() {
     });
 }
 
-/// A case on a perturbation's variant that a gap marks is a known gap to a
+/// A hypercase on a perturbation's variant that a gap marks is a known gap to a
 /// hypothesis, whose line names the variant. Here a gap marks twice's
 /// looped variant, and format's probe says no to it, as in
 /// TestHypothesisPair, so the violation of circular's SameOutcome names the
@@ -386,7 +386,7 @@ fn test_hypothesis_provenance() {
 }
 
 /// Nothing labels a test P, anti-P or neutral. A prediction names its test
-/// and what it predicts of the cases of P inputs, of anti-P inputs, and of
+/// and what it predicts of the hypercases of P inputs, of anti-P inputs, and of
 /// pairs, and the registry records just that: a test polarity has no field
 /// to be written in. Go's test lists each struct's fields by reflection;
 /// here each pattern below names every field, with no `..`, so a field
@@ -455,11 +455,11 @@ fn test_hypothesis_refusals() {
             ("hyp-bad-test", bad_name),
             (
                 "hyp-test-twice",
-                "hypercase: the hypothesis circular has two predictions of resolve. Give it one Prediction per test, with all it predicts of that test's cases.",
+                "hypercase: the hypothesis circular has two predictions of resolve. Give it one Prediction per test, with all it predicts of that test's hypercases.",
             ),
             (
                 "hyp-predicts-none",
-                "hypercase: the hypothesis circular's prediction of resolve predicts nothing. Give it the outcome of a P input's case, of an anti-P input's, or SameOutcome.",
+                "hypercase: the hypothesis circular's prediction of resolve predicts nothing. Give it the outcome of a P input's hypercase, of an anti-P input's, or SameOutcome.",
             ),
             (
                 "hyp-no-outcome",
@@ -471,7 +471,7 @@ fn test_hypothesis_refusals() {
             ),
             (
                 "hyp-contradicts",
-                "hypercase: the hypothesis circular's prediction of format predicts \"passed\" of a P input's case and \"skipped no formulas\" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.",
+                "hypercase: the hypothesis circular's prediction of format predicts \"passed\" of a P input's hypercase and \"skipped no formulas\" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.",
             ),
             (
                 "hyp-twice",
@@ -494,7 +494,7 @@ fn test_hypothesis_refusals() {
     });
 }
 
-/// Once registration is over, a run fails before any case runs on a
+/// Once registration is over, a run fails before any hypercase runs on a
 /// hypothesis whose property the package doesn't register, or registers
 /// with another description, and on a hypothesis, predicate or property
 /// with no description, beside the check of descriptions.
@@ -536,12 +536,12 @@ fn test_hypothesis_relations() {
 /// none of the predicted test's paths, where the package registers the
 /// test. So does a statement the predicate's neither disagrees with, and an
 /// input whose test ran and ended before the predicate. A prediction of a
-/// test no case under the corpus root is of, and no package registers,
+/// test no hypercase under the corpus root is of, and no package registers,
 /// fails a normal run, and an update skips it, unless the hypothesis fails
 /// otherwise too. The findings of a hypothesis the package no longer
 /// registers are a stale entry, which a normal run fails on, and an update
 /// deletes. A predicate over a type nothing reaches fails the run before
-/// any case runs. A predicate over the corpus type follows no
+/// any hypercase runs. A predicate over the corpus type follows no
 /// morphism, and its polarities say so.
 ///
 /// Go's hyp-predicate-no-polarity gives a polarity that is none of the
@@ -583,17 +583,17 @@ fn test_hypothesis_failures() {
                 "hyp-stopped-off-path",
                 "the hypothesis circular fails: it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings.",
             ),
-            // Nor can it settle a test the package registers that no case
+            // Nor can it settle a test the package registers that no hypercase
             // is of, here over a corpus with no archive.
             (
                 "hyp-own-unknown",
-                "the hypothesis circular fails: it predicts the outcomes of tally, and no rust case under the corpus root is of a test of that name.\nAn update writes no findings.",
+                "the hypothesis circular fails: it predicts the outcomes of tally, and no rust hypercase under the corpus root is of a test of that name.\nAn update writes no findings.",
             ),
             // A fault another package can settle doesn't spare one it
             // can't.
             (
                 "hyp-mixed",
-                "the hypothesis circular fails: it predicts the outcomes of calc, and no rust case under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings.",
+                "the hypothesis circular fails: it predicts the outcomes of calc, and no rust hypercase under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings.",
             ),
         ] {
             for update in [false, true] {
@@ -621,11 +621,11 @@ fn test_hypothesis_failures() {
         let r = s.update("hyp", &[]);
         s.passes(&r);
         s.same(CIRCULAR_FINDINGS, &findings);
-        // A predicted test no case is of, and no package registers, fails a
+        // A predicted test no hypercase is of, and no package registers, fails a
         // normal run. An update skips the hypothesis, since another package
         // may write the test's registry later in the update, but not when
         // the hypothesis fails otherwise too.
-        let refused = "it predicts the outcomes of calc, and no rust case under the corpus root is of a test of that name";
+        let refused = "it predicts the outcomes of calc, and no rust hypercase under the corpus root is of a test of that name";
         let r = s.normal("hyp-unknown-test", &[]);
         s.fails(
             &r,
@@ -693,7 +693,7 @@ fn test_hypothesis_failures() {
 }
 
 /// Under a filter or --skip, a hypothesis whose predicate didn't classify
-/// every input, since their cases didn't run, is skipped, saying why, and
+/// every input, since their hypercases didn't run, is skipped, saying why, and
 /// leaves its findings as they are. One that classifies by statements
 /// alone is evaluated from the committed files.
 ///
@@ -723,7 +723,7 @@ fn test_hypothesis_run_filter() {
         s.result(&r, "checks/circular", Status::Skip);
         s.contains(
             &r,
-            &["the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped/rust, cells/loop, cells/loop/perturbation/looped/rust, cells/missing, cells/missing/perturbation/looped/rust, cells/negative and cells/negative/perturbation/looped/rust didn't run, so the predicate didn't classify them. A run that runs every case evaluates it."],
+            &["the hypothesis circular classifies inputs by its predicate, and the hypercases of cells/interest, cells/interest/perturbation/looped/rust, cells/loop, cells/loop/perturbation/looped/rust, cells/missing, cells/missing/perturbation/looped/rust, cells/negative and cells/negative/perturbation/looped/rust didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it."],
         );
         s.result(&r, "checks/circular-stated", Status::Pass);
         let r = s.update("hyp", &only);
@@ -734,7 +734,7 @@ fn test_hypothesis_run_filter() {
         s.result(&r, "checks/circular", Status::Skip);
         s.contains(
             &r,
-            &["the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped/rust didn't run, so the predicate didn't classify them. A run that runs every case evaluates it."],
+            &["the hypothesis circular classifies inputs by its predicate, and the hypercases of cells/negative and cells/negative/perturbation/looped/rust didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it."],
         );
         s.result(&r, "checks/circular-stated", Status::Pass);
         let r = s.update("hyp", &["--skip", "cells/negative"]);
@@ -781,14 +781,14 @@ fn not_written(s: &mut Sandbox, names: &[&str]) {
 /// package's hypotheses can read ./b's registry before ./b's update writes
 /// it. An update skips a hypothesis whose every fault a registry yet to be
 /// written may settle, and once ./b's update writes it, an update
-/// evaluates the hypothesis. shown predicts show, which no case is of
+/// evaluates the hypothesis. shown predicts show, which no hypercase is of
 /// while ./b's registry is missing. rowed classifies only rows/two, which
 /// states it, in testdata/rows/, which only ./b's count tests, so it
 /// classifies none while no registry has a test over that corpus: ./b's is
 /// missing, then stale, from when count ran over cells. shown-parsed
 /// predicts show stopped at parse, which the stale registry has on none of
 /// show's paths. A hypothesis that classifies no input fails an update
-/// where no input of no case would be classified, and the update skips
+/// where no input of no hypercase would be classified, and the update skips
 /// it, and a normal run fails on it, where one would be. An archive below
 /// the directory of a corpus a test runs over is none of these: the run
 /// refuses its directory, and no check runs.
@@ -817,8 +817,8 @@ fn test_hypothesis_unsettled() {
         s.contains(
             &r,
             &[
-                &format!("the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no rust case under the corpus root is of a test of that name{later}"),
-                &format!("the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no rust case under the corpus root is of a test of that name; {no_rows}{later}"),
+                &format!("the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no rust hypercase under the corpus root is of a test of that name{later}"),
+                &format!("the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no rust hypercase under the corpus root is of a test of that name; {no_rows}{later}"),
             ],
         );
         not_written(&mut s, &["shown", "shown-parsed", "rowed"]);
@@ -889,7 +889,7 @@ fn test_hypothesis_unsettled() {
         }
         let r = s.normal("hyp-unsettled", &[]);
         s.passes(&r);
-        // Where every corpus's archives are inputs of cases, classifying no
+        // Where every corpus's archives are inputs of hypercases, classifying no
         // input fails an update.
         let none =
             "it classifies no input as P or anti-P for first-row-empty, so it predicts nothing";
@@ -912,7 +912,7 @@ fn test_hypothesis_unsettled() {
             &[&format!("the hypothesis first-row-empty fails: {none}. State the property in the properties section of an input a rust test runs over, or give the hypothesis a predicate: no rust registry has a test over testdata/grid/, so its archives are inputs no rust test runs over.\nAn update writes no findings.")],
         );
         // Where one of them states the property, a registry yet to be
-        // written may make it a case, so an update skips the hypothesis,
+        // written may make it a hypercase, so an update skips the hypothesis,
         // and a normal run fails on it.
         s.write(
             "testdata/grid/one.txtar",
@@ -939,7 +939,7 @@ fn test_hypothesis_unsettled() {
                 "the hypothesis first-row-empty fails: {grid}.\nAn update writes no findings."
             )],
         );
-        // Another corpus of no case, whose archive states nothing, goes
+        // Another corpus of no hypercase, whose archive states nothing, goes
         // unnamed.
         s.write(
             "testdata/plain/one.txtar",
@@ -1028,7 +1028,7 @@ fn test_checks_list_corpora() {
         s.fails(
             &r,
             &[&format!(
-                "the hypothesis rowed can't read its cases: {}. No check runs, and an update writes no findings.{fix}",
+                "the hypothesis rowed can't read its hypercases: {}. No check runs, and an update writes no findings.{fix}",
                 notes("rows")
             )],
         );
@@ -1050,7 +1050,7 @@ fn test_checks_list_corpora() {
         let r = s.normal("hyp-unsettled", &[]);
         s.fails(
             &r,
-            &["the hypothesis rowed can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.\nRemove it, or replace it with a copy of what it names, if it names anything."],
+            &["the hypothesis rowed can't read its hypercases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.\nRemove it, or replace it with a copy of what it names, if it names anything."],
         );
         s.unlink("testdata/rows");
         s.unchanged(&before);
@@ -1118,7 +1118,7 @@ fn test_hypothesis_shared() {
         s.result(&r, "checks/loops", Status::Skip);
         s.contains(
             &r,
-            &["the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped/rust didn't run, so the predicate didn't classify them. A run that runs every case evaluates it."],
+            &["the hypothesis loops classifies inputs by its predicate, and the hypercases of cells/twice/perturbation/looped/rust didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it."],
         );
         let loops = s.read("testdata/hypercase/rust/b/checks/loops.txt");
         let r = s.run("b", "hyp-b-looped-fails", true, &[]);
@@ -1143,10 +1143,10 @@ fn test_hypothesis_shared() {
 
 /// An archive whose form the check refuses still states what its
 /// properties sections say, where the hypotheses look for inputs of no
-/// case that would settle them, as Go reads such an archive's sections:
+/// hypercase that would settle them, as Go reads such an archive's sections:
 /// grid/one, in a corpus no test runs over, has a section of no top-level
 /// name, states first-row-empty, and its variant v states anti
-/// first-row-empty, so a registry yet to be written may make them cases,
+/// first-row-empty, so a registry yet to be written may make them hypercases,
 /// and the update skips first-row-empty, which classifies no input, rather
 /// than fail it. Rust's own: no Go self-test has such an archive.
 #[test]
@@ -1199,12 +1199,12 @@ fn other_hypothesis_harness(
     s.write(&registry::path_of(LANG.go, &pkg), &g.marshal(), why);
 }
 
-/// A hypothesis is evaluated on the cases of its own language's tests, and
+/// A hypothesis is evaluated on the hypercases of its own language's tests, and
 /// only those. The other language's harness r lists looped over
 /// testdata/cells/ too, and runs list over it, so each archive has the
 /// other language's looped variant, the same as this language's, and twice
-/// has list's cases, which this language's run never runs. circular, whose
-/// predicate classifies the inputs of its own language's cases, is
+/// has list's hypercases, which this language's run never runs. circular, whose
+/// predicate classifies the inputs of its own language's hypercases, is
 /// evaluated still, and its findings are as they were. Go:
 /// TestHypothesisOtherLanguageVariants.
 #[test]
@@ -1299,7 +1299,7 @@ fn test_hypothesis_other_language_variants() {
     });
 }
 
-/// A corpus that only the other language's tests run over has no case of
+/// A corpus that only the other language's tests run over has no hypercase of
 /// this language's tests, so a hypothesis looks there for inputs that
 /// state its property. The other language's harness r runs tally over
 /// testdata/grid/, and no test of this language runs over it. While
@@ -1308,7 +1308,7 @@ fn test_hypothesis_other_language_variants() {
 /// testdata/grid/. Once grid/one states first-row-empty, it is an input
 /// the hypothesis would classify that no test of its language runs over:
 /// the update skips the hypothesis, and a normal run fails on it. A
-/// directory in testdata/grid/ fails the hypothesis as it reads its cases,
+/// directory in testdata/grid/ fails the hypothesis as it reads its hypercases,
 /// the other language's among them, before it looks there for inputs. Go:
 /// TestHypothesisOtherLanguageCorpus.
 #[test]
@@ -1394,7 +1394,7 @@ fn test_hypothesis_other_language_corpus() {
         let r = s.update("hyp-classifies-none", &[]);
         s.fails(
             &r,
-            &["the hypothesis first-row-empty can't read its cases: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. No check runs, and an update writes no findings.\nMove it out of the corpus's directory, or delete it."],
+            &["the hypothesis first-row-empty can't read its hypercases: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. No check runs, and an update writes no findings.\nMove it out of the corpus's directory, or delete it."],
         );
         s.done();
     });
@@ -1402,9 +1402,9 @@ fn test_hypothesis_other_language_corpus() {
 
 /// A hypothesis predicts the outcomes of its own language's tests.
 /// circular predicts calc, which only the other language's harness r runs,
-/// over testdata/cells/, so no case of this language's tests is of calc.
+/// over testdata/cells/, so no hypercase of this language's tests is of calc.
 /// The prediction fails a normal run, and an update skips the hypothesis,
-/// each saying no case of this language is of calc. Go:
+/// each saying no hypercase of this language is of calc. Go:
 /// TestHypothesisOtherLanguageTest.
 #[test]
 fn test_hypothesis_other_language_test() {
@@ -1435,7 +1435,7 @@ fn test_hypothesis_other_language_test() {
             suite,
             "the registry the other language's update writes for its harness: calc, over testdata/cells/",
         );
-        let refused = "it predicts the outcomes of calc, and no rust case under the corpus root is of a test of that name";
+        let refused = "it predicts the outcomes of calc, and no rust hypercase under the corpus root is of a test of that name";
         let r = s.normal("hyp-unknown-test", &[]);
         s.fails(
             &r,

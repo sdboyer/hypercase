@@ -107,9 +107,9 @@ to decide whether the code's error was expected.
 
 ### Gaps (step 5)
 
-A gap commits a failing case with its outputs and its failure's text. The
+A gap commits a failing hypercase with its outputs and its failure's text. The
 run passes while both stay as committed, and fails when either changes or
-when the case passes.
+when the hypercase passes.
 
 | System | How a known failure is recorded | When it stops failing |
 |---|---|---|

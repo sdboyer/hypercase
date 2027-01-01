@@ -10,7 +10,7 @@
 use std::io::{self, Write};
 
 use super::html::{groups, short, state_of};
-use super::{Case, Change, FindingsChange, Problem, RANGES_ONLY, Rank, Report, Rev, Text};
+use super::{Change, FindingsChange, Hypercase, Problem, RANGES_ONLY, Rank, Report, Rev, Text};
 use crate::archive::PASSED;
 use crate::internal::utf8;
 
@@ -38,13 +38,13 @@ pub struct MarkdownOptions {
 
 impl Report {
     /// Writes the report as Markdown, for a comment on a pull or merge request.
-    /// It opens with the state, on one line: how many cases the run fails at B,
-    /// how many of the cases at A changed, then, where there are any, how many
-    /// cases appeared, how many known gaps the change closed, how many
+    /// It opens with the state, on one line: how many hypercases the run fails at B,
+    /// how many of the hypercases at A changed, then, where there are any, how many
+    /// hypercases appeared, how many known gaps the change closed, how many
     /// perturbations' variants' own gaps changed, how many corpus checks'
     /// findings changed, how many problems the report found at B, and how many
     /// at A, named. Where the report read nothing at A ([`Report::unread`]),
-    /// the state says it shows no change, in place of how many cases changed,
+    /// the state says it shows no change, in place of how many hypercases changed,
     /// and the next line says why. The link to `opts.view_url` follows, where
     /// it is given, then the revisions and the corpus root. These lines are the
     /// report's head. Where `opts.view_url` is given, the report is its head
@@ -52,35 +52,35 @@ impl Report {
     /// read.
     ///
     /// Otherwise the details come next, each section folded in a details
-    /// element: the cases the run fails at B, each with its outcome and the gap
+    /// element: the hypercases the run fails at B, each with its outcome and the gap
     /// that marks it, labelled a closed gap where its test passed; the known
-    /// gaps closed, each with its case and its gap at A, both lists naming the
-    /// base's `variant/*` line where it marks the case; the variants whose own
+    /// gaps closed, each with its hypercase and its gap at A, both lists naming the
+    /// base's `variant/*` line where it marks the hypercase; the variants whose own
     /// gap changed, each with how it changed, labelled a known, a closed or an
     /// unrecorded gap, and its text, at B, or at A for a gap removed; the
     /// corpus checks whose findings changed, each with its findings only at A,
     /// marked `-`, then those only at B, marked `+`; the problems at B, then
-    /// those at A; the ranked changes to the cases at A, under a heading for
-    /// each rank, each case a list item with its outcomes, and under it its
+    /// those at A; the ranked changes to the hypercases at A, under a heading for
+    /// each rank, each hypercase a list item with its outcomes, and under it its
     /// flaws, its gap at the revision its change is read at, labelled a closed
-    /// gap where its test passed there and a misplaced gap where the case ran
+    /// gap where its test passed there and a misplaced gap where the hypercase ran
     /// nothing there, and named the base's `variant/*` line where that line
     /// marks it, the known gap it closed, named so too, each of its files that
     /// changed, by path, with how it changed and how many lines it adds and
     /// removes, or that it is partly unaligned, and whether its reverse map
     /// changed too, or that its reverse map alone changed, and how its inputs
-    /// file changed; and last, the cases that appeared, a line for each input
-    /// naming the tests of its cases that no gap marks, each with its outcome's
-    /// state where that isn't passed, and a line for each case a gap marks,
+    /// file changed; and last, the hypercases that appeared, a line for each input
+    /// naming the tests of its hypercases that no gap marks, each with its outcome's
+    /// state where that isn't passed, and a line for each hypercase a gap marks,
     /// with its outcome and its gap, labelled and named as a change's. It shows
-    /// no line of a case's files or of their reverse maps, since the change
-    /// commits them, and leaves out the flaws and the files of the cases that
+    /// no line of a hypercase's files or of their reverse maps, since the change
+    /// commits them, and leaves out the flaws and the files of the hypercases that
     /// appeared, the input lines each file comes from, the matrices and the
     /// descriptions, which the HTML page shows.
     ///
     /// Where the whole report is longer than `opts.max_bytes`, the details stop
-    /// before the first entry that doesn't fit, an entry being a case, an
-    /// input's cases that appeared, a problem, a check's findings, a known gap
+    /// before the first entry that doesn't fit, an entry being a hypercase, an
+    /// input's hypercases that appeared, a problem, a check's findings, a known gap
     /// or a variant's gap, and a line says so, and that `hypercase report`
     /// writes the whole report as an HTML page. It fails, writing nothing,
     /// where the state and that line alone are longer than the cap, with an
@@ -183,24 +183,39 @@ impl Report {
         b
     }
 
-    /// The counts the state gives, in its order. The first is the cases the
-    /// run fails, which the state marks where there are any. The cases
+    /// The counts the state gives, in its order. The first is the hypercases the
+    /// run fails, which the state marks where there are any. The hypercases
     /// changed are those that existed at A; those that appeared are counted
     /// apart. The problems at A are named for their revision, since they
     /// are not the state the change leaves. Where the report read nothing
-    /// at A, the state says it shows no change, in place of how many cases
+    /// at A, the state says it shows no change, in place of how many hypercases
     /// changed. Go: mdCounts.
     fn md_counts(&self) -> Vec<MdCount> {
         let at_a = cat(&[b" at ", &md_rev(&self.a)]);
         let (existing, appeared) = self.split();
-        let mut changed = MdCount::new(existing.len(), b"case changed", b"cases changed", true);
+        let mut changed = MdCount::new(
+            existing.len(),
+            b"hypercase changed",
+            b"hypercases changed",
+            true,
+        );
         if !self.unread.is_empty() {
             changed.phrase = b"no change shown".to_vec();
         }
         vec![
-            MdCount::new(self.failing().len(), b"case fails", b"cases fail", true),
+            MdCount::new(
+                self.failing().len(),
+                b"hypercase fails",
+                b"hypercases fail",
+                true,
+            ),
             changed,
-            MdCount::new(appeared.len(), b"case appeared", b"cases appeared", false),
+            MdCount::new(
+                appeared.len(),
+                b"hypercase appeared",
+                b"hypercases appeared",
+                false,
+            ),
             MdCount::new(
                 self.closed().len(),
                 b"known gap closed",
@@ -234,13 +249,13 @@ impl Report {
         self.problems.iter().filter(|p| p.from_a != b).collect()
     }
 
-    /// The cases the run fails at B, each with its input, in the matrices'
+    /// The hypercases the run fails at B, each with its input, in the matrices'
     /// order. Go: failing.
-    fn failing(&self) -> Vec<(&str, &Case)> {
+    fn failing(&self) -> Vec<(&str, &Hypercase)> {
         let mut out = Vec::new();
         for m in &self.matrices {
             for row in &m.rows {
-                for c in &row.cases {
+                for c in &row.hypercases {
                     if c.fails {
                         out.push((row.input.as_str(), c));
                     }
@@ -250,7 +265,7 @@ impl Report {
         out
     }
 
-    /// The changes to cases that existed at A, in rank order, and the cases
+    /// The changes to hypercases that existed at A, in rank order, and the hypercases
     /// that appeared, in the inputs' order. Go: split.
     fn split(&self) -> (Vec<&Change>, Vec<&Change>) {
         self.changes
@@ -504,11 +519,11 @@ fn md_findings(fc: &FindingsChange) -> Vec<u8> {
     cat(&[&e, b"\n\n", &md_block(&lines), b"\n"])
 }
 
-/// The cases of one input that appeared as an entry: a line naming the
-/// input and the tests of its cases that no gap marks, where there are any,
+/// The hypercases of one input that appeared as an entry: a line naming the
+/// input and the tests of its hypercases that no gap marks, where there are any,
 /// each with its outcome's state where that isn't passed, then a line for
-/// each case a gap marks, with its outcome and its gap, labelled as a
-/// change labels it. It leaves out the cases' flaws and files, which the
+/// each hypercase a gap marks, with its outcome and its gap, labelled as a
+/// change labels it. It leaves out the hypercases' flaws and files, which the
 /// change commits. Go: mdAppeared.
 fn md_appeared(chs: &[&Change]) -> Vec<u8> {
     let mut b = Vec::new();
@@ -563,7 +578,7 @@ fn md_appeared(chs: &[&Change]) -> Vec<u8> {
     b
 }
 
-/// A change as an entry: a list item naming its case and its outcomes, with
+/// A change as an entry: a list item naming its hypercase and its outcomes, with
 /// an item under it for each of its flaws, its gap, the known gap it
 /// closed, each of its files that changed, with how it changed, how many
 /// lines it adds and removes and whether its reverse map changed too, and

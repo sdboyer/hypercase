@@ -25,21 +25,21 @@ $ go test  # has-unregistered
     script/loop: A1 and B1 refer to each other.
         echo: Does what the input's do/ tree says.
         The test called Has with the flaw circular, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
         echo failed too:
           an error, and the input states none of circular: A1 -> B1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     script/reworded: A1 refers to itself, and the error is now worded differently.
         echo: Does what the input's do/ tree says.
         The test called Has with the flaw circular, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
         echo failed too:
           an error, and the input states none of circular: cycle: A1 -> A1
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
         out/echo/error.txt differs (-golden +got):
         - A1 -> A1: cycle
         + cycle: A1 -> A1
-        Fix the problems above first. An update writes nothing for this case.
+        Fix the problems above first. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/loop
@@ -53,17 +53,17 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # has-unregistered
     script/loop: A1 and B1 refer to each other.
         echo: Does what the input's do/ tree says.
         The test called Has with the flaw circular, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
         echo failed too:
           an error, and the input states none of circular: A1 -> B1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     script/reworded: A1 refers to itself, and the error is now worded differently.
         echo: Does what the input's do/ tree says.
         The test called Has with the flaw circular, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
         echo failed too:
           an error, and the input states none of circular: cycle: A1 -> A1
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/loop
@@ -95,21 +95,21 @@ $ go test  # has-other-description
     script/loop: A1 and B1 refer to each other.
         echo: Does what the input's do/ tree says.
         The test called Has with a flaw named circular, which the package registers with another description.
-        Keep one declaration of circular, with one description: register it, and give it to Has. An update writes nothing for this case.
+        Keep one declaration of circular, with one description: register it, and give it to Has. An update writes nothing for this hypercase.
         echo failed too:
           an error, and the input states none of circular: A1 -> B1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     script/reworded: A1 refers to itself, and the error is now worded differently.
         echo: Does what the input's do/ tree says.
         The test called Has with a flaw named circular, which the package registers with another description.
-        Keep one declaration of circular, with one description: register it, and give it to Has. An update writes nothing for this case.
+        Keep one declaration of circular, with one description: register it, and give it to Has. An update writes nothing for this hypercase.
         echo failed too:
           an error, and the input states none of circular: cycle: A1 -> A1
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
         out/echo/error.txt differs (-golden +got):
         - A1 -> A1: cycle
         + cycle: A1 -> A1
-        Fix the problems above first. An update writes nothing for this case.
+        Fix the problems above first. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/loop
@@ -162,7 +162,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     script/loop: A1 and B1 refer to each other.
         echo: Does what the input's do/ tree says.
         The test called Has with the flaw typo, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/loop

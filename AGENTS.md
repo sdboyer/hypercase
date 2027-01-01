@@ -60,6 +60,13 @@ works. Every change follows the rules below.
    each language's update until it changes nothing, run the tests
    normally, and do what the run says of each output an update leaves in
    place, such as one the tests no longer produce or a case a gap marks.
+9. **No local paths.** A path on the author's machine, in their home, a
+   temp directory or a checkout, opens for no one else. So nothing
+   committed or posted refers to one: not code, test data, docs, issues,
+   PRs, review replies or commit messages. Say what the file shows, or how
+   to make it. A file in the repository is named by its path from the
+   repository's root. In output quoted from a program, each such path
+   keeps only its part below the repository's root or the temp directory.
 
 ## Seams
 

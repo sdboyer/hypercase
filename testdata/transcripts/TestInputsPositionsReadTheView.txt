@@ -1,4 +1,4 @@
-$ edit testdata/script/rooted.txtar  # a case whose error names its file under the root its view names
+$ edit testdata/script/rooted.txtar  # a hypercase whose error names its file under the root its view names
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus

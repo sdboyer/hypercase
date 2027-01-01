@@ -13,8 +13,8 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
-	casemarks "github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/diff"
+	hcmarks "github.com/sdboyer/hypercase/internal/hypercases"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
@@ -23,11 +23,11 @@ import (
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
-// A Check is a corpus check: an assertion about a group of cases, read
+// A Check is a corpus check: an assertion about a group of hypercases, read
 // from their committed files. It never runs a suite, a morphism or a
 // perturbation. The package that registers it, with [Register] or [Own],
 // owns it, and [Test] runs it as the subtest checks/<Name>, once the
-// package's cases have run.
+// package's hypercases have run.
 //
 // Its findings are a golden, checks/<Name>.txt in the package's harness
 // directory, under testdata/hypercase/ at the repository's top: one
@@ -39,11 +39,11 @@ type Check struct {
 	Name string
 	// Description says what the check asserts. It is required.
 	Description string
-	// Run reads every case over the corpus root, known gaps included,
+	// Run reads every hypercase over the corpus root, known gaps included,
 	// and returns the check's findings, each one line, not empty. An error
-	// is a requirement the cases violate: it fails every run, updates
+	// is a requirement the hypercases violate: it fails every run, updates
 	// included, and an update then writes no findings. So does a panic.
-	Run func(cases []Case) ([]string, error)
+	Run func(hypercases []Hypercase) ([]string, error)
 	// hypothesis is the hypothesis a check of the framework's evaluates,
 	// whose findings it computes in place of Run.
 	hypothesis *hypothesis
@@ -70,10 +70,10 @@ func (c Check) what() string {
 	return "the " + c.kind() + " " + c.Name
 }
 
-// A Case is a case as a corpus check sees it, one input through one test:
+// A Hypercase is a hypercase as a corpus check sees it, one input through one test:
 // what the archives and the registries under the corpus root commit, read
 // from disk.
-type Case struct {
+type Hypercase struct {
 	// Type names the input's corpus by its directory, testdata/<Type>/
 	// under the corpus root.
 	Type string
@@ -82,22 +82,22 @@ type Case struct {
 	// Input names the input within the archive: its base, or one of its
 	// variants.
 	Input archive.InputID
-	// Test is the case's test: its name, and the language of the
+	// Test is the hypercase's test: its name, and the language of the
 	// hypercase that ran it, which wrote the registry that records it. A
-	// test of one name in two languages has a case in each.
+	// test of one name in two languages has a hypercase in each.
 	Test archive.TestID
-	// Outcome is the case's committed outcome. It is the zero Outcome
-	// when the case has no outcome file.
+	// Outcome is the hypercase's committed outcome. It is the zero Outcome
+	// when the hypercase has no outcome file.
 	Outcome archive.Outcome
-	// Entry is the case's test, as its package's registry records it.
+	// Entry is the hypercase's test, as its package's registry records it.
 	Entry Entry
 	// Path names the morphisms the test's input passes through from the
 	// input's corpus type, nearest the test first, as the registry of the
-	// test's package records them: resolve, then parse, for evaluate's case
+	// test's package records them: resolve, then parse, for evaluate's hypercase
 	// of a sheet, and past a file morphism, resolve, parse, then import,
-	// for its case of a CSV that import makes a sheet of. Each is a
+	// for its hypercase of a CSV that import makes a sheet of. Each is a
 	// morphism's test, in the test's language. Where the root-package check passes, each
-	// morphism's case of the input is the one the case is built through: a
+	// morphism's hypercase of the input is the one the hypercase is built through: a
 	// package that uses a morphism reaches it from each corpus by the path
 	// the morphism's owner records. Path is empty for a test that consumes
 	// its corpus type, and for a suite that runs over its Corpus's raw
@@ -107,28 +107,28 @@ type Case struct {
 	// hand-written variant's own, or what a perturbation gives and each
 	// flaw it keeps that the base states.
 	Flaws []string
-	// Files are the case's committed files, the outcome among them, by
+	// Files are the hypercase's committed files, the outcome among them, by
 	// their paths under out/<test>/<lang>/.
 	Files map[string][]byte
 	// Product is a file morphism's committed product, by its files' paths
 	// under via/<test>/<lang>/, and empty when the input commits none. It is
 	// nil for every other test.
 	Product map[string][]byte
-	// Gap is the text of the gap that marks the case, which no
+	// Gap is the text of the gap that marks the hypercase, which no
 	// update writes while it has committed files: what is right, and the
-	// issue it waits on. It is "" when no gap marks the case. A
+	// issue it waits on. It is "" when no gap marks the hypercase. A
 	// hand-written variant's gaps are its own, and the base's
 	// variant/* gaps where its committed failure is the base's; a
 	// perturbation's variant's are the base's that start
 	// perturbation/<name>/<lang>. The framework
 	// exempts no known gap from a check: each check decides whether a
-	// known gap excuses a case.
+	// known gap excuses a hypercase.
 	Gap string
-	// VariantGap is, for a case on a perturbation's variant, the text of
+	// VariantGap is, for a hypercase on a perturbation's variant, the text of
 	// the gap that marks the variant itself, a line of the base's that
 	// starts perturbation/<name>/<lang> *, which says the variant is wrong,
-	// and with it what each of its cases commits. It is "" where no gap
-	// marks the variant. A check decides whether it excuses the case, as
+	// and with it what each of its hypercases commits. It is "" where no gap
+	// marks the variant. A check decides whether it excuses the hypercase, as
 	// for Gap.
 	VariantGap string
 	// stated is what the input states of properties, which hypotheses
@@ -136,14 +136,16 @@ type Case struct {
 	stated []archive.Statement
 }
 
-// ID is the case's address, as a page's link names it:
+// ID is the hypercase's address, as a page's link names it:
 // <Type>/<Archive>, then /<Input> for a variant, then #<test>/<lang>.
-func (c Case) ID() archive.CaseID { return archive.NewCaseID(c.Type, c.Archive, c.Input, c.Test) }
+func (c Hypercase) ID() archive.HypercaseID {
+	return archive.NewHypercaseID(c.Type, c.Archive, c.Input, c.Test)
+}
 
-// inputName names the case's input, as its subtest does:
+// inputName names the hypercase's input, as its subtest does:
 // <Type>/<Archive>, then /<Input> for a variant.
-func (c Case) inputName() string {
-	return archive.NewCaseID(c.Type, c.Archive, c.Input, archive.TestID{}).String()
+func (c Hypercase) inputName() string {
+	return archive.NewHypercaseID(c.Type, c.Archive, c.Input, archive.TestID{}).String()
 }
 
 // An Entry is a test as its package's registry records it.
@@ -165,7 +167,7 @@ func (r *registrations) addCheck(c Check) {
 	case !validName(c.Name):
 		refuse(fmt.Sprintf("the corpus check name %q breaks the naming rule: %s. Rename the check.", c.Name, nameRule))
 	case c.Run == nil:
-		refuse(fmt.Sprintf("the corpus check %s has no Run. Give it the function that reads the cases and gives its findings.", c.Name))
+		refuse(fmt.Sprintf("the corpus check %s has no Run. Give it the function that reads the hypercases and gives its findings.", c.Name))
 	}
 	r.checkCheckName(c.Name, "corpus check")
 	r.checks = append(r.checks, c)
@@ -207,16 +209,16 @@ func (r *runner) findingsDir() string {
 }
 
 // runChecks runs the package's corpus checks, each the subtest
-// checks/<name>, over the cases as the files on disk commit them.
+// checks/<name>, over the hypercases as the files on disk commit them.
 func (r *runner) runChecks(t *testing.T, d *registry.Declared, regErr error) {
 	t.Helper()
 	if len(r.checks) == 0 {
 		return
 	}
-	var cases []Case
+	var hypercases []Hypercase
 	err := regErr
 	if d != nil {
-		cases, err = r.readCases(d)
+		hypercases, err = r.readHypercases(d)
 	}
 	t.Run(archive.ChecksDir, func(t *testing.T) {
 		for _, c := range r.checks {
@@ -226,33 +228,33 @@ func (r *runner) runChecks(t *testing.T, d *registry.Declared, regErr error) {
 				var entry *walk.EntryError
 				switch {
 				case errors.As(err, &regs) && r.update:
-					t.Skipf("%s can't read its cases yet: the run refuses registries of %s, and says why of each.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.", c.what(), r.rootName())
+					t.Skipf("%s can't read its hypercases yet: the run refuses registries of %s, and says why of each.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.", c.what(), r.rootName())
 				case errors.As(err, &regs):
-					t.Errorf("%s can't read its cases: the run refuses registries of %s, and says why of each. No check runs, and an update writes no findings.", c.what(), r.rootName())
+					t.Errorf("%s can't read its hypercases: the run refuses registries of %s, and says why of each. No check runs, and an update writes no findings.", c.what(), r.rootName())
 					return
 				case errors.As(err, &ds) && r.update:
-					t.Skipf("%s can't read its cases yet: the registries of %s disagree, and the run says how.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.", c.what(), r.rootName())
+					t.Skipf("%s can't read its hypercases yet: the registries of %s disagree, and the run says how.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.", c.what(), r.rootName())
 				case errors.As(err, &ds):
-					t.Errorf("%s can't read its cases: the registries of %s disagree, and the run says how. No check runs, and an update writes no findings.", c.what(), r.rootName())
+					t.Errorf("%s can't read its hypercases: the registries of %s disagree, and the run says how. No check runs, and an update writes no findings.", c.what(), r.rootName())
 					return
 				case errors.As(err, &entry):
-					t.Errorf("%s can't read its cases: %s. No check runs, and an update writes no findings.\n%s.", c.what(), entry.What(entry.Path), entry.Fix)
+					t.Errorf("%s can't read its hypercases: %s. No check runs, and an update writes no findings.\n%s.", c.what(), entry.What(entry.Path), entry.Fix)
 					return
 				case err != nil:
-					t.Errorf("%s can't read its cases: %v\nFix what the message names. No check runs, and an update writes no findings.", c.what(), err)
+					t.Errorf("%s can't read its hypercases: %v\nFix what the message names. No check runs, and an update writes no findings.", c.what(), err)
 					return
 				}
 				if h := c.hypothesis; h != nil {
-					own := ownCases(cases)
+					own := ownHypercases(hypercases)
 					if missing := r.unrunInputs(h, own); len(missing) > 0 {
-						t.Skipf("the hypothesis %s classifies inputs by its predicate, and the cases of %s didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.", h.name, andList(missing))
+						t.Skipf("the hypothesis %s classifies inputs by its predicate, and the hypercases of %s didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it.", h.name, andList(missing))
 					}
 					var findings []string
 					var err error
 					uncovered := func(property string) ([]string, []uncoveredInput, error) {
 						return r.uncoveredCorpora(own, property)
 					}
-					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(own), uncovered) })
+					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneHypercases(own), uncovered) })
 					// The module's update runs packages at once, so another
 					// package may write a registry this one has read after
 					// it reads it.
@@ -270,7 +272,7 @@ func (r *runner) runChecks(t *testing.T, d *registry.Declared, regErr error) {
 					}
 					var findings []string
 					var err error
-					p := call(func(*called) { findings, err = evaluateCrossCheck(cl, ownCases(cases), own) })
+					p := call(func(*called) { findings, err = evaluateCrossCheck(cl, ownHypercases(hypercases), own) })
 					// The module's update runs packages at once, so another
 					// package may write the files the cross-check compares
 					// after this one reads them.
@@ -283,8 +285,8 @@ func (r *runner) runChecks(t *testing.T, d *registry.Declared, regErr error) {
 				}
 				var findings []string
 				var err error
-				cases := cloneCases(cases)
-				p := call(func(*called) { findings, err = c.Run(cases) })
+				hypercases := cloneHypercases(hypercases)
+				p := call(func(*called) { findings, err = c.Run(hypercases) })
 				r.judgeCheck(t, c, p, findings, err)
 			})
 		}
@@ -311,7 +313,7 @@ func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string,
 		t.Errorf("%s fails: %v\nAn update writes no findings.", c.what(), err)
 		return
 	case err != nil:
-		t.Errorf("the corpus check %s fails: %v\nThe cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", c.Name, err)
+		t.Errorf("the corpus check %s fails: %v\nThe hypercases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", c.Name, err)
 		return
 	}
 	for _, f := range findings {
@@ -359,19 +361,19 @@ func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string,
 }
 
 // An uncoveredInput is an input no test of this language runs over: its
-// corpus's directory under testdata/, and its name, as a case's name gives
+// corpus's directory under testdata/, and its name, as a hypercase's name gives
 // it.
 type uncoveredInput struct{ dir, name string }
 
 // uncoveredCorpora names the directories under the corpus root's
-// testdata/ whose archives are inputs of none of cases, the cases of this
+// testdata/ whose archives are inputs of none of hypercases, the hypercases of this
 // language's tests, since no registry of the language has a test over
 // their corpus, and the inputs there, as walk.Inputs lists them, that
 // state property, P or anti-P, in their properties sections. An entry of
 // such a directory that walk.Inputs refuses is a *walk.EntryError.
-func (r *runner) uncoveredCorpora(cases []Case, property string) (dirs []string, stating []uncoveredInput, err error) {
+func (r *runner) uncoveredCorpora(hypercases []Hypercase, property string) (dirs []string, stating []uncoveredInput, err error) {
 	covered := map[string]bool{}
-	for _, c := range cases {
+	for _, c := range hypercases {
 		covered[c.Type] = true
 	}
 	td := r.abs(r.root.Testdata())
@@ -402,11 +404,11 @@ func (r *runner) uncoveredCorpora(cases []Case, property string) (dirs []string,
 			}
 			a := archive.Parse(data)
 			if states(a.Properties()) {
-				stating = append(stating, uncoveredInput{dir, archive.NewCaseID(dir, in.Name, archive.InputID{}, archive.TestID{}).String()})
+				stating = append(stating, uncoveredInput{dir, archive.NewHypercaseID(dir, in.Name, archive.InputID{}, archive.TestID{}).String()})
 			}
 			for _, v := range a.Variants() {
 				if v.ID.Kind() == archive.Variant && states(v.Properties) {
-					stating = append(stating, uncoveredInput{dir, archive.NewCaseID(dir, in.Name, v.ID, archive.TestID{}).String()})
+					stating = append(stating, uncoveredInput{dir, archive.NewHypercaseID(dir, in.Name, v.ID, archive.TestID{}).String()})
 				}
 			}
 		}
@@ -414,20 +416,20 @@ func (r *runner) uncoveredCorpora(cases []Case, property string) (dirs []string,
 	return dirs, stating, nil
 }
 
-// readCases reads every case over the corpus root: each input of each
+// readHypercases reads every hypercase over the corpus root: each input of each
 // archive in each corpus d, its registries merged, has tests packages own
 // over, and each such test. They are sorted by corpus, then archive, then
 // input, the base first, then its hand-written variants in the order
 // written, then its perturbations' by name, then test. An archive that
-// can't be read, or a case's outcome, is an error, and so is a
+// can't be read, or a hypercase's outcome, is an error, and so is a
 // perturbation's variant whose flaws can't be known: one no corpus type
 // lists, or one its perturbation declines by the flaws the base states,
 // unless the archive records the decline, with the variant's declined
 // section and none of its inputs, or a gap marks the variant, whose
 // committed inputs no update rewrites while the gap stands. A variant whose
-// decline the archive records has no cases. An entry of a corpus's directory that walk.Inputs
+// decline the archive records has no hypercases. An entry of a corpus's directory that walk.Inputs
 // refuses is a *walk.EntryError.
-func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
+func (r *runner) readHypercases(d *registry.Declared) ([]Hypercase, error) {
 	// A corpusTest is a test over one corpus, and its path from the corpus.
 	type corpusTest struct {
 		entry Entry
@@ -467,7 +469,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 			byCorpus[corpus] = append(byCorpus[corpus], corpusTest{e, test.ID, path})
 		}
 	}
-	var cases []Case
+	var hypercases []Hypercase
 	for _, corpus := range slices.Sorted(maps.Keys(byCorpus)) {
 		tests := byCorpus[corpus]
 		slices.SortStableFunc(tests, func(a, b corpusTest) int { return a.id.Compare(b.id) })
@@ -494,7 +496,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 				properties []archive.Statement
 				variantGap string // the text of the gap that marks a perturbation's variant
 			}
-			stated, marks := a.Flaws(), casemarks.Marks(a)
+			stated, marks := a.Flaws(), hcmarks.Marks(a)
 			inputs := []checkedInput{{flaws: stated, properties: a.Properties()}}
 			for _, v := range a.Variants() {
 				c := checkedInput{id: v.ID, flaws: v.Flaws, properties: v.Properties}
@@ -510,7 +512,7 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 					// committed keeps its committed inputs, whatever the perturbation
 					// makes now, and the run of the package that owns it
 					// reports a decline.
-					mark, marked := marks[casemarks.Case{Input: v.ID}]
+					mark, marked := marks[hcmarks.Hypercase{Input: v.ID}]
 					if marked = marked && (v.Inputs || declined); marked {
 						c.variantGap = mark.Text
 					}
@@ -527,35 +529,35 @@ func (r *runner) readCases(d *registry.Declared) ([]Case, error) {
 			}
 			for _, c := range inputs {
 				for _, test := range tests {
-					// A perturbation's variant is made, and its cases run,
+					// A perturbation's variant is made, and its hypercases run,
 					// by the hypercase of its language.
 					if c.id.Kind() == archive.Perturbation && c.id.Lang() != test.id.Lang() {
 						continue
 					}
 					e := test.entry
-					kase := Case{Type: corpus, Archive: name, Input: c.id, Test: test.id, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[casemarks.Case{Input: c.id, Test: test.id}].Text, VariantGap: c.variantGap, stated: c.properties}
-					kase.Files = casemarks.Committed(a, c.id.OutDir(test.id))
+					hc := Hypercase{Type: corpus, Archive: name, Input: c.id, Test: test.id, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[hcmarks.Hypercase{Input: c.id, Test: test.id}].Text, VariantGap: c.variantGap, stated: c.properties}
+					hc.Files = hcmarks.Committed(a, c.id.OutDir(test.id))
 					if l := d.Test(test.id); l.Morphism != nil && l.Morphism.File {
-						kase.Product = casemarks.Committed(a, c.id.ViaDir(test.id))
+						hc.Product = hcmarks.Committed(a, c.id.ViaDir(test.id))
 					}
-					if data, ok := kase.Files[archive.OutcomeFile]; ok {
-						if kase.Outcome, err = archive.ParseOutcome(data); err != nil {
+					if data, ok := hc.Files[archive.OutcomeFile]; ok {
+						if hc.Outcome, err = archive.ParseOutcome(data); err != nil {
 							return nil, fmt.Errorf("%s, %s: %v", r.rel(p), c.id.Out(test.id, archive.OutcomeFile), err)
 						}
 					}
-					cases = append(cases, kase)
+					hypercases = append(hypercases, hc)
 				}
 			}
 		}
 	}
-	return cases, nil
+	return hypercases, nil
 }
 
-// ownCases returns the cases of this hypercase's tests: those whose test is
+// ownHypercases returns the hypercases of this hypercase's tests: those whose test is
 // in its language, which hypotheses and cross-checks compare.
-func ownCases(cases []Case) []Case {
-	var own []Case
-	for _, c := range cases {
+func ownHypercases(hypercases []Hypercase) []Hypercase {
+	var own []Hypercase
+	for _, c := range hypercases {
 		if c.Test.Lang() == lang.Go {
 			own = append(own, c)
 		}
@@ -563,10 +565,10 @@ func ownCases(cases []Case) []Case {
 	return own
 }
 
-// cloneCases copies cases deeply, so no check sees what another changed.
-func cloneCases(cases []Case) []Case {
-	out := make([]Case, len(cases))
-	for i, c := range cases {
+// cloneHypercases copies hypercases deeply, so no check sees what another changed.
+func cloneHypercases(hypercases []Hypercase) []Hypercase {
+	out := make([]Hypercase, len(hypercases))
+	for i, c := range hypercases {
 		c.Outcome.Codes = slices.Clone(c.Outcome.Codes)
 		c.Outcome.Reads = slices.Clone(c.Outcome.Reads)
 		c.Path = slices.Clone(c.Path)

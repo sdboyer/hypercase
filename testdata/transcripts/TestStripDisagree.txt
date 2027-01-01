@@ -1,4 +1,4 @@
-$ edit testdata/export/prices.txtar  # a known gap in parse's case, whose test fails on prices and its louder variant
+$ edit testdata/export/prices.txtar  # a known gap in parse's hypercase, whose test fails on prices and its louder variant
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
@@ -38,7 +38,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -87,16 +87,16 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
         --- PASS: TestCorpus/checks/products
 PASS
 $ edit testdata/hypercase/go/b/registry.json  # a copy of b's registry, recording parse as a file morphism
-$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/parse/quote/A1  # a product parse doesn't make, in parse's case, which a gap marks
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/via/parse/quote/A1  # a product parse doesn't make, in parse's hypercase, which a gap marks
 $ go test  # strip-a
     the registries of the module-root corpus disagree: the registries that own or use the morphism parse/go differ in file:
           file:
             .: false
             ./b: true
-        Every package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it. Declare the morphism once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
+        Every package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's hypercase, and so the hypercases past it. Declare the morphism once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     testdata/hypercase/go/_top/export/prices.hypercase/via/parse/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism parse over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    the corpus check cases can't read its cases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
+    the corpus check hypercases can't read its hypercases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -133,7 +133,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
 FAIL
 [exit 1]
 $ hypercase strip --test parse/go
@@ -141,7 +141,7 @@ hypercase strip: the registries of the corpus root . disagree: the registries th
   file:
     .: false
     ./b: true
-Every package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it. Declare the morphism once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
+Every package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's hypercase, and so the hypercases past it. Declare the morphism once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
 Nothing was removed. End each disagreement as it says, then run hypercase strip --test parse/go again.
 [exit 1]
 # run the update, as the disagreement says
@@ -184,7 +184,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -269,7 +269,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ go test ./b  # strip-b
     what ran, in order:

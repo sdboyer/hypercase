@@ -1,11 +1,11 @@
 // Package langs compares, across languages, what is one in every language
-// that has it: a test of one name, which each language runs, so each of its
-// cases commits the same files in every language, and a perturbation of one
-// name, which makes the same variant of each input in every language. It is
-// the cross-check hypercase has built in, which no registry lists. The
-// root-package check fails a normal run on each difference it finds, and
-// hypercase view shows each comparison's standing, both through this
-// package, so the two agree on what it compares.
+// that has it: a test of one name, which each language runs, so on each
+// variant its hypercases in every language commit the same files, and a
+// perturbation of one name, which makes the same variant of each input in
+// every language. It is the cross-check hypercase has built in, which no
+// registry lists. The root-package check fails a normal run on each
+// difference it finds, and hypercase view shows each comparison's standing,
+// both through this package, so the two agree on what it compares.
 package langs
 
 import (
@@ -16,11 +16,11 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
-	"github.com/sdboyer/hypercase/internal/cases"
+	"github.com/sdboyer/hypercase/internal/hypercases"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// A File is one file a side commits, by its top and its path: a case's
+// A File is one file a side commits, by its top and its path: a hypercase's
 // out/<test>/<lang>/<path>, or its via/<test>/<lang>/<path>, a file
 // morphism's product; or a variant's in/<path>, or its delete or declined
 // section, whose path is "".
@@ -31,7 +31,7 @@ func (f File) Compare(o File) int {
 	return cmp.Or(strings.Compare(f.Top, o.Top), strings.Compare(f.Path, o.Path))
 }
 
-// A Side is one language's side of a comparison: a case, of its input and
+// A Side is one language's side of a comparison: a hypercase, of its input and
 // its test, or a perturbation's variant, of its input and the zero test.
 type Side struct {
 	Input archive.InputID
@@ -40,21 +40,21 @@ type Side struct {
 	// owner's, or its perturbation's.
 	Reg registry.Reg
 	// Files are what the side commits that the comparison compares: a
-	// case's files under out/<test>/<lang>/, its outcome, its inputs file
+	// hypercase's files under out/<test>/<lang>/, its outcome, its inputs file
 	// and its declared outputs, and a file morphism's product; or a
 	// variant's in/ tree, and its delete or declined section.
 	Files map[File][]byte
 	// Written records that the language's update has written the side: a
-	// case that commits a file, or a variant that commits a section, its
-	// cases' sections among them.
+	// hypercase that commits a file, or a variant that commits a section, its
+	// hypercases' sections among them.
 	Written bool
-	// Marked records that a gap marks the side's case, or its variant, or
-	// the perturbation's variant the case is on, which says that language's
+	// Marked records that a gap marks the side's hypercase, or its variant, or
+	// the perturbation's variant the hypercase is on, which says that language's
 	// files are wrong, so the comparison leaves the side out.
 	Marked bool
-	// ByVariant records, of a case's side, that the gap that marks it is
-	// its variant's: a gap marks the perturbation's variant the case is on,
-	// and none marks the case.
+	// ByVariant records, of a hypercase's side, that the gap that marks it is
+	// its variant's: a gap marks the perturbation's variant the hypercase is on,
+	// and none marks the hypercase.
 	ByVariant bool
 }
 
@@ -84,7 +84,7 @@ func (x Side) Section(f File) archive.Member {
 }
 
 // A Comparison is what two or more languages each have of one thing that
-// they make alike: a test's cases of one input, each language's on the
+// they make alike: a test's hypercases of one input, each language's on the
 // base, or on one hand-written variant, or on the variant its own
 // perturbation of one name makes; or those variants themselves. Its Sides
 // are each language's, in the order of their owners' registries.
@@ -162,7 +162,7 @@ func (c Comparison) Differences() []Difference {
 // that commits a file, where the sides written that no gap marks, of one at
 // least, each commit the same files as it. Another marked side settles
 // nothing, so two languages may mark the same wrong variant. A comparison of
-// a test's cases has none, since a case's own run judges its gap.
+// a test's hypercases has none, since a hypercase's own run judges its gap.
 func (c Comparison) Closed() []int {
 	var out []int
 	for i, x := range c.Sides {
@@ -190,7 +190,7 @@ func (c Comparison) Closed() []int {
 // of them is one the archive doesn't record.
 func VariantFiles(a *archive.Archive, id archive.InputID) map[File][]byte {
 	files := map[File][]byte{}
-	for p, data := range cases.Committed(a, id.InDir()) {
+	for p, data := range hypercases.Committed(a, id.InDir()) {
 		files[File{archive.In, p}] = data
 	}
 	for _, top := range []string{archive.Delete, archive.Declined} {
@@ -204,7 +204,7 @@ func VariantFiles(a *archive.Archive, id archive.InputID) map[File][]byte {
 // Tests returns the tests packages own over the corpus c, as the registries
 // d declare them, by name, each name's in the order of their owners'
 // registries. A name with two or more is a test that many languages run
-// over the corpus, whose cases Compare compares.
+// over the corpus, whose hypercases Compare compares.
 func Tests(d *registry.Declared, c *registry.Corpus) map[string][]*registry.Test {
 	order := map[registry.Reg]int{} // each registry's place in the registries' order
 	for i, g := range d.Regs {
@@ -223,41 +223,41 @@ func Tests(d *registry.Declared, c *registry.Corpus) map[string][]*registry.Test
 // Compare returns the comparisons of the archive a, an input of the corpus
 // c, as the registries d declare what runs over the corpus. A test of one
 // name that two languages run over the corpus has a comparison for the
-// base, and one for each hand-written variant, of every language's case of
+// base, and one for each hand-written variant, of every language's hypercase of
 // that input. A perturbation of one name that two languages list for the
 // corpus's type has a comparison of the variants each language's makes of
 // the base, and one for each test of one name that two of those languages
-// run, of each language's case on the variant its own perturbation makes.
+// run, of each language's hypercase on the variant its own perturbation makes.
 // The tests come by name, and the perturbations by name, the variants'
-// comparison before their cases'.
+// comparison before their hypercases'.
 //
-// A side is marked where a gap marks it, as [cases.Marks] reads the
-// archive's gaps: a case's where a gap marks the case, or the
-// perturbation's variant the case is on, which says the variant is wrong,
-// and with it what each of its cases commits; and a variant's where a gap
+// A side is marked where a gap marks it, as [hypercases.Marks] reads the
+// archive's gaps: a hypercase's where a gap marks the hypercase, or the
+// perturbation's variant the hypercase is on, which says the variant is wrong,
+// and with it what each of its hypercases commits; and a variant's where a gap
 // marks the variant. A gap marks a variant only where the archive records
 // it, as VariantFiles reads it, as a normal run and the loader judge it.
 func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Comparison {
 	tests := Tests(d, c)
-	marks := cases.Marks(a)
-	// mark reports whether a gap marks the case of test on in, or, for the
+	marks := hypercases.Marks(a)
+	// mark reports whether a gap marks the hypercase of test on in, or, for the
 	// zero test, the variant in; or marks in, a perturbation's variant the
-	// archive records, and so each case on it, which byVariant reports of a
-	// case no gap marks itself.
+	// archive records, and so each hypercase on it, which byVariant reports of a
+	// hypercase no gap marks itself.
 	mark := func(in archive.InputID, test archive.TestID) (marked, byVariant bool) {
-		_, whole := marks[cases.Case{Input: in}]
+		_, whole := marks[hypercases.Hypercase{Input: in}]
 		whole = whole && len(VariantFiles(a, in)) > 0
 		if test.IsZero() {
 			return whole, false
 		}
-		_, own := marks[cases.Case{Input: in, Test: test}]
+		_, own := marks[hypercases.Hypercase{Input: in, Test: test}]
 		return own || whole, whole && !own
 	}
 	var out []Comparison
-	// casesOf adds the comparisons of the cases of each test that two
+	// hypercasesOf adds the comparisons of the hypercases of each test that two
 	// languages run, each language's on the input inputOf gives for it, if
 	// any.
-	casesOf := func(inputOf func(lang string) (archive.InputID, bool)) {
+	hypercasesOf := func(inputOf func(lang string) (archive.InputID, bool)) {
 		for _, name := range slices.Sorted(maps.Keys(tests)) {
 			var sides []Side
 			for _, t := range tests[name] {
@@ -267,11 +267,11 @@ func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Com
 				}
 				x := Side{Input: in, Test: t.ID, Reg: *t.Owner, Files: map[File][]byte{}}
 				x.Marked, x.ByVariant = mark(in, t.ID)
-				for p, data := range cases.Committed(a, in.OutDir(t.ID)) {
+				for p, data := range hypercases.Committed(a, in.OutDir(t.ID)) {
 					x.Files[File{archive.Out, p}] = data
 				}
 				if t.Morphism != nil && t.Morphism.File {
-					for p, data := range cases.Committed(a, in.ViaDir(t.ID)) {
+					for p, data := range hypercases.Committed(a, in.ViaDir(t.ID)) {
 						x.Files[File{archive.Via, p}] = data
 					}
 				}
@@ -286,10 +286,10 @@ func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Com
 	every := func(in archive.InputID) func(string) (archive.InputID, bool) {
 		return func(string) (archive.InputID, bool) { return in, true }
 	}
-	casesOf(every(archive.InputID{}))
+	hypercasesOf(every(archive.InputID{}))
 	for _, v := range a.Variants() {
 		if v.ID.Kind() == archive.Variant {
-			casesOf(every(v.ID))
+			hypercasesOf(every(v.ID))
 		}
 	}
 	perturbations := d.PerturbationLangs(c)
@@ -302,11 +302,11 @@ func Compare(d *registry.Declared, c *registry.Corpus, a *archive.Archive) []Com
 		for _, q := range ps {
 			x := Side{Input: q.ID, Reg: q.Owner, Files: VariantFiles(a, q.ID)}
 			x.Marked, _ = mark(q.ID, archive.TestID{})
-			x.Written = len(cases.Committed(a, q.ID.Prefix())) > 0
+			x.Written = len(hypercases.Committed(a, q.ID.Prefix())) > 0
 			sides = append(sides, x)
 		}
 		out = append(out, Comparison{Sides: sides})
-		casesOf(func(lang string) (archive.InputID, bool) {
+		hypercasesOf(func(lang string) (archive.InputID, bool) {
 			i := slices.IndexFunc(ps, func(q registry.CorpusPerturbation) bool { return q.ID.Lang() == lang })
 			if i < 0 {
 				return archive.InputID{}, false

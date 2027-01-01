@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use super::links::Linker;
-use super::load::{CaseKey, InputKey, Snapshot};
+use super::load::{HypercaseKey, InputKey, Snapshot};
 use super::{Change, Flaw, Rank, Text};
 use crate::archive::TestId;
 
@@ -21,7 +21,7 @@ pub struct Matrix {
 }
 
 /// One of a corpus's tests: each the registries at B claim over the
-/// corpus, and each that some case or gap names.
+/// corpus, and each that some hypercase or gap names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Test {
     /// Written `<name>/<lang>`.
@@ -40,7 +40,7 @@ pub struct Row {
     /// The gap that marks a perturbation's variant itself, or `None`.
     pub gap: Option<VariantGap>,
     /// One per test, in the matrix's test order.
-    pub cases: Vec<Case>,
+    pub hypercases: Vec<Hypercase>,
 }
 
 /// The gap that marks a perturbation's variant itself, at one revision: its
@@ -85,34 +85,34 @@ impl Snapshot {
     }
 }
 
-/// One case of the matrix.
+/// One hypercase of the matrix.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Case {
+pub struct Hypercase {
     pub test: String,
-    /// The case exists: its outcome file does.
+    /// The hypercase exists: its outcome file does.
     pub present: bool,
     /// Its outcome, as the outcome file has it less its newline: empty for
-    /// a case that isn't. It is bytes, as the file has it.
+    /// a hypercase that isn't. It is bytes, as the file has it.
     pub outcome: Vec<u8>,
     /// The outcome's first word, as `outcome` is.
     pub state: String,
-    /// The text of the gap that marks the case, or empty.
+    /// The text of the gap that marks the hypercase, or empty.
     pub gap: Text,
     /// The line of `gap` is a `variant/*` line of the base's, which marks
-    /// the case of a hand-written variant whose failure is the base's.
+    /// the hypercase of a hand-written variant whose failure is the base's.
     pub shared: bool,
-    /// The run fails the case as committed: its outcome says failed or
+    /// The run fails the hypercase as committed: its outcome says failed or
     /// panicked and no gap marks it, it says skipped under a test
     /// that skips nothing, or a gap marks it and it says passed, a
-    /// gap that is closed. A gap on a case that ran nothing does
+    /// gap that is closed. A gap on a hypercase that ran nothing does
     /// neither this nor `known_gap`.
     pub fails: bool,
-    /// A gap marks the case and its test passed, so the gap is
+    /// A gap marks the hypercase and its test passed, so the gap is
     /// closed.
     pub closed: bool,
-    /// A gap marks a case the run runs, and judges failed.
+    /// A gap marks a hypercase the run runs, and judges failed.
     pub known_gap: bool,
-    /// The case changed between A and B, and `change` says how.
+    /// The hypercase changed between A and B, and `change` says how.
     pub changed: bool,
     pub change: Rank,
 }
@@ -141,7 +141,7 @@ pub(super) fn matrices(
         };
         let corpus = &m.corpus;
         let mut tests = b.tests_over(corpus);
-        for k in b.cases.keys() {
+        for k in b.hypercases.keys() {
             if k.c.corpus == *corpus {
                 tests.insert(k.test.clone());
             }
@@ -170,33 +170,33 @@ pub(super) fn matrices(
                 description: links.text(&b.inputs[k].description),
                 flaws: b.stated_flaws(k, flaws, links),
                 gap: b.variant_gap(k, links),
-                cases: Vec::new(),
+                hypercases: Vec::new(),
             };
             for test in &m.tests {
-                let ck = CaseKey {
+                let ck = HypercaseKey {
                     c: k.clone(),
                     test: test.id.clone(),
                 };
-                let mut kase = Case {
+                let mut hc = Hypercase {
                     test: test.name.clone(),
-                    ..Case::default()
+                    ..Hypercase::default()
                 };
-                if let Some(c) = b.cases.get(&ck) {
-                    kase.present = true;
-                    kase.outcome = c.line.clone();
-                    kase.state = c.state().to_owned();
+                if let Some(c) = b.hypercases.get(&ck) {
+                    hc.present = true;
+                    hc.outcome = c.line.clone();
+                    hc.state = c.state().to_owned();
                 }
                 if let Some(text) = b.gaps.get(&ck) {
-                    kase.gap = links.text(text);
-                    kase.shared = b.shared.contains(&ck);
+                    hc.gap = links.text(text);
+                    hc.shared = b.shared.contains(&ck);
                 }
                 let v = b.judge(&ck);
-                (kase.fails, kase.closed, kase.known_gap) = (v.fails, v.closed, v.known_gap);
+                (hc.fails, hc.closed, hc.known_gap) = (v.fails, v.closed, v.known_gap);
                 if let Some(&r) = changed.get(&(row.input.as_str(), test.name.as_str())) {
-                    kase.changed = true;
-                    kase.change = r;
+                    hc.changed = true;
+                    hc.change = r;
                 }
-                row.cases.push(kase);
+                row.hypercases.push(hc);
             }
             m.rows.push(row);
         }

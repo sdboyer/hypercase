@@ -12,7 +12,7 @@ import (
 // and one with no Err, or a nil one, says it gives no reason, and unwraps
 // to nothing, where calling Err's Error would panic. One whose Err's text
 // is empty, or only space, says it gives no reason too, so the note of a
-// case whose error is the fault doesn't end at "can't be judged:".
+// hypercase whose error is the fault doesn't end at "can't be judged:".
 func TestInputFault(t *testing.T) {
 	reason := errors.New("the view has no sheet/ tree")
 	empty, space := errors.New(""), errors.New(" \n")

@@ -3,11 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use crate::archive::{self, CaseId, FLAWS, GAPS, Gap, InputId, PROPERTIES, Statement, TestId};
+use crate::archive::{self, FLAWS, GAPS, Gap, HypercaseId, InputId, PROPERTIES, Statement, TestId};
 use crate::harness::NodeRun;
 use crate::internal::crosscheck::langs;
 use crate::internal::root as introot;
-use crate::internal::{cases, diff, osfs, registry, walk};
+use crate::internal::{diff, hypercases, osfs, registry, walk};
 use crate::perturbations::trim_newline;
 use crate::run::{Runner, and_list, problem_lines, problem_list};
 
@@ -192,8 +192,8 @@ fn route(corpus: &str, morphisms: &[String], morphism: &str) -> String {
 impl Runner {
     /// Fails where a package that uses a morphism reaches it from a corpus
     /// otherwise than the morphism's owner does, so that the morphism's
-    /// cases the owner writes are the ones the user's cases past it are
-    /// built through, as a corpus check reads them on a case's path. A
+    /// hypercases the owner writes are the ones the user's hypercases past it are
+    /// built through, as a corpus check reads them on a hypercase's path. A
     /// morphism with no owner has no path to compare with, and root_check
     /// fails on it otherwise.
     ///
@@ -224,7 +224,7 @@ impl Runner {
                     let mine = reversed(&p.morphisms);
                     match owned.get(p.corpus.as_str()) {
                         None => t.error(format_args!(
-                            "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. {}",
+                            "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its hypercases of that corpus's inputs, which {user}'s hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. {}",
                             c.id,
                             route(&p.corpus, &mine, name),
                             p.corpus,
@@ -233,7 +233,7 @@ impl Runner {
                             registry::rewrite(&[owner_reg.clone(), u.reg.clone()])
                         )),
                         Some(theirs) if mine != *theirs => t.error(format_args!(
-                            "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. {}",
+                            "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the hypercases of {name} that {user}'s hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. {}",
                             c.id,
                             route(&p.corpus, &mine, name),
                             route(&p.corpus, theirs, name),
@@ -289,7 +289,7 @@ impl Runner {
             Ok(a) => a,
             Err(ps) => {
                 t.error(format_args!(
-                    "{rel} has problems of form, so none of its cases run, and no update writes its files:\n{}\nFix the archive by hand.",
+                    "{rel} has problems of form, so no test runs on it, and no update writes its files:\n{}\nFix the archive by hand.",
                     problem_list(&ps)
                 ));
                 return;
@@ -383,20 +383,21 @@ impl Runner {
     /// Fails where two languages commit different files, in the archive `a`, at
     /// `rel`, of the name and in the corpus `cx` gives, for what is one in
     /// every language, as [`langs::compare`] compares them by the registries
-    /// `cx` gives. A test of one name is one test, so each of its cases commits
-    /// the same files in every language. A perturbation of one name is one
-    /// perturbation, so it makes the same variant of each input in every
-    /// language, or declines it alike, with the same reason. It reports each
-    /// side that differs from the first side it compares, file by file, a file
-    /// one of them commits and the other doesn't among them, so a variant one
-    /// language makes and another declines differs. It compares the sides
-    /// written that no gap marks, so a side a gap marks is left out, and a
-    /// comparison that leaves fewer than two, which the gap exempts, reports
-    /// none; but where a gap that marks a perturbation's variant is closed, as
-    /// [`langs::Comparison::closed`] judges it, it fails, since the variant the
-    /// gap says is wrong is the same as the others. It runs in normal runs
-    /// only, as the root-package check does, so an update, which writes only
-    /// its own language's files, never fails on it. Go: compareLangs.
+    /// `cx` gives. A test of one name is one test, so on each variant, the base
+    /// included, its hypercases in every language commit the same files. A
+    /// perturbation of one name is one perturbation, so it makes the same
+    /// variant of each input in every language, or declines it alike, with the
+    /// same reason. It reports each side that differs from the first side it
+    /// compares, file by file, a file one of them commits and the other doesn't
+    /// among them, so a variant one language makes and another declines
+    /// differs. It compares the sides written that no gap marks, so a side a
+    /// gap marks is left out, and a comparison that leaves fewer than two,
+    /// which the gap exempts, reports none; but where a gap that marks a
+    /// perturbation's variant is closed, as [`langs::Comparison::closed`]
+    /// judges it, it fails, since the variant the gap says is wrong is the same
+    /// as the others. It runs in normal runs only, as the root-package check
+    /// does, so an update, which writes only its own language's files, never
+    /// fails on it. Go: compareLangs.
     fn compare_langs(
         &self,
         t: &mut NodeRun<'_>,
@@ -404,7 +405,8 @@ impl Runner {
         a: &archive::CheckedArchive,
         cx: &ArchiveContext<'_>,
     ) {
-        let addr = |x: &langs::Side<'_>| CaseId::new(&cx.corpus.dir, cx.name, &x.input, &x.test);
+        let addr =
+            |x: &langs::Side<'_>| HypercaseId::new(&cx.corpus.dir, cx.name, &x.input, &x.test);
         for cn in langs::compare(cx.declared, cx.corpus, a.archive()) {
             for df in cn.differences() {
                 let (x, y) = (&cn.sides[df.against], &cn.sides[df.of]);
@@ -439,7 +441,7 @@ impl Runner {
                     continue;
                 }
                 t.error(format_args!(
-                    "{rel}: {} and {} commit different files.\n{}\nA test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
+                    "{rel}: {} and {} commit different files.\n{}\nA test of one name is one test, which each language runs, so on each variant, the base included, its hypercases in every language commit the same files. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
                     addr(x),
                     addr(y),
                     lines.join("\n"),
@@ -460,10 +462,10 @@ impl Runner {
                 .filter(|y| y.written && !y.marked)
                 .map(|y| addr(y).to_string())
                 .collect();
-            let marks = cases::marks(a);
+            let marks = hypercases::marks(a);
             for i in closed {
                 let x = &cn.sides[i];
-                let m = &marks[&cases::Case {
+                let m = &marks[&hypercases::Hypercase {
                     input: x.input.clone(),
                     test: TestId::ZERO,
                 }];

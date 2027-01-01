@@ -5,7 +5,7 @@ sections.txt
 == out/names/outcome 7 ==
 passed
 
-== out/names/sections.txt 3950 ==
+== out/names/sections.txt 3960 ==
 "perturbation/looped/go/in/sheet/A1"
   input: the perturbation looped, made by the go hypercase
   top: in
@@ -68,7 +68,7 @@ passed
 "perturbation/looped/go/via/parse/go/A1"
   refused: a product's file belongs in a tree, as perturbation/looped/go/via/parse/go/<tree>/<file>
 "perturbation/looped/go/out/calc/rust/stdout.txt"
-  refused: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust
+  refused: the hypercase that makes a perturbation's variant runs its hypercases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust
 "perturbation/looped/rust/via/parse/go/sheet/A1"
-  refused: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/rust/ belongs to a test of rust, not of go
+  refused: the hypercase that makes a perturbation's variant runs its hypercases, so a section under perturbation/looped/rust/ belongs to a test of rust, not of go
 

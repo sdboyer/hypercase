@@ -16,26 +16,26 @@ import (
 	"github.com/sdboyer/jenny"
 )
 
-// A T is what a test receives for one case: the case's testing.TB, through
+// A T is what a test receives for one hypercase: the hypercase's testing.TB, through
 // which the test logs and fails as any Go test does, and the ways it writes
-// the case's files and reads its input's flaws.
+// the hypercase's files and reads its input's flaws.
 //
 // T overrides testing.TB's failure methods, Error, Errorf, Fatal, Fatalf,
 // Fail and FailNow, its Failed, its Cleanup and its Context, so the
-// framework decides what a failure means: a case whose test fails is a
-// failed case, which fails its Go test unless a gap marks it, and on
-// a known gap is recorded and compared with what the case commits. Each
+// framework decides what a failure means: a hypercase whose test fails is a
+// failed hypercase, which fails its Go test unless a gap marks it, and on
+// a known gap is recorded and compared with what the hypercase commits. Each
 // message given to Error, Errorf, Fatal or Fatalf is the failure's text,
 // in order. FailNow, and so Fatal and Fatalf, ends the test's run through
 // runtime.Goexit, as testing.T's does, so no recover in the code under
 // test stops it.
 //
-// T's Skip, Skipf and SkipNow fail the case: a probe decides which inputs
+// T's Skip, Skipf and SkipNow fail the hypercase: a probe decides which inputs
 // are for a suite, and a morphism has no probe. Each ends the test's run.
 //
-// T.Run and T.Parallel panic, and fail the case whether or not a gap
+// T.Run and T.Parallel panic, and fail the hypercase whether or not a gap
 // marks it: hypercase expands inputs and tests itself, and decides which
-// cases run at once, so a subtest or a parallel run inside a case has no
+// hypercases run at once, so a subtest or a parallel run inside a hypercase has no
 // meaning. A package runs its inputs at once with [ConcurrentInputs].
 // Called on a goroutine the run starts, the panic, as any there, ends the
 // test binary. Code that goes around T to the testing.TB it embeds gets
@@ -44,7 +44,7 @@ import (
 // Setenv and Chdir are the embedded testing.TB's. Under
 // [ConcurrentInputs], each archive's subtest runs in parallel, and Go's
 // testing refuses both in a test below one that does, so each panics with
-// testing's message, which fails the case as any panic does.
+// testing's message, which fails the hypercase as any panic does.
 //
 // As with testing.T, a test may call T's methods from goroutines it
 // starts, but FailNow, Fatal, Fatalf and the skips only from the
@@ -90,7 +90,7 @@ type T struct {
 // A tFault is a misuse of T: what was wrong, and what to do.
 type tFault struct{ body, advice string }
 
-// A wrote is one file a case's test wrote: its path under the test's
+// A wrote is one file a hypercase's test wrote: its path under the test's
 // directory, out/<test>/<lang>/, and its bytes.
 type wrote struct {
 	path string
@@ -118,13 +118,13 @@ const (
 )
 
 // misuse is what T.Run and T.Parallel panic with, once the fault is
-// recorded: runT recovers it, and the fault fails the case.
+// recorded: runT recovers it, and the fault fails the hypercase.
 type misuse string
 
 func (m misuse) Error() string { return string(m) }
 
 // lock locks t for what writes, a call from the run's goroutine or one it
-// started. Once the run has returned, its case's files and verdict are
+// started. Once the run has returned, its hypercase's files and verdict are
 // made, so what comes then panics, as testing.T's log does after its test.
 func (t *T) lock(what string) {
 	t.mu.Lock()
@@ -138,8 +138,8 @@ func (t *T) lock(what string) {
 	}
 }
 
-// fault records a misuse of T, which fails the case whether or not a gap
-// marks it: the case has no outcome, and an update writes nothing for
+// fault records a misuse of T, which fails the hypercase whether or not a gap
+// marks it: the hypercase has no outcome, and an update writes nothing for
 // it. Each fault is recorded once. The caller has locked t.mu.
 func (t *T) fault(body, advice string) {
 	if f := (tFault{body, advice}); !slices.Contains(t.faults, f) {
@@ -147,11 +147,11 @@ func (t *T) fault(body, advice string) {
 	}
 }
 
-// WriteFile writes a file of the case, at a slash path under the test's
+// WriteFile writes a file of the hypercase, at a slash path under the test's
 // directory, out/<test>/ in the archive's packed file in the package's
 // harness directory. The test's Outputs declare it, and an update writes
-// it as the case's golden. A morphism writes its files as a suite's test
-// does, a rendering of its product among them: they are its own case's,
+// it as the hypercase's golden. A morphism writes its files as a suite's test
+// does, a rendering of its product among them: they are its own hypercase's,
 // and never part of its product, which is what its Run returns.
 func (t *T) WriteFile(path string, data []byte) {
 	t.lock("a call of WriteFile")
@@ -159,14 +159,15 @@ func (t *T) WriteFile(path string, data []byte) {
 	t.files = append(t.files, wrote{path: path, data: bytes.Clone(data)})
 }
 
-// WriteError writes the error the code under test returned, as the case's
-// error.txt: through the project's RenderError, with the ranges of its
-// inputs file from the project's Positions, where error.txt's declaration
-// states decl.FromPositions, and the codes of its outcome from the
-// project's Codes. Writing an error doesn't fail the test. A test writes at
-// most one error, and never a nil one. A morphism's error is the one its
-// Run returns, so a morphism calls none. An error that says the input
-// can't be judged at all is a decl.InputFault, which fails the case.
+// WriteError writes the error the code under test returned, as the
+// hypercase's error.txt: through the project's RenderError, with the ranges
+// of its inputs file from the project's Positions, where error.txt's
+// declaration states decl.FromPositions, and the codes of its outcome from
+// the project's Codes. Writing an error doesn't fail the test. A test
+// writes at most one error, and never a nil one. A morphism's error is the
+// one its Run returns, so a morphism calls none. An error that says the
+// input can't be judged at all is a decl.InputFault, which fails the
+// hypercase.
 func (t *T) WriteError(err error) {
 	t.lock("a call of WriteError")
 	defer t.mu.Unlock()
@@ -176,13 +177,13 @@ func (t *T) WriteError(err error) {
 	case err == nil:
 		t.fault("The test called WriteError with a nil error.", "Fix the test: write the error the code under test returned, when it returned one.")
 	case t.wroteErr:
-		t.fault("The test called WriteError twice, and a case has one error.txt.", "Fix the test: write the error the code under test returned, once.")
+		t.fault("The test called WriteError twice, and a hypercase has one error.txt.", "Fix the test: write the error the code under test returned, once.")
 	default:
 		t.err, t.wroteErr = err, true
 	}
 }
 
-// Stdout returns the writer of the case's stdout.txt. A morphism writes no
+// Stdout returns the writer of the hypercase's stdout.txt. A morphism writes no
 // stdout.txt.
 func (t *T) Stdout() io.Writer {
 	t.lock("a call of Stdout")
@@ -194,7 +195,7 @@ func (t *T) Stdout() io.Writer {
 	return tWriter{t, &t.stdout, "a write to Stdout"}
 }
 
-// Stderr returns the writer of the case's stderr.txt.
+// Stderr returns the writer of the hypercase's stderr.txt.
 func (t *T) Stderr() io.Writer { return tWriter{t, &t.stderr, "a write to Stderr"} }
 
 // A tWriter writes to one of T's buffers, under its lock.
@@ -210,11 +211,11 @@ func (w tWriter) Write(p []byte) (int, error) {
 	return w.buf.Write(p)
 }
 
-// Archive returns the name of the case's archive.
+// Archive returns the name of the hypercase's archive.
 func (t *T) Archive() string { return t.archive }
 
 // Has reports whether the input states any of the flaws given, and records
-// that the test read each: the case's outcome lists those of the flaws its
+// that the test read each: the hypercase's outcome lists those of the flaws its
 // test read that the input states. Each is a flaw the package registers,
 // as it registers it. A package that uses a morphism another package owns
 // needn't register what the morphism reads: the owner's run checks it.
@@ -246,7 +247,7 @@ func (t *T) Has(flaws ...decl.Flaw) bool {
 // Calls records one call a jenny made, as jenny.Jenny.GenerateWith reports
 // it: a file morphism's Run passes it to GenerateWith, as the observer of
 // the pipeline that makes its product. A call of kind jenny.Check, a check
-// of jenny's own that failed, fails the case whether or not a gap marks it.
+// of jenny's own that failed, fails the hypercase whether or not a gap marks it.
 // A test that observes one call itself wraps Calls:
 //
 //	func(c jenny.Call) { t.Calls(c); ... }
@@ -305,11 +306,11 @@ func (t *T) Fatalf(format string, args ...any) {
 
 // Cleanup registers a function to call when the test's run ends, however
 // it ends, last registered first, as testing.T's does. A suite's cleanup
-// runs before the case's files and verdict are made, so it may fail the
-// case. Its FailNow ends only that cleanup, and the rest run.
+// runs before the hypercase's files and verdict are made, so it may fail the
+// hypercase. Its FailNow ends only that cleanup, and the rest run.
 //
 // A morphism's cleanups run when its input's Go test ends, after every
-// case of the input, since the cases past the morphism read its product.
+// hypercase of the input, since the hypercases past the morphism read its product.
 // They come after the morphism's verdict, so they call nothing of T's that
 // writes: such a call panics. A panic in one, that one or any other, fails
 // the input's Go test, which reports it, and the rest run.
@@ -348,25 +349,25 @@ func (t *T) Failed() bool {
 	return t.failed
 }
 
-// Skip fails the case, and ends the test's run.
+// Skip fails the hypercase, and ends the test's run.
 func (t *T) Skip(args ...any) { t.skip(fmt.Sprintln(args...)) }
 
-// Skipf fails the case, and ends the test's run.
+// Skipf fails the hypercase, and ends the test's run.
 func (t *T) Skipf(format string, args ...any) { t.skip(fmt.Sprintf(format, args...)) }
 
-// SkipNow fails the case, and ends the test's run.
+// SkipNow fails the hypercase, and ends the test's run.
 func (t *T) SkipNow() { t.skip("") }
 
-// Run panics, and fails the case: a case runs no subtests.
+// Run panics, and fails the hypercase: a hypercase runs no subtests.
 func (t *T) Run(name string, f func(t *T)) bool {
-	t.misuse("Run", fmt.Sprintf("The test called T.Run(%q), and a case runs no subtests: hypercase expands inputs and tests itself.", name))
+	t.misuse("Run", fmt.Sprintf("The test called T.Run(%q), and a hypercase runs no subtests: hypercase expands inputs and tests itself.", name))
 	return false
 }
 
-// Parallel panics, and fails the case: an input's cases run one after
+// Parallel panics, and fails the hypercase: an input's hypercases run one after
 // another, and a package runs its inputs at once with [ConcurrentInputs].
 func (t *T) Parallel() {
-	t.misuse("Parallel", "The test called T.Parallel, and hypercase decides which cases run at once: an input's cases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.")
+	t.misuse("Parallel", "The test called T.Parallel, and hypercase decides which hypercases run at once: an input's hypercases run one after another, and a package runs its inputs at once with hypercase.ConcurrentInputs.")
 }
 
 // misuse records the fault of a call T has no meaning for, and panics.
@@ -377,8 +378,8 @@ func (t *T) misuse(method, body string) {
 	panic(misuse("hypercase: " + body))
 }
 
-// failRecords fails the case's Go test with the failures and the faults
-// T recorded, and logs its stderr to it, which no case reports where a
+// failRecords fails the hypercase's Go test with the failures and the faults
+// T recorded, and logs its stderr to it, which no hypercase reports where a
 // runtime.Goexit T didn't make ends the Go test. A Go test the embedded
 // testing.TB skipped fails too, as testing.T's does once it fails.
 func (t *T) failRecords() {
@@ -406,15 +407,15 @@ func (t *T) fail(msg string) {
 }
 
 func (t *T) skip(msg string) {
-	why := "A test can't skip a case: a probe decides which inputs are for a suite."
+	why := "A test can't skip a hypercase: a probe decides which inputs are for a suite."
 	if t.isMorphism {
-		why = "A morphism can't skip a case: a morphism runs on every input of the type it consumes."
+		why = "A morphism can't skip a hypercase: a morphism runs on every input of the type it consumes."
 	}
 	if msg = strings.TrimSuffix(msg, "\n"); msg != "" {
 		msg = ": " + msg
 	}
 	t.lock("a skip")
-	t.fault(fmt.Sprintf("The test skipped its case%s.", msg), why)
+	t.fault(fmt.Sprintf("The test skipped its hypercase%s.", msg), why)
 	t.end(endedSkip)
 }
 
@@ -439,7 +440,7 @@ func (t *T) lookup(p decl.Flaw) (decl.Flaw, bool) {
 }
 
 // read returns the flaws the input states that the test read, sorted,
-// which the case's outcome lists. Has reports absent each flaw the input
+// which the hypercase's outcome lists. Has reports absent each flaw the input
 // doesn't state, so the outcome leaves out the test's reading one, and
 // doesn't change when the test starts or stops reading it.
 func (t *T) read() []string {

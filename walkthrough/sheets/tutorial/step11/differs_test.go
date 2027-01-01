@@ -20,7 +20,7 @@ var step = reporttest.Step{
 // could not evaluate instead of only the cells on the cycle. It then
 // records the output of two test runs in that copy:
 //
-//   - a normal run, where two evaluate-iterative cases fail because their
+//   - a normal run, where two evaluate-iterative hypercases fail because their
 //     error.txt no longer matches the committed one
 //     (testdata/differs-run.txt);
 //   - an update, which rewrites those files and then fails on the cross-check

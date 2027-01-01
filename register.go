@@ -30,7 +30,7 @@ import (
 // check that needs the whole set, such as a perturbation's Gives naming a
 // flaw, or the paths from the corpus types to the types the tests
 // consume, waits until initialization is over, and fails the run before
-// any case runs.
+// any hypercase runs.
 func Register(items ...any) {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
@@ -81,7 +81,7 @@ type Option struct {
 
 // Own is the option that registers the tests the package owns: suites, and
 // morphisms, [Morphism] and [FileMorphism] values. The package runs
-// their cases, and writes and judges their sections. One package owns each
+// their hypercases, and writes and judges their sections. One package owns each
 // test, by its name and language.
 //
 // Own also takes the corpus checks, hypotheses and cross-checks the package
@@ -93,11 +93,11 @@ type Option struct {
 // the perturbations make. Every package's normal run fails a variant the
 // perturbation makes whose inputs make no input view; for a base the
 // perturbation declines, the owner's normal run fails on any inputs the
-// archive commits. Every package's update runs the variants' cases on
+// archive commits. Every package's update runs the variants' hypercases on
 // what the perturbations make, and every normal run on the inputs the
 // archive commits. So after a perturbation changed, the update of a
 // package that doesn't own it, alone, leaves that package's normal run
-// failing on each case whose output on those inputs differs from what the
+// failing on each hypercase whose output on those inputs differs from what the
 // update wrote,
 // until the module's update rewrites them. A corpus type the package
 // registers lists each, and in each language one package owns each
@@ -140,10 +140,10 @@ func Own(tests ...any) Option {
 // [FileMorphism] values, whose products the package's tests read, and
 // whose tests another package owns. The package computes their products,
 // and neither writes nor judges their sections. The input still stops at a
-// morphism that has no product, before the package's cases past it, and
+// morphism that has no product, before the package's hypercases past it, and
 // what the morphism writes, to stderr and with WriteFile, is dropped. A
 // file morphism's product is the exception in a normal run: the package's
-// cases past it read the product and the outcome the archive commits, as
+// hypercases past it read the product and the outcome the archive commits, as
 // every package's do, and the morphism doesn't run.
 func Use(morphisms ...any) Option {
 	return Option{apply: func(r *registrations) {
@@ -198,21 +198,21 @@ func Root(dir string) Option {
 // Root("."). While none of a language's registries over the corpus root
 // records the check, a normal run of any language over it fails, and the
 // report and the view refuse the registries. [Test] runs the check on the
-// test itself, before the package's cases, in normal runs only. It reads
+// test itself, before the package's hypercases, in normal runs only. It reads
 // every package's registry and every archive under the root, and reports
 // what no test owns.
 //
 // It also compares the files of the languages whose tests run over the corpus
-// root. A test of one name is one test, which each language runs, so each of
-// its cases commits the same files in every language: its case on the base, and
+// root. A test of one name is one test, which each language runs, so on each
+// variant its hypercases in every language commit the same files: on the base,
 // on each hand-written variant, and on the variants of a perturbation of one
-// name, each language's case on the variant its own perturbation makes. A
+// name, each language's hypercase on the variant its own perturbation makes. A
 // perturbation of one name is one perturbation, so each language's variant of
 // an input has the same in/ tree and delete section, or the same declined
 // section, and a variant that one language makes and another declines differs.
-// A case that commits no file, or a variant no section, as one whose language's
-// update hasn't written it yet, isn't compared, nor is a case a gap marks, nor
-// a variant a gap marks and the cases on it, which the gap says are wrong: the
+// A hypercase that commits no file, or a variant no section, as one whose language's
+// update hasn't written it yet, isn't compared, nor is a hypercase a gap marks, nor
+// a variant a gap marks and the hypercases on it, which the gap says are wrong: the
 // check compares the others with each other, where at least two remain. Where
 // the variants that commit sections and that no gap marks, of one at least, are
 // each the same as a marked one, the gap is closed, and the check fails.
@@ -230,19 +230,19 @@ func RootPackage() Option {
 // the corpus's other archives, as a test that calls t.Parallel runs, so
 // go test's -parallel flag bounds how many run at once. An archive's own
 // inputs run in order on its subtest, as without the option: its base's
-// cases, then each variant's, then, in an update, the write of what they
+// hypercases, then each variant's, then, in an update, the write of what they
 // made. An input's tests run in order too, since they share its morphisms'
 // products. The corpora run one after another, and what runs before them,
 // such as the root-package check, and after them, such as the corpus
 // checks, runs as without the option.
 //
 // What the run writes is what a run of one input at a time writes, byte for
-// byte, and each case's messages are its subtest's. The package's suites,
+// byte, and each hypercase's messages are its subtest's. The package's suites,
 // morphisms, probes, predicates and Project hooks then run on several
 // inputs at once, so each must be safe to call so. Go's testing refuses
 // t.Setenv and t.Chdir in a test below one that runs in parallel, so under
 // the option, a test's call of either, through the testing.TB a [T]
-// embeds, panics with testing's message, which fails the case as any panic
+// embeds, panics with testing's message, which fails the hypercase as any panic
 // does.
 func ConcurrentInputs() Option {
 	return Option{apply: func(r *registrations) {
@@ -311,7 +311,7 @@ func (r *registrations) addTest(c *aTest) {
 		refuse(fmt.Sprintf("the suite name %q breaks the naming rule: %s. Rename the suite.", c.name, nameRule))
 	}
 	if c.run == nil {
-		refuse(fmt.Sprintf("the suite %s has no Run. Give it the function that runs a case.", c.name))
+		refuse(fmt.Sprintf("the suite %s has no Run. Give it the function that runs a hypercase.", c.name))
 	}
 	switch {
 	case c.corpus != "" && c.consumes != fsType:
@@ -335,7 +335,7 @@ func (r *registrations) addTest(c *aTest) {
 		case !validName(cl.name):
 			refuse(fmt.Sprintf("the suite %s's classifier name %q breaks the naming rule: %s. Rename the classifier.", c.name, cl.name, nameRule))
 		case cl.classify == nil:
-			refuse(fmt.Sprintf("the suite %s's classifier %s has no Classify. Give it the function that gives a case's detail.", c.name, cl.name))
+			refuse(fmt.Sprintf("the suite %s's classifier %s has no Classify. Give it the function that gives a hypercase's detail.", c.name, cl.name))
 		}
 	}
 	checkPatterns("suite", c.name, c.outputs)
@@ -433,7 +433,7 @@ func checkPatterns(kind, name string, outputs []decl.Output) {
 			refuse(fmt.Sprintf("the %s %s declares an output with the pattern %q, which is not a pattern of slash paths under out/%s/ in the syntax of path.Match. Fix the pattern.", kind, name, o.Pattern, name))
 		}
 		// A pattern that may match a path under via/, as */x may, and
-		// other paths too, is left to the run, which fails a case on an
+		// other paths too, is left to the run, which fails a hypercase on an
 		// output there.
 		if first, _, ok := strings.Cut(o.Pattern, "/"); ok && matchesOnly(first, archive.Via) {
 			refuse(fmt.Sprintf("the %s %s declares an output with the pattern %q, under via/, where an inputs file names a file morphism's product. Declare the output outside via/.", kind, name, o.Pattern))
@@ -523,7 +523,7 @@ func patternChar(pattern string) (c rune, rest string, ok bool) {
 // pattern is no pattern of paths in an input view, or matches only files
 // no input view holds: one outside any tree, or in the tree params, which
 // every input view reserves. A pattern that could match a file of params,
-// such as */x, is left to the morphism's case, which fails on such a file.
+// such as */x, is left to the morphism's hypercase, which fails on such a file.
 func checkProductPatterns(l *morphism) {
 	for _, o := range l.product {
 		switch tree, _, _ := strings.Cut(o.Pattern, "/"); {

@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use jenny::quote::quote;
 
-use crate::archive::{CaseId, NAME_RULE, Name, TestId, valid_name};
-use crate::checks::{Case, CheckOf, RegisteredCheck};
+use crate::archive::{HypercaseId, NAME_RULE, Name, TestId, valid_name};
+use crate::checks::{CheckOf, Hypercase, RegisteredCheck};
 use crate::internal::crosscheck::{self, STAR, Standing, is_pattern};
 use crate::internal::diff;
 use crate::perturbations::trim_newline;
@@ -17,10 +17,10 @@ use crate::run::and_list;
 use crate::suite::test_id;
 
 /// A claim that two or more tests give the same result for every input.
-/// The cases of the cross-check's tests that share an input have addresses
-/// that differ only in the test, and the cross-check says that those cases
+/// The hypercases of the cross-check's tests that share an input have addresses
+/// that differ only in the test, and the cross-check says that those hypercases
 /// commit the same files. A test of one name in two languages needs none:
-/// it is one test, whose cases the root-package check compares across the
+/// it is one test, whose hypercases the root-package check compares across the
 /// languages (see [`root_package`](crate::root_package)).
 ///
 /// It gives its tests by name, or by pattern, where it pairs many tests at
@@ -34,15 +34,15 @@ use crate::suite::test_id;
 /// The package that registers it, in its
 /// [`Registration`](crate::Registration) or with [`own`](crate::own), owns
 /// it, and [`main`](crate::main) checks it as the test `checks/<name>`,
-/// once the package's cases have run, as it runs a corpus check. The
-/// cross-check reads the cases' committed files and runs no test, so its
+/// once the package's hypercases have run, as it runs a corpus check. The
+/// cross-check reads the hypercases' committed files and runs no test, so its
 /// tests may be of any package under the corpus root.
 ///
 /// For each group of tests it pairs, the cross-check covers each input
-/// that at least one of the group's tests has a case of, which is a case
-/// with committed files. It fails where the cases of such an input differ,
-/// and where some of the group's tests have a case of the input and others
-/// have none, and where one of its tests has no case at all. A failing
+/// that at least one of the group's tests has a hypercase of, which is a hypercase
+/// with committed files. It fails where the hypercases of such an input differ,
+/// and where some of the group's tests have a hypercase of the input and others
+/// have none, and where one of its tests has no hypercase at all. A failing
 /// cross-check fails every run, updates included, but for a failure in the
 /// workspace's update that rests on a test another package registers: the
 /// update runs packages one after another, so a later package's update may
@@ -51,7 +51,7 @@ use crate::suite::test_id;
 ///
 /// Its findings are a golden, `checks/<name>.txt` in the package's harness
 /// directory, as a corpus check's are: for each group, the address of the
-/// first test's case of each input the group agrees on, one per line.
+/// first test's hypercase of each input the group agrees on, one per line.
 ///
 /// A cross-check's name is a [`Name`], which [`Name::new`] refuses when it
 /// breaks the naming rule, where Go's Register refuses the cross-check.
@@ -69,7 +69,7 @@ pub struct CrossCheck {
     pub tests: Vec<String>,
     /// The files the cross-check compares, by their paths under
     /// `out/<test>/<lang>/`, such as values.txt, each once. When it is
-    /// empty, the cross-check compares every file the cases commit, the
+    /// empty, the cross-check compares every file the hypercases commit, the
     /// outcome among them.
     pub files: Vec<String>,
 }
@@ -88,7 +88,7 @@ impl Registrations {
     pub(crate) fn add_cross_check(&mut self, c: CrossCheck) {
         if c.tests.len() < 2 {
             refuse(&format!(
-                "the cross-check {} names fewer than two tests, so it has nothing to compare. Give it the name of each test whose cases commit the same files.",
+                "the cross-check {} names fewer than two tests, so it has nothing to compare. Give it the name of each test whose hypercases commit the same files.",
                 c.name
             ));
         }
@@ -176,10 +176,10 @@ fn cross_check_error(msg: String, unsettled: bool) -> CrossCheckError {
 }
 
 /// A cross-check's findings, for each group of tests it pairs, the address
-/// of the first test's case of each input the group agrees on, or an error
-/// that lists each input a group doesn't: one whose cases differ, with each
+/// of the first test's hypercase of each input the group agrees on, or an error
+/// that lists each input a group doesn't: one whose hypercases differ, with each
 /// file that differs, and one that only some of the group's tests have a
-/// case of. A test the cross-check pairs that has no case of any input is
+/// hypercase of. A test the cross-check pairs that has no hypercase of any input is
 /// an error of its own, and so is a first pattern that matches no test.
 ///
 /// `own` names the tests the package registers. The error is
@@ -187,23 +187,24 @@ fn cross_check_error(msg: String, unsettled: bool) -> CrossCheckError {
 /// settle every fault it names: each rests on a test the package doesn't
 /// register, whose registry and committed files that update may yet write.
 /// A fault that rests on the package's own tests alone is final, since the
-/// package wrote its cases before its checks run. Go: evaluateCrossCheck.
+/// package wrote its hypercases before its checks run. Go: evaluateCrossCheck.
 pub(crate) fn evaluate_cross_check(
     cl: &RegisteredCrossCheck,
-    cases: &[Case],
+    hypercases: &[Hypercase],
     own: &[String],
 ) -> Result<Vec<String>, CrossCheckError> {
-    // input → test → the case's files
-    let mut files: BTreeMap<CaseId, BTreeMap<&str, &BTreeMap<String, Vec<u8>>>> = BTreeMap::new();
-    // the inputs, in the cases' order
-    let mut inputs: Vec<CaseId> = Vec::new();
-    // the tests that have a case
+    // input → test → the hypercase's files
+    let mut files: BTreeMap<HypercaseId, BTreeMap<&str, &BTreeMap<String, Vec<u8>>>> =
+        BTreeMap::new();
+    // the inputs, in the hypercases' order
+    let mut inputs: Vec<HypercaseId> = Vec::new();
+    // the tests that have a hypercase
     let mut known: BTreeSet<String> = BTreeSet::new();
-    for c in cases {
+    for c in hypercases {
         if c.files.is_empty() {
             continue;
         }
-        let input = CaseId::new(&c.r#type, &c.archive, &c.input, &TestId::ZERO);
+        let input = HypercaseId::new(&c.r#type, &c.archive, &c.input, &TestId::ZERO);
         if !files.contains_key(&input) {
             inputs.push(input.clone());
         }
@@ -218,7 +219,7 @@ pub(crate) fn evaluate_cross_check(
     let groups = crosscheck::pairs(&cl.tests, &known_tests);
     if groups.is_empty() {
         let msg = format!(
-            "no test whose name {} matches has a case of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers.",
+            "no test whose name {} matches has a hypercase of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers.",
             cl.tests[0]
         );
         return Err(cross_check_error(
@@ -230,32 +231,32 @@ pub(crate) fn evaluate_cross_check(
     // whether every fault rests on a test of another package
     let mut unsettled = true;
     for g in &groups {
-        // the group's tests that have no case
+        // the group's tests that have no hypercase
         let none: Vec<String> = g.iter().filter(|t| !known.contains(*t)).cloned().collect();
         if !none.is_empty() {
             unsettled = unsettled && none.iter().all(foreign);
             if is_pattern(&cl.tests[0]) {
                 missing.push(format!(
-                    "it pairs {} with {}, and no test of {} has a case of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers.",
+                    "it pairs {} with {}, and no test of {} has a hypercase of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers.",
                     g[0],
                     and_list(&none),
                     that_those(&none)
                 ));
             } else if none.len() == 1 {
                 missing.push(format!(
-                    "it names the test {}, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers.",
+                    "it names the test {}, and no test of that name has a hypercase of an input under the corpus root.\nName a test that a package under the corpus root registers.",
                     none[0]
                 ));
             } else {
                 missing.push(format!(
-                    "it names the tests {}, and no test of those names has a case of an input under the corpus root.\nName tests that a package under the corpus root registers.",
+                    "it names the tests {}, and no test of those names has a hypercase of an input under the corpus root.\nName tests that a package under the corpus root registers.",
                     and_list(&none)
                 ));
             }
             continue;
         }
-        // the inputs that some test of the group has a case of
-        let ins: Vec<&CaseId> = inputs
+        // the inputs that some test of the group has a hypercase of
+        let ins: Vec<&HypercaseId> = inputs
             .iter()
             .filter(|input| g.iter().any(|t| files[*input].contains_key(t.as_str())))
             .collect();
@@ -268,7 +269,7 @@ pub(crate) fn evaluate_cross_check(
                 Standing::Agrees => {
                     agree += 1;
                     findings.push(
-                        CaseId::new(
+                        HypercaseId::new(
                             input.corpus(),
                             input.archive(),
                             input.input(),
@@ -281,7 +282,7 @@ pub(crate) fn evaluate_cross_check(
                     let have: Vec<String> =
                         g.iter().filter(|t| !detail.contains(*t)).cloned().collect();
                     problems.push(format!(
-                        "{input}: {} {} a case, and {} {} none.",
+                        "{input}: {} {} a hypercase, and {} {} none.",
                         and_list(&have),
                         has_have(&have),
                         and_list(&detail),
@@ -313,7 +314,7 @@ pub(crate) fn evaluate_cross_check(
         if !problems.is_empty() {
             unsettled = unsettled && g.iter().any(foreign);
             blocks.push(format!(
-                "{} don't give the same files for {} of the {} inputs they have cases of.\n{}",
+                "{} don't give the same files for {} of the {} inputs they have hypercases of.\n{}",
                 and_list(g),
                 ins.len() - agree,
                 ins.len(),

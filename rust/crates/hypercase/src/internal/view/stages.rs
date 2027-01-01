@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Case, Input, InputFile, MORPHISM, Model, Output, Range, Row, Section, Test, Text, case_at,
-    new_variant, row_key, rows_by_input, sections_of, variant_of, variant_rows,
+    Hypercase, Input, InputFile, MORPHISM, Model, Output, Range, Row, Section, Test, Text,
+    hypercase_at, new_variant, row_key, rows_by_input, sections_of, variant_of, variant_rows,
 };
-use crate::archive::{CaseId, IN, InputId, TestId, VIA};
+use crate::archive::{HypercaseId, IN, InputId, TestId, VIA};
 use crate::internal::{diff, json, registry};
 
 #[cfg(test)]
@@ -21,9 +21,9 @@ pub const STAGE_INPUT: &str = "input";
 /// The kind of a variant's input view: the base's with the variant's own
 /// `in/` sections laid over it, less what it deletes. Go: StageVariant.
 pub const STAGE_VARIANT: &str = "variant";
-/// The kind of a morphism's case: a file morphism's product, under
+/// The kind of a morphism's hypercase: a file morphism's product, under
 /// `via/<morphism>/`, which is the input view of the tests past it, then
-/// what its case wrote under `out/<morphism>/`, its declared
+/// what its hypercase wrote under `out/<morphism>/`, its declared
 /// outputs, a value morphism's rendering of its product and its error
 /// among them. One run writes both, so they are one stage. Go:
 /// StageMorphism.
@@ -32,10 +32,10 @@ pub const STAGE_MORPHISM: &str = "morphism";
 /// StageTest.
 pub const STAGE_TEST: &str = "test";
 
-/// One place a case's input passes through on its way to its test's
+/// One place a hypercase's input passes through on its way to its test's
 /// outputs: the archive's input, the variant's, each morphism's on the
 /// test's path, and the test's outputs. A row's stages are those of its
-/// cases' paths, each once, in the order the first path that passes each
+/// hypercases' paths, each once, in the order the first path that passes each
 /// reaches it: a morphism's stage is the same on every path through it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -43,13 +43,13 @@ pub struct Stage {
     /// Names the stage among its row's: `in` for the input, the variant's
     /// prefix less its slash (`variant/<name>` or
     /// `perturbation/<name>/<lang>`), and `out/<test>/<lang>` for a
-    /// morphism's or a suite's case.
+    /// morphism's or a suite's hypercase.
     pub id: String,
     pub kind: String,
     /// The variant's name, or the test's, or empty for the input.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub name: String,
-    /// The morphism or the suite whose case the stage shows, or empty for
+    /// The morphism or the suite whose hypercase the stage shows, or empty for
     /// the input and the variant.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub test: String,
@@ -60,14 +60,14 @@ pub struct Stage {
     /// lost beside what it has. [`Model::add_since`] fills them.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub gone: Vec<FileDiff>,
-    /// The section of the test's error.txt, where its case wrote one, or
+    /// The section of the test's error.txt, where its hypercase wrote one, or
     /// empty.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub error: String,
-    /// A value morphism's stage whose case wrote no file of its own: none
+    /// A value morphism's stage whose hypercase wrote no file of its own: none
     /// but its error.txt, its stderr.txt or its failure. A value
     /// morphism's product is a value no archive commits, so its stage
-    /// shows what its case wrote with WriteFile, or, where it wrote
+    /// shows what its hypercase wrote with WriteFile, or, where it wrote
     /// nothing, the morphism alone. A file morphism's product is its
     /// stage's, so its stage is never opaque.
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -78,7 +78,7 @@ pub struct Stage {
     /// it has a product's, each as `via ` and its path, as the tests past
     /// the morphism read them, or else for each of its files, by its path,
     /// so no other stage's is an input view's. Stages with one layout can be
-    /// diffed file by file, each file of either: a file morphism's case's
+    /// diffed file by file, each file of either: a file morphism's hypercase's
     /// own files then differ as they may, as one that only one stage has is
     /// added or removed.
     pub layout: String,
@@ -92,9 +92,9 @@ pub struct Stage {
 /// One file of a stage: its path in the stage, and the archive section that
 /// commits it. `product` records a file of a file morphism's product, by
 /// its path under `via/<morphism>/`, which the tests past the morphism
-/// read; any other file of a morphism's stage is its case's own, by its
+/// read; any other file of a morphism's stage is its hypercase's own, by its
 /// path under `out/<morphism>/`. A file is one stage's by its
-/// path and whether it is a product's, so a product's file and a case's own
+/// path and whether it is a product's, so a product's file and a hypercase's own
 /// file of one path are two.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -219,8 +219,8 @@ pub fn new_line_diff(a: &[u8], b: &[u8]) -> LineDiff {
     d
 }
 
-/// Files a morphism's case can have though it wrote none itself: inputs is
-/// among a case's files where the run doesn't run it, as one committed
+/// Files a morphism's hypercase can have though it wrote none itself: inputs is
+/// among a hypercase's files where the run doesn't run it, as one committed
 /// beside it is a file the run fails. Go: framework.
 const FRAMEWORK: [&str; 4] = ["error.txt", "stderr.txt", "failure", "inputs"];
 
@@ -244,7 +244,7 @@ fn section<'s>(secs: Option<&BTreeMap<&str, &'s Section>>, name: &str) -> &'s Se
 type Sections<'m> = BTreeMap<&'m str, BTreeMap<&'m str, &'m Section>>;
 
 /// Each archive's sections by name, as [`sections_of`] gives them, with
-/// those the loader dropped among them, as a case lists an inputs file it
+/// those the loader dropped among them, as a hypercase lists an inputs file it
 /// drops. Go: allSections, in changes.go.
 fn all_sections(m: &Model) -> Sections<'_> {
     let mut secs = BTreeMap::new();
@@ -260,11 +260,11 @@ fn all_sections(m: &Model) -> Sections<'_> {
 }
 
 impl Model {
-    /// Gives each row its stages, and each of its cases its paths and its
+    /// Gives each row its stages, and each of its hypercases its paths and its
     /// address, from the rows, the tests and the archives' sections. Go:
     /// Model.AddStages.
     pub fn add_stages(&mut self) {
-        // Each row's stages, and each of its cases' paths, which the rows
+        // Each row's stages, and each of its hypercases' paths, which the rows
         // are given after: a row's stager reads the model.
         let built: Vec<Vec<(Vec<Stage>, Vec<Vec<Vec<String>>>)>> = {
             let none = Test::default();
@@ -289,11 +289,11 @@ impl Model {
         for (c, rows) in self.corpora.iter_mut().zip(built) {
             for (r, (stages, paths)) in c.rows.iter_mut().zip(rows) {
                 let id = &r.id;
-                for (kase, p) in r.cases.iter_mut().zip(paths) {
-                    kase.address =
-                        CaseId::new(id.corpus(), id.archive(), id.input(), &kase.test_id)
+                for (hc, p) in r.hypercases.iter_mut().zip(paths) {
+                    hc.address =
+                        HypercaseId::new(id.corpus(), id.archive(), id.input(), &hc.test_id)
                             .to_string();
-                    kase.paths = p;
+                    hc.paths = p;
                 }
                 r.stages = stages;
             }
@@ -388,7 +388,7 @@ fn since(s: &Stage, r: &Row, br: Option<&Row>, bsecs: &Sections, hsecs: &Section
 }
 
 /// What makes a file one stage's: its path, and whether it is a file
-/// morphism's product's. Its order is by path, then a case's own file
+/// morphism's product's. Its order is by path, then a hypercase's own file
 /// before a product's. Go: fileKey.
 type FileKey<'f> = (&'f str, bool);
 
@@ -449,7 +449,7 @@ fn paths_of<'t>(decl: &'t Test, corpus: &str) -> Vec<&'t [String]> {
 /// the archive. Go: inputStage.
 const INPUT_STAGE: &str = IN;
 
-/// The ID of a test's case's stage: `out/<test>/<lang>`. Go: ownStage.
+/// The ID of a test's hypercase's stage: `out/<test>/<lang>`. Go: ownStage.
 pub(super) fn own_stage(test: &TestId) -> String {
     InputId::BASE.out_dir(test).trim_end_matches('/').to_owned()
 }
@@ -476,20 +476,20 @@ impl<'a> Stager<'a> {
         self.decls.get(name).copied().unwrap_or(self.none)
     }
 
-    /// The row's stages, and each of its cases' paths, from the corpus
+    /// The row's stages, and each of its hypercases' paths, from the corpus
     /// `corpus`. Go: the body of AddStages' loop.
     fn build(mut self, corpus: &str) -> (Vec<Stage>, Vec<Vec<Vec<String>>>) {
-        // A row's input view is its stages' first, whether or not a case's
-        // path passes it, as a row with no cases has none.
+        // A row's input view is its stages' first, whether or not a hypercase's
+        // path passes it, as a row with no hypercases has none.
         self.input();
         if !self.input.is_base() {
             self.variant();
         }
         let mut paths = Vec::new();
-        for kase in &self.row.cases {
+        for hc in &self.row.hypercases {
             let mut kp = Vec::new();
-            for morphisms in paths_of(self.decl(&kase.test), corpus) {
-                let p = self.path(morphisms, &kase.test);
+            for morphisms in paths_of(self.decl(&hc.test), corpus) {
+                let p = self.path(morphisms, &hc.test);
                 self.compose(&p);
                 kp.push(p);
             }
@@ -565,7 +565,7 @@ impl<'a> Stager<'a> {
         })
     }
 
-    /// A test's case's stage: a morphism's or a suite's, a file
+    /// A test's hypercase's stage: a morphism's or a suite's, a file
     /// morphism's product's files first. Go: stager.own.
     fn own(&mut self, test: &str) -> String {
         let id = self.decl(test).id.clone();
@@ -581,9 +581,9 @@ impl<'a> Stager<'a> {
                 s.kind = STAGE_MORPHISM.to_owned();
                 s.opaque = !decl.file;
             }
-            let kase = case_at(b.row, test);
+            let hc = hypercase_at(b.row, test);
             if decl.file {
-                for p in kase.iter().flat_map(|k| &k.product) {
+                for p in hc.iter().flat_map(|k| &k.product) {
                     s.files.push(StageFile {
                         path: p.clone(),
                         section: b.input.via(&id, p).to_string(),
@@ -593,7 +593,7 @@ impl<'a> Stager<'a> {
                     });
                 }
             }
-            for p in kase.iter().flat_map(|k| &k.files) {
+            for p in hc.iter().flat_map(|k| &k.files) {
                 s.files.push(StageFile {
                     path: p.clone(),
                     section: b.input.out(&id, p).to_string(),
@@ -604,7 +604,7 @@ impl<'a> Stager<'a> {
                     s.opaque = false;
                 }
             }
-            if kase.is_some_and(|k| k.files.iter().any(|f| f == "error.txt")) {
+            if hc.is_some_and(|k| k.files.iter().any(|f| f == "error.txt")) {
                 s.error = b.input.out(&id, "error.txt").to_string();
             }
             s
@@ -662,8 +662,8 @@ impl<'a> Stager<'a> {
         }
     }
 
-    /// The ranges a stage's file comes from, as its case's inputs map gives
-    /// them, and whether it comes from all of its case's input view. A
+    /// The ranges a stage's file comes from, as its hypercase's inputs map gives
+    /// them, and whether it comes from all of its hypercase's input view. A
     /// variant's file comes from the archive's input's file of its path, as
     /// a whole. Go: stager.mapOf.
     fn map_of(&self, s: &Stage, f: &StageFile) -> (Vec<Range>, bool) {
@@ -695,7 +695,7 @@ impl<'a> Stager<'a> {
         } else {
             f.path.clone()
         };
-        let maps = case_at(self.row, &s.test).and_then(|k| k.inputs.as_deref());
+        let maps = hypercase_at(self.row, &s.test).and_then(|k| k.inputs.as_deref());
         match maps.into_iter().flatten().find(|m| m.path == key) {
             Some(m) => (m.ranges.clone(), m.all),
             None => (Vec::new(), false),
@@ -954,31 +954,31 @@ fn or<'s>(a: &'s str, b: &'s str) -> &'s str {
     if a.is_empty() { b } else { a }
 }
 
-/// A case of the model, by its corpus's index, its row's and its own.
-type CaseIndex = (usize, usize, usize);
+/// A hypercase of the model, by its corpus's index, its row's and its own.
+type HypercaseIndex = (usize, usize, usize);
 
 impl Model {
-    /// Gives each case a page opens its neighbours: the nearest cases a page
+    /// Gives each hypercase a page opens its neighbours: the nearest hypercases a page
     /// opens above it, below it, before it and after it, in the matrix with
     /// every axis open, a row for each row of each input's variants, as
     /// [`row_key`](super::row_key) groups them, and a place across for each
-    /// test, as a page lays them out: a test's case in the row of a
+    /// test, as a page lays them out: a test's hypercase in the row of a
     /// perturbation's variants is its language's variant's. Given changes,
     /// that is the inputs, the rows with a variant that changed and the
     /// tests that changed first, as the changes order them, then the rest, a
     /// row placed by its first variant that changed, one only the base has
     /// included; otherwise the matrix's order. A
-    /// page opens a member's case where [`Member::opens`](super::Member::opens)
+    /// page opens a member's hypercase where [`Member::opens`](super::Member::opens)
     /// says it does, or, given changes, where its change is recorded and the
-    /// head has its case. Given changes, the neighbours are only cases that
-    /// changed, the page's first purpose then: a case that didn't change has
-    /// them too, but is none of them, and where no case changed, no case has
+    /// head has its hypercase. Given changes, the neighbours are only hypercases that
+    /// changed, the page's first purpose then: a hypercase that didn't change has
+    /// them too, but is none of them, and where no hypercase changed, no hypercase has
     /// any. A variant or a test only the base has is in no row and no place
     /// across. Go: Model.Navigate.
     pub fn navigate(&mut self) {
-        // The case a page opens at each row and test, or `None`, and the
+        // The hypercase a page opens at each row and test, or `None`, and the
         // addresses of those a neighbour reaches, or "": given changes,
-        // only the cases that changed. The cases are given their
+        // only the hypercases that changed. The hypercases are given their
         // neighbours after: these read the model.
         let (opened, reached) = {
             let Some(mx) = &self.matrix else {
@@ -1002,7 +1002,7 @@ impl Model {
             let mut tests: Vec<&str> = Vec::new();
             let mut changed: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
             if let Some(ch) = &self.changes {
-                for h in &ch.hypercases {
+                for h in &ch.cases {
                     for mc in &h.members {
                         changed.insert((h.archive.as_str(), h.test.as_str(), mc.input.as_str()));
                     }
@@ -1073,59 +1073,59 @@ impl Model {
                 }
                 tests = mx.tests.iter().map(String::as_str).collect();
             }
-            let mut cases: BTreeMap<(&str, &str), CaseIndex> = BTreeMap::new();
+            let mut hypercases: BTreeMap<(&str, &str), HypercaseIndex> = BTreeMap::new();
             for (ci, c) in self.corpora.iter().enumerate() {
                 for (ri, r) in c.rows.iter().enumerate() {
-                    for (k, kase) in r.cases.iter().enumerate() {
-                        cases.insert((r.input.as_str(), kase.test.as_str()), (ci, ri, k));
+                    for (k, hc) in r.hypercases.iter().enumerate() {
+                        hypercases.insert((r.input.as_str(), hc.test.as_str()), (ci, ri, k));
                     }
                 }
             }
-            // The case a page opens at a row and a test, or `None`, and
-            // whether its change is recorded: the case of the row's one
-            // variant that has a case of the test, as only its language's
+            // The hypercase a page opens at a row and a test, or `None`, and
+            // whether its change is recorded: the hypercase of the row's one
+            // variant that has a hypercase of the test, as only its language's
             // perturbation's variant does in a row of a perturbation's
             // variants.
-            let at = |i: usize, j: usize| -> Option<(CaseIndex, bool)> {
+            let at = |i: usize, j: usize| -> Option<(HypercaseIndex, bool)> {
                 let ((input, vs), t) = (&rows[i], tests[j]);
-                let (v, c, &kase) = vs.iter().find_map(|&v| {
+                let (v, c, &hc) = vs.iter().find_map(|&v| {
                     let c = input.variants[v].input.as_str();
-                    cases.get(&(c, t)).map(|kase| (v, c, kase))
+                    hypercases.get(&(c, t)).map(|hc| (v, c, hc))
                 })?;
                 let ch = changed.contains(&(input.archive.as_str(), t, c));
-                let opens = input.hypercases[test_at[t]].members[v]
+                let opens = input.cases[test_at[t]].members[v]
                     .as_ref()
-                    .expect("a member of a variant with a case")
+                    .expect("a member of a variant with a hypercase")
                     .opens;
-                (opens || ch).then_some((kase, ch))
+                (opens || ch).then_some((hc, ch))
             };
             let mut opened = vec![vec![None; tests.len()]; rows.len()];
             let mut reached = vec![vec![String::new(); tests.len()]; rows.len()];
             for i in 0..rows.len() {
                 for j in 0..tests.len() {
-                    let Some((kase, ch)) = at(i, j) else {
+                    let Some((hc, ch)) = at(i, j) else {
                         continue;
                     };
-                    opened[i][j] = Some(kase);
+                    opened[i][j] = Some(hc);
                     if self.changes.is_none() || ch {
-                        reached[i][j] = self.case(kase).address.clone();
+                        reached[i][j] = self.hypercase(hc).address.clone();
                     }
                 }
             }
             (opened, reached)
         };
         for row in &opened {
-            for kase in row.iter().flatten() {
-                self.case_mut(*kase).neighbours = Some(vec![String::new(); 4]);
+            for hc in row.iter().flatten() {
+                self.hypercase_mut(*hc).neighbours = Some(vec![String::new(); 4]);
             }
         }
-        // One pass each way along each test and each row: each case's
-        // neighbour that way is the last case reached before it.
+        // One pass each way along each test and each row: each hypercase's
+        // neighbour that way is the last hypercase reached before it.
         let (nrows, ntests) = (opened.len(), opened.first().map_or(0, Vec::len));
         let mut set = |i: usize, j: usize, way: usize, last: &str| {
-            if let Some(kase) = opened[i][j] {
-                let neighbours = self.case_mut(kase).neighbours.as_mut();
-                neighbours.expect("an opened case has neighbours")[way] = last.to_owned();
+            if let Some(hc) = opened[i][j] {
+                let neighbours = self.hypercase_mut(hc).neighbours.as_mut();
+                neighbours.expect("an opened hypercase has neighbours")[way] = last.to_owned();
             }
         };
         for j in 0..ntests {
@@ -1154,13 +1154,13 @@ impl Model {
         }
     }
 
-    /// A case of the model.
-    fn case(&self, (c, r, k): CaseIndex) -> &Case {
-        &self.corpora[c].rows[r].cases[k]
+    /// A hypercase of the model.
+    fn hypercase(&self, (c, r, k): HypercaseIndex) -> &Hypercase {
+        &self.corpora[c].rows[r].hypercases[k]
     }
 
-    /// A case of the model, to change.
-    fn case_mut(&mut self, (c, r, k): CaseIndex) -> &mut Case {
-        &mut self.corpora[c].rows[r].cases[k]
+    /// A hypercase of the model, to change.
+    fn hypercase_mut(&mut self, (c, r, k): HypercaseIndex) -> &mut Hypercase {
+        &mut self.corpora[c].rows[r].hypercases[k]
     }
 }

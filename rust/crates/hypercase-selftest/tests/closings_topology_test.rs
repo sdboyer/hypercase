@@ -31,8 +31,8 @@ fn report(errors: Vec<String>) {
 
 /// TestTopologyOrders: the topology grids give each order, as path_order
 /// words it, in which a chain of up to MAX_CHAIN morphisms stands the
-/// morphisms a closing tells apart on a case's path, and the case: some
-/// scenario of some topology gives a case whose path stands them so.
+/// morphisms a closing tells apart on a hypercase's path, and the hypercase: some
+/// scenario of some topology gives a hypercase whose path stands them so.
 /// ORDERS_PAST_MAX_CHAIN lists the orders only a longer chain gives. An
 /// order labels five morphisms, and a morphism no label names can be
 /// dropped from a chain with the order kept, so chains of six morphisms
@@ -43,7 +43,7 @@ fn test_topology_orders() {
     const LONGEST: usize = 6;
     let mut errors = Vec::new();
     let possible = chain_orders(LONGEST);
-    // Each order, and the first scenario and case that gives it.
+    // Each order, and the first scenario and hypercase that gives it.
     let mut realized: BTreeMap<String, String> = BTreeMap::new();
     for tp in topologies() {
         let owners = tp.owners.as_bytes();
@@ -54,7 +54,7 @@ fn test_topology_orders() {
                 });
                 realized.entry(o).or_insert_with(|| {
                     format!(
-                        "{}, {}, the case of the test at {}",
+                        "{}, {}, the hypercase of the test at {}",
                         tp.name(),
                         sc.name,
                         i + 1
@@ -78,7 +78,7 @@ fn test_topology_orders() {
                 ));
             }
         } else if !ok {
-            errors.push(format!("no scenario of the topology grids gives a case whose path stands the morphisms in the order {o}, which a chain of {n} morphisms gives: {ch:?}"));
+            errors.push(format!("no scenario of the topology grids gives a hypercase whose path stands the morphisms in the order {o}, which a chain of {n} morphisms gives: {ch:?}"));
         }
     }
     for (o, at) in &realized {
@@ -149,13 +149,13 @@ fn test_third_package_signatures() {
 /// fails exactly where refusals, worked out from the topology alone, says:
 /// the failures name the users, owners, corpora, morphisms and paths it
 /// gives, each once. Every other run of a topology it accepts passes. In
-/// one it refuses, a package's run may fail in its cases too, each a case
+/// one it refuses, a package's run may fail in its hypercases too, each a hypercase
 /// of an input of a corpus refusals gives the package, past a morphism
-/// refusals gives it from that corpus, whose case of the input no package
+/// refusals gives it from that corpus, whose hypercase of the input no package
 /// writes: the run reads the morphism's committed outcome. A run fails in
 /// nothing else, but the root package's, where the root-package check fails
 /// on used morphisms, and a package's run other than the root package's
-/// that fails, fails in such a case.
+/// that fails, fails in such a hypercase.
 #[test]
 fn test_topology_paths() {
     let mut tps: Vec<Box<dyn PathTopology>> = Vec::new();
@@ -262,7 +262,7 @@ fn topology_paths(tp: &dyn PathTopology) -> Vec<String> {
         }
         let mut failed = BTreeSet::new();
         for o in read_observed(&dir.join(format!("normal-{i}.jsonl"))) {
-            if o.record != "case" || !o.failed {
+            if o.record != "hypercase" || !o.failed {
                 continue;
             }
             failed.insert(format!("{}/{}", o.input, o.test));
@@ -271,17 +271,17 @@ fn topology_paths(tp: &dyn PathTopology) -> Vec<String> {
                 .iter()
                 .any(|w| w.user == user && w.corpus == corpus && o.path.contains(&w.morphism))
             {
-                errors.push(format!("{user}'s case {} of {} failed, past the file morphisms {:?}, of which refusals gives it none from testdata/{corpus}/:\n{}", o.test, o.input, o.path, shown()));
+                errors.push(format!("{user}'s hypercase {} of {} failed, past the file morphisms {:?}, of which refusals gives it none from testdata/{corpus}/:\n{}", o.test, o.input, o.path, shown()));
             }
         }
         if i > 0 && failed.is_empty() {
             errors.push(format!(
-                "the run of {user} failed in none of its cases:\n{}",
+                "the run of {user} failed in none of its hypercases:\n{}",
                 shown()
             ));
         }
         if let Some((test, msg)) = failure_outside(r, &failed, i == 0) {
-            errors.push(format!("the run of {user} fails in {test}, which is none of its failed cases, and not on a used morphism: {msg}\n{}", shown()));
+            errors.push(format!("the run of {user} fails in {test}, which is none of its failed hypercases, and not on a used morphism: {msg}\n{}", shown()));
         }
     }
     errors.extend(tp.check_paths(&s));
@@ -295,7 +295,7 @@ fn topology_paths(tp: &dyn PathTopology) -> Vec<String> {
 /// l2 from testdata/top0/ through l1, where . doesn't run l2. The
 /// root-package check fails once, and applying the second way the failure
 /// states ends it: ./c no longer reaches l2 from testdata/top0/, starting
-/// from Top1B, and its cases of top0's base, which no package writes then,
+/// from Top1B, and its hypercases of top0's base, which no package writes then,
 /// are deleted. Every run passes then. TestChainRootCheckUsedPath applies
 /// the first way, and TestRootCheckUsedPath both ways a failure over a path
 /// other than the owner's states.
@@ -325,7 +325,7 @@ fn test_topology_used_path_left() {
         }
         let (mut s, _) = PathTopology::sandbox(&tp, CHILD, "TestTopologyUsedPathLeft");
         let r = s.normal(&tp.registration(b'a'), &[]);
-        s.fails(&r, &["the morphism l2/rust is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its cases of that corpus's inputs, which ./c's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top."]);
+        s.fails(&r, &["the morphism l2/rust is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its hypercases of that corpus's inputs, which ./c's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top."]);
         let n = messages(&r).matches(" is used by ").count();
         if n != 1 {
             s.error(format!(
@@ -337,7 +337,7 @@ fn test_topology_used_path_left() {
         left.third = 2;
         let r = s.run("c", &left.registration(b'c'), true, &[]);
         s.passes(&r);
-        s.none_match("/top0/base.hypercase/out/listc/", "./c writes no case of top0's base now");
+        s.none_match("/top0/base.hypercase/out/listc/", "./c writes no hypercase of top0's base now");
         let r = s.normal(&left.registration(b'a'), &[]);
         s.passes(&r);
         let r = s.run("b", &left.registration(b'b'), false, &[]);
@@ -364,7 +364,7 @@ fn test_topology_used_path_left() {
 /// may need other registrations to change. Taking the first way alone, .
 /// using l2b to run l3 over testdata/top1/ as ./b does, closes the cycle
 /// l3, l1, l2b, which the update refuses. Giving up l1 too, and deleting
-/// its cases, which no package writes then, makes every run pass.
+/// its hypercases, which no package writes then, makes every run pass.
 #[test]
 fn test_used_path_way_closes_cycle() {
     run("TestUsedPathWayClosesCycle", || {
@@ -385,7 +385,7 @@ fn test_used_path_way_closes_cycle() {
         let r = s.update("cycle-a", &[]);
         s.passes(&r);
         let r = s.normal("cycle-a", &[]);
-        s.fails(&r, &["the morphism l3/rust is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top."]);
+        s.fails(&r, &["the morphism l3/rust is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its hypercases of that corpus's inputs, which ./b's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top."]);
         let n = messages(&r).matches(" is used by ").count();
         if n != 1 {
             s.error(format!(

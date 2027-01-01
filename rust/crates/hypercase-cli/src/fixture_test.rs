@@ -17,8 +17,8 @@ use crate::strip_test::sheets_update;
 // packages over it, as the walkthrough's sheets toy has, and the change of
 // the walkthrough's report: the archive ratio added, and a cycle worded
 // cycle: A1 -> B1 -> A1. It adds what the walkthrough's sample leaves out:
-// a case whose outcome changes alone, one whose outcome and files change
-// together, an archive removed, and a hand-written variant whose cases
+// a hypercase whose outcome changes alone, one whose outcome and files change
+// together, an archive removed, and a hand-written variant whose hypercases
 // panicked and were skipped, so the matrix shows every state; and the
 // toy's corpus check codes, whose findings gain the code the changed
 // division reaches. Its one source is an empty tests/*.rs file in each
@@ -187,7 +187,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                     checks: Some(vec![Check {
                     name: "codes".to_owned(),
                     description:
-                        "Every code the formula evaluator defines is the code of some case's error."
+                        "Every code the formula evaluator defines is the code of some hypercase's error."
                             .to_owned(),
                     ..Check::default()
                 }]),
@@ -452,7 +452,7 @@ codes S201
     .concat()
 }
 
-// negative's evaluate is a known gap; its calc gap marks a case
+// negative's evaluate is a known gap; its calc gap marks a hypercase
 // with no files.
 const NEGATIVE: &str = r#"A1 is a negative number, which sheets#3 is about.
 -- in/sheet/A1 --

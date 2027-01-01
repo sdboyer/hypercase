@@ -15,10 +15,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # check-gaps
         echo failed:
           an error, and the input states none of circular, dangling: unexpected "-" in A1
           the error starts with no cell: unexpected "-" in A1
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     script/negative/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/negative/perturbation/upper/go: upper declines the base: the base's do/ tree has no output
-    the corpus check located can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.
+    the corpus check located can't read its hypercases yet: the run refuses registries of the module-root corpus, and says why of each.
         The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -50,10 +50,10 @@ $ go test  # check-gaps
         echo failed:
           an error, and the input states none of circular, dangling: unexpected "-" in A1
           the error starts with no cell: unexpected "-" in A1
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     script/negative/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/negative/perturbation/upper/go: upper declines the base: the base's do/ tree has no output
-    the corpus check located can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check located can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/loop

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::{Changes, Matrix, Stage, Todo};
-use crate::archive::{CaseId, TestId};
+use crate::archive::{HypercaseId, TestId};
 use crate::internal::json::{self, Empty, Encoder};
 
 /// One revision of a corpus root.
@@ -27,28 +27,27 @@ pub struct Model {
     pub packages: Vec<Package>,
     /// The cross-checks the registries list, by package, then by name, then
     /// those hypercase has built in, by name, each with what the committed
-    /// cases say of it.
+    /// hypercases say of it.
     pub cross_checks: Vec<CrossCheck>,
     /// By name.
     pub flaws: Vec<Flaw>,
     /// The nodes of the type graph, by depth, then ID.
     pub types: Vec<Type>,
-    /// Every suite and morphism the registries list, and every test a case
+    /// Every suite and morphism the registries list, and every test a hypercase
     /// or a gap names that none lists, by name.
     pub tests: Vec<Test>,
     /// The corpora the registries declare, by directory, each with its
     /// matrix.
     pub corpora: Vec<Corpus>,
     /// The archives of the corpora, by path, each with its sections, which
-    /// cases' files, inputs and ranges name.
+    /// hypercases' files, inputs and ranges name.
     pub archives: Vec<Archive>,
-    /// The corpora's hypercases, derived from the rest of the model by
+    /// The corpora's base cases, derived from the rest of the model by
     /// [`new_matrix`](super::new_matrix). Go: a pointer, written `null`
     /// where it is nil.
     pub matrix: Option<Matrix>,
-    /// What changed in the hypercases since a base revision, for a view
-    /// asked to compare two, and `None` for one that isn't, which the JSON
-    /// leaves out.
+    /// What changed since a base revision, for a view asked to compare two,
+    /// and `None` for one that isn't, which the JSON leaves out.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub changes: Option<Changes>,
     /// What a person has to do about the revision, or about the change
@@ -72,8 +71,8 @@ pub struct Rev {
 
 /// A problem the report's loader found: where, as a file, then the section
 /// and line in it, from the top of the repository, or empty for the corpus
-/// root as a whole; and what it is. `case` is the address of the case a
-/// gap marks that ran nothing ([`Case::misplaced`]), where that is
+/// root as a whole; and what it is. `hypercase` is the address of the hypercase a
+/// gap marks that ran nothing ([`Hypercase::misplaced`]), where that is
 /// the problem, and otherwise empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -81,7 +80,7 @@ pub struct Problem {
     pub r#where: String,
     pub msg: String,
     #[serde(skip_serializing_if = "json::is_empty")]
-    pub case: String,
+    pub hypercase: String,
 }
 
 /// Text that may link to issues, through the project's link patterns: a
@@ -164,10 +163,10 @@ pub struct Check {
 }
 
 /// A cross-check: one a registry lists, two or more tests, by name or by
-/// pattern, whose cases of each input commit the same files; or one
+/// pattern, whose hypercases of each input commit the same files; or one
 /// hypercase has built in, for each test name that two or more languages
-/// run over a corpus, since a test of one name is one test, so each of its
-/// cases commits the same files in every language that runs it. Its groups'
+/// run over a corpus, since a test of one name is one test, so on each variant
+/// its hypercases in every language that runs it commit the same files. Its groups'
 /// standings are computed from the committed files, as the run computes
 /// them, and not read from the cross-check's findings.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,7 +189,7 @@ pub struct CrossCheck {
     /// them, in the order of their owners' registries.
     pub tests: Vec<String>,
     /// The files it compares, by path under `out/<test>/`, sorted.
-    /// It compares every file of a case where it lists none, as a built-in
+    /// It compares every file of a hypercase where it lists none, as a built-in
     /// one does, a file morphism's product among them.
     pub files: Vec<String>,
     /// The groups of tests it pairs, as
@@ -206,56 +205,56 @@ pub struct CrossCheck {
 pub struct CrossCheckGroup {
     /// The group's tests, in the order of the cross-check's.
     pub tests: Vec<String>,
-    /// The inputs that some test of the group has a case of, in the order
+    /// The inputs that some test of the group has a hypercase of, in the order
     /// of the corpora's rows, by the first test's input, each with its
     /// standing.
     pub inputs: Vec<CrossCheckInput>,
 }
 
 /// One input's standing under a cross-check: the standing of the group's
-/// tests' cases of the input, or, for a built-in cross-check over a
-/// perturbation's variants, of each test's case of the variant its
+/// tests' hypercases of the input, or, for a built-in cross-check over a
+/// perturbation's variants, of each test's hypercase of the variant its
 /// language's perturbation of one name makes.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct CrossCheckInput {
-    /// The input of each test's case, as [`Row::input`] gives it, in the
+    /// The input of each test's hypercase, as [`Row::input`] gives it, in the
     /// order of the group's tests: the same input for every test but for a
     /// built-in cross-check over a perturbation's variants, whose inputs are
     /// each language's variant.
     pub inputs: Vec<String>,
-    /// `agrees`, where every test of the group has a case of the input and
-    /// the cases commit the same files; `differs`, where every test has a
-    /// case and some file is not the same in all of them, or, for a
+    /// `agrees`, where every test of the group has a hypercase of the input and
+    /// the hypercases commit the same files; `differs`, where every test has a
+    /// hypercase and some file is not the same in all of them, or, for a
     /// built-in cross-check, where some file is not the same in all the
-    /// cases there are; `unpaired`, where some tests have a case and others
-    /// have none, and, for a built-in cross-check, the cases there are
+    /// hypercases there are; `unpaired`, where some tests have a hypercase and others
+    /// have none, and, for a built-in cross-check, the hypercases there are
     /// commit the same files; or, for a built-in cross-check, `exempt`,
-    /// where gaps leave fewer than two cases to compare. A built-in
-    /// cross-check leaves out each case a gap marks, or whose variant a gap
+    /// where gaps leave fewer than two hypercases to compare. A built-in
+    /// cross-check leaves out each hypercase a gap marks, or whose variant a gap
     /// marks, which says that language's files are wrong, and gives the
-    /// standing of the cases no gap marks.
+    /// standing of the hypercases no gap marks.
     pub standing: String,
     /// The files that differ, by path under `out/<test>/`, for an
-    /// input that differs; the tests with no case, for one that is
-    /// unpaired; and the tests whose case a gap marks, or whose case's
+    /// input that differs; the tests with no hypercase, for one that is
+    /// unpaired; and the tests whose hypercase a gap marks, or whose hypercase's
     /// variant, for one that is exempt. It is empty for one that agrees.
     pub detail: Vec<String>,
     /// The files of a file morphism's product that differ, by path under
     /// `via/<test>/`, for an input of a built-in cross-check that
     /// differs, and empty otherwise.
     pub product: Vec<String>,
-    /// The tests with no case, whose language's update hasn't written one,
-    /// for an input of a built-in cross-check that differs among the cases
+    /// The tests with no hypercase, whose language's update hasn't written one,
+    /// for an input of a built-in cross-check that differs among the hypercases
     /// there are, and empty otherwise.
     pub unwritten: Vec<String>,
-    /// The tests whose case a gap marks, or whose case's variant, which the
+    /// The tests whose hypercase a gap marks, or whose hypercase's variant, which the
     /// comparison leaves out, for an input of a built-in cross-check that
     /// isn't exempt, and empty otherwise.
     pub marked: Vec<String>,
     /// The tests, of those a gap marks, in `detail` or `marked`, whose
-    /// case's variant a gap marks, a perturbation's variant, and no gap
-    /// marks the case.
+    /// hypercase's variant a gap marks, a perturbation's variant, and no gap
+    /// marks the hypercase.
     pub by_variant: Vec<String>,
 }
 
@@ -316,7 +315,7 @@ pub const MORPHISM: &str = "morphism";
 pub const SUITE: &str = "suite";
 
 /// A suite or a morphism, as the registries declare it, with what its
-/// cases reach. Wherever the model names a test, a morphism among them, it
+/// hypercases reach. Wherever the model names a test, a morphism among them, it
 /// writes the test's `name`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -332,7 +331,7 @@ pub struct Test {
     /// morphism of the test's language with.
     pub lang: String,
     /// [`MORPHISM`] or [`SUITE`], or empty for a test no registry lists,
-    /// which a case or a gap names.
+    /// which a hypercase or a gap names.
     pub kind: String,
     pub description: Text,
     /// The directory of the package that owns the test, or empty where none
@@ -361,7 +360,7 @@ pub struct Test {
     #[serde(skip_serializing_if = "json::is_empty")]
     pub product_dir: String,
     /// The corpus directories the test runs over, or, for a test no
-    /// registry lists, which runs over none, those its cases and gaps
+    /// registry lists, which runs over none, those its hypercases and gaps
     /// name.
     pub corpora: Vec<String>,
     /// The morphisms the test's input passes through from each of its
@@ -377,8 +376,8 @@ pub struct Test {
     /// under `via/<morphism>/`.
     pub product_files: Vec<Output>,
     pub classifier: Option<Classifier>,
-    /// Every outcome the test's cases could reach, and every one they do
-    /// reach, each with how many cases reach it.
+    /// Every outcome the test's hypercases could reach, and every one they do
+    /// reach, each with how many hypercases reach it.
     pub end_states: Vec<EndState>,
 }
 
@@ -395,8 +394,8 @@ pub(super) fn test_ids(models: &[&Model]) -> BTreeMap<String, TestId> {
 
 impl Test {
     /// Whether a registry declares the test and says it has no probe: a
-    /// morphism, or a suite whose registry records none. No case of such a
-    /// test is skipped, so the run runs it on a case whose outcome says
+    /// morphism, or a suite whose registry records none. No hypercase of such a
+    /// test is skipped, so the run runs it on a hypercase whose outcome says
     /// skipped, and fails that outcome. Go: Test.NoProbe.
     pub fn no_probe(&self) -> bool {
         self.kind == MORPHISM || self.kind == SUITE && self.probe == Some(false)
@@ -430,39 +429,39 @@ pub struct Classifier {
     pub description: Text,
 }
 
-/// The basis of an end state the registries say a case can reach: passed,
+/// The basis of an end state the registries say a hypercase can reach: passed,
 /// failed and panicked always; stopped at each morphism on its paths;
 /// skipped for a suite whose registry records a probe. Go: Possible.
 pub const POSSIBLE: &str = "possible";
-/// The basis of an end state known only because some case reaches it: the
-/// codes of an error a case wrote, since no registry lists the codes a
+/// The basis of an end state known only because some hypercase reaches it: the
+/// codes of an error a hypercase wrote, since no registry lists the codes a
 /// test's errors can have. Go: Reached.
 pub const REACHED: &str = "reached";
-/// The basis of an end state some case reaches though the registries say
+/// The basis of an end state some hypercase reaches though the registries say
 /// none can: codes where the test declares no error.txt, or where the
 /// project supplies no Codes; stopped at a morphism on none of its paths;
 /// skipped in a morphism's test or in a suite's whose registry records
 /// that it has no probe. Go: Unpredicted.
 pub const UNPREDICTED: &str = "unpredicted";
 
-/// One outcome a test's cases can reach.
+/// One outcome a test's hypercases can reach.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct EndState {
-    /// An outcome's state, the test's verdict. Each case reaches one end
+    /// An outcome's state, the test's verdict. Each hypercase reaches one end
     /// state.
     pub state: String,
-    /// The codes of the error a passed or a failed case wrote, where the
+    /// The codes of the error a passed or a failed hypercase wrote, where the
     /// state is that set of codes'.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub codes: Vec<String>,
-    /// A stopped case's morphism.
+    /// A stopped hypercase's morphism.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub morphism: String,
     /// [`POSSIBLE`], [`REACHED`] or [`UNPREDICTED`].
     pub basis: String,
-    /// How many of the test's cases reach the state.
-    pub cases: usize,
+    /// How many of the test's hypercases reach the state.
+    pub hypercases: usize,
 }
 
 /// One corpus directory, with its matrix.
@@ -559,7 +558,7 @@ pub struct Row {
     /// The address its name writes out, as the loader built it, which the
     /// view reads the input's corpus, archive and variant from.
     #[serde(skip)]
-    pub id: CaseId,
+    pub id: HypercaseId,
     /// Its archive's path.
     pub archive: String,
     /// The prefix of its sections in its archive: empty for the base,
@@ -588,8 +587,8 @@ pub struct Row {
     #[serde(skip_serializing_if = "json::is_empty")]
     pub gap_unrecorded: bool,
     /// In the corpus's order of tests.
-    pub cases: Vec<Case>,
-    /// The stages of its cases' paths, as [`Model::add_stages`] makes them.
+    pub hypercases: Vec<Hypercase>,
+    /// The stages of its hypercases' paths, as [`Model::add_stages`] makes them.
     pub stages: Vec<Stage>,
 }
 
@@ -603,54 +602,54 @@ pub struct Stated {
     pub how: String,
 }
 
-/// A case that exists, or that a gap marks.
+/// A hypercase that exists, or that a gap marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct Case {
+pub struct Hypercase {
     /// Its test's name, and `test_id` the test as the loader built it.
     pub test: String,
     #[serde(skip)]
     pub test_id: TestId,
-    /// The case exists: its outcome file does.
+    /// The hypercase exists: its outcome file does.
     pub present: bool,
     /// Its outcome file on one line, its lines joined by `; `.
     pub outcome: String,
     /// The test's verdict, as the outcome's parser gives it.
     pub state: String,
-    /// The codes of the error the case wrote.
+    /// The codes of the error the hypercase wrote.
     pub codes: Vec<String>,
     /// The flaws its input states that its test read.
     pub reads: Vec<String>,
     /// The state's detail.
     pub detail: String,
-    /// The text of the gap that marks the case.
+    /// The text of the gap that marks the hypercase.
     pub gap: Text,
     /// The gap marks one that exists and ran, which the run doesn't fail as
     /// committed: a known gap.
     pub known_gap: bool,
     /// The gap marks one that ran nothing: one the probe skipped, or where
-    /// the input stopped. A gap marks a case whose test fails, so the run
+    /// the input stopped. A gap marks a hypercase whose test fails, so the run
     /// refuses such a gap, and it is a problem with the archive, not a
     /// known gap, which [`Model::problems`] names.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub misplaced: bool,
-    /// The gap is a `variant/*` gap of the base's, which marks the case of
+    /// The gap is a `variant/*` gap of the base's, which marks the hypercase of
     /// a hand-written variant whose committed failure file is the base's
-    /// case's.
+    /// hypercase's.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub shared: bool,
-    /// A gap marks a case whose test passed: a gap that is closed,
+    /// A gap marks a hypercase whose test passed: a gap that is closed,
     /// which the run fails until the gap is removed.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub closed: bool,
-    /// The run fails the case as it is committed: its outcome says failed or
+    /// The run fails the hypercase as it is committed: its outcome says failed or
     /// panicked, the test's own verdict, and no gap marks it; it says skipped
     /// under a test with no probe ([`Test::no_probe`]), which the run runs,
     /// whether or not a gap marks it; or a gap marks it and it says passed, a
     /// gap that is closed, until the gap is removed.
     pub fails: bool,
     /// Its files under `out/<test>/`, by path, less outcome and, for
-    /// a case that ran, inputs, which a case that didn't run has none of. A
+    /// a hypercase that ran, inputs, which a hypercase that didn't run has none of. A
     /// known gap's failure file, its test's failure text, is among them.
     pub files: Vec<String>,
     /// A file morphism's product's files under `via/<test>/`, by path.
@@ -658,7 +657,7 @@ pub struct Case {
     /// Its inputs file, where it has one that parses: the reverse map of
     /// each of its files, by path.
     pub inputs: Option<Vec<Map>>,
-    /// Names the case as a page's link does: its row's input, then `#`,
+    /// Names the hypercase as a page's link does: its row's input, then `#`,
     /// then its test, as `sheet/twice/variant/cycle#resolve/rust`.
     pub address: String,
     /// Its paths, each the IDs of its row's stages its input passes on the
@@ -666,7 +665,7 @@ pub struct Case {
     /// the test's. A test has one path from a corpus, but for a test that
     /// records none, which has one with no morphisms.
     pub paths: Vec<Vec<String>>,
-    /// The addresses of the nearest cases a page opens above it, below it,
+    /// The addresses of the nearest hypercases a page opens above it, below it,
     /// before it and after it in the matrix, or, given changes, the nearest
     /// that changed, as [`Model::navigate`] finds them, each empty where
     /// there is none; `None` where it didn't find them.
@@ -680,12 +679,12 @@ pub struct Map {
     /// The file's path under `out/<test>/`, or a product's file as
     /// `via/<test>/<path>`, as the inputs file names it.
     pub path: String,
-    /// It depends on all of its case's inputs.
+    /// It depends on all of its hypercase's inputs.
     pub all: bool,
     pub ranges: Vec<Range>,
 }
 
-/// Lines of one section of the case's archive: `start` and `end`, from 1,
+/// Lines of one section of the hypercase's archive: `start` and `end`, from 1,
 /// `end` included, or both 0 for the whole section. `bad` says why the view
 /// shows no lines of it, where it names a section the archive doesn't
 /// have, or lines its section doesn't, as a problem says too.
@@ -721,7 +720,7 @@ pub struct Section {
     /// `data` is base64.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub base64: bool,
-    /// The loader leaves the section out of every input and case, as a
+    /// The loader leaves the section out of every input and hypercase, as a
     /// problem says.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub dropped: bool,

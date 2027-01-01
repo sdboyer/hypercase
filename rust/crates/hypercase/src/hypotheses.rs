@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use jenny::quote::{quote, quote_bytes};
 
-use crate::archive::{CaseId, InputId, Name, Outcome, Statement, TestId, parse_outcome};
-use crate::checks::{Case, CheckOf, RegisteredCheck};
+use crate::archive::{HypercaseId, InputId, Name, Outcome, Statement, TestId, parse_outcome};
+use crate::checks::{CheckOf, Hypercase, RegisteredCheck};
 use crate::decl::{Error, Property};
 use crate::harness::NodeRun;
 use crate::internal::registry;
@@ -20,10 +20,10 @@ use crate::toolchain::LANG;
 
 /// A claim that relates many runs: it names a property, classifies every
 /// input under the corpus root by it, and predicts, test by test, the
-/// outcome of the cases of inputs that have it and of those that don't.
+/// outcome of the hypercases of inputs that have it and of those that don't.
 /// The package that registers it, in its [`Registration`](crate::Registration)
 /// or with [`own`](crate::own), owns it, and [`main`](crate::main)
-/// evaluates it as the test `checks/<name>`, once the package's cases have
+/// evaluates it as the test `checks/<name>`, once the package's hypercases have
 /// run, as it runs a corpus check.
 ///
 /// An input's polarity for the property comes from two sources: what its
@@ -33,7 +33,7 @@ use crate::toolchain::LANG;
 ///
 /// Its findings are a golden, `checks/<name>.txt` in the package's harness
 /// directory, as a corpus check's are: one line for each input, its
-/// polarity and where it came from, and one for each case that breaks a
+/// polarity and where it came from, and one for each hypercase that breaks a
 /// prediction, each a violation.
 ///
 /// A hypothesis has its property. Go's Register refuses one that names no
@@ -143,23 +143,23 @@ impl<In: 'static> From<Predicate<In>> for AnyPredicate {
     }
 }
 
-/// What a hypothesis predicts of one test's cases. An outcome is written
+/// What a hypothesis predicts of one test's hypercases. An outcome is written
 /// as an outcome file's lines joined by a semicolon and a space, with no
-/// reads line: `passed; codes S201`, or `stopped resolve`. A case meets
+/// reads line: `passed; codes S201`, or `stopped resolve`. A hypercase meets
 /// it when its committed outcome has exactly that state, detail and
 /// codes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Prediction {
     /// The test's name.
     pub test: Name,
-    /// The outcome of the case of each input whose polarity is P, or "" to
+    /// The outcome of the hypercase of each input whose polarity is P, or "" to
     /// predict nothing of it.
     pub p: String,
-    /// The outcome of the case of each input whose polarity is anti-P, or
+    /// The outcome of the hypercase of each input whose polarity is anti-P, or
     /// "" to predict nothing of it.
     pub anti_p: String,
     /// Predicts that, over each pair, a base and one of its variants, one
-    /// P and the other anti-P, the two cases have the same outcome: the
+    /// P and the other anti-P, the two hypercases have the same outcome: the
     /// same state, detail and codes.
     pub same_outcome: bool,
 }
@@ -260,13 +260,13 @@ impl Registrations {
             let what = format!("the hypothesis {}'s prediction of {}", h.name, p.test);
             if e.predictions.iter().any(|o| o.test == p.test.as_str()) {
                 refuse(&format!(
-                    "the hypothesis {} has two predictions of {}. Give it one Prediction per test, with all it predicts of that test's cases.",
+                    "the hypothesis {} has two predictions of {}. Give it one Prediction per test, with all it predicts of that test's hypercases.",
                     h.name, p.test
                 ));
             }
             if p.p.is_empty() && p.anti_p.is_empty() && !p.same_outcome {
                 refuse(&format!(
-                    "{what} predicts nothing. Give it the outcome of a P input's case, of an anti-P input's, or SameOutcome."
+                    "{what} predicts nothing. Give it the outcome of a P input's hypercase, of an anti-P input's, or SameOutcome."
                 ));
             }
             let mut ep = RegisteredPrediction {
@@ -293,7 +293,7 @@ impl Registrations {
                 && !same_outcome(po, ao)
             {
                 refuse(&format!(
-                    "{what} predicts {} of a P input's case and {} of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.",
+                    "{what} predicts {} of a P input's hypercase and {} of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.",
                     quote(&p.p),
                     quote(&p.anti_p)
                 ));
@@ -371,7 +371,7 @@ pub(crate) struct Classification {
 
 impl Runner {
     /// Runs the predicate of each of the package's hypotheses that reaches
-    /// the input, on the value the input's cases read, once they have run,
+    /// the input, on the value the input's hypercases read, once they have run,
     /// and records what it said. Go: classify.
     pub(crate) fn classify(&self, c: &AnInput) {
         let Some(state) = c.state.borrow().clone() else {
@@ -417,7 +417,7 @@ impl Runner {
     }
 }
 
-/// What a hypothesis knows of one input under the corpus root: its cases,
+/// What a hypothesis knows of one input under the corpus root: its hypercases,
 /// by test, and its polarity. Go: hypothesisInput.
 struct HypothesisInput<'a> {
     /// `<type>/<archive>`, then `/<input>` for a variant.
@@ -430,7 +430,7 @@ struct HypothesisInput<'a> {
     pred: Option<Classification>,
     /// The predicate's morphisms, nearest it first.
     path: Vec<String>,
-    cases: HashMap<&'a TestId, &'a Case>,
+    hypercases: HashMap<&'a TestId, &'a Hypercase>,
     pol: Option<Polarity>,
     /// Where pol came from, as a finding says.
     sources: String,
@@ -470,12 +470,12 @@ struct HypothesisFault {
 }
 
 /// The directories under the corpus root's `testdata/` whose archives are
-/// inputs of no case of this language's tests, and the inputs there that
+/// inputs of no hypercase of this language's tests, and the inputs there that
 /// state a property, as [`Runner::uncovered_corpora`] gives them.
 pub(crate) type Uncovered = Result<(Vec<String>, Vec<UncoveredInput>), jenny::Error>;
 
 /// An input no test of this language runs over: its corpus's directory
-/// under testdata/, and its name, as a case's name gives it. Go:
+/// under testdata/, and its name, as a hypercase's name gives it. Go:
 /// uncoveredInput.
 pub(crate) struct UncoveredInput {
     pub(crate) dir: String,
@@ -483,23 +483,23 @@ pub(crate) struct UncoveredInput {
 }
 
 impl Runner {
-    /// Classifies every input of `cases`, the cases of this language's
+    /// Classifies every input of `hypercases`, the hypercases of this language's
     /// tests, and gives the hypothesis's findings: a line for each input,
     /// its polarity and where it came from, and one for each violated
     /// prediction. An input whose node ended before the predicate, a
     /// predicate's failure, a disagreement between the sources, a
-    /// prediction of a test no case is of or of a stopped morphism on none
+    /// prediction of a test no hypercase is of or of a stopped morphism on none
     /// of the test's paths, and a hypothesis that classifies no input P or
     /// anti-P, are errors. The error is [`HypothesisError::Unsettled`] when
     /// a registry yet to be written may settle every fault it names: one of
-    /// a test the package doesn't register, or one that an input of no case
-    /// may change by becoming a case. `uncovered` gives the corpus
-    /// directories whose archives are inputs of none of `cases`, and the
+    /// a test the package doesn't register, or one that an input of no hypercase
+    /// may change by becoming a hypercase. `uncovered` gives the corpus
+    /// directories whose archives are inputs of none of `hypercases`, and the
     /// inputs there that state a property. Go: evaluateHypothesis.
     pub(crate) fn evaluate_hypothesis(
         &self,
         h: &RegisteredHypothesis,
-        cases: &[Case],
+        hypercases: &[Hypercase],
         uncovered: &dyn Fn(&str) -> Uncovered,
     ) -> Result<Vec<String>, HypothesisError> {
         let classified = self.classified.lock().expect("what the predicates said");
@@ -513,8 +513,8 @@ impl Runner {
         let mut by_name: HashMap<String, usize> = HashMap::new();
         // the inputs whose nodes ran and ended before the predicate
         let mut ended: Vec<String> = Vec::new();
-        let mut tests: HashMap<&TestId, Vec<&Case>> = HashMap::new();
-        for c in cases {
+        let mut tests: HashMap<&TestId, Vec<&Hypercase>> = HashMap::new();
+        for c in hypercases {
             let name = c.input_name();
             let i = match by_name.get(&name) {
                 Some(&i) => i,
@@ -525,13 +525,13 @@ impl Runner {
                         stated: None,
                         pred: None,
                         path: Vec::new(),
-                        cases: HashMap::new(),
+                        hypercases: HashMap::new(),
                         pol: None,
                         sources: String::new(),
                     };
                     if !c.input.is_base() {
                         input.base =
-                            CaseId::new(&c.r#type, &c.archive, &InputId::BASE, &TestId::ZERO)
+                            HypercaseId::new(&c.r#type, &c.archive, &InputId::BASE, &TestId::ZERO)
                                 .to_string();
                     }
                     for st in &c.stated {
@@ -559,7 +559,7 @@ impl Runner {
                     inputs.len() - 1
                 }
             };
-            inputs[i].cases.insert(&c.test, c);
+            inputs[i].hypercases.insert(&c.test, c);
             tests.entry(&c.test).or_default().push(c);
         }
         match ended.len() {
@@ -630,7 +630,7 @@ impl Runner {
         // What the registries give can be stale in an update, where
         // another package may not have written its registry yet. So a fault
         // is unsettled where it rests on a test the package doesn't
-        // register, whose cases, paths and inputs another package's update
+        // register, whose hypercases, paths and inputs another package's update
         // may write. One that rests on the package's own tests is final,
         // since the package wrote its registry before its checks run.
         let mut faults: Vec<HypothesisFault> = Vec::new();
@@ -674,7 +674,7 @@ impl Runner {
                 0,
                 HypothesisFault {
                     text: format!(
-                        "it predicts the outcomes of {}, and no {} case under the corpus root is of a test of that name",
+                        "it predicts the outcomes of {}, and no {} hypercase under the corpus root is of a test of that name",
                         unknown[0],
                         LANG.rust
                     ),
@@ -685,7 +685,7 @@ impl Runner {
                 0,
                 HypothesisFault {
                     text: format!(
-                        "it predicts the outcomes of {}, and no {} case under the corpus root is of a test of those names",
+                        "it predicts the outcomes of {}, and no {} hypercase under the corpus root is of a test of those names",
                         and_list(&unknown),
                         LANG.rust
                     ),
@@ -693,11 +693,11 @@ impl Runner {
                 },
             ),
         }
-        // An input exists here only as cases, the cases of this language's
+        // An input exists here only as hypercases, the hypercases of this language's
         // tests. Where an input of none of them would be classified P or
         // anti-P, by a statement in its archive or by the predicate, which
         // ran on it, another package's registry of this language, missing
-        // or stale, may yet make it a case. One the hypothesis wouldn't
+        // or stale, may yet make it a hypercase. One the hypothesis wouldn't
         // classify can't change what it classifies.
         if !classifies {
             let (dirs, stating) =
@@ -794,7 +794,7 @@ impl Runner {
         }
         for p in &h.predictions {
             for input in &inputs {
-                let Some(c) = input.cases.get(&test_id(&p.test)) else {
+                let Some(c) = input.hypercases.get(&test_id(&p.test)) else {
                     continue;
                 };
                 let want = if input.pol == Some(Polarity::AntiP) {
@@ -827,7 +827,7 @@ impl Runner {
                 if !opposite(base_pol, pol) {
                     continue;
                 }
-                let Some(bc) = base.cases.get(&test_id(&p.test)) else {
+                let Some(bc) = base.hypercases.get(&test_id(&p.test)) else {
                     continue;
                 };
                 if let (Some(bo), Some(o)) = (&bc.outcome, &c.outcome)
@@ -859,7 +859,11 @@ impl Runner {
     /// The inputs over the corpora a hypothesis's predicate reaches whose
     /// nodes didn't run, so the predicate didn't classify them. Go:
     /// unrunInputs.
-    pub(crate) fn unrun_inputs(&self, h: &RegisteredHypothesis, cases: &[Case]) -> Vec<String> {
+    pub(crate) fn unrun_inputs(
+        &self,
+        h: &RegisteredHypothesis,
+        hypercases: &[Hypercase],
+    ) -> Vec<String> {
         if h.predicate.is_none() {
             return Vec::new();
         }
@@ -871,7 +875,7 @@ impl Runner {
         let ran = self.ran.lock().expect("the inputs that ran");
         let mut missing = Vec::new();
         let mut seen = BTreeSet::new();
-        for c in cases {
+        for c in hypercases {
             let name = c.input_name();
             if !seen.insert(name.clone()) {
                 continue;
@@ -930,7 +934,7 @@ fn polarity_text(input: &HypothesisInput<'_>) -> String {
         && !p.stopped.is_empty()
     {
         s += &format!("; the input stopped at {} before the predicate", p.stopped);
-        match input.cases.get(&test_id(&p.stopped)) {
+        match input.hypercases.get(&test_id(&p.stopped)) {
             Some(c) if !c.gap.is_empty() => {
                 s += &format!(" (known gap: {} {})", input.name, p.stopped);
             }
@@ -974,25 +978,25 @@ fn opposite(a: Polarity, b: Polarity) -> bool {
     )
 }
 
-/// Whether a case's committed outcome is the predicted one. A case with no
+/// Whether a hypercase's committed outcome is the predicted one. A hypercase with no
 /// outcome file meets no prediction. Go: meets.
-fn meets(c: &Case, want: &Outcome) -> bool {
+fn meets(c: &Hypercase, want: &Outcome) -> bool {
     c.outcome.as_ref().is_some_and(|o| same_outcome(o, want))
 }
 
-/// A case's committed outcome as a finding quotes it. Go: committed.
-fn committed(c: &Case) -> String {
+/// A hypercase's committed outcome as a finding quotes it. Go: committed.
+fn committed(c: &Hypercase) -> String {
     match &c.outcome {
         None => "no outcome".to_owned(),
         Some(o) => quote_bytes(&predicted(o)),
     }
 }
 
-/// The known gap behind a case: its own gap; the gap that marks its input,
-/// a perturbation's variant, by the input's name; or, for a case where
-/// the input stopped, the line on the case of the morphism where it
+/// The known gap behind a hypercase: its own gap; the gap that marks its input,
+/// a perturbation's variant, by the input's name; or, for a hypercase where
+/// the input stopped, the line on the hypercase of the morphism where it
 /// stopped. Go: gapNote.
-fn gap_note(input: &HypothesisInput<'_>, c: &Case) -> String {
+fn gap_note(input: &HypothesisInput<'_>, c: &Hypercase) -> String {
     if !c.gap.is_empty() {
         return format!(" (known gap: {} {})", input.name, c.test.name());
     }
@@ -1001,7 +1005,7 @@ fn gap_note(input: &HypothesisInput<'_>, c: &Case) -> String {
     }
     if let Some(Outcome::Stopped { morphism }) = &c.outcome
         && let Some(l) = input
-            .cases
+            .hypercases
             .get(&TestId::new(morphism.as_str(), c.test.lang()))
         && !l.gap.is_empty()
     {
@@ -1020,6 +1024,6 @@ fn its_their(n: usize) -> &'static str {
     }
 }
 
-/// What each predicate said of each input whose cases ran, by the
+/// What each predicate said of each input whose hypercases ran, by the
 /// hypothesis's name and then the input's. Go: the runner's classified.
 pub(crate) type Classified = BTreeMap<String, BTreeMap<String, Classification>>;

@@ -569,9 +569,9 @@ func merged(t testing.TB, g *gittest.Repo, p string) []byte {
 // archive's packed file in the harness directory of the package whose
 // update writes it, by the registries in
 // the repository, as an update leaves it: a perturbation's variant's
-// input in its owner's, a case's files in its test's owner's, and the
+// input in its owner's, a hypercase's files in its test's owner's, and the
 // rest in the first registry's of the file's language. So a fixture can
-// give a case's files in its archive, and gives all of them: an archive
+// give a hypercase's files in its archive, and gives all of them: an archive
 // with any such file loses what its directory in each harness directory
 // had. An archive that doesn't end with a newline stays as it is, as one
 // whose name Go ignores, starting with . or _, does, and one under a
@@ -720,7 +720,7 @@ func rewriteToy(t *testing.T, g *gittest.Repo, reg func(l string, r *registry.Re
 // langs out of langsToy's repository g: out of the language's registries,
 // out of each archive's files, with its variants', and out of each
 // cross-check's findings, as the updates would write them. Taken out of
-// both languages, it leaves each test's hypercase of an input that has no
+// both languages, it leaves each test's base case of an input that has no
 // hand-written variant one member, the input itself.
 func withoutPerturbations(t *testing.T, g *gittest.Repo, langs ...string) {
 	t.Helper()
@@ -747,7 +747,7 @@ func withoutPerturbations(t *testing.T, g *gittest.Repo, langs ...string) {
 // withoutLang takes the language l out of langsToy's repository g: its
 // harness directories, with its registries and the files of its tests and
 // of its perturbation's variants, its lines in each archive's gaps, and
-// its cases in each cross-check's findings, as removing its package would
+// its hypercases in each cross-check's findings, as removing its package would
 // leave them.
 func withoutLang(t *testing.T, g *gittest.Repo, l string) {
 	t.Helper()
@@ -850,7 +850,7 @@ func servePage(t *testing.T, m *view.Model) string {
 }
 
 // tab opens a tab of the browser for the test, which closes when the test
-// ends, its viewport a desktop's window, of a width at which the case
+// ends, its viewport a desktop's window, of a width at which the hypercase
 // modal's panes stand side by side. An exception the page's script throws
 // and doesn't catch fails the test. It has no limit of its own, as TestMain
 // says.

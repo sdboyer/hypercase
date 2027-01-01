@@ -1,14 +1,14 @@
-// Package revmap reads and writes a case's inputs file, out/<test>/<lang>/inputs:
-// its reverse maps, which give, for each of the case's output files, the
+// Package revmap reads and writes a hypercase's inputs file, out/<test>/<lang>/inputs:
+// its reverse maps, which give, for each of the hypercase's output files, the
 // archive sections and lines it comes from, or that it depends on all of
-// the case's inputs. The framework writes it with Format, and tests and
+// the hypercase's inputs. The framework writes it with Format, and tests and
 // the report read it back with Parse. It doesn't import testing.
 //
 // The file holds, for each output file, in path order, bytewise, a line
 // holding the file's path, then one line per range, indented two spaces:
 // the range's section alone for the whole section, as in/sheet/A1, or the
 // section and its lines, as in/sheet/A1:1-3. A file that depends on all
-// of the case's inputs has the one line "  all inputs" in their place, and
+// of the hypercase's inputs has the one line "  all inputs" in their place, and
 // a file with no ranges is its path line alone. A path or a section that
 // isn't plain is written as a Go string literal, "like this", so that no
 // name an archive holds reads back otherwise: a name is plain when it is
@@ -18,15 +18,15 @@
 //
 // The file names a section without the language of the hypercase that
 // wrote it, as Written writes it: a file of a file morphism's product
-// without the language of the morphism's case, via/parse/cells/A1 for the
+// without the language of the morphism's hypercase, via/parse/cells/A1 for the
 // section via/parse/go/cells/A1 in Go's inputs file, and for
 // via/parse/rust/cells/A1 in Rust's; and a section of a perturbation's
 // variant without the variant's language, perturbation/looped/in/sheet/A1
 // for perturbation/looped/go/in/sheet/A1 in Go's, and for
-// perturbation/looped/rust/in/sheet/A1 in Rust's. A case reads its own
+// perturbation/looped/rust/in/sheet/A1 in Rust's. A hypercase reads its own
 // language's product, and the hypercase that makes a perturbation's
-// variant runs its cases, so a reader resolves each name in the case's
-// language, as File.Resolve does, and two languages' cases that read the
+// variant runs its hypercases, so a reader resolves each name in the hypercase's
+// language, as File.Resolve does, and two languages' hypercases that read the
 // same lines write the same inputs file.
 package revmap
 
@@ -43,7 +43,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 )
 
-// Name is the inputs file's name in its case's test's directory, as in
+// Name is the inputs file's name in its hypercase's test's directory, as in
 // out/<test>/<lang>/inputs.
 const Name = "inputs"
 
@@ -53,7 +53,7 @@ type File struct {
 	// for a file morphism's product file, via/<morphism>/<path>, as
 	// Product writes it of the base.
 	Path string
-	// All records that the file depends on all of the case's inputs, as
+	// All records that the file depends on all of the hypercase's inputs, as
 	// its declaration's AllInputs states. Such a file has no Ranges.
 	All bool
 	// Ranges are the lines it comes from.
@@ -114,10 +114,10 @@ func Product(in archive.InputID, morphism, p string) string {
 }
 
 // Written returns how an inputs file names the section m: m's name, less
-// the language of a file morphism's case, via/<morphism>/<p> for
+// the language of a file morphism's hypercase, via/<morphism>/<p> for
 // via/<morphism>/<lang>/<p>, and less the language of a perturbation's
 // variant, perturbation/<name>/ for the prefix perturbation/<name>/<lang>/.
-// Each is the language of a case that reads the section.
+// Each is the language of a hypercase that reads the section.
 func Written(m archive.Member) string {
 	if m.Top() == archive.Via {
 		return Product(m.Input(), m.Test().Name(), m.Path())
@@ -135,13 +135,13 @@ func prefix(in archive.InputID) string {
 	return in.Prefix()
 }
 
-// Resolve returns the reverse map, of a file of a case of test, with each
+// Resolve returns the reverse map, of a file of a hypercase of test, with each
 // name the inputs file writes as Written does resolved to the name of the
 // section it names, in test's language: its path, where product reports
 // that test is a file morphism and the path is a file of its product,
 // via/<test>/<p>; and each range's section, the language of a
 // perturbation's variant after perturbation/<name>/, and that of a file
-// morphism's case after via/<morphism>/ in an input. Any other name is
+// morphism's hypercase after via/<morphism>/ in an input. Any other name is
 // left as it is, and so is one that isn't UTF-8, as no section's name is.
 // A name of a section the archive doesn't commit in that language resolves
 // to a section the archive doesn't have. A name an inputs file wrote with
@@ -161,7 +161,7 @@ func (f File) Resolve(test archive.TestID, product bool) File {
 }
 
 // section returns the name of the section that a range's section, as an
-// inputs file of a case of the language lang writes it, names: lang after
+// inputs file of a hypercase of the language lang writes it, names: lang after
 // perturbation/<name>/, and, after the input's prefix, lang after
 // via/<morphism>/ where a path follows. Any other name is the section of
 // that name.

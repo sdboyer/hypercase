@@ -151,7 +151,7 @@ func TestSelects(t *testing.T) {
 			t.Errorf("%+v selects %q, not %q", tt.sel, got, tt.want)
 		}
 		if r := Plan(a, filesOf(a, true), tt.sel); !slices.Equal(r.Removed, paths(tt.want...)) || len(r.Gaps) > 0 {
-			t.Errorf("Plan with %+v = %+v, want it to remove %q and leave no case", tt.sel, r, paths(tt.want...))
+			t.Errorf("Plan with %+v = %+v, want it to remove %q and leave no hypercase", tt.sel, r, paths(tt.want...))
 		}
 	}
 	if r := Plan(a, nil, Selection{}); len(r.Removed)+len(r.Gaps) > 0 {
@@ -159,7 +159,7 @@ func TestSelects(t *testing.T) {
 	}
 }
 
-// TestPlanShared: a hand-written variant's case that a variant/* line of
+// TestPlanShared: a hand-written variant's hypercase that a variant/* line of
 // the base's marks, as its committed failure is the base's, is marked,
 // and Plan leaves its files, naming the base's line. One whose failure
 // differs isn't.
@@ -210,10 +210,10 @@ failed
 	}
 }
 
-// TestPlanUnread: a file no reader reads is part of no case, so Plan
-// removes it though a gap marks the case its name gives, and leaves the
-// case's files that are read: a via/<test>/… of a test that is no file
-// morphism, which no update writes, goes, and the case's out/<test>/…
+// TestPlanUnread: a file no reader reads is part of no hypercase, so Plan
+// removes it though a gap marks the hypercase its name gives, and leaves the
+// hypercase's files that are read: a via/<test>/… of a test that is no file
+// morphism, which no update writes, goes, and the hypercase's out/<test>/…
 // stays. With no file read, every one goes.
 func TestPlanUnread(t *testing.T) {
 	t.Parallel()
@@ -250,10 +250,10 @@ accepted
 			gaps[g.Test.Name()] = g.Files
 		}
 		if want := paths("out/resolve/go/outcome"); !slices.Equal(gaps["resolve"], want) {
-			t.Errorf("Plan(%+v) leaves resolve's marked case %q, not %q", sel, gaps["resolve"], want)
+			t.Errorf("Plan(%+v) leaves resolve's marked hypercase %q, not %q", sel, gaps["resolve"], want)
 		}
 		if want := paths("via/import/go/sheet/A1", "out/import/go/outcome"); sel.Test.IsZero() && !slices.Equal(gaps["import"], want) {
-			t.Errorf("Plan(%+v) leaves import's marked case %q, not %q", sel, gaps["import"], want)
+			t.Errorf("Plan(%+v) leaves import's marked hypercase %q, not %q", sel, gaps["import"], want)
 		}
 	}
 	if r := Plan(a, filesOf(a, false), Selection{}); len(r.Gaps) > 0 || len(r.Removed) != 4 {
@@ -261,13 +261,13 @@ accepted
 	}
 }
 
-// TestGapInputs: a case's inputs file is one of its files: a marked case
+// TestGapInputs: a hypercase's inputs file is one of its files: a marked hypercase
 // keeps it with its other files, and lists it among them, and a selection
-// that removes marked cases removes it, as one of a case no gap marks is
+// that removes marked hypercases removes it, as one of a hypercase no gap marks is
 // removed.
 func TestGapInputs(t *testing.T) {
 	t.Parallel()
-	a := archive.Parse([]byte(`A sheet whose evaluate case a gap marks.
+	a := archive.Parse([]byte(`A sheet whose evaluate hypercase a gap marks.
 -- in/sheet/A1 --
 3
 -- gaps --
@@ -311,7 +311,7 @@ accepted
 			gaps = append(gaps, g.Files...)
 		}
 		if !slices.Equal(gaps, tt.gaps) {
-			t.Errorf("Plan(%+v) leaves the marked cases' files %q, not %q", tt.sel, gaps, tt.gaps)
+			t.Errorf("Plan(%+v) leaves the marked hypercases' files %q, not %q", tt.sel, gaps, tt.gaps)
 		}
 	}
 }

@@ -2,7 +2,7 @@
    file added (green), changed (gold) or removed (red) since the previous
    step. Clickable things are in the accent colour; text the update writes
    is in its own colour, apart from text written by hand, whose code is
-   highlighted in the colours hypercase view gives a case's files. A name
+   highlighted in the colours hypercase view gives a hypercase's files. A name
    to keep is boxed in a rule of its own, as is the alert that introduces
    it. */
 :root {
@@ -197,7 +197,7 @@ pre.tree code { font-size: inherit; }
 .group + .group { border-top: 3px double var(--rule); }
 .group-code { flex-grow: 1.15; }
 .tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 14px; padding: 10px 18px 0; border-bottom: 1px solid var(--rule); }
-/* A harness directory has a file for each output of each case, too many
+/* A harness directory has a file for each output of each hypercase, too many
    for every tab to show at once. */
 .group-harness .tabs { max-height: 7.5em; overflow-y: auto; }
 .group-title { padding-bottom: 7px; margin-right: 6px; }

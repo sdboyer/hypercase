@@ -96,20 +96,20 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/parse
             --- PASS: TestCorpus/script/plain/resolve
 PASS
-$ edit testdata/export/names.txtar  # import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped case won't have, is deleted
-$ rm testdata/hypercase/go/_top/export/names.hypercase/out/evaluate/inputs  # import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped case won't have, is deleted
-$ edit testdata/hypercase/go/_top/export/names.hypercase/out/import/outcome  # import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped case won't have, is deleted
+$ edit testdata/export/names.txtar  # import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped hypercase won't have, is deleted
+$ rm testdata/hypercase/go/_top/export/names.hypercase/out/evaluate/inputs  # import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped hypercase won't have, is deleted
+$ edit testdata/hypercase/go/_top/export/names.hypercase/out/import/outcome  # import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped hypercase won't have, is deleted
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a case's own files are, which list reads.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run evaluate: it reruns import, whose committed outcome and product a normal run reads, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it. It writes the outcome "stopped resolve", not this one.
-    export/names: import makes files named as a case's own files are, which list reads.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         out/import/inputs differs (-golden +got):
             in/import/out/names/error.txt
@@ -124,30 +124,30 @@ $ go test  # chain
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         via/import/resolve/error has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    export/names: import makes files named as a case's own files are, which list reads.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
-    export/names: import makes files named as a case's own files are, which list reads.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
         out/parse/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
-    export/names: import makes files named as a case's own files are, which list reads.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/names/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
@@ -350,51 +350,51 @@ $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a case's own files are, which list reads.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for evaluate: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism import, on evaluate's path. Fix what import's case reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for evaluate: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism import, on evaluate's path. Fix what import's hypercase reports.
         out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for evaluate: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism import, on evaluate's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
-    export/names: import makes files named as a case's own files are, which list reads.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for evaluate: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism import, on evaluate's path. Fix what import's hypercase reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           an error, and the input states none of unterminated: import: the generator's error
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
         via/import/inputs/x is recorded, and import has no product for the input in this run.
-        If it should make one, fix import or the input. If not, fix the problems above first. An update writes nothing for this case.
+        If it should make one, fix import or the input. If not, fix the problems above first. An update writes nothing for this hypercase.
         via/import/names/error.txt is recorded, and import has no product for the input in this run.
-        If it should make one, fix import or the input. If not, fix the problems above first. An update writes nothing for this case.
+        If it should make one, fix import or the input. If not, fix the problems above first. An update writes nothing for this hypercase.
         via/import/names/outcome is recorded, and import has no product for the input in this run.
-        If it should make one, fix import or the input. If not, fix the problems above first. An update writes nothing for this case.
-    export/names: import makes files named as a case's own files are, which list reads.
+        If it should make one, fix import or the input. If not, fix the problems above first. An update writes nothing for this hypercase.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism import, on list's path. Fix what import's case reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism import, on list's path. Fix what import's hypercase reports.
         out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism import, on list's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism import, on list's path. Fix what import's hypercase reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
         out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism import, on list's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
-    export/names: import makes files named as a case's own files are, which list reads.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism import, on list's path. Fix what import's hypercase reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
         out/parse/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism import, on parse's path. Fix what import's case reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism import, on parse's path. Fix what import's hypercase reports.
         out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism import, on parse's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
-    export/names: import makes files named as a case's own files are, which list reads.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism import, on parse's path. Fix what import's hypercase reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism import, on resolve's path. Fix what import's case reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism import, on resolve's path. Fix what import's hypercase reports.
         out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism import, on resolve's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism import, on resolve's path. Fix what import's hypercase reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
@@ -490,27 +490,27 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a case's own files are, which list reads.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the morphism import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on evaluate's path, nor for this case.
-    export/names: import makes files named as a case's own files are, which list reads.
+        The hypercase of the morphism import, on evaluate's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on evaluate's path, nor for this hypercase.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           an error, and the input states none of unterminated: import: the generator's error
-        Fix the code or the test. An update writes nothing for this case.
-    export/names: import makes files named as a case's own files are, which list reads.
+        Fix the code or the test. An update writes nothing for this hypercase.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on list's path, nor for this case.
-    export/names: import makes files named as a case's own files are, which list reads.
+        The hypercase of the morphism import, on list's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on list's path, nor for this hypercase.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
-        The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on parse's path, nor for this case.
-    export/names: import makes files named as a case's own files are, which list reads.
+        The hypercase of the morphism import, on parse's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on parse's path, nor for this hypercase.
+    export/names: import makes files named as a hypercase's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the morphism import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on resolve's path, nor for this case.
+        The hypercase of the morphism import, on resolve's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on resolve's path, nor for this hypercase.
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     export/prices/variant/unclosed: the input stopped at import, on list's path, where the morphism returned an error, so it has no product for the input.
@@ -614,7 +614,7 @@ $ go test  # chain
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
@@ -639,7 +639,7 @@ $ go test  # chain
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
@@ -649,7 +649,7 @@ $ go test  # chain
         out/parse/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -657,7 +657,7 @@ $ go test  # chain
         out/resolve/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
@@ -784,7 +784,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate failed:
           evaluate gives up
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
         out/evaluate/values.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where the morphism returned an error, so it has no product for the input.
@@ -795,14 +795,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate failed:
           evaluate gives up
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
         variant/doubled/out/evaluate/values.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate failed:
           evaluate gives up
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
         perturbation/louder/out/evaluate/values.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:

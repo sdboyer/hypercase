@@ -40,7 +40,7 @@ mod choke {
         }
     }
 
-    /// The case of corpus type `T` whose input view is `view`. Go: the New
+    /// The value of corpus type `T` whose input view is `view`. Go: the New
     /// of an erased Type, `func(view fs.FS) any { return T{view} }`.
     pub(crate) fn new_corpus<T: CorpusType>(view: View) -> T {
         T::from_view(CorpusView { view })

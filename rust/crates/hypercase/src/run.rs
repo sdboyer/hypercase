@@ -14,8 +14,8 @@ use jenny::fs::{FileMode, valid_path};
 use jenny::quote::{quote, quote_bytes};
 
 use crate::archive::{
-    self, Archive, Base, CaseId, CheckedArchive, Code, DECLINED, DELETE, Detail, GAPS, Gap, IN,
-    InputId, InputKind, Outcome, Section, TestId, VIA, parse_member, parse_outcome,
+    self, Archive, Base, CheckedArchive, Code, DECLINED, DELETE, Detail, GAPS, Gap, HypercaseId,
+    IN, InputId, InputKind, Outcome, Section, TestId, VIA, parse_member, parse_outcome,
 };
 use crate::checks::{CheckOf, RegisteredCheck};
 use crate::closing::{
@@ -25,11 +25,11 @@ use crate::closing::{
 use crate::decl::{
     CodesFn, Flaw, InputFault, IssueLink, PositionsFn, Property, Range, RenderErrorFn,
 };
-use crate::harness::{self, CaseRun, NodeRun, Plan, Selection, Steps};
+use crate::harness::{self, HypercaseRun, NodeRun, Plan, Selection, Steps};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
 use crate::internal::root::{self as introot, CorpusRoot, Pkg, REGISTRY_FILE, RepoDir};
-use crate::internal::{cases, conflict, diff, osfs, registry, rootlock, subtree, walk};
+use crate::internal::{conflict, diff, hypercases, osfs, registry, rootlock, subtree, walk};
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
 use crate::register::Registrations;
 use crate::stages::{
@@ -53,42 +53,42 @@ use crate::{Registration, RunResult, records};
 /// `hypercase: `, from the registration or from a declaration's
 /// constructor, such as [`UpdateVar::new`](crate::decl::UpdateVar::new),
 /// is recorded in the record stream ([`records`](crate::records)), and the
-/// process panics with it; no case runs.
+/// process panics with it; no test runs.
 ///
 /// It parses the harness's arguments as Rust's own test harness does
 /// ([`libtest_mimic::Arguments`]), plans the whole matrix, and runs one test
-/// per case, in order: one per corpus, archive and test, named
-/// `<corpus>/<archive>/<test>`, so `recipe/pancakes/scale` is the case of the
-/// input recipe/pancakes through the test scale. A variant's cases are under
+/// per hypercase, in order: one per corpus, archive and test, named
+/// `<corpus>/<archive>/<test>`, so `recipe/pancakes/scale` is the hypercase of the
+/// input recipe/pancakes through the test scale. A variant's hypercases are under
 /// `<corpus>/<archive>/variant/<name>/` and
 /// `<corpus>/<archive>/perturbation/<name>/<lang>/`, and a corpus check is the
 /// test `checks/<name>`. The harness's filter, `--exact` and `--skip` select
 /// tests, as Go's `-run` selects subtests. When the registration registers
 /// [`root_package`](crate::root_package), the root-package check runs first.
-/// The cases run on the main thread, unless the registration registers
+/// The hypercases run on the main thread, unless the registration registers
 /// [`concurrent_inputs`](crate::concurrent_inputs): then the archives of each
 /// corpus run at once, each on a thread of its own, and the tests report in the
 /// order they do without it.
 ///
-/// What concerns no one case, such as an archive's writes in an update,
-/// happens in its place among the cases: an archive's once its cases have
+/// What concerns no one hypercase, such as an archive's writes in an update,
+/// happens in its place among the hypercases: an archive's once its hypercases have
 /// run. Its messages print as the run gives them, and its failure fails
-/// the run. A failing case's messages are its test's failure, and a
-/// skipped case's its test's reason. When the environment variable
+/// the run. A failing hypercase's messages are its test's failure, and a
+/// skipped hypercase's its test's reason. When the environment variable
 /// [`records::ENV`](crate::records::ENV) names a file, the run appends to
 /// it a record of each message and each result ([`records`](crate::records)).
 ///
 /// Without the project's update variable, it only reads: each output is
 /// compared with its golden, and the package's registry with its own. With
 /// it set to 1, it writes them. It exits the process with the harness's
-/// status. Go: Test, which runs the cases as subtests of a testing.T, of
+/// status. Go: Test, which runs the hypercases as subtests of a testing.T, of
 /// what the package's init functions registered.
 ///
 /// A corpus's inputs are the archives in its directory,
 /// `testdata/<corpus>/` under the corpus root: each regular file
 /// `<name>.txtar` whose name follows the naming rule. It passes over an
 /// entry whose name starts with `.` or `_`, but a temp file a write left,
-/// and fails on any other entry before any case runs or anything is
+/// and fails on any other entry before any hypercase runs or anything is
 /// written. An update passes over a temp file too, since another package's
 /// write may be in flight there.
 ///
@@ -186,7 +186,7 @@ fn build(registration: impl FnOnce() -> Registration) -> Registration {
     }
 }
 
-/// The framework's files of a case, under `out/<test>/<lang>/`. Go: errorFile,
+/// The framework's files of a hypercase, under `out/<test>/<lang>/`. Go: errorFile,
 /// stdoutFile, stderrFile, outcomeFile, inputsFile and failureFile.
 pub(crate) const ERROR_FILE: &str = "error.txt";
 pub(crate) const STDOUT_FILE: &str = "stdout.txt";
@@ -206,18 +206,18 @@ const FRAMEWORK_FILES: [&str; 6] = [
     FAILURE_FILE,
 ];
 
-/// The framework's files every case that ran has: those the upgrade adds
+/// The framework's files every hypercase that ran has: those the upgrade adds
 /// to a known gap that lacks them, when its committed files match its
 /// run. Go: ranFiles.
 pub(crate) const RAN_FILES: [&str; 2] = [OUTCOME_FILE, INPUTS_FILE];
 
-/// Whether each input's cases run in reverse test-name order. Only
+/// Whether each input's hypercases run in reverse test-name order. Only
 /// hypercase's own tests set it, through [`testkit`](crate::testkit), to
-/// show that no case's bytes depend on the cases before it. Go:
-/// reverseCases.
-pub(crate) static REVERSE_CASES: AtomicBool = AtomicBool::new(false);
+/// show that no hypercase's bytes depend on the hypercases before it. Go:
+/// reverseHypercases.
+pub(crate) static REVERSE_HYPERCASES: AtomicBool = AtomicBool::new(false);
 
-/// A project's hooks into a case's verdict. Go: the runner's renderError,
+/// A project's hooks into a hypercase's verdict. Go: the runner's renderError,
 /// codes and positions.
 #[derive(Clone, Default)]
 pub(crate) struct Hooks {
@@ -229,9 +229,9 @@ pub(crate) struct Hooks {
 impl Hooks {
     /// The hooks of a bare Project: one whose RenderError renders every
     /// error as an empty line, which gives no Codes, and whose Positions
-    /// finds no range, so none of them fails a case. What keeps an update
-    /// from writing a case under the bare Project keeps it from writing the
-    /// case, as the same declaration gives it, under any Project. Go:
+    /// finds no range, so none of them fails a hypercase. What keeps an update
+    /// from writing a hypercase under the bare Project keeps it from writing the
+    /// hypercase, as the same declaration gives it, under any Project. Go:
     /// runner.bare, which copies the runner with these hooks.
     pub(crate) fn bare() -> Hooks {
         Hooks {
@@ -243,7 +243,7 @@ impl Hooks {
 }
 
 /// One run of [`main`]: what it found of the registration, and the state
-/// its cases share. Go: runner.
+/// its hypercases share. Go: runner.
 #[derive(Default)]
 pub(crate) struct Runner {
     pub(crate) update: bool,
@@ -320,18 +320,18 @@ pub(crate) struct Runner {
     /// Each hypothesis's predicate's path from each of its corpora, in
     /// their order, by the hypothesis's name.
     pub(crate) predicate_paths: HashMap<String, Vec<registry::Path>>,
-    /// What each predicate said of each input whose cases ran.
+    /// What each predicate said of each input whose hypercases ran.
     pub(crate) classified: Mutex<Classified>,
     /// The inputs whose nodes ran, by name: the harness's filter and its
     /// `--skip` keep the others from running.
     pub(crate) ran: Mutex<BTreeSet<String>>,
 }
 
-/// A suite's cases, counted for the check that it applies to some input.
+/// A suite's hypercases, counted for the check that it applies to some input.
 /// Go: testStats.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct TestStats {
-    /// The cases the suite has: its corpora's archives whose cases run.
+    /// The hypercases the suite has: its corpora's archives whose hypercases run.
     pub(crate) total: usize,
     /// Those that ran, which the harness's filter can make fewer.
     pub(crate) ran: usize,
@@ -339,7 +339,7 @@ pub(crate) struct TestStats {
     pub(crate) applied: usize,
 }
 
-/// A message a plan gives the run's root, in its place among the cases:
+/// A message a plan gives the run's root, in its place among the hypercases:
 /// planCorpus's, which Go gives as each corpus's archives are read, after
 /// the corpora before it have run. It holds the call that gives the
 /// message, made where planCorpus makes it, so the message's words are a
@@ -357,15 +357,15 @@ impl RootMsg {
 }
 
 /// Plans the run: Go's Test up to the subtests it runs. It reports on the
-/// run's root what it finds before any case runs, newRunner's and the
+/// run's root what it finds before any hypercase runs, newRunner's and the
 /// root-package check's findings among them, and returns the plan of the
-/// rest, each case, each variant's and each archive's work, and each check
+/// rest, each hypercase, each variant's and each archive's work, and each check
 /// in its place, and the work of the root between them: planCorpus's
 /// messages, appliesToNoInput and runChecks'. The selection tells which
-/// cases the harness runs; a case it leaves out runs nothing, so it lowers
+/// hypercases the harness runs; a hypercase it leaves out runs nothing, so it lowers
 /// testStats.ran just as Go's -run does, and appliesToNoInput gives no
-/// verdict on a suite whose cases it leaves out. Once the archives are
-/// read, and before any case runs, it finds the stale files of the
+/// verdict on a suite whose hypercases it leaves out. Once the archives are
+/// read, and before any hypercase runs, it finds the stale files of the
 /// package's harness directory, as [`Runner::stale_files`] does, unless the
 /// harness only lists its tests.
 fn plan(registration: Registration, t: &mut NodeRun<'_>, sel: &Selection) -> Plan<Runner> {
@@ -386,7 +386,7 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, sel: &Selection) -> Pla
     r.check_registry(t);
     // The corpus root's registries, read once and merged once. Registries
     // that can't be read, or that disagree, fail a normal run. They fail no
-    // update, and stop none from writing what its cases make, so an update
+    // update, and stop none from writing what its hypercases make, so an update
     // can still write a registry that ends them.
     let declared = r.read_declared();
     if let Err(err) = &declared {
@@ -802,7 +802,7 @@ impl Runner {
             }
         }
         if !ok {
-            t.log(format_args!("No case runs until the registrations agree."));
+            t.log(format_args!("No test runs until the registrations agree."));
         }
         ok
     }
@@ -1321,7 +1321,7 @@ impl Runner {
     }
 }
 
-/// An archive whose cases run, with its variants. Go: plannedArchive.
+/// An archive whose hypercases run, with its variants. Go: plannedArchive.
 pub(crate) struct PlannedArchive {
     /// The archive's name.
     pub(crate) name: String,
@@ -1336,13 +1336,13 @@ pub(crate) struct PlannedArchive {
     /// The files of the package's own harness directory, by their members'
     /// names, as the update found them before it wrote.
     pub(crate) own: BTreeMap<String, Vec<u8>>,
-    /// Read once, for the base's cases and the variants'.
+    /// Read once, for the base's hypercases and the variants'.
     pub(crate) base: Base,
     pub(crate) variants: Vec<PlannedVariant>,
 }
 
 impl PlannedArchive {
-    /// The count of the archive's inputs whose cases run: its base, and
+    /// The count of the archive's inputs whose hypercases run: its base, and
     /// each variant a perturbation doesn't decline or fail on.
     fn inputs(&self) -> usize {
         1 + self.variants.iter().filter(|v| v.runs()).count()
@@ -1350,7 +1350,7 @@ impl PlannedArchive {
 }
 
 /// A corpus as the plan runs it: its plan, the messages its archives'
-/// planning gives the run's root, and its archives whose cases run.
+/// planning gives the run's root, and its archives whose hypercases run.
 type PlannedCorpus = (Arc<CorpusPlan>, Vec<RootMsg>, Vec<Arc<PlannedArchive>>);
 
 /// An archive [`Runner::list_corpora`] listed, as [`Runner::read_archives`]
@@ -1379,7 +1379,7 @@ impl Runner {
     }
 
     /// Lists the inputs of each corpus the package reads, with
-    /// [`walk::inputs`], before any case runs or anything is written, and
+    /// [`walk::inputs`], before any hypercase runs or anything is written, and
     /// gives them by the corpus's directory, or `None` once it has failed
     /// the run on the first entry of a corpus's directory that is no input.
     /// An update passes over a temp file a write leaves, since another
@@ -1452,11 +1452,11 @@ impl Runner {
         Some(listed)
     }
 
-    /// Plans the cases of each corpus the package reads, over the inputs
+    /// Plans the hypercases of each corpus the package reads, over the inputs
     /// `listed` gives by the corpus's directory, as
     /// [`Runner::list_corpora`] lists them. It reads every archive first,
     /// as the run is planned, and makes each perturbation's variants, so
-    /// the count of each suite's cases doesn't depend on the harness's
+    /// the count of each suite's hypercases doesn't depend on the harness's
     /// filter. It returns the archives read too, by the corpus's directory.
     /// Go: the part of runCorpora before its subtests.
     fn plan_corpora(
@@ -1543,7 +1543,7 @@ impl Runner {
                 let rel = self.rel(&ra.path);
                 msgs.push(RootMsg::new(move |t| {
                     t.log(format_args!(
-                        "{} has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.",
+                        "{} has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them.",
                         rel
                     ))
                 }));
@@ -1586,7 +1586,7 @@ impl Runner {
         archives
     }
 
-    /// Changes a test's counts of cases.
+    /// Changes a test's counts of hypercases.
     fn stat(&self, test: &str, f: impl FnOnce(&mut TestStats)) {
         f(self
             .stats
@@ -1613,16 +1613,16 @@ pub(crate) struct AnInput {
     pub(crate) gaps_at: String,
     pub(crate) a: Arc<CheckedArchive>,
     pub(crate) flaws: Vec<String>,
-    /// The lines that mark the input's cases.
+    /// The lines that mark the input's hypercases.
     pub(crate) gaps: Vec<Gap>,
     /// For a hand-written variant, the base's `variant/*` lines, by test,
     /// and the base, whose failures they match. Go: shared and base.
     pub(crate) shared: BTreeMap<String, Gap>,
     pub(crate) base: Option<Rc<AnInput>>,
-    /// What this run learned of the input's cases that the base's
+    /// What this run learned of the input's hypercases that the base's
     /// `variant/*` lines turn on.
-    pub(crate) seen: RefCell<CasesSeen>,
-    /// What the input's cases read, once the input has its view.
+    pub(crate) seen: RefCell<HypercasesSeen>,
+    /// What the input's hypercases read, once the input has its view.
     pub(crate) state: RefCell<Option<Rc<InputState>>>,
     /// The perturbation whose variant the input is, if any.
     pub(crate) tr: Option<Arc<Perturbation>>,
@@ -1644,7 +1644,7 @@ pub(crate) fn new_input(
     gaps: Vec<Gap>,
 ) -> AnInput {
     AnInput {
-        name: CaseId::new(&p.root.dir, &pc.name, &id, &TestId::ZERO).to_string(),
+        name: HypercaseId::new(&p.root.dir, &pc.name, &id, &TestId::ZERO).to_string(),
         archive: pc.name.clone(),
         path: pc.path.clone(),
         id,
@@ -1655,21 +1655,22 @@ pub(crate) fn new_input(
         gaps,
         shared: BTreeMap::new(),
         base: None,
-        seen: RefCell::new(CasesSeen::default()),
+        seen: RefCell::new(HypercasesSeen::default()),
         state: RefCell::new(None),
         tr: None,
         morphism_cleanups: RefCell::new(Vec::new()),
     }
 }
 
-/// What a run learned of an input's cases, by test: the tests whose case
-/// it judged, those whose test ran, those whose run says its input can't
-/// be judged, the failure of each whose test failed, those whose test
-/// panicked, those a `variant/*` line of the base's marked, and those it
-/// would have marked but that the case's test panicked in this run. Go:
-/// anInput's judged, ran, faulted, failures, panics, byShared and byPanic.
+/// What a run learned of an input's hypercases, by test: the tests whose
+/// hypercase it judged, those whose test ran, those whose run says its
+/// input can't be judged, the failure of each whose test failed, those
+/// whose test panicked, those a `variant/*` line of the base's marked, and
+/// those it would have marked but that the hypercase's test panicked in
+/// this run. Go: anInput's judged, ran, faulted, failures, panics, byShared
+/// and byPanic.
 #[derive(Default)]
-pub(crate) struct CasesSeen {
+pub(crate) struct HypercasesSeen {
     judged: BTreeSet<String>,
     ran: BTreeSet<String>,
     faulted: BTreeSet<String>,
@@ -1752,12 +1753,12 @@ impl AnInput {
         }
     }
 
-    /// What the input's cases read: the input has its view.
+    /// What the input's hypercases read: the input has its view.
     pub(crate) fn state(&self) -> Rc<InputState> {
         self.state.borrow().clone().expect("the input's view")
     }
 
-    /// Gives the input its view, and the values its cases read: among them
+    /// Gives the input its view, and the values its hypercases read: among them
     /// the corpus type's value of the view, which the type's from_view
     /// makes. Where from_view panics, the input has no view, and the error
     /// is the panic. Go: setView, whose corpus type's constructor is
@@ -1815,16 +1816,16 @@ impl AnInput {
     }
 
     /// Records the input view a perturbation makes, where a normal run stages
-    /// its variant on the committed inputs, which differ from it. No case
+    /// its variant on the committed inputs, which differ from it. No hypercase
     /// has read the input yet. Go: c.state.made = ...
     pub(crate) fn set_made(&self, made: Origin) {
         let mut state = self.state.borrow_mut();
         let state = Rc::get_mut(state.as_mut().expect("the input's view"))
-            .expect("an input no case has read");
+            .expect("an input no hypercase has read");
         state.made = Some(Rc::new(made));
     }
 
-    /// The input's own known gap that marks a test's case, if any: a line
+    /// The input's own known gap that marks a test's hypercase, if any: a line
     /// of the input's gaps, or, for a perturbation's variant, one of the
     /// base's that names the perturbation.
     pub(crate) fn gap(&self, test: &str) -> Option<&Gap> {
@@ -1832,17 +1833,17 @@ impl AnInput {
         self.gaps.iter().find(|g| g.test == id)
     }
 
-    /// The known gap that marks a test's case, if any, given `out`, the
-    /// case's run: the input's own, or, for a hand-written variant whose
-    /// own gaps don't mark the case, the base's `variant/*` line for the
-    /// test, where the case's test failed with the base's failure, byte
-    /// for byte, and didn't panic. Where the case's test didn't run, `out`
+    /// The known gap that marks a test's hypercase, if any, given `out`, the
+    /// hypercase's run: the input's own, or, for a hand-written variant whose
+    /// own gaps don't mark the hypercase, the base's `variant/*` line for the
+    /// test, where the hypercase's test failed with the base's failure, byte
+    /// for byte, and didn't panic. Where the hypercase's test didn't run, `out`
     /// being none or having no T, as where the input stopped before it or
     /// its probe skipped it, failed or panicked, or where its run said the
-    /// input can't be judged, which the caller passes as none, the case's
-    /// committed files and the base's say how they failed, as
-    /// [`cases::marks`] reads them, so that the run, like everything that
-    /// reads the archive, takes the case as marked. Go: mark.
+    /// input can't be judged, which the caller passes as none, the
+    /// hypercase's committed files and the base's say how they failed, as
+    /// [`hypercases::marks`] reads them, so that the run, like everything
+    /// that reads the archive, takes the hypercase as marked. Go: mark.
     pub(crate) fn mark(&self, test: &str, out: Option<&Called>) -> Option<&Gap> {
         if let Some(g) = self.gap(test) {
             return Some(g);
@@ -1855,7 +1856,7 @@ impl AnInput {
                 put(&mut self.seen.borrow_mut().by_panic, test, false);
                 let a = self.a.archive();
                 let want = a.section(&base.out_name(test, FAILURE_FILE))?;
-                if !cases::commits_failure(a, &self.id, &test_id(test), want) {
+                if !hypercases::commits_failure(a, &self.id, &test_id(test), want) {
                     return None;
                 }
                 return Some(g);
@@ -1880,12 +1881,12 @@ impl AnInput {
     }
 
     /// The input's failure on a test, if it has one: what the test said
-    /// where the input's case's test ran in this run and failed, or the
-    /// failure file the input commits for the case where its test didn't
-    /// run, as under a filter that leaves the case out, or where the input
-    /// stopped before it or its probe said no or panicked, or where its run
-    /// said the input can't be judged. A case whose committed files are its
-    /// run's commits its run's failure. Go: failure.
+    /// where the input's hypercase's test ran in this run and failed, or the
+    /// failure file the input commits for the hypercase where its test
+    /// didn't run, as under a filter that leaves the hypercase out, or where
+    /// the input stopped before it or its probe said no or panicked, or
+    /// where its run said the input can't be judged. A hypercase whose
+    /// committed files are its run's commits its run's failure. Go: failure.
     pub(crate) fn failure(&self, test: &str) -> Option<Vec<u8>> {
         let seen = self.seen.borrow();
         if seen.ran.contains(test) {
@@ -1897,7 +1898,7 @@ impl AnInput {
             .map(<[u8]>::to_vec)
     }
 
-    /// The section that has a gap that marks the input's cases: the
+    /// The section that has a gap that marks the input's hypercases: the
     /// base's gaps for a `variant/*` line, and the input's own otherwise.
     /// Go: gapsOf.
     pub(crate) fn gaps_of(&self, g: &Gap) -> String {
@@ -1913,14 +1914,14 @@ impl AnInput {
         format!("{}, line {},", self.gaps_of(g), g.line)
     }
 
-    /// Records that this run judged a test's case. Go: c.judged[test] =
+    /// Records that this run judged a test's hypercase. Go: c.judged[test] =
     /// true.
     fn judged(&self, test: &str) {
         self.seen.borrow_mut().judged.insert(test.to_owned());
     }
 
     /// Records whether a `variant/*` line of the base's marks a test's
-    /// case, given the line that marks it, if any. Go: c.byShared[test] =
+    /// hypercase, given the line that marks it, if any. Go: c.byShared[test] =
     /// marked && gap.Variants.
     fn by_shared(&self, test: &str, gap: Option<&Gap>) {
         put(
@@ -1930,11 +1931,11 @@ impl AnInput {
         );
     }
 
-    /// Records how a test's case ran: whether its run says its input can't
-    /// be judged, `fault`, whether its test ran, its failure if it failed,
-    /// and whether it panicked. A faulted run records none of the last
-    /// three, as a case that ran nothing. Go: the assignments of c.faulted,
-    /// c.ran, c.failures and c.panics in runCase.
+    /// Records how a test's hypercase ran: whether its run says its input
+    /// can't be judged, `fault`, whether its test ran, its failure if it
+    /// failed, and whether it panicked. A faulted run records none of the
+    /// last three, as a hypercase that ran nothing. Go: the assignments of
+    /// c.faulted, c.ran, c.failures and c.panics in runHypercase.
     fn ran(&self, test: &str, out: &Called, fault: bool) {
         let mut seen = self.seen.borrow_mut();
         put(&mut seen.faulted, test, fault);
@@ -1982,10 +1983,10 @@ impl AnInput {
 
     /// A test's committed files, by path under its directory.
     pub(crate) fn goldens(&self, test: &str) -> BTreeMap<String, Vec<u8>> {
-        cases::committed(self.a.archive(), &self.id.out_dir(&test_id(test)))
+        hypercases::committed(self.a.archive(), &self.id.out_dir(&test_id(test)))
     }
 
-    /// The input's name and description, which head each of its cases'
+    /// The input's name and description, which head each of its hypercases'
     /// failures. The description's bytes are read as UTF-8, each invalid
     /// sequence as U+FFFD, where Go's string holds them as they are.
     pub(crate) fn header(&self) -> String {
@@ -1993,9 +1994,9 @@ impl AnInput {
         format!("{}: {}", self.name, indent(about.trim(), "  "))
     }
 
-    /// What the input commits for a test's case.
-    pub(crate) fn committed(&self, test: &Test) -> CaseFiles {
-        CaseFiles {
+    /// What the input commits for a test's hypercase.
+    pub(crate) fn committed(&self, test: &Test) -> HypercaseFiles {
+        HypercaseFiles {
             goldens: self.goldens(&test.name),
             product: match &test.morphism {
                 Some(l) if l.file => self.product(l),
@@ -2006,7 +2007,7 @@ impl AnInput {
 
     /// A file morphism's committed product in the input, by path in it.
     pub(crate) fn product(&self, l: &RegisteredMorphism) -> BTreeMap<String, Vec<u8>> {
-        cases::committed(self.a.archive(), &self.id.via_dir(&test_id(&l.name)))
+        hypercases::committed(self.a.archive(), &self.id.via_dir(&test_id(&l.name)))
     }
 }
 
@@ -2015,7 +2016,7 @@ pub(crate) fn base_gaps() -> String {
     InputId::BASE.section(GAPS).to_string()
 }
 
-/// Plans an archive's inputs: its base's cases, then each variant's, as a
+/// Plans an archive's inputs: its base's hypercases, then each variant's, as a
 /// node named for the variant, and, in an update, the archive's writes, at
 /// once. In a plan of concurrent inputs, the thread that runs the archive
 /// adds its steps again, so what they share, the inputs, their views and
@@ -2049,14 +2050,14 @@ fn archive_steps(plan: &mut Steps<Runner>, p: &Arc<CorpusPlan>, pc: &Arc<Planned
     let stop = Rc::new(Stop::default());
     {
         // The view copies the base's files, so it is made here, where the
-        // base's cases read it.
+        // base's hypercases read it.
         let (base, p, pc, stop) = (base.clone(), p.clone(), pc.clone(), stop.clone());
         plan.work(move |r, t| {
             r.mark_ran(&base);
             base.view_or_stop(r, t, &p, base_origin(pc.base.view()), &stop);
         });
     }
-    emit_cases(plan, &base, &p.tests, &w, &stop);
+    emit_hypercases(plan, &base, &p.tests, &w, &stop);
     let shared = Rc::new(shared);
     // The hand-written variants whose nodes ran.
     let hand: Rc<RefCell<Vec<Rc<AnInput>>>> = Rc::default();
@@ -2078,7 +2079,7 @@ fn archive_steps(plan: &mut Steps<Runner>, p: &Arc<CorpusPlan>, pc: &Arc<Planned
 /// Why the rest of an archive doesn't run, once it doesn't: the corpus
 /// type's from_view panicked on one of the archive's inputs, which got no
 /// view. Each later step of the archive runs nothing but its inputs'
-/// morphisms' cleanups, and each later case skips, saying why. Go has
+/// morphisms' cleanups, and each later hypercase skips, saying why. Go has
 /// none: its corpus type's constructor is hypercase's own, and can't panic.
 #[derive(Default)]
 pub(crate) struct Stop(RefCell<Option<String>>);
@@ -2097,10 +2098,10 @@ impl Stop {
 
 impl Runner {
     /// Fails the archive's node for each of the base's `variant/*` lines,
-    /// `shared`, that marks no case: the package runs the line's test, and
-    /// this run judged every hand-written variant's case of it, `hand`
+    /// `shared`, that marks no hypercase: the package runs the line's test, and
+    /// this run judged every hand-written variant's hypercase of it, `hand`
     /// having those whose nodes ran, and the line marked none. A run that
-    /// leaves a hand-written variant's case out, as the harness's filter
+    /// leaves a hand-written variant's hypercase out, as the harness's filter
     /// can, doesn't judge the line. Go: markedNone.
     fn marked_none(
         &self,
@@ -2137,7 +2138,7 @@ impl Runner {
             {
                 (
                     format!(
-                        "each hand-written variant's case of {test} that fails with the base's failure panicked too, and the line marks no case that panicked"
+                        "each hand-written variant's hypercase of {test} that fails with the base's failure panicked too, and the line marks no hypercase that panicked"
                     ),
                     "Fix what panics, or give each such variant a gap of its own, and remove this one.",
                 )
@@ -2148,53 +2149,53 @@ impl Runner {
             {
                 (
                     format!(
-                        "no hand-written variant's case of {test} that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged"
+                        "no hand-written variant's hypercase of {test} that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged"
                     ),
                     "Fix those variants' inputs. If no variant shares the base's gap then, remove the line.",
                 )
             } else if failed {
                 (
                     format!(
-                        "no hand-written variant's case of {test} that the variant's own gaps don't mark fails with the base's failure"
+                        "no hand-written variant's hypercase of {test} that the variant's own gaps don't mark fails with the base's failure"
                     ),
                     "If no variant shares the base's gap, remove the line.",
                 )
             } else if !seen.judged.contains(name) {
                 (
                     format!(
-                        "the base's case of {test} commits no failure, and this run left it out"
+                        "the base's hypercase of {test} commits no failure, and this run left it out"
                     ),
-                    "Run the base's case too, to learn why.",
+                    "Run the base's hypercase too, to learn why.",
                 )
             } else if seen.faulted.contains(name) {
                 (
                     format!(
-                        "the base's case of {test} says its input can't be judged, and commits no failure"
+                        "the base's hypercase of {test} says its input can't be judged, and commits no failure"
                     ),
                     "Fix the base's input, or remove the line.",
                 )
             } else if !seen.ran.contains(name) {
                 (
-                    format!("the base's case of {test} ran nothing, and commits no failure"),
-                    "Fix what keeps the base's case from running, or remove the line.",
+                    format!("the base's hypercase of {test} ran nothing, and commits no failure"),
+                    "Fix what keeps the base's hypercase from running, or remove the line.",
                 )
             } else if seen.panics.contains(name) {
                 (
                     format!(
-                        "the base's case of {test} panicked without failing, and the line matches only a failure"
+                        "the base's hypercase of {test} panicked without failing, and the line matches only a failure"
                     ),
                     "Give each variant that panics as the base does a gap of its own, and remove this one.",
                 )
             } else {
                 (
-                    format!("the base's case of {test} has no failure"),
+                    format!("the base's hypercase of {test} has no failure"),
                     "If the gap is closed, remove the line.",
                 )
             };
             ns.add(
                 NoteKind::VariantsGap,
                 format!(
-                    "{} marks the case of {test} in each hand-written variant whose failure is the base's, and it marks none: {why}.",
+                    "{} marks the hypercase of {test} in each hand-written variant whose failure is the base's, and it marks none: {why}.",
                     base.gap_at(g)
                 ),
                 Closing::advice(advice),
@@ -2206,37 +2207,37 @@ impl Runner {
     }
 }
 
-/// Plans an input's cases, one test each, named for its test, and, once
+/// Plans an input's hypercases, one test each, named for its test, and, once
 /// they have run, the work that adds what an update writes for them to
 /// `w`, and classifies the input by each predicate that reaches it. Once
-/// the archive stops, `stop`, each case skips, and the work does nothing.
-/// Go: runCases, and the call of classify after it.
-pub(crate) fn emit_cases(
+/// the archive stops, `stop`, each hypercase skips, and the work does nothing.
+/// Go: runHypercases, and the call of classify after it.
+pub(crate) fn emit_hypercases(
     plan: &mut Steps<Runner>,
     c: &Rc<AnInput>,
     tests: &[Arc<Test>],
     w: &Rc<RefCell<ArchiveWrites>>,
     stop: &Rc<Stop>,
 ) {
-    let results: Rc<RefCell<Vec<CaseResult>>> = Rc::new(RefCell::new(
-        tests.iter().map(|_| CaseResult::default()).collect(),
+    let results: Rc<RefCell<Vec<HypercaseResult>>> = Rc::new(RefCell::new(
+        tests.iter().map(|_| HypercaseResult::default()).collect(),
     ));
     let mut order: Vec<usize> = (0..tests.len()).collect();
-    if REVERSE_CASES.load(Ordering::Relaxed) {
+    if REVERSE_HYPERCASES.load(Ordering::Relaxed) {
         order.reverse();
     }
     for i in order {
         let (c, test, results, stop) = (c.clone(), tests[i].clone(), results.clone(), stop.clone());
-        plan.case(&tests[i].name, move |r, t| {
+        plan.hypercase(&tests[i].name, move |r, t| {
             if let Some(why) = stop.why() {
                 t.skip(format_args!(
-                    "{}: {}'s case doesn't run, since {why}.",
+                    "{}: {}'s hypercase doesn't run, since {why}.",
                     c.name, test.name
                 ));
                 return;
             }
-            let mut res = CaseResult::default();
-            r.run_case(t, &c, &test, &mut res);
+            let mut res = HypercaseResult::default();
+            r.run_hypercase(t, &c, &test, &mut res);
             res.failed = t.failed();
             results.borrow_mut()[i] = res;
         });
@@ -2246,21 +2247,21 @@ pub(crate) fn emit_cases(
         if stop.stopped() {
             return;
         }
-        collect_cases(r, &c, &tests, &results.borrow(), &mut w.borrow_mut());
+        collect_hypercases(r, &c, &tests, &results.borrow(), &mut w.borrow_mut());
         r.classify(&c);
     });
 }
 
-/// Adds what an update writes for an input's cases to `w`, once they have
-/// run, in the order of `tests`. Go: the end of runCases.
-fn collect_cases(
+/// Adds what an update writes for an input's hypercases to `w`, once they have
+/// run, in the order of `tests`. Go: the end of runHypercases.
+fn collect_hypercases(
     r: &Runner,
     c: &AnInput,
     tests: &[Arc<Test>],
-    results: &[CaseResult],
+    results: &[HypercaseResult],
     w: &mut ArchiveWrites,
 ) {
-    let hook = observing().case.clone();
+    let hook = observing().hypercase.clone();
     for (test, res) in tests.iter().zip(results) {
         if let Some(hook) = &hook {
             hook(r, c, test, res, res.failed);
@@ -2282,7 +2283,7 @@ fn collect_cases(
 
 /// What an update writes to one archive: the sections it sets, the
 /// perturbations whose inputs it replaces whole, the file morphisms'
-/// products it replaces whole, and the failure files of the cases it writes
+/// products it replaces whole, and the failure files of the hypercases it writes
 /// with none, which it removes. Go: archiveWrites.
 #[derive(Default)]
 pub(crate) struct ArchiveWrites {
@@ -2362,7 +2363,7 @@ impl ArchiveWrites {
 }
 
 impl Runner {
-    /// Writes the members of one archive's cases that `w` gives in the
+    /// Writes the members of one archive's hypercases that `w` gives in the
     /// archive's packed file in the package's harness directory,
     /// `<corpus>/<archive>.hypercase`: each whose bytes differ from those
     /// the plan read, and it removes each the plan read that it no longer
@@ -2373,7 +2374,7 @@ impl Runner {
     /// the package's harness directory reads it before the write or after
     /// it.
     ///
-    /// The cases ran on the archive the plan read, and outputs written
+    /// The hypercases ran on the archive the plan read, and outputs written
     /// beside other inputs would make an update that passed and a normal
     /// run that fails, so write first reads the archive again, under the
     /// lock, and writes nothing where its bytes differ. The packed file
@@ -2429,7 +2430,7 @@ impl Runner {
         };
         if data != pc.data {
             t.error(format_args!(
-                "{rel} changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.\nRun {} again.",
+                "{rel} changed while the update ran: its bytes differ from those its hypercases ran on, so the update wrote nothing for it.\nRun {} again.",
                 self.update_cmd()
             ));
             return;
@@ -2461,35 +2462,35 @@ fn harness_path(name: &str) -> String {
     }
 }
 
-/// What a case leaves for its input's update. Go: caseResult.
+/// What a hypercase leaves for its input's update. Go: hypercaseResult.
 #[derive(Default)]
-pub(crate) struct CaseResult {
-    /// The case's fate in this run, as fate_words words the update's:
+pub(crate) struct HypercaseResult {
+    /// The hypercase's fate in this run, as fate_words words the update's:
     /// stopped, skipped, failed by its probe, or run.
     pub(crate) fate: UpdateFate,
     pub(crate) ran: bool,
-    /// Whether an update writes the case's files.
+    /// Whether an update writes the hypercase's files.
     pub(crate) writable: bool,
-    /// The case's outputs, by path under out/<test>/<lang>/.
+    /// The hypercase's outputs, by path under out/<test>/<lang>/.
     pub(crate) files: BTreeMap<String, Vec<u8>>,
-    /// The case ran on a value: its run, or its morphism's, past its
+    /// The hypercase ran on a value: its run, or its morphism's, past its
     /// probe, if it has one. `origin` is the input view the value comes
-    /// from, or none where the input stops on the case's path.
+    /// from, or none where the input stops on the hypercase's path.
     pub(crate) on_value: bool,
     pub(crate) origin: Option<Rc<Origin>>,
-    /// An update that writes the case replaces its file morphism's
+    /// An update that writes the hypercase replaces its file morphism's
     /// product, under via/<test>/<lang>/, with `product`: the files of the
     /// product, by path in it, or none, for a morphism with no product.
     pub(crate) via: bool,
     pub(crate) product: BTreeMap<String, Vec<u8>>,
     /// The files are only the framework's files a known gap lacks, which
-    /// an update adds, changing nothing the case has.
+    /// an update adds, changing nothing the hypercase has.
     pub(crate) upgrade: bool,
-    /// The case's test failed. Go: what runCases' t.Run returns.
+    /// The hypercase's test failed. Go: what runHypercases' t.Run returns.
     pub(crate) failed: bool,
 }
 
-/// An error a test's function returned, as the case's verdict shares it
+/// An error a test's function returned, as the hypercase's verdict shares it
 /// among its readers: error.txt, the project's hooks and the classifier.
 pub(crate) type SharedError = Rc<dyn std::error::Error + Send + Sync>;
 
@@ -2526,10 +2527,10 @@ impl Called {
     }
 }
 
-/// Whether the error a case's test wrote, or its morphism returned, says the
-/// case's input can't be judged: whether an [`InputFault`] is in its tree,
-/// the error itself or one it wraps through `source`, or, in jenny's error,
-/// one [`jenny::Error::find`] finds. Go: inputFault.
+/// Whether the error a hypercase's test wrote, or its morphism returned, says
+/// the hypercase's input can't be judged: whether an [`InputFault`] is in its
+/// tree, the error itself or one it wraps through `source`, or, in jenny's
+/// error, one [`jenny::Error::find`] finds. Go: inputFault.
 pub(crate) fn input_fault(out: &Called) -> bool {
     let Some(err) = &out.err else {
         return false;
@@ -2602,7 +2603,7 @@ pub(crate) fn call(f: impl FnOnce(&mut Called)) -> Called {
 /// the run has ended, however it ended, run_t runs a suite's cleanups, last
 /// registered first, each caught as the run is. A morphism's it leaves
 /// registered, for the runner to run when the input's run ends.
-/// The first panic, the run's or a cleanup's, is the case's; a later one, a
+/// The first panic, the run's or a cleanup's, is the hypercase's; a later one, a
 /// fault. Go: runT, which runs the run and each cleanup on a goroutine of
 /// its own, as testing runs a test, cancels the T's Context, and handles a
 /// runtime.Goexit that T didn't make and the panics of T.Run and
@@ -2695,12 +2696,18 @@ pub(crate) fn panic_text(payload: &(dyn Any + Send)) -> String {
 }
 
 impl Runner {
-    /// Runs one case. Go: runCase.
-    fn run_case(&self, t: &mut CaseRun<'_>, c: &AnInput, test: &Test, res: &mut CaseResult) {
+    /// Runs one hypercase. Go: runHypercase.
+    fn run_hypercase(
+        &self,
+        t: &mut HypercaseRun<'_>,
+        c: &AnInput,
+        test: &Test,
+        res: &mut HypercaseResult,
+    ) {
         self.stat(&test.name, |st| st.ran += 1);
         c.judged(&test.name);
         let header = format!("{}\n{}: {}", c.header(), test.name, test.description);
-        // A case that runs nothing has no run to tell how it failed, so a
+        // A hypercase that runs nothing has no run to tell how it failed, so a
         // variant/* line marks it by its committed files.
         let gap = c.mark(&test.name, None);
         let marked = gap.is_some();
@@ -2720,11 +2727,11 @@ impl Runner {
                     ns.add(
                         NoteKind::Fault,
                         format!(
-                            "The case of the morphism {}, on {}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of {}, so this case runs nothing.",
+                            "The hypercase of the morphism {}, on {}'s path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of {}, so this hypercase runs nothing.",
                             by.morphism.name, test.name, by.morphism.name
                         ),
                         Closing::new(
-                            format!("Fix what {}'s case reports.", by.morphism.name),
+                            format!("Fix what {}'s hypercase reports.", by.morphism.name),
                             Claims {
                                 unwritten: by.morphism.name.clone(),
                                 ..Claims::default()
@@ -2751,8 +2758,8 @@ impl Runner {
         let mut out = None;
         let mut lr = None;
         if let Some(l) = &test.morphism {
-            // A morphism's case records its function's one run on the
-            // input, which an earlier case may have made.
+            // A morphism's hypercase records its function's one run on the
+            // input, which an earlier hypercase may have made.
             let run = state.run_morphism(self, c, l, &input);
             out = Some(run.borrow().out.clone());
             lr = Some(run);
@@ -2794,17 +2801,18 @@ impl Runner {
                 Rc::new(run_t(&tt, |tt, _| run(tt, &*input)))
             }
         };
-        // A run whose input can't be judged tells nothing of how the case
-        // fails: its committed files tell, as for a case that ran nothing.
+        // A run whose input can't be judged tells nothing of how the
+        // hypercase fails: its committed files tell, as for a hypercase that
+        // ran nothing.
         let fault = input_fault(&out);
         c.ran(&test.name, &out, fault);
-        // A variant/* line of the base's marks the case by how its test
+        // A variant/* line of the base's marks the hypercase by how its test
         // failed, which only its run tells.
         let gap = c.mark(&test.name, if fault { None } else { Some(&*out) });
         let marked = gap.is_some();
         c.by_shared(&test.name, gap);
         let marked_with_files = cf.marked_with_files(marked);
-        // What the update does with the case, which a normal run tells
+        // What the update does with the hypercase, which a normal run tells
         // once, when a closing first needs it.
         let mut stg = self.staging(c, test, res.fate.clone(), true, marked_with_files, None);
 
@@ -2812,9 +2820,9 @@ impl Runner {
         let morphism = test.morphism.as_ref().filter(|l| l.file);
         let (mut files, unjudged, mut writable) = match (morphism, &lr) {
             (Some(l), Some(lr)) => {
-                // In an update, the cases past the morphism may have asked
+                // In an update, the hypercases past the morphism may have asked
                 // for the verdict first, to learn whether the update writes
-                // this case.
+                // this hypercase.
                 let v = state.morphism_verdict(self, c, l, lr, &input, &from);
                 ns.append(&v.notes);
                 (v.files.clone(), v.unjudged.clone(), v.writable)
@@ -2823,8 +2831,8 @@ impl Runner {
         };
         if fault {
             // The input can't be judged, as the verdict's note says: the
-            // case has nothing to compare, and a gap that marks it changes
-            // nothing.
+            // hypercase has nothing to compare, and a gap that marks it
+            // changes nothing.
             t.fail(report(&header, ns, &mut stg));
             if out.panicked {
                 t.log(format_args!("stack of the panic:\n{}", out.stack));
@@ -2851,7 +2859,7 @@ impl Runner {
             }
             return;
         }
-        // A file morphism's case includes its product. A fault of its
+        // A file morphism's hypercase includes its product. A fault of its
         // jenny leaves the product uncompared: the fault comes first.
         let (product, held) = match &lr {
             Some(lr) if morphism.is_some() => {
@@ -2861,16 +2869,16 @@ impl Runner {
             _ => (BTreeMap::new(), true),
         };
 
-        // A gap on a case whose test passes is closed, which its note
-        // says, and no update writes the case.
+        // A gap on a hypercase whose test passes is closed, which its note
+        // says, and no update writes the hypercase.
         let closed = marked && outcome_state(&files) == Some(archive::PASSED);
         if marked_with_files {
-            // A gap marks the case, which has committed files: they
-            // record today's behavior, and no update writes to the case, but
-            // to add the framework's files of a case marked before they were
+            // A gap marks the hypercase, which has committed files: they
+            // record today's behavior, and no update writes to the hypercase, but
+            // to add the framework's files of a hypercase marked before they were
             // written, when nothing else keeps an update from writing it.
             // could_write is true when nothing else does.
-            let gap = gap.expect("a gap that marks the case");
+            let gap = gap.expect("a gap that marks the hypercase");
             let could_write = writable;
             writable = false;
             let goldens = &cf.goldens;
@@ -2896,11 +2904,11 @@ impl Runner {
             if closed {
             } else if !diffs.is_empty() {
                 let mut cl = Closing::advice(
-                    "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.",
+                    "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.",
                 );
                 if let Some(l) = morphism {
                     cl.advice = format!(
-                        "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under {} and {}.",
+                        "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files and its product, under {} and {}.",
                         c.out_dir(&test.name),
                         c.via_dir(&l.name)
                     );
@@ -2915,9 +2923,9 @@ impl Runner {
                         },
                     );
                 }
-                // A normal run gives the cases past a file morphism what
-                // its case commits, and an update, which writes them unless
-                // it writes nothing for the morphism's case, what the
+                // A normal run gives the hypercases past a file morphism what
+                // its hypercase commits, and an update, which writes them unless
+                // it writes nothing for the morphism's hypercase, what the
                 // morphism makes now. They part when one outcome accepts
                 // and the other doesn't, or when both accept and the
                 // products differ.
@@ -2928,7 +2936,7 @@ impl Runner {
                 ns.add(
                     NoteKind::KnownGap,
                     format!(
-                        "{} marks the case: {}\nIts committed files record today's behavior, and the run now produces different ones:\n{}",
+                        "{} marks the hypercase: {}\nIts committed files record today's behavior, and the run now produces different ones:\n{}",
                         c.gap_at(gap),
                         quote_bytes(&gap.raw),
                         diffs.join("\n")
@@ -2938,8 +2946,8 @@ impl Runner {
             } else if adds.is_empty() || !could_write {
             } else if self.update {
                 // The upgrade, the one write an update makes to a known
-                // gap: it adds the framework's files the case lacks, and
-                // changes nothing the case has.
+                // gap: it adds the framework's files the hypercase lacks, and
+                // changes nothing the hypercase has.
                 writable = true;
                 res.upgrade = true;
                 let upgrade = adds
@@ -2952,7 +2960,7 @@ impl Runner {
                 ns.add(
                     NoteKind::KnownGap,
                     format!(
-                        "{} marks the case: {}\nIts committed files match the run, and {}.",
+                        "{} marks the hypercase: {}\nIts committed files match the run, and {}.",
                         c.gap_at(gap),
                         quote_bytes(&gap.raw),
                         lacks(&sections)
@@ -2986,14 +2994,14 @@ impl Runner {
         res.product = product;
     }
 
-    /// A case's files, what it made and what the framework writes for it,
+    /// A hypercase's files, what it made and what the framework writes for it,
     /// with its outcome and its inputs file, the files left unjudged, and
-    /// whether an update may write the case, its gap aside. It adds what
-    /// is wrong to `ns`. `from` is the case's input view, `lr` the run of a
-    /// file morphism's case, none for any other test, and `hooks` the
-    /// project's, or a bare Project's. A case whose error says its input
-    /// can't be judged has no files, whatever else its run did, and a note
-    /// that says so, beside one for each fault of T and for the test's
+    /// whether an update may write the hypercase, its gap aside. It adds what
+    /// is wrong to `ns`. `from` is the hypercase's input view, `lr` the run
+    /// of a file morphism's hypercase, none for any other test, and `hooks`
+    /// the project's, or a bare Project's. A hypercase whose error says its
+    /// input can't be judged has no files, whatever else its run did, and a
+    /// note that says so, beside one for each fault of T and for the test's
     /// panic, if it had any. Go: verdict, of the runner or of its bare copy.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn verdict(
@@ -3051,7 +3059,7 @@ impl Runner {
                 }
             }
             None => {
-                // The case has no outcome, so a committed one is no orphan.
+                // The hypercase has no outcome, so a committed one is no orphan.
                 writable = false;
                 unjudged.insert(OUTCOME_FILE.to_owned());
             }
@@ -3069,11 +3077,11 @@ impl Runner {
         (files, unjudged, writable)
     }
 
-    /// Judges a case by its outcome, the test's verdict: a case whose test
+    /// Judges a hypercase by its outcome, the test's verdict: a hypercase whose test
     /// failed or panicked fails, and no update writes it, unless a gap marks
-    /// it, and a case a gap marks whose test passes says its gap is closed, and
+    /// it, and a hypercase a gap marks whose test passes says its gap is closed, and
     /// no update writes it either. It returns whether an update may write the
-    /// case. A case that fails leaves its outcome and failure unjudged: its
+    /// hypercase. A hypercase that fails leaves its outcome and failure unjudged: its
     /// note says what they hold. Go: judge.
     fn judge(
         &self,
@@ -3099,7 +3107,10 @@ impl Runner {
                 }
                 ns.add(
                     NoteKind::Closed,
-                    format!("{} marks the case, and its test passes.", c.gap_at(gap)),
+                    format!(
+                        "{} marks the hypercase, and its test passes.",
+                        c.gap_at(gap)
+                    ),
                     cl,
                 );
                 return false;
@@ -3154,27 +3165,27 @@ impl Runner {
                 );
             }
             if let Some(g) = c.shared.get(&test.name) {
-                // The base's variant/* line marks the case only where it
+                // The base's variant/* line marks the hypercase only where it
                 // fails as the base's does.
                 let base = c.base.as_ref().expect("a hand-written variant's base");
                 advice =
                     "Fix the code or the test, or give the variant a gap of its own.".to_owned();
                 match base.failure(&test.name) {
                     Some(want) => msg.push_str(&format!(
-                        "\n{} marks the case where it fails with the base's failure, which is:\n  {}",
+                        "\n{} marks the hypercase where it fails with the base's failure, which is:\n  {}",
                         c.gap_at(g),
                         indent(trim_newline(&String::from_utf8_lossy(&want)), "  ")
                     )),
                     None if base.seen.borrow().faulted.contains(&test.name) => {
                         msg.push_str(&format!(
-                            "\n{} marks the case where it fails with the base's failure, and the base's case says its input can't be judged, and commits none.",
+                            "\n{} marks the hypercase where it fails with the base's failure, and the base's hypercase says its input can't be judged, and commits none.",
                             c.gap_at(g)
                         ));
                         advice =
                             "Fix the base's input, or give the variant a gap of its own.".to_owned();
                     }
                     None => msg.push_str(&format!(
-                        "\n{} marks the case where it fails with the base's failure, and the base's case has none.",
+                        "\n{} marks the hypercase where it fails with the base's failure, and the base's hypercase has none.",
                         c.gap_at(g)
                     )),
                 }
@@ -3189,7 +3200,7 @@ impl Runner {
     }
 }
 
-/// A file morphism's case's verdict on an input, and what the case reports
+/// A file morphism's hypercase's verdict on an input, and what the hypercase reports
 /// of it. Go: morphismVerdict.
 pub(crate) struct MorphismVerdict {
     pub(crate) files: BTreeMap<String, Vec<u8>>,
@@ -3198,31 +3209,31 @@ pub(crate) struct MorphismVerdict {
     pub(crate) notes: Notes,
 }
 
-/// What a case commits for a test's case: its files, by path under
+/// What an input commits for a test's hypercase: its files, by path under
 /// out/<test>/<lang>/, and a file morphism's product, by path under
-/// via/<test>/<lang>/, which is empty for any other test. Go: caseFiles.
-pub(crate) struct CaseFiles {
+/// via/<test>/<lang>/, which is empty for any other test. Go: hypercaseFiles.
+pub(crate) struct HypercaseFiles {
     pub(crate) goldens: BTreeMap<String, Vec<u8>>,
     pub(crate) product: BTreeMap<String, Vec<u8>>,
 }
 
-impl CaseFiles {
-    /// Whether a gap marks the case: `marked` says whether one marks
-    /// it, and the case has committed files, a file morphism's product
+impl HypercaseFiles {
+    /// Whether a gap marks the hypercase: `marked` says whether one marks
+    /// it, and the hypercase has committed files, a file morphism's product
     /// included.
     pub(crate) fn marked_with_files(&self, marked: bool) -> bool {
         marked && (!self.goldens.is_empty() || !self.product.is_empty())
     }
 }
 
-/// The state of the outcome among a case's files, or none where they have
+/// The state of the outcome among a hypercase's files, or none where they have
 /// none, or one that isn't an outcome. Go: outcomeState, whose "" is none.
 pub(crate) fn outcome_state(files: &BTreeMap<String, Vec<u8>>) -> Option<&'static str> {
     let o = parse_outcome(files.get(OUTCOME_FILE)?).ok()?;
     Some(o.state())
 }
 
-/// Whether a file morphism's case's files give the cases past it its
+/// Whether a file morphism's hypercase's files give the hypercases past it its
 /// product: its test ran and returned, passed or failed, with no error. No
 /// outcome, or data that isn't one, gives none. Go: givesProduct.
 pub(crate) fn gives_product(files: &BTreeMap<String, Vec<u8>>) -> bool {
@@ -3233,7 +3244,7 @@ pub(crate) fn gives_product(files: &BTreeMap<String, Vec<u8>>) -> bool {
     }
 }
 
-/// The files of [`RAN_FILES`] that a case's committed files lack, in its
+/// The files of [`RAN_FILES`] that a hypercase's committed files lack, in its
 /// order.
 fn lacking(committed: &BTreeMap<String, Vec<u8>>) -> Vec<&'static str> {
     RAN_FILES
@@ -3242,11 +3253,11 @@ fn lacking(committed: &BTreeMap<String, Vec<u8>>) -> Vec<&'static str> {
         .collect()
 }
 
-/// Says, in a known gap's note, that the case has none of the sections,
-/// the framework's files it lacks, and which cases have them.
+/// Says, in a known gap's note, that the hypercase has none of the sections,
+/// the framework's files it lacks, and which hypercases have them.
 fn lacks(sections: &[String]) -> String {
     format!(
-        "it has no {}, which every case that ran has",
+        "it has no {}, which every hypercase that ran has",
         sections.join(" or ")
     )
 }
@@ -3255,8 +3266,8 @@ fn lacks(sections: &[String]) -> String {
 /// ones, each named by `section` of its path: its files under
 /// out/<test>/<lang>/, or a file morphism's product under
 /// via/<morphism>/<lang>/. A path that `unjudged` holds is left out, and
-/// so is a framework file every case that ran has, which the upgrade adds
-/// when the case lacks it. No product file is one: each is in a tree.
+/// so is a framework file every hypercase that ran has, which the upgrade adds
+/// when the hypercase lacks it. No product file is one: each is in a tree.
 fn gap_diffs(
     section: &dyn Fn(&str) -> String,
     committed: &BTreeMap<String, Vec<u8>>,
@@ -3286,15 +3297,15 @@ fn gap_diffs(
 }
 
 impl Runner {
-    /// Finishes a case whose probe said the input isn't for its test. The
-    /// case runs nothing: its outcome is its one file, and its other
+    /// Finishes a hypercase whose probe said the input isn't for its test. The
+    /// hypercase runs nothing: its outcome is its one file, and its other
     /// committed files are orphans, which an update leaves in place, but for
     /// a failure file, which an update that writes the outcome removes. Go:
     /// skipped.
     #[allow(clippy::too_many_arguments)]
     fn skipped(
         &self,
-        t: &mut CaseRun<'_>,
+        t: &mut HypercaseRun<'_>,
         c: &AnInput,
         header: &str,
         test: &Test,
@@ -3302,7 +3313,7 @@ impl Runner {
         gap: Option<&Gap>,
         marked: bool,
         goldens: &BTreeMap<String, Vec<u8>>,
-        res: &mut CaseResult,
+        res: &mut HypercaseResult,
     ) {
         let mut ns = Notes::default();
         let marked_with_files = marked && !goldens.is_empty();
@@ -3310,7 +3321,7 @@ impl Runner {
             ns.add(
                 NoteKind::Gap,
                 format!(
-                    "{} marks the case, and {}'s probe says the input isn't for it: {why}",
+                    "{} marks the hypercase, and {}'s probe says the input isn't for it: {why}",
                     c.gap_at(g),
                     test.name
                 ),
@@ -3373,25 +3384,25 @@ impl Runner {
         ));
     }
 
-    /// Finishes a case whose probe said the input isn't for its test with
-    /// no reason, or with one an outcome can't hold. The case has no
+    /// Finishes a hypercase whose probe said the input isn't for its test with
+    /// no reason, or with one an outcome can't hold. The hypercase has no
     /// outcome, and an update writes nothing for it. When the update does
-    /// otherwise with the case, as it may past a file morphism, or on a
+    /// otherwise with the hypercase, as it may past a file morphism, or on a
     /// perturbation's variant whose committed inputs give another input view
     /// than the one the perturbation makes, where the probe reads another
-    /// value, a normal run says so of the case's committed files too. Go:
+    /// value, a normal run says so of the hypercase's committed files too. Go:
     /// probeFailed.
     #[allow(clippy::too_many_arguments)]
     fn probe_failed(
         &self,
-        t: &mut CaseRun<'_>,
+        t: &mut HypercaseRun<'_>,
         c: &AnInput,
         header: &str,
         test: &Test,
         why: &str,
         marked: bool,
-        cf: &CaseFiles,
-        res: &CaseResult,
+        cf: &HypercaseFiles,
+        res: &HypercaseResult,
     ) {
         let mut stg = self.staging(
             c,
@@ -3443,29 +3454,29 @@ impl Runner {
         t.fail(report(header, ns, &mut stg));
     }
 
-    /// Finishes a case before which the input stopped, at a morphism on
+    /// Finishes a hypercase before which the input stopped, at a morphism on
     /// its path that has no product for the input, in this run or as the
-    /// archive commits it. The case runs nothing: its outcome is its one
+    /// archive commits it. The hypercase runs nothing: its outcome is its one
     /// file, and its other committed files are orphans, which an update
     /// leaves in place, but for a failure file, which an update that writes
     /// the outcome removes. A file morphism before which the input
     /// stopped has no product, so its owner's update removes the committed
-    /// one, which other cases read. Go: stopped, whose cases of a morphism
+    /// one, which other hypercases read. Go: stopped, whose cases of a morphism
     /// that returned neither a product nor an error, skipped, misused T or
     /// ended through a runtime.Goexit that T didn't make have no
     /// counterpart.
     #[allow(clippy::too_many_arguments)]
     fn stopped(
         &self,
-        t: &mut CaseRun<'_>,
+        t: &mut HypercaseRun<'_>,
         c: &AnInput,
         header: &str,
         test: &Test,
         b: &Stoppage,
         gap: Option<&Gap>,
         marked: bool,
-        cf: &CaseFiles,
-        res: &mut CaseResult,
+        cf: &HypercaseFiles,
+        res: &mut HypercaseResult,
     ) {
         let mut ns = Notes::default();
         let why = b.why(test);
@@ -3474,7 +3485,7 @@ impl Runner {
             ns.add(
                 NoteKind::Gap,
                 format!(
-                    "{} marks the case, and {why}, so the case runs nothing.",
+                    "{} marks the hypercase, and {why}, so the hypercase runs nothing.",
                     c.gap_at(g)
                 ),
                 Closing::advice(format!(
@@ -3508,7 +3519,7 @@ impl Runner {
                     format!("{out} is recorded, and {why}."),
                     Closing::new(
                         format!(
-                            "If the case should run, fix the morphism or {}. If not, delete the file by hand;",
+                            "If the hypercase should run, fix the morphism or {}. If not, delete the file by hand;",
                             c.inputs_at()
                         ),
                         Claims {
@@ -3555,7 +3566,7 @@ impl Runner {
         }
         if b.missing {
             t.skip(format_args!(
-                "{}: the input stopped at {}, on {}'s path, where {} holds no {}, the morphism's outcome, which the cases past it read in a normal run.",
+                "{}: the input stopped at {}, on {}'s path, where {} holds no {}, the morphism's outcome, which the hypercases past it read in a normal run.",
                 c.name,
                 b.morphism.name,
                 test.name,
@@ -3638,8 +3649,8 @@ impl Runner {
         }
     }
 
-    /// The run of the morphism where the input stopped before a case, in
-    /// the case's staging. Go: c.state.runs[b.morphism].out.
+    /// The run of the morphism where the input stopped before a hypercase, in
+    /// the hypercase's staging. Go: c.state.runs[b.morphism].out.
     fn stopped_run(&self, c: &AnInput, b: &Stoppage) -> Option<Rc<Called>> {
         let state = c.state();
         let runs = state.runs.borrow();
@@ -3649,10 +3660,10 @@ impl Runner {
 }
 
 impl Stoppage {
-    /// Says, in a message about a case, where the input stopped before it,
+    /// Says, in a message about a hypercase, where the input stopped before it,
     /// and why. Where a file morphism's committed outcome says the input
     /// stopped at another morphism, it says that the outcome records so,
-    /// naming the morphism the case's outcome names, which nothing checks
+    /// naming the morphism the hypercase's outcome names, which nothing checks
     /// against the path (#100).
     pub(crate) fn why(&self, test: &Test) -> String {
         if self.missing {
@@ -3694,9 +3705,9 @@ impl Stoppage {
 }
 
 impl Runner {
-    /// Records the outcome of a case that ran nothing, its one file: a
+    /// Records the outcome of a hypercase that ran nothing, its one file: a
     /// normal run compares it with its golden, and an update writes it. A
-    /// known gap, a case a gap marks that has committed files, keeps
+    /// known gap, a hypercase a gap marks that has committed files, keeps
     /// them as they are: its gap fails it already, and since the run made
     /// none of its files but the outcome, the upgrade that adds a missing
     /// outcome to a known gap whose files match the run's doesn't apply.
@@ -3710,7 +3721,7 @@ impl Runner {
         o: &Outcome,
         marked_with_files: bool,
         goldens: &BTreeMap<String, Vec<u8>>,
-        res: &mut CaseResult,
+        res: &mut HypercaseResult,
     ) {
         let data = o.format();
         res.ran = true;
@@ -3750,14 +3761,14 @@ impl Runner {
         }
     }
 
-    /// A case's outcome, from what its run did, which its test's
+    /// A hypercase's outcome, from what its run did, which its test's
     /// classifier, if any, refines: panicked, or the test's verdict, passed
     /// or failed, with the codes of the error it wrote and the flaws its
     /// input states that it read. It reports a misuse of T, a code, a classifier or a detail
     /// that fails, and a morphism whose run ended through fail_now; the
-    /// case then has no outcome, and an update writes nothing for it. Each
-    /// fails the case whether or not a gap marks it: the gap marks
-    /// the test's verdict, and such a case has none. The test's panic and
+    /// hypercase then has no outcome, and an update writes nothing for it. Each
+    /// fails the hypercase whether or not a gap marks it: the gap marks
+    /// the test's verdict, and such a hypercase has none. The test's panic and
     /// its failure, if it panicked or failed, are then reported too, which
     /// no other note shows. Go: outcome, whose report of a morphism that
     /// returned neither a product nor an error, and of a runtime.Goexit
@@ -3983,10 +3994,10 @@ impl Runner {
         Some(set)
     }
 
-    /// Collects a case's files: what its function returned, and what the
+    /// Collects a hypercase's files: what its function returned, and what the
     /// framework writes for it. It reports outputs whose shape is wrong or
     /// that no declaration matches, which are left unjudged, and whether an
-    /// update may write the case. `view` is the case's input view, which a
+    /// update may write the hypercase. `view` is the hypercase's input view, which a
     /// renderer of the error reads. Go: outputs.
     fn outputs(
         &self,
@@ -4073,7 +4084,7 @@ impl Runner {
                 unjudged.insert(ERROR_FILE.to_owned());
             }
         }
-        // Every case that ran has the files of RAN_FILES, and a failed one
+        // Every hypercase that ran has the files of RAN_FILES, and a failed one
         // its failure.
         let mut names: Vec<String> = RAN_FILES
             .iter()
@@ -4142,7 +4153,7 @@ impl Runner {
     }
 
     /// Renders an error a test's function returned, for error.txt:
-    /// through the project's RenderError, which receives the case's input
+    /// through the project's RenderError, which receives the hypercase's input
     /// view, or as the error's text. It reports a RenderError that panics,
     /// or whose bytes don't end with a newline. Go: render.
     fn render(
@@ -4199,9 +4210,9 @@ fn holds_words(p: &str) -> &'static str {
 }
 
 impl Runner {
-    /// Compares a case's files with its goldens, and reports orphans. In a
-    /// case no update writes, a file with no golden isn't reported, and one
-    /// that differs says the case's problems come first. Go: compare.
+    /// Compares a hypercase's files with its goldens, and reports orphans. In a
+    /// hypercase no update writes, a file with no golden isn't reported, and one
+    /// that differs says the hypercase's problems come first. Go: compare.
     #[allow(clippy::too_many_arguments)]
     fn compare(
         &self,
@@ -4242,7 +4253,7 @@ impl Runner {
                 STDERR_FILE => "records output, but the run wrote nothing to stderr",
                 FAILURE_FILE => {
                     // A failure file is the verdict's, as the outcome is, so
-                    // an update that writes the case removes it.
+                    // an update that writes the hypercase removes it.
                     if self.update {
                         continue;
                     }
@@ -4280,11 +4291,11 @@ impl Runner {
         }
     }
 
-    /// Compares one file a case made with its golden, in a normal run, as a
+    /// Compares one file a hypercase made with its golden, in a normal run, as a
     /// note of the given kind: `name` is its section, and `golden` what the
-    /// case commits, if it commits it. In a case no update writes, a file
+    /// hypercase commits, if it commits it. In a hypercase no update writes, a file
     /// with no golden isn't one to write, so it isn't reported, and one
-    /// that differs says the case's problems come first. Go: compareFile.
+    /// that differs says the hypercase's problems come first. Go: compareFile.
     fn compare_file(
         &self,
         ns: &mut Notes,
@@ -4332,8 +4343,8 @@ impl Runner {
 
     /// Compares a file morphism's product with the one the input commits,
     /// under via/<morphism>/<lang>/, in a normal run, as compare does a
-    /// case's files with its goldens. An update that writes the morphism's
-    /// case replaces the committed product whole, so a committed file the
+    /// hypercase's files with its goldens. An update that writes the morphism's
+    /// hypercase replaces the committed product whole, so a committed file the
     /// morphism doesn't make is no orphan: the update removes it. Go:
     /// compareProduct.
     #[allow(clippy::too_many_arguments)]
@@ -4412,8 +4423,8 @@ impl Runner {
     }
 
     /// Fails each suite that applies to no input: one whose corpora hold no
-    /// archive whose cases run, or whose probe said no to every input. The
-    /// verdict needs every one of the suite's cases to have run, so under a
+    /// archive whose hypercases run, or whose probe said no to every input. The
+    /// verdict needs every one of the suite's hypercases to have run, so under a
     /// filter that leaves some out, it isn't given. A morphism's test that
     /// no archive reaches is no failure: a morphism is declared with its
     /// type, often before the type's first archive. Go: appliesToNoInput.
@@ -4441,7 +4452,7 @@ impl Runner {
                     format!("its corpus, {}, holds", and_list(&dirs))
                 };
                 t.error(format_args!(
-                    "the suite {} applies to no input: {what} no archive whose cases run.\nA suite that applies to no input checks nothing. Add an input it applies to.",
+                    "the suite {} applies to no input: {what} no archive whose hypercases run.\nA suite that applies to no input checks nothing. Add an input it applies to.",
                     c.name
                 ));
             } else {
@@ -4640,7 +4651,10 @@ mod tests {
             let err = SharedError::from(err);
             let (data, ok) =
                 Runner::default().render(&Hooks::default(), &mut ns, &test, &view, &*err);
-            assert!(ok && ns.is_empty(), "{err}: no RenderError fails no case");
+            assert!(
+                ok && ns.is_empty(),
+                "{err}: no RenderError fails no hypercase"
+            );
             assert_eq!(String::from_utf8(data).unwrap(), want);
         }
     }

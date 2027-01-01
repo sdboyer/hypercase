@@ -100,7 +100,7 @@ fn test_changed_output() {
     });
 }
 
-/// The error a test writes is its case's error.txt, which an update writes
+/// The error a test writes is its hypercase's error.txt, which an update writes
 /// like any other output. The error fails nothing: what it means is the
 /// test's to decide.
 #[test]
@@ -129,9 +129,9 @@ fn test_error_is_written() {
 }
 
 #[test]
-fn test_panic_fails_its_case() {
-    run("TestPanicFailsItsCase", || {
-        let mut s = sandbox("TestPanicFailsItsCase", "panic");
+fn test_panic_fails_its_hypercase() {
+    run("TestPanicFailsItsHypercase", || {
+        let mut s = sandbox("TestPanicFailsItsHypercase", "panic");
         let r = s.normal("echo", &[]);
         s.fails(&r, &["echo panicked: index out of range"]);
         s.result(&r, "script/boom/echo", Status::Fail);
@@ -140,10 +140,10 @@ fn test_panic_fails_its_case() {
         let r = s.update("echo", &[]);
         s.fails(
             &r,
-            &["echo panicked: index out of range\nFix the code. An update writes nothing for this case."],
+            &["echo panicked: index out of range\nFix the code. An update writes nothing for this hypercase."],
         );
         s.same("testdata/script/boom.txtar", &boom);
-        // Marked as a known gap, the case is written: its error.txt is the
+        // Marked as a known gap, the hypercase is written: its error.txt is the
         // panic's value, with no stack, the same from any process.
         let mut marked = boom;
         marked.extend_from_slice(
@@ -152,7 +152,7 @@ fn test_panic_fails_its_case() {
         s.write(
             "testdata/script/boom.txtar",
             &marked,
-            "mark the case as a known gap",
+            "mark the hypercase as a known gap",
         );
         let r = s.update("echo", &[]);
         s.passes(&r);
@@ -162,11 +162,11 @@ fn test_panic_fails_its_case() {
             &format!("{boom_dir}/out/echo/error.txt"),
             "index out of range\n",
         );
-        let mut again = sandbox("TestPanicFailsItsCase", "panic");
+        let mut again = sandbox("TestPanicFailsItsHypercase", "panic");
         again.write(
             "testdata/script/boom.txtar",
             &marked,
-            "mark the case as a known gap",
+            "mark the hypercase as a known gap",
         );
         again.update("echo", &[]);
         let (a, b) = (files_in(&s, &boom_dir), files_in(&again, &boom_dir));
@@ -196,7 +196,7 @@ fn test_framework_names_fail() {
                 )],
             );
         }
-        // No update writes the case, so no file of it is one to write.
+        // No update writes the hypercase, so no file of it is one to write.
         s.lacks(&r, &["has no golden"]);
         let r = s.update("echo", &[]);
         s.fails(&r, &[]);
@@ -205,18 +205,18 @@ fn test_framework_names_fail() {
     });
 }
 
-/// A case whose outputs an update won't write, for any of the reasons the
+/// A hypercase whose outputs an update won't write, for any of the reasons the
 /// run gives, fails on that reason first. A file of it with no golden isn't
 /// asked for, and one that differs from its golden says to fix the
-/// problems above first, and that an update writes nothing for the case.
+/// problems above first, and that an update writes nothing for the hypercase.
 /// An orphan is reported as in any other case.
 #[test]
-fn test_unwritable_case() {
-    run("TestUnwritableCase", || {
-        let mut s = sandbox("TestUnwritableCase", "basic");
+fn test_unwritable_hypercase() {
+    run("TestUnwritableHypercase", || {
+        let mut s = sandbox("TestUnwritableHypercase", "basic");
         s.remove(
             "testdata/script/twice.txtar",
-            "leave only the unwritable cases",
+            "leave only the unwritable hypercases",
         );
         let causes: &[(&str, &str, &str, &str)] = &[
             (
@@ -233,7 +233,7 @@ fn test_unwritable_case() {
             ),
             (
                 "up",
-                "The run returns an output outside its case's directory.",
+                "The run returns an output outside its hypercase's directory.",
                 "-- in/do/up/b.txt --\nx\n",
                 r#"The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/."#,
             ),
@@ -279,7 +279,7 @@ fn test_unwritable_case() {
             s.write(
                 &format!("testdata/script/{name}.txtar"),
                 format!("{comment}\n{input}-- in/do/out/values.txt --\nA1 6\n").as_bytes(),
-                "a case the run can't write, which also gives values.txt",
+                "a hypercase the run can't write, which also gives values.txt",
             );
             want.push(format!(
                 "script/{name}: {comment}\n    echo: Does what the input's do/ tree says."
@@ -299,7 +299,7 @@ fn test_unwritable_case() {
             }
         };
         let mut kept = committed(&s);
-        // The update writes the registry, and nothing for these cases.
+        // The update writes the registry, and nothing for these hypercases.
         let r = s.update("unwritable", &[]);
         s.fails(&r, &want);
         same(&mut s, &kept);
@@ -314,13 +314,13 @@ fn test_unwritable_case() {
             );
         }
         kept = committed(&s);
-        let differs = "out/echo/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this case.";
+        let differs = "out/echo/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this hypercase.";
         let r = s.normal("unwritable", &[]);
         s.fails(&r, &want);
         let n = r.count(differs);
         if n != causes.len() {
             s.error(format!(
-                "{n} cases say their values.txt differs, and the update writes nothing for them, want {}:\n{}",
+                "{n} hypercases say their values.txt differs, and the update writes nothing for them, want {}:\n{}",
                 causes.len(),
                 r.text()
             ));
@@ -330,7 +330,7 @@ fn test_unwritable_case() {
         s.fails(&r, &want);
         same(&mut s, &kept);
         // An orphan is still reported, in every run: no update removes a file,
-        // so a person deletes it, whatever keeps the update from the case.
+        // so a person deletes it, whatever keeps the update from the hypercase.
         for (name, ..) in causes {
             s.edit(
                 &format!("testdata/script/{name}.txtar"),
@@ -346,7 +346,7 @@ fn test_unwritable_case() {
             let n = r.count(orphan);
             if n != causes.len() {
                 s.error(format!(
-                    "{n} cases say g.txt is an output the run no longer produces, want {}:\n{}",
+                    "{n} hypercases say g.txt is an output the run no longer produces, want {}:\n{}",
                     causes.len(),
                     r.text()
                 ));
@@ -367,7 +367,7 @@ fn test_failed_test_writes_nothing() {
         let r = s.update("echo", &[]);
         s.fails(
             &r,
-            &["echo failed:\n  the fixture's database won't start\nFix the code or the test. An update writes nothing for this case."],
+            &["echo failed:\n  the fixture's database won't start\nFix the code or the test. An update writes nothing for this hypercase."],
         );
         s.same("testdata/script/fatal.txtar", &before);
         s.done();
@@ -473,7 +473,7 @@ fn test_descriptions() {
                 r#"testdata/script/key-value.txtar: line 2 of the comment is a key: value line, and the comment is prose: "cells: 1""#,
             ],
         );
-        // An update writes the cases, and the root-package check, which
+        // An update writes the hypercases, and the root-package check, which
         // reports the descriptions, runs in the normal run after it.
         let r = s.update("echo", &[]);
         s.passes(&r);
@@ -510,7 +510,7 @@ fn test_problems_of_form() {
             .map(|n| s.read(&format!("testdata/script/{n}.txtar")))
             .collect();
         let want = [
-            "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes its files:\n",
+            "testdata/script/typo.txtar has problems of form, so no test runs on it, and no update writes its files:\n",
             "ni/do/out/values.txt: ni is not one of the framework's top-level names",
             "via/A1: a product belongs under its morphism and the language of the hypercase that ran it, as via/<morphism>/<lang>/<tree>/<file>",
             "via/import/rust/A1: a product's file belongs in a tree, as via/import/rust/<tree>/<file>",
@@ -526,13 +526,13 @@ fn test_problems_of_form() {
         s.fails(&r, &want);
         s.no_result(&r, "script/typo/echo");
         s.lacks(&r, &["script/typo/echo"]);
-        // The package runs no case of an archive with a problem of form, and
+        // The package runs no hypercase of an archive with a problem of form, and
         // leaves the report to the root-package check.
         let u = s.update("echo", &[]);
         s.passes(&u);
         s.contains(
             &u,
-            &["testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them."],
+            &["testdata/script/typo.txtar has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them."],
         );
         for (n, data) in names.iter().zip(&before) {
             s.same(&format!("testdata/script/{n}.txtar"), data);
@@ -541,7 +541,7 @@ fn test_problems_of_form() {
     });
 }
 
-/// A case's files, the framework's included, can't hold a file that is
+/// A hypercase's files, the framework's included, can't hold a file that is
 /// also the directory of another, which no archive can hold.
 #[test]
 fn test_outputs_file_and_directory() {
@@ -550,8 +550,8 @@ fn test_outputs_file_and_directory() {
         let stream = s.read("testdata/script/stream.txtar");
         let outputs = s.read("testdata/script/outputs.txtar");
         let want = [
-            "out/echo/stdout.txt can't be written: it is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
-            "out/echo/a.txt can't be written: it is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this case.",
+            "out/echo/stdout.txt can't be written: it is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this hypercase.",
+            "out/echo/a.txt can't be written: it is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this hypercase.",
         ];
         let r = s.normal("nested", &[]);
         s.fails(&r, &want);
@@ -566,10 +566,10 @@ fn test_outputs_file_and_directory() {
     });
 }
 
-/// A test that skips its case fails it: a probe decides which inputs are
+/// A test that skips its hypercase fails it: a probe decides which inputs are
 /// for a suite.
 ///
-/// hypercase's T has no way to skip a case, as its compile_fail doctest
+/// hypercase's T has no way to skip a hypercase, as its compile_fail doctest
 /// shows, so the fixture's do/skip, which Go's test gives to t.Skip, is no
 /// instruction here, and the run fails on it as on any file that isn't
 /// one, with another message: pending.txt lists the test, by the reason
@@ -581,7 +581,7 @@ fn test_run_cant_skip() {
         let r = s.normal("echo", &[]);
         s.fails(
             &r,
-            &["The test skipped its case: not today.\nA test can't skip a case: a probe decides which inputs are for a suite."],
+            &["The test skipped its hypercase: not today.\nA test can't skip a hypercase: a probe decides which inputs are for a suite."],
         );
         s.result(&r, "script/skip/echo", Status::Fail);
         s.done();
@@ -589,15 +589,15 @@ fn test_run_cant_skip() {
 }
 
 /// A test that writes two errors, or asks Has of no flaw, misuses T, a
-/// fault of its case; and one that fails through Fail fails with no
-/// message, which says so. Each fails its case, and the update writes
+/// fault of its hypercase; and one that fails through Fail fails with no
+/// message, which says so. Each fails its hypercase, and the update writes
 /// nothing for it. A test that fails and misuses T has its failure reported
 /// beside the misuse.
 ///
 /// Go's subtest, subtest-marked and parallel call T.Run and T.Parallel,
 /// which hypercase's T has none of, and its nil-error writes a nil error,
 /// which T's write_error takes none of, as the compile_fail doctests of
-/// hypercase's T show: the rewrite table drops their cases.
+/// hypercase's T show: the rewrite table drops their hypercases.
 #[test]
 fn test_t_misuse() {
     run("TestTMisuse", || {
@@ -606,27 +606,27 @@ fn test_t_misuse() {
             (
                 "error-twice",
                 "-- in/do/error-twice --\nA1: unexpected \"-\"\n",
-                "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this case.",
+                "The test called WriteError twice, and a hypercase has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this hypercase.",
             ),
             (
                 "has-none",
                 "-- in/do/has-none --\nyes\n",
-                "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case.",
+                "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this hypercase.",
             ),
             (
                 "fail",
                 "-- in/do/fail --\nyes\n",
-                "echo failed, with no message.\nFix the code or the test. An update writes nothing for this case.",
+                "echo failed, with no message.\nFix the code or the test. An update writes nothing for this hypercase.",
             ),
             (
                 "fail-and-misuse",
                 "-- in/do/errorf --\nwrong value\n-- in/do/has-none --\nyes\n",
-                "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this case.",
+                "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this hypercase.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this hypercase.",
             ),
             (
                 "fail-only-and-misuse",
                 "-- in/do/fail --\nyes\n-- in/do/has-none --\nyes\n",
-                "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this case.",
+                "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this hypercase.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this hypercase.",
             ),
         ];
         let mut want = Vec::new();
@@ -634,7 +634,7 @@ fn test_t_misuse() {
             s.write(
                 &format!("testdata/script/{name}.txtar"),
                 format!("{}{instruction}", misuse_about(name)).as_bytes(),
-                "a case whose test misuses T, or fails with no message",
+                "a hypercase whose test misuses T, or fails with no message",
             );
             want.push(*w);
         }
@@ -680,7 +680,7 @@ fn test_t_concurrent() {
         s.write(
             fanout,
             b"A test that fans out to goroutines.\n-- gaps --\necho/rust Fails from goroutines of its own, as it should.\n-- in/do/concurrent --\nraced\n",
-            "a case whose test fails from goroutines",
+            "a hypercase whose test fails from goroutines",
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -700,9 +700,9 @@ fn test_t_concurrent() {
 }
 
 /// A test's cleanups run once its run has ended, however it ended, last
-/// registered first, before the case's verdict is made, so a failure in one
-/// fails the case. A cleanup's fatal ends only that cleanup. The first
-/// panic, the run's or a cleanup's, is the case's, and a later one a fault
+/// registered first, before the hypercase's verdict is made, so a failure in one
+/// fails the hypercase. A cleanup's fatal ends only that cleanup. The first
+/// panic, the run's or a cleanup's, is the hypercase's, and a later one a fault
 /// that names both.
 ///
 /// Go's timed reads the test's Context, which hypercase's T has none of;
@@ -711,7 +711,7 @@ fn test_t_concurrent() {
 /// counterpart of; its misusepanic and misusexit call T.Parallel, which
 /// hypercase's T has none of; and its tbexit, tbleak, tbskip, tbskipped and
 /// tbpanic call the FailNow, SkipNow or Errorf of the testing.TB T embeds,
-/// which hypercase's T doesn't: the rewrite table drops their cases.
+/// which hypercase's T doesn't: the rewrite table drops their hypercases.
 #[test]
 fn test_t_cleanup() {
     run("TestTCleanup", || {
@@ -752,15 +752,15 @@ fn test_t_cleanup() {
             s.write(
                 &format!("testdata/script/{name}.txtar"),
                 format!("{desc}\n{body}").as_bytes(),
-                "a case whose test has cleanups",
+                "a hypercase whose test has cleanups",
             );
         }
         let r = s.update("echo", &[]);
         s.fails(
             &r,
             &[
-                "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this case.",
-                "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this case.",
+                "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this hypercase.",
+                "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this hypercase.",
                 "echo panicked too: boom\nFix the code.",
             ],
         );
@@ -809,7 +809,7 @@ fn test_t_cleanup() {
 }
 
 /// A thread of the test's that calls T once the run has returned panics,
-/// since the case's files and verdict are made: what it says names the
+/// since the hypercase's files and verdict are made: what it says names the
 /// test and the archive.
 ///
 /// T is borrowed for the run, so no thread of a test's outlives it, as
@@ -824,7 +824,7 @@ fn test_t_after_return() {
         s.write(
             "testdata/script/straggler.txtar",
             b"A test whose goroutine outlives its run.\n-- in/do/late --\ntoo late\n",
-            "a case whose test leaves a goroutine running",
+            "a hypercase whose test leaves a goroutine running",
         );
         let r = s.update("echo", &[]);
         s.passes(&r);
@@ -837,7 +837,7 @@ fn test_t_after_return() {
 }
 
 /// Go: TestLeftoverTempFile. A temp file beside an archive, left by a
-/// write that was cut short, fails a normal run before any case runs.
+/// write that was cut short, fails a normal run before any hypercase runs.
 /// Other packages' writes are in flight during an update, so an update
 /// passes over it.
 #[test]
@@ -855,7 +855,7 @@ fn test_leftover_temp_file() {
 }
 
 /// Go: TestArchiveNameRule. An archive whose name breaks the naming rule
-/// fails the run before any case runs, in a normal run and in an update,
+/// fails the run before any hypercase runs, in a normal run and in an update,
 /// which writes nothing, whether or not the package registers the
 /// root-package check. Go's names the archive Twice.txtar, which a file
 /// system that ignores case takes for the fixture's twice.txtar; the
@@ -869,7 +869,7 @@ fn test_archive_name_rule() {
             b"An archive whose name breaks the naming rule.\n-- in/do/out/values.txt --\nA1 6\n",
             "an archive whose name breaks the naming rule",
         );
-        let want = r#"testdata/script/Thrice.txtar is no archive a run reads: the archive's name, "Thrice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes its files.
+        let want = r#"testdata/script/Thrice.txtar is no archive a run reads: the archive's name, "Thrice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so no test runs on it, and no update writes its files.
 Rename the archive."#;
         let r = s.normal("echo", &[]);
         s.fails(&r, &[want]);
@@ -882,7 +882,7 @@ Rename the archive."#;
 }
 
 /// Go: TestRunListsCorpora. The run lists the inputs of each corpus it
-/// reads before any case runs or anything is written. It passes over an
+/// reads before any hypercase runs or anything is written. It passes over an
 /// entry whose name the Go toolchain ignores, macOS's .DS_Store and a
 /// directory of drafts, _drafts/. A file that is no archive fails it, and
 /// so does a directory, in a normal run and in an update, which writes
@@ -931,9 +931,9 @@ fn test_run_lists_corpora() {
 }
 
 #[test]
-fn test_run_selects_one_case() {
-    run("TestRunSelectsOneCase", || {
-        let mut s = sandbox("TestRunSelectsOneCase", "panic");
+fn test_run_selects_one_hypercase() {
+    run("TestRunSelectsOneHypercase", || {
+        let mut s = sandbox("TestRunSelectsOneHypercase", "panic");
         let r = s.normal("echo", &["script/calm/echo"]);
         s.passes(&r);
         s.lacks(&r, &["boom"]);

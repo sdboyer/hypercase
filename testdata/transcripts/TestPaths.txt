@@ -3,7 +3,7 @@ $ go test  # two-paths
           hypercase_test.Script → direct → *hypercase_test.Graph
           hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.
-    No case runs until each type a test consumes is reached by one path.
+    No test runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
@@ -12,7 +12,7 @@ $ go test  # split
           hypercase_test.Script → direct → *hypercase_test.Graph
           hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.
-    No case runs until each type a test consumes is reached by one path.
+    No test runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
@@ -52,8 +52,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # split-second
             --- PASS: TestCorpus/script/stray/direct
             --- SKIP: TestCorpus/script/stray/evaluate
 PASS
-$ rm testdata/hypercase/go/_top/script/both.hypercase/out/evaluate/inputs  # delete the inputs of evaluate's case, before which the input stops under ladder
-$ rm testdata/hypercase/go/_top/script/loop.hypercase/out/evaluate/inputs  # delete the inputs of evaluate's case, before which the input stops under ladder
+$ rm testdata/hypercase/go/_top/script/both.hypercase/out/evaluate/inputs  # delete the inputs of evaluate's hypercase, before which the input stops under ladder
+$ rm testdata/hypercase/go/_top/script/loop.hypercase/out/evaluate/inputs  # delete the inputs of evaluate's hypercase, before which the input stops under ladder
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
@@ -127,21 +127,21 @@ $ go test  # cycle
     from the corpus type hypercase_test.Script, of testdata/script/, *hypercase_test.Parsed, which the morphism resolve consumes, is reached through the cycle resolve, back, so by more than one path:
           hypercase_test.Script → parse → *hypercase_test.Parsed
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.
-    No case runs until each type a test consumes is reached by one path.
+    No test runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # unreached
     the suite evaluate consumes *hypercase_test.Graph, which no registered corpus type reaches.
         Register the morphism that produces it, or the corpus type.
-    No case runs until each type a test consumes is reached by one path.
+    No test runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # fs-morphism
     the morphism parse-raw consumes fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.
         Declare a decl.Type for the archives' directory, and consume it.
-    No case runs until each type a test consumes is reached by one path.
+    No test runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]

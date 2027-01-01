@@ -1,4 +1,4 @@
-$ edit testdata/script/twice.txtar  # a gap marks shout's case
+$ edit testdata/script/twice.txtar  # a gap marks shout's hypercase
 # b's code drops shout
 $ go test ./b  # pkg-b-gone
     testdata/hypercase/go/b/registry.json differs from what the package registers (-committed +registered):

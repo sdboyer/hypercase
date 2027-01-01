@@ -212,7 +212,7 @@ $ go test  # chain
 FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar and its files  # restore it
-$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/import/error.txt  # import's case has an error committed
+$ edit testdata/hypercase/go/_top/export/prices.hypercase/out/import/error.txt  # import's hypercase has an error committed
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -223,7 +223,7 @@ $ go test  # chain
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has a committed error, out/import/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has a committed error, out/import/error.txt, which a normal run reads.
@@ -237,7 +237,7 @@ $ go test  # chain
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has a committed error, out/import/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has a committed error, out/import/error.txt, which a normal run reads.
@@ -247,7 +247,7 @@ $ go test  # chain
         out/parse/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has a committed error, out/import/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -255,7 +255,7 @@ $ go test  # chain
         out/resolve/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has a committed error, out/import/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
@@ -362,7 +362,7 @@ $ go test  # chain
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
@@ -378,7 +378,7 @@ $ go test  # chain
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
@@ -388,7 +388,7 @@ $ go test  # chain
         out/parse/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -396,7 +396,7 @@ $ go test  # chain
         out/resolve/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
@@ -503,7 +503,7 @@ $ go test  # chain
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "skipped by hand", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has the committed outcome "skipped by hand", in out/import/outcome.
@@ -519,7 +519,7 @@ $ go test  # chain
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "skipped by hand", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has the committed outcome "skipped by hand", in out/import/outcome.
@@ -529,7 +529,7 @@ $ go test  # chain
         out/parse/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has the committed outcome "skipped by hand", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -537,7 +537,7 @@ $ go test  # chain
         out/resolve/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has the committed outcome "skipped by hand", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
@@ -633,7 +633,7 @@ $ go test  # chain
 FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar and its files  # restore it
-$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's case has no committed outcome
+$ rm testdata/hypercase/go/_top/export/prices.hypercase/out/import/outcome  # import's hypercase has no committed outcome
 $ go test  # chain
     export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -644,7 +644,7 @@ $ go test  # chain
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/evaluate/inputs is recorded, and the input stopped at import, on evaluate's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/evaluate/values.txt is recorded, and the input stopped at import, on evaluate's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.
@@ -658,7 +658,7 @@ $ go test  # chain
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and the input stopped at import, on list's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.
@@ -668,7 +668,7 @@ $ go test  # chain
         out/parse/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/parse/inputs is recorded, and the input stopped at import, on parse's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -676,7 +676,7 @@ $ go test  # chain
         out/resolve/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/resolve/inputs is recorded, and the input stopped at import, on resolve's path, where the morphism has no committed outcome, out/import/outcome, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
@@ -880,7 +880,7 @@ $ go test  # chain
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped parse
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/evaluate/inputs is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
@@ -916,7 +916,7 @@ $ go test  # chain
         out/resolve/outcome differs (-golden +got):
         - passed
         + stopped parse
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the case, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. What it writes for the hypercase, if anything, is its run's.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose committed outcome and product a normal run reads. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.

@@ -98,12 +98,12 @@ $ go test  # perturbations
         out/echo/go/values.txt and out/echo/rust/values.txt differ (-go +rust):
         - a1 six
         + a1 seven
-        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
+        A test of one name is one test, which each language runs, so on each variant, the base included, its hypercases in every language commit the same files. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
     testdata/script/twice.txtar: script/twice/variant/doubled#echo/go and script/twice/variant/doubled#echo/rust commit different files.
         variant/doubled/out/echo/go/values.txt and variant/doubled/out/echo/rust/values.txt differ (-go +rust):
         - a1 twelve
         + a1 thirteen
-        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
+        A test of one name is one test, which each language runs, so on each variant, the base included, its hypercases in every language commit the same files. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
@@ -136,10 +136,10 @@ script/twice script/twice differs values.txt
 script/twice/variant/doubled script/twice/variant/doubled differs values.txt
 script/twice/perturbation/looped/go script/twice/perturbation/looped/rust agrees
 script/twice/perturbation/upper/go script/twice/perturbation/upper/rust agrees
-$ edit testdata/script/twice.txtar  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
-$ rm testdata/hypercase/go/_top/script/twice.hypercase/variant/doubled/out/echo/inputs  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
-$ rm testdata/hypercase/go/_top/script/twice.hypercase/variant/doubled/out/echo/outcome  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
-$ rm testdata/hypercase/go/_top/script/twice.hypercase/variant/doubled/out/echo/values.txt  # gaps mark the other language's case of the base, and this one's of doubled, which errs now, and whose files go
+$ edit testdata/script/twice.txtar  # gaps mark the other language's hypercase of the base, and this one's of doubled, which errs now, and whose files go
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/variant/doubled/out/echo/inputs  # gaps mark the other language's hypercase of the base, and this one's of doubled, which errs now, and whose files go
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/variant/doubled/out/echo/outcome  # gaps mark the other language's hypercase of the base, and this one's of doubled, which errs now, and whose files go
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/variant/doubled/out/echo/values.txt  # gaps mark the other language's hypercase of the base, and this one's of doubled, which errs now, and whose files go
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
@@ -203,7 +203,7 @@ $ go test  # perturbations
         perturbation/upper/go/out/echo/go/values.txt and perturbation/upper/rust/out/echo/rust/values.txt differ (-go +rust):
         - A1 SIX
         + A1 SEVEN
-        A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
+        A test of one name is one test, which each language runs, so on each variant, the base included, its hypercases in every language commit the same files. Fix the code of the language whose files are wrong, then run that language's update: go's is FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top, and rust's is FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps

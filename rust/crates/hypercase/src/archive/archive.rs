@@ -50,7 +50,7 @@ impl CheckedArchive {
 /// Parses an archive. txtar has no syntax errors, so parse always
 /// succeeds; [`Archive::check`] reports problems of the archive's form. An
 /// archive's file has only what people write, so the Archive parse returns
-/// has no case's out/ or via/ files, and
+/// has no hypercase's out/ or via/ files, and
 /// [`CheckedArchive::variants`] lists none of the perturbations' variants:
 /// [`snapshot::read_merged`](crate::snapshot::read_merged) reads the
 /// archive with them. Go: Parse, whose comment and sections share the bytes
@@ -101,8 +101,8 @@ impl Archive {
 
     /// Checks the archive's form. An archive with no problem of form comes
     /// back as a [`CheckedArchive`]; otherwise its problems come back, in
-    /// section order. An archive with a problem of form runs no cases, and
-    /// no update writes its cases' files. It takes each section's name
+    /// section order. An archive with a problem of form runs no hypercases, and
+    /// no update writes its hypercases' files. It takes each section's name
     /// apart with [`parse_member`], whose refusal is the section's problem,
     /// and refuses a section an update writes, which is a member of a packed
     /// file in a harness directory, under `testdata/hypercase/`, since an

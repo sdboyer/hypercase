@@ -189,12 +189,12 @@ func TestMerge(t *testing.T) {
 
 // TestReadDeclared: ReadDeclared merges the archive with the members of
 // the archive's packed files that each package's update writes, by the
-// registries: a case's files in the harness directory of the package that
+// registries: a hypercase's files in the harness directory of the package that
 // owns its test, a suite, a file morphism or a value morphism, whose
 // via/ only a file morphism's has, of the base and of each of the
 // archive's hand-written variants; and a perturbation's variant's input in
 // the harness directory of the package that owns the perturbation, whose
-// cases' files are their tests' owners'. It leaves out, by their packed
+// hypercases' files are their tests' owners'. It leaves out, by their packed
 // files' paths from the top and their names, every other member of the
 // archive's packed file in each harness directory, a member the layout has
 // no place for among them, and every member of the archive's packed file

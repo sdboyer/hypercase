@@ -2,24 +2,24 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Compares, across languages, what is one in every language that has it:
-//! a test of one name, which each language runs, so each of its cases
-//! commits the same files in every language, and a perturbation of one
-//! name, which makes the same variant of each input in every language. It
-//! is the cross-check hypercase has built in, which no registry lists. The
-//! root-package check fails a normal run on each difference it finds, and
-//! hypercase view shows each comparison's standing, both through this
-//! module, so the two agree on what it compares. Nothing here is
-//! harness-related.
+//! a test of one name, which each language runs, so on each variant
+//! its hypercases in every language commit the same files, and a
+//! perturbation of one name, which makes the same variant of each input in
+//! every language. It is the cross-check hypercase has built in, which no
+//! registry lists. The root-package check fails a normal run on each
+//! difference it finds, and hypercase view shows each comparison's
+//! standing, both through this module, so the two agree on what it
+//! compares. Nothing here is harness-related.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::archive::{
     Archive, DECLINED, DELETE, IN, InputId, InputKind, Member, OUT, TestId, VIA, variants,
 };
-use crate::internal::cases;
+use crate::internal::hypercases;
 use crate::internal::registry::{Corpus, CorpusPerturbation, Declared, Reg, Test};
 
-/// One file a side commits, by its top and its path: a case's
+/// One file a side commits, by its top and its path: a hypercase's
 /// `out/<test>/<lang>/<path>`, or its `via/<test>/<lang>/<path>`, a file
 /// morphism's product; or a variant's `in/<path>`, or its delete or
 /// declined section, whose path is "". Files order by their tops, then
@@ -31,7 +31,7 @@ pub struct File {
     pub path: String,
 }
 
-/// One language's side of a comparison: a case, of its input and its test,
+/// One language's side of a comparison: a hypercase, of its input and its test,
 /// or a perturbation's variant, of its input and the zero test. Go: Side.
 #[derive(Clone, Debug)]
 pub struct Side<'a> {
@@ -40,22 +40,22 @@ pub struct Side<'a> {
     /// The registry whose update writes the side: its test's owner's, or
     /// its perturbation's.
     pub reg: &'a Reg,
-    /// What the side commits that the comparison compares: a case's files
+    /// What the side commits that the comparison compares: a hypercase's files
     /// under `out/<test>/<lang>/`, its outcome, its inputs file and its
     /// declared outputs, and a file morphism's product; or a variant's in/
     /// tree, and its delete or declined section.
     pub files: BTreeMap<File, Vec<u8>>,
-    /// That the language's update has written the side: a case that commits
-    /// a file, or a variant that commits a section, its cases' sections
+    /// That the language's update has written the side: a hypercase that commits
+    /// a file, or a variant that commits a section, its hypercases' sections
     /// among them.
     pub written: bool,
-    /// That a gap marks the side's case, or its variant, or the
-    /// perturbation's variant the case is on, which says that language's
+    /// That a gap marks the side's hypercase, or its variant, or the
+    /// perturbation's variant the hypercase is on, which says that language's
     /// files are wrong, so the comparison leaves the side out.
     pub marked: bool,
-    /// Of a case's side, that the gap that marks it is its variant's: a gap
-    /// marks the perturbation's variant the case is on, and none marks the
-    /// case.
+    /// Of a hypercase's side, that the gap that marks it is its variant's: a gap
+    /// marks the perturbation's variant the hypercase is on, and none marks the
+    /// hypercase.
     pub by_variant: bool,
 }
 
@@ -88,7 +88,7 @@ impl Side<'_> {
 }
 
 /// What two or more languages each have of one thing that they make alike:
-/// a test's cases of one input, each language's on the base, or on one
+/// a test's hypercases of one input, each language's on the base, or on one
 /// hand-written variant, or on the variant its own perturbation of one name
 /// makes; or those variants themselves. Its sides are each language's, in
 /// the order of their owners' registries. Go: Comparison.
@@ -157,7 +157,7 @@ impl Comparison<'_> {
     /// side that commits a file, where the sides written that no gap marks,
     /// of one at least, each commit the same files as it. Another marked
     /// side settles nothing, so two languages may mark the same wrong
-    /// variant. A comparison of a test's cases has none, since a case's own
+    /// variant. A comparison of a test's hypercases has none, since a hypercase's own
     /// run judges its gap. Go: Comparison.Closed.
     pub fn closed(&self) -> Vec<usize> {
         let mut out = Vec::new();
@@ -184,7 +184,7 @@ impl Comparison<'_> {
 /// archive doesn't record. Go: VariantFiles.
 pub fn variant_files(a: &Archive, id: &InputId) -> BTreeMap<File, Vec<u8>> {
     let mut files = BTreeMap::new();
-    for (p, data) in cases::committed(a, &id.in_dir()) {
+    for (p, data) in hypercases::committed(a, &id.in_dir()) {
         files.insert(File { top: IN, path: p }, data);
     }
     for top in [DELETE, DECLINED] {
@@ -204,7 +204,7 @@ pub fn variant_files(a: &Archive, id: &InputId) -> BTreeMap<File, Vec<u8>> {
 /// The tests packages own over the corpus `c`, as the registries `d`
 /// declare them, by name, each name's in the order of their owners'
 /// registries. A name with two or more is a test that many languages run
-/// over the corpus, whose cases [`compare`] compares. Go: Tests.
+/// over the corpus, whose hypercases [`compare`] compares. Go: Tests.
 pub fn tests<'a>(d: &'a Declared, c: &Corpus) -> BTreeMap<&'a str, Vec<&'a Test>> {
     // each registry's place in the registries' order
     let order = |g: &Reg| {
@@ -226,34 +226,34 @@ pub fn tests<'a>(d: &'a Declared, c: &Corpus) -> BTreeMap<&'a str, Vec<&'a Test>
 /// The comparisons of the archive `a`, an input of the corpus `c`, as the
 /// registries `d` declare what runs over the corpus. A test of one name
 /// that two languages run over the corpus has a comparison for the base,
-/// and one for each hand-written variant, of every language's case of that
+/// and one for each hand-written variant, of every language's hypercase of that
 /// input. A perturbation of one name that two languages list for the
 /// corpus's type has a comparison of the variants each language's makes of
 /// the base, and one for each test of one name that two of those languages
-/// run, of each language's case on the variant its own perturbation makes.
+/// run, of each language's hypercase on the variant its own perturbation makes.
 /// The tests come by name, and the perturbations by name, the variants'
-/// comparison before their cases'.
+/// comparison before their hypercases'.
 ///
-/// A side is marked where a gap marks it, as [`cases::marks`] reads the
-/// archive's gaps: a case's where a gap marks the case, or the
-/// perturbation's variant the case is on, which says the variant is wrong,
-/// and with it what each of its cases commits; and a variant's where a gap
+/// A side is marked where a gap marks it, as [`hypercases::marks`] reads the
+/// archive's gaps: a hypercase's where a gap marks the hypercase, or the
+/// perturbation's variant the hypercase is on, which says the variant is wrong,
+/// and with it what each of its hypercases commits; and a variant's where a gap
 /// marks the variant. A gap marks a variant only where the archive records
 /// it, as [`variant_files`] reads it, as a normal run and the loader judge
 /// it. Go: Compare.
 pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Comparison<'a>> {
     let tests = tests(d, c);
-    let marks = cases::marks_of(a);
+    let marks = hypercases::marks_of(a);
     let has = |input: &InputId, test: TestId| {
-        marks.contains_key(&cases::Case {
+        marks.contains_key(&hypercases::Hypercase {
             input: input.clone(),
             test,
         })
     };
-    // Whether a gap marks the case of `test` on `input`, or, for the zero
+    // Whether a gap marks the hypercase of `test` on `input`, or, for the zero
     // test, the variant `input`; or marks `input`, a perturbation's variant
-    // the archive records, and so each case on it, which the second says of
-    // a case no gap marks itself.
+    // the archive records, and so each hypercase on it, which the second says of
+    // a hypercase no gap marks itself.
     let mark = |input: &InputId, test: &TestId| {
         let whole = has(input, TestId::ZERO) && !variant_files(a, input).is_empty();
         if test.is_zero() {
@@ -263,9 +263,10 @@ pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Compariso
         (own || whole, whole && !own)
     };
     let mut out = Vec::new();
-    // Adds the comparisons of the cases of each test that two languages
+    // Adds the comparisons of the hypercases of each test that two languages
     // run, each language's on the input `input_of` gives for it, if any.
-    let cases_of = |out: &mut Vec<Comparison<'a>>, input_of: &dyn Fn(&str) -> Option<InputId>| {
+    let hypercases_of = |out: &mut Vec<Comparison<'a>>,
+                         input_of: &dyn Fn(&str) -> Option<InputId>| {
         for ts in tests.values() {
             let mut sides = Vec::new();
             for t in ts {
@@ -273,11 +274,11 @@ pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Compariso
                     continue;
                 };
                 let mut files = BTreeMap::new();
-                for (p, data) in cases::committed(a, &input.out_dir(&t.id)) {
+                for (p, data) in hypercases::committed(a, &input.out_dir(&t.id)) {
                     files.insert(File { top: OUT, path: p }, data);
                 }
                 if t.morphism().is_some_and(|l| l.file) {
-                    for (p, data) in cases::committed(a, &input.via_dir(&t.id)) {
+                    for (p, data) in hypercases::committed(a, &input.via_dir(&t.id)) {
                         files.insert(File { top: VIA, path: p }, data);
                     }
                 }
@@ -297,10 +298,10 @@ pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Compariso
             }
         }
     };
-    cases_of(&mut out, &|_| Some(InputId::BASE));
+    hypercases_of(&mut out, &|_| Some(InputId::BASE));
     for v in variants(a) {
         if v.id.kind() == Some(InputKind::Variant) {
-            cases_of(&mut out, &|_| Some(v.id.clone()));
+            hypercases_of(&mut out, &|_| Some(v.id.clone()));
         }
     }
     for ps in d.perturbation_langs(c).values() {
@@ -314,13 +315,13 @@ pub fn compare<'a>(d: &'a Declared, c: &'a Corpus, a: &Archive) -> Vec<Compariso
                 test: TestId::default(),
                 reg: &q.owner,
                 files: variant_files(a, &q.id),
-                written: !cases::committed(a, &q.id.prefix()).is_empty(),
+                written: !hypercases::committed(a, &q.id.prefix()).is_empty(),
                 marked: mark(&q.id, &TestId::default()).0,
                 by_variant: false,
             })
             .collect();
         out.push(Comparison { sides });
-        cases_of(&mut out, &|lang| {
+        hypercases_of(&mut out, &|lang| {
             ps.iter()
                 .find(|q| q.id.lang() == lang)
                 .map(|q| q.id.clone())

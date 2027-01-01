@@ -8,7 +8,7 @@ use jenny::quote::quote_bytes;
 use super::{Name, valid_name};
 use crate::internal::utf8;
 
-/// The name of a case's outcome, in its test's directory:
+/// The name of a hypercase's outcome, in its test's directory:
 /// `out/<test>/<lang>/outcome`, and the same under a variant's prefix.
 pub const OUTCOME_FILE: &str = "outcome";
 
@@ -31,8 +31,8 @@ pub const STATES: [&str; 5] = [PASSED, FAILED, PANICKED, STOPPED, SKIPPED];
 const CODES_KEY: &str = "codes";
 const READS_KEY: &str = "reads";
 
-/// A case's outcome, as its outcome file holds it: the test's verdict on
-/// the case, with the codes of the error the case wrote and the flaws its
+/// A hypercase's outcome, as its outcome file holds it: the test's verdict on
+/// the hypercase, with the codes of the error the hypercase wrote and the flaws its
 /// input states that its test read. Each state carries exactly the parts
 /// its format gives it, so every Outcome is one an outcome file holds. Go:
 /// Outcome, a struct of State, Detail, Codes and Reads, whose Check reports
@@ -100,7 +100,7 @@ impl Outcome {
         }
     }
 
-    /// The codes of the error a passed or a failed case wrote.
+    /// The codes of the error a passed or a failed hypercase wrote.
     pub fn codes(&self) -> Option<&BTreeSet<Code>> {
         match self {
             Outcome::Passed { codes, .. } | Outcome::Failed { codes, .. } => Some(codes),
@@ -108,8 +108,8 @@ impl Outcome {
         }
     }
 
-    /// The flaws the case's input states that its test read: none for a
-    /// stopped or a skipped case, which ran nothing. A flaw the input
+    /// The flaws the hypercase's input states that its test read: none for a
+    /// stopped or a skipped hypercase, which ran nothing. A flaw the input
     /// doesn't state is none of them, whether or not the test read it.
     pub fn reads(&self) -> Option<&BTreeSet<Name>> {
         match self {

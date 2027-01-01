@@ -146,7 +146,7 @@ impl InputId {
         format!("{}{IN}/", self.prefix())
     }
 
-    /// What the names of the input's sections of a test's case start with:
+    /// What the names of the input's sections of a test's hypercase start with:
     /// `out/<test>/<lang>/`, after the input's prefix. Go: InputID.OutDir.
     pub fn out_dir(&self, test: &TestId) -> String {
         format!("{}{OUT}/{test}/", self.prefix())
@@ -166,14 +166,14 @@ impl InputId {
     }
 
     /// The member of the input that records the file at `p`, a path below a
-    /// test's directory, of the test's case: `out/<test>/<lang>/<p>`. Go:
+    /// test's directory, of the test's hypercase: `out/<test>/<lang>/<p>`. Go:
     /// InputID.Out.
     pub fn out(&self, test: &TestId, p: &str) -> Member {
         self.member(OUT, test, p)
     }
 
     /// The member of the input that records the file at `p`, a path in the
-    /// file morphism's product, of the morphism's case:
+    /// file morphism's product, of the morphism's hypercase:
     /// `via/<morphism>/<lang>/<tree>/<file>`. Go: InputID.Via.
     pub fn via(&self, morphism: &TestId, p: &str) -> Member {
         self.member(VIA, morphism, p)
@@ -197,7 +197,7 @@ impl InputId {
     }
 }
 
-/// The input's name, as a case's name and the report write it after its
+/// The input's name, as a hypercase's name and the report write it after its
 /// archive's name: "" for the base, `variant/<name>`, or
 /// `perturbation/<name>/<lang>`. Go: InputID.String.
 impl fmt::Display for InputId {
@@ -213,7 +213,7 @@ impl fmt::Display for InputId {
 }
 
 /// Why a name breaks the grammar of an archive's names, in words. Go: the
-/// errors of ParseInput, ParseMember and ParseCaseID.
+/// errors of ParseInput, ParseMember and ParseHypercaseID.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NameError {
     /// The name is no slash path, and so no file tree's, which
@@ -314,7 +314,7 @@ pub fn parse_perturbation_id(s: &str) -> Result<InputId, NameError> {
 
 /// A section's name, taken apart by the grammar of an archive's names: the
 /// input whose section it is, its top-level name among the input's
-/// sections, the test or morphism whose case it is part of, with the
+/// sections, the test or morphism whose hypercase it is part of, with the
 /// language that ran it, and the path below that. Only [`parse_member`] and
 /// [`InputId`]'s methods make one.
 ///
@@ -323,7 +323,7 @@ pub fn parse_perturbation_id(s: &str) -> Result<InputId, NameError> {
 /// optionally after `variant/<name>/` or `perturbation/<name>/<lang>/`. A
 /// hand-written variant has about and delete too, and a perturbation's
 /// variant has delete and declined, but none of flaws, properties and
-/// gaps. The hypercase that makes a perturbation's variant runs its cases,
+/// gaps. The hypercase that makes a perturbation's variant runs its hypercases,
 /// so the out/ and via/ sections under `perturbation/<name>/<lang>/` are of
 /// tests in that language. Go: Member.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -386,7 +386,7 @@ pub fn parse_member(name: &str) -> Result<Member, NameError> {
     };
     if m.input.kind == Some(InputKind::Perturbation) && m.test.lang != m.input.lang {
         return Err(grammar(format!(
-            "the hypercase that makes a perturbation's variant runs its cases, so a section under {} belongs to a test of {}, not of {}",
+            "the hypercase that makes a perturbation's variant runs its hypercases, so a section under {} belongs to a test of {}, not of {}",
             m.input.prefix(),
             m.input.lang,
             m.test.lang
@@ -518,7 +518,7 @@ impl Member {
         self.top
     }
 
-    /// The test whose case an `out/<test>/<lang>/…` member is part of, or
+    /// The test whose hypercase an `out/<test>/<lang>/…` member is part of, or
     /// the morphism whose product a `via/<morphism>/<lang>/…` member is a
     /// file of, and the zero TestId for any other member. Go: Member.Test.
     pub fn test(&self) -> &TestId {
@@ -660,7 +660,7 @@ impl TestId {
     }
 }
 
-/// The test as an archive's names and a case's address write it:
+/// The test as an archive's names and a hypercase's address write it:
 /// `<name>/<lang>`, or "" for the zero TestId. Go: TestID.String.
 impl fmt::Display for TestId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -698,30 +698,30 @@ pub fn parse_test_id(s: &str) -> Result<TestId, NameError> {
     Ok(TestId::new(name, lang))
 }
 
-/// A case's address, as a page's link names it: its input's corpus,
+/// A hypercase's address, as a page's link names it: its input's corpus,
 /// archive and name within the archive, then `#`, then its test and the
 /// language that ran it, as `sheet/twice/variant/cycle#resolve/rust`. One
 /// with no test addresses the input itself, `sheet/twice/variant/cycle`, as
-/// a case's name and a page's link to the input's view do. Only
-/// [`CaseId::new`] and [`parse_case_id`] make one.
+/// a hypercase's name and a page's link to the input's view do. Only
+/// [`HypercaseId::new`] and [`parse_hypercase_id`] make one.
 ///
 /// Addresses order by corpus, then archive, then input as [`InputId`]
 /// orders them, then test as [`TestId`] orders them: the fields' order. Go:
-/// CaseID.
+/// HypercaseID.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct CaseId {
+pub struct HypercaseId {
     corpus: String,
     archive: String,
     input: InputId,
     test: TestId,
 }
 
-impl CaseId {
-    /// The address of the case of `input` and `test` in the archive of the
+impl HypercaseId {
+    /// The address of the hypercase of `input` and `test` in the archive of the
     /// given name in the corpus, or, with the zero TestId, of the input. Go:
-    /// NewCaseID.
-    pub fn new(corpus: &str, archive: &str, input: &InputId, test: &TestId) -> CaseId {
-        CaseId {
+    /// NewHypercaseID.
+    pub fn new(corpus: &str, archive: &str, input: &InputId, test: &TestId) -> HypercaseId {
+        HypercaseId {
             corpus: corpus.to_owned(),
             archive: archive.to_owned(),
             input: input.clone(),
@@ -729,24 +729,24 @@ impl CaseId {
         }
     }
 
-    /// The directory of the case's corpus, `testdata/<corpus>/` under its
-    /// corpus root. Go: CaseID.Corpus.
+    /// The directory of the hypercase's corpus, `testdata/<corpus>/` under its
+    /// corpus root. Go: HypercaseID.Corpus.
     pub fn corpus(&self) -> &str {
         &self.corpus
     }
 
-    /// The name of the case's archive, less .txtar. Go: CaseID.Archive.
+    /// The name of the hypercase's archive, less .txtar. Go: HypercaseID.Archive.
     pub fn archive(&self) -> &str {
         &self.archive
     }
 
-    /// The case's input within its archive. Go: CaseID.Input.
+    /// The hypercase's input within its archive. Go: HypercaseID.Input.
     pub fn input(&self) -> &InputId {
         &self.input
     }
 
-    /// The case's test, or the zero TestId for an address of the input
-    /// itself. Go: CaseID.Test.
+    /// The hypercase's test, or the zero TestId for an address of the input
+    /// itself. Go: HypercaseID.Test.
     pub fn test(&self) -> &TestId {
         &self.test
     }
@@ -754,8 +754,8 @@ impl CaseId {
 
 /// The address: `<corpus>/<archive>`, then `/<input>` for a variant, then
 /// `#<test>/<lang>` unless it addresses the input itself. Go:
-/// CaseID.String.
-impl fmt::Display for CaseId {
+/// HypercaseID.String.
+impl fmt::Display for HypercaseId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}/{}", self.corpus, self.archive)?;
         if !self.input.is_base() {
@@ -768,13 +768,13 @@ impl fmt::Display for CaseId {
     }
 }
 
-/// Parses a case's address, as [`CaseId`]'s Display writes it: a corpus's
+/// Parses a hypercase's address, as [`HypercaseId`]'s Display writes it: a corpus's
 /// directory, a name [`valid_corpus_dir`] accepts, and an archive's name,
 /// one the naming rule accepts, the input's name within the archive, if not
 /// the base's, then `#` and the test, as [`parse_test_id`] takes it, unless
 /// it addresses the input itself. It refuses any other way of writing an
-/// address. Go: ParseCaseID.
-pub fn parse_case_id(s: &str) -> Result<CaseId, NameError> {
+/// address. Go: ParseHypercaseID.
+pub fn parse_hypercase_id(s: &str) -> Result<HypercaseId, NameError> {
     let (input, test_name) = match s.split_once('#') {
         Some((input, test)) => (input, Some(test)),
         None => (s, None),
@@ -783,26 +783,26 @@ pub fn parse_case_id(s: &str) -> Result<CaseId, NameError> {
     let (name, input) = cut(rest, "/");
     if !valid_corpus_dir(corpus) || !valid_name(name) {
         return Err(grammar(format!(
-            "{} is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each {NAME_RULE}, and no corpus's directory is {CHECKS_DIR} or {REGISTRIES_DIR}",
+            "{} is no address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each {NAME_RULE}, and no corpus's directory is {CHECKS_DIR} or {REGISTRIES_DIR}",
             quote(s)
         )));
     }
     let test = match test_name {
         Some(t) => parse_test_id(t).map_err(|err| {
             grammar(format!(
-                "{} is no case's address: a test follows #, and {err}",
+                "{} is no address: a test follows #, and {err}",
                 quote(s)
             ))
         })?,
         None => TestId::ZERO,
     };
     let id = parse_input(input)
-        .map_err(|err| grammar(format!("{} is no case's address: {err}", quote(s))))?;
-    let c = CaseId::new(corpus, name, &id, &test);
+        .map_err(|err| grammar(format!("{} is no address: {err}", quote(s))))?;
+    let c = HypercaseId::new(corpus, name, &id, &test);
     let written = c.to_string();
     if written != s {
         return Err(grammar(format!(
-            "{} is no case's address: the address of that case is {}",
+            "{} is no address: that address is written {}",
             quote(s),
             quote(&written)
         )));

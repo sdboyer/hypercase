@@ -12,14 +12,14 @@ func TestTwoTests(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "two-tests")
 	s.passes(s.normal("echo-shout"))
-	// A change to what one test writes fails only its case.
+	// A change to what one test writes fails only its hypercase.
 	twice := string(s.read("testdata/script/twice.txtar"))
 	s.write("testdata/script/twice.txtar", []byte(strings.Replace(twice, "-- in/shout/out/values.txt --\nA1 SIX\n", "-- in/shout/out/values.txt --\nA1 SEVEN\n", 1)), "shout now prints SEVEN")
 	s.fails(s.normal("echo-shout"), "--- PASS: TestCorpus/script/twice/echo", "--- FAIL: TestCorpus/script/twice/shout", "out/shout/values.txt differs")
 	s.done()
 }
 
-func TestGapMarksOneCase(t *testing.T) {
+func TestGapMarksOneHypercase(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "two-tests")
 	marked := string(s.read("testdata/script/gap.txtar"))
@@ -30,11 +30,11 @@ func TestGapMarksOneCase(t *testing.T) {
 		"--- FAIL: TestCorpus/script/gap/echo",
 		"out/echo/values.txt differs (-golden +got):",
 		"--- FAIL: TestCorpus/script/gap/shout",
-		`gaps, line 1, marks the case: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."`,
+		`gaps, line 1, marks the hypercase: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."`,
 	}
 	s.fails(s.normal("echo-shout"), want...)
-	// The update writes echo's case, and leaves shout's as committed.
-	s.fails(s.update("echo-shout"), `gaps, line 1, marks the case: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."`)
+	// The update writes echo's hypercase, and leaves shout's as committed.
+	s.fails(s.update("echo-shout"), `gaps, line 1, marks the hypercase: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."`)
 	s.catInput("testdata/script/gap.txtar")
 	s.bytesAre(harnessDir(".")+"script/gap.hypercase/out/echo/values.txt", "A1 7\n")
 	s.bytesAre(harnessDir(".")+"script/gap.hypercase/out/shout/values.txt", "A1 SIX!\n")
@@ -60,15 +60,15 @@ func TestProbes(t *testing.T) {
 	stale, no := s.read("testdata/script/stale.txtar"), s.read("testdata/script/no.txtar")
 	want := []string{
 		"--- PASS: TestCorpus/script/yes/echo",
-		// A skipped case isn't run, so its test can't fail: no states
+		// A skipped hypercase isn't run, so its test can't fail: no states
 		// circular, which echo's test reads, and echo didn't run to err.
 		"--- SKIP: TestCorpus/script/no/echo",
 		"echo's probe says the input isn't for it: already serves 4",
 		"--- FAIL: TestCorpus/script/noreason/echo",
 		"echo's probe said the input isn't for it, and gave no reason.\nFix the probe: when it says no, it says why.",
 		"out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas\nIf the suite should run on the input, fix the probe. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
-		"gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\nRemove the line, or fix the probe.",
-		"echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this case.",
+		"gaps, line 1, marks the hypercase, and echo's probe says the input isn't for it: no formulas\nRemove the line, or fix the probe.",
+		"echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this hypercase.",
 	}
 	panics := s.read("testdata/script/panics.txtar")
 	s.fails(s.normal("probe"), want...)
@@ -78,7 +78,7 @@ func TestProbes(t *testing.T) {
 	s.same("testdata/script/panics.txtar", panics)
 	// Marked as a known gap, a panic in a probe is recorded like one in a
 	// run, as error.txt.
-	s.write("testdata/script/panics.txtar", append(panics, "-- gaps --\necho/go The probe reads every cell. Waits on sheets#13.\n"...), "mark the case as a known gap")
+	s.write("testdata/script/panics.txtar", append(panics, "-- gaps --\necho/go The probe reads every cell. Waits on sheets#13.\n"...), "mark the hypercase as a known gap")
 	s.contains(s.update("probe"), "--- PASS: TestCorpus/script/panics/echo")
 	s.catInput("testdata/script/panics.txtar")
 	s.bytesAre(harnessDir(".")+"script/panics.hypercase/out/echo/error.txt", "probe overflow\n")
@@ -118,13 +118,13 @@ func TestAppliesToNoInput(t *testing.T) {
 	want := "the suite echo applies to no input: its probe says no to every input of script.\nA suite that applies to no input checks nothing. Add an input it applies to, or fix the probe."
 	s.fails(s.normal("probe"), "--- SKIP: TestCorpus/script/a/echo", "--- SKIP: TestCorpus/script/b/echo", want)
 	s.fails(s.update("probe"), want)
-	// With -run leaving a case out, the verdict isn't given.
+	// With -run leaving a hypercase out, the verdict isn't given.
 	r := s.normal("probe", "-test.run=TestCorpus/script/a/")
 	s.passes(r)
 	s.lacks(r, "applies to no input")
 
 	empty := newSandbox(t, "empty-corpus")
-	empty.fails(empty.normal("echo"), "the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose cases run.\nA suite that applies to no input checks nothing. Add an input it applies to.")
+	empty.fails(empty.normal("echo"), "the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.\nA suite that applies to no input checks nothing. Add an input it applies to.")
 	s.transcript.WriteString(empty.transcript.String())
 	s.done()
 }
@@ -138,11 +138,11 @@ func TestDeclaredOutputs(t *testing.T) {
 	}
 	want := []string{
 		"--- PASS: TestCorpus/script/declared/echo",
-		"out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.",
+		"out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this hypercase.",
 		"out/echo/stdout.txt, which holds what the run wrote to stdout, is not declared.",
 		"out/echo/stderr.txt, which holds what the run wrote to stderr, is not declared.",
 		"out/echo/error.txt, which holds the error the test wrote, is not declared.",
-		"out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this case.",
+		"out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this hypercase.",
 	}
 	r := s.normal("narrow")
 	s.fails(r, want...)
@@ -204,7 +204,7 @@ func TestRegistry(t *testing.T) {
 	lost := s.normal("echo-shout")
 	s.fails(lost, "testdata/hypercase/go/_top/registry.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
 	s.lacks(lost, "testdata/hypercase/go/_top can't be read")
-	// The registry holds what was registered, whichever cases -run selects.
+	// The registry holds what was registered, whichever hypercases -run selects.
 	s.passes(s.update("echo-shout", "-test.run=TestCorpus/script/twice/shout"))
 	s.same("testdata/hypercase/go/_top/registry.json", full)
 
@@ -226,7 +226,7 @@ func TestRegistry(t *testing.T) {
 	// A corpus check changes what the package registers too: the registry
 	// lists each by name, with its description, sorted by name.
 	s.fails(s.normal("echo-shout-checks"), "testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):",
-		"+       \"name\": \"cases\",\n        +       \"description\": \"Lists every case,", "+       \"name\": \"none\",\n        +       \"description\": \"Gives the findings it was declared with.\"")
+		"+       \"name\": \"hypercases\",\n        +       \"description\": \"Lists every hypercase,", "+       \"name\": \"none\",\n        +       \"description\": \"Gives the findings it was declared with.\"")
 	s.passes(s.update("echo-shout-checks"))
 	s.passes(s.normal("echo-shout-checks"))
 	s.cat("testdata/hypercase/go/_top/registry.json")

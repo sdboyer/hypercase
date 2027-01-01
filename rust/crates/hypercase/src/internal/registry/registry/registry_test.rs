@@ -550,7 +550,7 @@ fn parse_now() -> Registry {
                 vec![path("sheet", &["parse"])],
             ),
             // A product file's pattern may match error.txt: no product file
-            // is a case's error.txt.
+            // is a hypercase's error.txt.
             Morphism {
                 file: true,
                 product_files: vec![out("*", "A file.", INPUTS_FUNC)],
@@ -567,7 +567,7 @@ fn parse_now() -> Registry {
             description: "A cycle.".to_owned(),
         }],
         checks: Some(vec![
-            check("failed", "Lists the failed cases."),
+            check("failed", "Lists the failed hypercases."),
             check("codes", "Lists the codes."),
             Check {
                 hypothesis: Some(Hypothesis {

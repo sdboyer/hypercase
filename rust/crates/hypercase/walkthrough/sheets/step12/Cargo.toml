@@ -1,6 +1,6 @@
 [package]
 name = "step12"
-description = "Step 12 of the walkthrough: hypotheses, which relate the outcomes of many cases to a property of their inputs."
+description = "Step 12 of the walkthrough: hypotheses, which relate the outcomes of many hypercases to a property of their inputs."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -214,7 +214,7 @@ pub const REGISTRATION_SITE: Fact = Fact {
 /// a package's hypothesis reads, or the files a package's cross-check
 /// compares: `go test ./...` runs packages at once, and
 /// `cargo test --workspace` runs their test targets one after another, so
-/// a package whose tests run later writes its registry and its cases'
+/// a package whose tests run later writes its registry and its hypercases'
 /// files after this one reads them.
 pub const UPDATE_ORDER: Fact = Fact {
     go: "runs packages at once, so another package's update may yet write",
@@ -223,7 +223,7 @@ pub const UPDATE_ORDER: Fact = Fact {
 
 /// How the root's update runs its packages, as a message gives it for why
 /// [`LATER_UPDATES`] may yet write the registries a run refuses, or that
-/// keep a corpus check from its cases: [`UPDATE_ORDER`] without what
+/// keep a corpus check from its hypercases: [`UPDATE_ORDER`] without what
 /// follows from it.
 pub const UPDATE_RUNS: Fact = Fact {
     go: "runs packages at once",
@@ -231,7 +231,7 @@ pub const UPDATE_RUNS: Fact = Fact {
 };
 
 /// The updates that may yet write the registries a run refuses, or that
-/// keep a corpus check from its cases, as a message gives them after
+/// keep a corpus check from its hypercases, as a message gives them after
 /// [`UPDATE_RUNS`]: Go's packages' updates run at once, so any other
 /// package's may, and Rust's run one after another, so only a later
 /// package's may, as [`UPDATE_ORDER`] says it.

@@ -160,11 +160,11 @@ fn test_strip_regenerates() {
     });
 }
 
-/// list's test fails on prices, where a gap marks its case, which the update
+/// list's test fails on prices, where a gap marks its hypercase, which the update
 /// writes as a known gap. A known gap whose committed files differ from what
 /// the code now produces keeps them through strip and the update, and fails as
 /// a known gap. With --gaps, strip removes them, and the update writes what the
-/// code produces, as in the fresh copy. The gap stays, and the case it still
+/// code produces, as in the fresh copy. The gap stays, and the hypercase it still
 /// marks, whose test still fails, is a known gap again, with files that match.
 #[test]
 fn test_strip_gaps() {
@@ -172,7 +172,7 @@ fn test_strip_gaps() {
         let mut s = sandbox("TestStripGaps", "strip");
         s.edit(
             PRICES,
-            "a known gap marks list's case, whose test fails on prices, and only on prices",
+            "a known gap marks list's hypercase, whose test fails on prices, and only on prices",
             |a| {
                 insert(
                     "gaps",
@@ -215,7 +215,7 @@ fn test_strip_gaps() {
             "the committed files of list's known gap record an older behavior",
             set("out/list/rust/files.txt", "2 files\n"),
         );
-        let known = "gaps, line 1, marks the case: \"list/rust Lists one file too few. Waits on sheets#1.\"";
+        let known = "gaps, line 1, marks the hypercase: \"list/rust Lists one file too few. Waits on sheets#1.\"";
         let r = s.run("b", "strip-b", false, &[]);
         s.fails(&r, &[known]);
 
@@ -223,7 +223,7 @@ fn test_strip_gaps() {
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/export/prices.txtar: left the case list/rust, which the gap on line 1 of gaps marks; hypercase strip --test list/rust --gaps strips it, and list/rust's other marked cases\n"],
+            &["testdata/export/prices.txtar: left the hypercase list/rust, which the gap on line 1 of gaps marks; hypercase strip --test list/rust --gaps strips it, and list/rust's other marked hypercases\n"],
         );
         s.settle(&STRIP_MODULE);
         s.has_sections(PRICES, &[("out/list/rust/files.txt", "2 files\n")], &[]);
@@ -246,10 +246,10 @@ fn test_strip_gaps() {
 
 /// Files under via/ no file morphism makes in the root package's harness
 /// directory: via/nobody/…, of no test, and via/parse/…, of parse, a
-/// morphism whose product is a stage, whose case a gap marks. Each is a
+/// morphism whose product is a stage, whose hypercase a gap marks. Each is a
 /// stale entry, which a normal run fails on, naming the update, and which
-/// the update deletes. The gap keeps parse's case's files, its outcome
-/// among them, and not the via/, which is part of no case. Go:
+/// the update deletes. The gap keeps parse's hypercase's files, its outcome
+/// among them, and not the via/, which is part of no hypercase. Go:
 /// TestStaleViaKnownGap.
 #[test]
 fn test_stale_via_known_gap() {
@@ -257,7 +257,7 @@ fn test_stale_via_known_gap() {
         let mut s = sandbox("TestStaleViaKnownGap", "strip");
         s.edit(
             PRICES,
-            "a known gap in parse's case, whose test fails on prices and its louder variant",
+            "a known gap in parse's hypercase, whose test fails on prices and its louder variant",
             |a| mark_parse(a, false),
         );
         s.settle(&STRIP_MODULE);
@@ -306,7 +306,7 @@ fn test_stale_via_known_gap() {
 }
 
 /// Sets up TestStripDisagree and TestStripUntestedRegistry: a via/parse/…
-/// in the root package's harness directory, in parse's case, which a gap
+/// in the root package's harness directory, in parse's hypercase, which a gap
 /// marks, as in TestStaleViaKnownGap, and a registry at `reg`, a copy of
 /// ./b's, the registry of the package its harness directory's name gives,
 /// that records parse, which ./b uses, as a file morphism, where the root
@@ -315,7 +315,7 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     let mut s = sandbox(test, "strip");
     s.edit(
         PRICES,
-        "a known gap in parse's case, whose test fails on prices and its louder variant",
+        "a known gap in parse's hypercase, whose test fails on prices and its louder variant",
         |a| mark_parse(a, variant),
     );
     s.settle(&STRIP_MODULE);
@@ -337,14 +337,14 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     s.write(
         &format!("{}export/prices.hypercase/via/parse/quote/A1", rust_harness(".")),
         b"3\n",
-        "a product parse doesn't make, in parse's case, which a gap marks",
+        "a product parse doesn't make, in parse's hypercase, which a gap marks",
     );
     s
 }
 
 /// Makes parse's test fail on prices and on louder's variant of it, through
-/// the parse/errorf of import's product, and marks both cases with a known
-/// gap. With `variant`, it marks the hand-written variant doubled's case
+/// the parse/errorf of import's product, and marks both hypercases with a known
+/// gap. With `variant`, it marks the hand-written variant doubled's hypercase
 /// too, which inherits the instruction; without, doubled deletes it. Go:
 /// markParse.
 fn mark_parse(a: &mut archive::Archive, variant: bool) {
@@ -365,7 +365,7 @@ fn mark_parse(a: &mut archive::Archive, variant: bool) {
     }
 }
 
-/// The gap that marks parse's case. Go: viaGap.
+/// The gap that marks parse's hypercase. Go: viaGap.
 const VIA_GAP: &str = "parse/rust Parses every quote. Waits on sheets#2.\n";
 
 /// The base's gaps section [`mark_parse`] writes: [`VIA_GAP`], and its line
@@ -487,7 +487,7 @@ fn test_update_disagreeing_registries() {
 
 /// c, a package with no tests, has a harness directory whose registry
 /// records parse as a file morphism ([`via_disputed`]), and the
-/// hand-written variant doubled has a via/parse/… too, in its parse case,
+/// hand-written variant doubled has a via/parse/… too, in its parse hypercase,
 /// which its own gap marks. Every run refuses c's registry, saying to
 /// delete it, and strip, which reads every registry, refuses it too, and
 /// removes nothing. With c's harness directory deleted, the via/parse/…
@@ -503,7 +503,7 @@ fn test_strip_untested_registry() {
         s.write(
             &format!("{dir}variant/doubled/via/parse/quote/A1"),
             b"6\n",
-            "a product parse doesn't make, in the variant's parse case, which its gap marks",
+            "a product parse doesn't make, in the variant's parse hypercase, which its gap marks",
         );
         let r = s.normal("strip-a", &[]);
         s.fails(&r, &[&untested_refusal(&c)]);
@@ -610,8 +610,8 @@ fn test_stale_refused_names() {
 }
 
 /// An archive whose name breaks the naming rule, Bad.txtar, fails the run
-/// before any case runs, and hypercase strip refuses it in the same words,
-/// and removes nothing. Renamed, it is an archive, whose cases the update
+/// before any hypercase runs, and hypercase strip refuses it in the same words,
+/// and removes nothing. Renamed, it is an archive, whose hypercases the update
 /// writes. Go: TestStripRefusedArchive.
 #[test]
 fn test_strip_refused_archive() {
@@ -630,7 +630,7 @@ fn test_strip_refused_archive() {
         s.fails(
             &r,
             &[&format!(
-                "{refused}, so none of its cases run, and no update writes its files.\nRename the archive."
+                "{refused}, so no test runs on it, and no update writes its files.\nRename the archive."
             )],
         );
         s.lacks(&r, &["hypercase strip"]);
@@ -644,7 +644,7 @@ fn test_strip_refused_archive() {
         }
         s.contains(
             &r,
-            &[&format!("hypercase strip: {refused}, so none of its cases run, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.")],
+            &[&format!("hypercase strip: {refused}, so no test runs on it, and no update writes its files. Nothing was removed.\nRename the archive, then run hypercase strip again.")],
         );
         s.unchanged(&before);
 
@@ -657,7 +657,7 @@ fn test_strip_refused_archive() {
         let outcome = format!("{}export/copy.hypercase/out/parse/outcome", rust_harness("."));
         if !s.exists(&outcome) {
             s.error(format!(
-                "the update wrote no outcome of parse's case of {renamed}"
+                "the update wrote no outcome of parse's hypercase of {renamed}"
             ));
         }
         let r = s.normal("strip-a", &[]);
@@ -667,15 +667,15 @@ fn test_strip_refused_archive() {
 }
 
 /// import's jenny now fails on prices, an error on an export that states no
-/// flaw import reads, so import's test fails the case, and the case still
-/// has the files it wrote when its test passed. No update writes a case
+/// flaw import reads, so import's test fails the hypercase, and the hypercase still
+/// has the files it wrote when its test passed. No update writes a hypercase
 /// whose test fails, so the update leaves them. hypercase strip --test
 /// import/rust removes them, and the update then writes nothing for
-/// import's case: its outcome and product are gone. The cases past it, whose
+/// import's hypercase: its outcome and product are gone. The hypercases past it, whose
 /// committed outcomes the strip left, fail: parse's in the update, which
 /// writes nothing for them either, and evaluate's and list's in ./b; a
 /// normal run finds no committed outcome of import's. This is regeneration
-/// as it should be, a case, not a known gap: what an update writes depends
+/// as it should be, a hypercase, not a known gap: what an update writes depends
 /// only on the inputs and the code, and the code fails.
 #[test]
 fn test_strip_failing_morphism() {
@@ -701,7 +701,7 @@ fn test_strip_failing_morphism() {
         for name in ["out/import/rust/outcome", "via/import/rust/quote/A1"] {
             if a.section(name).is_some() {
                 s.error(format!(
-                    "the update wrote {name} for import's failing case:\n{}",
+                    "the update wrote {name} for import's failing hypercase:\n{}",
                     String::from_utf8_lossy(&a.format())
                 ));
             }
@@ -710,14 +710,14 @@ fn test_strip_failing_morphism() {
             &rs[0],
             &[
                 "import failed:\n  an error, and the input states none of unterminated: import: the generator's error\n",
-                "The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it.",
+                "The hypercase of the morphism import, on parse's path, has a problem, which that hypercase reports, in the package that owns it.",
             ],
         );
         s.fails(
             &rs[1],
             &[
-                "The case of the morphism import, on evaluate's path, has a problem",
-                "The case of the morphism import, on list's path, has a problem",
+                "The hypercase of the morphism import, on evaluate's path, has a problem",
+                "The hypercase of the morphism import, on list's path, has a problem",
             ],
         );
         let r = s.normal("strip-a", &[]);
@@ -866,7 +866,7 @@ const OUTCOME: &str = "testdata/hypercase/rust/_top/export/prices.hypercase/out/
 /// normal runs alone, and a write in the harness directory would go
 /// through such a link, outside it or in the link's place. So the update
 /// refuses at its start, the root package's and another's alike, whatever
-/// the link names and whatever the update has to write: a case's file, the
+/// the link names and whatever the update has to write: a hypercase's file, the
 /// package's registry, or nothing. It fails with the check's reason, and
 /// leaves the tree and the link's target as they were. A link in another
 /// package's harness directory is in no place the update writes, but a run
@@ -1174,7 +1174,7 @@ fn test_update_unread_testdata() {
 /// A Cargo.toml with a workspace table in a corpus's directory makes the
 /// directory a nested workspace's root to the walk the root-package check,
 /// hypercase strip and the update share, which skips it. It is no archive,
-/// so a run fails on it before any case runs, a normal run and an update,
+/// so a run fails on it before any hypercase runs, a normal run and an update,
 /// which writes nothing, and the check and strip refuse it as the run does.
 /// Go: TestGoModInCorpusDir, whose go.mod makes a nested module.
 #[test]

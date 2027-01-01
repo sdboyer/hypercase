@@ -4,7 +4,7 @@
 // archive, load its input back through its corpus type, extract an input
 // view to a directory, rewrite an archive's in/ sections, and read an
 // archive merged with what updates wrote for it, as the run reads it, with
-// the cases its gaps mark. What it writes reads back as the runner reads
+// the hypercases its gaps mark. What it writes reads back as the runner reads
 // it.
 //
 // Which real files make a good input is the project's to say, so the
@@ -33,8 +33,8 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
-	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/hooks"
+	"github.com/sdboyer/hypercase/internal/hypercases"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/subtree"
@@ -210,7 +210,7 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 	}
 	a := &archive.Archive{Sections: slices.Clone(sections)}
 	if ps := a.Check(); len(ps) > 0 {
-		return "", fmt.Errorf("the sections for the input %s have problems of form, so none of its cases would run:\n%s\nFix the sections.", name, problemList(ps))
+		return "", fmt.Errorf("the sections for the input %s have problems of form, so no test would run on it:\n%s\nFix the sections.", name, problemList(ps))
 	}
 	data, err := a.ReadBack()
 	if err != nil {
@@ -457,7 +457,7 @@ func checkPath(path string) (string, error) {
 }
 
 func formError(path string, ps []archive.Problem) error {
-	return fmt.Errorf("%s has problems of form, so none of its cases run:\n%s\nFix the archive by hand.", path, problemList(ps))
+	return fmt.Errorf("%s has problems of form, so no test runs on it:\n%s\nFix the archive by hand.", path, problemList(ps))
 }
 
 func problemList(ps []archive.Problem) string {
@@ -525,19 +525,19 @@ func Extract(path, variant, dir string) error {
 // with its packed files: the archive the root-package check, the corpus
 // checks and the report read. An archive's file has only what people
 // write, and so has what archive.Parse makes of it: each section an update
-// writes, a case's out/ and via/ files and a perturbation's variant's
+// writes, a hypercase's out/ and via/ files and a perturbation's variant's
 // in/, delete and declined, is a member of the archive's packed file,
 // testdata/hypercase/<lang>/<harness>/<corpus>/<archive>.hypercase at the
 // top of the repository, in the harness directory of the package whose
 // update writes it. ReadMerged puts each member back in its place, from
 // every harness directory whose package's update writes it, by the
 // registries, in every language, so that [archive.Archive.Section] finds a
-// case's committed files and [archive.Archive.Variants] lists each
+// hypercase's committed files and [archive.Archive.Variants] lists each
 // perturbation's variants, as if the archive had them. Each section's
 // bytes are the member's, exactly as the update wrote them: one may have
 // no final newline, lines shaped like txtar's markers, or bytes that
 // aren't UTF-8, which [archive.Archive.Format] doesn't write back as they
-// are. [Marks] says which of the archive's cases its gaps mark.
+// are. [Marks] says which of the archive's hypercases its gaps mark.
 //
 // c is as root.Find finds it, and path is an archive in a corpus's
 // directory under it, testdata/<corpus>/<name>.txtar: one whose directory
@@ -643,20 +643,20 @@ func ReadMerged(c root.Corpus, path string) (*archive.Archive, error) {
 	return subtree.ReadArchive(c.Dir(), corpus, name, corpusRoot(c).Named(), c.Module())
 }
 
-// A Case names a case of an archive by its input and its test, in the
-// language of the hypercase that ran it. A Case with the zero Test names a
+// A Hypercase names a hypercase of an archive by its input and its test, in the
+// language of the hypercase that ran it. A Hypercase with the zero Test names a
 // perturbation's variant itself, whose in/, delete and declined sections a
 // gap that names the variant, then *, marks.
-type Case struct {
+type Hypercase struct {
 	Input archive.InputID
 	Test  archive.TestID
 }
 
-// A Mark is the gap that marks a case, or a perturbation's variant.
+// A Mark is the gap that marks a hypercase, or a perturbation's variant.
 type Mark struct {
-	// Input is the input whose case it marks, or the variant it marks.
+	// Input is the input whose hypercase it marks, or the variant it marks.
 	Input archive.InputID
-	// Gaps is the section that has the gap: gaps, for the base's cases, a
+	// Gaps is the section that has the gap: gaps, for the base's hypercases, a
 	// perturbation's variant's, and a hand-written variant's that a
 	// variant/* gap marks, or variant/<name>/gaps, for a hand-written
 	// variant's that its own gap marks. Line is the gap's line number in
@@ -666,22 +666,22 @@ type Mark struct {
 	Text string
 }
 
-// Marks returns the cases the gaps of a, an archive ReadMerged reads, mark,
+// Marks returns the hypercases the gaps of a, an archive ReadMerged reads, mark,
 // with the gap that marks each, as a run reads them: the base's gaps mark
-// the base's cases and, by entries that name a perturbation, its
+// the base's hypercases and, by entries that name a perturbation, its
 // variant's, or the variant itself, for an entry whose test is *; a
 // hand-written variant's gaps mark its own. A variant/* gap of the base's
-// marks each hand-written variant's case of its test that the variant's
+// marks each hand-written variant's hypercase of its test that the variant's
 // own gaps don't mark, and whose committed failure file is the base's
-// case's, byte for byte, but for a case whose committed outcome says
-// panicked. A case with no committed failure file has none to match, so
+// hypercase's, byte for byte, but for a hypercase whose committed outcome says
+// panicked. A hypercase with no committed failure file has none to match, so
 // over an archive that isn't merged, which has none, a variant/* gap
 // marks nothing. The root-package check, the corpus checks, the report and
 // hypercase strip read the marks with the same code.
-func Marks(a *archive.Archive) map[Case]Mark {
-	m := map[Case]Mark{}
-	for c, mk := range cases.Marks(a) {
-		m[Case(c)] = Mark(mk)
+func Marks(a *archive.Archive) map[Hypercase]Mark {
+	m := map[Hypercase]Mark{}
+	for c, mk := range hypercases.Marks(a) {
+		m[Hypercase(c)] = Mark(mk)
 	}
 	return m
 }
@@ -853,7 +853,7 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 			next.Sections[i].Data = bytes.Clone(s.Data)
 		}
 		if ps := next.Check(); len(ps) > 0 {
-			return refuse(fmt.Errorf("%s would have problems of form once rewritten, so none of its cases would run:\n%s\nChange what the sections hold.", path, problemList(ps)))
+			return refuse(fmt.Errorf("%s would have problems of form once rewritten, so no test would run on it:\n%s\nChange what the sections hold.", path, problemList(ps)))
 		}
 		return next, nil
 	})

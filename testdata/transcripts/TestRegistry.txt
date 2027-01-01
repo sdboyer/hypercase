@@ -258,8 +258,8 @@ $ go test  # echo-shout-checks
         -   "checks": []
         +   "checks": [
         +     {
-        +       "name": "cases",
-        +       "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
+        +       "name": "hypercases",
+        +       "description": "Lists every hypercase, with its outcome, its test's entry, its input's flaws and its files.",
         +       "hypothesis": null,
         +       "crossCheck": null
         +     },
@@ -272,7 +272,7 @@ $ go test  # echo-shout-checks
         +   ]
           }
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, has no golden.
+    testdata/hypercase/go/_top/checks/hypercases.txt, the corpus check hypercases's findings, has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     testdata/hypercase/go/_top/checks/none.txt, the corpus check none's findings, has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -282,7 +282,7 @@ $ go test  # echo-shout-checks
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
         --- FAIL: TestCorpus/checks/none
 FAIL
 [exit 1]
@@ -294,7 +294,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout-checks
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/none
 PASS
 $ go test  # echo-shout-checks
@@ -304,7 +304,7 @@ $ go test  # echo-shout-checks
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/none
 PASS
 $ cat testdata/hypercase/go/_top/registry.json
@@ -452,8 +452,8 @@ $ cat testdata/hypercase/go/_top/registry.json
   ],
   "checks": [
     {
-      "name": "cases",
-      "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
+      "name": "hypercases",
+      "description": "Lists every hypercase, with its outcome, its test's entry, its input's flaws and its files.",
       "hypothesis": null,
       "crossCheck": null
     },

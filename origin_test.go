@@ -58,7 +58,7 @@ var ownSection = map[string]map[string]string{
 	kindCommitted: {inherited: "in/", replaced: "perturbation/t/in/", same: "perturbation/t/in/", added: "perturbation/t/in/"},
 }
 
-// TestOrigins: the origin of the value a case reads names, for each file
+// TestOrigins: the origin of the value a hypercase reads names, for each file
 // of the view the value comes from, the section the archive commits it
 // in: where a normal run reads it, and where an update writes it. It is
 // generated over every kind of input, every status of a path against the
@@ -249,7 +249,7 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*morphism]*cor
 	return got
 }
 
-// TestRangeGrid: a range of a case's input view holds when its Path names
+// TestRangeGrid: a range of a hypercase's input view holds when its Path names
 // a file of the view and it is the whole file, Start and End both 0, or
 // lines of it, from 1, End at or after Start and at or before the last.
 // Otherwise its fault is the first of: no path, an invalid path, a

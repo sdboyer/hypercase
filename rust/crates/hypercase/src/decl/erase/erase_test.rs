@@ -63,8 +63,8 @@ fn doubled() -> Perturbation<Sheet> {
     }
 }
 
-/// A corpus type's erased form makes a case of the type from an input view,
-/// and erases its perturbations, whose probe and jenny receive that case.
+/// A corpus type's erased form makes a value of the type from an input view,
+/// and erases its perturbations, whose probe and jenny receive that value.
 #[test]
 fn test_erased_type() {
     let t = Type {
@@ -79,8 +79,8 @@ fn test_erased_type() {
     );
     assert_eq!(t.type_id, TypeId::of::<Sheet>());
     assert_eq!(t.type_name, type_name::<Sheet>());
-    let case = (t.new)(view(&[("sheet/A1", "1\n")]));
-    let sheet = case.downcast_ref::<Sheet>().expect("a case of the type");
+    let value = (t.new)(view(&[("sheet/A1", "1\n")]));
+    let sheet = value.downcast_ref::<Sheet>().expect("a value of the type");
     assert_eq!(sheet.view().read_file("sheet/A1").unwrap(), b"1\n");
 
     let [tr] = &t.perturbations[..] else {

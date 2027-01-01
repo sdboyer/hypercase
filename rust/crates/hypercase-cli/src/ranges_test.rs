@@ -14,7 +14,7 @@ use crate::page_test::{change, holds, lacks, matrix_row, section};
 use crate::ranks_test::problems_text;
 
 /// A workspace as [`module`](crate::main_test::module) makes one, with the
-/// archives as they are given: a case has the inputs file it is given, or
+/// archives as they are given: a hypercase has the inputs file it is given, or
 /// none. Go: rangesModule.
 pub(crate) fn ranges_module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
@@ -28,19 +28,19 @@ pub(crate) fn ranges_module(archives: &[(&str, &str)]) -> BTreeMap<String, Strin
     files
 }
 
-/// Go: TestRangesRank. A case whose files are the same and whose inputs
+/// Go: TestRangesRank. A hypercase whose files are the same and whose inputs
 /// file differs, byte for byte, ranks ranges changed, after bytes changed.
 /// Under a file both revisions map, the lines of its map that only one has
 /// are listed, A's marked - and B's +, whether its bytes changed or not,
-/// and in a case of any rank; an added or removed file lists none. The
+/// and in a hypercase of any rank; an added or removed file lists none. The
 /// inputs file is never listed as a file. What the report can't read is a
-/// problem at its revision: an inputs file that doesn't parse, whose case
-/// ranks on its bytes and lists no ranges; a case that ran with none; one
-/// beside a case that didn't run, whose maps it shows none of; a file it
-/// maps that the case lacks; and a file of the case it doesn't map, but its
+/// problem at its revision: an inputs file that doesn't parse, whose hypercase
+/// ranks on its bytes and lists no ranges; a hypercase that ran with none; one
+/// beside a hypercase that didn't run, whose maps it shows none of; a file it
+/// maps that the hypercase lacks; and a file of the hypercase it doesn't map, but its
 /// failure file, which no inputs file maps. A product the report leaves out
-/// is a problem, and its maps are neither files the case lacks nor
-/// compared: a change to them alone ranks no case.
+/// is a problem, and its maps are neither files the hypercase lacks nor
+/// compared: a change to them alone ranks no hypercase.
 #[test]
 fn test_ranges_rank() {
     const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
@@ -53,13 +53,13 @@ fn test_ranges_rank() {
     const X: &str = "testdata/sheet/x.txtar, out/calc/";
     let no_inputs = |state: &str| {
         format!(
-            "{X}: the case is {state}, and has no inputs file, which every case that ran has. So the report shows no ranges for its files."
+            "{X}: the hypercase is {state}, and has no inputs file, which every hypercase that ran has. So the report shows no ranges for its files."
         )
     };
     // A product of calc, which no registry declares a file morphism, in
     // the harness directory, where no update writes it.
     const PRODUCT: &str = "-- via/calc/go/sheet/A1 --\n4\n";
-    const LEFT_OUT: &str = "testdata/hypercase/go/_top/sheet/x.hypercase/via/calc/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.";
+    const LEFT_OUT: &str = "testdata/hypercase/go/_top/sheet/x.hypercase/via/calc/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its hypercase's product. Delete it, or run hypercase strip, which removes it.";
     let product_map = |stdout: &str, via: &str| {
         inputs(&format!(
             "stdout.txt\n  {stdout}\nvia/calc/sheet/A1\n  {via}\n"
@@ -82,10 +82,10 @@ fn test_ranges_rank() {
         text: none(),
     };
     let didnt_run = format!(
-        "{X}inputs: the case is skipped, and a case that didn't run has no inputs file, so the report shows no ranges from it."
+        "{X}inputs: the hypercase is skipped, and a hypercase that didn't run has no inputs file, so the report shows no ranges from it."
     );
-    let no_case = format!(
-        "{X}: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here."
+    let no_hypercase = format!(
+        "{X}: the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here."
     );
     let table = vec![
         case(
@@ -192,7 +192,7 @@ fn test_ranges_rank() {
             text: [
                 String::new(),
                 format!(
-                    "{X}inputs: the inputs file can't be read: it isn't as Format writes it: its files, or a file's ranges, are out of order, or two of a file's ranges are one. So the report shows no ranges for the case's files."
+                    "{X}inputs: the inputs file can't be read: it isn't as Format writes it: its files, or a file's ranges, are out of order, or two of a file's ranges are one. So the report shows no ranges for the hypercase's files."
                 ),
             ],
             ..case(
@@ -208,11 +208,11 @@ fn test_ranges_rank() {
             text: [
                 String::new(),
                 format!(
-                    "{X}inputs: the inputs file maps values.txt, and the case has no such file."
+                    "{X}inputs: the inputs file maps values.txt, and the hypercase has no such file."
                 ),
             ],
             ..case(
-                "a file the map names and the case lacks",
+                "a file the map names and the hypercase lacks",
                 HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
                 HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\nvalues.txt\n") + &passed("1"),
                 "ranges changed\n  sheet/x calc/go: passed\n",
@@ -222,11 +222,11 @@ fn test_ranges_rank() {
             text: [
                 String::new(),
                 format!(
-                    "{X}inputs: the inputs file doesn't map stdout.txt, a file of the case, so the report shows no ranges for it."
+                    "{X}inputs: the inputs file doesn't map stdout.txt, a file of the hypercase, so the report shows no ranges for it."
                 ),
             ],
             ..case(
-                "a file of the case the map doesn't name",
+                "a file of the hypercase the map doesn't name",
                 HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
                 HEAD.to_owned() + &inputs("") + &passed("2"),
                 "bytes changed\n  sheet/x calc/go: passed\n    stdout.txt changed\n",
@@ -241,7 +241,7 @@ fn test_ranges_rank() {
         Case {
             text: [didnt_run.clone(), didnt_run],
             ..case(
-                "an inputs file beside a case that didn't run",
+                "an inputs file beside a hypercase that didn't run",
                 HEAD.to_owned()
                     + &inputs("stdout.txt\n  in/sheet/A1\n")
                     + "-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/stdout.txt --\n1\n",
@@ -252,9 +252,9 @@ fn test_ranges_rank() {
             )
         },
         Case {
-            text: [no_case.clone(), no_case],
+            text: [no_hypercase.clone(), no_hypercase],
             ..case(
-                "an inputs file with no outcome file is no case's",
+                "an inputs file with no outcome file is no hypercase's",
                 HEAD.to_owned() + &inputs(""),
                 HEAD.to_owned() + &inputs("stdout.txt\n"),
                 "",
@@ -286,14 +286,14 @@ fn test_ranges_rank() {
     }));
 }
 
-/// Go: TestRangesNoProbeSkipped. A case whose outcome says skipped, in a
-/// test that skips no case (evaluate, whose suite records no probe), is one
-/// the run runs, so the report reads its inputs file as a case's that ran,
+/// Go: TestRangesNoProbeSkipped. A hypercase whose outcome says skipped, in a
+/// test that skips no hypercase (evaluate, whose suite records no probe), is one
+/// the run runs, so the report reads its inputs file as a hypercase's that ran,
 /// and shows its ranges, and records a problem where it has none, saying
 /// why the run runs it.
 #[test]
 fn test_ranges_no_probe_skipped() {
-    const HEAD: &str = "A case.\n-- in/sheet/A1 --\n1\n";
+    const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
     let skipped = |inputs: &str, stdout: &str| {
         let inputs = if inputs.is_empty() {
             String::new()
@@ -304,7 +304,7 @@ fn test_ranges_no_probe_skipped() {
             "{HEAD}{inputs}-- out/evaluate/go/outcome --\nskipped no formulas\n-- out/evaluate/go/stdout.txt --\n{stdout}\n"
         )
     };
-    const NONE: &str = "testdata/sheet/x.txtar, out/evaluate/: the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the report shows no ranges for its files.";
+    const NONE: &str = "testdata/sheet/x.txtar, out/evaluate/: the hypercase is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every hypercase a run runs has. So the report shows no ranges for its files.";
     let table = [
         (
             "its inputs file, read",
@@ -337,13 +337,13 @@ fn test_ranges_no_probe_skipped() {
 }
 
 /// Go: TestRangesPage. The page ranks a change to ranges alone under its
-/// own heading, marks the case so in the matrix, and lists under each file
+/// own heading, marks the hypercase so in the matrix, and lists under each file
 /// what changed in its map, after the file's diff where its bytes changed
 /// too.
 #[test]
 fn test_ranges_page() {
     const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
-    let kase = |lines: &str, stdout: &str| {
+    let hc = |lines: &str, stdout: &str| {
         format!(
             "{HEAD}-- out/calc/go/inputs --\nstdout.txt\n{lines}-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n{stdout}\n"
         )
@@ -353,12 +353,12 @@ fn test_ranges_page() {
         &g,
         &[
             ranges_module(&[
-                ("r", &kase("  in/sheet/A1\n", "1")),
-                ("s", &kase("  in/sheet/A1\n", "1")),
+                ("r", &hc("  in/sheet/A1\n", "1")),
+                ("s", &hc("  in/sheet/A1\n", "1")),
             ]),
             ranges_module(&[
-                ("r", &kase("  in/sheet/A1:1-1\n", "1")),
-                ("s", &kase("  all inputs\n", "2")),
+                ("r", &hc("  in/sheet/A1:1-1\n", "1")),
+                ("s", &hc("  all inputs\n", "2")),
             ]),
         ],
     );
@@ -391,21 +391,21 @@ fn test_ranges_page() {
             r#"<details class="inputs">"#
         )],
     );
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/r");
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/r");
     holds(
         "r's calc",
-        cases[0],
+        hypercases[0],
         &[
-            r#"class="case s-passed ranges-changed""#,
+            r#"class="hypercase s-passed ranges-changed""#,
             r#"<span class="badge">ranges changed</span>"#,
         ],
     );
     lacks("the page", &page, &["<code>inputs</code>"]);
 }
 
-/// Go: TestRangesGenerated. Over every pair of generated states of a case,
+/// Go: TestRangesGenerated. Over every pair of generated states of a hypercase,
 /// each an outcome, its one file's bytes and that file's reverse map, the
-/// case ranks outcome changed where its outcome differs, bytes changed
+/// hypercase ranks outcome changed where its outcome differs, bytes changed
 /// where only its file does, ranges changed where only its inputs file
 /// does, and is no change otherwise; and its file lists the lines of its
 /// map that only one revision's holds, A's marked - and B's +, whenever

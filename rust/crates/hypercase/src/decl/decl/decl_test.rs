@@ -65,8 +65,8 @@ fn test_issue_link_refusals() {
 
 /// An InputFault gives its err's text, formatted with the flags given, and
 /// its source is err. One whose err's text is empty, or only space, says it
-/// gives no reason, so the note of a case whose error is the fault doesn't
-/// end at "can't be judged:". Go: TestInputFault, whose nil cases Rust
+/// gives no reason, so the note of a hypercase whose error is the fault doesn't
+/// end at "can't be judged:". Go: TestInputFault, whose nil hypercases Rust
 /// can't make.
 #[test]
 fn test_input_fault() {

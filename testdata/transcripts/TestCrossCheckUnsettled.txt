@@ -1,6 +1,6 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the cross-check same-values can't be checked yet: it names the test shout, and no test of that name has a case of an input under the corpus root.
+    the cross-check same-values can't be checked yet: it names the test shout, and no test of that name has a hypercase of an input under the corpus root.
         Name a test that a package under the corpus root registers.
         The module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.
 --- PASS: TestCorpus
@@ -11,7 +11,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks-a
         --- SKIP: TestCorpus/checks/same-values
 PASS
 $ go test  # cross-checks-a
-    the cross-check same-values fails: it names the test shout, and no test of that name has a case of an input under the corpus root.
+    the cross-check same-values fails: it names the test shout, and no test of that name has a hypercase of an input under the corpus root.
         Name a test that a package under the corpus root registers.
         An update writes no findings.
 --- FAIL: TestCorpus
@@ -51,7 +51,7 @@ $ edit testdata/script/agrees.txtar  # echo now prints 7 for A1
 $ edit testdata/script/agrees.txtar  # shout now prints 7 for A1
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the cross-check same-values can't be checked yet: echo and shout don't give the same files for 1 of the 1 inputs they have cases of.
+    the cross-check same-values can't be checked yet: echo and shout don't give the same files for 1 of the 1 inputs they have hypercases of.
         script/agrees: values.txt differs (-echo +shout):
         - A1 7
         + A1 6
@@ -65,7 +65,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks-a
         --- SKIP: TestCorpus/checks/same-values
 PASS
 $ go test  # cross-checks-a
-    the cross-check same-values fails: echo and shout don't give the same files for 1 of the 1 inputs they have cases of.
+    the cross-check same-values fails: echo and shout don't give the same files for 1 of the 1 inputs they have hypercases of.
         script/agrees: values.txt differs (-echo +shout):
         - A1 7
         + A1 6

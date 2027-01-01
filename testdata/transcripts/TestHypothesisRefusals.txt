@@ -27,11 +27,11 @@ panic: hypercase: the hypothesis circular has a prediction whose test, "", is no
 [stack]
 [exit 2]
 $ go test  # hyp-test-twice
-panic: hypercase: the hypothesis circular has two predictions of resolve. Give it one Prediction per test, with all it predicts of that test's cases.
+panic: hypercase: the hypothesis circular has two predictions of resolve. Give it one Prediction per test, with all it predicts of that test's hypercases.
 [stack]
 [exit 2]
 $ go test  # hyp-predicts-none
-panic: hypercase: the hypothesis circular's prediction of resolve predicts nothing. Give it the outcome of a P input's case, of an anti-P input's, or SameOutcome.
+panic: hypercase: the hypothesis circular's prediction of resolve predicts nothing. Give it the outcome of a P input's hypercase, of an anti-P input's, or SameOutcome.
 [stack]
 [exit 2]
 $ go test  # hyp-no-outcome
@@ -43,7 +43,7 @@ panic: hypercase: the hypothesis circular's prediction of resolve has the AntiP 
 [stack]
 [exit 2]
 $ go test  # hyp-contradicts
-panic: hypercase: the hypothesis circular's prediction of format predicts "passed" of a P input's case and "skipped no formulas" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.
+panic: hypercase: the hypothesis circular's prediction of format predicts "passed" of a P input's hypercase and "skipped no formulas" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.
 [stack]
 [exit 2]
 $ go test  # hyp-twice

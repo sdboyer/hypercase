@@ -22,7 +22,7 @@ fn test_ladder() {
         for a in ["fine", "stray", "loop", "both", "noisy"] {
             s.cat_input(&format!("testdata/script/{a}.txtar"));
         }
-        // A morphism's case records its function's error once, and its
+        // A morphism's hypercase records its function's error once, and its
         // stderr.
         s.has_sections(
             "testdata/script/stray.txtar",
@@ -93,7 +93,7 @@ fn test_ladder() {
                 "script/stray: the input stopped at parse, on format's path, where the morphism returned an error",
                 "script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error",
                 "script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
-                // The input stopped before it, so resolve's case isn't
+                // The input stopped before it, so resolve's hypercase isn't
                 // checked for the error both states.
                 "script/both: the input stopped at parse, on resolve's path, where the morphism returned an error",
             ],
@@ -107,9 +107,9 @@ fn test_ladder() {
     });
 }
 
-/// The tests of script/fine whose cases the run reached, in the order
+/// The tests of script/fine whose hypercases the run reached, in the order
 /// they ran, with their statuses.
-fn fine_cases(r: &Run) -> Vec<(String, Status)> {
+fn fine_hypercases(r: &Run) -> Vec<(String, Status)> {
     r.records
         .results
         .iter()
@@ -118,37 +118,37 @@ fn fine_cases(r: &Run) -> Vec<(String, Status)> {
         .collect()
 }
 
-/// Checks the run reached the cases of script/fine in the order of
+/// Checks the run reached the hypercases of script/fine in the order of
 /// `tests`, each passing.
 fn ran_in_order(s: &mut Sandbox, r: &Run, tests: &[&str]) {
     let want: Vec<(String, Status)> = tests
         .iter()
         .map(|c| (c.to_string(), Status::Pass))
         .collect();
-    let got = fine_cases(r);
+    let got = fine_hypercases(r);
     if got != want {
         s.error(format!(
-            "the cases of script/fine ran as {got:?}, and should run as {want:?}"
+            "the hypercases of script/fine ran as {got:?}, and should run as {want:?}"
         ));
     }
 }
 
-/// An input's cases run in test-name order, whatever order they were
+/// An input's hypercases run in test-name order, whatever order they were
 /// registered in, and each morphism's function runs once per input, when
-/// the first case that needs its product runs.
+/// the first hypercase that needs its product runs.
 #[test]
-fn test_case_order() {
-    run("TestCaseOrder", || {
-        let mut s = sandbox("TestCaseOrder", "ladder");
+fn test_hypercase_order() {
+    run("TestHypercaseOrder", || {
+        let mut s = sandbox("TestHypercaseOrder", "ladder");
         let r = s.update("ladder", &[]);
         s.passes(&r);
-        let cases = ["calc", "evaluate", "format", "parse", "resolve"];
+        let hypercases = ["calc", "evaluate", "format", "parse", "resolve"];
         let ran = "what ran, in order:\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine";
         for reg in ["ladder", "ladder-shuffled"] {
             let r = s.normal(reg, &["script/fine/"]);
             s.passes(&r);
             s.contains(&r, &[ran]);
-            ran_in_order(&mut s, &r, &cases);
+            ran_in_order(&mut s, &r, &hypercases);
         }
         // The internal switch runs them in reverse.
         let reverse = format!("{REVERSE_ENV}=1");
@@ -168,7 +168,7 @@ fn test_case_order() {
 }
 
 /// The self-test corpus, updated in test-name order and in reverse,
-/// gives every case the same bytes. A suite that changes the product it
+/// gives every hypercase the same bytes. A suite that changes the product it
 /// shares makes them differ.
 #[test]
 fn test_two_orders() {
@@ -228,8 +228,8 @@ fn test_two_orders() {
     });
 }
 
-/// A morphism's test judges its case as a suite's does, and a case before
-/// which the input stopped runs no test. The update writes no case whose
+/// A morphism's test judges its hypercase as a suite's does, and a hypercase before
+/// which the input stopped runs no test. The update writes no hypercase whose
 /// test fails or panics, but one a gap marks.
 #[test]
 fn test_morphism_errors() {
@@ -241,12 +241,12 @@ fn test_morphism_errors() {
         let orphan = s.files_of("testdata/script/stopped-orphan.txtar");
         let unstated_files = s.files_of("testdata/script/unstated.txtar");
         let panics_files = s.files_of("testdata/script/panics.txtar");
-        let unstated = "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this case.";
-        let quiet = "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this case.";
-        let stopped_gap = "gaps, line 1, marks the case, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it, so the case runs nothing.\nRemove the line, or fix the morphism or the input.";
-        let stopped_orphan = "out/evaluate/values.txt is recorded, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it.\nIf the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+        let unstated = "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this hypercase.";
+        let quiet = "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this hypercase.";
+        let stopped_gap = "gaps, line 1, marks the hypercase, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it, so the hypercase runs nothing.\nRemove the line, or fix the morphism or the input.";
+        let stopped_orphan = "out/evaluate/values.txt is recorded, and the input stopped at resolve, on evaluate's path, where the morphism has no product for it.\nIf the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
         let panics =
-            "parse panicked: parse: boom\nFix the code. An update writes nothing for this case.";
+            "parse panicked: parse: boom\nFix the code. An update writes nothing for this hypercase.";
         for update in [false, true] {
             let r = s.run("", "ladder", update, &[]);
             s.fails(
@@ -265,8 +265,8 @@ fn test_morphism_errors() {
             s.none_below(&r, "script/gapped", Status::Fail);
             s.none_below(&r, "script/panics-gapped", Status::Fail);
         }
-        // The update writes nothing of the cases that fail or panic, keeps the
-        // known gaps' files, and leaves the orphan of the case before which
+        // The update writes nothing of the hypercases that fail or panic, keeps the
+        // known gaps' files, and leaves the orphan of the hypercase before which
         // the input stopped in place.
         s.same_files("testdata/script/unstated.txtar", &unstated_files);
         s.same_files("testdata/script/panics.txtar", &panics_files);
@@ -289,7 +289,7 @@ fn test_morphism_errors() {
         );
         for update in [false, true] {
             let r = s.run("", "ladder", update, &["gapped/"]);
-            s.fails(&r, &["gaps, line 1, marks the case: \""]);
+            s.fails(&r, &["gaps, line 1, marks the hypercase: \""]);
         }
         s.done();
     });
@@ -308,8 +308,8 @@ fn test_render_error() {
             s.fails(
                 &r,
                 &[
-                    "The project's RenderError panicked on parse's error: render: boom\nFix RenderError. An update writes nothing for this case.",
-                    "The project's RenderError returned \"rendered: A1: not a number\" for parse's error, which doesn't end with a newline.\nIts output must end with a newline: fix RenderError. An update writes nothing for this case.",
+                    "The project's RenderError panicked on parse's error: render: boom\nFix RenderError. An update writes nothing for this hypercase.",
+                    "The project's RenderError returned \"rendered: A1: not a number\" for parse's error, which doesn't end with a newline.\nIts output must end with a newline: fix RenderError. An update writes nothing for this hypercase.",
                 ],
             );
             s.result(&r, "script/quoted/parse", Status::Pass);
@@ -349,27 +349,27 @@ fn test_render_error() {
     });
 }
 
-/// An error that is a decl::InputFault, itself or wrapped, says the case's
+/// An error that is a decl::InputFault, itself or wrapped, says the hypercase's
 /// input can't be judged, whether a morphism returns it or a suite's test
-/// writes it. The case fails with a note that quotes the error and says to
-/// fix the input, in every run, whatever flaws the input states and whether
-/// or not a gap marks it, and no note of the gap. The project's
-/// render_error, codes and positions never receive the error, and the
-/// test's verdict on it, as whether it states a flaw, isn't reported: each
-/// test here fails on an error where the input states no flaw it reads.
-/// Nor are the files it wrote checked, and what it wrote to stdout and
-/// stderr is logged. The faults T records and the test's panic are
-/// reported. A reason of more than one line is indented under the note's
-/// first. The update writes nothing for the case, and the cases past the
-/// morphism stop there, for the fault. A faulted case's committed files
-/// stay as they are, and no note names them.
+/// writes it. The hypercase fails with a note that quotes the error and says to
+/// fix the input, in every run, whatever flaws the input states and whether or
+/// not a gap marks it, and no note of the gap. The project's render_error,
+/// codes and positions never receive the error, and the test's verdict on it,
+/// as whether it states a flaw, isn't reported: each test here fails on an
+/// error where the input states no flaw it reads. Nor are the files it wrote
+/// checked, and what it wrote to stdout and stderr is logged. The faults T
+/// records and the test's panic are reported. A reason of more than one line is
+/// indented under the note's first. The update writes nothing for the
+/// hypercase, and the hypercases past the morphism stop there, for the fault. A
+/// faulted hypercase's committed files stay as they are, and no note names
+/// them.
 #[test]
 fn test_input_fault() {
     run("TestInputFault", || {
         let mut s = sandbox("TestInputFault", "input-fault");
-        let no_tree = "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this case.";
+        let no_tree = "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this hypercase.";
         let two_files = "calc says the input can't be judged: reading the view: the view has two index files\nFix the input.";
-        let calc_fault = format!("{two_files} An update writes nothing for this case.");
+        let calc_fault = format!("{two_files} An update writes nothing for this hypercase.");
         let faults: [(&str, &str, Vec<&str>); 5] = [
             ("calc-fault", "calc", vec![&calc_fault]),
             ("flawed-fault", "parse", vec![no_tree]),
@@ -399,7 +399,7 @@ fn test_input_fault() {
                     "The project's",
                     "received the input's fault",
                     "failed",
-                    "gaps, line 1, marks the case",
+                    "gaps, line 1, marks the hypercase",
                     "a name the framework owns",
                 ],
             );
@@ -423,8 +423,8 @@ fn test_input_fault() {
             s.result(&r, "script/flawed-fault/calc", Status::Pass);
             s.result(&r, "script/calc-fault/parse", Status::Pass);
         }
-        // The update wrote nothing for the faulted cases, and the rest as on
-        // any input: the cases past parse stopped there.
+        // The update wrote nothing for the faulted hypercases, and the rest as
+        // on any input: the hypercases past parse stopped there.
         for (a, test, _) in &faults {
             let rel = format!("testdata/script/{a}.txtar");
             s.cat_input(&rel);
@@ -455,18 +455,18 @@ fn test_input_fault() {
         );
 
         // Files committed from before the fault stay, and no note names
-        // them: once the input is fixed, the case is judged against them.
-        // The cases past parse stop for the fault, not for the committed
+        // them: once the input is fixed, the hypercase is judged against them.
+        // The hypercases past parse stop for the fault, not for the committed
         // error.
         let parse_fault = "testdata/script/parse-fault.txtar";
         s.edit(
             parse_fault,
-            "commit an outcome for parse's case, as a run before the fault wrote it",
+            "commit an outcome for parse's hypercase, as a run before the fault wrote it",
             insert("out/parse/rust/outcome", "passed\n", ""),
         );
         s.edit(
             parse_fault,
-            "commit an error for parse's case, as a run before the fault wrote it",
+            "commit an error for parse's hypercase, as a run before the fault wrote it",
             insert("out/parse/rust/error.txt", "A1: unexpected \"-\"\n", ""),
         );
         let before = s.files_of(parse_fault);
@@ -493,14 +493,14 @@ fn test_input_fault() {
     });
 }
 
-/// A base's `variant/*` line marks a hand-written variant's case by how it
-/// fails, which a variant whose input can't be judged doesn't tell. Where
-/// the line marks no case, and some variant says its input can't be
-/// judged, the line's note says so, and advises fixing those inputs before
-/// removing the line. A variant whose own gaps mark the case doesn't count:
-/// the line can't mark it. A variant that fails otherwise, beside a base
-/// whose input can't be judged, is told the failure the base commits, as
-/// where the base's case ran nothing.
+/// A base's `variant/*` line marks a hand-written variant's hypercase by how it
+/// fails, which a variant whose input can't be judged doesn't tell. Where the
+/// line marks no hypercase, and some variant says its input can't be judged,
+/// the line's note says so, and advises fixing those inputs before removing the
+/// line. A variant whose own gaps mark the hypercase doesn't count: the line
+/// can't mark it. A variant that fails otherwise, beside a base whose input
+/// can't be judged, is told the failure the base commits, as where the base's
+/// hypercase ran nothing.
 #[test]
 fn test_input_fault_variants() {
     run("TestInputFaultVariants", || {
@@ -524,7 +524,7 @@ the view has two index files
 "#,
             "a base whose gap its variant would share, if calc could judge it",
         );
-        let faulted_variant = "and it marks none: no hand-written variant's case of calc/rust that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged.";
+        let faulted_variant = "and it marks none: no hand-written variant's hypercase of calc/rust that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged.";
         let r = s.update("ladder-input-fault", &only);
         s.fails(
             &r,
@@ -562,7 +562,7 @@ the view has two index files
                 &r,
                 &[
                     "calc says the input can't be judged: reading the view: the view has no sheet/ tree",
-                    "gaps, line 2, marks the case where it fails with the base's failure, which is:",
+                    "gaps, line 2, marks the hypercase where it fails with the base's failure, which is:",
                     "Fix the code or the test, or give the variant a gap of its own.",
                     faulted_variant,
                 ],
@@ -587,7 +587,7 @@ the view has two index files
 
         s.edit(
             shared,
-            "a gap of unread's own marks its case of calc",
+            "a gap of unread's own marks its hypercase of calc",
             insert(
                 "variant/unread/gaps",
                 "calc/rust A view with two index files can't be judged. Waits on sheets#7.\n",
@@ -598,7 +598,7 @@ the view has two index files
         s.fails(
             &r,
             &[
-                "and it marks none: no hand-written variant's case of calc/rust that the variant's own gaps don't mark fails with the base's failure.",
+                "and it marks none: no hand-written variant's hypercase of calc/rust that the variant's own gaps don't mark fails with the base's failure.",
                 "If no variant shares the base's gap, remove the line.",
             ],
         );
@@ -607,10 +607,10 @@ the view has two index files
     });
 }
 
-/// A hand-written variant whose case of a base's `variant/*` line stops
+/// A hand-written variant whose hypercase of a base's `variant/*` line stops
 /// past a value morphism that says the variant's input can't be judged
-/// counts as any stopped case, and the line's note advises removing the
-/// line, where fixing the input may let the line mark the case
+/// counts as any stopped hypercase, and the line's note advises removing the
+/// line, where fixing the input may let the line mark the hypercase
 /// (#333). This records today's note.
 #[test]
 fn test_input_fault_stopped_variant() {
@@ -637,7 +637,7 @@ the view has no sheet/ tree
             &r,
             &[
                 "parse says the input can't be judged: the view has no sheet/ tree",
-                "and it marks none: no hand-written variant's case of evaluate/rust that the variant's own gaps don't mark fails with the base's failure.",
+                "and it marks none: no hand-written variant's hypercase of evaluate/rust that the variant's own gaps don't mark fails with the base's failure.",
                 "If no variant shares the base's gap, remove the line.",
             ],
         );
@@ -646,9 +646,9 @@ the view has no sheet/ tree
 }
 
 /// A base's run that says its input can't be judged tells nothing of how
-/// its case fails, so a `variant/*` line of its gaps marks each
-/// hand-written variant's case by the failure the base commits, as where
-/// the base's case ran nothing. Where the base commits none, the line's
+/// its hypercase fails, so a `variant/*` line of its gaps marks each
+/// hand-written variant's hypercase by the failure the base commits, as where
+/// the base's hypercase ran nothing. Where the base commits none, the line's
 /// note, and the variant's, say that its input can't be judged.
 #[test]
 fn test_input_fault_shared_gap() {
@@ -699,7 +699,7 @@ b1 is twice a1
         }
         s.same_files(shared, &before);
 
-        // With no committed failure, the base's faulted case has none for
+        // With no committed failure, the base's faulted hypercase has none for
         // the variant/* line to match, and the line's note says why.
         s.edit(
             shared,
@@ -713,13 +713,13 @@ b1 is twice a1
                 &r,
                 &[
                     "calc says the input can't be judged: reading the view: the view has no sheet/ tree",
-                    "and it marks none: the base's case of calc/rust says its input can't be judged, and commits no failure.",
+                    "and it marks none: the base's hypercase of calc/rust says its input can't be judged, and commits no failure.",
                     "Fix the base's input, or remove the line.",
-                    "gaps, line 2, marks the case where it fails with the base's failure, and the base's case says its input can't be judged, and commits none.",
+                    "gaps, line 2, marks the hypercase where it fails with the base's failure, and the base's hypercase says its input can't be judged, and commits none.",
                     "Fix the base's input, or give the variant a gap of its own.",
                 ],
             );
-            s.lacks(&r, &["ran nothing", "the base's case has none"]);
+            s.lacks(&r, &["ran nothing", "the base's hypercase has none"]);
         }
         s.same_files(shared, &before);
         s.done();
@@ -727,7 +727,7 @@ b1 is twice a1
 }
 
 /// There is exactly one path to each type a test consumes, or the run
-/// fails before any case runs.
+/// fails before any hypercase runs.
 #[test]
 fn test_paths() {
     run("TestPaths", || {
@@ -739,20 +739,20 @@ fn test_paths() {
                 &r,
                 &[
                     two_paths,
-                    "No case runs until each type a test consumes is reached by one path.",
+                    "No test runs until each type a test consumes is reached by one path.",
                 ],
             );
             s.none_below(&r, "", Status::Pass);
         }
         let r = s.update("split-second", &[]);
         s.passes(&r);
-        // Under ladder, the input stops before the cases of evaluate that
+        // Under ladder, the input stops before the hypercases of evaluate that
         // direct let run, so their inputs files are orphans, for a person
         // to delete.
         for a in ["both", "loop"] {
             s.edit(
                 &format!("testdata/script/{a}.txtar"),
-                "delete the inputs of evaluate's case, before which the input stops under ladder",
+                "delete the inputs of evaluate's hypercase, before which the input stops under ladder",
                 drop_sections("out/evaluate/rust/inputs"),
             );
         }
@@ -788,13 +788,13 @@ fn test_two_corpus_types() {
         s.passes(&r);
         let r = s.normal("two-types", &[]);
         s.passes(&r);
-        for case in [
+        for hc in [
             "grid/b/format",
             "grid/b/grid-parse",
             "script/a/format",
             "script/a/parse",
         ] {
-            s.result(&r, case, Status::Pass);
+            s.result(&r, hc, Status::Pass);
         }
         s.has_sections(
             "testdata/grid/b.txtar",
@@ -806,9 +806,9 @@ fn test_two_corpus_types() {
     });
 }
 
-/// A morphism that returns no product and no error fails at its own case,
+/// A morphism that returns no product and no error fails at its own hypercase,
 /// and the input stops there, before the tests over its product, whose
-/// type is an interface: a suite with a probe, and a morphism. Its case
+/// type is an interface: a suite with a probe, and a morphism. Its hypercase
 /// fails whether or not a gap marks it: it has no outcome, so no
 /// verdict to mark.
 ///
@@ -821,10 +821,10 @@ fn test_morphism_no_product() {
         let mut s = sandbox("TestMorphismNoProduct", "no-product");
         let none = s.files_of("testdata/script/none.txtar");
         let marked = s.files_of("testdata/script/marked.txtar");
-        let no_product = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.";
+        let no_product = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the hypercase has no outcome.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.";
         let none_msg = format!("script/none: pick returns no product.\n{no_product}");
         let marked_msg = format!(
-            "script/marked: pick returns no product, and a gap marks its case.\n{no_product}"
+            "script/marked: pick returns no product, and a gap marks its hypercase.\n{no_product}"
         );
         let want = [
             none_msg.as_str(),
@@ -833,7 +833,7 @@ fn test_morphism_no_product() {
             "script/none: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.",
             "script/none: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.",
         ];
-        let cases = |s: &mut Sandbox, r: &Run| {
+        let hypercases = |s: &mut Sandbox, r: &Run| {
             s.result(r, "script/marked/pick", Status::Fail);
             s.result(r, "script/marked/walk", Status::Skip);
             s.result(r, "script/none/pick", Status::Fail);
@@ -845,24 +845,24 @@ fn test_morphism_no_product() {
         };
         let r = s.normal("picked", &[]);
         s.fails(&r, &want);
-        cases(&mut s, &r);
+        hypercases(&mut s, &r);
         let r = s.update("picked", &[]);
         s.fails(&r, &want);
-        cases(&mut s, &r);
+        hypercases(&mut s, &r);
         s.same_files("testdata/script/none.txtar", &none);
         s.same_files("testdata/script/marked.txtar", &marked);
 
-        // A committed file makes the marked case a known gap, and it fails the same.
+        // A committed file makes the marked hypercase a known gap, and it fails the same.
         s.edit(
             "testdata/script/marked.txtar",
-            "commit an outcome for the marked case",
+            "commit an outcome for the marked hypercase",
             insert("out/pick/rust/outcome", "passed\n", "out/unpick/rust/"),
         );
         let marked = s.files_of("testdata/script/marked.txtar");
         for update in [false, true] {
             let r = s.run(".", "picked", update, &[]);
             s.fails(&r, &[&marked_msg]);
-            s.lacks(&r, &["marks the case: \"", "out/pick/outcome is"]);
+            s.lacks(&r, &["marks the hypercase: \"", "out/pick/outcome is"]);
         }
         s.same_files("testdata/script/marked.txtar", &marked);
         s.done();
@@ -870,7 +870,7 @@ fn test_morphism_no_product() {
 }
 
 /// A value morphism writes files with t.write_file, a rendering of its product
-/// among them, as a suite's test does: they are its case's, under
+/// among them, as a suite's test does: they are its hypercase's, under
 /// out/<morphism>/<lang>/, its outputs declare them, and a normal run compares
 /// each with its golden, apart from the product the tests past it read.
 #[test]
@@ -924,9 +924,9 @@ fn test_morphism_write_file() {
 }
 
 /// A morphism whose run ends through t.fatal returns no product and no
-/// error, a fault of its case, whose message quotes what the morphism
-/// said. An update writes nothing for the case, and the input stops at the
-/// morphism for the cases past it. t.fatal ends the run whether or not the
+/// error, a fault of its hypercase, whose message quotes what the morphism
+/// said. An update writes nothing for the hypercase, and the input stops at the
+/// morphism for the hypercases past it. t.fatal ends the run whether or not the
 /// code under test catches its unwind.
 ///
 /// Go's step that calls a runtime.Goexit T didn't make has no counterpart:
@@ -944,7 +944,7 @@ fn test_morphism_fatal() {
             "parse ends its run through t.Fatal",
             insert("in/parse/fatal", "can't read the script\n", "out/"),
         );
-        let fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.";
+        let fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.";
         let r = s.update("ladder", &[]);
         s.fails(&r, &[fault]);
         s.result(&r, "script/fine/parse", Status::Fail);
@@ -976,7 +976,7 @@ fn test_morphism_fatal() {
         let r = s.normal("ladder", &[]);
         s.fails(
             &r,
-            &["parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case."],
+            &["parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase."],
         );
         s.result(&r, "script/fine/parse", Status::Fail);
         s.lacks(&r, &["parse failed too"]);
@@ -984,7 +984,7 @@ fn test_morphism_fatal() {
     });
 }
 
-/// A morphism's cleanups run when its input's run ends, once every case
+/// A morphism's cleanups run when its input's run ends, once every hypercase
 /// past the morphism has read its product. They come after the morphism's
 /// verdict, so a failure from one panics, and says so. The panic fails the
 /// input's archive, which reports it, and the other inputs run on.
@@ -1019,7 +1019,7 @@ fn test_morphism_cleanup() {
 }
 
 /// A base input's run ends after its archive's variants, so the cleanups of
-/// its morphisms run once the variants' cases have run too. Not in Go's
+/// its morphisms run once the variants' hypercases have run too. Not in Go's
 /// tests: Go's variants are subtests of the archive's Go test, whose end
 /// runs the base input's morphisms' cleanups.
 #[test]
@@ -1054,8 +1054,8 @@ fn test_morphism_cleanup_after_variants() {
 
 /// A morphism's error is the one its run returns, and a morphism writes
 /// no stdout.txt, so a morphism that calls t.write_error or t.stdout
-/// misuses T, a fault of its case. The update writes nothing for the case,
-/// and the input stops at the morphism for the cases past it.
+/// misuses T, a fault of its hypercase. The update writes nothing for the hypercase,
+/// and the input stops at the morphism for the hypercases past it.
 #[test]
 fn test_morphism_t_misuse() {
     run("TestMorphismTMisuse", || {
@@ -1064,19 +1064,19 @@ fn test_morphism_t_misuse() {
             (
                 "write-error",
                 "-- in/parse/write-error --\nA1: unexpected \"-\"\n",
-                "The morphism parse called WriteError, and a morphism's error is the one its Run returns.\nFix the morphism. An update writes nothing for this case.",
+                "The morphism parse called WriteError, and a morphism's error is the one its Run returns.\nFix the morphism. An update writes nothing for this hypercase.",
             ),
             (
                 "stdout",
                 "-- in/parse/stdout --\nparsed\n",
-                "The morphism parse called Stdout, and a morphism writes no stdout.txt.\nFix the morphism: what it writes to Stderr is its stderr.txt. An update writes nothing for this case.",
+                "The morphism parse called Stdout, and a morphism writes no stdout.txt.\nFix the morphism: what it writes to Stderr is its stderr.txt. An update writes nothing for this hypercase.",
             ),
         ];
         for (name, instruction, _) in misuses {
             s.write(
                 &format!("testdata/script/{name}.txtar"),
                 format!("A morphism that misuses T: {name}.\n{instruction}").as_bytes(),
-                "a case whose morphism misuses T",
+                "a hypercase whose morphism misuses T",
             );
         }
         let want: Vec<&str> = misuses.iter().map(|m| m.2).collect();
@@ -1192,7 +1192,7 @@ fn test_morphism_refusals() {
 
 /// A morphism's test that no archive reaches is no failure; a suite's is.
 /// A morphism's test that asks has of a flaw the package doesn't register
-/// fails each case it runs on, and one registered in a later register call
+/// fails each hypercase it runs on, and one registered in a later register call
 /// is found.
 #[test]
 fn test_morphism_relations() {
@@ -1203,7 +1203,7 @@ fn test_morphism_relations() {
         let r = s.update("calc-only", &[]);
         s.fails(
             &r,
-            &["the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run."],
+            &["the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run."],
         );
         s.cat("testdata/hypercase/rust/_top/registry.json");
         s.write(
@@ -1259,7 +1259,7 @@ fn test_params_reserved() {
         let r = s.normal("calc-only", &[]);
         s.fails(
             &r,
-            &["testdata/script/params.txtar has problems of form, so none of its cases run, and no update writes its files:\n  in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand."],
+            &["testdata/script/params.txtar has problems of form, so no test runs on it, and no update writes its files:\n  in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand."],
         );
         s.result(&r, "script/fine/calc", Status::Pass);
         s.no_result(&r, "script/params");

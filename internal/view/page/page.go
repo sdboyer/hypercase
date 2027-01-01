@@ -1,5 +1,5 @@
 // Package page renders a view's model as one static HTML page: the model
-// embedded as JSON, the files of its cases highlighted, the script and
+// embedded as JSON, the files of its hypercases highlighted, the script and
 // style sheet that render them, and hypercase's mark, as its icon and at
 // the head of its header, inline.
 // The page loads nothing, so it works opened from disk and kept as a CI
@@ -102,9 +102,9 @@ func write(w io.Writer, m *view.Model, bound time.Duration) error {
 <div id="controls"></div>
 <main id="app">
 <section id="todo-pane" aria-label="To do"><div id="todo"></div></section>
-<section id="matrix-pane" aria-label="Cases"><div id="matrix"></div><div id="legend"></div></section>
+<section id="matrix-pane" aria-label="Base cases"><div id="matrix"></div><div id="legend"></div></section>
 </main>
-<dialog id="case" aria-label="A hypercase" tabindex="-1"><div id="case-body"></div></dialog>
+<dialog id="hypercase" aria-label="A hypercase" tabindex="-1"><div id="hypercase-body"></div></dialog>
 <div id="pop" popover></div>
 <noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view --json writes the model as JSON.</p></noscript>
 <script type="application/json" id="` + ModelID + `">`)
@@ -150,13 +150,13 @@ func isHash(name, commit string) bool {
 }
 
 // Files returns, for each archive, by path, each of its sections that is a
-// file a case shows, by section name, as HTML: each file of a variant's
-// input, under in/, and each file of a case, under out/<test>/<lang>/ and
+// file a hypercase shows, by section name, as HTML: each file of a variant's
+// input, under in/, and each file of a hypercase, under out/<test>/<lang>/ and
 // via/<morphism>/<lang>/, but its outcome and inputs files, which hold no
 // output.
 // A section that isn't UTF-8, or that the loader dropped, is left out. An
-// inputs file a case lists among its files, one beside a case the run
-// doesn't run, is a file the run fails, which a case shows though the
+// inputs file a hypercase lists among its files, one beside a hypercase the run
+// doesn't run, is a file the run fails, which a hypercase shows though the
 // loader drops its maps. It fails where a file's lexer takes longer than
 // Bound, naming the file's archive.
 func Files(m *view.Model) (map[string]map[string]File, error) { return files(m, Bound) }
@@ -166,12 +166,12 @@ func files(m *view.Model, bound time.Duration) (map[string]map[string]File, erro
 	listed := map[string]map[string]bool{}
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
-			for _, kase := range r.Cases {
-				if slices.Contains(kase.Files, inputs) {
+			for _, hc := range r.Hypercases {
+				if slices.Contains(hc.Files, inputs) {
 					if listed[r.Archive] == nil {
 						listed[r.Archive] = map[string]bool{}
 					}
-					listed[r.Archive][r.ID.Input().Out(kase.TestID, inputs).String()] = true
+					listed[r.Archive][r.ID.Input().Out(hc.TestID, inputs).String()] = true
 				}
 			}
 		}
@@ -194,11 +194,11 @@ func files(m *view.Model, bound time.Duration) (map[string]map[string]File, erro
 	return out, nil
 }
 
-// inputs is the name of a case's inputs file.
+// inputs is the name of a hypercase's inputs file.
 const inputs = "inputs"
 
-// isFile reports whether a section is a file a case shows: an input's, a
-// product's, or a case's but its outcome and its inputs file.
+// isFile reports whether a section is a file a hypercase shows: an input's, a
+// product's, or a hypercase's but its outcome and its inputs file.
 func isFile(name string) bool {
 	m, err := archive.ParseMember(name)
 	if err != nil {

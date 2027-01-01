@@ -9,12 +9,12 @@ fn strings(s: &[&str]) -> Vec<String> {
     s.iter().map(|s| (*s).to_owned()).collect()
 }
 
-/// TestCompare: an input agrees when every test has a case and the cases
+/// TestCompare: an input agrees when every test has a hypercase and the hypercases
 /// commit the same files; it differs when a file's bytes differ or only
-/// some cases have the file, and the detail lists those files, sorted; it is
-/// unpaired when a test has no case, and the detail lists those tests in the
+/// some hypercases have the file, and the detail lists those files, sorted; it is
+/// unpaired when a test has no hypercase, and the detail lists those tests in the
 /// cross-check's order. With a list of files to compare, a difference in any other
-/// file doesn't count, and a listed file that no case has is the same in all
+/// file doesn't count, and a listed file that no hypercase has is the same in all
 /// of them.
 #[test]
 fn test_compare() {
@@ -90,14 +90,14 @@ fn test_compare() {
             strings(&["z"]),
         ),
         (
-            "one test has no case",
+            "one test has no hypercase",
             vec![("a", f(&[("x", "1")])), ("c", f(&[("x", "1")]))],
             vec![],
             Standing::Unpaired,
             strings(&["b"]),
         ),
         (
-            "two tests have no case",
+            "two tests have no hypercase",
             vec![("b", f(&[("x", "1")]))],
             vec![],
             Standing::Unpaired,
@@ -126,7 +126,7 @@ fn test_compare() {
             strings(&["y"]),
         ),
         (
-            "a listed file that no case has",
+            "a listed file that no hypercase has",
             vec![
                 ("a", f(&[("x", "1")])),
                 ("b", f(&[("x", "1")])),

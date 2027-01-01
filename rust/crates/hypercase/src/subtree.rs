@@ -24,7 +24,7 @@ use crate::toolchain::LANG;
 /// of the repository on disk, as [`subtree::read`] reads them. It reads an
 /// archive's packed file in the run's own harness directory once, and
 /// keeps what it read: a run reads it for the root-package check, its stale
-/// step, its cases' inputs and its corpus checks, so without it the run
+/// step, its hypercases' inputs and its corpus checks, so without it the run
 /// would read each packed file once for each. It reads an archive's packed
 /// file in another package's harness directory afresh each time, as that
 /// package's update may write it whenever the run lets go of the corpus
@@ -273,7 +273,7 @@ fn declined(name: &str) -> bool {
 
 /// Says what a harness directory has, in a message about a file it has no
 /// place for. Go: noPlace.
-const NO_PLACE: &str = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's cases in its packed file, <corpus>/<archive>.hypercase";
+const NO_PLACE: &str = "a harness directory has registry.json, checks/<check>.txt for each corpus check, and the members of each archive's hypercases in its packed file, <corpus>/<archive>.hypercase";
 
 impl Runner {
     /// Finds, in `d`, the corpus root's registries merged, the package in
@@ -458,7 +458,7 @@ impl Runner {
     }
 
     /// Whether the package in `o` owns what the member `m`, of the corpus,
-    /// is a file of, for the run to read: a case's file or a product's of a
+    /// is a file of, for the run to read: a hypercase's file or a product's of a
     /// file morphism the package uses, or the inputs of the variant of a
     /// perturbation it uses. Go: ownedBy.
     fn owned_by(&self, corpus: &str, m: &Member, o: &RepoDir) -> bool {
@@ -494,7 +494,7 @@ impl Runner {
     /// directory or packed file it can't read fails the run too, and it goes
     /// on with the rest, so an update still deletes what else is stale.
     ///
-    /// It runs before any case does, so no write of the update is in flight
+    /// It runs before any hypercase does, so no write of the update is in flight
     /// in the harness directory while it deletes. Go: staleFiles.
     pub(crate) fn stale_files(&self, t: &mut NodeRun<'_>, read: &ReadCorpora) {
         let dir = jenny::fs::join(&[self.top.as_str(), &self.harness]);

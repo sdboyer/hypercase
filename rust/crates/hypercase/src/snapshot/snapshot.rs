@@ -239,7 +239,7 @@ pub fn create<T: CorpusType>(
     };
     if let Err(ps) = a.check() {
         return Err(jenny::Error::new(format!(
-            "the sections for the input {name} have problems of form, so none of its cases would run:\n{}\nFix the sections.",
+            "the sections for the input {name} have problems of form, so no test would run on it:\n{}\nFix the sections.",
             problem_list(&ps)
         )));
     }
@@ -558,7 +558,7 @@ fn check_path(path: &str) -> Result<String, jenny::Error> {
 
 fn form_error(path: &str, ps: &[Problem]) -> jenny::Error {
     jenny::Error::new(format!(
-        "{path} has problems of form, so none of its cases run:\n{}\nFix the archive by hand.",
+        "{path} has problems of form, so no test runs on it:\n{}\nFix the archive by hand.",
         problem_list(ps)
     ))
 }
@@ -844,7 +844,7 @@ pub fn rewrite_inputs(
         }
         if let Err(ps) = next.check() {
             return refuse(jenny::Error::new(format!(
-                "{path} would have problems of form once rewritten, so none of its cases would run:\n{}\nChange what the sections hold.",
+                "{path} would have problems of form once rewritten, so no test would run on it:\n{}\nChange what the sections hold.",
                 problem_list(&ps)
             )));
         }
@@ -864,19 +864,19 @@ pub fn rewrite_inputs(
 /// packed files: the archive the root-package check, the corpus checks and
 /// the report read. An archive's file has only what people write, and so
 /// has what [`archive::parse`] makes of it: each section an update writes,
-/// a case's out/ and via/ files and a perturbation's variant's in/, delete
+/// a hypercase's out/ and via/ files and a perturbation's variant's in/, delete
 /// and declined, is a member of the archive's packed file,
 /// `testdata/hypercase/<lang>/<harness>/<corpus>/<archive>.hypercase` at
 /// the top of the repository, in the harness directory of the package
 /// whose update writes it. read_merged puts each member back in its place,
 /// from every harness directory whose package's update writes it, by the
 /// registries, in every language, so that [`Archive::section`] finds a
-/// case's committed files and [`CheckedArchive::variants`] lists each
+/// hypercase's committed files and [`CheckedArchive::variants`] lists each
 /// perturbation's variants, as if the archive had them. Each section's
 /// bytes are the member's, exactly as the update wrote them: one may have
 /// no final newline, lines shaped like txtar's markers, or bytes that
 /// aren't UTF-8, which [`Archive::format`] doesn't write back as they are.
-/// [`marks`] says which of the archive's cases its gaps mark.
+/// [`marks`] says which of the archive's hypercases its gaps mark.
 ///
 /// `c` is as [`root::find`](crate::root::find) finds it, and `path` is an
 /// archive in a corpus's directory under it,
@@ -994,22 +994,22 @@ pub fn read_merged(c: &Corpus, path: &str) -> Result<CheckedArchive, jenny::Erro
     )
 }
 
-pub use crate::internal::cases::{Case, Mark};
+pub use crate::internal::hypercases::{Hypercase, Mark};
 
-/// The cases the gaps of `a`, an archive [`read_merged`] reads, mark, with
+/// The hypercases the gaps of `a`, an archive [`read_merged`] reads, mark, with
 /// the gap that marks each, as a run reads them: the base's gaps mark the
-/// base's cases and, by entries that name a perturbation, its variant's, or
+/// base's hypercases and, by entries that name a perturbation, its variant's, or
 /// the variant itself, for an entry whose test is `*`; a hand-written
 /// variant's gaps mark its own. A `variant/*` gap of the base's marks each
-/// hand-written variant's case of its test that the variant's own gaps
-/// don't mark, and whose committed failure file is the base's case's, byte
-/// for byte, but for a case whose committed outcome says panicked. A case
+/// hand-written variant's hypercase of its test that the variant's own gaps
+/// don't mark, and whose committed failure file is the base's hypercase's, byte
+/// for byte, but for a hypercase whose committed outcome says panicked. A hypercase
 /// with no committed failure file has none to match, so over an archive
 /// that isn't merged, which has none, a `variant/*` gap marks nothing. The
 /// root-package check, the corpus checks, the report and `hypercase strip`
 /// read the marks with the same code. Go: Marks.
-pub fn marks(a: &CheckedArchive) -> BTreeMap<Case, Mark> {
-    crate::internal::cases::marks(a)
+pub fn marks(a: &CheckedArchive) -> BTreeMap<Hypercase, Mark> {
+    crate::internal::hypercases::marks(a)
 }
 
 /// Refuses an archive that isn't in a corpus directory of the corpus root

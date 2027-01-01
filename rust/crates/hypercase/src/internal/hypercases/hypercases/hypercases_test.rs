@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{Case, Mark, marks, of, part};
+use super::{Hypercase, Mark, marks, of, part};
 use crate::archive::{InputId, Member, TestId, parse, parse_member};
 use crate::toolchain::LANG;
 
@@ -12,25 +12,25 @@ fn go_test(name: &str) -> TestId {
     TestId::new(name, LANG.go)
 }
 
-/// The base's case of Go's test named `test`.
-fn base(test: &str) -> Case {
-    Case {
+/// The base's hypercase of Go's test named `test`.
+fn base(test: &str) -> Hypercase {
+    Hypercase {
         test: go_test(test),
-        ..Case::default()
+        ..Hypercase::default()
     }
 }
 
-/// The case of Go's test named `test` in `input`.
-fn case(input: InputId, test: &str) -> Case {
-    Case {
+/// The hypercase of Go's test named `test` in `input`.
+fn hypercase(input: InputId, test: &str) -> Hypercase {
+    Hypercase {
         input,
         test: go_test(test),
     }
 }
 
-/// A perturbation's variant itself, as a case with no test.
-fn variant(input: InputId) -> Case {
-    Case {
+/// A perturbation's variant itself, as a hypercase with no test.
+fn variant(input: InputId) -> Hypercase {
+    Hypercase {
         input,
         test: TestId::ZERO,
     }
@@ -41,7 +41,7 @@ fn member(section: &str) -> Member {
     parse_member(section).unwrap_or_else(|err| panic!("{section}: {err}"))
 }
 
-/// A test's out/ or via/ section gives its case, in the base, a
+/// A test's out/ or via/ section gives its hypercase, in the base, a
 /// hand-written variant and a perturbation's variant; a perturbation's
 /// variant's in/, delete or declined gives the variant itself, with no
 /// test; and no other section gives one. Go: TestOf.
@@ -52,11 +52,14 @@ fn test_of() {
         ("via/import/go/sheet/A1", Some(base("import"))),
         (
             "variant/cycle/out/resolve/go/error.txt",
-            Some(case(InputId::variant("cycle"), "resolve")),
+            Some(hypercase(InputId::variant("cycle"), "resolve")),
         ),
         (
             "perturbation/looped/go/via/import/go/sheet/A1",
-            Some(case(InputId::perturbation("looped", LANG.go), "import")),
+            Some(hypercase(
+                InputId::perturbation("looped", LANG.go),
+                "import",
+            )),
         ),
         ("in/sheet/A1", None),
         ("gaps", None),
@@ -80,7 +83,7 @@ fn test_of() {
     }
 }
 
-/// An out/ section is part of its case. A via/ section is, unless what is
+/// An out/ section is part of its hypercase. A via/ section is, unless what is
 /// known says its test is no file morphism; a test nothing says may be
 /// one. Go: TestPart, whose nil map is an empty one.
 #[test]
@@ -103,7 +106,7 @@ fn test_part() {
     }
 }
 
-/// The base's gaps mark the base's cases, and by a line that names a
+/// The base's gaps mark the base's hypercases, and by a line that names a
 /// perturbation, its variant's, or, by one that names no test, the variant
 /// itself; a hand-written variant's gaps mark its own.
 /// Each mark names its input, its section, its line and its text. Go:
@@ -140,7 +143,7 @@ resolve/go Says which cell to break the cycle at. Waits on sheets#6.
             ),
         ),
         (
-            case(InputId::perturbation("looped", LANG.go), "resolve"),
+            hypercase(InputId::perturbation("looped", LANG.go), "resolve"),
             mark(
                 InputId::perturbation("looped", LANG.go),
                 "gaps",
@@ -149,7 +152,7 @@ resolve/go Says which cell to break the cycle at. Waits on sheets#6.
             ),
         ),
         (
-            case(InputId::variant("cycle"), "resolve"),
+            hypercase(InputId::variant("cycle"), "resolve"),
             mark(
                 InputId::variant("cycle"),
                 "variant/cycle/gaps",
@@ -179,9 +182,9 @@ fn mark(input: InputId, gaps: &str, line: usize, text: &str) -> Mark {
     }
 }
 
-/// A variant/* line of the base's marks each hand-written variant's case
+/// A variant/* line of the base's marks each hand-written variant's hypercase
 /// of its test whose committed failure file is the base's, byte for byte,
-/// and where the variant's own gaps don't mark it. It marks no case with
+/// and where the variant's own gaps don't mark it. It marks no hypercase with
 /// no failure file, or with another, or whose outcome says panicked, nor a
 /// perturbation's variant's, and none where the base commits no failure.
 /// Go: TestMarksShared.
@@ -275,7 +278,7 @@ can't parse the sheet: A1: unexpected "-"
             ),
         ),
         (
-            case(InputId::variant("doubled"), "parse"),
+            hypercase(InputId::variant("doubled"), "parse"),
             mark(
                 InputId::variant("doubled"),
                 "gaps",
@@ -284,7 +287,7 @@ can't parse the sheet: A1: unexpected "-"
             ),
         ),
         (
-            case(InputId::variant("kept"), "parse"),
+            hypercase(InputId::variant("kept"), "parse"),
             mark(
                 InputId::variant("kept"),
                 "variant/kept/gaps",

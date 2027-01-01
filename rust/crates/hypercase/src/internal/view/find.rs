@@ -7,7 +7,7 @@ use regex::Regex;
 use regex_syntax::hir::{ClassUnicode, ClassUnicodeRange};
 use serde::{Deserialize, Serialize};
 
-use super::{Case, Model, PERTURBATION_VARIANT, Problem, Segment, Stated, Text, plain_text};
+use super::{Hypercase, Model, PERTURBATION_VARIANT, Problem, Segment, Stated, Text, plain_text};
 use crate::archive::InputId;
 use crate::internal::json;
 
@@ -19,7 +19,7 @@ mod find_test;
 /// and the fields together ask for all of what they ask. Go: Query.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Query {
-    /// Error codes, which a case's outcome records.
+    /// Error codes, which a hypercase's outcome records.
     pub codes: Vec<String>,
     /// Issues, each as a text names it: by its link's text or URL, or by
     /// what the text says.
@@ -44,13 +44,13 @@ pub struct Found {
     pub problems: Vec<Problem>,
 }
 
-/// A gap, by the case it marks: a known gap, where the run runs the case
-/// and judges it failed, or any other case a gap marks; or by the
-/// perturbation's variant it marks. Go: FoundGap.
+/// A gap, by the address it marks: a known gap, where the run runs the
+/// hypercase and judges it failed, or any other address a gap marks; or by
+/// the perturbation's variant it marks. Go: FoundGap.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct FoundGap {
-    /// The case's address, `input` its row's input and `test` its test's
+    /// The hypercase's address, `input` its row's input and `test` its test's
     /// name; or, for a gap that marks a variant, the variant's address, its
     /// row's input, and "".
     pub address: String,
@@ -58,7 +58,7 @@ pub struct FoundGap {
     pub test: String,
     /// The path of the archive whose gaps section has the line.
     pub archive: String,
-    /// The case's outcome on one line, or empty where the case has none,
+    /// The hypercase's outcome on one line, or empty where the hypercase has none,
     /// and `codes` the codes it records.
     pub outcome: String,
     pub codes: Vec<String>,
@@ -73,9 +73,9 @@ pub struct FoundGap {
     /// outcome.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub variant: bool,
-    /// As [`Case`]'s fields: the case is a known gap; the run fails it as
+    /// As [`Hypercase`]'s fields: the hypercase is a known gap; the run fails it as
     /// it is committed; its test passed, a closed gap; or it ran nothing, a
-    /// misplaced gap, which the run refuses. A gap on a case with no
+    /// misplaced gap, which the run refuses. A gap on a hypercase with no
     /// outcome has none of them. A gap that marks a variant is a known gap,
     /// or closed, as its row's `gap_closed` says, which the run fails, or
     /// `unrecorded`, as its row's `gap_unrecorded` says.
@@ -107,15 +107,15 @@ pub struct FoundInput {
     pub issues: Vec<Segment>,
     /// The flaws it states.
     pub flaws: Vec<Stated>,
-    /// Its cases that the query's tests and codes ask for, where it asks
+    /// Its hypercases that the query's tests and codes ask for, where it asks
     /// for either, and otherwise none.
-    pub cases: Vec<FoundCase>,
+    pub hypercases: Vec<FoundHypercase>,
 }
 
-/// A case of a found input. Go: FoundCase.
+/// A hypercase of a found input. Go: FoundHypercase.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct FoundCase {
+pub struct FoundHypercase {
     pub address: String,
     pub test: String,
     pub outcome: String,
@@ -125,17 +125,17 @@ pub struct FoundCase {
 impl Model {
     /// What the model has that `q` asks for. It reads a model that
     /// [`build_view`](crate::internal::report::build_view) built, whose
-    /// cases have their addresses ([`Model::add_stages`]).
+    /// hypercases have their addresses ([`Model::add_stages`]).
     ///
-    /// A case matches q's tests where its test is one of them, and q's codes
+    /// A hypercase matches q's tests where its test is one of them, and q's codes
     /// where its outcome records one of them, whatever the case of their
-    /// letters. A gap is found where the case it marks matches q's tests and
+    /// letters. A gap is found where the hypercase it marks matches q's tests and
     /// codes, its text names one of q's issues, and each of q's words is in the
-    /// case's address or outcome, the gap's text, or one of its input's texts.
-    /// A gap that marks a perturbation's variant, which has no case, is found
+    /// hypercase's address or outcome, the gap's text, or one of its input's texts.
+    /// A gap that marks a perturbation's variant, which has no hypercase, is found
     /// where q asks for no test and no code, its text names one of q's issues,
     /// and each of q's words is in the variant's address, the gap's text, or
-    /// one of the variant's texts. An input is found where one of its cases
+    /// one of the variant's texts. An input is found where one of its hypercases
     /// matches q's tests and codes, its description names one of q's issues,
     /// and each of q's words is in one of its texts: its name, its description
     /// and the names of the flaws it states. A text names an issue where one of
@@ -170,14 +170,14 @@ impl Model {
                 }) || alone(&plain, &lower(issue))
             })
         };
-        let matches = |c: &Case| {
+        let matches = |c: &Hypercase| {
             (q.tests.is_empty() || q.tests.contains(&c.test))
                 && (q.codes.is_empty()
                     || c.codes
                         .iter()
                         .any(|code| q.codes.iter().any(|want| equal_fold(want, code))))
         };
-        let asks_cases = !q.tests.is_empty() || !q.codes.is_empty();
+        let asks_hypercases = !q.tests.is_empty() || !q.codes.is_empty();
         for corpus in &self.corpora {
             for r in &corpus.rows {
                 let mut desc = &r.description;
@@ -191,7 +191,7 @@ impl Model {
                 let desc_text = plain_text(&desc.0);
                 let mut texts = vec![r.input.as_str(), desc_text.as_str()];
                 texts.extend(r.flaws.iter().map(|st| st.name.as_str()));
-                if !r.gap.is_empty() && !asks_cases && names_issue(&r.gap) {
+                if !r.gap.is_empty() && !asks_hypercases && names_issue(&r.gap) {
                     let (address, gap) = (r.id.to_string(), plain_text(&r.gap.0));
                     let mut gap_texts = vec![address.as_str(), gap.as_str()];
                     gap_texts.extend(&texts);
@@ -211,7 +211,7 @@ impl Model {
                         });
                     }
                 }
-                for c in &r.cases {
+                for c in &r.hypercases {
                     let gap = plain_text(&c.gap.0);
                     let mut gap_texts = vec![c.address.as_str(), c.outcome.as_str(), gap.as_str()];
                     gap_texts.extend(&texts);
@@ -239,10 +239,10 @@ impl Model {
                         });
                     }
                 }
-                let mut cases = Vec::new();
-                if asks_cases {
-                    for c in r.cases.iter().filter(|c| matches(c)) {
-                        cases.push(FoundCase {
+                let mut hypercases = Vec::new();
+                if asks_hypercases {
+                    for c in r.hypercases.iter().filter(|c| matches(c)) {
+                        hypercases.push(FoundHypercase {
                             address: c.address.clone(),
                             test: c.test.clone(),
                             outcome: c.outcome.clone(),
@@ -250,7 +250,10 @@ impl Model {
                         });
                     }
                 }
-                if (asks_cases && cases.is_empty()) || !names_issue(desc) || !has_words(&texts) {
+                if (asks_hypercases && hypercases.is_empty())
+                    || !names_issue(desc)
+                    || !has_words(&texts)
+                {
                     continue;
                 }
                 f.inputs.push(FoundInput {
@@ -260,7 +263,7 @@ impl Model {
                     description: desc_text,
                     issues: links(desc),
                     flaws: r.flaws.clone(),
-                    cases,
+                    hypercases,
                 });
             }
         }

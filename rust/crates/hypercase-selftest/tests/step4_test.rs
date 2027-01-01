@@ -8,8 +8,8 @@ mod common;
 use common::*;
 use hypercase_selftest::sandbox::{insert, rust_harness};
 
-/// The Rust arguments that select the cases of three of the gaps fixture's
-/// cases, as Go's `-run=TestCorpus/script/(negative|div-zero|missed-loop)/`
+/// The Rust arguments that select the hypercases of three of the gaps fixture's
+/// inputs, as Go's `-run=TestCorpus/script/(negative|div-zero|missed-loop)/`
 /// does: the rewrite table's selection.
 const THREE_GAPS: &[&str] = &[
     "script/",
@@ -39,7 +39,7 @@ fn test_expected_error() {
         s.result(&r, "script/reworded/echo", Status::Fail);
         let r = s.update("judged", &[]);
         s.passes(&r);
-        // The update leaves the flaws section as it was, and so the case.
+        // The update leaves the flaws section as it was, and so the archive.
         s.same("testdata/script/loop.txtar", &looped);
         let r = s.normal("judged", &[]);
         s.passes(&r);
@@ -47,7 +47,7 @@ fn test_expected_error() {
         let written = s.snapshot();
         s.remove(
             &format!("{}script/loop.hypercase", rust_harness(".")),
-            "remove the files of loop's cases",
+            "remove the files of loop's hypercases",
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -57,7 +57,7 @@ fn test_expected_error() {
 }
 
 /// A test that fails on an error its input states nothing about fails its
-/// case, and the update writes nothing for it.
+/// hypercase, and the update writes nothing for it.
 #[test]
 fn test_unexpected_error() {
     run("TestUnexpectedError", || {
@@ -77,7 +77,7 @@ fn test_unexpected_error() {
         let r = s.update("judged", &[]);
         s.fails(
             &r,
-            &[&format!("{want} An update writes nothing for this case.")],
+            &[&format!("{want} An update writes nothing for this hypercase.")],
         );
         s.lacks(&r, &["gaps"]);
         s.same("testdata/script/negative.txtar", &negative);
@@ -148,7 +148,7 @@ fn test_unknown_flaw() {
             "{}script/loopy.hypercase/out/echo/values.txt",
             rust_harness(".")
         )) {
-            s.error("the update didn't write the case's outputs");
+            s.error("the update didn't write the hypercase's outputs");
         }
         s.done();
     });
@@ -176,7 +176,7 @@ fn test_flaws_form() {
         let r = s.update("judged", &[]);
         s.contains(
             &r,
-            &["testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them."],
+            &["testdata/script/lines.txtar has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them."],
         );
         s.same("testdata/script/lines.txtar", &lines);
         s.same("testdata/script/sections.txtar", &sections);
@@ -193,7 +193,7 @@ fn test_gaps_form() {
             "gaps, line 1: the line names echo/rust and has no text: say what is right, and the issue it waits on",
             "gaps, line 2: the test is followed by more than one space",
             "gaps, line 3: the line is blank",
-            "gaps, line 5: lines 4 and 5 both mark the case of echo/rust",
+            "gaps, line 5: lines 4 and 5 both mark the hypercase of echo/rust",
             r#"gaps, line 6: the line starts with "perturbation/Looped/rust", which is not perturbation/<name>/<lang> for a perturbation's name"#,
             "gaps, line 7: the line names perturbation/looped/rust echo/rust and has no text",
             "testdata/script/empty.txtar has problems of form",
@@ -204,7 +204,7 @@ fn test_gaps_form() {
         let r = s.update("judged", &[]);
         s.contains(
             &r,
-            &["testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them."],
+            &["testdata/script/lines.txtar has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them."],
         );
         s.same("testdata/script/lines.txtar", &lines);
         s.done();
@@ -216,7 +216,7 @@ fn test_known_gaps() {
     run("TestKnownGaps", || {
         let mut s = sandbox("TestKnownGaps", "gaps");
         let r = s.normal("judged", &[]);
-        // A marked case passes while its run reproduces its files and its test
+        // A marked hypercase passes while its run reproduces its files and its test
         // still fails: one that errs wrongly, one that doesn't err though the
         // input states circular, and one whose test finds its output wrong.
         s.result(&r, "script/negative/echo", Status::Pass);
@@ -226,7 +226,7 @@ fn test_known_gaps() {
             &r,
             &[
                 "testdata/script/other-test.txtar: gaps, line 1, names format/rust, and no rust registry has a test named format over the corpus script.\nRegister the test, or remove the line.",
-                // unwritten: a marked case with no files is written like any
+                // unwritten: a marked hypercase with no files is written like any
                 // other.
                 "out/echo/values.txt has no golden.",
             ],
@@ -247,7 +247,7 @@ fn test_known_gaps() {
                 "the update changed the known gap's files:\n{got:?}\nnot:\n{known:?}"
             ));
         }
-        // A marked case with no committed files is written by an update, its
+        // A marked hypercase with no committed files is written by an update, its
         // test's failure with it.
         s.cat_input("testdata/script/unwritten.txtar");
         let h = rust_harness(".");
@@ -298,19 +298,19 @@ fn test_known_gap_changes() {
             .map(|e| s.read(&format!("testdata/script/{}.txtar", e.0)))
             .collect();
         let want = [
-            r#"gaps, line 1, marks the case: "echo/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.""#,
+            r#"gaps, line 1, marks the hypercase: "echo/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.""#,
             "out/echo/error.txt differs (-committed +got):",
             "out/echo/values.txt differs (-committed +got):",
             "out/echo/c.txt is new",
-            "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.",
+            "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.",
         ];
         let failed = |s: &mut Sandbox, r: &Run| {
-            for case in [
+            for hc in [
                 "script/negative/echo",
                 "script/div-zero/echo",
                 "script/missed-loop/echo",
             ] {
-                s.result(r, case, Status::Fail);
+                s.result(r, hc, Status::Fail);
             }
         };
         let r = s.normal("judged", THREE_GAPS);
@@ -323,7 +323,7 @@ fn test_known_gap_changes() {
             s.same(&format!("testdata/script/{}.txtar", e.0), data);
         }
 
-        // A case whose test now passes fails, saying the gap closed.
+        // A hypercase whose test now passes fails, saying the gap closed.
         s.write(
             "testdata/script/negative.txtar",
             &negative,
@@ -341,14 +341,14 @@ fn test_known_gap_changes() {
         let r = s.update("judged", &["script/negative/"]);
         s.fails(
             &r,
-            &["gaps, line 1, marks the case, and its test passes.\nIf the gap is closed, remove the line."],
+            &["gaps, line 1, marks the hypercase, and its test passes.\nIf the gap is closed, remove the line."],
         );
         s.same("testdata/script/negative.txtar", &stopped);
 
         // The gap closed: with the line removed, a normal run says the update
         // removes the failure file, which is the verdict's, and leaves the
         // error.txt the code no longer writes to a person. The update writes
-        // the case.
+        // the hypercase.
         let no_gap = String::from_utf8(stopped).expect("a UTF-8 archive").replacen(
             "-- gaps --\necho/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.\n",
             "",
@@ -397,28 +397,28 @@ fn test_known_gap_changes() {
     });
 }
 
-/// TestUndecidedCase: a case whose test passes, and whose right behavior
+/// TestUndecidedHypercase: a hypercase whose test passes, and whose right behavior
 /// waits on a decision, takes a gap once its input states a flaw its test
 /// reads, and its files are written again; the gap then marks it as a known
 /// gap, and withdrawing the flaw closes the gap. A gap alone, or with a
-/// flaw no test reads, is closed at once, and one on the case's files from
+/// flaw no test reads, is closed at once, and one on the hypercase's files from
 /// when it passed fails as a known gap that differs.
 #[test]
-fn test_undecided_case() {
-    run("TestUndecidedCase", || {
-        let mut s = sandbox("TestUndecidedCase", "gaps");
+fn test_undecided_hypercase() {
+    run("TestUndecidedHypercase", || {
+        let mut s = sandbox("TestUndecidedHypercase", "gaps");
         let ghost = "testdata/script/ghost.txtar";
         let comment = "A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.\n";
         let input = "-- in/do/out/values.txt --\nA1 0\n";
         let line = "-- gaps --\necho/rust A reference to a missing cell is likely an error. Waits on sheets#5.\n";
         // The root-package check fails on the fixture's other archives,
         // whatever the harness's filter selects, so each run selects
-        // ghost's case and reads its verdict.
+        // ghost's hypercase and reads its verdict.
         let only: &[&str] = &["script/ghost/"];
         s.write(
             ghost,
             format!("{comment}{input}").as_bytes(),
-            "a case that passes, whose right behavior is undecided",
+            "a hypercase that passes, whose right behavior is undecided",
         );
         let r = s.update("judged", only);
         s.result(&r, "script/ghost/echo", Status::Pass);
@@ -430,11 +430,11 @@ fn test_undecided_case() {
         s.bytes_are(ghost, &format!("{comment}{input}"));
         let ghost_file = format!("{}script/ghost.hypercase", rust_harness("."));
 
-        let closed = "gaps, line 1, marks the case, and its test passes.\nIf the gap is closed, remove the line.";
+        let closed = "gaps, line 1, marks the hypercase, and its test passes.\nIf the gap is closed, remove the line.";
         s.write(
             ghost,
             format!("{comment}{input}{line}").as_bytes(),
-            "mark the case with a line alone",
+            "mark the hypercase with a line alone",
         );
         let r = s.normal("judged", only);
         s.fails(&r, &[closed]);
@@ -446,7 +446,7 @@ fn test_undecided_case() {
         let r = s.normal("judged", only);
         s.fails(&r, &[closed]);
 
-        // A flaw the test reads fails the case, and the line marks it as a
+        // A flaw the test reads fails the hypercase, and the line marks it as a
         // known gap on the files from when it passed, which differ from its
         // run.
         let stated = format!("{comment}{input}-- flaws --\ndangling\n{line}");
@@ -455,7 +455,7 @@ fn test_undecided_case() {
             stated.as_bytes(),
             "state the flaw the decision would most likely need",
         );
-        let known = r#"gaps, line 1, marks the case: "echo/rust A reference to a missing cell is likely an error. Waits on sheets#5.""#;
+        let known = r#"gaps, line 1, marks the hypercase: "echo/rust A reference to a missing cell is likely an error. Waits on sheets#5.""#;
         let r = s.normal("judged", only);
         s.fails(&r, &[known]);
         let before = files_in(&s, &ghost_file);
@@ -468,9 +468,9 @@ fn test_undecided_case() {
             ));
         }
 
-        // With the case's files deleted, the update writes them, and the
-        // line marks the case.
-        s.remove(&ghost_file, "delete the case's files");
+        // With the hypercase's files deleted, the update writes them, and the
+        // line marks the hypercase.
+        s.remove(&ghost_file, "delete the hypercase's files");
         let r = s.update("judged", only);
         s.result(&r, "script/ghost/echo", Status::Pass);
         s.has_sections(
@@ -488,7 +488,7 @@ fn test_undecided_case() {
         s.result(&r, "script/ghost/echo", Status::Pass);
 
         // The decision goes the other way: withdrawing the flaw closes the
-        // gap, and with the line removed, the update writes the case as
+        // gap, and with the line removed, the update writes the hypercase as
         // passed.
         s.bytes_are(ghost, &stated);
         s.write(
@@ -520,17 +520,17 @@ fn test_undecided_case() {
 fn test_panic_is_never_expected() {
     run("TestPanicIsNeverExpected", || {
         let mut s = sandbox("TestPanicIsNeverExpected", "panic-states");
-        // A panic fails its case though the input states a flaw the test
+        // A panic fails its hypercase though the input states a flaw the test
         // reads, and the update writes nothing for it.
         let want =
-            "echo panicked: stack overflow\nFix the code. An update writes nothing for this case.";
+            "echo panicked: stack overflow\nFix the code. An update writes nothing for this hypercase.";
         let looped = s.read("testdata/script/loop.txtar");
         let r = s.normal("judged", &[]);
         s.fails(&r, &[want]);
         let r = s.update("judged", &[]);
         s.fails(&r, &[want]);
         s.same("testdata/script/loop.txtar", &looped);
-        // With a gap, the update writes the case, and it passes while its
+        // With a gap, the update writes the hypercase, and it passes while its
         // error.txt matches.
         let mut marked = looped;
         marked.extend_from_slice(
@@ -539,7 +539,7 @@ fn test_panic_is_never_expected() {
         s.write(
             "testdata/script/loop.txtar",
             &marked,
-            "mark the case as a known gap",
+            "mark the hypercase as a known gap",
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -555,15 +555,15 @@ fn test_panic_is_never_expected() {
 }
 
 /// A test that asks Has of a flaw the package doesn't register, or
-/// registers with another description, fails its case, and no update writes
+/// registers with another description, fails its hypercase, and no update writes
 /// it. Only a call that runs is checked: a test whose call of Has with an
-/// unregistered flaw runs on one input fails that case alone.
+/// unregistered flaw runs on one input fails that hypercase alone.
 #[test]
 fn test_has_relations() {
     run("TestHasRelations", || {
         let mut s = sandbox("TestHasRelations", "expected");
         let looped = s.read("testdata/script/loop.txtar");
-        let unregistered = "The test called Has with the flaw circular, and the package registers no flaw of that name.\nRegister the flaw, or fix the test. An update writes nothing for this case.";
+        let unregistered = "The test called Has with the flaw circular, and the package registers no flaw of that name.\nRegister the flaw, or fix the test. An update writes nothing for this hypercase.";
         let r = s.normal("has-unregistered", &[]);
         s.fails(&r, &[unregistered]);
         s.result(&r, "script/loop/echo", Status::Fail);

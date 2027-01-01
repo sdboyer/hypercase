@@ -185,7 +185,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
         Its committed files record today's behavior, and upper now gives different ones:
         perturbation/upper/delete is no longer made
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined files.
-        The committed inputs for upper's variant are invalid, and no case runs on them:
+        The committed inputs for upper's variant are invalid, and no test runs on them:
           perturbation/upper/delete: the section is empty; a variant that removes nothing has no delete section
         A gap marks the variant: fix them by hand.
 --- FAIL: TestCorpus
@@ -215,7 +215,7 @@ $ go test  # tr-jenny
         Its committed files record today's behavior, and upper now gives different ones:
         perturbation/upper/delete is no longer made
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the variant's in/, delete and declined files.
-        The committed inputs for upper's variant are invalid, and no case runs on them:
+        The committed inputs for upper's variant are invalid, and no test runs on them:
           perturbation/upper/delete: the section is empty; a variant that removes nothing has no delete section
         A gap marks the variant: fix them by hand.
 --- FAIL: TestCorpus

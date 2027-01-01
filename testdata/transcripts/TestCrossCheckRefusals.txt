@@ -3,7 +3,7 @@ panic: hypercase: the cross-check name "Same" breaks the naming rule: lowercase 
 [stack]
 [exit 2]
 $ go test  # cross-check-one-test
-panic: hypercase: the cross-check same-values names fewer than two tests, so it has nothing to compare. Give it the name of each test whose cases commit the same files.
+panic: hypercase: the cross-check same-values names fewer than two tests, so it has nothing to compare. Give it the name of each test whose hypercases commit the same files.
 [stack]
 [exit 2]
 $ go test  # cross-check-bad-test
@@ -50,7 +50,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-no-description
     the cross-check same-values has no description.
         Add one: it says what the cross-check's tests have in common, in prose.
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.
+    the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have hypercases of.
         script/differs: values.txt differs (-echo +shout):
         - A1 6
         + A1 7

@@ -28,12 +28,12 @@ impl Report {
     /// whose findings changed, the perturbations' variants whose own gap
     /// changed, the ranked changes with each changed file's line diff, what
     /// changed in its reverse map and the input lines it comes from, and each
-    /// change's gap, labelled a closed gap where the case's test passed and a
-    /// misplaced gap where the case ran nothing, or the known gap it closed,
+    /// change's gap, labelled a closed gap where the hypercase's test passed and a
+    /// misplaced gap where the test ran nothing, or the known gap it closed,
     /// then the matrix of each corpus at B, each input with the flaws it
     /// states and the gap that marks it, where it is a perturbation's variant
     /// a gap marks, labelled a known, a closed or an unrecorded gap, each
-    /// known gap on the case it marks, and each case marked where the run
+    /// known gap on the hypercase it marks, and each hypercase marked where the run
     /// fails it or it is a known gap, then the descriptions of what the registries declare. Where the
     /// report read nothing at A ([`Report::unread`]), what it says of A
     /// takes the changes' place. Text that names an issue links to it.
@@ -141,7 +141,7 @@ impl Report {
             p.html(self.unread.as_bytes());
             p.lit("</p>");
         } else if self.changes.is_empty() {
-            p.lit("\n<p class=\"none\">No case changed.</p>");
+            p.lit("\n<p class=\"none\">No hypercase changed.</p>");
         }
         for g in groups(&self.changes) {
             p.lit("\n<h3 class=\"rank ");
@@ -195,46 +195,46 @@ impl Report {
                     p.lit("</div>");
                 }
                 p.lit("</th>");
-                for kase in &row.cases {
-                    p.lit("\n<td class=\"case s-");
-                    if kase.present {
-                        p.attr(kase.state.as_bytes());
+                for hc in &row.hypercases {
+                    p.lit("\n<td class=\"hypercase s-");
+                    if hc.present {
+                        p.attr(hc.state.as_bytes());
                     } else {
                         p.lit("empty");
                     }
-                    if kase.changed {
+                    if hc.changed {
                         p.lit(" ");
-                        p.attr(kase.change.class().as_bytes());
+                        p.attr(hc.change.class().as_bytes());
                     }
-                    if kase.known_gap {
+                    if hc.known_gap {
                         p.lit(" known-gap");
                     }
-                    if kase.fails {
+                    if hc.fails {
                         p.lit(" fails");
                     }
                     p.lit("\">");
-                    if kase.present {
+                    if hc.present {
                         p.lit("<span class=\"outcome\">");
-                        p.html(&kase.outcome);
+                        p.html(&hc.outcome);
                         p.lit("</span>");
                     }
-                    if kase.known_gap {
+                    if hc.known_gap {
                         p.lit(" <span class=\"badge\">known gap</span>");
                     }
-                    if kase.fails {
+                    if hc.fails {
                         p.lit(" <span class=\"badge fails\">fails</span>");
                     }
-                    if kase.changed {
+                    if hc.changed {
                         p.lit(" <span class=\"badge\">");
-                        p.html(kase.change.to_string().as_bytes());
+                        p.html(hc.change.to_string().as_bytes());
                         p.lit("</span>");
                     }
-                    if !kase.gap.is_empty() {
+                    if !hc.gap.is_empty() {
                         p.lit("<div class=\"gap\">");
-                        if kase.shared {
+                        if hc.shared {
                             p.shared_note();
                         }
-                        p.text(&kase.gap);
+                        p.text(&hc.gap);
                         p.lit("</div>");
                     }
                     p.lit("</td>");
@@ -907,13 +907,13 @@ th, td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; t
 thead th { background: var(--head); white-space: nowrap; }
 tbody th { font-weight: normal; min-width: 220px; }
 .desc { color: var(--muted); font-size: 0.9em; margin-top: 2px; }
-td.case { min-width: 120px; }
+td.hypercase { min-width: 120px; }
 td.s-passed { background: var(--passed); }
 td.s-failed { background: var(--failed); }
 td.s-panicked { background: var(--panicked); }
 td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
-td.case .outcome { background: transparent; padding: 0; }
+td.hypercase .outcome { background: transparent; padding: 0; }
 td.outcome-changed { box-shadow: inset 0 0 0 2px var(--changed); }
 td.appeared { box-shadow: inset 0 0 0 2px var(--appeared); }
 td.bytes-changed { box-shadow: inset 0 0 0 2px var(--bytes); }

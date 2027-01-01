@@ -14,38 +14,37 @@ use crate::archive::{Name, View};
 /// returns when its input has no product, and what a classifier, an inputs
 /// map or a corpus check returns when it fails. Any Rust error converts
 /// into it, with `?` or `into`, and so does a string. Its `Display` is its
-/// text: a case's error.txt holds it, as Go's holds what the error's
+/// text: a hypercase's error.txt holds it, as Go's holds what the error's
 /// `Error` method gives. The crate root re-exports it, as
 /// `hypercase::Error`.
 ///
 /// A perturbation's jenny returns jenny's error type.
 pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 
-/// An error that says a case's input can't be judged at all: its view
-/// lacks what the test reads, such as the sheet/ tree every sheet has, or
-/// holds two files where the test reads one. That is the input's fault,
-/// not a verdict of the code under test, and no flaw states it. A
-/// morphism's run returns one, or a test writes one with
-/// [`T::write_error`](crate::T::write_error), itself or wrapped, and
-/// hypercase finds it through `source`, as Go's errors.As finds Go's, and
-/// inside jenny's error with [`jenny::Error::find`]. The case then fails in
-/// every run, with the error's text, whether or not a gap marks it, and an
-/// update writes nothing for it. The faults T records in the same run,
-/// such as a call of `has` with no flaw, and a panic are reported beside
-/// it. The test's failure and the files it wrote aren't checked: they come
-/// from an input that can't be judged. The project's `render_error`,
+/// An error that says a hypercase's input can't be judged at all: its view
+/// lacks what the test reads, such as the sheet/ tree every sheet has, or holds
+/// two files where the test reads one. That is the input's fault, not a verdict
+/// of the code under test, and no flaw states it. A morphism's run returns one,
+/// or a test writes one with [`T::write_error`](crate::T::write_error), itself
+/// or wrapped, and hypercase finds it through `source`, as Go's errors.As finds
+/// Go's, and inside jenny's error with [`jenny::Error::find`]. The hypercase
+/// then fails in every run, with the error's text, whether or not a gap marks
+/// it, and an update writes nothing for it. The faults T records in the same
+/// run, such as a call of `has` with no flaw, and a panic are reported beside
+/// it. The test's failure and the files it wrote aren't checked: they come from
+/// an input that can't be judged. The project's `render_error`,
 /// `codes` and `positions` never receive it.
 ///
 /// An error that joins one with other errors, as jenny's error can, is the
 /// input's fault as a whole: the note quotes all their text, and none of
-/// them is rendered. Past a value morphism that returns one, the cases
+/// them is rendered. Past a value morphism that returns one, the hypercases
 /// stop, as past any error. Past a file morphism, an update writes nothing
 /// for them, and a normal run runs them on the product and outcome the
-/// morphism's case commits, or, where it commits none, fails them with a
+/// morphism's hypercase commits, or, where it commits none, fails them with a
 /// note that the update writes nothing for them. What the test wrote to
 /// stdout and stderr is logged, since no stdout.txt or stderr.txt is
-/// checked. The files a faulted case commits stay as they are, and the
-/// cases and checks that read them go on reading them until the input is
+/// checked. The files a faulted hypercase commits stay as they are, and the
+/// hypercases and checks that read them go on reading them until the input is
 /// fixed. Go: InputFault.
 ///
 /// ```
@@ -132,25 +131,25 @@ pub struct Project {
     pub update_var: UpdateVar,
     /// Renders an error that a test wrote with
     /// [`T::write_error`](crate::T::write_error), or that a morphism's run
-    /// returned, for the case's error.txt. It receives the case's input
-    /// view, so it can quote the input the error points at, and the error,
-    /// and what it returns ends with a newline. Without it, error.txt is
-    /// the error's text and a newline. A panic's error.txt is never
-    /// rendered: it is the panic value. An [`InputFault`] is never rendered
-    /// either: no run writes an error.txt for its case.
+    /// returned, for the hypercase's error.txt. It receives the hypercase's
+    /// input view, so it can quote the input the error points at, and the
+    /// error, and what it returns ends with a newline. Without it, error.txt is
+    /// the error's text and a newline. A panic's error.txt is never rendered:
+    /// it is the panic value. An [`InputFault`] is never rendered either: no
+    /// run writes an error.txt for its hypercase.
     pub render_error: Option<RenderErrorFn>,
     /// The codes of an error that a test wrote or a morphism returned, for
-    /// the codes line of the case's outcome, sorted, each once. A code is
+    /// the codes line of the hypercase's outcome, sorted, each once. A code is
     /// not empty, and has no space, semicolon, carriage return or newline.
     /// Without it, an outcome has no codes line.
     pub codes: Option<CodesFn>,
-    /// Where in the case's input view an error that a test wrote or a
+    /// Where in the hypercase's input view an error that a test wrote or a
     /// morphism returned points: the ranges of an error.txt whose
     /// declaration states [`Inputs::FromPositions`]. It receives that view,
     /// the one `render_error` receives, so it can read what turns a
     /// position into a path in the view, such as a file that names the root
     /// the error's positions are under. It may be called for such an
-    /// error.txt on any run of its case, so it is a function of its
+    /// error.txt on any run of its hypercase, so it is a function of its
     /// arguments alone. Every package that registers such a declaration,
     /// owned or used, supplies it. A panic's error.txt has no error to give
     /// it, and so no ranges.
@@ -205,7 +204,7 @@ fn env_var_name(s: &str) -> bool {
             .all(|&c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
 }
 
-/// A span of lines in one file of a case's input view: the view
+/// A span of lines in one file of a hypercase's input view: the view
 /// [`Project::render_error`] receives, the input's view with its variant's
 /// overlay laid over it, or, past a file morphism, the last one's product.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -219,22 +218,22 @@ pub struct Range {
     pub end: usize,
 }
 
-/// Where an output declaration's files come from, in the case's input
+/// Where an output declaration's files come from, in the hypercase's input
 /// view. Go: the sealed interface Inputs, which InputsFunc and the
 /// constants AllInputs and FromPositions implement.
 #[derive(Clone)]
 pub enum Inputs {
     /// A map of each file to its ranges. It receives one output file, by
     /// its path under the test's directory, or, for a file morphism's
-    /// product, by its path in the product, and the case's input view, the
+    /// product, by its path in the product, and the hypercase's input view, the
     /// one [`Project::render_error`] receives, which past a file morphism
     /// is the last one's product; for a file morphism's own declarations,
     /// it is the morphism's input view. It is called for each file of each
-    /// run of the case, so it is a function of its arguments alone. An
+    /// run of the hypercase, so it is a function of its arguments alone. An
     /// error.txt declaration takes none. Go: InputsFunc.
     Func(InputsFn),
     /// Each of the declaration's files depends on the whole input view. It
-    /// is the explicit escape from a map, and the case's inputs file says
+    /// is the explicit escape from a map, and the hypercase's inputs file says
     /// so of each file. Go: AllInputs.
     All,
     /// An error.txt's ranges are where the project's
@@ -307,12 +306,12 @@ pub trait CorpusType: 'static {
     /// The value that wraps the input view hypercase read. Where it panics
     /// on the view of one of an archive's inputs, its base or a variant, as
     /// the run reads it, the input fails, with the panic, and nothing after
-    /// that in the archive runs: no later case or variant, which skip, and
+    /// that in the archive runs: no later hypercase or variant, which skip, and
     /// no update's write. Where it panics on a file morphism's product, or,
     /// in a normal run, on what a perturbation makes now of a variant whose
-    /// committed inputs differ from it, the case that asked for the value
-    /// fails, as a case that panics does, and the run goes on with the
-    /// input's next case.
+    /// committed inputs differ from it, the hypercase that asked for the value
+    /// fails, as a hypercase that panics does, and the run goes on with the
+    /// input's next hypercase.
     fn from_view(view: CorpusView) -> Self;
 
     /// The input view the value wraps.
@@ -409,7 +408,7 @@ pub struct Perturbation<T: CorpusType> {
     pub jenny: Jenny<'static, T>,
 }
 
-/// A probe: whether a case is for what probes it, from the value it
+/// A probe: whether an input is for what probes it, from the value it
 /// consumes alone. `Ok(())` is yes; `Err(why)` is no, and why. Go: `func(in
 /// T) (why string, ok bool)`.
 pub type ProbeFn<T> = Arc<dyn Fn(&T) -> Result<(), String> + Send + Sync>;
@@ -417,7 +416,7 @@ pub type ProbeFn<T> = Arc<dyn Fn(&T) -> Result<(), String> + Send + Sync>;
 /// A named fact about an input that the code under test should refuse it
 /// for, such as circular: a sheet in which some formula refers back to
 /// itself. An input states the flaws it has in its archive's flaws section,
-/// or, for a case whose right behavior is undecided, the flaw its pending
+/// or, for an input whose right behavior is undecided, the flaw its pending
 /// decision would most likely need, and a test reads them with
 /// [`T::has`](crate::T::has).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -444,7 +443,7 @@ pub struct Property {
 }
 
 /// A declaration of a class of files a test writes under its directory,
-/// `out/<test>/<lang>/`. Every file a case writes matches exactly one of its
+/// `out/<test>/<lang>/`. Every file a hypercase writes matches exactly one of its
 /// test's declarations: each file it writes with
 /// [`T::write_file`](crate::T::write_file), and stdout.txt, stderr.txt and
 /// error.txt, which the framework writes for it.
@@ -456,10 +455,10 @@ pub struct Output {
     pub pattern: String,
     /// What the files hold. It is required.
     pub description: String,
-    /// Where in the case's input view the files come from: a map,
+    /// Where in the hypercase's input view the files come from: a map,
     /// [`Inputs::Func`]; [`Inputs::All`]; or, for error.txt,
     /// [`Inputs::FromPositions`] or [`Inputs::All`]. It is required: a
-    /// declaration that states none fails the run. The case's inputs file,
+    /// declaration that states none fails the run. The hypercase's inputs file,
     /// `out/<test>/<lang>/inputs`, records what it gives for each file.
     pub inputs: Option<Inputs>,
 }

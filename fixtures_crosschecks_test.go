@@ -7,14 +7,14 @@ import (
 // CrossChecks' declarations.
 
 // again is a suite that follows the input's do/ tree, as echo does, so its
-// case of an input commits the files echo's does.
+// hypercase of an input commits the files echo's does.
 var again = steered[Script]("again", "do")
 
 var (
-	// sameValues compares one file of echo's and shout's cases, which an
+	// sameValues compares one file of echo's and shout's hypercases, which an
 	// input steers apart.
 	sameValues = hypercase.CrossCheck{Name: "same-values", Description: "echo and shout print the same values.", Tests: []string{"echo", "shout"}, Files: []string{"values.txt"}}
-	// sameFiles compares every file of echo's and again's cases, which
+	// sameFiles compares every file of echo's and again's hypercases, which
 	// are the same on every input.
 	sameFiles = hypercase.CrossCheck{Name: "same-files", Description: "echo and again commit the same files.", Tests: []string{"echo", "again"}}
 )
@@ -49,13 +49,13 @@ func changed(fn func(c *hypercase.CrossCheck)) hypercase.CrossCheck {
 
 var crossCheckRegistrations = map[string]func(){
 	"cross-checks": func() { crossChecked(sameValues) },
-	// same-values over every file of echo's and shout's cases, whose
+	// same-values over every file of echo's and shout's hypercases, whose
 	// inputs files differ on every input.
 	"cross-check-every-file": func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Files = nil })) },
 	// same-values over a test no package registers.
 	"cross-check-unknown-test": func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"echo", "nosuch"} })) },
 	// same-values over two tests no package registers.
-	"cross-check-no-cases": func() {
+	"cross-check-no-hypercases": func() {
 		crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"nosuch", "nothing"} }))
 	},
 	// same-values in ., which registers echo, where ./b registers shout.

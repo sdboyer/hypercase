@@ -10,7 +10,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
         echo failed:
           an error, and the input states none of circular, dangling: A1: unexpected "-"
         The variant states what upper gives, and each flaw it keeps that the base states. Here, that is nothing.
-        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs
@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 FAIL
 [exit 1]
-$ edit testdata/script/negative.txtar  # mark upper's case by a line that names upper
+$ edit testdata/script/negative.txtar  # mark upper's hypercase by a line that names upper
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs

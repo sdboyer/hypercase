@@ -22,7 +22,7 @@ use crate::ranks_test::{product_module, product_registry};
 
 /// Go: TestPageStates. Each of an outcome's five states shows in the
 /// matrix, with its detail, panicked among them, and the run fails each
-/// case that failed or panicked, and the one skipped under a test with no
+/// hypercase that failed or panicked, and the one skipped under a test with no
 /// probe.
 #[test]
 fn test_page_states() {
@@ -43,7 +43,7 @@ fn test_page_states() {
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/x");
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/x");
     for (i, want) in [
         "passed div-zero",
         "stopped resolve",
@@ -62,10 +62,10 @@ fn test_page_states() {
             ("", "")
         };
         holds(
-            &format!("x's {state} case"),
-            cases[i],
+            &format!("x's {state} hypercase"),
+            hypercases[i],
             &[&format!(
-                r#"class="case s-{state} appeared{class}"><span class="outcome">{want}</span>{badge} <span class="badge">appeared</span>"#
+                r#"class="hypercase s-{state} appeared{class}"><span class="outcome">{want}</span>{badge} <span class="badge">appeared</span>"#
             )],
         );
     }
@@ -99,7 +99,7 @@ fn test_page_rows() {
     )];
     let reg = consuming(reg, &m_sheet());
     let calc = TestId::new("calc", LANG.go);
-    // The input's case of calc, which passed.
+    // The input's hypercase of calc, which passed.
     let out = |input: &InputId| format!("-- {} --\npassed\n", input.out(&calc, OUTCOME_FILE));
     let x = format!(
         "An input.\n-- in/sheet/A1 --\n1\n{}-- perturbation/doubled/go/in/sheet/A1 --\n2\n{}-- perturbation/blanked/go/in/sheet/A1 --\n{}-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n{}-- variant/one/about --\nA1 is 1 again.\n-- variant/one/in/sheet/B1 --\n1\n{}",
@@ -177,7 +177,7 @@ fn test_two_corpora() {
 }
 
 /// Go: TestTwoRoots. Two corpus roots in one workspace. Each root's report
-/// merges only the registries that name it, and shows only its own cases.
+/// merges only the registries that name it, and shows only its own hypercases.
 /// Run in a corpus root, the report finds it; --root names the second root,
 /// relative to the current directory.
 #[test]
@@ -265,7 +265,7 @@ fn test_two_roots() {
 }
 
 /// Go: TestCorpusMissing. A revision before the corpus root's registries,
-/// at a, makes every case at b appear, in the plain text and on the page.
+/// at a, makes every hypercase at b appear, in the plain text and on the page.
 /// At b, the root is wrong, and the report fails, saying so.
 #[test]
 fn test_corpus_missing() {
@@ -325,9 +325,9 @@ fn test_corpus_missing() {
 /// problem at its revision, and doesn't pick: a stated name no registry
 /// lists; a gap naming a test or a perturbation no registry has; a file
 /// of a harness directory that no update writes, by the registries, such
-/// as a case's of a test no registry lists, a suite's under via/, or a
+/// as a hypercase's of a test no registry lists, a suite's under via/, or a
 /// variant's of a perturbation no corpus type lists; a section it can't
-/// place; and a case with files and no outcome.
+/// place; and a hypercase with files and no outcome.
 #[test]
 fn test_problems() {
     let mut reg = module_registry();
@@ -365,7 +365,7 @@ fn test_problems() {
         format!("{H}perturbation/t/out/calc/inputs{UNWRITTEN}"),
         format!("{H}perturbation/t/out/calc/outcome{UNWRITTEN}"),
         format!(
-            "{H}via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>"
+            "{H}via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its hypercase&#39;s product. Delete it, or run hypercase strip, which removes it.</li>"
         ),
         format!(
             "{X}, flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>"
@@ -390,14 +390,14 @@ fn test_problems() {
         ),
         format!("{X}, perturbation/t/go/about</code>: the report can&#39;t place the section"),
         format!(
-            "{X}, out/evaluate/</code>: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>"
+            "{X}, out/evaluate/</code>: the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.</li>"
         ),
     ];
     let want: Vec<&str> = want.iter().map(String::as_str).collect();
     holds("the problems", ps, &want);
     let n = ps.matches("<li>").count();
     assert!(n == 17, "the page lists {n} problems, want 17:\n{ps}");
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/x");
+    let (_, hypercases) = matrix_row(&page, "sheet", "sheet/x");
     let m = section(
         &page,
         r#"<section class="matrix" id="corpus-sheet">"#,
@@ -409,7 +409,7 @@ fn test_problems() {
         ["input", "calc/go", "evaluate/go", "nope/go"],
         "the matrix's header"
     );
-    holds("x's nope", cases[2], &[r#"<div class="gap">Waits on"#]);
+    holds("x's nope", hypercases[2], &[r#"<div class="gap">Waits on"#]);
     assert_eq!(
         row_names(&page, "sheet"),
         [
@@ -451,7 +451,7 @@ fn test_problems() {
     );
 }
 
-/// Go: TestPageDiffs. Each file of a changed case that changed shows its
+/// Go: TestPageDiffs. Each file of a changed hypercase that changed shows its
 /// line diff, with how many lines it adds and removes: an added file as all
 /// added, a removed one as all removed.
 #[test]
@@ -586,8 +586,8 @@ fn test_page_large_diff() {
 /// commits, which the page shows whole and in short, and the Markdown in
 /// short.
 pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "9b9df8765255489abb31c857ed316bf05d22c43c";
-    const GO_B: &str = "aafaba084566b33327255c2dcb85f95566cb5b33";
+    const GO_A: &str = "606a5322e065faeac1bd4d745b3f6f4974b068e1";
+    const GO_B: &str = "f4caf91606573ba6801a2a270824997ecf37efae";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])
@@ -632,9 +632,13 @@ fn test_page_escapes() {
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
     lacks("the page", &page, &["<script", "</script"]);
     const ESCAPED: &str = "&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;";
-    let (head, cases) = matrix_row(&page, "sheet", "sheet/x");
+    let (head, hypercases) = matrix_row(&page, "sheet", "sheet/x");
     holds("x's row", head, &[&format!("An input {ESCAPED}.")]);
-    holds("x's calc", cases[0], &[&format!("Waits on {ESCAPED}.")]);
+    holds(
+        "x's calc",
+        hypercases[0],
+        &[&format!("Waits on {ESCAPED}.")],
+    );
     holds(
         "x calc's change",
         change(&page, "sheet/x", "calc"),
@@ -822,13 +826,13 @@ fn test_page_descriptions() {
 }
 
 /// Go: TestPageProducts. The page shows a change to a file morphism's
-/// product in the morphism's case, with its line diff, and describes the
+/// product in the morphism's hypercase, with its line diff, and describes the
 /// morphism's product declarations with its outputs, each as
 /// via/<morphism>/<pattern>. A product's file of a test the registries
 /// declare over its corpus as no file morphism, a suite, is a file no
 /// update writes, as is one of a file morphism over another corpus: each
 /// is a problem, which the report leaves out, and compares no product of
-/// its case. A file morphism's case with its product and no outcome file
+/// its hypercase. A file morphism's hypercase with its product and no outcome file
 /// is a problem too.
 #[test]
 fn test_page_products() {
@@ -896,9 +900,9 @@ fn test_page_products() {
         "the problems",
         section(&page, r#"<section id="problems">"#, "</section>"),
         &[
-            "<code>testdata/hypercase/go/_top/csv/x.hypercase/via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
-            "<code>testdata/hypercase/go/_top/sheet/y.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
-            "<code>testdata/csv/z.txtar, via/import/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
+            "<code>testdata/hypercase/go/_top/csv/x.hypercase/via/calc/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its hypercase&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+            "<code>testdata/hypercase/go/_top/sheet/y.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its hypercase&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+            "<code>testdata/csv/z.txtar, via/import/</code>: the archive commits a product and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.</li>",
         ],
     );
 }

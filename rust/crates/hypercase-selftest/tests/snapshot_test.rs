@@ -114,12 +114,12 @@ fn shown(s: &Sandbox, err: &jenny::Error) -> String {
     text.strip_suffix('\n').unwrap_or(&text).to_owned()
 }
 
-/// A case that create wrote from a script whose resolve/ tree makes
+/// An input that create wrote from a script whose resolve/ tree makes
 /// resolve err, as a sheet with a cycle does, states no flaw.
 /// resolve's test finds an error on an input that states none of the
-/// flaws it reads, so the case fails, and the update writes nothing
+/// flaws it reads, so the hypercase fails, and the update writes nothing
 /// for it. Once a person adds a flaws section stating circular, the
-/// update writes the case, and it passes.
+/// update writes the hypercase, and it passes.
 #[test]
 fn test_snapshot_flaws() {
     run("TestSnapshotFlaws", || {
@@ -128,14 +128,14 @@ fn test_snapshot_flaws() {
         registers(&mut s, "ladder");
         let resolve = tree(&[("error", "A1 -> B1 -> A1: cycle\n")]);
         let rel = create(&mut s, "cycle", &[("resolve", &resolve)]);
-        let failed = "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case.";
+        let failed = "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this hypercase.";
         let r = s.update("ladder", &[]);
         s.fails(&r, &[failed]);
         s.cat_input(&rel);
         if s.merged(&rel).section("out/resolve/rust/outcome").is_some() {
             let text = String::from_utf8_lossy(&s.read(&rel)).into_owned();
             s.error(format!(
-                "the update wrote resolve's outcome, for a case whose test fails:\n{text}"
+                "the update wrote resolve's outcome, for a hypercase whose test fails:\n{text}"
             ));
         }
         s.edit(&rel, "a person describes the input", |a| {
@@ -163,7 +163,7 @@ fn test_snapshot_flaws() {
     });
 }
 
-/// A case that create wrote has an empty comment. An update writes its
+/// An input that create wrote has an empty comment. An update writes its
 /// outputs, and the root-package check fails on it, naming the missing
 /// description.
 #[test]
@@ -187,8 +187,8 @@ fn test_snapshot_description() {
     });
 }
 
-/// A command loads a case that create wrote, an update in another process
-/// writes the case's outputs, then the command's rewrite_inputs runs: the
+/// A command loads an input that create wrote, an update in another process
+/// writes the hypercase's outputs, then the command's rewrite_inputs runs: the
 /// update's sections survive beside the replaced input, and the next normal
 /// run compares the output against it.
 #[test]
@@ -237,7 +237,7 @@ fn test_snapshot_rewrite_after_update() {
 }
 
 /// One case of TestSnapshotCorpusRoot: the corpus root a package passes,
-/// the other one, the registration, the test of the input's case, the
+/// the other one, the registration, the test that runs on the input, the
 /// case's trees, and the outputs an update writes.
 struct CorpusRootCase {
     name: &'static str,
@@ -410,8 +410,8 @@ fn test_snapshot_untested_registry() {
         if !s.exists(&rust_registry("b")) {
             panic!("b's first update wrote no registry");
         }
-        let cases = tree(&[("A1", "6\n")]);
-        let trees = [("cases", &cases)];
+        let cells = tree(&[("A1", "6\n")]);
+        let trees = [("cells", &cells)];
         let path = snapshot::create(
             &module_corpus(&s),
             &project(),

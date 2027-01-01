@@ -14,7 +14,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// TestChangeClosedGap: a changed case that a gap marks at A, and
+// TestChangeClosedGap: a changed hypercase that a gap marks at A, and
 // that no gap marks at B, whose outcome there says passed, shows A's
 // gap as the gap the change closed, with its link, and no gap at B. The
 // test compares the whole change, so the gap is in Closed and nowhere
@@ -22,9 +22,9 @@ import (
 func TestChangeClosedGap(t *testing.T) {
 	a := closingAt(t, "a", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse/go A negative number is valid. Waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n")
 	b := closingAt(t, "b", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n")
-	marked := caseKey{c: inputKey{corpus: "sheet", archive: "negative"}, test: archive.NewTestID("parse", lang.Go)}
+	marked := hypercaseKey{c: inputKey{corpus: "sheet", archive: "negative"}, test: archive.NewTestID("parse", lang.Go)}
 	if _, ok := a.gaps[marked]; len(a.gaps) != 1 || !ok {
-		t.Fatalf("at a, the gaps mark %v, not negative's parse case alone", a.gaps)
+		t.Fatalf("at a, the gaps mark %v, not negative's parse hypercase alone", a.gaps)
 	}
 	links, bad := newLinker(b.links)
 	if bad != nil {
@@ -55,23 +55,23 @@ func TestChangeClosedGap(t *testing.T) {
 }
 
 // TestChangeNoClosedGap: a change closes no gap where a line still marks
-// the case at B, even where its test passed there; where its outcome at B
-// says other than passed, as when the line went and the case still fails,
-// or the case is gone; or where A's line marked no known gap: on a case
+// the hypercase at B, even where its test passed there; where its outcome at B
+// says other than passed, as when the line went and the hypercase still fails,
+// or the hypercase is gone; or where A's line marked no known gap: on a hypercase
 // that ran nothing, on one whose test passed, a gap already closed, which
-// the run failed, or on no case.
+// the run failed, or on no hypercase.
 func TestChangeNoClosedGap(t *testing.T) {
 	const head = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n"
 	const failedA = head + "-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n"
 	for _, tt := range []struct{ name, a, b string }{
-		{"the line reworded, the case passing", failedA, head + "-- gaps --\nparse/go Still waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"},
-		{"the line reworded, the case failing", failedA, head + "-- gaps --\nparse/go Still waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S102\n"},
-		{"the line gone, the case failing", failedA, head + "-- out/parse/go/error.txt --\nA1: no\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n"},
-		{"the line gone, the case panicking", failedA, head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npanicked\n"},
-		{"the case gone", failedA, "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n"},
-		{"a line on a case where the input stopped", head + "-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/outcome --\nstopped import\n", head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"},
-		{"a line on a case whose test passed", head + "-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n", head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\ncodes S1\n"},
-		{"a line on no case", head + "-- gaps --\nparse/go Waits on sheets#3.\n", head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"},
+		{"the line reworded, the hypercase passing", failedA, head + "-- gaps --\nparse/go Still waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"},
+		{"the line reworded, the hypercase failing", failedA, head + "-- gaps --\nparse/go Still waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S102\n"},
+		{"the line gone, the hypercase failing", failedA, head + "-- out/parse/go/error.txt --\nA1: no\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n"},
+		{"the line gone, the hypercase panicking", failedA, head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npanicked\n"},
+		{"the hypercase gone", failedA, "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n"},
+		{"a line on a hypercase where the input stopped", head + "-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/outcome --\nstopped import\n", head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"},
+		{"a line on a hypercase whose test passed", head + "-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n", head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\ncodes S1\n"},
+		{"a line on no hypercase", head + "-- gaps --\nparse/go Waits on sheets#3.\n", head + "-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			a, b := closingAt(t, "a", tt.a), closingAt(t, "b", tt.b)
@@ -160,7 +160,7 @@ func TestReportVariantGap(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"0 cases fail · 0 cases changed · 1 variant's gap changed\n",
+		"0 hypercases fail · 0 hypercases changed · 1 variant's gap changed\n",
 		"<details><summary>1 variant's gap changed</summary>\n\n- `" + looped + "`: known gap added: looped should make a cycle of two\\. Waits on [sheets\\#4](<https://example.com/sheets/issues/4>)\\.\n",
 	} {
 		if !strings.Contains(md.String(), want) {
@@ -252,7 +252,7 @@ func TestDescribeOutputsOfOnePattern(t *testing.T) {
 	}
 }
 
-// TestChangeGapClosed: a changed case whose test passes at B under a gap
+// TestChangeGapClosed: a changed hypercase whose test passes at B under a gap
 // has the gap marked closed, as the shared judgement
 // says; one that ran nothing at B has it marked misplaced; and one whose
 // test fails under the gap has it as a known gap, marked neither. So does

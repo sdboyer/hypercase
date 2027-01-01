@@ -23,25 +23,25 @@ type Project struct {
 	// projects one variable, as their registries record one command.
 	UpdateVar string
 	// RenderError renders an error that a test wrote with T.WriteError, or
-	// that a morphism's Run returned, for the case's error.txt. It
-	// receives the case's input view, so it can quote the input the error
-	// points at, and what it returns ends with a newline. Without it,
+	// that a morphism's Run returned, for the hypercase's error.txt. It
+	// receives the hypercase's input view, so it can quote the input the
+	// error points at, and what it returns ends with a newline. Without it,
 	// error.txt is the error's text and a newline. A panic's error.txt is
 	// never rendered: it is the panic value. An InputFault is never
-	// rendered either: no run writes an error.txt for its case.
+	// rendered either: no run writes an error.txt for its hypercase.
 	RenderError func(in fs.FS, err error) []byte
 	// Codes gives the codes of an error that a test wrote or a morphism
-	// returned, for the codes line of the case's outcome, sorted, each
+	// returned, for the codes line of the hypercase's outcome, sorted, each
 	// once. A code is not empty, and has no space, semicolon, carriage
 	// return or newline. Without Codes, an outcome has no codes line.
 	Codes func(err error) []string
-	// Positions finds where in the case's input view an error that a test
+	// Positions finds where in the hypercase's input view an error that a test
 	// wrote or a morphism returned points: the ranges of an error.txt
 	// whose declaration states FromPositions. It receives that view, the
 	// one RenderError receives, so it can read what turns a position into a
 	// path in the view, such as a file that names the root the error's
 	// positions are under. It may be called for such an error.txt on any
-	// run of its case, so it is a function of its arguments alone. Every
+	// run of its hypercase, so it is a function of its arguments alone. Every
 	// package that registers such a declaration, owned or used, supplies
 	// it. A panic's error.txt has no error to give it, and so no ranges.
 	Positions func(in fs.FS, err error) []Range
@@ -52,7 +52,7 @@ type Project struct {
 	IssueLinks []IssueLink
 }
 
-// A Range is a span of lines in one file of a case's input view: the view
+// A Range is a span of lines in one file of a hypercase's input view: the view
 // RenderError receives, the input's view with its variant's overlay laid
 // over it, or, past a file morphism, the last one's product.
 type Range struct {
@@ -64,7 +64,7 @@ type Range struct {
 }
 
 // Inputs says where an output declaration's files come from, in the
-// case's input view: an InputsFunc, which maps each file to its ranges;
+// hypercase's input view: an InputsFunc, which maps each file to its ranges;
 // AllInputs, which says each file depends on the whole view; or, on a
 // declaration whose pattern is error.txt, FromPositions. Nothing else
 // implements it.
@@ -72,11 +72,11 @@ type Inputs interface{ inputs() }
 
 // An InputsFunc maps one output file, by its path under the test's
 // directory, or, for a file morphism's product, by its path in the
-// product, to the ranges of the case's input view it comes from. It
+// product, to the ranges of the hypercase's input view it comes from. It
 // receives that view, the one RenderError receives, which past a file
 // morphism is the last one's product; for a file morphism's own
 // declarations, it is the morphism's input view. It is called for each
-// file of each run of the case, so it is a function of its arguments alone.
+// file of each run of the hypercase, so it is a function of its arguments alone.
 // An error.txt declaration takes no InputsFunc.
 type InputsFunc func(in fs.FS, path string) ([]Range, error)
 
@@ -91,7 +91,7 @@ func (inputsKind) inputs() {}
 const (
 	// AllInputs states that each of the declaration's files depends on the
 	// whole input view. It is the explicit escape from a map, and the
-	// case's inputs file says so of each file.
+	// hypercase's inputs file says so of each file.
 	AllInputs inputsKind = 1
 	// FromPositions states that an error.txt's ranges are where the
 	// project's Positions says the error points. Only a declaration whose
@@ -165,7 +165,7 @@ type Perturbation[T ~struct{ fs.FS }] struct {
 // A Flaw is a named fact about an input that the code under test should
 // refuse it for, such as circular: a sheet in which some formula refers
 // back to itself. An input states the flaws it has in its archive's flaws
-// section, or, for a case whose right behavior is undecided, the flaw its
+// section, or, for an input whose right behavior is undecided, the flaw its
 // pending decision would most likely need, and a test reads them with
 // T.Has.
 type Flaw struct {
@@ -175,28 +175,28 @@ type Flaw struct {
 	Description string
 }
 
-// An InputFault is an error that says a case's input can't be judged at
-// all: its view lacks what the test reads, such as the sheet/ tree every
+// An InputFault is an error that says a hypercase's input can't be judged
+// at all: its view lacks what the test reads, such as the sheet/ tree every
 // sheet has, or holds two files where the test reads one. That is the
 // input's fault, not a verdict of the code under test, and no flaw states
-// it. A morphism's Run returns one, or a test writes one with
-// T.WriteError, itself or wrapped, and hypercase finds it with errors.As.
-// The case then fails in every run, with the error's text, whether or not
-// a gap marks it, and an update writes nothing for it. The faults T
-// records in the same run, such as a call of Has with no flaw, and a panic
-// are reported beside it. The test's failure and the files it wrote
-// aren't checked: they come from an input that can't be judged. The
-// project's RenderError, Codes and Positions never receive it.
+// it. A morphism's Run returns one, or a test writes one with T.WriteError,
+// itself or wrapped, and hypercase finds it with errors.As. The hypercase
+// then fails in every run, with the error's text, whether or not a gap
+// marks it, and an update writes nothing for it. The faults T records in
+// the same run, such as a call of Has with no flaw, and a panic are
+// reported beside it. The test's failure and the files it wrote aren't
+// checked: they come from an input that can't be judged. The project's
+// RenderError, Codes and Positions never receive it.
 //
 // An error that joins one with other errors is the input's fault as a
-// whole: the note quotes all their text, and none of them is rendered.
-// Past a value morphism that returns one, the cases stop, as past any
+// whole: the note quotes all their text, and none of them is rendered. Past
+// a value morphism that returns one, the hypercases stop, as past any
 // error. Past a file morphism, an update writes nothing for them, and a
-// normal run runs them on the product and outcome the morphism's case
+// normal run runs them on the product and outcome the morphism's hypercase
 // commits, or, where it commits none, fails them with a note that the
-// update writes nothing for them. What the test wrote to stdout and
-// stderr is logged, since no stdout.txt or stderr.txt is checked. The
-// files a faulted case commits stay as they are, and the cases and checks
+// update writes nothing for them. What the test wrote to stdout and stderr
+// is logged, since no stdout.txt or stderr.txt is checked. The files a
+// faulted hypercase commits stay as they are, and the hypercases and checks
 // that read them go on reading them until the input is fixed.
 type InputFault struct {
 	// Err says what the input lacks: no sheet/ tree.
@@ -235,7 +235,7 @@ type Property struct {
 }
 
 // An Output declares a class of files a test writes under its directory,
-// out/<test>/<lang>/. Every file a case writes matches exactly one of its test's
+// out/<test>/<lang>/. Every file a hypercase writes matches exactly one of its test's
 // declarations: each file it writes with T.WriteFile, and stdout.txt,
 // stderr.txt and error.txt, which the framework writes for it.
 type Output struct {
@@ -245,10 +245,10 @@ type Output struct {
 	Pattern string
 	// Description says what the files hold. It is required.
 	Description string
-	// Inputs says where in the case's input view the files come from: a
+	// Inputs says where in the hypercase's input view the files come from: a
 	// map, an InputsFunc; AllInputs; or, for error.txt, FromPositions or
 	// AllInputs. It is required: a declaration that states none fails the
-	// run. The case's inputs file, out/<test>/<lang>/inputs, records what it
+	// run. The hypercase's inputs file, out/<test>/<lang>/inputs, records what it
 	// gives for each file.
 	Inputs Inputs
 }

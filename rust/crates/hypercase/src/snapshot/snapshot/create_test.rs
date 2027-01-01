@@ -134,7 +134,7 @@ fn test_create_concurrent() {
     let got = read_file(&path);
     assert!(
         got == format(&ss),
-        "the case holds:\n{}",
+        "the input holds:\n{}",
         String::from_utf8_lossy(&got)
     );
     no_temps(&jenny::fs::dir(&path));

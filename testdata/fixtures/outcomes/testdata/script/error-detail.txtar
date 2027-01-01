@@ -1,4 +1,4 @@
-The classifier reads the error of a case with a code.
+The classifier reads the error of a hypercase with a code.
 -- in/cl/err --
 -- in/do/error --
 codes S1

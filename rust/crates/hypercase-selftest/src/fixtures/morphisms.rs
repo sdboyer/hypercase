@@ -14,7 +14,7 @@
 //! ```text
 //! <morphism>/error          returned as the error, less its final newline
 //! <morphism>/input-fault    returned as a decl::InputFault, less its final newline
-//! <morphism>/errorf         failed the case with, less its final newline
+//! <morphism>/errorf         failed the hypercase with, less its final newline
 //! <morphism>/fatal          given to t.fatal, less its final newline
 //! <morphism>/panic          panicked with, less its final newline
 //! <morphism>/stderr         written to stderr
@@ -49,7 +49,7 @@ use super::{
 };
 use crate::{own, register};
 
-/// A stage: the case's view, and the trail of the morphisms that made it
+/// A stage: the hypercase's view, and the trail of the morphisms that made it
 /// and of the tests that changed it. Go: Parsed, held by a pointer, so a
 /// test that reads it can change it; here its readers get it by reference,
 /// and its trail is a RefCell, so mutate changes it as Go's does.
@@ -200,17 +200,17 @@ pub fn written_from() -> InputsFn {
 /// write-error is given to t.write_error, write/<path> is written as
 /// <path>, fatal is given to t.fatal, and recover-fatal too, under a
 /// catch_unwind, as code that recovers around a callback has; failnow calls
-/// t.fail_now; panic panics, errorf fails the case with its text,
+/// t.fail_now; panic panics, errorf fails the hypercase with its text,
 /// input-fault is the reason of the decl::InputFault the morphism returns,
 /// and error is the error it returns where it has no input-fault. cleanup
-/// registers a cleanup that logs its run, then fails the case, which
+/// registers a cleanup that logs its run, then fails the hypercase, which
 /// panics, since the morphism's run has returned.
 ///
 /// Go's cleanup also logs whether t.Context is canceled, in the run and in
 /// the cleanup: hypercase's T has no Context, so this logs neither, which
 /// the rewrite table says. Go's goexit, which calls a runtime.Goexit T
 /// didn't make, has no counterpart, so no file of that name is read; nor
-/// is Go's fail, which fails the case with no message, since only Go's
+/// is Go's fail, which fails the hypercase with no message, since only Go's
 /// step that then calls a runtime.Goexit gives it. Go: steerMorphism.
 pub fn steer_morphism(t: &T, name: &str, input: &View) -> Result<(), Error> {
     log_run(format!("{name} ran on {}", t.archive()));

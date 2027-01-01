@@ -51,12 +51,12 @@ func TestInputsRefusals(t *testing.T) {
 // nothing in Inputs, naming it and what it may state, beside the check of
 // descriptions: a suite's, a morphism's, owned or used, and a product
 // file's, owned or used; and, at once, on the declarations that state
-// FromPositions in a project with no Positions. The cases still run: the
-// update still writes their outputs. A case with a file of such a
+// FromPositions in a project with no Positions. The hypercases still run: the
+// update still writes their outputs. A hypercase with a file of such a
 // declaration, a product file among them, gets no inputs file, and every
-// other case gets its own. The update leaves an inputs file such a case has
+// other hypercase gets its own. The update leaves an inputs file such a hypercase has
 // as it is, as it leaves any output it doesn't write, while it rewrites the
-// case's other files.
+// hypercase's other files.
 func TestInputsRequired(t *testing.T) {
 	t.Parallel()
 	t.Run("suite", func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestInputsRequired(t *testing.T) {
 			"the morphism parse declares the output stderr.txt with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.",
 		}
 		const x, noisy = "testdata/script/x.txtar", "testdata/script/noisy.txtar"
-		s.write(noisy, []byte("parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n"), "an input whose parse case has a file of a declaration that states nothing")
+		s.write(noisy, []byte("parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n"), "an input whose parse hypercase has a file of a declaration that states nothing")
 		s.fails(s.update("inputs-none-morphism-a"), want...)
 		s.hasSections(noisy, map[string]string{"out/parse/go/stderr.txt": "parse: a warning\n", "out/evaluate/go/values.txt": "evaluate 2\n", "out/evaluate/go/inputs": "values.txt\n"}, "out/parse/go/inputs")
 		s.hasSections(x, map[string]string{"out/parse/go/inputs": "", "out/evaluate/go/values.txt": "evaluate 1\n", "out/evaluate/go/inputs": "values.txt\n"})
@@ -133,11 +133,11 @@ func TestInputsRequired(t *testing.T) {
 	})
 }
 
-// TestInputsFaults: a range that names no lines of the view the case ran
+// TestInputsFaults: a range that names no lines of the view the hypercase ran
 // on, an Inputs that fails or panics, and a Positions that panics or gives
-// such a range, each fail the case in a note that names the file, what gave
+// such a range, each fail the hypercase in a note that names the file, what gave
 // its ranges, and the range, and says to fix it. An update writes nothing
-// for the case, and writes the others. Each holds for a suite's output, a
+// for the hypercase, and writes the others. Each holds for a suite's output, a
 // value morphism's error.txt and a file morphism's product file.
 func TestInputsFaults(t *testing.T) {
 	t.Parallel()
@@ -148,19 +148,19 @@ func TestInputsFaults(t *testing.T) {
 		s.edit(twice, "echo's outputs, for the update to write", drop("out/echo/go/"))
 		faults := []struct{ name, archive, want string }{
 			{"range", "A range past its file's last line, after one that holds.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\n1 1 do/out/values.txt\n1 2 do/out/values.txt\n",
-				"The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case."},
+				"The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this hypercase."},
 			{"failing", "An Inputs that fails.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\nerror the map is lost\n",
-				"The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case."},
+				"The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this hypercase."},
 			{"panicking", "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
-				"The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case."},
+				"The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this hypercase."},
 			{"finder", "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- flaws --\ncircular\n",
-				"The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."},
+				"The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this hypercase."},
 			{"pointing", "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- flaws --\ncircular\n",
-				"The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case."},
+				"The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this hypercase."},
 		}
 		var want []string
 		for _, f := range faults {
-			s.write("testdata/script/"+f.name+".txtar", []byte(f.archive), "an input whose echo case has a fault in its inputs")
+			s.write("testdata/script/"+f.name+".txtar", []byte(f.archive), "an input whose echo hypercase has a fault in its inputs")
 			want = append(want, f.want)
 		}
 		s.fails(s.update("judged"), want...)
@@ -176,12 +176,12 @@ func TestInputsFaults(t *testing.T) {
 		s := newSandbox(t, "ladder")
 		const finder = "testdata/script/finder.txtar"
 		data := []byte("A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- flaws --\nmalformed\n")
-		s.write(finder, data, "an input whose parse case's Positions panics")
-		want := "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."
+		s.write(finder, data, "an input whose parse hypercase's Positions panics")
+		want := "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this hypercase."
 		s.fails(s.update("ladder"), want)
 		s.hasSections(finder, map[string]string{"out/calc/go/outcome": "passed\nreads malformed\n", "out/resolve/go/outcome": "stopped parse\n"})
 		if strings.Contains(string(s.read(finder)), "-- out/parse/") {
-			t.Errorf("the update wrote parse's case, whose Positions panicked")
+			t.Errorf("the update wrote parse's hypercase, whose Positions panicked")
 		}
 		s.fails(s.normal("ladder"), want)
 		s.done()
@@ -193,7 +193,7 @@ func TestInputsFaults(t *testing.T) {
 		const prices = "testdata/export/prices.txtar"
 		s.edit(prices, "import's map of quote/A1 gives a range past its last line", insert("in/import/ranges/quote/A1", "1 5 import/out/quote/A1\n", "in/import/out/quote/"))
 		before := s.read(prices)
-		want := "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case."
+		want := "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this hypercase."
 		s.fails(s.update("chain"), want)
 		s.same(prices, before)
 		s.fails(s.normal("chain"), want)
@@ -202,10 +202,10 @@ func TestInputsFaults(t *testing.T) {
 }
 
 // TestKnownGapInputs: a known gap that ran and lacks its inputs file, as a
-// case a gap marked before inputs files were written does, fails
-// each normal run, which says to run the update; when the case's other
+// hypercase a gap marked before inputs files were written does, fails
+// each normal run, which says to run the update; when the hypercase's other
 // files match the run, the update adds it, as the run made it, and
-// changes nothing else. A case that lacks the outcome too gains both in
+// changes nothing else. A hypercase that lacks the outcome too gains both in
 // one update. A known gap whose inputs file differs from the run's, as
 // one does when an edit moves the lines it maps, fails as a known gap
 // whose files differ does, and gains nothing, until a person deletes its
@@ -214,11 +214,11 @@ func TestKnownGapInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
 	const loop = "testdata/script/missed-loop.txtar"
-	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo/go A cycle is an error. Waits on sheets#4.\"\n    "
+	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the hypercase: \"echo/go A cycle is an error. Waits on sheets#4.\"\n    "
 	before := s.read(loop)
 
 	s.edit(loop, "drop the known gap's inputs, as before inputs files were written", drop("out/echo/go/inputs"))
-	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
+	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/inputs, which every hypercase that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(loop, before)
 
@@ -226,13 +226,13 @@ func TestKnownGapInputs(t *testing.T) {
 		drop("out/echo/go/inputs")(a)
 		drop("out/echo/go/outcome")(a)
 	})
-	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.")
+	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every hypercase that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(loop, before)
 
 	s.edit(loop, "the code now maps values.txt to its first line alone", insert("in/do/ranges/values.txt", "1 1 do/out/values.txt\n", "flaws"))
 	edited := s.read(loop)
-	want := head + "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
+	want := head + "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files."
 	s.fails(s.normal("judged"), want)
 	s.fails(s.update("judged"), want)
 	s.same(loop, edited)
@@ -243,14 +243,14 @@ func TestKnownGapInputs(t *testing.T) {
 }
 
 // TestInputsTwoPackages: each package's update writes the inputs files
-// of its own tests' cases in an archive both run over, and leaves the
-// other's; each normal run fails on its own cases' missing inputs alone.
+// of its own tests' hypercases in an archive both run over, and leaves the
+// other's; each normal run fails on its own hypercases' missing inputs alone.
 func TestInputsTwoPackages(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	const twice = "testdata/script/twice.txtar"
 	before := s.read(twice)
-	s.edit(twice, "drop both cases' inputs", func(a *archive.Archive) {
+	s.edit(twice, "drop both hypercases' inputs", func(a *archive.Archive) {
 		drop("out/echo/go/inputs")(a)
 		drop("out/shout/go/inputs")(a)
 	})
@@ -270,7 +270,7 @@ func TestInputsTwoPackages(t *testing.T) {
 }
 
 // TestInputsShared: one output declaration, of a morphism and of a suite,
-// maps each one's files against the view its own case ran on: the base's
+// maps each one's files against the view its own hypercase ran on: the base's
 // in/, and a variant's own in/ where it replaces the file.
 func TestInputsShared(t *testing.T) {
 	t.Parallel()
@@ -292,11 +292,11 @@ func TestInputsShared(t *testing.T) {
 }
 
 // TestInputsPositionsOfAnotherPackage: a package that uses a file morphism
-// holds the cases past it back on what keeps the update from writing the
-// morphism's case under any Project, and its own Positions is no part of
+// holds the hypercases past it back on what keeps the update from writing the
+// morphism's hypercase under any Project, and its own Positions is no part of
 // that. Here Positions panics on import's error in both packages: the
-// owner's update writes nothing for import's case, whose committed outcome
-// stays accepted, and b's writes its cases past import as stopped at it, as
+// owner's update writes nothing for import's hypercase, whose committed outcome
+// stays accepted, and b's writes its hypercases past import as stopped at it, as
 // it does when the owner's renderer panics.
 func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 	t.Parallel()
@@ -309,7 +309,7 @@ func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 		insert("flaws", "unterminated\n", "in/")(a)
 		insert("in/import/error", "line 1: unclosed quote\nat panic the finder panicked\n", "in/import/out/")(a)
 	})
-	s.fails(s.update("chain-a"), "The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this case.")
+	s.fails(s.update("chain-a"), "The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this hypercase.")
 	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and the input stopped at import, on list's path, where the morphism has no product for it.")
 	s.hasSections(prices, map[string]string{
 		"out/import/go/outcome":   "passed\n",
@@ -319,16 +319,16 @@ func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 	s.done()
 }
 
-// TestInputsPositionsReadTheView: Positions receives the case's input
+// TestInputsPositionsReadTheView: Positions receives the hypercase's input
 // view, and can read it to turn where an error points into a path in the
 // view. Here the error names its file by an absolute path, under the root
 // that the view's file loader/root names, and a variant that moves the root
-// overlays a root of its own, which its case's Positions reads.
+// overlays a root of its own, which its hypercase's Positions reads.
 func TestInputsPositionsReadTheView(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	const rooted = "testdata/script/rooted.txtar"
-	s.write(rooted, []byte("The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- flaws --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/flaws --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n"), "a case whose error names its file under the root its view names")
+	s.write(rooted, []byte("The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- flaws --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/flaws --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n"), "a hypercase whose error names its file under the root its view names")
 	s.passes(s.update("judged"))
 	s.hasSections(rooted, map[string]string{
 		"out/echo/go/inputs":               "error.txt\n  in/do/error:2-2\n",
@@ -338,17 +338,17 @@ func TestInputsPositionsReadTheView(t *testing.T) {
 	s.done()
 }
 
-// TestInputsPositionsView: Positions receives the case's input view, the
-// one RenderError receives, at every case of the chain, variant and
+// TestInputsPositionsView: Positions receives the hypercase's input view, the
+// one RenderError receives, at every hypercase of the chain, variant and
 // perturbation fixtures. It runs each under recordingViews, in an update
-// and then a normal run, and requires the calls of Positions and the cases
+// and then a normal run, and requires the calls of Positions and the hypercases
 // whose error.txt takes its ranges from Positions to match one to one: each
-// case has a call whose error, rendered on the view the call received, is
-// the case's error.txt, and whose view is the case's input view, as its
+// hypercase has a call whose error, rendered on the view the call received, is
+// the hypercase's error.txt, and whose view is the hypercase's input view, as its
 // Observed records them. It doesn't check RenderError's view:
 // TestChainRenderError finds RenderError alone receiving another view past
-// a file morphism, and at a variant's or a perturbation's cases no test
-// does (#77). Among the cases it checks are a base's, a hand-written
+// a file morphism, and at a variant's or a perturbation's hypercases no test
+// does (#77). Among the hypercases it checks are a base's, a hand-written
 // variant's, a perturbation's variant's, one past a file morphism, and a
 // file morphism's own.
 func TestInputsPositionsView(t *testing.T) {
@@ -371,21 +371,21 @@ func TestInputsPositionsView(t *testing.T) {
 					if !r.ok() {
 						t.Fatalf("the %s run failed:\n%s", run, s.shown(r))
 					}
-					var cases []hypercase.Observed
+					var hypercases []hypercase.Observed
 					for _, o := range readObserved(t, observed) {
-						if o.Record == "case" && positioned(t, o) {
-							cases = append(cases, o)
+						if o.Record == "hypercase" && positioned(t, o) {
+							hypercases = append(hypercases, o)
 						}
 					}
-					uncalled, unclaimed := unmatched(readViewRecords(t, hooks), cases)
+					uncalled, unclaimed := unmatched(readViewRecords(t, hooks), hypercases)
 					for _, o := range uncalled {
-						t.Errorf("in the %s run, %s: no call of Positions received the case's error.txt and input view", run, caseName(o))
+						t.Errorf("in the %s run, %s: no call of Positions received the hypercase's error.txt and input view", run, hypercaseName(o))
 					}
 					for _, rec := range unclaimed {
-						t.Errorf("the %s run called Positions on the error %q, on the view %.12s, which no case checked has with that error.txt", run, rec.Error, rec.Positions)
+						t.Errorf("the %s run called Positions on the error %q, on the view %.12s, which no hypercase checked has with that error.txt", run, rec.Error, rec.Positions)
 					}
 					mu.Lock()
-					for _, o := range cases {
+					for _, o := range hypercases {
 						for _, k := range viewKinds(o) {
 							checked[k] = true
 						}
@@ -397,28 +397,28 @@ func TestInputsPositionsView(t *testing.T) {
 	})
 	for _, k := range []string{"a base's", "a hand-written variant's", "a perturbation's variant's", "one past a file morphism", "a file morphism's own"} {
 		if !checked[k] {
-			t.Errorf("no case checked is %s", k)
+			t.Errorf("no hypercase checked is %s", k)
 		}
 	}
 }
 
-// unmatched matches the calls of Positions the records give to the cases,
+// unmatched matches the calls of Positions the records give to the hypercases,
 // each to one with its rendered error.txt and its input view's digest. It
-// gives the cases left with no call of their own, in order of package,
-// input, prefix and test, the order the cases take the calls in; and the
-// records of the calls no case takes, in order of what they rendered, then
+// gives the hypercases left with no call of their own, in order of package,
+// input, prefix and test, the order the hypercases take the calls in; and the
+// records of the calls no hypercase takes, in order of what they rendered, then
 // of their view.
-func unmatched(records []viewRecord, cases []hypercase.Observed) (uncalled []hypercase.Observed, unclaimed []viewRecord) {
+func unmatched(records []viewRecord, hypercases []hypercase.Observed) (uncalled []hypercase.Observed, unclaimed []viewRecord) {
 	type call struct{ rendered, view string }
 	calls := map[call]int{}
 	for _, rec := range records {
 		calls[call{rec.Rendered, rec.Positions}]++
 	}
-	cases = slices.Clone(cases)
-	slices.SortFunc(cases, func(a, b hypercase.Observed) int {
+	hypercases = slices.Clone(hypercases)
+	slices.SortFunc(hypercases, func(a, b hypercase.Observed) int {
 		return cmp.Or(strings.Compare(a.Pkg, b.Pkg), strings.Compare(a.Input, b.Input), strings.Compare(a.Prefix, b.Prefix), strings.Compare(a.Test, b.Test))
 	})
-	for _, o := range cases {
+	for _, o := range hypercases {
 		c := call{o.Files["error.txt"], viewDigest(o.View)}
 		if calls[c] == 0 {
 			uncalled = append(uncalled, o)
@@ -439,30 +439,30 @@ func unmatched(records []viewRecord, cases []hypercase.Observed) (uncalled []hyp
 	return uncalled, unclaimed
 }
 
-// caseName names a case by its Observed, in a message.
-func caseName(o hypercase.Observed) string {
+// hypercaseName names a hypercase by its Observed, in a message.
+func hypercaseName(o hypercase.Observed) string {
 	return fmt.Sprintf("%s %s%s, in the package %s", o.Input, o.Prefix, o.Test, o.Pkg)
 }
 
-// TestUnmatched: of two cases with one error.txt on one view, and one
+// TestUnmatched: of two hypercases with one error.txt on one view, and one
 // call of Positions on them, the second, in order of input, takes no call;
-// and a call on another view is taken by no case.
+// and a call on another view is taken by no hypercase.
 func TestUnmatched(t *testing.T) {
 	t.Parallel()
 	view, other := map[string]string{"do/error": "boom\n"}, map[string]string{"do/error": "boom\n", "do/x": "x\n"}
-	kase := func(c string) hypercase.Observed {
+	hc := func(c string) hypercase.Observed {
 		return hypercase.Observed{Pkg: ".", Input: c, Test: "echo", Files: map[string]string{"error.txt": "boom\n"}, View: view}
 	}
 	records := []viewRecord{
 		{Error: "boom", Rendered: "boom\n", Positions: viewDigest(view)},
 		{Error: "boom", Rendered: "boom\n", Positions: viewDigest(other)},
 	}
-	uncalled, unclaimed := unmatched(records, []hypercase.Observed{kase("script/b"), kase("script/a")})
+	uncalled, unclaimed := unmatched(records, []hypercase.Observed{hc("script/b"), hc("script/a")})
 	if len(uncalled) != 1 || uncalled[0].Input != "script/b" {
-		t.Errorf("the cases with no call are %v, want script/b's alone", uncalled)
+		t.Errorf("the hypercases with no call are %v, want script/b's alone", uncalled)
 	}
 	if want := records[1:2]; !slices.Equal(unclaimed, want) {
-		t.Errorf("the calls no case takes are %v, want %v", unclaimed, want)
+		t.Errorf("the calls no hypercase takes are %v, want %v", unclaimed, want)
 	}
 }
 
@@ -502,8 +502,8 @@ func TestRecordingViews(t *testing.T) {
 	recordingViews(decl.Project{}, filepath.Join(dir, "none.jsonl"))
 }
 
-// positioned reports whether a case's Observed records a call of
-// Positions: the case has an error.txt, which no panic gave it, and an
+// positioned reports whether a hypercase's Observed records a call of
+// Positions: the hypercase has an error.txt, which no panic gave it, and an
 // inputs file, which doesn't map error.txt to all inputs.
 func positioned(t *testing.T, o hypercase.Observed) bool {
 	t.Helper()
@@ -519,8 +519,8 @@ func positioned(t *testing.T, o hypercase.Observed) bool {
 	return i >= 0 && !files[i].All
 }
 
-// viewKinds names the kinds of input view a case's Observed records, as
-// TestInputsPositionsView requires some case of each.
+// viewKinds names the kinds of input view a hypercase's Observed records, as
+// TestInputsPositionsView requires some hypercase of each.
 func viewKinds(o hypercase.Observed) []string {
 	var kinds []string
 	switch {
@@ -562,14 +562,14 @@ func readViewRecords(t *testing.T, path string) []viewRecord {
 }
 
 // TestInputsClash: a test's output under inputs/ is one no harness
-// directory can keep beside the case's inputs file, as one under outcome/
+// directory can keep beside the hypercase's inputs file, as one under outcome/
 // is beside its outcome (TestOutcomeClash).
 func TestInputsClash(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "file-dir")
 	const clash = "testdata/script/clash.txtar"
-	s.write(clash, []byte("echo writes a file under inputs/.\n-- in/do/out/inputs/x --\nx\n"), "a case whose output is inputs/x")
-	s.fails(s.update("nested"), "script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be written: it is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this case.")
+	s.write(clash, []byte("echo writes a file under inputs/.\n-- in/do/out/inputs/x --\nx\n"), "a hypercase whose output is inputs/x")
+	s.fails(s.update("nested"), "script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be written: it is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this hypercase.")
 	s.hasSections(clash, nil, "out/")
 	s.done()
 }

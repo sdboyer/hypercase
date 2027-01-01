@@ -16,10 +16,10 @@ import (
 
 // A Hypothesis is a claim that relates many runs: it names a property,
 // classifies every input under the corpus root by it, and predicts, test
-// by test, the outcome of the cases of inputs that have it and of those
+// by test, the outcome of the hypercases of inputs that have it and of those
 // that don't. The package that registers it, with [Register] or [Own],
 // owns it, and [Test] evaluates it as the subtest checks/<Name>, once the
-// package's cases have run, as it runs a corpus check.
+// package's hypercases have run, as it runs a corpus check.
 //
 // An input's polarity for the property comes from two sources: what its
 // archive states in its properties section, and the hypothesis's
@@ -28,7 +28,7 @@ import (
 //
 // Its findings are a golden, checks/<Name>.txt in the package's harness
 // directory, as a corpus check's are: one line for each input, its
-// polarity and where it came from, and one for each case that breaks a
+// polarity and where it came from, and one for each hypercase that breaks a
 // prediction, each a violation.
 type Hypothesis struct {
 	// Name names the hypothesis, and its findings' file, under the naming
@@ -113,22 +113,22 @@ func (p Predicate[In]) predicate() *predicate {
 	return e
 }
 
-// A Prediction is what a hypothesis predicts of one test's cases. An
+// A Prediction is what a hypothesis predicts of one test's hypercases. An
 // outcome is written as an outcome file's lines joined by a semicolon and
 // a space, with no reads line: passed; codes S201, or stopped resolve. A
-// case meets it when its committed outcome has exactly that state, detail
+// hypercase meets it when its committed outcome has exactly that state, detail
 // and codes.
 type Prediction struct {
 	// Test names the test.
 	Test string
-	// P is the outcome of the case of each input whose polarity is P, or
+	// P is the outcome of the hypercase of each input whose polarity is P, or
 	// "" to predict nothing of it.
 	P string
-	// AntiP is the outcome of the case of each input whose polarity is
+	// AntiP is the outcome of the hypercase of each input whose polarity is
 	// anti-P, or "" to predict nothing of it.
 	AntiP string
 	// SameOutcome predicts that, over each pair, a base and one of its
-	// variants, one P and the other anti-P, the two cases have the same
+	// variants, one P and the other anti-P, the two hypercases have the same
 	// outcome: the same state, detail and codes.
 	SameOutcome bool
 }
@@ -210,9 +210,9 @@ func (r *registrations) addHypothesis(h Hypothesis) {
 		case !validName(p.Test):
 			refuse(fmt.Sprintf("the hypothesis %s has a prediction whose test, %q, is no test's name, which is %s. Name the test.", h.Name, p.Test, nameRule))
 		case slices.ContainsFunc(e.predictions, func(o prediction) bool { return o.test == p.Test }):
-			refuse(fmt.Sprintf("the hypothesis %s has two predictions of %s. Give it one Prediction per test, with all it predicts of that test's cases.", h.Name, p.Test))
+			refuse(fmt.Sprintf("the hypothesis %s has two predictions of %s. Give it one Prediction per test, with all it predicts of that test's hypercases.", h.Name, p.Test))
 		case p.P == "" && p.AntiP == "" && !p.SameOutcome:
-			refuse(fmt.Sprintf("%s predicts nothing. Give it the outcome of a P input's case, of an anti-P input's, or SameOutcome.", what))
+			refuse(fmt.Sprintf("%s predicts nothing. Give it the outcome of a P input's hypercase, of an anti-P input's, or SameOutcome.", what))
 		}
 		ep := prediction{test: p.Test, sameOutcome: p.SameOutcome}
 		for _, o := range []struct {
@@ -229,7 +229,7 @@ func (r *registrations) addHypothesis(h Hypothesis) {
 			*o.into = parsed
 		}
 		if ep.sameOutcome && ep.p != nil && ep.antiP != nil && !sameOutcome(*ep.p, *ep.antiP) {
-			refuse(fmt.Sprintf("%s predicts %q of a P input's case and %q of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.", what, p.P, p.AntiP))
+			refuse(fmt.Sprintf("%s predicts %q of a P input's hypercase and %q of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.", what, p.P, p.AntiP))
 		}
 		e.predictions = append(e.predictions, ep)
 	}
@@ -278,7 +278,7 @@ type classification struct {
 }
 
 // classify runs the predicate of each of the package's hypotheses that
-// reaches the input, on the value the input's cases read, once they have
+// reaches the input, on the value the input's hypercases read, once they have
 // run, and records what it said.
 func (r *runner) classify(c *anInput) {
 	if c.state == nil {
@@ -314,43 +314,43 @@ func (r *runner) classify(c *anInput) {
 }
 
 // A hypothesisInput is what a hypothesis knows of one input under the corpus
-// root: its cases, by test, and its polarity.
+// root: its hypercases, by test, and its polarity.
 type hypothesisInput struct {
-	name    string // <type>/<archive>, then /<input> for a variant
-	typ     string
-	base    string // the name of its base, for a variant; "" for a base
-	stated  Polarity
-	pred    *classification // nil where no predicate reaches the input
-	path    []string        // the predicate's morphisms, nearest it first
-	cases   map[archive.TestID]Case
-	pol     Polarity
-	sources string // where pol came from, as a finding says
+	name       string // <type>/<archive>, then /<input> for a variant
+	typ        string
+	base       string // the name of its base, for a variant; "" for a base
+	stated     Polarity
+	pred       *classification // nil where no predicate reaches the input
+	path       []string        // the predicate's morphisms, nearest it first
+	hypercases map[archive.TestID]Hypercase
+	pol        Polarity
+	sources    string // where pol came from, as a finding says
 }
 
-// evaluateHypothesis classifies every input of cases, the cases of this
+// evaluateHypothesis classifies every input of hypercases, the hypercases of this
 // language's tests, and gives the hypothesis's findings: a line for each input,
 // its polarity and where it came from, and one for each violated prediction. An
 // input whose subtest ended before the predicate, a predicate's failure, a
-// disagreement between the sources, a prediction of a test no case is of or of
+// disagreement between the sources, a prediction of a test no hypercase is of or of
 // a stopped morphism on none of the test's paths, and a hypothesis that
 // classifies no input P or anti-P, are errors. The error is an *unsettledError
 // when a registry yet to be written may settle every fault it names: one of a
-// test the package doesn't register, or one that an input of no case may change
-// by becoming a case. uncovered gives the corpus directories whose archives are
-// inputs of none of cases, and the inputs there that state a property, as
+// test the package doesn't register, or one that an input of no hypercase may change
+// by becoming a hypercase. uncovered gives the corpus directories whose archives are
+// inputs of none of hypercases, and the inputs there that state a property, as
 // uncoveredCorpora does.
-func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(property string) (dirs []string, stating []uncoveredInput, err error)) ([]string, error) {
+func (r *runner) evaluateHypothesis(h *hypothesis, hypercases []Hypercase, uncovered func(property string) (dirs []string, stating []uncoveredInput, err error)) ([]string, error) {
 	var inputs []*hypothesisInput
 	byName := map[string]*hypothesisInput{}
 	var ended []string // the inputs whose subtests ran and ended before the predicate
-	tests := map[archive.TestID][]Case{}
-	for _, c := range cases {
+	tests := map[archive.TestID][]Hypercase{}
+	for _, c := range hypercases {
 		name := c.inputName()
 		in := byName[name]
 		if in == nil {
-			in = &hypothesisInput{name: name, typ: c.Type, cases: map[archive.TestID]Case{}}
+			in = &hypothesisInput{name: name, typ: c.Type, hypercases: map[archive.TestID]Hypercase{}}
 			if !c.Input.IsBase() {
-				in.base = archive.NewCaseID(c.Type, c.Archive, archive.InputID{}, archive.TestID{}).String()
+				in.base = archive.NewHypercaseID(c.Type, c.Archive, archive.InputID{}, archive.TestID{}).String()
 			}
 			for _, st := range c.stated {
 				if st.Property == h.property.Name {
@@ -375,7 +375,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 			byName[name] = in
 			inputs = append(inputs, in)
 		}
-		in.cases[c.Test] = c
+		in.hypercases[c.Test] = c
 		tests[c.Test] = append(tests[c.Test], c)
 	}
 	switch len(ended) {
@@ -414,7 +414,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	// What the registries give can be stale in an update, which runs the
 	// module's packages at once: another package may not have written its
 	// registry yet. So a fault is unsettled where it rests on a test the
-	// package doesn't register, whose cases, paths and inputs another
+	// package doesn't register, whose hypercases, paths and inputs another
 	// package's update may write. One that rests on the package's own
 	// tests is final, since the package wrote its registry before its
 	// checks run.
@@ -430,7 +430,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 			continue
 		}
 		for _, o := range []*archive.Outcome{p.p, p.antiP} {
-			if o == nil || o.State != archive.Stopped || slices.ContainsFunc(cs, func(c Case) bool { return slices.Contains(c.Path, archive.NewTestID(o.Detail, c.Test.Lang())) }) {
+			if o == nil || o.State != archive.Stopped || slices.ContainsFunc(cs, func(c Hypercase) bool { return slices.Contains(c.Path, archive.NewTestID(o.Detail, c.Test.Lang())) }) {
 				continue
 			}
 			f := hypothesisFault{fmt.Sprintf("it predicts %q of %s, and %s is on none of %s's paths", predicted(*o), p.test, o.Detail, p.test), !own}
@@ -442,15 +442,15 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	switch len(unknown) {
 	case 0:
 	case 1:
-		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no %s case under the corpus root is of a test of that name", unknown[0], lang.Go), !ownUnknown}}, faults...)
+		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no %s hypercase under the corpus root is of a test of that name", unknown[0], lang.Go), !ownUnknown}}, faults...)
 	default:
-		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no %s case under the corpus root is of a test of those names", andList(unknown), lang.Go), !ownUnknown}}, faults...)
+		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no %s hypercase under the corpus root is of a test of those names", andList(unknown), lang.Go), !ownUnknown}}, faults...)
 	}
-	// An input exists here only as cases, the cases of this language's
+	// An input exists here only as hypercases, the hypercases of this language's
 	// tests. Where an input of none of them would be classified P or
 	// anti-P, by a statement in its archive or by the predicate, which ran
 	// on it, another package's registry of this language, missing or
-	// stale, may yet make it a case. One the hypothesis wouldn't classify
+	// stale, may yet make it a hypercase. One the hypothesis wouldn't classify
 	// can't change what it classifies.
 	if !classified {
 		dirs, stating, err := uncovered(h.property.Name)
@@ -525,7 +525,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	}
 	for _, p := range h.predictions {
 		for _, in := range inputs {
-			c, ok := in.cases[testID(p.test)]
+			c, ok := in.hypercases[testID(p.test)]
 			if !ok {
 				continue
 			}
@@ -543,7 +543,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 			if base == nil || !opposite(base.pol, in.pol) {
 				continue
 			}
-			bc, ok := base.cases[testID(p.test)]
+			bc, ok := base.hypercases[testID(p.test)]
 			if !ok || (bc.Outcome.State != "" && c.Outcome.State != "" && sameOutcome(bc.Outcome, c.Outcome)) {
 				continue
 			}
@@ -562,7 +562,7 @@ func polarityText(in *hypothesisInput) string {
 	}
 	if in.pred != nil && in.pred.stopped != "" {
 		s += "; the input stopped at " + in.pred.stopped + " before the predicate"
-		if c, ok := in.cases[testID(in.pred.stopped)]; ok {
+		if c, ok := in.hypercases[testID(in.pred.stopped)]; ok {
 			switch {
 			case c.Gap != "":
 				s += " (known gap: " + in.name + " " + in.pred.stopped + ")"
@@ -599,32 +599,32 @@ func opposite(a, b Polarity) bool {
 	return (a == P && b == AntiP) || (a == AntiP && b == P)
 }
 
-// meets reports whether a case's committed outcome is the predicted one.
-// A case with no outcome file meets no prediction.
-func meets(c Case, want archive.Outcome) bool {
+// meets reports whether a hypercase's committed outcome is the predicted one.
+// A hypercase with no outcome file meets no prediction.
+func meets(c Hypercase, want archive.Outcome) bool {
 	return c.Outcome.State != "" && sameOutcome(c.Outcome, want)
 }
 
-// committed is a case's committed outcome as a finding quotes it.
-func committed(c Case) string {
+// committed is a hypercase's committed outcome as a finding quotes it.
+func committed(c Hypercase) string {
 	if c.Outcome.State == "" {
 		return "no outcome"
 	}
 	return fmt.Sprintf("%q", predicted(c.Outcome))
 }
 
-// gapNote names the known gap behind a case: its own gap; the gap that
+// gapNote names the known gap behind a hypercase: its own gap; the gap that
 // marks its input, a perturbation's variant, by the input's name; or, for
-// a case where the input stopped, the gap on the case of the morphism
+// a hypercase where the input stopped, the gap on the hypercase of the morphism
 // where it stopped.
-func gapNote(in *hypothesisInput, c Case) string {
+func gapNote(in *hypothesisInput, c Hypercase) string {
 	switch {
 	case c.Gap != "":
 		return " (known gap: " + in.name + " " + c.Test.Name() + ")"
 	case c.VariantGap != "":
 		return " (known gap: " + in.name + ")"
 	case c.Outcome.State == archive.Stopped:
-		if l, ok := in.cases[archive.NewTestID(c.Outcome.Detail, c.Test.Lang())]; ok && l.Gap != "" {
+		if l, ok := in.hypercases[archive.NewTestID(c.Outcome.Detail, c.Test.Lang())]; ok && l.Gap != "" {
 			return " (known gap: " + in.name + " " + l.Test.Name() + ")"
 		}
 	}
@@ -655,13 +655,13 @@ func (r *runner) registers(test string) bool {
 
 // unrunInputs names the inputs over the corpora a hypothesis's predicate
 // reaches whose subtests didn't run, so the predicate didn't classify them.
-func (r *runner) unrunInputs(h *hypothesis, cases []Case) []string {
+func (r *runner) unrunInputs(h *hypothesis, hypercases []Hypercase) []string {
 	if h.predicate == nil {
 		return nil
 	}
 	var missing []string
 	seen := map[string]bool{}
-	for _, c := range cases {
+	for _, c := range hypercases {
 		name := c.inputName()
 		if seen[name] {
 			continue

@@ -17,13 +17,13 @@ use crate::main_test::{
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 
 const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
-const NO_CASE: &str = "testdata/sheet/x.txtar, out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
+const NO_HYPERCASE: &str = "testdata/sheet/x.txtar, out/calc/: the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.";
 
-/// Go: TestRanks. Changed outcomes come first, then cases that disappeared,
-/// then cases whose other files changed under the same outcome, then cases
-/// whose inputs file alone changed, then cases that appeared. A case exists
-/// where its outcome file does, a case is listed once, at its first rank,
-/// and only the cases' files and inputs files are changes.
+/// Go: TestRanks. Changed outcomes come first, then hypercases that disappeared,
+/// then hypercases whose other files changed under the same outcome, then hypercases
+/// whose inputs file alone changed, then hypercases that appeared. A hypercase exists
+/// where its outcome file does, a hypercase is listed once, at its first rank,
+/// and only the hypercases' files and inputs files are changes.
 #[test]
 fn test_ranks() {
     cases(rank_cases().into_iter().map(|tt| {
@@ -124,31 +124,31 @@ pub(crate) fn rank_cases() -> Vec<RankCase> {
             want: "bytes changed\n  sheet/x calc/go: passed\n    stderr.txt removed\n    tables/a.csv changed\n    values.txt added\n".to_owned(),
             text: none(),
         },
-        // A case exists where its outcome file does, so one that gains its
+        // A hypercase exists where its outcome file does, so one that gains its
         // outcome appears, with every file it has.
         RankCase {
             name: "an outcome file added",
             a: vec![("x", h("-- out/calc/go/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
             want: "appeared\n  sheet/x calc/go: passed\n    stdout.txt added\n".to_owned(),
-            text: [NO_CASE.to_owned(), String::new()],
+            text: [NO_HYPERCASE.to_owned(), String::new()],
         },
         RankCase {
             name: "an outcome file removed",
             a: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/go/stdout.txt --\n2\n"))],
             want: "disappeared\n  sheet/x calc/go: passed\n    stdout.txt removed\n".to_owned(),
-            text: [String::new(), NO_CASE.to_owned()],
+            text: [String::new(), NO_HYPERCASE.to_owned()],
         },
         RankCase {
-            name: "files with no outcome file are no case's",
+            name: "files with no outcome file are no hypercase's",
             a: vec![("x", h("-- out/calc/go/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/go/stdout.txt --\n2\n"))],
             want: String::new(),
-            text: [NO_CASE.to_owned(), NO_CASE.to_owned()],
+            text: [NO_HYPERCASE.to_owned(), NO_HYPERCASE.to_owned()],
         },
         RankCase {
-            name: "a perturbation's inputs are no case's files",
+            name: "a perturbation's inputs are no hypercase's files",
             a: vec![(
                 "x",
                 h("-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"),
@@ -161,7 +161,7 @@ pub(crate) fn rank_cases() -> Vec<RankCase> {
             text: none(),
         },
         RankCase {
-            name: "a test's case appears in an input",
+            name: "a test's hypercase appears in an input",
             a: vec![("x", h("-- out/calc/go/outcome --\npassed\n"))],
             b: vec![(
                 "x",
@@ -171,7 +171,7 @@ pub(crate) fn rank_cases() -> Vec<RankCase> {
             text: none(),
         },
         RankCase {
-            name: "a variant's case disappears",
+            name: "a variant's hypercase disappears",
             a: vec![(
                 "x",
                 h(concat!(
@@ -185,7 +185,7 @@ pub(crate) fn rank_cases() -> Vec<RankCase> {
             text: none(),
         },
         RankCase {
-            name: "a perturbation's case changes",
+            name: "a perturbation's hypercase changes",
             a: vec![(
                 "x",
                 h("-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"),
@@ -240,7 +240,7 @@ pub(crate) fn rank_cases() -> Vec<RankCase> {
             text: none(),
         },
         RankCase {
-            name: "an input's description, inputs, flaws and gaps are no case's files",
+            name: "an input's description, inputs, flaws and gaps are no hypercase's files",
             a: vec![("x", h("-- out/calc/go/outcome --\npassed\n"))],
             b: vec![(
                 "x",
@@ -347,17 +347,17 @@ pub(crate) fn problems_text(c: &[String], text: &[String; 2]) -> String {
 }
 
 /// Go: TestProducts. A file morphism's product is files of the
-/// morphism's case, each shown as via/<morphism>/<path>, after the case's
-/// own files. A change to the product alone ranks the morphism's case
-/// bytes changed, and each case past the morphism ranks on its own files.
+/// morphism's hypercase, each shown as via/<morphism>/<path>, after the hypercase's
+/// own files. A change to the product alone ranks the morphism's hypercase
+/// bytes changed, and each hypercase past the morphism ranks on its own files.
 /// An inputs file names a product's file without the language, and the
 /// report shows each such name, of a file or of a range's section, as the
 /// inputs file names it, in a change and in a problem alike.
 #[test]
 fn test_products() {
     const HEAD: &str = "A CSV.\n-- in/csv/x.csv --\n4\n";
-    const NO_CASE_PRODUCT: &str = "testdata/csv/x.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
-    const NO_CASE_FILES_PRODUCT: &str = "testdata/csv/x.txtar, out/import/ and via/import/: the case has files and its product, and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
+    const NO_HYPERCASE_PRODUCT: &str = "testdata/csv/x.txtar, via/import/: the archive commits a product and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.";
+    const NO_HYPERCASE_FILES_PRODUCT: &str = "testdata/csv/x.txtar, out/import/ and via/import/: the archive commits files and a product, and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.";
     let passed = |product: &str| {
         format!(
             "{HEAD}-- via/import/go/sheet/A1 --\n{product}\n-- out/import/go/outcome --\npassed\n"
@@ -385,7 +385,7 @@ fn test_products() {
             text: none(),
         },
         Case {
-            name: "the product and a case past the morphism, each its own case's",
+            name: "the product and a hypercase past the morphism, each its own hypercase's",
             a: passed("4") + calc4,
             b: passed("5") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n5\n",
             want: "bytes changed\n  csv/x calc/go: passed\n    stdout.txt changed\n  csv/x import/go: passed\n    via/import/sheet/A1 changed\n",
@@ -414,7 +414,7 @@ fn test_products() {
             text: none(),
         },
         Case {
-            name: "the case's own files, then its product's",
+            name: "the hypercase's own files, then its product's",
             a: passed("4"),
             b: passed("5") + "-- out/import/go/zz.txt --\nz\n",
             want: "bytes changed\n  csv/x import/go: passed\n    zz.txt added\n    via/import/sheet/A1 changed\n",
@@ -434,7 +434,7 @@ fn test_products() {
             text: none(),
         },
         Case {
-            name: "a morphism's case appears with its product",
+            name: "a morphism's hypercase appears with its product",
             a: HEAD.to_owned(),
             b: passed("4"),
             want: "appeared\n  csv/x import/go: passed\n    via/import/sheet/A1 added\n",
@@ -458,7 +458,7 @@ fn test_products() {
             problem: "",
             text: [
                 String::new(),
-                "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the case, so the report shows no ranges for it.".to_owned(),
+                "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the hypercase, so the report shows no ranges for it.".to_owned(),
             ],
         },
         // A range into a product is shown as the inputs file names
@@ -482,25 +482,25 @@ fn test_products() {
                 "testdata/csv/x.txtar, out/calc/inputs: the inputs file maps stdout.txt to via/import/sheet/B1, and the archive holds no section via/import/sheet/B1, so the report shows no lines of the range.".to_owned(),
             ],
         },
-        // A case exists where its outcome file does, its product's files
+        // A hypercase exists where its outcome file does, its product's files
         // included.
         Case {
-            name: "a product with no outcome file is no case's",
+            name: "a product with no outcome file is no hypercase's",
             a: format!("{HEAD}-- via/import/go/sheet/A1 --\n4\n"),
             b: format!("{HEAD}-- via/import/go/sheet/A1 --\n5\n"),
             want: "",
-            problem: "<code>testdata/csv/x.txtar, via/import/</code>: the case has its product and no outcome file.",
-            text: [NO_CASE_PRODUCT.to_owned(), NO_CASE_PRODUCT.to_owned()],
+            problem: "<code>testdata/csv/x.txtar, via/import/</code>: the archive commits a product and no outcome file.",
+            text: [NO_HYPERCASE_PRODUCT.to_owned(), NO_HYPERCASE_PRODUCT.to_owned()],
         },
         Case {
             name: "nor are files and a product",
             a: format!("{HEAD}-- out/import/go/error.txt --\nno\n-- via/import/go/sheet/A1 --\n4\n"),
             b: format!("{HEAD}-- out/import/go/error.txt --\nno\n-- via/import/go/sheet/A1 --\n5\n"),
             want: "",
-            problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the case has files and its product, and no outcome file.",
+            problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the archive commits files and a product, and no outcome file.",
             text: [
-                NO_CASE_FILES_PRODUCT.to_owned(),
-                NO_CASE_FILES_PRODUCT.to_owned(),
+                NO_HYPERCASE_FILES_PRODUCT.to_owned(),
+                NO_HYPERCASE_FILES_PRODUCT.to_owned(),
             ],
         },
     ];
@@ -509,7 +509,7 @@ fn test_products() {
         let f: Box<dyn FnOnce()> = Box::new(move || {
             let g = Repo::new();
             // csv's corpus type lists the perturbation t, owned, which a
-            // case's variant is of.
+            // hypercase's variant is of.
             let mut reg = product_registry();
             reg.types[0].perturbations = vec![perturbation("t", "Changes the CSV.", &[], &[])];
             let revs = [&tt.a, &tt.b].map(|x| {
@@ -541,7 +541,7 @@ fn test_products() {
 /// Go: TestProductsOwnerMoved. A file under via/<morphism>/ in the
 /// harness directory of a package that owned a file morphism before
 /// another took it, which no update writes, takes nothing from the
-/// morphism's case, where a registry declares the file morphism over the
+/// morphism's hypercase, where a registry declares the file morphism over the
 /// corpus: the report compares the product its owner's harness directory
 /// has, and says it leaves the other file out, with no word of the product.
 #[test]
@@ -577,10 +577,10 @@ fn test_products_owner_moved() {
 /// Go: TestProductsLeftOut. At a revision whose registries declare a
 /// morphism as no file morphism, no update writes the morphism's
 /// product, so the report leaves out each file of it in a harness
-/// directory, and compares no product of its case with the other
+/// directory, and compares no product of its hypercase with the other
 /// revision's, either way round, nor the maps of its inputs file under
 /// via/<morphism>/: a product only one revision places is no change of its
-/// case. The report says so, as a problem at that revision, on the page and
+/// hypercase. The report says so, as a problem at that revision, on the page and
 /// in the plain text.
 #[test]
 fn test_products_left_out() {
@@ -601,7 +601,7 @@ fn test_products_left_out() {
             let g = Repo::new();
             let c = revisions(&g, &mods);
             let want = format!(
-                "problems\n  at {}\n    testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its case's product. Delete it, or run hypercase strip, which removes it.\n",
+                "problems\n  at {}\n    testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1: no update writes the member, by what the registries say, so the report leaves it out, and doesn't compare its hypercase's product. Delete it, or run hypercase strip, which removes it.\n",
                 c[at]
             );
             let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
@@ -616,7 +616,7 @@ fn test_products_left_out() {
                 ps,
                 &[
                     &format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[at]),
-                    "<code>testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its case&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
+                    "<code>testdata/hypercase/go/_top/csv/x.hypercase/via/import/sheet/A1</code>: no update writes the member, by what the registries say, so the report leaves it out, and doesn&#39;t compare its hypercase&#39;s product. Delete it, or run hypercase strip, which removes it.</li>",
                 ],
             );
             lacks(

@@ -28,7 +28,7 @@ seams:
 
   subtree:
     kind: shared-kernel
-    purpose: "Where updates write, in both languages: each package's harness directory, testdata/hypercase/<lang>/<harness>/ at the top of its repository, what it has (its registry, its corpus checks' findings and its cases' files), and how a reader merges a case's files with the archive people write. Each language writes its own harness directories and reads the other's, and the tutorial, AGENTS.md's merge rule, .gitattributes and CI's report job each depend on where those files are."
+    purpose: "Where updates write, in both languages: each package's harness directory, testdata/hypercase/<lang>/<harness>/ at the top of its repository, what it has (its registry, its corpus checks' findings and its hypercases' files), and how a reader merges a hypercase's files with the archive people write. Each language writes its own harness directories and reads the other's, and the tutorial, AGENTS.md's merge rule, .gitattributes and CI's report job each depend on where those files are."
     paths:
       - "internal/subtree/*.go"
     consult:
@@ -51,7 +51,7 @@ seams:
 
   own-corpus:
     kind: shared-kernel
-    purpose: "The suites of hypercase's own corpus that both languages run, names and listing, and their corpus types. A test of one name is one test in every language, so each states the same descriptions, of its corpus types, its suites and their outputs, byte for byte, and each of their cases commits the same files in both languages, which each language's root-package check compares."
+    purpose: "The suites of hypercase's own corpus that both languages run, names and listing, and their corpus types. A test of one name is one test in every language, so each states the same descriptions, of its corpus types, its suites and their outputs, byte for byte, and on each variant their hypercases in both languages commit the same files, which each language's root-package check compares."
     paths:
       - corpus_test.go
       - names_test.go
@@ -59,11 +59,11 @@ seams:
       - "rust/crates/hypercase-selftest/tests/corpus/*.rs"
     consult:
       - "the other language's registration of the suite, which must describe it, its outputs and its corpus type alike"
-      - "the archives of testdata/names/ and testdata/listings/, which people write, and the files each language's update writes for their cases, under names/ and listings/ in testdata/hypercase/go/~/ and testdata/hypercase/rust/rust~crates~hypercase-selftest/"
+      - "the archives of testdata/names/ and testdata/listings/, which people write, and the files each language's update writes for their hypercases, under names/ and listings/ in testdata/hypercase/go/~/ and testdata/hypercase/rust/rust~crates~hypercase-selftest/"
 
   langs-comparison:
     kind: shared-kernel
-    purpose: "How a test's cases, and a perturbation's variants, compare across languages: which sides pair, which files each side commits, which side a gap exempts, and which an update hasn't written. Each language's root-package check fails a normal run on what it finds, and each language's view shows the same comparisons: those of a test's cases as the cross-check hypercase has built in, and those of a perturbation's variants as the signs of the variants' rows, so the two languages, and the check and the view, say the same of one archive."
+    purpose: "How a test's hypercases, and a perturbation's variants, compare across languages: which sides pair, which files each side commits, which side a gap exempts, and which an update hasn't written. Each language's root-package check fails a normal run on what it finds, and each language's view shows the same comparisons: those of a test's hypercases as the cross-check hypercase has built in, and those of a perturbation's variants as the signs of the variants' rows, so the two languages, and the check and the view, say the same of one archive."
     paths:
       - "internal/crosscheck/langs/*.go"
       - rust/crates/hypercase/src/internal/crosscheck/langs.rs

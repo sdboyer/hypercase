@@ -73,7 +73,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-predicate
 PASS
 $ go test ./b  # hyp-b-looped-fails
     cells/twice/perturbation/looped/go: the perturbation looped failed on the base, and the package that owns it reports why.
-    the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
+    the hypothesis loops classifies inputs by its predicate, and the hypercases of cells/twice/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
@@ -86,7 +86,7 @@ $ go test ./b  # hyp-b-looped-fails
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-looped-fails
     cells/twice/perturbation/looped/go: the perturbation looped failed on the base, and the package that owns it reports why.
-    the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
+    the hypothesis loops classifies inputs by its predicate, and the hypercases of cells/twice/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
@@ -130,7 +130,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-other-description
             . in go: "Some cell refers back to itself, directly or through other cells."
             ./b in go: "A loop."
         The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
-    the hypothesis loops can't read its cases yet: the registries of the module-root corpus disagree, and the run says how.
+    the hypothesis loops can't read its hypercases yet: the registries of the module-root corpus disagree, and the run says how.
         The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
@@ -150,8 +150,8 @@ $ go test  # hyp
         Declare the property once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    the hypothesis circular can't read its cases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
-    the hypothesis circular-stated can't read its cases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
+    the hypothesis circular can't read its hypercases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
+    the hypothesis circular-stated can't read its hypercases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice

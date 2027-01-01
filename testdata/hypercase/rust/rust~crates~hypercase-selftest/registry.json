@@ -29,7 +29,7 @@
     },
     {
       "dir": "names",
-      "description": "Lists of the names an archive's parts have, under in/names/, one name a line, each a Go string literal: sections, the names of sections; inputs, the names of inputs within an archive; tests, the tests a case names, each a test's name and a language; and addresses, the addresses of cases.",
+      "description": "Lists of the names an archive's parts have, under in/names/, one name a line, each a Go string literal: sections, the names of sections; inputs, the names of inputs within an archive; tests, the tests a hypercase names, each a test's name and a language; and addresses, the addresses of hypercases.",
       "type": {
         "spelling": "names::NameLists",
         "path": "corpus::names::NameLists"
@@ -67,7 +67,7 @@
     },
     {
       "name": "names",
-      "description": "Takes each name of each list apart with the one parser of its kind, archive.ParseMember for a section's, archive.ParseInput for an input's, archive.ParseTestID for a test's and archive.ParseCaseID for a case's address, and records the parts, or the parser's refusal. It fails where a name the parser takes writes back as anything but itself.",
+      "description": "Takes each name of each list apart with the one parser of its kind, archive.ParseMember for a section's, archive.ParseInput for an input's, archive.ParseTestID for a test's and archive.ParseHypercaseID for a hypercase's address, and records the parts, or the parser's refusal. It fails where a name the parser takes writes back as anything but itself.",
       "consumes": {
         "spelling": "names::NameLists",
         "path": "corpus::names::NameLists"
@@ -85,7 +85,7 @@
       "outputs": [
         {
           "pattern": "addresses.txt",
-          "description": "Each address of the addresses list, with its corpus, its archive, its input, and its test and that test's language, where it has one; or why it is no case's address.",
+          "description": "Each address of the addresses list, with its corpus, its archive, its input, and its test and that test's language, where it has one; or why it is no address.",
           "inputs": "all"
         },
         {

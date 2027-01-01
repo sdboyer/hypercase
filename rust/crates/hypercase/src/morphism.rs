@@ -14,8 +14,8 @@ use crate::t::T;
 /// A value morphism: a test that makes, from each input of the type it
 /// consumes, a corpus type or the product of another morphism, a value of the
 /// type it reaches, which the tests past it consume. It runs once per input,
-/// for whichever case first needs its product, and its own case is tested once,
-/// as every test's is. Its case's files go under `out/<name>/<lang>/`:
+/// for whichever hypercase first needs its product, and its own hypercase is tested once,
+/// as every test's is. Its hypercase's files go under `out/<name>/<lang>/`:
 /// error.txt when its run returns an error, stderr.txt when it writes to
 /// [`T::stderr`], and each file it writes with [`T::write_file`], such as a
 /// rendering of its product. Go: Morphism.
@@ -50,20 +50,19 @@ pub struct Morphism<In: 'static, Out: 'static> {
     pub name: Name,
     /// What the morphism does. It is required.
     pub description: String,
-    /// The declarations of the case's files, error.txt, stderr.txt and
+    /// The declarations of the hypercase's files, error.txt, stderr.txt and
     /// those `run` writes with [`T::write_file`], as a suite declares its
     /// outputs, each with a description.
     pub outputs: Vec<Output>,
-    /// Makes the product from the input. An error it returns means only
-    /// that the input has no product: it is the case's error.txt, and every
-    /// test past the morphism is stopped there. Whether erring was right
-    /// is the morphism's own call, made through its T, as a suite's test
-    /// makes it. A [`decl::InputFault`](crate::decl::InputFault) says
-    /// instead that the input can't be judged at all, which fails the
-    /// case. A [`T::fatal`], or any other end of its run but a return,
-    /// is a fault, as a panic is: the input has no product, and the
-    /// morphism's case fails. The tests that read its product get it by
-    /// reference, read-only.
+    /// Makes the product from the input. An error it returns means only that
+    /// the input has no product: it is the hypercase's error.txt, and every
+    /// test past the morphism is stopped there. Whether erring was right is the
+    /// morphism's own call, made through its T, as a suite's test makes it. A
+    /// [`decl::InputFault`](crate::decl::InputFault) says instead that the
+    /// input can't be judged at all, which fails the hypercase. A [`T::fatal`],
+    /// or any other end of its run but a return, is a fault, as a panic is: the
+    /// input has no product, and the morphism's hypercase fails. The tests that
+    /// read its product get it by reference, read-only.
     pub run: MorphismRunFn<In, Out>,
 }
 
@@ -76,7 +75,7 @@ pub type MorphismRunFn<In, Out> = Arc<dyn Fn(&T, &In) -> Result<Out, Error> + Se
 /// `via/<name>/<lang>/sheet/A1` is sheet/A1 in the view its readers get. A
 /// normal run gives the tests past it the committed product, and an update the
 /// product the morphism makes. The files its run writes with [`T::write_file`]
-/// are its case's, under `out/<name>/<lang>/`, as a value morphism's are, and
+/// are its hypercase's, under `out/<name>/<lang>/`, as a value morphism's are, and
 /// never part of the product. Go: FileMorphism.
 ///
 /// ```
@@ -149,23 +148,23 @@ pub struct FileMorphism<In: 'static, Out: CorpusType> {
     pub name: Name,
     /// What the morphism does. It is required.
     pub description: String,
-    /// The declarations of the case's files, error.txt, stderr.txt and
+    /// The declarations of the hypercase's files, error.txt, stderr.txt and
     /// those `run` writes with [`T::write_file`], as a suite declares its
     /// outputs, each with a description.
     pub outputs: Vec<Output>,
     /// The declarations of the product's files, by their paths in its
-    /// input view, as `outputs` declares the case's files: sheet/*. Each
+    /// input view, as `outputs` declares the hypercase's files: sheet/*. Each
     /// file is in a tree, a top-level directory of the view, and the tree
     /// params is reserved, as in every input view. A file no declaration
-    /// matches fails the morphism's case, and so does one that two match.
+    /// matches fails the morphism's hypercase, and so does one that two match.
     pub product: Vec<Output>,
     /// Makes the product's files from the input, by their paths in its
     /// input view, through the jenny pipeline that makes them, which it
     /// calls with `generate_with(|c| t.calls(c), …)`: [`T::calls`] records
     /// each call the pipeline makes, and a run that returns a product with
-    /// no call recorded, an empty one included, fails the morphism's case.
+    /// no call recorded, an empty one included, fails the morphism's hypercase.
     /// The framework validates the files as a jenny FS does, and a file it
-    /// refuses fails the case. An error the run returns means only that the
+    /// refuses fails the hypercase. An error the run returns means only that the
     /// input has no product, as a value morphism's does.
     pub run: FileMorphismRunFn<In>,
     /// The corpus type the product is.

@@ -193,7 +193,7 @@ var perturbationRegistrations = map[string]func(){
 			decl.Output{Pattern: "*/*", Description: "A file one directory down.", Inputs: steeredInputs("do")})...), looped, upper))
 	},
 	"tr-ladder": func() { perturbations(perturbationType, own(parse, resolve, looped, upper)) },
-	// The input stops before evaluate's case of looped's variant: resolve
+	// The input stops before evaluate's hypercase of looped's variant: resolve
 	// errs on it.
 	"tr-ladder-eval": func() { perturbations(perturbationType, own(parse, resolve, evaluate, looped, upper)) },
 	"tr-unowned":     func() { perturbations(perturbationType, own(echoJudged)) },

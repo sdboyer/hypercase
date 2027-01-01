@@ -8,25 +8,25 @@ use crate::archive::{
     Member, OUT, OUTCOME_FILE, Outcome, TestId, VIA, parse_gaps, parse_outcome, variants,
 };
 
-/// A case, named by its input and its test, in the language of the
-/// hypercase that ran it. A case with [`TestId::ZERO`] for its test names
+/// A hypercase, named by its input and its test, in the language of the
+/// hypercase that ran it. A hypercase with [`TestId::ZERO`] for its test names
 /// a perturbation's variant itself, whose in/, delete and declined
 /// sections a gap that names the variant, then `*`, marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Case {
+pub struct Hypercase {
     pub input: InputId,
     pub test: TestId,
 }
 
-/// The case a section gives, by its member: that of a test's
+/// The hypercase a section gives, by its member: that of a test's
 /// `out/<test>/<lang>/…` or `via/<test>/<lang>/…` in any input, or a
 /// perturbation's variant itself, with [`TestId::ZERO`] for its test, for
 /// the variant's `in/…`, `delete` or `declined`; or `None` when it gives
-/// none. Go: Of, returning `(Case, bool)`.
-pub fn of(m: &Member) -> Option<Case> {
+/// none. Go: Of, returning `(Hypercase, bool)`.
+pub fn of(m: &Member) -> Option<Hypercase> {
     let top = m.top();
     if top == OUT || top == VIA {
-        return Some(Case {
+        return Some(Hypercase {
             input: m.input().clone(),
             test: m.test().clone(),
         });
@@ -34,7 +34,7 @@ pub fn of(m: &Member) -> Option<Case> {
     if (top == IN || top == DELETE || top == DECLINED)
         && m.input().kind() == Some(InputKind::Perturbation)
     {
-        return Some(Case {
+        return Some(Hypercase {
             input: m.input().clone(),
             test: TestId::ZERO,
         });
@@ -42,19 +42,19 @@ pub fn of(m: &Member) -> Option<Case> {
     None
 }
 
-/// Whether a section, by its member, one that gives a case, is part of
-/// that case. An `out/<test>/<lang>/…` is. A `via/<test>/<lang>/…` is a
-/// file morphism's product, part of the morphism's case and of no other
+/// Whether a section, by its member, one that gives a hypercase, is part of
+/// that hypercase. An `out/<test>/<lang>/…` is. A `via/<test>/<lang>/…` is a
+/// file morphism's product, part of the morphism's hypercase and of no other
 /// test's, so it is unless `file_morphisms` gives its test false.
 /// `file_morphisms` says, of the tests over the archive's corpus that the
 /// caller knows, in each language, which are file morphisms. A test it
 /// doesn't hold may be a file morphism, so a `via/` of one is part of its
-/// case; an empty map, Go's nil, knows no test.
+/// hypercase; an empty map, Go's nil, knows no test.
 pub fn part(m: &Member, file_morphisms: &BTreeMap<TestId, bool>) -> bool {
     m.top() != VIA || product(m.test(), file_morphisms)
 }
 
-/// Whether a case of `test` may have a product, its `via/<test>/<lang>/…`
+/// Whether a hypercase of `test` may have a product, its `via/<test>/<lang>/…`
 /// sections, as [`part`] takes them: unless `file_morphisms` gives `test`
 /// false. Go: Product.
 pub fn product(test: &TestId, file_morphisms: &BTreeMap<TestId, bool>) -> bool {
@@ -65,7 +65,7 @@ pub fn product(test: &TestId, file_morphisms: &BTreeMap<TestId, bool>) -> bool {
 /// one test's `out/<test>/<lang>/` or one file morphism's
 /// `via/<morphism>/<lang>/` in an input, as [`InputId::out_dir`] and
 /// [`InputId::via_dir`] write it, or a perturbation's variant's sections,
-/// under its prefix or its in/. It runs for each case, often more than once,
+/// under its prefix or its in/. It runs for each hypercase, often more than once,
 /// over every section of the archive, so it matches each name by the
 /// directory, and takes none apart. Go: Committed.
 pub fn committed(a: &Archive, dir: &str) -> BTreeMap<String, Vec<u8>> {
@@ -78,12 +78,12 @@ pub fn committed(a: &Archive, dir: &str) -> BTreeMap<String, Vec<u8>> {
     files
 }
 
-/// The gap that marks a case, or a perturbation's variant.
+/// The gap that marks a hypercase, or a perturbation's variant.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Mark {
-    /// The input whose case it marks, or the variant it marks.
+    /// The input whose hypercase it marks, or the variant it marks.
     pub input: InputId,
-    /// The section that holds the gap: `gaps`, for the base's cases, a
+    /// The section that holds the gap: `gaps`, for the base's hypercases, a
     /// perturbation's variant's, and a hand-written variant's that a
     /// `variant/*` gap marks, or `variant/<name>/gaps`, for a hand-written
     /// variant's that its own gap marks.
@@ -95,25 +95,25 @@ pub struct Mark {
     pub text: Vec<u8>,
 }
 
-/// The cases the archive's gaps mark, with the gap that marks each: the
-/// base's gaps mark the base's cases and, by entries that name a
+/// The hypercases the archive's gaps mark, with the gap that marks each: the
+/// base's gaps mark the base's hypercases and, by entries that name a
 /// perturbation, its variant's, or the variant itself, for an entry whose
 /// test is `*`; a hand-written variant's gaps mark its own.
-/// A `variant/*` gap of the base's marks each hand-written variant's case
+/// A `variant/*` gap of the base's marks each hand-written variant's hypercase
 /// of its test that the variant's own gaps don't mark, and whose committed
-/// failure file is the base's case's, byte for byte, as the run judges it
-/// where the case's committed files are its run's, but for a case whose
-/// committed outcome says panicked. A case with no committed failure file
+/// failure file is the base's hypercase's, byte for byte, as the run judges it
+/// where the hypercase's committed files are its run's, but for a hypercase whose
+/// committed outcome says panicked. A hypercase with no committed failure file
 /// has none to match, and neither has a base without one. Go: Marks, of an
 /// archive that Check passes, as the root-package check gives it.
-pub fn marks(a: &CheckedArchive) -> BTreeMap<Case, Mark> {
+pub fn marks(a: &CheckedArchive) -> BTreeMap<Hypercase, Mark> {
     marks_of(a.archive())
 }
 
 /// [`marks`] of any archive, whose form the report and strip don't check,
 /// as Go's Marks is of their archives. Its gaps and variants are read as
 /// [`CheckedArchive::gaps`] and [`CheckedArchive::variants`] read them.
-pub(crate) fn marks_of(a: &Archive) -> BTreeMap<Case, Mark> {
+pub(crate) fn marks_of(a: &Archive) -> BTreeMap<Hypercase, Mark> {
     let mut m = BTreeMap::new();
     let mut shared: Vec<Gap> = Vec::new();
     let gaps = a
@@ -125,9 +125,9 @@ pub(crate) fn marks_of(a: &Archive) -> BTreeMap<Case, Mark> {
             shared.push(g);
             continue;
         }
-        let mut c = Case {
+        let mut c = Hypercase {
             test: g.test.clone(),
-            ..Case::default()
+            ..Hypercase::default()
         };
         if !g.perturbation.is_base() {
             c.input = g.perturbation.clone();
@@ -149,7 +149,7 @@ pub(crate) fn marks_of(a: &Archive) -> BTreeMap<Case, Mark> {
         }
         for g in &v.gaps {
             m.insert(
-                Case {
+                Hypercase {
                     input: v.id.clone(),
                     test: g.test.clone(),
                 },
@@ -162,7 +162,7 @@ pub(crate) fn marks_of(a: &Archive) -> BTreeMap<Case, Mark> {
             );
         }
         for g in &shared {
-            let c = Case {
+            let c = Hypercase {
                 input: v.id.clone(),
                 test: g.test.clone(),
             };
@@ -188,11 +188,11 @@ pub(crate) fn marks_of(a: &Archive) -> BTreeMap<Case, Mark> {
     m
 }
 
-/// Whether the input commits, for its case of `test`, a failure file that
+/// Whether the input commits, for its hypercase of `test`, a failure file that
 /// is `want`, byte for byte, and no outcome that says panicked: whether a
-/// `variant/*` line of the base's marks the case, as the archive commits
+/// `variant/*` line of the base's marks the hypercase, as the archive commits
 /// it, where the input's own gaps don't and `want` is the base's failure.
-/// The run reads a case whose test didn't run the same way. Go:
+/// The run reads a hypercase whose test didn't run the same way. Go:
 /// CommitsFailure.
 pub fn commits_failure(a: &Archive, input: &InputId, test: &TestId, want: &[u8]) -> bool {
     a.section(&input.out(test, FAILURE_FILE).to_string())
@@ -200,7 +200,7 @@ pub fn commits_failure(a: &Archive, input: &InputId, test: &TestId, want: &[u8])
         && !commits_panic(a, input, test)
 }
 
-/// Whether the input commits, for its case of `test`, an outcome that says
+/// Whether the input commits, for its hypercase of `test`, an outcome that says
 /// panicked. Go: CommitsPanic.
 pub fn commits_panic(a: &Archive, input: &InputId, test: &TestId) -> bool {
     a.section(&input.out(test, OUTCOME_FILE).to_string())
@@ -208,4 +208,4 @@ pub fn commits_panic(a: &Archive, input: &InputId, test: &TestId) -> bool {
 }
 
 #[cfg(test)]
-mod cases_test;
+mod hypercases_test;

@@ -1,4 +1,4 @@
-pick returns no product, and a gap marks its case.
+pick returns no product, and a gap marks its hypercase.
 -- in/pick/none --
 -- in/walk/out/values.txt --
 A1 6

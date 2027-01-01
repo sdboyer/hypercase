@@ -18,9 +18,9 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
-	casemarks "github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/diff"
+	hcmarks "github.com/sdboyer/hypercase/internal/hypercases"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
@@ -32,13 +32,13 @@ import (
 
 // Test runs every input through every test the package registered, as
 // subtests of t: one per corpus, one per input within it, named for its
-// archive, and one per case within that, named for its test. So
-// TestCorpus/recipe/pancakes/scale is the case of the input
+// archive, and one per hypercase within that, named for its test. So
+// TestCorpus/recipe/pancakes/scale is the hypercase of the input
 // recipe/pancakes through the test scale. In the package that registers [RootPackage], Test
 // first runs the root-package check, on t itself.
 //
 // Test runs one corpus after another, an archive's inputs one after another,
-// its base first, and an input's cases one after another. In a package that
+// its base first, and an input's hypercases one after another. In a package that
 // registers [ConcurrentInputs], it runs the archives of a corpus at once, as
 // parallel subtests.
 //
@@ -50,7 +50,7 @@ import (
 // under the corpus root: each regular file <name>.txtar whose name follows
 // the naming rule. Test passes over an entry whose name Go ignores, one
 // starting with . or _, but a temp file a write left, and fails on any
-// other entry before any case runs or anything is written. An update
+// other entry before any hypercase runs or anything is written. An update
 // passes over a temp file too, since another package's write may be in
 // flight there.
 //
@@ -97,7 +97,7 @@ func Test(t *testing.T) {
 	r.checkRegistry(t)
 	// The corpus root's registries, read once and merged once. Registries
 	// that can't be read, or that disagree, fail a normal run. They fail
-	// no update, and stop none from writing what its cases make, so an
+	// no update, and stop none from writing what its hypercases make, so an
 	// update can still write a registry that ends them.
 	declared, regErr := r.readDeclared()
 	if regErr != nil {
@@ -325,7 +325,7 @@ type runner struct {
 	// predicateCorpora and predicatePaths are each hypothesis's
 	// predicate's corpus directories, sorted, and its path from each, by
 	// the hypothesis's name. classified is what each predicate said of each
-	// input whose cases ran, by the hypothesis's name and then the input's.
+	// input whose hypercases ran, by the hypothesis's name and then the input's.
 	// ran holds the inputs whose subtests ran, by name: -run and -skip keep
 	// the others from running.
 	predicateCorpora map[string][]string
@@ -333,16 +333,16 @@ type runner struct {
 	classified       map[string]map[string]classification
 	ran              map[string]bool
 	// concurrent records that the package registers ConcurrentInputs, so
-	// each corpus's archives run at once. mu guards what their cases
+	// each corpus's archives run at once. mu guards what their hypercases
 	// change of the runner: the counts in stats, classified and ran.
 	concurrent bool
 	mu         *sync.Mutex
 }
 
-// testStats counts a suite's cases, for the check that it applies to some
+// testStats counts a suite's hypercases, for the check that it applies to some
 // input.
 type testStats struct {
-	total   int // the cases the suite has: its corpora's archives whose cases run
+	total   int // the hypercases the suite has: its corpora's archives whose hypercases run
 	ran     int // those that ran, which -run can make fewer
 	applied int // those the suite's probe said were for it
 }
@@ -479,7 +479,7 @@ func (r *runner) checkRelations(t *testing.T, ownedPerturbations []*perturbation
 		r.products[l] = r.types[i]
 	}
 	if !ok {
-		t.Log("No case runs until the registrations agree.")
+		t.Log("No test runs until the registrations agree.")
 	}
 	return ok
 }
@@ -732,7 +732,7 @@ func (r *runner) requireRootCheck(t *testing.T, d *registry.Declared) {
 	}
 }
 
-// A plannedArchive is an archive whose cases run, with its variants.
+// A plannedArchive is an archive whose hypercases run, with its variants.
 type plannedArchive struct {
 	name   string // the archive's name
 	corpus string // its corpus's directory
@@ -745,11 +745,11 @@ type plannedArchive struct {
 	// update found them before it wrote.
 	a        *archive.Archive
 	own      map[string][]byte
-	base     archive.Base // read once, for the base's cases and the variants'
+	base     archive.Base // read once, for the base's hypercases and the variants'
 	variants []*plannedVariant
 }
 
-// inputs counts the archive's inputs whose cases run: its base, and each
+// inputs counts the archive's inputs whose hypercases run: its base, and each
 // variant a perturbation doesn't decline or fail on.
 func (pc plannedArchive) inputs() int {
 	n := 1
@@ -769,7 +769,7 @@ func (r *runner) reads(p *plan) bool {
 }
 
 // listCorpora lists the inputs of each corpus the package reads, with
-// walk.Inputs, before any case runs or anything is written, and reports
+// walk.Inputs, before any hypercase runs or anything is written, and reports
 // whether it listed them all. It fails the run on the first entry of a
 // corpus's directory that is no input. An update passes over a temp file
 // a write leaves, since another package's write may be in flight there;
@@ -838,8 +838,8 @@ func (r *runner) listCorpora(t *testing.T) bool {
 // after another, and, in a package that registers ConcurrentInputs, a
 // corpus's archives at once. It reads every archive first, outside the
 // subtests, then finds the stale files of the package's harness
-// directory, as staleFiles does, before any case runs, then makes each
-// perturbation's variants, so the count of each suite's cases doesn't
+// directory, as staleFiles does, before any hypercase runs, then makes each
+// perturbation's variants, so the count of each suite's hypercases doesn't
 // depend on -run.
 func (r *runner) runCorpora(t *testing.T) {
 	t.Helper()
@@ -917,7 +917,7 @@ func (r *runner) planCorpus(t *testing.T, p *plan, read []readArchive) []planned
 		case ra.a == nil:
 			continue
 		case !ra.formOK:
-			t.Logf("%s has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.", r.rel(ra.path))
+			t.Logf("%s has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them.", r.rel(ra.path))
 			continue
 		}
 		a, own, err := r.readInput(p, ra.name, ra.a, ra.formOK)
@@ -941,18 +941,18 @@ type anInput struct {
 	gapsAt  string // the section that holds the input's gaps
 	a       *archive.Archive
 	flaws   []string
-	gaps    []archive.Gap // the lines that mark the input's cases
+	gaps    []archive.Gap // the lines that mark the input's hypercases
 	// shared are, for a hand-written variant, the base's variant/* lines,
 	// by test, and base is the base, whose failures they match.
 	shared map[string]archive.Gap
 	base   *anInput
-	// judged records the tests whose case of the input this run judged,
-	// ran each whose test ran on an input it could judge, faulted each
-	// whose run says its input can't be judged, failures the failure of
-	// each whose test failed, panics each whose test panicked, byShared
+	// judged records the tests whose hypercase of the input this run
+	// judged, ran each whose test ran on an input it could judge, faulted
+	// each whose run says its input can't be judged, failures the failure
+	// of each whose test failed, panics each whose test panicked, byShared
 	// each that a variant/* line of the base's marked, and byPanic each it
-	// would have marked but that the case's test panicked in this run, by
-	// test.
+	// would have marked but that the hypercase's test panicked in this run,
+	// by test.
 	judged   map[string]bool
 	ran      map[string]bool
 	faulted  map[string]bool
@@ -977,7 +977,7 @@ func (c *anInput) inputsAt() string {
 // newInput makes an input of an archive, with no input view yet.
 func (r *runner) newInput(p *plan, pc plannedArchive, id archive.InputID, about []byte, gapsAt string, flaws []string, gaps []archive.Gap) *anInput {
 	return &anInput{
-		name:     archive.NewCaseID(p.root.dir, pc.name, id, archive.TestID{}).String(),
+		name:     archive.NewHypercaseID(p.root.dir, pc.name, id, archive.TestID{}).String(),
 		archive:  pc.name,
 		path:     pc.path,
 		id:       id,
@@ -996,9 +996,9 @@ func (r *runner) newInput(p *plan, pc plannedArchive, id archive.InputID, about 
 	}
 }
 
-// setView gives the input its view, and the values its cases read. tb is
+// setView gives the input its view, and the values its hypercases read. tb is
 // the input's Go test, which the T of each morphism's run on it embeds: it
-// outlives each of the input's cases.
+// outlives each of the input's hypercases.
 func (c *anInput) setView(r *runner, p *plan, from *origin, tb testing.TB) {
 	c.state = &inputState{
 		r:      r,
@@ -1013,7 +1013,7 @@ func (c *anInput) setView(r *runner, p *plan, from *origin, tb testing.TB) {
 	}
 }
 
-// gap returns the input's own known gap that marks a test's case, if any:
+// gap returns the input's own known gap that marks a test's hypercase, if any:
 // a line of the input's gaps, or, for a perturbation's variant, one of the
 // base's that names the perturbation.
 func (c *anInput) gap(test string) (archive.Gap, bool) {
@@ -1025,16 +1025,17 @@ func (c *anInput) gap(test string) (archive.Gap, bool) {
 	return archive.Gap{}, false
 }
 
-// mark returns the known gap that marks a test's case, if any, given out,
-// the case's run: the input's own, or, for a hand-written variant whose
-// own gaps don't mark the case, the base's variant/* line for the test,
-// where the case's test failed with the base's failure, byte for byte,
-// and didn't panic. Where the case's test didn't run, out being nil or
-// holding no T, as where the input stopped before it or its probe skipped
-// it, failed or panicked, or where its run said the input can't be judged,
-// which the caller passes as nil, the case's committed files and the
-// base's say how they failed, as cases.Marks reads them, so that the run,
-// like everything that reads the archive, takes the case as marked.
+// mark returns the known gap that marks a test's hypercase, if any, given
+// out, the hypercase's run: the input's own, or, for a hand-written variant
+// whose own gaps don't mark the hypercase, the base's variant/* line for
+// the test, where the hypercase's test failed with the base's failure, byte
+// for byte, and didn't panic. Where the hypercase's test didn't run, out
+// being nil or holding no T, as where the input stopped before it or its
+// probe skipped it, failed or panicked, or where its run said the input
+// can't be judged, which the caller passes as nil, the hypercase's
+// committed files and the base's say how they failed, as hypercases.Marks
+// reads them, so that the run, like everything that reads the archive,
+// takes the hypercase as marked.
 func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 	if g, ok := c.gap(test); ok {
 		return g, true
@@ -1046,7 +1047,7 @@ func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 	if out == nil || out.t == nil {
 		c.byPanic[test] = false
 		want, ok := c.a.Section(c.base.outName(test, failureFile))
-		return g, ok && casemarks.CommitsFailure(c.a, c.id, testID(test), want)
+		return g, ok && hcmarks.CommitsFailure(c.a, c.id, testID(test), want)
 	}
 	want, ok := c.base.failure(test)
 	shares := ok && out.t.failed && bytes.Equal(out.t.failure(), want)
@@ -1058,12 +1059,12 @@ func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 }
 
 // failure returns the input's failure on a test, and reports whether it
-// has one: what the test said where the input's case's test ran in this
-// run and failed, or the failure file the input commits for the case
-// where its test didn't run, as under a -run that leaves the case out,
-// or where the input stopped before it or its probe said no or panicked,
-// or where its run said the input can't be judged. A case whose committed
-// files are its run's commits its run's failure.
+// has one: what the test said where the input's hypercase's test ran in
+// this run and failed, or the failure file the input commits for the
+// hypercase where its test didn't run, as under a -run that leaves the
+// hypercase out, or where the input stopped before it or its probe said no
+// or panicked, or where its run said the input can't be judged. A
+// hypercase whose committed files are its run's commits its run's failure.
 func (c *anInput) failure(test string) ([]byte, bool) {
 	if c.ran[test] {
 		f, ok := c.failures[test]
@@ -1073,7 +1074,7 @@ func (c *anInput) failure(test string) ([]byte, bool) {
 }
 
 // gapsOf names the section that holds a gap that marks the input's
-// cases: the base's gaps for a variant/* gap, and the input's own
+// hypercases: the base's gaps for a variant/* gap, and the input's own
 // otherwise.
 func (c *anInput) gapsOf(g archive.Gap) string {
 	if g.Variants {
@@ -1118,19 +1119,19 @@ func (c *anInput) via(l *morphism, p string) string { return c.viaDir(l.name) + 
 
 // goldens returns a test's committed files, by path under its directory.
 func (c *anInput) goldens(test string) map[string][]byte {
-	return casemarks.Committed(c.a, c.id.OutDir(testID(test)))
+	return hcmarks.Committed(c.a, c.id.OutDir(testID(test)))
 }
 
 func (c *anInput) header() string {
 	return c.name + ": " + indent(strings.TrimSpace(string(c.about)), "  ")
 }
 
-// reverseCases runs each input's cases in reverse test-name order. Only
-// hypercase's own tests set it, to show that no case's bytes depend on the
-// cases before it.
-var reverseCases bool
+// reverseHypercases runs each input's hypercases in reverse test-name order. Only
+// hypercase's own tests set it, to show that no hypercase's bytes depend on the
+// hypercases before it.
+var reverseHypercases bool
 
-// runArchive runs an archive's inputs: its base's cases, then each variant's,
+// runArchive runs an archive's inputs: its base's hypercases, then each variant's,
 // as a subtest named for the variant. An update then writes what they made
 // to the archive, at once.
 func (r *runner) runArchive(t *testing.T, p *plan, pc plannedArchive) {
@@ -1146,10 +1147,10 @@ func (r *runner) runArchive(t *testing.T, p *plan, pc plannedArchive) {
 	base := r.newInput(p, pc, archive.InputID{}, pc.a.Comment, baseGaps, pc.a.Flaws(), gaps)
 	r.setRan(base.name, true)
 	// The view copies the base's files, so it is made here, where the
-	// base's cases read it, and held no longer than they run.
+	// base's hypercases read it, and held no longer than they run.
 	base.setView(r, p, baseOrigin(pc.base.View()), t)
 	w := &archiveWrites{set: map[string][]byte{}}
-	r.runCases(t, base, p.tests, w)
+	r.runHypercases(t, base, p.tests, w)
 	r.classify(base)
 	// The hand-written variants keep the base for its failures, which
 	// need none of its state, so the view goes with it here.
@@ -1169,10 +1170,10 @@ func (r *runner) runArchive(t *testing.T, p *plan, pc plannedArchive) {
 }
 
 // markedNone fails the archive's test for each of the base's variant/*
-// lines, shared, that marks no case: the package runs the line's test,
-// and this run judged every hand-written variant's case of it, hand
+// lines, shared, that marks no hypercase: the package runs the line's test,
+// and this run judged every hand-written variant's hypercase of it, hand
 // holding those whose subtests ran, and the line marked none. A run that
-// leaves a hand-written variant's case out, as -run can, doesn't judge
+// leaves a hand-written variant's hypercase out, as -run can, doesn't judge
 // the line.
 func (r *runner) markedNone(t *testing.T, p *plan, pc plannedArchive, base *anInput, shared []archive.Gap, hand []*anInput) {
 	t.Helper()
@@ -1196,55 +1197,55 @@ func (r *runner) markedNone(t *testing.T, p *plan, pc plannedArchive, base *anIn
 		if !judged || marked {
 			continue
 		}
-		why, advice := fmt.Sprintf("no hand-written variant's case of %s that the variant's own gaps don't mark fails with the base's failure", g.Test), "If no variant shares the base's gap, remove the line."
+		why, advice := fmt.Sprintf("no hand-written variant's hypercase of %s that the variant's own gaps don't mark fails with the base's failure", g.Test), "If no variant shares the base's gap, remove the line."
 		_, failed := base.failure(name)
 		switch {
 		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { return c.byPanic[name] }):
-			why, advice = fmt.Sprintf("each hand-written variant's case of %s that fails with the base's failure panicked too, and the line marks no case that panicked", g.Test), "Fix what panics, or give each such variant a gap of its own, and remove this one."
+			why, advice = fmt.Sprintf("each hand-written variant's hypercase of %s that fails with the base's failure panicked too, and the line marks no hypercase that panicked", g.Test), "Fix what panics, or give each such variant a gap of its own, and remove this one."
 		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { _, own := c.gap(name); return c.faulted[name] && !own }):
-			why, advice = fmt.Sprintf("no hand-written variant's case of %s that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged", g.Test), "Fix those variants' inputs. If no variant shares the base's gap then, remove the line."
+			why, advice = fmt.Sprintf("no hand-written variant's hypercase of %s that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged", g.Test), "Fix those variants' inputs. If no variant shares the base's gap then, remove the line."
 		case failed:
 		case !base.judged[name]:
-			why, advice = fmt.Sprintf("the base's case of %s commits no failure, and this run left it out", g.Test), "Run the base's case too, to learn why."
+			why, advice = fmt.Sprintf("the base's hypercase of %s commits no failure, and this run left it out", g.Test), "Run the base's hypercase too, to learn why."
 		case base.faulted[name]:
-			why, advice = fmt.Sprintf("the base's case of %s says its input can't be judged, and commits no failure", g.Test), "Fix the base's input, or remove the line."
+			why, advice = fmt.Sprintf("the base's hypercase of %s says its input can't be judged, and commits no failure", g.Test), "Fix the base's input, or remove the line."
 		case !base.ran[name]:
-			why, advice = fmt.Sprintf("the base's case of %s ran nothing, and commits no failure", g.Test), "Fix what keeps the base's case from running, or remove the line."
+			why, advice = fmt.Sprintf("the base's hypercase of %s ran nothing, and commits no failure", g.Test), "Fix what keeps the base's hypercase from running, or remove the line."
 		case base.panics[name]:
-			why, advice = fmt.Sprintf("the base's case of %s panicked without failing, and the line matches only a failure", g.Test), "Give each variant that panics as the base does a gap of its own, and remove this one."
+			why, advice = fmt.Sprintf("the base's hypercase of %s panicked without failing, and the line matches only a failure", g.Test), "Give each variant that panics as the base does a gap of its own, and remove this one."
 		default:
-			why, advice = fmt.Sprintf("the base's case of %s has no failure", g.Test), "If the gap is closed, remove the line."
+			why, advice = fmt.Sprintf("the base's hypercase of %s has no failure", g.Test), "If the gap is closed, remove the line."
 		}
-		ns.add(aboutVariantsGap, fmt.Sprintf("%s marks the case of %s in each hand-written variant whose failure is the base's, and it marks none: %s.", base.gapAt(g), g.Test, why), closing{advice: advice})
+		ns.add(aboutVariantsGap, fmt.Sprintf("%s marks the hypercase of %s in each hand-written variant whose failure is the base's, and it marks none: %s.", base.gapAt(g), g.Test, why), closing{advice: advice})
 	}
 	if len(ns) > 0 {
 		report(t, base.header(), ns, r.variantStaging(base))
 	}
 }
 
-// runCases runs an input's cases, one subtest each, named for its test, and
-// adds what an update writes for them to w. It returns each case's result,
+// runHypercases runs an input's hypercases, one subtest each, named for its test, and
+// adds what an update writes for them to w. It returns each hypercase's result,
 // in the order of tests.
-func (r *runner) runCases(t *testing.T, c *anInput, tests []*aTest, w *archiveWrites) []*caseResult {
-	results := make([]*caseResult, len(tests))
+func (r *runner) runHypercases(t *testing.T, c *anInput, tests []*aTest, w *archiveWrites) []*hypercaseResult {
+	results := make([]*hypercaseResult, len(tests))
 	for i := range tests {
-		results[i] = &caseResult{}
+		results[i] = &hypercaseResult{}
 	}
 	order := make([]int, len(tests))
 	for i := range order {
 		order[i] = i
 	}
-	if reverseCases {
+	if reverseHypercases {
 		slices.Reverse(order)
 	}
 	passed := make([]bool, len(tests))
 	for _, i := range order {
 		test, res := tests[i], results[i]
-		passed[i] = t.Run(test.name, func(t *testing.T) { r.runCase(t, c, test, res) })
+		passed[i] = t.Run(test.name, func(t *testing.T) { r.runHypercase(t, c, test, res) })
 	}
 	for i, test := range tests {
-		if observe.kase != nil {
-			observe.kase(c, test, results[i], !passed[i])
+		if observe.hypercase != nil {
+			observe.hypercase(c, test, results[i], !passed[i])
 		}
 		if res := results[i]; res.ran && res.writable {
 			for p, data := range res.files {
@@ -1264,7 +1265,7 @@ func (r *runner) runCases(t *testing.T, c *anInput, tests []*aTest, w *archiveWr
 // archiveWrites is what an update writes to one archive: the sections it
 // sets, the perturbations whose inputs it replaces whole, the file
 // morphisms' products it replaces whole, and the failure files of the
-// cases it writes with none, which it removes.
+// hypercases it writes with none, which it removes.
 type archiveWrites struct {
 	set      map[string][]byte
 	replace  []archive.InputID // perturbations' variants
@@ -1322,7 +1323,7 @@ func (w *archiveWrites) replaced(section string) bool {
 	return m.Top() == archive.In || m.Top() == archive.Delete || m.Top() == archive.Declined
 }
 
-// write writes the members of one archive's cases that w gives in the
+// write writes the members of one archive's hypercases that w gives in the
 // archive's packed file in the package's harness directory,
 // <corpus>/<archive>.hypercase: each whose bytes differ from those the
 // plan read, and it removes each the plan read that it no longer writes,
@@ -1332,7 +1333,7 @@ func (w *archiveWrites) replaced(section string) bool {
 // rootlock says, so a run that reads the archive's packed file in the
 // package's harness directory reads it before the write or after it.
 //
-// The cases ran on the archive the plan read, and outputs written beside
+// The hypercases ran on the archive the plan read, and outputs written beside
 // other inputs would make an update that passed and a normal run that
 // fails, so write first reads the archive again, under the lock, and
 // writes nothing where its bytes differ. The packed file needs no such
@@ -1378,7 +1379,7 @@ func (r *runner) write(t *testing.T, pc plannedArchive, w *archiveWrites) {
 		return
 	}
 	if !bytes.Equal(data, pc.data) {
-		t.Errorf("%s changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it.\nRun %s again.", rel, r.updateCmd())
+		t.Errorf("%s changed while the update ran: its bytes differ from those its hypercases ran on, so the update wrote nothing for it.\nRun %s again.", rel, r.updateCmd())
 		return
 	}
 	file := filepath.Join(r.top, filepath.FromSlash(r.harness), filepath.FromSlash(subtree.PackedFile(pc.corpus, pc.name)))
@@ -1404,24 +1405,24 @@ func harnessPath(name string) string {
 	return m.HarnessPath()
 }
 
-// caseResult is what a case leaves for its input's update.
-type caseResult struct {
-	// fate is the case's fate in this run, as updateFate words the
+// hypercaseResult is what a hypercase leaves for its input's update.
+type hypercaseResult struct {
+	// fate is the hypercase's fate in this run, as updateFate words the
 	// update's: stopped, skipped, failed by its probe, or run.
 	fate     updateFate
 	ran      bool
-	writable bool              // whether an update writes the case's files
-	files    map[string][]byte // the case's outputs, by path under out/<test>/<lang>/
+	writable bool              // whether an update writes the hypercase's files
+	files    map[string][]byte // the hypercase's outputs, by path under out/<test>/<lang>/
 	// upgrade records that files are only the framework's files a known
-	// gap lacks, which an update adds, changing nothing the case has.
+	// gap lacks, which an update adds, changing nothing the hypercase has.
 	upgrade bool
-	// onValue records that the case ran on a value: its run, or its
+	// onValue records that the hypercase ran on a value: its run, or its
 	// morphism's, past its probe, if it has one. origin is the input view
-	// the value comes from, or nil where the input stops on the case's
+	// the value comes from, or nil where the input stops on the hypercase's
 	// path.
 	onValue bool
 	origin  *origin
-	// via records that an update that writes the case replaces its file
+	// via records that an update that writes the hypercase replaces its file
 	// morphism's product, under via/<test>/<lang>/, with product: the files of
 	// the product, by path in it, or none, for a morphism with no product.
 	via     bool
@@ -1482,16 +1483,16 @@ func call(fn func(c *called)) (c *called) {
 // runT cancels the T's Context and runs its cleanups, a suite's, last
 // registered first, each on a goroutine of its own: a morphism registers
 // its cleanups with its input's Go test. The first panic, the run's or a
-// cleanup's, is the case's; a later one, a fault. A misuse of T panics too,
-// as T's own fault, which is no panic of the case's. A runtime.Goexit that
+// cleanup's, is the hypercase's; a later one, a fault. A misuse of T panics too,
+// as T's own fault, which is no panic of the hypercase's. A runtime.Goexit that
 // T didn't make, as the embedded testing.TB's FailNow makes, ends a
 // morphism's run, as FailNow does, since a morphism's T embeds its
 // input's Go test. A suite's, in its run or a cleanup, however the run
 // ended, goes on through runT to the goroutine that called it, once the
 // cleanups have run, and ends the Go test, which runT first fails with the
 // failures and the faults T recorded, and to which it logs T's stderr,
-// since no case reports them. A cleanup's panic takes the place of a bare
-// one, and is the case's; one through the testing.TB, which has failed or
+// since no hypercase reports them. A cleanup's panic takes the place of a bare
+// one, and is the hypercase's; one through the testing.TB, which has failed or
 // skipped the Go test already, goes on, once the Go test reports the panic.
 func runT(t *T, fn func(c *called)) *called {
 	c := &called{t: t}
@@ -1538,7 +1539,7 @@ func runT(t *T, fn func(c *called)) *called {
 		}
 	}
 	// A Goexit through the embedded testing.TB has failed or skipped the
-	// case's Go test already, so it goes on even past a cleanup's panic,
+	// hypercase's Go test already, so it goes on even past a cleanup's panic,
 	// which the Go test reports first.
 	tbEnded := t.TB.Failed() || t.TB.Skipped()
 	switch {
@@ -1603,8 +1604,8 @@ func (c *called) none() bool {
 	return c.panicked || c.err != nil || c.noProduct || c.fatal || c.skipped || c.misused || c.goexit
 }
 
-// inputFault reports whether the error a case's test wrote, or its
-// morphism returned, says the case's input can't be judged: whether a
+// inputFault reports whether the error a hypercase's test wrote, or its
+// morphism returned, says the hypercase's input can't be judged: whether a
 // *decl.InputFault is in its tree.
 func inputFault(out *called) bool {
 	var f *decl.InputFault
@@ -1622,20 +1623,20 @@ func (r *runner) setRan(input string, ran bool) {
 	}
 }
 
-// tally adds a case to one of a suite's counts, under the runner's lock:
-// the cases of inputs that run at once count together.
+// tally adds a hypercase to one of a suite's counts, under the runner's lock:
+// the hypercases of inputs that run at once count together.
 func (r *runner) tally(n *int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	*n++
 }
 
-func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult) {
+func (r *runner) runHypercase(t *testing.T, c *anInput, test *aTest, res *hypercaseResult) {
 	st := r.stats[test.name]
 	r.tally(&st.ran)
 	c.judged[test.name] = true
 	header := c.header() + "\n" + test.name + ": " + test.description
-	// A case that runs nothing has no run to tell how it failed, so a
+	// A hypercase that runs nothing has no run to tell how it failed, so a
 	// variant/* line marks it by its committed files.
 	gap, marked := c.mark(test.name, nil)
 	c.byShared[test.name] = marked && gap.Variants
@@ -1652,8 +1653,8 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 			// this.
 			var ns notes
 			ns.add(aboutFault,
-				fmt.Sprintf("The case of the morphism %s, on %s's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of %s, so this case runs nothing.", by.morphism.name, test.name, by.morphism.name),
-				closing{advice: fmt.Sprintf("Fix what %s's case reports.", by.morphism.name), claims: claims{Unwritten: by.morphism.name}})
+				fmt.Sprintf("The hypercase of the morphism %s, on %s's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of %s, so this hypercase runs nothing.", by.morphism.name, test.name, by.morphism.name),
+				closing{advice: fmt.Sprintf("Fix what %s's hypercase reports.", by.morphism.name), claims: claims{Unwritten: by.morphism.name}})
 			report(t, header, ns, r.staging(c, test, res.fate, false, cf.markedWithFiles(marked), nil))
 			return
 		}
@@ -1664,8 +1665,8 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	var out *called
 	var lr *morphismRun
 	if test.morphism != nil {
-		// A morphism's case records its function's one run on the input,
-		// which an earlier case may have made.
+		// A morphism's hypercase records its function's one run on the input,
+		// which an earlier hypercase may have made.
 		lr = c.state.runMorphism(test.morphism, in)
 		out = lr.out
 	} else if test.probe != nil {
@@ -1695,8 +1696,8 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		tt := c.state.newT(t, test.name, false)
 		out = runT(tt, func(*called) { test.run(tt, in) })
 	}
-	// A run whose input can't be judged tells nothing of how the case
-	// fails: its committed files tell, as for a case that ran nothing.
+	// A run whose input can't be judged tells nothing of how the hypercase
+	// fails: its committed files tell, as for a hypercase that ran nothing.
 	fault := inputFault(out)
 	c.faulted[test.name] = fault
 	c.ran[test.name] = out.t != nil && !fault
@@ -1704,7 +1705,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		c.failures[test.name] = out.t.failure()
 	}
 	c.panics[test.name] = out.panicked && !out.inProbe && !fault
-	// A variant/* line of the base's marks the case by how its test
+	// A variant/* line of the base's marks the hypercase by how its test
 	// failed, which only its run tells.
 	marking := out
 	if fault {
@@ -1713,7 +1714,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	gap, marked = c.mark(test.name, marking)
 	c.byShared[test.name] = marked && gap.Variants
 	markedWithFiles := cf.markedWithFiles(marked)
-	// What the update does with the case, which a normal run tells once,
+	// What the update does with the hypercase, which a normal run tells once,
 	// when a closing first needs it.
 	stg := r.staging(c, test, res.fate, true, markedWithFiles, nil)
 
@@ -1723,8 +1724,8 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	var unjudged map[string]bool
 	var writable bool
 	if fileMorphism {
-		// In an update, the cases past the morphism may have asked for the
-		// verdict first, to learn whether the update writes this case.
+		// In an update, the hypercases past the morphism may have asked for the
+		// verdict first, to learn whether the update writes this hypercase.
 		v := c.state.morphismVerdict(test.morphism, lr, in, from)
 		ns = append(ns, v.notes...)
 		files, unjudged, writable = maps.Clone(v.files), maps.Clone(v.unjudged), v.writable
@@ -1732,8 +1733,9 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		files, unjudged, writable = r.verdict(&ns, c, test, in, from, out, nil)
 	}
 	if fault {
-		// The input can't be judged, as the verdict's note says: the case
-		// has nothing to compare, and a gap that marks it changes nothing.
+		// The input can't be judged, as the verdict's note says: the
+		// hypercase has nothing to compare, and a gap that marks it changes
+		// nothing.
 		report(t, header, ns, stg)
 		if out.panicked {
 			t.Logf("stack of the panic:\n%s", out.stack)
@@ -1751,7 +1753,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		}
 		return
 	}
-	// A file morphism's case includes its product. A fault of its jenny
+	// A file morphism's hypercase includes its product. A fault of its jenny
 	// leaves the product uncompared: the fault comes first.
 	var product map[string][]byte
 	held := true
@@ -1759,13 +1761,13 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		product, held = lr.product, len(lr.problems) == 0
 	}
 
-	// A gap on a case whose test passes is closed, which its note
-	// says, and no update writes the case.
+	// A gap on a hypercase whose test passes is closed, which its note
+	// says, and no update writes the hypercase.
 	closed := marked && outcomeState(files) == archive.Passed
 	if markedWithFiles {
-		// A gap marks the case, which has committed files: they
-		// record today's behavior, and no update writes to the case, but
-		// to add the framework's files of a case marked before they were
+		// A gap marks the hypercase, which has committed files: they
+		// record today's behavior, and no update writes to the hypercase, but
+		// to add the framework's files of a hypercase marked before they were
 		// written, when nothing else keeps an update from writing it.
 		// couldWrite is true when nothing else does.
 		couldWrite := writable
@@ -1788,16 +1790,16 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		case closed:
 		case len(diffs) > 0:
 			var cl closing
-			cl.advice = "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
+			cl.advice = "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files."
 			if fileMorphism {
-				cl.advice = fmt.Sprintf("If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under %s and %s.", c.outDir(test.name), c.viaDir(test.morphism.name))
+				cl.advice = fmt.Sprintf("If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files and its product, under %s and %s.", c.outDir(test.name), c.viaDir(test.morphism.name))
 			}
 			if !couldWrite {
 				cl = closing{"Fix the problems above.", claims{Nothing: true, MarkedWithFiles: true}}
 			}
-			// A normal run gives the cases past a file morphism what its
-			// case commits, and an update, which writes them unless it
-			// writes nothing for the morphism's case, what the morphism
+			// A normal run gives the hypercases past a file morphism what its
+			// hypercase commits, and an update, which writes them unless it
+			// writes nothing for the morphism's hypercase, what the morphism
 			// makes now. They part when one outcome accepts and the other
 			// doesn't, or when both accept and the products differ.
 			if fileMorphism && couldWrite {
@@ -1805,13 +1807,13 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 				cl.claims.PastFresh = was != is || is && len(productDiffs) > 0
 			}
 			ns.add(aboutKnownGap,
-				fmt.Sprintf("%s marks the case: %q\nIts committed files record today's behavior, and the run now produces different ones:\n%s", c.gapAt(gap), gap.Raw, strings.Join(diffs, "\n")),
+				fmt.Sprintf("%s marks the hypercase: %q\nIts committed files record today's behavior, and the run now produces different ones:\n%s", c.gapAt(gap), gap.Raw, strings.Join(diffs, "\n")),
 				cl)
 		case len(adds) == 0 || !couldWrite:
 		case r.update:
 			// The upgrade, the one write an update makes to a known gap:
-			// it adds the framework's files the case lacks, and changes
-			// nothing the case has.
+			// it adds the framework's files the hypercase lacks, and changes
+			// nothing the hypercase has.
 			writable, res.upgrade = true, true
 			upgrade := map[string][]byte{}
 			for _, p := range adds {
@@ -1824,7 +1826,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 				sections = append(sections, c.out(test.name, p))
 			}
 			ns.add(aboutKnownGap,
-				fmt.Sprintf("%s marks the case: %q\nIts committed files match the run, and %s.", c.gapAt(gap), gap.Raw, lacks(sections)),
+				fmt.Sprintf("%s marks the hypercase: %q\nIts committed files match the run, and %s.", c.gapAt(gap), gap.Raw, lacks(sections)),
 				closing{claims: claims{OnlyAdds: sections}})
 		}
 	} else {
@@ -1842,20 +1844,20 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	}
 	res.writable = writable
 	res.files = files
-	// An update writes a case a gap marks while it has committed
+	// An update writes a hypercase a gap marks while it has committed
 	// files only to add the framework's files it lacks.
 	res.via = fileMorphism && !markedWithFiles
 	res.product = product
 }
 
-// verdict is a case's files, what it made and what the framework writes
-// for it, with its outcome and its inputs file, the files left unjudged,
-// and whether an update may write the case, its gap aside. It adds what
-// is wrong to ns. from is the case's input view, and lr the run of a file
-// morphism's case, nil for any other test. A case whose error says its
-// input can't be judged has no files, whatever else its run did, and a
-// note that says so, beside one for each fault of T and for the test's
-// panic, if it had any.
+// verdict is a hypercase's files, what it made and what the framework
+// writes for it, with its outcome and its inputs file, the files left
+// unjudged, and whether an update may write the hypercase, its gap aside.
+// It adds what is wrong to ns. from is the hypercase's input view, and lr
+// the run of a file morphism's hypercase, nil for any other test. A
+// hypercase whose error says its input can't be judged has no files,
+// whatever else its run did, and a note that says so, beside one for each
+// fault of T and for the test's panic, if it had any.
 func (r *runner) verdict(ns *notes, c *anInput, test *aTest, in any, from *origin, out *called, lr *morphismRun) (files map[string][]byte, unjudged map[string]bool, writable bool) {
 	if inputFault(out) {
 		ns.add(aboutFault, fmt.Sprintf("%s says the input can't be judged: %s", test.name, indent(strings.TrimSuffix(out.err.Error(), "\n"), "  ")), closing{"Fix the input.", claims{Nothing: true}})
@@ -1880,7 +1882,7 @@ func (r *runner) verdict(ns *notes, c *anInput, test *aTest, in any, from *origi
 			writable = false
 		}
 	} else {
-		// The case has no outcome, so a committed one is no orphan.
+		// The hypercase has no outcome, so a committed one is no orphan.
 		writable = false
 		unjudged[outcomeFile] = true
 	}
@@ -1897,8 +1899,8 @@ func (r *runner) verdict(ns *notes, c *anInput, test *aTest, in any, from *origi
 	return files, unjudged, writable
 }
 
-// A morphismVerdict is a file morphism's case's verdict on an input, and
-// what the case reports of it.
+// A morphismVerdict is a file morphism's hypercase's verdict on an input, and
+// what the hypercase reports of it.
 type morphismVerdict struct {
 	files    map[string][]byte
 	unjudged map[string]bool
@@ -1906,13 +1908,13 @@ type morphismVerdict struct {
 	notes    notes
 }
 
-// morphismVerdict judges a file morphism's case on the input once, from
-// its one run, under the package's Project: the morphism's own case
+// morphismVerdict judges a file morphism's hypercase on the input once, from
+// its one run, under the package's Project: the morphism's own hypercase
 // reports it, and in the package that owns the morphism, an update runs
-// the cases past the morphism only when it writes the morphism's case,
+// the hypercases past the morphism only when it writes the morphism's hypercase,
 // whose product they read. A fault of the jenny keeps the update from
-// writing the case. A package that only uses the morphism holds the cases
-// past it back on the case's verdict under a bare Project instead, which
+// writing the hypercase. A package that only uses the morphism holds the hypercases
+// past it back on the hypercase's verdict under a bare Project instead, which
 // heldBack gives.
 func (s *inputState) morphismVerdict(l *morphism, lr *morphismRun, in any, from *origin) *morphismVerdict {
 	if lr.verdict == nil {
@@ -1921,8 +1923,8 @@ func (s *inputState) morphismVerdict(l *morphism, lr *morphismRun, in any, from 
 	return lr.verdict
 }
 
-// judgeMorphism judges a file morphism's case on the input, from its one
-// run, as the runner r judges a case.
+// judgeMorphism judges a file morphism's hypercase on the input, from its one
+// run, as the runner r judges a hypercase.
 func (s *inputState) judgeMorphism(r *runner, l *morphism, lr *morphismRun, in any, from *origin) *morphismVerdict {
 	v := &morphismVerdict{}
 	v.files, v.unjudged, v.writable = r.verdict(&v.notes, s.c, l.test(), in, from, lr.out, lr)
@@ -1933,11 +1935,11 @@ func (s *inputState) judgeMorphism(r *runner, l *morphism, lr *morphismRun, in a
 	return v
 }
 
-// bare is the runner as it judges a case under a bare Project: one whose
+// bare is the runner as it judges a hypercase under a bare Project: one whose
 // RenderError renders every error as an empty line, which gives no Codes,
-// and whose Positions finds no range, so none of them fails a case. What
-// keeps an update from writing a case under the bare Project keeps it from
-// writing the case, as the same declaration gives it, under any Project.
+// and whose Positions finds no range, so none of them fails a hypercase. What
+// keeps an update from writing a hypercase under the bare Project keeps it from
+// writing the hypercase, as the same declaration gives it, under any Project.
 func (r *runner) bare() *runner {
 	b := *r
 	b.renderError = func(fs.FS, error) []byte { return []byte("\n") }
@@ -1946,37 +1948,37 @@ func (r *runner) bare() *runner {
 	return &b
 }
 
-// caseFiles is what an input commits for a test's case: its files, by path
+// hypercaseFiles is what an input commits for a test's hypercase: its files, by path
 // under out/<test>/<lang>/, and a file morphism's product, by path under
 // via/<test>/<lang>/, which is nil for any other test.
-type caseFiles struct{ goldens, product map[string][]byte }
+type hypercaseFiles struct{ goldens, product map[string][]byte }
 
-// committed reads what the input commits for a test's case.
-func (c *anInput) committed(test *aTest) caseFiles {
-	cf := caseFiles{goldens: c.goldens(test.name)}
+// committed reads what the input commits for a test's hypercase.
+func (c *anInput) committed(test *aTest) hypercaseFiles {
+	cf := hypercaseFiles{goldens: c.goldens(test.name)}
 	if test.morphism != nil && test.morphism.file {
 		cf.product = c.product(test.morphism)
 	}
 	return cf
 }
 
-// markedWithFiles reports whether a gap marks the case, as marked says, and
-// the case has committed files, a file morphism's product included.
-func (cf caseFiles) markedWithFiles(marked bool) bool {
+// markedWithFiles reports whether a gap marks the hypercase, as marked says, and
+// the hypercase has committed files, a file morphism's product included.
+func (cf hypercaseFiles) markedWithFiles(marked bool) bool {
 	return marked && (len(cf.goldens) > 0 || len(cf.product) > 0)
 }
 
 // product returns a file morphism's committed product in the input, by
 // path in it.
 func (c *anInput) product(l *morphism) map[string][]byte {
-	return casemarks.Committed(c.a, c.id.ViaDir(testID(l.name)))
+	return hcmarks.Committed(c.a, c.id.ViaDir(testID(l.name)))
 }
 
-// judge judges a case by its outcome, the test's verdict: a case whose
+// judge judges a hypercase by its outcome, the test's verdict: a hypercase whose
 // test failed or panicked fails its Go test, and no update writes it,
-// unless a gap marks it, and a case a gap marks whose test
+// unless a gap marks it, and a hypercase a gap marks whose test
 // passes says its gap is closed, and no update writes it either. It
-// reports whether an update may write the case. A case that fails leaves
+// reports whether an update may write the hypercase. A hypercase that fails leaves
 // its outcome and failure unjudged: its note says what they hold.
 func (r *runner) judge(ns *notes, c *anInput, test *aTest, o archive.Outcome, out *called, unjudged map[string]bool) bool {
 	gap, marked := c.mark(test.name, out)
@@ -1986,7 +1988,7 @@ func (r *runner) judge(ns *notes, c *anInput, test *aTest, o archive.Outcome, ou
 		if c.committed(test).markedWithFiles(marked) {
 			cl.claims.MarkedWithFiles = true
 		}
-		ns.add(aboutClosed, fmt.Sprintf("%s marks the case, and its test passes.", c.gapAt(gap)), cl)
+		ns.add(aboutClosed, fmt.Sprintf("%s marks the hypercase, and its test passes.", c.gapAt(gap)), cl)
 		return false
 	case marked:
 		return true
@@ -2009,17 +2011,17 @@ func (r *runner) judge(ns *notes, c *anInput, test *aTest, o archive.Outcome, ou
 			advice = fmt.Sprintf("Fix the code or the test, or %s's jenny, Gives or Keeps.", c.tr.name)
 		}
 		if g, ok := c.shared[test.name]; ok {
-			// The base's variant/* line marks the case only where it fails
+			// The base's variant/* line marks the hypercase only where it fails
 			// as the base's does.
 			advice = "Fix the code or the test, or give the variant a gap of its own."
 			switch want, ok := c.base.failure(test.name); {
 			case ok:
-				msg += fmt.Sprintf("\n%s marks the case where it fails with the base's failure, which is:\n  %s", c.gapAt(g), indent(strings.TrimSuffix(string(want), "\n"), "  "))
+				msg += fmt.Sprintf("\n%s marks the hypercase where it fails with the base's failure, which is:\n  %s", c.gapAt(g), indent(strings.TrimSuffix(string(want), "\n"), "  "))
 			case c.base.faulted[test.name]:
-				msg += fmt.Sprintf("\n%s marks the case where it fails with the base's failure, and the base's case says its input can't be judged, and commits none.", c.gapAt(g))
+				msg += fmt.Sprintf("\n%s marks the hypercase where it fails with the base's failure, and the base's hypercase says its input can't be judged, and commits none.", c.gapAt(g))
 				advice = "Fix the base's input, or give the variant a gap of its own."
 			default:
-				msg += fmt.Sprintf("\n%s marks the case where it fails with the base's failure, and the base's case has none.", c.gapAt(g))
+				msg += fmt.Sprintf("\n%s marks the hypercase where it fails with the base's failure, and the base's hypercase has none.", c.gapAt(g))
 			}
 		}
 		ns.add(aboutFault, msg, closing{advice, claims{Nothing: true}})
@@ -2030,7 +2032,7 @@ func (r *runner) judge(ns *notes, c *anInput, test *aTest, o archive.Outcome, ou
 	return false
 }
 
-// outcomeState is the state of the outcome among a case's files, or ""
+// outcomeState is the state of the outcome among a hypercase's files, or ""
 // where they have none, or one that isn't an outcome.
 func outcomeState(files map[string][]byte) string {
 	o, err := archive.ParseOutcome(files[outcomeFile])
@@ -2040,8 +2042,8 @@ func outcomeState(files map[string][]byte) string {
 	return o.State
 }
 
-// givesProduct reports whether a file morphism's case's files give the
-// cases past it its product: its test ran and returned, passed or failed,
+// givesProduct reports whether a file morphism's hypercase's files give the
+// hypercases past it its product: its test ran and returned, passed or failed,
 // with no error. No outcome, or data that isn't one, gives none.
 func givesProduct(files map[string][]byte) bool {
 	_, erred := files[errorFile]
@@ -2052,12 +2054,12 @@ func givesProduct(files map[string][]byte) bool {
 	return false
 }
 
-// ranFiles are the framework's files every case that ran has: those the
+// ranFiles are the framework's files every hypercase that ran has: those the
 // upgrade adds to a known gap that lacks them, when its committed files
 // match its run.
 var ranFiles = []string{outcomeFile, inputsFile}
 
-// lacking returns the files of ranFiles that a case's committed files
+// lacking returns the files of ranFiles that a hypercase's committed files
 // lack, in the order of ranFiles.
 func lacking(committed map[string][]byte) []string {
 	var missing []string
@@ -2069,17 +2071,17 @@ func lacking(committed map[string][]byte) []string {
 	return missing
 }
 
-// lacks says, in a known gap's note, that the case has none of the
-// sections, the framework's files it lacks, and which cases have them.
+// lacks says, in a known gap's note, that the hypercase has none of the
+// sections, the framework's files it lacks, and which hypercases have them.
 func lacks(sections []string) string {
-	return fmt.Sprintf("it has no %s, which every case that ran has", strings.Join(sections, " or "))
+	return fmt.Sprintf("it has no %s, which every hypercase that ran has", strings.Join(sections, " or "))
 }
 
 // gapDiffs says how the files a known gap's run made, got, differ from its
 // committed ones, each named by its path under dir: its files under
 // out/<test>/<lang>/, or a file morphism's product under via/<morphism>/<lang>/. A path
-// that unjudged holds is left out, and so is a framework file every case
-// that ran has, which the upgrade adds when the case lacks it. No product
+// that unjudged holds is left out, and so is a framework file every hypercase
+// that ran has, which the upgrade adds when the hypercase lacks it. No product
 // file is one: each is in a tree.
 func gapDiffs(section func(p string) string, committed, got map[string][]byte, unjudged map[string]bool) []string {
 	var diffs []string
@@ -2102,15 +2104,15 @@ func gapDiffs(section func(p string) string, committed, got map[string][]byte, u
 	return diffs
 }
 
-// skipped finishes a case whose probe said the input isn't for its test.
-// The case runs nothing: its outcome is its one file, and its other
+// skipped finishes a hypercase whose probe said the input isn't for its test.
+// The hypercase runs nothing: its outcome is its one file, and its other
 // committed files are orphans, which an update leaves in place, but for a
 // failure file, which an update that writes the outcome removes.
-func (r *runner) skipped(t *testing.T, c *anInput, header string, test *aTest, why string, gap archive.Gap, marked bool, goldens map[string][]byte, res *caseResult) {
+func (r *runner) skipped(t *testing.T, c *anInput, header string, test *aTest, why string, gap archive.Gap, marked bool, goldens map[string][]byte, res *hypercaseResult) {
 	var ns notes
 	markedWithFiles := marked && len(goldens) > 0
 	if marked {
-		ns.add(aboutGap, fmt.Sprintf("%s marks the case, and %s's probe says the input isn't for it: %s", c.gapAt(gap), test.name, why), closing{advice: "Remove the line, or fix the probe."})
+		ns.add(aboutGap, fmt.Sprintf("%s marks the hypercase, and %s's probe says the input isn't for it: %s", c.gapAt(gap), test.name, why), closing{advice: "Remove the line, or fix the probe."})
 	}
 	o := archive.Outcome{State: archive.Skipped, Detail: why}
 	r.ranNothing(&ns, c, test, o, markedWithFiles, goldens, res)
@@ -2136,14 +2138,14 @@ func (r *runner) skipped(t *testing.T, c *anInput, header string, test *aTest, w
 	t.Skipf("%s: %s's probe says the input isn't for it: %s", c.name, test.name, why)
 }
 
-// probeFailed finishes a case whose probe said the input isn't for its
-// test with no reason, or with one an outcome can't hold. The case has
+// probeFailed finishes a hypercase whose probe said the input isn't for its
+// test with no reason, or with one an outcome can't hold. The hypercase has
 // no outcome, and an update writes nothing for it. When the update does
-// otherwise with the case, as it may past a file morphism, or on a
+// otherwise with the hypercase, as it may past a file morphism, or on a
 // perturbation's variant whose committed inputs give another input view than
 // the one the perturbation makes, where the probe reads another value, a
-// normal run says so of the case's committed files too.
-func (r *runner) probeFailed(t *testing.T, c *anInput, header string, test *aTest, why string, marked bool, cf caseFiles, res *caseResult) {
+// normal run says so of the hypercase's committed files too.
+func (r *runner) probeFailed(t *testing.T, c *anInput, header string, test *aTest, why string, marked bool, cf hypercaseFiles, res *hypercaseResult) {
 	stg := r.staging(c, test, res.fate, false, cf.markedWithFiles(marked), nil)
 	var ns notes
 	if strings.TrimSpace(why) == "" {
@@ -2161,19 +2163,19 @@ func (r *runner) probeFailed(t *testing.T, c *anInput, header string, test *aTes
 	report(t, header, ns, stg)
 }
 
-// stopped finishes a case before which the input stopped, at a morphism
+// stopped finishes a hypercase before which the input stopped, at a morphism
 // on its path that has no product for the input, in this run or as the
-// archive commits it. The case runs nothing: its outcome is its one file,
+// archive commits it. The hypercase runs nothing: its outcome is its one file,
 // and its other committed files are orphans, which an update leaves in
 // place, but for a failure file, which an update that writes the outcome
 // removes. A file morphism before which the input stopped has no product,
-// so its owner's update removes the committed one, which other cases read.
-func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b *stoppage, gap archive.Gap, marked bool, cf caseFiles, res *caseResult) {
+// so its owner's update removes the committed one, which other hypercases read.
+func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b *stoppage, gap archive.Gap, marked bool, cf hypercaseFiles, res *hypercaseResult) {
 	var ns notes
 	why := b.why(test)
 	goldens := cf.goldens
 	if marked {
-		ns.add(aboutGap, fmt.Sprintf("%s marks the case, and %s, so the case runs nothing.", c.gapAt(gap), why), closing{advice: fmt.Sprintf("Remove the line, or fix the morphism or %s.", c.inputsAt())})
+		ns.add(aboutGap, fmt.Sprintf("%s marks the hypercase, and %s, so the hypercase runs nothing.", c.gapAt(gap), why), closing{advice: fmt.Sprintf("Remove the line, or fix the morphism or %s.", c.inputsAt())})
 	}
 	markedWithFiles := cf.markedWithFiles(marked)
 	o := archive.Outcome{State: archive.Stopped, Detail: b.failed}
@@ -2190,7 +2192,7 @@ func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b
 		default:
 			ns.addFile(aboutOrphan, c.out(test.name, p),
 				fmt.Sprintf("%s is recorded, and %s.", c.out(test.name, p), why),
-				closing{fmt.Sprintf("If the case should run, fix the morphism or %s. If not, delete the file by hand;", c.inputsAt()), claims{Leaves: c.out(test.name, p)}})
+				closing{fmt.Sprintf("If the hypercase should run, fix the morphism or %s. If not, delete the file by hand;", c.inputsAt()), claims{Leaves: c.out(test.name, p)}})
 		}
 	}
 	if test.morphism != nil && test.morphism.file && !markedWithFiles {
@@ -2210,7 +2212,7 @@ func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b
 	}
 	switch {
 	case b.missing:
-		t.Skipf("%s: the input stopped at %s, on %s's path, where %s holds no %s, the morphism's outcome, which the cases past it read in a normal run.", c.name, b.morphism.name, test.name, r.rel(c.path), b.outcome)
+		t.Skipf("%s: the input stopped at %s, on %s's path, where %s holds no %s, the morphism's outcome, which the hypercases past it read in a normal run.", c.name, b.morphism.name, test.name, r.rel(c.path), b.outcome)
 	case b.outcome != "" && b.failed != b.morphism.name:
 		t.Skipf("%s: the morphism %s, on %s's path, has the committed outcome %q, in %s, %s, which records that the input stopped at %s.", c.name, b.morphism.name, test.name, b.committed, r.rel(c.path), b.outcome, b.failed)
 	case b.erred != "":
@@ -2235,10 +2237,10 @@ func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b
 	}
 }
 
-// why says, in a message about a case, where the input stopped before it,
+// why says, in a message about a hypercase, where the input stopped before it,
 // and why. Where a file morphism's committed outcome says the input
 // stopped at another morphism, it says that the outcome records so, naming
-// the morphism the case's outcome names, which nothing checks against the
+// the morphism the hypercase's outcome names, which nothing checks against the
 // path (#100).
 func (b *stoppage) why(test *aTest) string {
 	switch {
@@ -2254,13 +2256,13 @@ func (b *stoppage) why(test *aTest) string {
 	return fmt.Sprintf("the input stopped at %s, on %s's path, where the morphism has no product for it", b.failed, test.name)
 }
 
-// ranNothing records the outcome of a case that ran nothing, its one file:
+// ranNothing records the outcome of a hypercase that ran nothing, its one file:
 // a normal run compares it with its golden, and an update writes it. A
-// case a gap marks that has committed files keeps them as they are:
+// hypercase a gap marks that has committed files keeps them as they are:
 // its gap fails it already, and since the run made none of its files but
 // the outcome, the upgrade that adds a missing outcome to a known gap whose
 // files match the run's doesn't apply.
-func (r *runner) ranNothing(ns *notes, c *anInput, test *aTest, o archive.Outcome, markedWithFiles bool, goldens map[string][]byte, res *caseResult) {
+func (r *runner) ranNothing(ns *notes, c *anInput, test *aTest, o archive.Outcome, markedWithFiles bool, goldens map[string][]byte, res *hypercaseResult) {
 	data := o.Format()
 	res.ran, res.writable, res.files = true, true, map[string][]byte{outcomeFile: data}
 	if markedWithFiles {
@@ -2279,16 +2281,16 @@ func (r *runner) ranNothing(ns *notes, c *anInput, test *aTest, o archive.Outcom
 	}
 }
 
-// outcome is a case's outcome, from what its run did, which its test's
+// outcome is a hypercase's outcome, from what its run did, which its test's
 // classifier, if any, refines: panicked, or the test's verdict, passed or
 // failed, with the codes of the error it wrote and the flaws its input
 // states that it read. It reports a misuse of T, a code, a classifier or a
 // detail that fails, a morphism whose run ended through FailNow or a
 // runtime.Goexit that T didn't make, and a morphism that returned neither
-// a product nor an error; the case then has no outcome, and an update
+// a product nor an error; the hypercase then has no outcome, and an update
 // writes nothing for it.
-// Each fails the case whether or not a gap marks it: the gap marks the
-// test's verdict as known to be wrong, and such a case has none. The test's
+// Each fails the hypercase whether or not a gap marks it: the gap marks the
+// test's verdict as known to be wrong, and such a hypercase has none. The test's
 // panic and its failure, if it panicked or failed, are then reported too,
 // which no other note shows.
 func (r *runner) outcome(ns *notes, test *aTest, in any, out *called, files map[string][]byte) (o archive.Outcome, ok bool) {
@@ -2339,7 +2341,7 @@ func (r *runner) outcome(ns *notes, test *aTest, in any, out *called, files map[
 			return o, false
 		}
 	case out.noProduct:
-		ns.add(aboutFault, fmt.Sprintf("%s returned no product and no error, so the case has no outcome.", test.name), closing{"Fix the morphism: it returns its product, or an error that says why the input has none.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("%s returned no product and no error, so the hypercase has no outcome.", test.name), closing{"Fix the morphism: it returns its product, or an error that says why the input has none.", claims{Nothing: true}})
 		return o, false
 	}
 	o.State = archive.Passed
@@ -2404,10 +2406,10 @@ func (r *runner) errorCodes(ns *notes, test *aTest, err error) ([]string, bool) 
 	return codes, true
 }
 
-// outputs collects a case's files: what its function returned, and what the
+// outputs collects a hypercase's files: what its function returned, and what the
 // framework writes for it. It reports outputs whose shape is wrong or that
 // no declaration matches, which are left unjudged, and whether an update
-// may write the case. view is the case's input view, which a renderer of
+// may write the hypercase. view is the hypercase's input view, which a renderer of
 // the error reads.
 func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *called) (files map[string][]byte, unjudged map[string]bool, writable bool) {
 	files, unjudged, writable = map[string][]byte{}, map[string]bool{}, true
@@ -2455,7 +2457,7 @@ func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *ca
 		}
 	}
 	var names []string
-	for _, p := range append(slices.Clone(ranFiles), failureFile) { // every case that ran has them, and a failed one its failure
+	for _, p := range append(slices.Clone(ranFiles), failureFile) { // every hypercase that ran has them, and a failed one its failure
 		names = append(names, c.out(test.name, p))
 	}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
@@ -2485,7 +2487,7 @@ func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *ca
 }
 
 // render renders an error a test's function returned, for error.txt:
-// through the project's RenderError, which receives the case's input view,
+// through the project's RenderError, which receives the hypercase's input view,
 // or as the error's text. It reports a RenderError that panics, or whose
 // bytes don't end with a newline.
 func (r *runner) render(ns *notes, test *aTest, view fs.FS, err error) ([]byte, bool) {
@@ -2518,9 +2520,9 @@ func holds(p string) string {
 	return ""
 }
 
-// compare compares a case's files with its goldens, and reports orphans.
-// In a case no update writes, a file with no golden isn't reported, and
-// one that differs says the case's problems come first.
+// compare compares a hypercase's files with its goldens, and reports orphans.
+// In a hypercase no update writes, a file with no golden isn't reported, and
+// one that differs says the hypercase's problems come first.
 func (r *runner) compare(ns *notes, c *anInput, test *aTest, files, goldens map[string][]byte, unjudged map[string]bool, writable bool) {
 	if !r.update {
 		for _, p := range slices.Sorted(maps.Keys(files)) {
@@ -2548,7 +2550,7 @@ func (r *runner) compare(ns *notes, c *anInput, test *aTest, files, goldens map[
 			what = "records output, but the run wrote nothing to stderr"
 		case failureFile:
 			// A failure file is the verdict's, as the outcome is, so an
-			// update that writes the case removes it.
+			// update that writes the hypercase removes it.
 			if r.update {
 				continue
 			}
@@ -2565,11 +2567,11 @@ func (r *runner) compare(ns *notes, c *anInput, test *aTest, files, goldens map[
 	}
 }
 
-// compareFile compares one file a case made with its golden, in a normal
+// compareFile compares one file a hypercase made with its golden, in a normal
 // run, as a note of the given kind: name is its section, and ok says
-// whether the input commits it. In a case no update writes, a file with no
+// whether the input commits it. In a hypercase no update writes, a file with no
 // golden isn't one to write, so it isn't reported, and one that differs
-// says the case's problems come first.
+// says the hypercase's problems come first.
 func (r *runner) compareFile(ns *notes, kind noteKind, name string, golden []byte, ok bool, got []byte, writable bool) {
 	u := r.updateCmd()
 	switch {
@@ -2585,7 +2587,7 @@ func (r *runner) compareFile(ns *notes, kind noteKind, name string, golden []byt
 
 // compareProduct compares a file morphism's product with the one the input
 // commits, under via/<morphism>/<lang>/, in a normal run, as compare does a
-// case's files with its goldens. An update that writes the morphism's case
+// hypercase's files with its goldens. An update that writes the morphism's hypercase
 // replaces the committed product whole, so a committed file the morphism
 // doesn't make is no orphan: the update removes it.
 func (r *runner) compareProduct(ns *notes, c *anInput, l *morphism, out *called, product, committed map[string][]byte, writable bool) {
@@ -2623,8 +2625,8 @@ func (r *runner) compareProduct(ns *notes, c *anInput, l *morphism, out *called,
 }
 
 // appliesToNoInput fails each suite that applies to no input: one whose
-// corpora hold no archive whose cases run, or whose probe said no to every
-// input. The verdict needs every one of the suite's cases to have run, so
+// corpora hold no archive whose hypercases run, or whose probe said no to every
+// input. The verdict needs every one of the suite's hypercases to have run, so
 // under a -run that leaves some out, it isn't given. A morphism's test
 // that no archive reaches is no failure: a morphism is declared with its
 // type, often before the type's first archive.
@@ -2646,7 +2648,7 @@ func (r *runner) appliesToNoInput(t *testing.T) {
 			if len(dirs) > 1 {
 				what = "its corpora, " + andList(dirs) + ", hold"
 			}
-			t.Errorf("the suite %s applies to no input: %s no archive whose cases run.\nA suite that applies to no input checks nothing. Add an input it applies to.", c.name, what)
+			t.Errorf("the suite %s applies to no input: %s no archive whose hypercases run.\nA suite that applies to no input checks nothing. Add an input it applies to.", c.name, what)
 		default:
 			t.Errorf("the suite %s applies to no input: its probe says no to every input of %s.\nA suite that applies to no input checks nothing. Add an input it applies to, or fix the probe.", c.name, andList(r.corpora[c.name]))
 		}

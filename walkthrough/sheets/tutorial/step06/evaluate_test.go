@@ -22,7 +22,7 @@ func init() {
 		circular,
 		sheetType,
 		cellsType,
-		// Own registers parse so this package runs and records its cases.
+		// Own registers parse so this package runs and records its hypercases.
 		hypercase.Own(parse),
 		evaluate,
 	)

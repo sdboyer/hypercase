@@ -38,7 +38,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -129,7 +129,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -192,7 +192,7 @@ index a9c347c..f7014e0 100644
 @@ -5 +5 @@ a1 3
 -3
 +4
-$ git check-attr linguist-generated merge text -- testdata/hypercase/go/_top/checks/cases.txt
-testdata/hypercase/go/_top/checks/cases.txt: linguist-generated: set
-testdata/hypercase/go/_top/checks/cases.txt: merge: unset
-testdata/hypercase/go/_top/checks/cases.txt: text: unset
+$ git check-attr linguist-generated merge text -- testdata/hypercase/go/_top/checks/hypercases.txt
+testdata/hypercase/go/_top/checks/hypercases.txt: linguist-generated: set
+testdata/hypercase/go/_top/checks/hypercases.txt: merge: unset
+testdata/hypercase/go/_top/checks/hypercases.txt: text: unset

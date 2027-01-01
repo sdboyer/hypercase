@@ -25,7 +25,7 @@ pub(crate) const FIND: Command<Runner> = Command {
         },
         Flag {
             name: "code",
-            usage: "find what has a case whose outcome records `code` among its codes; given again, either code",
+            usage: "find what has a hypercase whose outcome records `code` among its codes; given again, either code",
             kind: Kind::StringArray,
         },
         Flag {
@@ -35,7 +35,7 @@ pub(crate) const FIND: Command<Runner> = Command {
         },
         Flag {
             name: "test",
-            usage: "find what has a case of the test `name/lang`, by its name and the language of the hypercase that ran it; given again, either test",
+            usage: "find what has a hypercase of the test `name/lang`, by its name and the language of the hypercase that ran it; given again, either test",
             kind: Kind::StringArray,
         },
         Flag {
@@ -152,7 +152,7 @@ fn write_found_json(w: &mut dyn Write, f: &Found) -> io::Result<()> {
 /// Writes what find found as plain text: the heading gaps, then the
 /// heading inputs, each followed by its items, or by none where it has no
 /// item, then, where there are any, the heading problems, followed by each
-/// problem. A gap is a line of its case's address and outcome, or no
+/// problem. A gap is a line of its hypercase's address and outcome, or no
 /// outcome, marked where it is a closed or a misplaced gap or the run
 /// fails it, or, for a gap that marks a perturbation's variant, of the
 /// variant's address and the words the variant, marked where it is a closed
@@ -161,7 +161,7 @@ fn write_found_json(w: &mut dyn Write, f: &Found) -> io::Result<()> {
 /// line for each issue the text links to. An input is a line of its name
 /// and the first sentence of its description, then a line for each issue
 /// the description links to, a line of the flaws it states, where it
-/// states any, and a line for each of its cases that find matched, with its
+/// states any, and a line for each of its hypercases that find matched, with its
 /// outcome. A problem is a line of where it is and what it is. Go:
 /// writeFound.
 pub(crate) fn write_found(w: &mut dyn Write, f: &Found) -> io::Result<()> {
@@ -231,7 +231,7 @@ pub(crate) fn write_found(w: &mut dyn Write, f: &Found) -> io::Result<()> {
                 .collect();
             out.push_str(&format!("    flaws: {}\n", flaws.join(", ")));
         }
-        for c in &i.cases {
+        for c in &i.hypercases {
             out.push_str(&format!(
                 "    {}: {}\n",
                 c.test,
@@ -252,7 +252,7 @@ pub(crate) fn write_found(w: &mut dyn Write, f: &Found) -> io::Result<()> {
     w.write_all(out.as_bytes())
 }
 
-/// A case's outcome on one line, or no outcome for a case that has none.
+/// A hypercase's outcome on one line, or no outcome for a hypercase that has none.
 /// Go: outcomeOrNone.
 fn outcome_or_none(outcome: &str) -> &str {
     if outcome.is_empty() {

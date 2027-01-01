@@ -272,12 +272,12 @@ func TestUnreadBase(t *testing.T) {
 			md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
 			// Markdown prose escapes every ASCII punctuation character.
 			escaped := regexp.MustCompile("[[:punct:]]").ReplaceAllString(says("report", c[1]), `\$0`)
-			holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown · 1 problem\n\n"+escaped+"\n\n",
+			holds(t, "the Markdown report", md, "### hypercase report\n\n**1 hypercase fails** · no change shown · 1 problem\n\n"+escaped+"\n\n",
 				"- `sheet/y` `calc/go`: `failed`\n")
 			page := ok(t, g, "", "report", c[0], c[1])
-			holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report", c[1]))+`</p>`, `<td class="case s-failed fails">`)
-			if strings.Contains(page, "No case changed.") {
-				t.Errorf("the page says no case changed, though it read nothing at the base:\n%s", page)
+			holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report", c[1]))+`</p>`, `<td class="hypercase s-failed fails">`)
+			if strings.Contains(page, "No hypercase changed.") {
+				t.Errorf("the page says no hypercase changed, though it read nothing at the base:\n%s", page)
 			}
 			m := model(t, g, "", "--base", c[0], "--rev", c[1])
 			if m.Changes != nil {
@@ -351,9 +351,9 @@ func TestRegistriesDisagree(t *testing.T) {
 	// Markdown prose escapes every ASCII punctuation character, and is
 	// one line.
 	escaped := regexp.MustCompile("[[:punct:]]").ReplaceAllString(strings.ReplaceAll(says("report"), "\n", " "), `\$0`)
-	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc/go`: `failed`\n")
+	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 hypercase fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc/go`: `failed`\n")
 	page := ok(t, g, "", "report", c[0], c[1])
-	holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report"))+`</p>`, `<td class="case s-failed fails">`)
+	holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report"))+`</p>`, `<td class="hypercase s-failed fails">`)
 	lacks(t, "the page", page, fix)
 	m := model(t, g, "", "--base", c[0], "--rev", c[1])
 	if m.Changes != nil {
@@ -430,9 +430,9 @@ func TestRegistriesUnchecked(t *testing.T) {
 	// Markdown prose escapes every ASCII punctuation character, and is
 	// one line.
 	escaped := regexp.MustCompile("[[:punct:]]").ReplaceAllString(strings.ReplaceAll(says("report"), "\n", " "), `\$0`)
-	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc/go`: `failed`\n")
+	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 hypercase fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc/go`: `failed`\n")
 	page := ok(t, g, "", "report", c[0], c[1])
-	holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report"))+`</p>`, `<td class="case s-failed fails">`)
+	holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report"))+`</p>`, `<td class="hypercase s-failed fails">`)
 	lacks(t, "the page", page, fix)
 	m := model(t, g, "", "--base", c[0], "--rev", c[1])
 	if m.Changes != nil {
@@ -480,9 +480,9 @@ func TestCorpusEntryRefused(t *testing.T) {
 	md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
 	// Markdown prose escapes every ASCII punctuation character.
 	escaped := regexp.MustCompile("[[:punct:]]").ReplaceAllString(says("report"), `\$0`)
-	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc/go`: `failed`\n")
+	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 hypercase fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc/go`: `failed`\n")
 	page := ok(t, g, "", "report", c[0], c[1])
-	holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report"))+`</p>`, `<td class="case s-failed fails">`)
+	holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report"))+`</p>`, `<td class="hypercase s-failed fails">`)
 	m := model(t, g, "", "--base", c[0], "--rev", c[1])
 	if m.Changes != nil {
 		t.Errorf("the view has changes since a base it can't read: %+v", m.Changes)
@@ -535,7 +535,7 @@ func TestUntestedRegistry(t *testing.T) {
 }
 
 // TestUnreadBaseRefused: any registry at <a> that the registry set
-// refuses leaves the whole of <a> unread, so a case whose outcome differs
+// refuses leaves the whole of <a> unread, so a hypercase whose outcome differs
 // there shows no change, and the report says why of each, in path order:
 // one of a format this hypercase doesn't read, older beside others, or
 // either recording no corpus root; one that is no registry; and one whose

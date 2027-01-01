@@ -123,9 +123,9 @@ fn test_variants_well_formed() {
         "the base's gaps are {gaps:?}"
     );
     assert_eq!(
-        gaps[0].case(),
+        gaps[0].hypercase(),
         "perturbation/renamed/go evaluate/go",
-        "the gap's case"
+        "the gap's hypercase"
     );
 
     let views: BTreeMap<&str, BTreeMap<&str, &str>> = BTreeMap::from([
@@ -471,7 +471,7 @@ fn test_variant_problems() {
             "perturbation line in a variant's gaps",
             "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped/go calc/go x. Waits on sheets#1.\n",
             &[
-                "variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own cases",
+                "variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own hypercases",
             ],
         ),
         (
@@ -568,13 +568,13 @@ fn test_variant_problems() {
             "-- perturbation/looped/go/out/calc/go/error.txt --\nx\n",
             &[],
         ),
-        // The hypercase that makes a perturbation's variant runs its cases,
+        // The hypercase that makes a perturbation's variant runs its hypercases,
         // so no test of another language has one there.
         (
             "perturbation output of another language",
             "-- perturbation/looped/go/out/calc/rust/error.txt --\nx\n",
             &[
-                "perturbation/looped/go/out/calc/rust/error.txt: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust",
+                "perturbation/looped/go/out/calc/rust/error.txt: the hypercase that makes a perturbation's variant runs its hypercases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust",
             ],
         ),
         // Update-written sections between an input's hand-written ones don't
@@ -619,23 +619,23 @@ fn test_base_gaps_with_perturbations() {
         b"calc/go x. Waits on sheets#1.\nperturbation/looped/go calc/go y. Waits on sheets#2.\nperturbation/renamed/rust calc/rust z.\n",
     );
     assert!(ps.is_empty(), "{ps:?}");
-    let cases: Vec<String> = gaps
+    let hypercases: Vec<String> = gaps
         .iter()
-        .map(|g| format!("{}: {}", g.case(), String::from_utf8_lossy(&g.text)))
+        .map(|g| format!("{}: {}", g.hypercase(), String::from_utf8_lossy(&g.text)))
         .collect();
     assert_eq!(
-        cases,
+        hypercases,
         [
             "calc/go: x. Waits on sheets#1.",
             "perturbation/looped/go calc/go: y. Waits on sheets#2.",
             "perturbation/renamed/rust calc/rust: z."
         ],
-        "the cases"
+        "the hypercases"
     );
     for (data, want) in [
         (
             "perturbation/looped/go calc/go x.\nperturbation/looped/go calc/go y.\n",
-            "gaps, line 2: lines 1 and 2 both mark the case of perturbation/looped/go calc/go",
+            "gaps, line 2: lines 1 and 2 both mark the hypercase of perturbation/looped/go calc/go",
         ),
         (
             "perturbation/Looped/go calc/go x.\n",
@@ -671,7 +671,7 @@ fn test_base_gaps_with_perturbations() {
         ),
         (
             "perturbation/looped/rust calc/go x.\n",
-            "gaps, line 1: the line names perturbation/looped/rust, then calc/go, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is calc/rust",
+            "gaps, line 1: the line names perturbation/looped/rust, then calc/go, a test of another language: the hypercase that makes a perturbation's variant runs its hypercases, so the test is calc/rust",
         ),
     ] {
         let (_, ps) = parse_gaps(data.as_bytes());
@@ -680,7 +680,7 @@ fn test_base_gaps_with_perturbations() {
             "parse_gaps({data:?}) = {ps:?}, want {want:?}"
         );
     }
-    // The base's cases and a perturbation's are distinct.
+    // The base's hypercases and a perturbation's are distinct.
     let (_, ps) = parse_gaps(b"calc/go x.\nperturbation/looped/go calc/go x.\n");
     assert!(
         ps.is_empty(),
@@ -691,9 +691,9 @@ fn test_base_gaps_with_perturbations() {
 /// A line of the base's gaps that names a perturbation's variant, then
 /// `*`, marks the variant itself, whatever the test, in the language of the
 /// hypercase that made it. A line whose next word is a test of the
-/// variant's language marks that case on the variant, apart from the
+/// variant's language marks that hypercase on the variant, apart from the
 /// variant's own line; one whose next word is neither, a test's name with a
-/// typo among them, is a problem. Each line is its case, one space and its
+/// typo among them, is a problem. Each line is its hypercase, one space and its
 /// text. Go: TestBaseGapsMarkVariants.
 #[test]
 fn test_base_gaps_mark_variants() {
@@ -705,17 +705,17 @@ fn test_base_gaps_mark_variants() {
     for g in &gaps {
         got.push(format!(
             "{} {} {}: {}",
-            g.case(),
+            g.hypercase(),
             g.marks_variant(),
             g.lang(),
             String::from_utf8_lossy(&g.text)
         ));
-        let mut line = format!("{} ", g.case()).into_bytes();
+        let mut line = format!("{} ", g.hypercase()).into_bytes();
         line.extend_from_slice(&g.text);
         assert_eq!(
             line,
             g.raw,
-            "line {} is {:?}, and its case and text are {:?}",
+            "line {} is {:?}, and its hypercase and text are {:?}",
             g.line,
             String::from_utf8_lossy(&g.raw),
             String::from_utf8_lossy(&line)
@@ -758,7 +758,7 @@ fn test_base_gaps_mark_variants() {
         ),
         (
             "perturbation/looped/go calc/rust x.\n",
-            "gaps, line 1: the line names perturbation/looped/go, then calc/rust, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is calc/go",
+            "gaps, line 1: the line names perturbation/looped/go, then calc/rust, a test of another language: the hypercase that makes a perturbation's variant runs its hypercases, so the test is calc/go",
         ),
         (
             "variant/* * x.\n",
@@ -771,17 +771,17 @@ fn test_base_gaps_mark_variants() {
             "parse_gaps({data:?}) = {ps:?}, want {want:?}"
         );
     }
-    // A hand-written variant's gaps mark its own cases, and no
+    // A hand-written variant's gaps mark its own hypercases, and no
     // perturbation's variant.
     let (_, ps) = parse_gaps_in("variant/cycle/gaps", b"perturbation/looped/go * x.\n");
-    let want = "variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own cases. A known gap in a perturbation's variant is a line of the base's gaps";
+    let want = "variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own hypercases. A known gap in a perturbation's variant is a line of the base's gaps";
     assert!(
         ps.len() == 1 && ps[0].to_string() == want,
         "a variant's line for a perturbation's variant: {ps:?}, want {want:?}"
     );
 }
 
-/// A variant/* line of the base's gaps names a test, whose base's case a
+/// A variant/* line of the base's gaps names a test, whose base's hypercase a
 /// line of its own must mark, wherever that line is. It reads apart from a
 /// test's name and from a perturbation's line, and a hand-written
 /// variant's gaps hold none. Go: TestBaseGapsWithVariants.
@@ -796,7 +796,7 @@ fn test_base_gaps_with_variants() {
         .map(|g| {
             format!(
                 "{} {}: {}",
-                g.case(),
+                g.hypercase(),
                 g.variants,
                 String::from_utf8_lossy(&g.text)
             )
@@ -809,22 +809,22 @@ fn test_base_gaps_with_variants() {
             "calc/go false: x. Waits on sheets#1.",
             "perturbation/looped/go calc/go false: y."
         ],
-        "the cases"
+        "the hypercases"
     );
     for (data, want) in [
         (
             "variant/* calc/go x.\n",
-            "gaps, line 1: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's case of calc/go. Add the base's line, or remove this one",
+            "gaps, line 1: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's hypercase of calc/go. Add the base's line, or remove this one",
         ),
         (
             "perturbation/looped/go calc/go y.\nvariant/* calc/go x.\n",
-            "gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's case of calc/go",
+            "gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's hypercase of calc/go",
         ),
         // The base's line is a test in one language, and marks no other
-        // language's case.
+        // language's hypercase.
         (
             "calc/rust x.\nvariant/* calc/go x.\n",
-            "gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's case of calc/go",
+            "gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's hypercase of calc/go",
         ),
         (
             "calc/go x.\nvariant/* calc/go x.\nvariant/* calc/go y.\n",
@@ -832,7 +832,7 @@ fn test_base_gaps_with_variants() {
         ),
         (
             "calc/go x.\nvariant/cycle calc/go x.\n",
-            r#"gaps, line 2: the line starts with "variant/cycle", which is not variant/*: a hand-written variant's own gaps mark its cases"#,
+            r#"gaps, line 2: the line starts with "variant/cycle", which is not variant/*: a hand-written variant's own gaps mark its hypercases"#,
         ),
         (
             "calc/go x.\nvariant/* Calc/go x.\n",
@@ -870,9 +870,9 @@ fn test_base_gaps_with_variants() {
         ps.len() == 2 && ps[0].line == 1 && ps[1].line == 2,
         "the problems are {ps:?}, want one on line 1, then one on line 2"
     );
-    // A hand-written variant's gaps mark its own cases.
+    // A hand-written variant's gaps mark its own hypercases.
     let (_, ps) = parse_gaps_in("variant/cycle/gaps", b"variant/* calc/go x.\n");
-    let want = "variant/cycle/gaps, line 1: the line starts with variant/*, and a hand-written variant's gaps mark its own cases. A gap the base's hand-written variants share is a line of the base's gaps";
+    let want = "variant/cycle/gaps, line 1: the line starts with variant/*, and a hand-written variant's gaps mark its own hypercases. A gap the base's hand-written variants share is a line of the base's gaps";
     assert!(
         ps.len() == 1 && ps[0].to_string() == want,
         "a variant's variant/* line: {ps:?}, want {want:?}"

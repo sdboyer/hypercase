@@ -1,6 +1,6 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/skipped: echo's probe says the input isn't for it: the case is for no one
+    script/skipped: echo's probe says the input isn't for it: the hypercase is for no one
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/codes
@@ -48,11 +48,11 @@ reads circular
 $ cat testdata/script/skipped.txtar
 echo's probe says the input isn't for it.
 -- in/do/probe --
-the case is for no one
+the hypercase is for no one
 $ cat testdata/hypercase/go/_top/script/skipped.hypercase/out/echo/outcome
-skipped the case is for no one
+skipped the hypercase is for no one
 $ cat testdata/script/error-detail.txtar
-The classifier reads the error of a case with a code.
+The classifier reads the error of a hypercase with a code.
 -- in/cl/err --
 -- in/do/error --
 codes S1
@@ -164,7 +164,7 @@ $ cat testdata/hypercase/go/_top/registry.json
   "checks": []
 }
 $ go test  # outcomes
-    script/skipped: echo's probe says the input isn't for it: the case is for no one
+    script/skipped: echo's probe says the input isn't for it: the hypercase is for no one
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/codes
@@ -194,7 +194,7 @@ $ go test  # outcomes
         + codes S1 S2
           reads circular
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    script/skipped: echo's probe says the input isn't for it: the case is for no one
+    script/skipped: echo's probe says the input isn't for it: the hypercase is for no one
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/codes
@@ -229,7 +229,7 @@ $ go test  # outcomes
         echo: Does what the input's do/ tree says.
         out/echo/outcome differs (-golden +got):
         - skipped no reason
-        + skipped the case is for no one
+        + skipped the hypercase is for no one
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
