@@ -2773,13 +2773,16 @@ pub(crate) fn panic_site(stack: &str) -> String {
 /// spells it, and as legacy does unless the impl is in a module of its own,
 /// which [`as_v0_impl`] reads. The types of a tuple or of a function
 /// pointer's parameters are separated by `, `, as v0 spells them, where
-/// legacy leaves out the space, and a tuple of one type is `(T,)`. Go:
-/// enclosing, since Go spells a function's name one way.
+/// legacy leaves out the space, and a tuple of one type is `(T,)`; so are
+/// the traits of a `dyn` type by ` + `. Go: enclosing, since Go spells a
+/// function's name one way.
 fn canonical(name: &str) -> String {
     let name = without_generics(&as_v0_impl(enclosing(name)))
         .replace(", ", ",")
         .replace(',', ", ")
-        .replace(", )", ",)");
+        .replace(", )", ",)")
+        .replace(" + ", "+")
+        .replace('+', " + ");
     unqualified(&name)
 }
 
@@ -2807,15 +2810,16 @@ fn enclosing(mut name: &str) -> &str {
 /// or `module::<impl Trait for Type>`, spelled as v0 spells it, `<Type>` or
 /// `<Type as Trait>`, where it is: the whole name, or a type inside it, as
 /// `core::ptr::drop_in_place<sheets::resolve::<impl sheets::Resolver>::lookup::Names>`
-/// has one. The last is spelled first, so an impl inside another's type is
-/// spelled before it. Any other name is returned as it is.
+/// has one. The module may be a function an impl is written in, as
+/// `<sheets::Grid as core::fmt::Display>::fmt::<impl sheets::Eval for sheets::Cell>`,
+/// which v0 spells as the impl alone too. The last is spelled first, so an
+/// impl inside another's type, or written in another's method, is spelled
+/// before it. Any other name is returned as it is.
 fn as_v0_impl(name: &str) -> String {
     let mut name = name.to_owned();
     while let Some(at) = name.rfind("<impl ") {
         let start = match name[..at].strip_suffix("::") {
-            Some(module) => module
-                .rfind(['<', ' ', '(', '[', ',', '&', '*'])
-                .map_or(0, |i| i + 1),
+            Some(module) => path_start(module),
             None => at,
         };
         let Some(v0) = impl_as_v0(&name[at + "<impl ".len()..]) else {
@@ -2824,6 +2828,26 @@ fn as_v0_impl(name: &str) -> String {
         name = format!("{}{v0}", &name[..start]);
     }
     name
+}
+
+/// Where the path that ends a text starts: after the last space, comma,
+/// `&`, `*` or opening bracket that no bracket of the path closes, or at
+/// the text's start. The path an impl sits in may have a qualified type in
+/// it, as `<sheets::Grid as core::fmt::Display>::fmt` does where the impl
+/// is written in that method.
+fn path_start(text: &str) -> usize {
+    let (mut depth, mut chars) = (0usize, text.char_indices().rev().peekable());
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '>' if chars.peek().is_some_and(|&(_, p)| p == '-') => {}
+            '>' | ')' | ']' => depth += 1,
+            '<' | '(' | '[' if depth == 0 => return i + 1,
+            '<' | '(' | '[' => depth -= 1,
+            ' ' | ',' | '&' | '*' if depth == 0 => return i + 1,
+            _ => {}
+        }
+    }
+    0
 }
 
 /// The text that follows legacy's `<impl `, `Type>rest` or
@@ -2897,7 +2921,9 @@ fn without_generics(name: &str) -> String {
 /// `<Type>::item`, spelled `Type::item`, wherever it is: a method's, or a
 /// type's declared in a method, inside another path, as
 /// `<<sheets::Grid>::eval::Local as core::ops::index::Index>::index` has.
-/// A qualified path, `<Type as Trait>::item`, keeps its brackets.
+/// A qualified path, `<Type as Trait>::item`, keeps its brackets, as does
+/// the path of an item of a type that isn't a path, as
+/// `<dyn sheets::Eval>::run` is, which both manglings spell with them.
 fn unqualified(name: &str) -> String {
     // The byte offset of each `<` open, and whether ` as ` follows it at
     // its own depth; and the offsets of the brackets to leave out.
@@ -2910,6 +2936,9 @@ fn unqualified(name: &str) -> String {
                 if let Some((at, qualified)) = open.pop()
                     && !qualified
                     && name[i + 1..].starts_with("::")
+                    && !name[at + 1..].starts_with("dyn ")
+                    && name[at + 1..]
+                        .starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '<')
                 {
                     drop.extend([at, i]);
                 }
@@ -5590,6 +5619,60 @@ mod tests {
   12: sheets::resolve::<impl sheets::Resolver>::lookup
   13: sheets::main::{{closure}}
 ",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: <sheets::Grid as core::fmt::Display>::fmt::<impl sheets::Eval for sheets::Cell>::eval
+  11: <sheets::Grid as core::fmt::Display>::fmt
+  12: <T as alloc::string::SpecToString>::spec_to_string
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: sheets::resolve::<impl sheets::Resolver>::nested::<impl sheets::Eval for sheets::Range>::eval
+  11: sheets::resolve::<impl sheets::Resolver>::nested
+  12: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: <dyn sheets::Eval+core::marker::Send>::run
+  11: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: <[sheets::Cell; 3] as sheets::Eval>::eval
+  11: sheets::main::{{closure}}
+",
         ];
         let v0 = [
             "   0: <std::backtrace::Backtrace>::create
@@ -5731,6 +5814,48 @@ mod tests {
    9: <sheets::Resolver>::lookup
   10: sheets::main::{closure#18}
 ",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <sheets::Cell as sheets::Eval>::eval
+   8: <sheets::Grid as core::fmt::Display>::fmt
+   9: <sheets::Grid as alloc::string::SpecToString>::spec_to_string
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <sheets::Range as sheets::Eval>::eval
+   8: <sheets::Resolver>::nested
+   9: sheets::main::{closure#21}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <dyn sheets::Eval + core::marker::Send>::run
+   8: sheets::main::{closure#20}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <[sheets::Cell; 3] as sheets::Eval>::eval
+   8: sheets::main::{closure#22}
+",
         ];
         for (i, want) in [
             "sheets::Evaluator::eval",
@@ -5744,6 +5869,10 @@ mod tests {
             "sheets::looked_up",
             "<sheets::Grid::eval::Local as core::ops::index::Index>::index",
             "<sheets::Resolver::lookup::Names as core::ops::drop::Drop>::drop",
+            "<sheets::Cell as sheets::Eval>::eval",
+            "<sheets::Range as sheets::Eval>::eval",
+            "<dyn sheets::Eval + core::marker::Send>::run",
+            "<[sheets::Cell; 3] as sheets::Eval>::eval",
         ]
         .iter()
         .enumerate()
@@ -5984,6 +6113,26 @@ mod tests {
                 "<usize as serde_json::value::index::Index>::index_or_insert",
                 "<usize as serde_json::value::index::Index>::index_or_insert",
             ),
+            (
+                "<sheets::Cell as sheets::Eval>::eval",
+                "<sheets::Grid as core::fmt::Display>::fmt::<impl sheets::Eval for sheets::Cell>::eval",
+                "<sheets::Cell as sheets::Eval>::eval",
+            ),
+            (
+                "<sheets::Range as sheets::Eval>::eval",
+                "sheets::resolve::<impl sheets::Resolver>::nested::<impl sheets::Eval for sheets::Range>::eval",
+                "<sheets::Range as sheets::Eval>::eval",
+            ),
+            (
+                "<dyn sheets::Eval + core::marker::Send>::run",
+                "<dyn sheets::Eval+core::marker::Send>::run",
+                "<dyn sheets::Eval + core::marker::Send>::run",
+            ),
+            (
+                "<[sheets::Cell; 3] as sheets::Eval>::eval",
+                "<[sheets::Cell; 3] as sheets::Eval>::eval",
+                "<[sheets::Cell; 3] as sheets::Eval>::eval",
+            ),
         ] {
             assert_eq!(canonical(v0), want, "v0 {v0}");
             assert_eq!(canonical(legacy), want, "legacy {legacy}");
@@ -6006,6 +6155,11 @@ mod tests {
             ("<str>::repeat", true),
             ("<dyn core::any::Any>::downcast_ref::<i32>", true),
             ("<dyn sheets::Sheet>::cells", false),
+            ("<dyn sheets::Eval+core::marker::Send>::run", false),
+            (
+                "<sheets::Grid as core::fmt::Display>::fmt::<impl sheets::Eval for sheets::Cell>::eval",
+                false,
+            ),
             (
                 "<usize as core::slice::index::SliceIndex<[i32]>>::index",
                 true,

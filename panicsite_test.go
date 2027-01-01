@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/sdboyer/hypercase/internal/cells.v2"
 )
 
 // The functions TestPanicSite panics in, each named for where its panic
@@ -153,13 +155,26 @@ func TestPanicSiteOfAStdHelper(t *testing.T) {
 	}
 }
 
+// TestPanicSiteInADottedPackage: a function named as the compiler names a
+// defer statement's call, in a package whose path's last element has a
+// dot, is named as it is, not cut to its package's path: a symbol spells
+// that dot %2e, so the name has no dot after its last slash but the one
+// before the function. Rust: none, since a crate's name has no dot.
+func TestPanicSiteInADottedPackage(t *testing.T) {
+	t.Parallel()
+	got := call(func(*called) { cells.Eval() })
+	if want := "github.com/sdboyer/hypercase/internal/cells%2ev2.deferwrap1"; !got.panicked || got.panicSite != want {
+		t.Errorf("panicked %v, at %q; want at %q", got.panicked, got.panicSite, want)
+	}
+}
+
 // TestEnclosing: a closure's name gives the function it is written in, as
 // does the name of the function the compiler makes of the body of a loop
 // over a function, or writes for a defer statement. Any other name is kept
 // as it is, as is the name of a function named as one of those in a package
-// whose path's last element has a dot, which a symbol spells %2e. A method
-// named as a closure is, func1 of a value receiver, is read as a closure,
-// today (#334).
+// whose path's last element has a dot, which a symbol spells %2e, as
+// TestPanicSiteInADottedPackage reads from one. A method named as a closure
+// is, func1 of a value receiver, is read as a closure, today (#334).
 func TestEnclosing(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, want string }{
