@@ -326,6 +326,34 @@ var projectRender = decl.Project{
 	},
 }
 
+// projectInputFault is projectRender with Codes, which give no code. Its
+// RenderError, Codes and Positions each log that they received the input's
+// fault, where the error holds a decl.InputFault, which hypercase never
+// gives them.
+var projectInputFault = decl.Project{
+	UpdateVar: fixtureUpdate,
+	Positions: func(in fs.FS, err error) []decl.Range {
+		logInputFault("Positions", err)
+		return steeredPositions(in, err)
+	},
+	RenderError: func(in fs.FS, err error) []byte {
+		logInputFault("RenderError", err)
+		return projectRender.RenderError(in, err)
+	},
+	Codes: func(err error) []string {
+		logInputFault("Codes", err)
+		return nil
+	},
+}
+
+// logInputFault logs that the hook received the input's fault, where err
+// holds a decl.InputFault.
+func logInputFault(hook string, err error) {
+	if f := (*decl.InputFault)(nil); errors.As(err, &f) {
+		logRun("%s received the input's fault: %v", hook, err)
+	}
+}
+
 var ladderFlaws = []any{malformed, circular, dangling}
 
 // parse2 is a copy of parse under another name.
@@ -371,11 +399,12 @@ func writing[In, Out any](l hypercase.Morphism[In, Out]) hypercase.Morphism[In, 
 
 // morphismRegistrations are step 6's declaration sets, by name.
 var morphismRegistrations = map[string]func(){
-	"ladder":          func() { ladder(project, parse, resolve, evaluate, format, calc) },
-	"ladder-shuffled": func() { ladder(project, format, calc, resolve, evaluate, parse) },
-	"ladder-mutate":   func() { ladder(project, parse, resolve, evaluate, format, calc, mutate) },
-	"ladder-render":   func() { ladder(projectRender, parse, resolve, evaluate, format, calc) },
-	"ladder-writes":   func() { ladder(project, writing(parse), resolve, evaluate, format, calc) },
+	"ladder":             func() { ladder(project, parse, resolve, evaluate, format, calc) },
+	"ladder-shuffled":    func() { ladder(project, format, calc, resolve, evaluate, parse) },
+	"ladder-mutate":      func() { ladder(project, parse, resolve, evaluate, format, calc, mutate) },
+	"ladder-render":      func() { ladder(projectRender, parse, resolve, evaluate, format, calc) },
+	"ladder-input-fault": func() { ladder(projectInputFault, parse, resolve, evaluate, format, calc) },
+	"ladder-writes":      func() { ladder(project, writing(parse), resolve, evaluate, format, calc) },
 
 	// Packages over one shared ladder: a owns the morphisms, b uses parse.
 	"ladder-a": func() { ladder(project, parse, resolve, evaluate) },

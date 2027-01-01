@@ -230,32 +230,45 @@ func TestRenderError(t *testing.T) {
 
 // TestInputFault: an error that is a decl.InputFault, itself or wrapped,
 // says the case's input can't be judged, whether a morphism returns it or
-// a suite's test writes it. The case fails with one note, which quotes the
+// a suite's test writes it. The case fails with a note that quotes the
 // error and says to fix the input, in every run, whatever flaws the input
-// states and whether or not a gap marks it. RenderError never receives
-// the error, and the test's own failure, where it judged the error, isn't
-// reported. The update writes nothing for the case, and the cases past the
-// morphism stop there, as on any error.
+// states and whether or not a gap marks it, and no note of the gap. The
+// project's RenderError, Codes and Positions never receive the error, and
+// the test's verdict on it, as whether it states a flaw, isn't reported:
+// each test here fails on an error where the input states no flaw it reads.
+// What is the code's fault is reported: each fault of T, and the test's
+// panic. The update writes nothing for the case, and the cases
+// past the morphism stop there, as on any error. A faulted case's
+// committed files stay as they are, and no note names them.
 func TestInputFault(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "input-fault")
-	faults := map[string]string{
-		"parse-fault":  "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this case.",
-		"calc-fault":   "calc says the input can't be judged: reading the view: the view has two index files\nFix the input. An update writes nothing for this case.",
-		"flawed-fault": "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this case.",
-		"gapped-fault": "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this case.",
+	const (
+		noTree   = "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this case."
+		twoFiles = "calc says the input can't be judged: reading the view: the view has two index files\nFix the input."
+	)
+	faults := map[string][]string{
+		"parse-fault":  {noTree},
+		"calc-fault":   {twoFiles + " An update writes nothing for this case."},
+		"flawed-fault": {noTree},
+		"gapped-fault": {noTree},
+		"noisy-fault": {
+			twoFiles,
+			"The test called Has with no flaw.",
+			"calc panicked too: calc panics",
+		},
 	}
-	faulted := map[string]string{"parse-fault": "parse", "calc-fault": "calc", "flawed-fault": "parse", "gapped-fault": "parse"}
+	faulted := map[string]string{"parse-fault": "parse", "calc-fault": "calc", "flawed-fault": "parse", "gapped-fault": "parse", "noisy-fault": "calc"}
 	for _, update := range []bool{true, false} {
-		r := s.run("", "ladder-render", update)
+		r := s.run("", "ladder-input-fault", update)
 		for _, a := range slices.Sorted(maps.Keys(faults)) {
-			s.fails(r, "script/"+a+": ", faults[a])
+			s.fails(r, append([]string{"script/" + a + ": "}, faults[a]...)...)
 		}
-		s.lacks(r, "The project's RenderError", "Fix RenderError", "failed:", "gaps, line 1, marks the case")
+		s.lacks(r, "The project's", "received the input's fault", "failed", "gaps, line 1, marks the case")
 		for _, a := range []string{"parse-fault", "flawed-fault", "gapped-fault"} {
 			s.contains(r, "script/"+a+": the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.")
 		}
-		s.contains(r, "--- PASS: TestCorpus/script/parse-fault/calc", "--- PASS: TestCorpus/script/flawed-fault/calc", "--- PASS: TestCorpus/script/calc-fault/parse")
+		s.contains(r, "--- PASS: TestCorpus/script/parse-fault/calc", "--- PASS: TestCorpus/script/flawed-fault/calc", "--- PASS: TestCorpus/script/calc-fault/parse", "stack of the panic:")
 	}
 	// The update wrote nothing for the faulted cases, and the rest as on
 	// any input: the cases past parse stopped there.
@@ -272,6 +285,18 @@ func TestInputFault(t *testing.T) {
 		"gaps":                    "parse/go A view with no sheet/ tree can't be judged. Waits on sheets#6.\n",
 		"out/evaluate/go/outcome": "stopped parse\n",
 	})
+
+	// A committed outcome from before the fault stays, and no note names
+	// it: once the input is fixed, the case is judged against it.
+	const parseFault = "testdata/script/parse-fault.txtar"
+	s.edit(parseFault, "commit an outcome for parse's case, as a run before the fault wrote it", insert("out/parse/go/outcome", "passed\n", ""))
+	before := s.filesOf(parseFault)
+	for _, update := range []bool{false, true} {
+		r := s.run("", "ladder-input-fault", update)
+		s.fails(r, "script/parse-fault: parse finds no tree it reads, which no flaw states.", noTree)
+		s.lacks(r, "out/parse/outcome")
+	}
+	s.sameFiles(parseFault, before)
 	s.done()
 }
 

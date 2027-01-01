@@ -2885,11 +2885,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
     ),
     (
         "Runner::run_case",
-        &[(
-            "log",
-            "stack of the panic: {}",
-            "the stack of a panic, after report gives the panic's note: a log, it fails nothing",
-        )],
+        &[
+            (
+                "log",
+                "stack of the panic: {}",
+                "the stack of a panic, after report gives the panic's note: a log, it fails nothing",
+            ),
+            (
+                "log",
+                "stack of the panic: {}",
+                "the stack of a panic of a run whose error says its input can't be judged, after report gives the panic's note: a log, it fails nothing",
+            ),
+        ],
     ),
     (
         "Runner::judge_check",

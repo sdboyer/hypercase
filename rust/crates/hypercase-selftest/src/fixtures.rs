@@ -1303,7 +1303,7 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
     ("ladder", &[pkg(".", "ladder")]),
     ("morphism-errors", &[pkg(".", "ladder")]),
     ("render", &[pkg(".", "ladder-render")]),
-    ("input-fault", &[pkg(".", "ladder-render")]),
+    ("input-fault", &[pkg(".", "ladder-input-fault")]),
     ("params", &[pkg(".", "calc-only")]),
     ("two-types", &[pkg(".", "two-types")]),
     (

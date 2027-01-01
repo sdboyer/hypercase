@@ -793,7 +793,7 @@ var fixturePackages = map[string][]fixturePkg{
 	"ladder":          {{".", "ladder"}},
 	"morphism-errors": {{".", "ladder"}},
 	"render":          {{".", "ladder-render"}},
-	"input-fault":     {{".", "ladder-render"}},
+	"input-fault":     {{".", "ladder-input-fault"}},
 	"params":          {{".", "calc-only"}},
 	"two-types":       {{".", "two-types"}},
 	"shared-ladder":   {{".", "ladder-a"}, {"b", "ladder-b"}},

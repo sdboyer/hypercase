@@ -550,6 +550,48 @@ pub fn project_render() -> Project {
     }
 }
 
+/// The project that is [`project_render`] with codes, which give no code.
+/// Its render_error, codes and positions each log that they received the
+/// input's fault, where the error holds an [`InputFault`], which hypercase
+/// never gives them. Go: projectInputFault.
+pub fn project_input_fault() -> Project {
+    let render = project_render()
+        .render_error
+        .expect("project_render's render_error");
+    Project {
+        positions: Some(Arc::new(|input, err| {
+            log_input_fault("Positions", err);
+            super::steered_positions(input, err)
+        })),
+        render_error: Some(Arc::new(move |input, err| {
+            log_input_fault("RenderError", err);
+            render(input, err)
+        })),
+        codes: Some(Arc::new(|err| {
+            log_input_fault("Codes", err);
+            Vec::new()
+        })),
+        ..project()
+    }
+}
+
+/// Logs that the hook received the input's fault, where `err` holds an
+/// [`InputFault`], through `source` or inside jenny's error. Go:
+/// logInputFault.
+fn log_input_fault(hook: &str, err: &(dyn std::error::Error + 'static)) {
+    let mut at = Some(err);
+    while let Some(e) = at {
+        if e.is::<InputFault>()
+            || e.downcast_ref::<jenny::Error>()
+                .is_some_and(|je| je.find::<InputFault>().is_some())
+        {
+            log_run(format!("{hook} received the input's fault: {err}"));
+            return;
+        }
+        at = e.source();
+    }
+}
+
 /// A copy of parse under another name. Go: parse2.
 pub fn parse2() -> Morphism<Script, Parsed> {
     Morphism {
@@ -622,6 +664,12 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("ladder-render", || {
         ladder(
             project_render(),
+            own![parse(), resolve(), evaluate(), format(), calc()],
+        )
+    }),
+    ("ladder-input-fault", || {
+        ladder(
+            project_input_fault(),
             own![parse(), resolve(), evaluate(), format(), calc()],
         )
     }),

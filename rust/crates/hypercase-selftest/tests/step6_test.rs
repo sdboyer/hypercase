@@ -351,38 +351,52 @@ fn test_render_error() {
 
 /// An error that is a decl::InputFault, itself or wrapped, says the case's
 /// input can't be judged, whether a morphism returns it or a suite's test
-/// writes it. The case fails with one note, which quotes the error and says
-/// to fix the input, in every run, whatever flaws the input states and
-/// whether or not a gap marks it. render_error never receives the error,
-/// and the test's own failure, where it judged the error, isn't reported.
-/// The update writes nothing for the case, and the cases past the morphism
-/// stop there, as on any error.
+/// writes it. The case fails with a note that quotes the error and says to
+/// fix the input, in every run, whatever flaws the input states and whether
+/// or not a gap marks it, and no note of the gap. The project's
+/// render_error, codes and positions never receive the error, and the
+/// test's verdict on it, as whether it states a flaw, isn't reported: each
+/// test here fails on an error where the input states no flaw it reads.
+/// What is the code's fault is reported: each fault of T, and the test's
+/// panic. The update writes nothing for the case, and the cases past the
+/// morphism stop there, as on any error. A faulted case's committed files
+/// stay as they are, and no note names them.
 #[test]
 fn test_input_fault() {
     run("TestInputFault", || {
         let mut s = sandbox("TestInputFault", "input-fault");
         let no_tree = "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this case.";
-        let faults = [
+        let two_files = "calc says the input can't be judged: reading the view: the view has two index files\nFix the input.";
+        let calc_fault = format!("{two_files} An update writes nothing for this case.");
+        let faults: [(&str, &str, Vec<&str>); 5] = [
+            ("calc-fault", "calc", vec![&calc_fault]),
+            ("flawed-fault", "parse", vec![no_tree]),
+            ("gapped-fault", "parse", vec![no_tree]),
             (
-                "calc-fault",
+                "noisy-fault",
                 "calc",
-                "calc says the input can't be judged: reading the view: the view has two index files\nFix the input. An update writes nothing for this case.",
+                vec![
+                    two_files,
+                    "The test called Has with no flaw.",
+                    "calc panicked too: calc panics",
+                ],
             ),
-            ("flawed-fault", "parse", no_tree),
-            ("gapped-fault", "parse", no_tree),
-            ("parse-fault", "parse", no_tree),
+            ("parse-fault", "parse", vec![no_tree]),
         ];
         for update in [true, false] {
-            let r = s.run("", "ladder-render", update, &[]);
-            for (a, _, note) in faults {
-                s.fails(&r, &[&format!("script/{a}: "), note]);
+            let r = s.run("", "ladder-input-fault", update, &[]);
+            for (a, _, notes) in &faults {
+                let header = format!("script/{a}: ");
+                let mut want = vec![header.as_str()];
+                want.extend(notes.iter().copied());
+                s.fails(&r, &want);
             }
             s.lacks(
                 &r,
                 &[
-                    "The project's RenderError",
-                    "Fix RenderError",
-                    "failed:",
+                    "The project's",
+                    "received the input's fault",
+                    "failed",
                     "gaps, line 1, marks the case",
                 ],
             );
@@ -392,13 +406,14 @@ fn test_input_fault() {
                     &[&format!("script/{a}: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.")],
                 );
             }
+            s.contains(&r, &["stack of the panic:"]);
             s.result(&r, "script/parse-fault/calc", Status::Pass);
             s.result(&r, "script/flawed-fault/calc", Status::Pass);
             s.result(&r, "script/calc-fault/parse", Status::Pass);
         }
         // The update wrote nothing for the faulted cases, and the rest as on
         // any input: the cases past parse stopped there.
-        for (a, test, _) in faults {
+        for (a, test, _) in &faults {
             let rel = format!("testdata/script/{a}.txtar");
             s.cat_input(&rel);
             let prefix = format!("out/{test}/");
@@ -426,6 +441,28 @@ fn test_input_fault() {
             ],
             &[],
         );
+
+        // A committed outcome from before the fault stays, and no note names
+        // it: once the input is fixed, the case is judged against it.
+        let parse_fault = "testdata/script/parse-fault.txtar";
+        s.edit(
+            parse_fault,
+            "commit an outcome for parse's case, as a run before the fault wrote it",
+            insert("out/parse/rust/outcome", "passed\n", ""),
+        );
+        let before = s.files_of(parse_fault);
+        for update in [false, true] {
+            let r = s.run("", "ladder-input-fault", update, &[]);
+            s.fails(
+                &r,
+                &[
+                    "script/parse-fault: parse finds no tree it reads, which no flaw states.",
+                    no_tree,
+                ],
+            );
+            s.lacks(&r, &["out/parse/outcome"]);
+        }
+        s.same_files(parse_fault, &before);
         s.done();
     });
 }

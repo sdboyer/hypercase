@@ -850,6 +850,69 @@ func TestChainMorphismNowErrs(t *testing.T) {
 	s.done()
 }
 
+// TestChainInputFault: a file morphism that returns a decl.InputFault
+// fails its case with the note that the input can't be judged, as a
+// suite's test that writes one does, and the update writes nothing for
+// it: no outcome and no product. The cases past it are those past any
+// morphism whose case the update doesn't write: a normal run says the
+// update writes nothing for them, and the update runs none of them. An
+// export whose committed product and outcome are from before the fault
+// keeps them, and a normal run runs the cases past the morphism on them.
+func TestChainInputFault(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "chain")
+	s.passes(s.update("chain"))
+	const (
+		unread   = "testdata/export/unread.txtar"
+		about    = "export/unread: import finds no sheet/ tree in the export, which no flaw states.\n"
+		fault    = "import: Imports the export as a script, as its import/ tree says.\nimport says the input can't be judged: import: the export has no sheet/ tree\nFix the input. An update writes nothing for this case."
+		list     = "list: Lists the files of the script's input view, with their bytes.\n"
+		unknown  = "out/list/outcome has no golden.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the case of the morphism import, on list's path. Fix what import's case reports."
+		heldBack = "The case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.\nFix what import's case reports. An update writes nothing for the case of the morphism import, on list's path, nor for this case."
+	)
+	s.write(unread, []byte("import finds no sheet/ tree in the export, which no flaw states.\n-- in/import/input-fault --\nthe export has no sheet/ tree\n"), "an export import can't judge")
+	s.fails(s.normal("chain"), about+fault, about+list+unknown)
+	s.fails(s.update("chain"), about+fault, about+list+heldBack)
+	s.catInput(unread)
+	for _, sec := range s.merged(unread).Sections {
+		if strings.HasPrefix(sec.Name, "out/") || strings.HasPrefix(sec.Name, "via/") {
+			t.Errorf("%s holds %s, which the update should not write", unread, sec.Name)
+		}
+	}
+
+	const empty = "testdata/export/empty.txtar"
+	aboutEmpty := "export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.\n"
+	s.edit(empty, "import now can't judge empty", insert("in/import/input-fault", "the export has no sheet/ tree\n", ""))
+	before := s.snapshot()
+	r := s.normal("chain")
+	s.fails(r, aboutEmpty+fault)
+	s.contains(r, "--- PASS: TestCorpus/export/empty/list")
+	s.fails(s.update("chain"), aboutEmpty+fault, aboutEmpty+list+heldBack)
+	s.unchanged(before)
+	s.done()
+}
+
+// TestChainSharedInputFault: a package that uses a file morphism it doesn't
+// own judges the morphism's case under a bare Project, whose verdict an
+// input's fault leaves unwritable, as the owner's is, so its update writes
+// none of the cases past the morphism, as the owner's doesn't, even where
+// the input states the flaw the morphism reads.
+func TestChainSharedInputFault(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "chain-shared")
+	for _, r := range s.parallel(childRun{"", "chain-a", true}, childRun{"b", "chain-b", true}) {
+		s.passes(r)
+	}
+	const about = "export/unread: import finds no sheet/ tree in the export, which states unterminated, the flaw import reads.\n"
+	s.write("testdata/export/unread.txtar", []byte("import finds no sheet/ tree in the export, which states unterminated, the flaw import reads.\n-- flaws --\nunterminated\n-- in/import/input-fault --\nthe export has no sheet/ tree\n"), "an export import can't judge")
+	s.write("testdata/hypercase/go/b/export/unread.hypercase/perturbation/louder/declined", []byte("the export makes no output of evaluate\n"), "louder declines it")
+	before := s.snapshot()
+	s.fails(s.run("b", "chain-b", true), about+"list: Lists the files of the script's input view, with their bytes.\nThe case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it.")
+	s.fails(s.update("chain-a"), about+"import: Imports the export as a script, as its import/ tree says.\nimport says the input can't be judged: import: the export has no sheet/ tree")
+	s.unchanged(before)
+	s.done()
+}
+
 // TestChainDeclined: a perturbation that now declines a base has no variant,
 // so import's owner's update removes the variant's product, which a normal
 // run fails, as louder's owner's does its inputs.

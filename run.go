@@ -1714,10 +1714,12 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		files, unjudged, writable = r.verdict(&ns, c, test, in, from, out, nil)
 	}
 	if inputFault(out) {
-		// The input can't be judged, as the verdict's one note says: the
-		// case has nothing to compare, and a gap that marks it changes
-		// nothing.
+		// The input can't be judged, as the verdict's note says: the case
+		// has nothing to compare, and a gap that marks it changes nothing.
 		report(t, header, ns, stg)
+		if out.panicked {
+			t.Logf("stack of the panic:\n%s", out.stack)
+		}
 		return
 	}
 	// A file morphism's case includes its product. A fault of its jenny
@@ -1822,11 +1824,23 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 // and whether an update may write the case, its gap aside. It adds what
 // is wrong to ns. from is the case's input view, and lr the run of a file
 // morphism's case, nil for any other test. A case whose error says its
-// input can't be judged has no files, whatever else its run did, and one
-// note, which says so.
+// input can't be judged has no files, whatever else its run did, and a
+// note that says so, beside one for each fault of T and for the test's
+// panic, if it had any.
 func (r *runner) verdict(ns *notes, c *anInput, test *aTest, in any, from *origin, out *called, lr *morphismRun) (files map[string][]byte, unjudged map[string]bool, writable bool) {
 	if inputFault(out) {
 		ns.add(aboutFault, fmt.Sprintf("%s says the input can't be judged: %v", test.name, out.err), closing{"Fix the input.", claims{Nothing: true}})
+		// The faults of T and the test's panic are the code's, whatever
+		// the input. Its failure is its verdict on an input it can't
+		// judge, which says nothing.
+		if out.t != nil {
+			for _, f := range out.t.faults {
+				ns.add(aboutFault, f.body, closing{f.advice, claims{Nothing: true}})
+			}
+		}
+		if out.panicked {
+			ns.add(aboutFault, fmt.Sprintf("%s panicked too: %v", test.name, out.panicValue), closing{"Fix the code.", claims{Nothing: true}})
+		}
 		return map[string][]byte{}, map[string]bool{}, false
 	}
 	files, unjudged, writable = r.outputs(ns, c, test, from.view, out)

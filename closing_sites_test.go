@@ -613,6 +613,9 @@ var messageSites = map[string][]messageSite{
 		{"use", "out.t != nil", "whether the morphism's run, which has a T, failed with no text, which its fault says: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
+	"runner.verdict": {
+		{"use", "out.t != nil", "whether a run whose error says its input can't be judged has a T, whose faults notes then report: no message"},
+	},
 	"runner.outputs": {
 		{"assign", "t := out.t", "the T of the test's run, whose files the case's outputs are: no message"},
 		{"use", "t != nil", "whether a test's run, which has a T, made the call: no message"},
@@ -787,6 +790,7 @@ var messageSites = map[string][]messageSite{
 		{"assign", "tt := c.state.newT(t, test.name, false)", "the test's T on the case, which records what it reports: no message"},
 		{"pass", "c.state.newT", "the case's Go test, which the test's T embeds: no message"},
 		{"Logf", "stack of the panic: %s", "the stack of a panic, after report gives the panic's note: a log, it fails nothing"},
+		{"Logf", "stack of the panic: %s", "the stack of a panic of a run whose error says its input can't be judged, after report gives the panic's note: a log, it fails nothing"},
 		{"use", "out.t != nil", "whether the case's test ran, without which its failure is the committed one for its variants' variant/* marks: no message"},
 		{"use", "out.t != nil", "whether the test's run, which has a T, failed, whose failure the base's keeps for its variants' variant/* marks: no message"},
 	},

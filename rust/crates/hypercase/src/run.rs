@@ -2796,10 +2796,13 @@ impl Runner {
             _ => self.verdict(&self.hooks, &mut ns, c, test, &input, &from, &out, None),
         };
         if input_fault(&out) {
-            // The input can't be judged, as the verdict's one note says:
-            // the case has nothing to compare, and a gap that marks it
-            // changes nothing.
+            // The input can't be judged, as the verdict's note says: the
+            // case has nothing to compare, and a gap that marks it changes
+            // nothing.
             t.fail(report(&header, ns, &mut stg));
+            if out.panicked {
+                t.log(format_args!("stack of the panic:\n{}", out.stack));
+            }
             return;
         }
         // A file morphism's case includes its product. A fault of its
@@ -2943,8 +2946,9 @@ impl Runner {
     /// is wrong to `ns`. `from` is the case's input view, `lr` the run of a
     /// file morphism's case, none for any other test, and `hooks` the
     /// project's, or a bare Project's. A case whose error says its input
-    /// can't be judged has no files, whatever else its run did, and one
-    /// note, which says so. Go: verdict, of the runner or of its bare copy.
+    /// can't be judged has no files, whatever else its run did, and a note
+    /// that says so, beside one for each fault of T and for the test's
+    /// panic, if it had any. Go: verdict, of the runner or of its bare copy.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn verdict(
         &self,
@@ -2965,6 +2969,25 @@ impl Runner {
                 format!("{} says the input can't be judged: {err}", test.name),
                 Closing::new("Fix the input.", nothing()),
             );
+            // The faults of T and the test's panic are the code's, whatever
+            // the input. Its failure is its verdict on an input it can't
+            // judge, which says nothing.
+            if let Some(t) = &out.t {
+                for f in &t.st().faults {
+                    ns.add(
+                        NoteKind::Fault,
+                        f.body.clone(),
+                        Closing::new(f.advice.clone(), nothing()),
+                    );
+                }
+            }
+            if out.panicked {
+                ns.add(
+                    NoteKind::Fault,
+                    format!("{} panicked too: {}", test.name, out.panic_value),
+                    Closing::new("Fix the code.", nothing()),
+                );
+            }
             return (BTreeMap::new(), BTreeSet::new(), false);
         }
         let (mut files, mut unjudged, mut writable) =

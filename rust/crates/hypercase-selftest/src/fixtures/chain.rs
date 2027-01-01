@@ -31,6 +31,8 @@
 //! import/fail           returned as the error, less its final newline
 //! import/coded          a CodedError, with the code it holds, less its
 //!                       final newline
+//! import/input-fault    returned as a decl::InputFault of its text, less
+//!                       its final newline
 //! import/panic          panicked with, less its final newline
 //! import/ranges/<path>  read by imported_from, as steered_ranges reads
 //!                       it, in place of its own map of the product's
@@ -44,11 +46,11 @@
 //!                       final newline
 //! ```
 //!
-//! An import/ tree with more than one of error, fail and coded returns
-//! their errors joined, in that order. An export whose import/ tree has
-//! none of these is imported as an empty product. list reads list/fail-on
-//! in its view as import's run reads import/fail-on, and fails where
-//! another file of the view contains its text.
+//! An import/ tree with more than one of error, fail, coded and
+//! input-fault returns their errors joined, in that order. An export whose
+//! import/ tree has none of these is imported as an empty product. list
+//! reads list/fail-on in its view as import's run reads import/fail-on, and
+//! fails where another file of the view contains its text.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -57,7 +59,8 @@ use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{
-    CorpusType, CorpusView, Flaw, Inputs, InputsFn, Output, Perturbation, Project, Range, Type,
+    CorpusType, CorpusView, Flaw, InputFault, Inputs, InputsFn, Output, Perturbation, Project,
+    Range, Type,
 };
 use hypercase::{
     Check, Error, FileMorphism, Item, Morphism, Registration, Suite, T, Used, root_package, r#use,
@@ -192,6 +195,11 @@ pub fn steer_import(name: &str, input: &View) -> Result<Files, jenny::Error> {
             }
             .into(),
         );
+    }
+    if let Ok(data) = input.read_file(&format!("{name}/input-fault")) {
+        errs.push(jenny::Error::typed(InputFault {
+            err: trimmed(&data).into(),
+        }));
     }
     match errs.len() {
         0 => {}

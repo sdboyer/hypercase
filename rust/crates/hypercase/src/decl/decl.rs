@@ -30,7 +30,9 @@ pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 /// hypercase finds it through `source`, as Go's errors.As finds Go's, and
 /// inside jenny's error with [`jenny::Error::find`]. The case then fails in
 /// every run, with the error's text, whether or not a gap marks it, and an
-/// update writes nothing for it. The project's `render_error`, `codes` and
+/// update writes nothing for it. A misuse of T or a panic in the same run
+/// is reported beside it, and the test's failure isn't: it judged an input
+/// that can't be judged. The project's `render_error`, `codes` and
 /// `positions` never receive it. Go: InputFault.
 ///
 /// ```

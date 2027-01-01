@@ -181,18 +181,31 @@ type Flaw struct {
 // it. A morphism's Run returns one, or a test writes one with
 // T.WriteError, itself or wrapped, and hypercase finds it with errors.As.
 // The case then fails in every run, with the error's text, whether or not
-// a gap marks it, and an update writes nothing for it. The project's
+// a gap marks it, and an update writes nothing for it. A misuse of T or a
+// panic in the same run is reported beside it, and the test's failure
+// isn't: it judged an input that can't be judged. The project's
 // RenderError, Codes and Positions never receive it.
 type InputFault struct {
 	// Err says what the input lacks: no sheet/ tree.
 	Err error
 }
 
-// Error returns Err's text.
-func (f *InputFault) Error() string { return f.Err.Error() }
+// Error returns Err's text, or says there is none where the fault, or its
+// Err, is nil.
+func (f *InputFault) Error() string {
+	if f == nil || f.Err == nil {
+		return "no reason given"
+	}
+	return f.Err.Error()
+}
 
-// Unwrap returns Err.
-func (f *InputFault) Unwrap() error { return f.Err }
+// Unwrap returns Err, nil where the fault is.
+func (f *InputFault) Unwrap() error {
+	if f == nil {
+		return nil
+	}
+	return f.Err
+}
 
 // A Property is a named fact about an input that a hypothesis classifies
 // inputs by, such as circular: a sheet in which some formula refers back
