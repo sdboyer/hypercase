@@ -1201,7 +1201,7 @@ func (r *runner) markedNone(t *testing.T, p *plan, pc plannedArchive, base *anIn
 		switch {
 		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { return c.byPanic[name] }):
 			why, advice = fmt.Sprintf("each hand-written variant's case of %s that fails with the base's failure panicked too, and the line marks no case that panicked", g.Test), "Fix what panics, or give each such variant a gap of its own, and remove this one."
-		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { return c.faulted[name] }):
+		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { _, own := c.gap(name); return c.faulted[name] && !own }):
 			why, advice = fmt.Sprintf("no hand-written variant's case of %s that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged", g.Test), "Fix those variants' inputs. If no variant shares the base's gap then, remove the line."
 		case failed:
 		case !base.judged[name]:

@@ -237,11 +237,11 @@ func TestRenderError(t *testing.T) {
 // the test's verdict on it, as whether it states a flaw, isn't reported:
 // each test here fails on an error where the input states no flaw it reads.
 // Nor are the files it wrote checked, and what it wrote to stdout and
-// stderr is logged. The faults T records and the test's panic are reported. A reason
-// of more than one line is indented under the note's first. The update
-// writes nothing for the case, and the cases past the morphism stop there,
-// for the fault. A faulted case's committed files stay as they are, and no
-// note names them.
+// stderr is logged. The faults T records and the test's panic are
+// reported. A reason of more than one line is indented under the note's
+// first. The update writes nothing for the case, and the cases past the
+// morphism stop there, for the fault. A faulted case's committed files
+// stay as they are, and no note names them.
 func TestInputFault(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "input-fault")
@@ -309,9 +309,10 @@ func TestInputFault(t *testing.T) {
 // variant's case by how it fails, which a variant whose input can't be
 // judged doesn't tell. Where the line marks no case, and some variant says
 // its input can't be judged, the line's note says so, and advises fixing
-// those inputs before removing the line. A variant that fails otherwise,
-// beside a base whose input can't be judged, is told the failure the base
-// commits, as where the base's case ran nothing.
+// those inputs before removing the line. A variant whose own gaps mark the
+// case doesn't count: the line can't mark it. A variant that fails
+// otherwise, beside a base whose input can't be judged, is told the
+// failure the base commits, as where the base's case ran nothing.
 func TestInputFaultVariants(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "input-fault")
@@ -357,6 +358,39 @@ the view has two index files
 			t.Errorf("%s holds %s, which the update should not write", shared, sec.Name)
 		}
 	}
+
+	s.edit(shared, "a gap of unread's own marks its case of calc", insert("variant/unread/gaps", "calc/go A view with two index files can't be judged. Waits on sheets#7.\n", "variant/unread/in/"))
+	r = s.run("", "ladder-input-fault", false, only)
+	s.fails(r, "and it marks none: no hand-written variant's case of calc/go that the variant's own gaps don't mark fails with the base's failure.",
+		"If no variant shares the base's gap, remove the line.")
+	s.lacks(r, "some say their input can't be judged")
+	s.done()
+}
+
+// TestInputFaultStoppedVariant: a hand-written variant whose case of a
+// base's variant/* line stops past a value morphism that says the
+// variant's input can't be judged counts as any stopped case, and the
+// line's note advises removing the line, where fixing the input may let
+// the line mark the case (#333). This records today's note.
+func TestInputFaultStoppedVariant(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "input-fault")
+	const stalled = "testdata/script/stalled.txtar"
+	s.write(stalled, []byte(`evaluate fails on A1, and its variant would share the gap, if parse could judge it.
+-- in/evaluate/errorf --
+A1 is negative
+-- gaps --
+evaluate/go A negative number is valid. Waits on sheets#3.
+variant/* evaluate/go A negative number is valid. Waits on sheets#3.
+-- variant/unparsed/about --
+parse can't judge the variant, whose view has no sheet/ tree, so evaluate stops at parse.
+-- variant/unparsed/in/parse/input-fault --
+the view has no sheet/ tree
+`), "a base whose gap its variant would share, if parse could judge it")
+	r := s.update("ladder-input-fault", "-test.run=TestCorpus/script/stalled/")
+	s.fails(r, "parse says the input can't be judged: the view has no sheet/ tree",
+		"and it marks none: no hand-written variant's case of evaluate/go that the variant's own gaps don't mark fails with the base's failure.",
+		"If no variant shares the base's gap, remove the line.")
 	s.done()
 }
 

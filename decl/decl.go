@@ -195,9 +195,9 @@ type Flaw struct {
 // normal run runs them on the product and outcome the morphism's case
 // commits, or, where it commits none, fails them with a note that the
 // update writes nothing for them. What the test wrote to stdout and
-// stderr is logged, since no stdout.txt or stderr.txt is checked. The files a faulted case
-// commits stay as they are, and the cases and checks that read them go on
-// reading them until the input is fixed.
+// stderr is logged, since no stdout.txt or stderr.txt is checked. The
+// files a faulted case commits stay as they are, and the cases and checks
+// that read them go on reading them until the input is fixed.
 type InputFault struct {
 	// Err says what the input lacks: no sheet/ tree.
 	Err error

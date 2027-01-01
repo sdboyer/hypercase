@@ -2141,7 +2141,11 @@ impl Runner {
                     ),
                     "Fix what panics, or give each such variant a gap of its own, and remove this one.",
                 )
-            } else if failed && hand.iter().any(|c| c.seen.borrow().faulted.contains(name)) {
+            } else if failed
+                && hand
+                    .iter()
+                    .any(|c| c.seen.borrow().faulted.contains(name) && c.gap(name).is_none())
+            {
                 (
                     format!(
                         "no hand-written variant's case of {test} that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged"

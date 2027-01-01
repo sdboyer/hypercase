@@ -44,9 +44,9 @@ pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 /// morphism's case commits, or, where it commits none, fails them with a
 /// note that the update writes nothing for them. What the test wrote to
 /// stdout and stderr is logged, since no stdout.txt or stderr.txt is
-/// checked. The files a faulted
-/// case commits stay as they are, and the cases and checks that read them
-/// go on reading them until the input is fixed. Go: InputFault.
+/// checked. The files a faulted case commits stay as they are, and the
+/// cases and checks that read them go on reading them until the input is
+/// fixed. Go: InputFault.
 ///
 /// ```
 /// use hypercase::decl::InputFault;
@@ -65,7 +65,7 @@ pub struct InputFault {
 impl std::fmt::Display for InputFault {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.err.to_string().trim().is_empty() {
-            return f.write_str("no reason given");
+            return f.pad("no reason given");
         }
         std::fmt::Display::fmt(&self.err, f)
     }

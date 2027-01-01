@@ -358,11 +358,11 @@ fn test_render_error() {
 /// test's verdict on it, as whether it states a flaw, isn't reported: each
 /// test here fails on an error where the input states no flaw it reads.
 /// Nor are the files it wrote checked, and what it wrote to stdout and
-/// stderr is logged. The faults T records and the test's panic are reported. A
-/// reason of more than one line is indented under the note's first. The
-/// update writes nothing for the case, and the cases past the morphism stop
-/// there, for the fault. A faulted case's committed files stay as they
-/// are, and no note names them.
+/// stderr is logged. The faults T records and the test's panic are
+/// reported. A reason of more than one line is indented under the note's
+/// first. The update writes nothing for the case, and the cases past the
+/// morphism stop there, for the fault. A faulted case's committed files
+/// stay as they are, and no note names them.
 #[test]
 fn test_input_fault() {
     run("TestInputFault", || {
@@ -497,9 +497,10 @@ fn test_input_fault() {
 /// fails, which a variant whose input can't be judged doesn't tell. Where
 /// the line marks no case, and some variant says its input can't be
 /// judged, the line's note says so, and advises fixing those inputs before
-/// removing the line. A variant that fails otherwise, beside a base whose
-/// input can't be judged, is told the failure the base commits, as where
-/// the base's case ran nothing.
+/// removing the line. A variant whose own gaps mark the case doesn't count:
+/// the line can't mark it. A variant that fails otherwise, beside a base
+/// whose input can't be judged, is told the failure the base commits, as
+/// where the base's case ran nothing.
 #[test]
 fn test_input_fault_variants() {
     run("TestInputFaultVariants", || {
@@ -583,6 +584,63 @@ the view has two index files
                 "{shared} holds {name}, which the update should not write"
             ));
         }
+
+        s.edit(
+            shared,
+            "a gap of unread's own marks its case of calc",
+            insert(
+                "variant/unread/gaps",
+                "calc/rust A view with two index files can't be judged. Waits on sheets#7.\n",
+                "variant/unread/in/",
+            ),
+        );
+        let r = s.run("", "ladder-input-fault", false, &only);
+        s.fails(
+            &r,
+            &[
+                "and it marks none: no hand-written variant's case of calc/rust that the variant's own gaps don't mark fails with the base's failure.",
+                "If no variant shares the base's gap, remove the line.",
+            ],
+        );
+        s.lacks(&r, &["some say their input can't be judged"]);
+        s.done();
+    });
+}
+
+/// A hand-written variant whose case of a base's `variant/*` line stops
+/// past a value morphism that says the variant's input can't be judged
+/// counts as any stopped case, and the line's note advises removing the
+/// line, where fixing the input may let the line mark the case
+/// (#333). This records today's note.
+#[test]
+fn test_input_fault_stopped_variant() {
+    run("TestInputFaultStoppedVariant", || {
+        let mut s = sandbox("TestInputFaultStoppedVariant", "input-fault");
+        let stalled = "testdata/script/stalled.txtar";
+        s.write(
+            stalled,
+            br#"evaluate fails on A1, and its variant would share the gap, if parse could judge it.
+-- in/evaluate/errorf --
+A1 is negative
+-- gaps --
+evaluate/rust A negative number is valid. Waits on sheets#3.
+variant/* evaluate/rust A negative number is valid. Waits on sheets#3.
+-- variant/unparsed/about --
+parse can't judge the variant, whose view has no sheet/ tree, so evaluate stops at parse.
+-- variant/unparsed/in/parse/input-fault --
+the view has no sheet/ tree
+"#,
+            "a base whose gap its variant would share, if parse could judge it",
+        );
+        let r = s.update("ladder-input-fault", &["script/stalled/"]);
+        s.fails(
+            &r,
+            &[
+                "parse says the input can't be judged: the view has no sheet/ tree",
+                "and it marks none: no hand-written variant's case of evaluate/rust that the variant's own gaps don't mark fails with the base's failure.",
+                "If no variant shares the base's gap, remove the line.",
+            ],
+        );
         s.done();
     });
 }

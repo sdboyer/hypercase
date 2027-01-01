@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        2073,
+        2074,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        769,
+        770,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -1742,7 +1742,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 400,
+        fires: 404,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -3058,6 +3058,11 @@ pub const SELECTIONS: &[Selection] = &[
         go: "-run=TestCorpus/script/shared/",
         rust: &["script/shared/"],
         why: "the cases of the input script/shared, whose name is the only one of the input-fault fixture's that Go's pattern shared matches",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/stalled/",
+        rust: &["script/stalled/"],
+        why: "the cases of the input script/stalled, whose name is the only one of the input-fault fixture's that Go's pattern stalled matches",
     },
     Selection {
         go: "-run=TestCorpus/script/boom/",

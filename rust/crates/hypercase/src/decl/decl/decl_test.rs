@@ -83,4 +83,10 @@ fn test_input_fault() {
     // A reason's text is formatted as err formats it, with the flags given.
     let fault = InputFault { err: "no tree".into() };
     assert_eq!(format!("{fault:>9}"), "  no tree", "a fault padded to 9");
+    let fault = InputFault { err: "".into() };
+    assert_eq!(
+        format!("{fault:>17}"),
+        "  no reason given",
+        "a fault of no reason padded to 17"
+    );
 }
