@@ -1,12 +1,12 @@
 // Ported from github.com/sdboyer/hypercase/doc.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! hypercase organizes tests as a matrix of inputs × tests, from a table
-//! test up to claims about groups of hypercases. An input and a test name a
-//! base case, which belongs to no language and so has no result. A hypercase
-//! is a base case taken into more dimensions, such as a language or one of
-//! the input's variants. Only a hypercase has a result, and it exists only
-//! where a run made one.
+//! hypercase organizes tests as a matrix of inputs × tests, from a test over
+//! a list of inputs up to claims about groups of hypercases. An input and a
+//! test name a base case, which belongs to no language and so has no result.
+//! A hypercase is a base case taken into more dimensions, such as a language
+//! or one of the input's variants. Only a hypercase has a result, and it
+//! exists only where a run made one.
 //!
 //! An input is an archive: one txtar file under `testdata/<corpus>/` holding
 //! the input's description, its in/ files, and the goldens of each of its hypercases
