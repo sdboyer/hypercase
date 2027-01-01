@@ -1641,6 +1641,153 @@ fn test_chain_morphism_now_errs() {
     });
 }
 
+/// A file morphism that returns a decl::InputFault fails its hypercase with the
+/// note that the input can't be judged, as a suite's test that writes one does,
+/// and the update writes nothing for it: no outcome and no product. The
+/// hypercases past it are those past any morphism whose hypercase the update
+/// doesn't write: a normal run says the update writes nothing for them, and the
+/// update runs none of them. An export whose committed product and outcome are
+/// from before the fault keeps them, and a normal run runs the hypercases past
+/// the morphism on them. A fault joined with another error is the input's fault
+/// as a whole: the note quotes both, and the other error is judged by no flaw.
+#[test]
+fn test_chain_input_fault() {
+    run("TestChainInputFault", || {
+        let mut s = sandbox("TestChainInputFault", "chain");
+        let r = s.update("chain", &[]);
+        s.passes(&r);
+        let unread = "testdata/export/unread.txtar";
+        let about =
+            "export/unread: import finds no sheet/ tree in the export, which no flaw states.\n";
+        let fault = "import: Imports the export as a script, as its import/ tree says.\nimport says the input can't be judged: import: the export has no sheet/ tree\nFix the input. An update writes nothing for this hypercase.";
+        let list = "list: Lists the files of the script's input view, with their bytes.\n";
+        let unknown = "out/list/outcome has no golden.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for list: it reruns import, whose committed outcome and product a normal run reads, and it writes nothing for the hypercase of the morphism import, on list's path. Fix what import's hypercase reports.";
+        let held_back = "The hypercase of the morphism import, on list's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.\nFix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on list's path, nor for this hypercase.";
+        s.write(
+            unread,
+            b"import finds no sheet/ tree in the export, which no flaw states.\n-- in/import/input-fault --\nthe export has no sheet/ tree\n",
+            "an export import can't judge",
+        );
+        let r = s.normal("chain", &[]);
+        s.fails(
+            &r,
+            &[
+                &format!("{about}{fault}"),
+                &format!("{about}{list}{unknown}"),
+            ],
+        );
+        let r = s.update("chain", &[]);
+        s.fails(
+            &r,
+            &[
+                &format!("{about}{fault}"),
+                &format!("{about}{list}{held_back}"),
+            ],
+        );
+        s.cat_input(unread);
+        let written: Vec<String> = s
+            .merged(unread)
+            .sections
+            .iter()
+            .filter(|sec| sec.name.starts_with("out/") || sec.name.starts_with("via/"))
+            .map(|sec| sec.name.clone())
+            .collect();
+        for name in written {
+            s.error(format!(
+                "{unread} holds {name}, which the update should not write"
+            ));
+        }
+
+        let joined = "testdata/export/joined.txtar";
+        let about_joined = "import finds an unclosed quote and no sheet/ tree in the export, and returns both errors, joined, which no flaw states.\n";
+        s.write(
+            joined,
+            format!("{about_joined}-- in/import/error --\nthe export holds an unclosed quote\n-- in/import/input-fault --\nthe export has no sheet/ tree\n").as_bytes(),
+            "an export import errs on and can't judge",
+        );
+        let joined_fault = format!("export/joined: {about_joined}import: Imports the export as a script, as its import/ tree says.\nimport says the input can't be judged: import: the export holds an unclosed quote\n  the export has no sheet/ tree\nFix the input. An update writes nothing for this hypercase.");
+        let r = s.normal("chain", &[]);
+        s.fails(&r, &[&joined_fault]);
+        let r = s.update("chain", &[]);
+        s.fails(&r, &[&joined_fault]);
+        s.cat_input(joined);
+        let written: Vec<String> = s
+            .merged(joined)
+            .sections
+            .iter()
+            .filter(|sec| sec.name.starts_with("out/") || sec.name.starts_with("via/"))
+            .map(|sec| sec.name.clone())
+            .collect();
+        for name in written {
+            s.error(format!(
+                "{joined} holds {name}, which the update should not write"
+            ));
+        }
+
+        let about_empty = "export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.\n";
+        s.edit(
+            EMPTY,
+            "import now can't judge empty",
+            insert(
+                "in/import/input-fault",
+                "the export has no sheet/ tree\n",
+                "",
+            ),
+        );
+        let before = s.snapshot();
+        let r = s.normal("chain", &[]);
+        s.fails(&r, &[&format!("{about_empty}{fault}")]);
+        s.result(&r, "export/empty/list", Status::Pass);
+        let r = s.update("chain", &[]);
+        s.fails(
+            &r,
+            &[
+                &format!("{about_empty}{fault}"),
+                &format!("{about_empty}{list}{held_back}"),
+            ],
+        );
+        s.unchanged(&before);
+        s.done();
+    });
+}
+
+/// A package that uses a file morphism it doesn't own judges the
+/// morphism's hypercase under a bare Project, whose verdict an input's fault
+/// leaves unwritable, as the owner's is, so its update writes none of the
+/// hypercases past the morphism, as the owner's doesn't, even where the input
+/// states the flaw the morphism reads.
+#[test]
+fn test_chain_shared_input_fault() {
+    run("TestChainSharedInputFault", || {
+        let mut s = sandbox("TestChainSharedInputFault", "chain-shared");
+        all_pass(&mut s, &CHAIN_SHARED);
+        let about = "export/unread: import finds no sheet/ tree in the export, which states unterminated, the flaw import reads.\n";
+        s.write(
+            "testdata/export/unread.txtar",
+            b"import finds no sheet/ tree in the export, which states unterminated, the flaw import reads.\n-- flaws --\nunterminated\n-- in/import/input-fault --\nthe export has no sheet/ tree\n",
+            "an export import can't judge",
+        );
+        s.write(
+            "testdata/hypercase/rust/b/export/unread.hypercase/perturbation/louder/declined",
+            b"the export makes no output of evaluate\n",
+            "louder declines it",
+        );
+        let before = s.snapshot();
+        let r = s.run("b", "chain-b", true, &[]);
+        s.fails(
+            &r,
+            &[&format!("{about}list: Lists the files of the script's input view, with their bytes.\nThe hypercase of the morphism import, on list's path, has a problem, which that hypercase reports, in the package that owns it.")],
+        );
+        let r = s.update("chain-a", &[]);
+        s.fails(
+            &r,
+            &[&format!("{about}import: Imports the export as a script, as its import/ tree says.\nimport says the input can't be judged: import: the export has no sheet/ tree")],
+        );
+        s.unchanged(&before);
+        s.done();
+    });
+}
+
 /// A perturbation that now declines a base has no variant, so import's
 /// owner's update removes the variant's product, which a normal run fails,
 /// as louder's owner's does its inputs.

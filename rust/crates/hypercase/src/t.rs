@@ -224,13 +224,15 @@ impl T {
     }
 
     /// Writes the error the code under test returned, as the hypercase's
-    /// error.txt: through the project's render_error, with the ranges of
-    /// its inputs file from the project's positions, where error.txt's
-    /// declaration states [`Inputs::FromPositions`](crate::decl::Inputs),
-    /// and the codes of its outcome from the project's codes. Writing an
-    /// error doesn't fail the test. A test writes at most one error. A
-    /// morphism's error is the one its run returns, so a morphism calls
-    /// none. Go: WriteError.
+    /// error.txt: through the project's render_error, with the ranges of its
+    /// inputs file from the project's positions, where error.txt's declaration
+    /// states [`Inputs::FromPositions`](crate::decl::Inputs), and the codes of
+    /// its outcome from the project's codes. Writing an error doesn't fail the
+    /// test. A test writes at most one error. A morphism's error is the one its
+    /// run returns, so a morphism calls none. An error that says the input
+    /// can't be judged at all is a
+    /// [`decl::InputFault`](crate::decl::InputFault), which fails the
+    /// hypercase. Go: WriteError.
     pub fn write_error(&self, err: impl Into<Error>) {
         let mut st = self.lock("a call of WriteError");
         if self.is_morphism {

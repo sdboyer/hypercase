@@ -2885,11 +2885,28 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
     ),
     (
         "Runner::run_hypercase",
-        &[(
-            "log",
-            "stack of the panic: {}",
-            "the stack of a panic, after report gives the panic's note: a log, it fails nothing",
-        )],
+        &[
+            (
+                "log",
+                "stack of the panic: {}",
+                "the stack of a panic, after report gives the panic's note: a log, it fails nothing",
+            ),
+            (
+                "log",
+                "stack of the panic: {}",
+                "the stack of a panic of a run whose error says its input can't be judged, after report gives the panic's note: a log, it fails nothing",
+            ),
+            (
+                "log",
+                "{} wrote to stdout: {}",
+                "what a run whose error says its input can't be judged wrote to stdout, which no stdout.txt records, after report gives the fault's note: a log, it fails nothing",
+            ),
+            (
+                "log",
+                "{} wrote to stderr: {}",
+                "what a run whose error says its input can't be judged wrote to stderr, which no stderr.txt records, after report gives the fault's note: a log, it fails nothing",
+            ),
+        ],
     ),
     (
         "Runner::judge_check",
@@ -3001,6 +3018,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "skip",
                 "{}: the input stopped at {}, on {}'s path, where {}, {}, records the morphism's outcome as {}.",
                 "a hypercase before which the input stopped at a file morphism by its committed outcome, which it skips: it fails nothing",
+            ),
+            (
+                "skip",
+                "{}: the input stopped at {}, on {}'s path, where the morphism says the input can't be judged, so it has no product for the input.",
+                "a hypercase before which the input stopped at a morphism whose error says the input can't be judged, which the morphism's own hypercase reports, and which it skips: it fails nothing",
             ),
             (
                 "skip",

@@ -41,6 +41,8 @@ import (
 //	import/fail           returned as the error, less its final newline
 //	import/coded          a *codedError, with the code it holds, less its
 //	                      final newline
+//	import/input-fault    returned as a decl.InputFault of its text, less
+//	                      its final newline
 //	import/panic          panicked with, less its final newline
 //	import/ranges/<path>  read by importedFrom, as steeredRanges reads it,
 //	                      in place of its own map of the product's <path>
@@ -52,10 +54,10 @@ import (
 //	import/errorf         failed the hypercase with, by import's Run, less its
 //	                      final newline
 //
-// An import/ tree with more than one of error, fail and coded returns
-// their errors joined, with errors.Join, in that order. An export whose
-// import/ tree has none of these is imported as an empty product. list
-// reads list/fail-on in its view as import's Run reads import/fail-on,
+// An import/ tree with more than one of error, fail, coded and input-fault
+// returns their errors joined, with errors.Join, in that order. An export
+// whose import/ tree has none of these is imported as an empty product.
+// list reads list/fail-on in its view as import's Run reads import/fail-on,
 // and fails where another file of the view contains its text.
 type (
 	Export   struct{ fs.FS }
@@ -98,6 +100,9 @@ func steerImport(name string, in fs.FS) (jenny.Files, error) {
 	}
 	if data, err := fs.ReadFile(in, name+"/coded"); err == nil {
 		errs = append(errs, &codedError{code: strings.TrimSuffix(string(data), "\n")})
+	}
+	if data, err := fs.ReadFile(in, name+"/input-fault"); err == nil {
+		errs = append(errs, &decl.InputFault{Err: errors.New(strings.TrimSuffix(string(data), "\n"))})
 	}
 	switch len(errs) {
 	case 0:

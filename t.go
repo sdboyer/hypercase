@@ -159,13 +159,15 @@ func (t *T) WriteFile(path string, data []byte) {
 	t.files = append(t.files, wrote{path: path, data: bytes.Clone(data)})
 }
 
-// WriteError writes the error the code under test returned, as the hypercase's
-// error.txt: through the project's RenderError, with the ranges of its
-// inputs file from the project's Positions, where error.txt's declaration
-// states decl.FromPositions, and the codes of its outcome from the
-// project's Codes. Writing an error doesn't fail the test. A test writes at
-// most one error, and never a nil one. A morphism's error is the one its
-// Run returns, so a morphism calls none.
+// WriteError writes the error the code under test returned, as the
+// hypercase's error.txt: through the project's RenderError, with the ranges
+// of its inputs file from the project's Positions, where error.txt's
+// declaration states decl.FromPositions, and the codes of its outcome from
+// the project's Codes. Writing an error doesn't fail the test. A test
+// writes at most one error, and never a nil one. A morphism's error is the
+// one its Run returns, so a morphism calls none. An error that says the
+// input can't be judged at all is a decl.InputFault, which fails the
+// hypercase.
 func (t *T) WriteError(err error) {
 	t.lock("a call of WriteError")
 	defer t.mu.Unlock()

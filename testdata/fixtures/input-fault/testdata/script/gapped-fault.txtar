@@ -1,0 +1,5 @@
+parse finds no tree it reads, and a gap marks its hypercase, which changes nothing of that.
+-- in/parse/input-fault --
+the view has no sheet/ tree
+-- gaps --
+parse/go A view with no sheet/ tree can't be judged. Waits on sheets#6.
