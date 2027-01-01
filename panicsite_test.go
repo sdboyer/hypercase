@@ -157,6 +157,34 @@ func TestEnclosing(t *testing.T) {
 	}
 }
 
+// TestInRuntime: a function is the runtime's when its package is runtime,
+// or one under internal/runtime/, and not where a package's path starts
+// with runtime. as a domain's can. Rust: in_std_by_crate_trait_and_type.
+func TestInRuntime(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		function string
+		want     bool
+	}{
+		{"runtime.gopanic", true},
+		{"runtime.(*mheap).alloc", true},
+		{"runtime.panicmem", true},
+		{"runtime.find[example.com/sheets.Cell]", true},
+		{"internal/runtime/atomic.Load", true},
+		{"internal/runtime/maps.(*Map).getWithKeySmall", true},
+		{"runtime.example.com/sheets.eval", false},
+		{"runtime%2eexample%2ecom.eval", false},
+		{"example.com/runtime.eval", false},
+		{"example.com/internal/runtime/cells.eval", false},
+		{"runtime/debug.Stack", false},
+		{"runtimes.eval", false},
+	} {
+		if got := inRuntime(c.function); got != c.want {
+			t.Errorf("inRuntime(%q) is %v; want %v", c.function, got, c.want)
+		}
+	}
+}
+
 // TestPanicError: a panicked hypercase's error.txt is the panic's value,
 // then the function it came from, on a line of its own.
 func TestPanicError(t *testing.T) {

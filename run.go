@@ -1617,9 +1617,16 @@ func panicSite() string {
 
 // inRuntime reports whether a function, named as runtime.Frame names it,
 // is the runtime's: of the package runtime, or of one of the runtime's
-// internal packages, under internal/runtime/.
+// internal packages, under internal/runtime/. A package's path can start
+// with runtime. too, as a domain's does, so a function of the package
+// runtime is one with no / in its name before any type arguments, which
+// can name a type of any package.
 func inRuntime(function string) bool {
-	return strings.HasPrefix(function, "runtime.") || strings.HasPrefix(function, "internal/runtime/")
+	if rest, ok := strings.CutPrefix(function, "runtime."); ok {
+		name, _, _ := strings.Cut(rest, "[")
+		return !strings.Contains(name, "/")
+	}
+	return strings.HasPrefix(function, "internal/runtime/")
 }
 
 // enclosing names the function a closure is written in, from the closure's
