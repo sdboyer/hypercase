@@ -534,7 +534,7 @@
     // languages run it, whether or not the test reaches the input. A
     // hypercase is a test's result, in one language, on one of an input's
     // variants, its base or another: each member a hypercase of the model
-    // counts in its cases, so not one the test's probe skipped, one where
+    // counts in its hypercases, so not one the test's probe skipped, one where
     // the input stopped at a morphism, one a perturbation declined or is
     // missing, or one with no outcome.
     const cases = X.rows.reduce((n, g) => n + g.inputs.length, 0) * X.testGroups.reduce((n, g) => n + g.tests.length, 0);

@@ -401,8 +401,8 @@ func TestHandles(t *testing.T) {
 }
 
 // TestNeighboursChanged: given a base, the modal's compass and arrow keys
-// reach only the hypercase that changed: from a hypercase that didn't change, its
-// buttons go to changed hypercase alone, and with one hypercase changed, that hypercase
+// reach only the hypercases that changed: from a hypercase that didn't change, its
+// buttons go to changed hypercases alone, and with one hypercase changed, that hypercase
 // has none, each place saying no changed hypercase is there; and the keys
 // say so.
 func TestNeighboursChanged(t *testing.T) {
@@ -462,7 +462,7 @@ func TestNeighboursChanged(t *testing.T) {
 // TestNeighbours: outside the panes, each arrow key opens the hypercase the
 // model names the nearest that way, and does nothing where it names
 // none; in a pane, an arrow key opens nothing; and the compass's buttons
-// open the same hypercase, with no button where there is none.
+// open the same hypercases, with no button where there is none.
 func TestNeighbours(t *testing.T) {
 	t.Parallel()
 	page, m := serve(t, toy(t), "")
@@ -1117,7 +1117,7 @@ func TestTodoApproveHandles(t *testing.T) {
 }
 
 // TestTodoArrows: in the to-do view, the modal's ↓ and ↑ open the to-do
-// hypercase after and before its hypercase, as the model orders them, each at its
+// hypercases after and before its hypercase, as the model orders them, each at its
 // handles, and ← and → open nothing; its compass has those two buttons.
 func TestTodoArrows(t *testing.T) {
 	t.Parallel()
@@ -2960,7 +2960,7 @@ func rustLoopWorded(t *testing.T, g *gittest.Repo) {
 // test's name, a line names it, marked built in, with how many inputs have
 // each standing. A test whose languages each register a cross-check, as
 // evaluate's do evaluators-agree, has a line for each, which names its
-// language. Where the languages' hypercase differ, the entry shows each
+// language. Where the languages' hypercases differ, the entry shows each
 // language's line, with the signs of the cross-checks that language
 // registers, and the built-in cross-check's sign; where they agree, the
 // entry shows once, with one sign for the cross-checks of one name that
