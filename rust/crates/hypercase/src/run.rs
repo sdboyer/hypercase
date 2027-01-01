@@ -1946,7 +1946,11 @@ impl AnInput {
                 seen.failures.insert(test.to_owned(), st.failure());
             }
         }
-        put(&mut seen.panics, test, out.panicked && !out.in_probe && !fault);
+        put(
+            &mut seen.panics,
+            test,
+            out.panicked && !out.in_probe && !fault,
+        );
     }
 
     /// The directory of a test's files in the input, which a message names
@@ -2768,12 +2772,14 @@ pub(crate) fn panic_site(stack: &str) -> String {
 /// `<Type as Trait>::method`, as v0 spells it, and as legacy does unless the
 /// impl is in a module of its own, which [`as_v0_impl`] reads. The types of
 /// a tuple or of a function pointer's parameters are separated by `, `, as
-/// v0 spells them, where legacy leaves out the space. Go: enclosing, since
+/// v0 spells them, where legacy leaves out the space, and a tuple of one
+/// type is `(T,)`. Go: enclosing, since
 /// Go spells a function's name one way.
 fn canonical(name: &str) -> String {
     let name = without_generics(&as_v0_impl(enclosing(name)))
         .replace(", ", ",")
-        .replace(',', ", ");
+        .replace(',', ", ")
+        .replace(", )", ",)");
     match inherent(&name) {
         Some((ty, rest)) => format!("{ty}{rest}"),
         None => name,
@@ -2910,15 +2916,20 @@ fn of_panic_macro(name: &str) -> bool {
 /// Whether a function, named as a backtrace names it, is the standard
 /// library's, or a part of the panic runtime with no path: `__rustc::`'s, or
 /// one the backtrace couldn't name. A method of an impl of a trait,
-/// `<Type as Trait<Args>>::method`, is the standard library's where the
-/// trait is, and its type and each of the trait's arguments are too, since a
-/// crate can implement a standard library trait only with a type of its own
-/// among them; a method of an inherent impl, v0's `<Type>::method`, where
-/// its type is. Code of the standard library's run for a crate's type, as a
-/// trait's provided method or a blanket impl's is, v0 spells with that type,
-/// so it reads as the crate's, today (hypercase#338). A primitive, a slice
-/// or an array, or any type named with no path, is the standard library's,
-/// which alone defines inherent impls on them. Legacy mangling spells an
+/// `<Type as Trait>::method`, is the standard library's where the trait is
+/// and its type is too; a method of an inherent impl, v0's
+/// `<Type>::method`, where its type is. A primitive, a slice or an array,
+/// or any type named with no path, is the standard library's, which alone
+/// defines inherent impls on them. The names can't tell the two apart
+/// everywhere, today (hypercase#338). A crate's impl of a standard library
+/// trait for a standard library type, with a type of the crate's among the
+/// trait's arguments, reads as the standard library's: v0 spells the
+/// standard library's own impls with the crate's type there too, as
+/// `<HashMap<sheets::Key, u8> as Index<&sheets::Key>>::index`, so reading
+/// the arguments would name that impl with v0 and its caller with legacy.
+/// And code of the standard library's run for a crate's type, as a trait's
+/// provided method is, v0 spells with that type, so it reads as the
+/// crate's. Legacy mangling spells an
 /// inherent method with its type's path, `core::option::Option<T>::unwrap`,
 /// or its module's and the impl, `core::slice::<impl [T]>::len`.
 fn in_std(name: &str) -> bool {
@@ -2938,7 +2949,7 @@ fn in_std(name: &str) -> bool {
             '>' => depth -= 1,
             ' ' if depth == 0 && inner[i..].starts_with(" as ") => {
                 let (ty, tr) = (&inner[..i], &inner[i + " as ".len()..]);
-                return std_path(tr) && std_type(ty) && trait_args(tr).iter().all(|a| std_type(a));
+                return std_path(tr) && std_type(ty);
             }
             _ => {}
         }
@@ -2951,9 +2962,6 @@ fn in_std(name: &str) -> bool {
 /// its crates' types, a slice, an array, a tuple or a function pointer,
 /// whatever it holds, or a type named with no path, as a primitive is. A
 /// reference is its referent's, whose crate can implement a trait for it.
-/// A crate can implement a standard library trait for a slice, an array, a
-/// tuple or a function pointer only with a type of its own among the
-/// trait's arguments, which [`in_std`] reads.
 fn std_type(ty: &str) -> bool {
     let mut bare = ty;
     loop {
@@ -2978,40 +2986,6 @@ fn std_type(ty: &str) -> bool {
         .any(|p| bare.starts_with(p))
         || std_path(bare)
         || !path_of(bare).contains("::")
-}
-
-/// The types a trait's path gives it as arguments, from the path as it
-/// follows ` as ` in `<Type as Trait<Args>>::method`: none where it has
-/// none, no lifetime, and the type of an associated type's binding, as
-/// `Output = u8` gives.
-fn trait_args(tr: &str) -> Vec<&str> {
-    let Some(open) = tr.find(['<', '>']).filter(|&i| tr[i..].starts_with('<')) else {
-        return Vec::new();
-    };
-    let mut args = Vec::new();
-    let (mut depth, mut prev, mut start) = (0usize, ' ', open + 1);
-    for (i, c) in tr.char_indices().skip_while(|&(i, _)| i <= open) {
-        match c {
-            '<' | '(' | '[' => depth += 1,
-            '>' if prev == '-' => {}
-            ')' | ']' => depth = depth.saturating_sub(1),
-            '>' | ',' if depth == 0 => {
-                let arg = tr[start..i].trim();
-                let arg = arg.split_once(" = ").map_or(arg, |(_, ty)| ty);
-                if !arg.is_empty() && !arg.starts_with('\'') {
-                    args.push(arg);
-                }
-                if c == '>' {
-                    break;
-                }
-                start = i + 1;
-            }
-            '>' => depth -= 1,
-            _ => {}
-        }
-        prev = c;
-    }
-    args
 }
 
 /// Whether a path names an item of the standard library's crates.
@@ -5145,28 +5119,6 @@ mod tests {
         cells[i].0
     }
 
-    /// Two cells, from a range of them, as the crate converts one.
-    struct Range {
-        cells: Vec<Cell>,
-    }
-
-    impl From<Range> for (Cell, Cell) {
-        /// Takes the range's first and tenth cells.
-        fn from(r: Range) -> Self {
-            (r.cells[0], r.cells[9])
-        }
-    }
-
-    /// Converts a range with one cell to its first and tenth, a panic in
-    /// the crate's impl of a standard library trait for a tuple.
-    fn tupled() -> i32 {
-        let cells: (Cell, Cell) = Range {
-            cells: vec![Cell(1)],
-        }
-        .into();
-        cells.0.0
-    }
-
     /// Catches the panic of [`explicit`], then resumes its message as a
     /// `String`.
     fn resumed_as_string() {
@@ -5289,13 +5241,6 @@ mod tests {
                 "caught, then its message resumed as a String",
                 resumed_as_string,
                 format!("{M}explicit"),
-            ),
-            (
-                "in the crate's impl of a std trait for a tuple",
-                || {
-                    tupled();
-                },
-                format!("<({M}Cell, {M}Cell) as core::convert::From>::from"),
             ),
             (
                 "index out of bounds of a Vec of the crate's type",
@@ -5423,12 +5368,14 @@ mod tests {
     /// own, an `unwrap` of `None` in a method of an impl in a module of its
     /// own, in a trait's impl in a module of its own, and in a method of a
     /// generic type, an index out of bounds of a `Vec` of the crate's own type,
-    /// which core raises in impls on a slice of it, and one in the crate's impl
-    /// of `From` for a tuple of its type, which legacy spells with no space
-    /// after the comma. Each backtrace is the start of one printed by hand,
-    /// less its `at` lines: the legacy ones by rustc 1.89, the v0 ones by rustc
-    /// 1.100 (not tested). A panic in `Ord::clamp`, run for the crate's type,
-    /// is named differently by each, today (hypercase#338).
+    /// which core raises in impls on a slice of it, and a missing key of a
+    /// `HashMap` keyed by the crate's type, which std raises in its `Index`
+    /// impl, which v0 spells with that type. Each backtrace is the start of
+    /// one printed by hand, less its `at` lines: the legacy ones by rustc
+    /// 1.89, the v0 ones by rustc 1.100 (not tested). A panic in `Ord::clamp`,
+    /// run for the crate's type, and one in the crate's impl of `From` for a
+    /// tuple, reached through `Into`, are named differently by each, today
+    /// (hypercase#338).
     #[test]
     fn panic_site_is_one_name_for_either_mangling() {
         let legacy = [
@@ -5568,13 +5515,12 @@ mod tests {
    7: std::sys::backtrace::__rust_end_short_backtrace
    8: __rustc::rust_begin_unwind
    9: core::panicking::panic_fmt
-  10: core::panicking::panic_bounds_check
-  11: <usize as core::slice::index::SliceIndex<[T]>>::index
-  12: core::slice::index::<impl core::ops::index::Index<I> for [T]>::index
-  13: <alloc::vec::Vec<T,A> as core::ops::index::Index<I>>::index
-  14: <(sheets::Cell,sheets::Cell) as core::convert::From<sheets::Range>>::from
-  15: <T as core::convert::Into<U>>::into
-  16: sheets::tupled
+  10: core::panicking::panic_display
+  11: core::option::expect_failed
+  12: core::option::Option<T>::expect
+  13: <std::collections::hash::map::HashMap<K,V,S> as core::ops::index::Index<&Q>>::index
+  14: sheets::looked_up
+  15: sheets::main::{{closure}}
 ",
         ];
         let v0 = [
@@ -5684,14 +5630,11 @@ mod tests {
    4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
    5: __rustc::rust_begin_unwind
    6: core::panicking::panic_fmt
-   7: core::panicking::panic_bounds_check
-   8: <usize as core::slice::index::SliceIndex<[sheets::Cell]>>::index
-   9: <[sheets::Cell] as core::ops::index::Index<usize>>::index
-  10: <alloc::vec::Vec<sheets::Cell> as core::ops::index::Index<usize>>::index
-  11: <(sheets::Cell, sheets::Cell) as core::convert::From<sheets::Range>>::from
-  12: <sheets::Range as core::convert::Into<(sheets::Cell, sheets::Cell)>>::into
-  13: sheets::tupled
-  14: sheets::main::{closure#14}
+   7: core::option::expect_failed
+   8: <core::option::Option<&u8>>::expect
+   9: <std::collections::hash::map::HashMap<sheets::Key, u8> as core::ops::index::Index<&sheets::Key>>::index
+  10: sheets::looked_up
+  11: sheets::main::{closure#15}
 ",
         ];
         for (i, want) in [
@@ -5703,7 +5646,7 @@ mod tests {
             "<sheets::Total as core::convert::From>::from",
             "sheets::Sheet::get",
             "sheets::celled",
-            "<(sheets::Cell, sheets::Cell) as core::convert::From>::from",
+            "sheets::looked_up",
         ]
         .iter()
         .enumerate()
@@ -5742,6 +5685,50 @@ mod tests {
   10: sheets::main::{closure#15}
 ";
         assert_eq!(panic_site(legacy_clamp), "sheets::rank", "legacy clamp");
+        // Wrong today: a panic in the crate's impl of `From` for a tuple,
+        // reached through `Into`, std's blanket impl, reads as std's, so
+        // legacy names the caller, and v0, which spells `Into`'s impl with
+        // the crate's type, names that (hypercase#338).
+        let legacy_tupled = "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_bounds_check
+  11: <usize as core::slice::index::SliceIndex<[T]>>::index
+  12: core::slice::index::<impl core::ops::index::Index<I> for [T]>::index
+  13: <alloc::vec::Vec<T,A> as core::ops::index::Index<I>>::index
+  14: <(sheets::Cell,sheets::Cell) as core::convert::From<sheets::Range>>::from
+  15: <T as core::convert::Into<U>>::into
+  16: sheets::tupled
+";
+        let v0_tupled = "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic_bounds_check
+   8: <usize as core::slice::index::SliceIndex<[sheets::Cell]>>::index
+   9: <[sheets::Cell] as core::ops::index::Index<usize>>::index
+  10: <alloc::vec::Vec<sheets::Cell> as core::ops::index::Index<usize>>::index
+  11: <(sheets::Cell, sheets::Cell) as core::convert::From<sheets::Range>>::from
+  12: <sheets::Range as core::convert::Into<(sheets::Cell, sheets::Cell)>>::into
+  13: sheets::tupled
+  14: sheets::main::{closure#14}
+";
+        assert_eq!(panic_site(legacy_tupled), "sheets::tupled", "legacy tupled");
+        assert_eq!(
+            panic_site(v0_tupled),
+            "<sheets::Range as core::convert::Into>::into",
+            "v0 tupled"
+        );
         assert_eq!(
             panic_site(v0_clamp),
             "<sheets::Score as core::cmp::Ord>::clamp",
@@ -5790,6 +5777,11 @@ mod tests {
                 "<(sheets::Cell, u8) as core::convert::From<sheets::Range>>::from",
                 "<(sheets::Cell,u8) as core::convert::From<sheets::Range>>::from",
                 "<(sheets::Cell, u8) as core::convert::From>::from",
+            ),
+            (
+                "<(sheets::Cell,) as sheets::Eval>::eval",
+                "<(sheets::Cell,) as sheets::Eval>::eval",
+                "<(sheets::Cell,) as sheets::Eval>::eval",
             ),
             (
                 "<sheets::Evaluator>::eval",
@@ -5907,20 +5899,12 @@ mod tests {
             ),
             ("<[sheets::Cell] as sheets::Eval>::eval", false),
             (
-                "<(sheets::Cell, sheets::Cell) as core::convert::From<sheets::Range>>::from",
-                false,
+                "<std::collections::hash::map::HashMap<sheets::Key, u8> as core::ops::index::Index<&sheets::Key>>::index",
+                true,
             ),
             (
-                "<(sheets::Cell,sheets::Cell) as core::convert::From<sheets::Range>>::from",
-                false,
-            ),
-            (
-                "<[sheets::Cell] as core::cmp::PartialEq<sheets::Cell>>::eq",
-                false,
-            ),
-            (
-                "<alloc::string::String as core::convert::From<sheets::Cell>>::from",
-                false,
+                "<[sheets::Cell] as core::slice::CloneFromSpec<sheets::Cell>>::spec_clone_from",
+                true,
             ),
             (
                 "<usize as core::slice::index::SliceIndex<[sheets::Cell]>>::index",
@@ -5941,6 +5925,21 @@ mod tests {
             (
                 "<sheets::Cell as core::ops::function::FnOnce<(sheets::Range,)>>::call_once",
                 false,
+            ),
+            // Wrong today: a crate's impl of a std trait for a std type,
+            // with the crate's type as the trait's argument, reads as std's,
+            // as std's own impls of that shape do (hypercase#338).
+            (
+                "<(sheets::Cell, sheets::Cell) as core::convert::From<sheets::Range>>::from",
+                true,
+            ),
+            (
+                "<[sheets::Cell] as core::cmp::PartialEq<sheets::Cell>>::eq",
+                true,
+            ),
+            (
+                "<alloc::string::String as core::convert::From<sheets::Cell>>::from",
+                true,
             ),
             // Wrong today: code of the standard library's run for the
             // crate's type, a trait's provided method or a blanket impl's,
