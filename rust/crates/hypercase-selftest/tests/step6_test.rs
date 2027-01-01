@@ -349,6 +349,383 @@ fn test_render_error() {
     });
 }
 
+/// An error that is a decl::InputFault, itself or wrapped, says the hypercase's
+/// input can't be judged, whether a morphism returns it or a suite's test
+/// writes it. The hypercase fails with a note that quotes the error and says to
+/// fix the input, in every run, whatever flaws the input states and whether or
+/// not a gap marks it, and no note of the gap. The project's render_error,
+/// codes and positions never receive the error, and the test's verdict on it,
+/// as whether it states a flaw, isn't reported: each test here fails on an
+/// error where the input states no flaw it reads. Nor are the files it wrote
+/// checked, and what it wrote to stdout and stderr is logged. The faults T
+/// records and the test's panic are reported. A reason of more than one line is
+/// indented under the note's first. The update writes nothing for the
+/// hypercase, and the hypercases past the morphism stop there, for the fault. A
+/// faulted hypercase's committed files stay as they are, and no note names
+/// them.
+#[test]
+fn test_input_fault() {
+    run("TestInputFault", || {
+        let mut s = sandbox("TestInputFault", "input-fault");
+        let no_tree = "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this hypercase.";
+        let two_files = "calc says the input can't be judged: reading the view: the view has two index files\nFix the input.";
+        let calc_fault = format!("{two_files} An update writes nothing for this hypercase.");
+        let faults: [(&str, &str, Vec<&str>); 5] = [
+            ("calc-fault", "calc", vec![&calc_fault]),
+            ("flawed-fault", "parse", vec![no_tree]),
+            ("gapped-fault", "parse", vec![no_tree]),
+            (
+                "noisy-fault",
+                "calc",
+                vec![
+                    "calc says the input can't be judged: reading the view: the view has two index files\n  and no sheet/ tree\nFix the input.",
+                    "The test called Has with no flaw.",
+                    "calc panicked too: calc panics",
+                ],
+            ),
+            ("parse-fault", "parse", vec![no_tree]),
+        ];
+        for update in [true, false] {
+            let r = s.run("", "ladder-input-fault", update, &[]);
+            for (a, _, notes) in &faults {
+                let header = format!("script/{a}: ");
+                let mut want = vec![header.as_str()];
+                want.extend(notes.iter().copied());
+                s.fails(&r, &want);
+            }
+            s.lacks(
+                &r,
+                &[
+                    "The project's",
+                    "received the input's fault",
+                    "failed",
+                    "gaps, line 1, marks the hypercase",
+                    "a name the framework owns",
+                ],
+            );
+            for a in ["parse-fault", "flawed-fault", "gapped-fault"] {
+                s.contains(
+                    &r,
+                    &[&format!("script/{a}: the input stopped at parse, on evaluate's path, where the morphism says the input can't be judged, so it has no product for the input.")],
+                );
+            }
+            s.contains(
+                &r,
+                &[
+                    "stack of the panic:",
+                    "calc wrote to stdout:",
+                    "read the view",
+                    "calc wrote to stderr:",
+                    "found index.txt and index.csv",
+                ],
+            );
+            s.result(&r, "script/parse-fault/calc", Status::Pass);
+            s.result(&r, "script/flawed-fault/calc", Status::Pass);
+            s.result(&r, "script/calc-fault/parse", Status::Pass);
+        }
+        // The update wrote nothing for the faulted hypercases, and the rest as
+        // on any input: the hypercases past parse stopped there.
+        for (a, test, _) in &faults {
+            let rel = format!("testdata/script/{a}.txtar");
+            s.cat_input(&rel);
+            let prefix = format!("out/{test}/");
+            let written: Vec<String> = s
+                .merged(&rel)
+                .sections
+                .iter()
+                .filter(|sec| sec.name.starts_with(&prefix))
+                .map(|sec| sec.name.clone())
+                .collect();
+            for name in written {
+                s.error(format!(
+                    "{rel} holds {name}, which the update should not write"
+                ));
+            }
+        }
+        s.has_sections(
+            "testdata/script/gapped-fault.txtar",
+            &[
+                (
+                    "gaps",
+                    "parse/rust A view with no sheet/ tree can't be judged. Waits on sheets#6.\n",
+                ),
+                ("out/evaluate/rust/outcome", "stopped parse\n"),
+            ],
+            &[],
+        );
+
+        // Files committed from before the fault stay, and no note names
+        // them: once the input is fixed, the hypercase is judged against them.
+        // The hypercases past parse stop for the fault, not for the committed
+        // error.
+        let parse_fault = "testdata/script/parse-fault.txtar";
+        s.edit(
+            parse_fault,
+            "commit an outcome for parse's hypercase, as a run before the fault wrote it",
+            insert("out/parse/rust/outcome", "passed\n", ""),
+        );
+        s.edit(
+            parse_fault,
+            "commit an error for parse's hypercase, as a run before the fault wrote it",
+            insert("out/parse/rust/error.txt", "A1: unexpected \"-\"\n", ""),
+        );
+        let before = s.files_of(parse_fault);
+        for update in [false, true] {
+            let r = s.run("", "ladder-input-fault", update, &[]);
+            s.fails(
+                &r,
+                &[
+                    "script/parse-fault: parse finds no tree it reads, which no flaw states.",
+                    no_tree,
+                ],
+            );
+            s.contains(
+                &r,
+                &["script/parse-fault: the input stopped at parse, on evaluate's path, where the morphism says the input can't be judged, so it has no product for the input."],
+            );
+            s.lacks(
+                &r,
+                &["out/parse/outcome", "out/parse/error.txt", "records the error"],
+            );
+        }
+        s.same_files(parse_fault, &before);
+        s.done();
+    });
+}
+
+/// A base's `variant/*` line marks a hand-written variant's hypercase by how it
+/// fails, which a variant whose input can't be judged doesn't tell. Where the
+/// line marks no hypercase, and some variant says its input can't be judged,
+/// the line's note says so, and advises fixing those inputs before removing the
+/// line. A variant whose own gaps mark the hypercase doesn't count: the line
+/// can't mark it. A variant that fails otherwise, beside a base whose input
+/// can't be judged, is told the failure the base commits, as where the base's
+/// hypercase ran nothing.
+#[test]
+fn test_input_fault_variants() {
+    run("TestInputFaultVariants", || {
+        let mut s = sandbox("TestInputFaultVariants", "input-fault");
+        let shared = "testdata/script/shared.txtar";
+        let only = ["script/shared/"];
+        s.write(
+            shared,
+            br#"calc errs on A1, which the input doesn't state, and its variants share the gap.
+-- in/calc/error --
+A1: unexpected "-"
+-- gaps --
+calc/rust A negative number is valid. Waits on sheets#3.
+variant/* calc/rust A negative number is valid. Waits on sheets#3.
+-- variant/unread/about --
+calc can't judge the variant, whose view has two index files.
+-- variant/unread/delete --
+calc/error
+-- variant/unread/in/calc/input-fault --
+the view has two index files
+"#,
+            "a base whose gap its variant would share, if calc could judge it",
+        );
+        let faulted_variant = "and it marks none: no hand-written variant's hypercase of calc/rust that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged.";
+        let r = s.update("ladder-input-fault", &only);
+        s.fails(
+            &r,
+            &[
+                "calc says the input can't be judged: reading the view: the view has two index files",
+                faulted_variant,
+                "Fix those variants' inputs. If no variant shares the base's gap then, remove the line.",
+            ],
+        );
+        s.lacks(&r, &["If no variant shares the base's gap, remove the line."]);
+
+        s.edit(
+            shared,
+            "the base's input can't be judged now, and a new variant errs otherwise",
+            |a| {
+                drop_sections("in/calc/error")(a);
+                insert("in/calc/input-fault", "the view has no sheet/ tree\n", "gaps")(a);
+                drop_sections("variant/unread/delete")(a);
+                insert(
+                    "variant/tripled/about",
+                    "B1 triples A1, and calc errs on B1, not as the base did.\n",
+                    "variant/unread/",
+                )(a);
+                insert("variant/tripled/delete", "calc/input-fault\n", "variant/unread/")(a);
+                insert(
+                    "variant/tripled/in/calc/error",
+                    "B1: unexpected \"*\"\n",
+                    "variant/unread/",
+                )(a);
+            },
+        );
+        for update in [true, false] {
+            let r = s.run("", "ladder-input-fault", update, &only);
+            s.fails(
+                &r,
+                &[
+                    "calc says the input can't be judged: reading the view: the view has no sheet/ tree",
+                    "gaps, line 2, marks the hypercase where it fails with the base's failure, which is:",
+                    "Fix the code or the test, or give the variant a gap of its own.",
+                    faulted_variant,
+                ],
+            );
+        }
+        s.cat_input(shared);
+        let written: Vec<String> = s
+            .merged(shared)
+            .sections
+            .iter()
+            .filter(|sec| {
+                sec.name.starts_with("variant/unread/out/calc/")
+                    || sec.name.starts_with("variant/tripled/out/calc/")
+            })
+            .map(|sec| sec.name.clone())
+            .collect();
+        for name in written {
+            s.error(format!(
+                "{shared} holds {name}, which the update should not write"
+            ));
+        }
+
+        s.edit(
+            shared,
+            "a gap of unread's own marks its hypercase of calc",
+            insert(
+                "variant/unread/gaps",
+                "calc/rust A view with two index files can't be judged. Waits on sheets#7.\n",
+                "variant/unread/in/",
+            ),
+        );
+        let r = s.run("", "ladder-input-fault", false, &only);
+        s.fails(
+            &r,
+            &[
+                "and it marks none: no hand-written variant's hypercase of calc/rust that the variant's own gaps don't mark fails with the base's failure.",
+                "If no variant shares the base's gap, remove the line.",
+            ],
+        );
+        s.lacks(&r, &["some say their input can't be judged"]);
+        s.done();
+    });
+}
+
+/// A hand-written variant whose hypercase of a base's `variant/*` line stops
+/// past a value morphism that says the variant's input can't be judged
+/// counts as any stopped hypercase, and the line's note advises removing the
+/// line, where fixing the input may let the line mark the hypercase
+/// (#333). This records today's note.
+#[test]
+fn test_input_fault_stopped_variant() {
+    run("TestInputFaultStoppedVariant", || {
+        let mut s = sandbox("TestInputFaultStoppedVariant", "input-fault");
+        let stalled = "testdata/script/stalled.txtar";
+        s.write(
+            stalled,
+            br#"evaluate fails on A1, and its variant would share the gap, if parse could judge it.
+-- in/evaluate/errorf --
+A1 is negative
+-- gaps --
+evaluate/rust A negative number is valid. Waits on sheets#3.
+variant/* evaluate/rust A negative number is valid. Waits on sheets#3.
+-- variant/unparsed/about --
+parse can't judge the variant, whose view has no sheet/ tree, so evaluate stops at parse.
+-- variant/unparsed/in/parse/input-fault --
+the view has no sheet/ tree
+"#,
+            "a base whose gap its variant would share, if parse could judge it",
+        );
+        let r = s.update("ladder-input-fault", &["script/stalled/"]);
+        s.fails(
+            &r,
+            &[
+                "parse says the input can't be judged: the view has no sheet/ tree",
+                "and it marks none: no hand-written variant's hypercase of evaluate/rust that the variant's own gaps don't mark fails with the base's failure.",
+                "If no variant shares the base's gap, remove the line.",
+            ],
+        );
+        s.done();
+    });
+}
+
+/// A base's run that says its input can't be judged tells nothing of how
+/// its hypercase fails, so a `variant/*` line of its gaps marks each
+/// hand-written variant's hypercase by the failure the base commits, as where
+/// the base's hypercase ran nothing. Where the base commits none, the line's
+/// note, and the variant's, say that its input can't be judged.
+#[test]
+fn test_input_fault_shared_gap() {
+    run("TestInputFaultSharedGap", || {
+        let mut s = sandbox("TestInputFaultSharedGap", "input-fault");
+        let shared = "testdata/script/shared.txtar";
+        let only = ["script/shared/"];
+        s.write(
+            shared,
+            br#"calc errs on A1, which the input doesn't state, and its variant shares the gap.
+-- in/calc/error --
+A1: unexpected "-"
+-- gaps --
+calc/rust A negative number is valid. Waits on sheets#3.
+variant/* calc/rust A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and calc errs on A1 as on the base.
+-- variant/doubled/in/calc/out/b.txt --
+b1 is twice a1
+"#,
+            "a base whose gap its variant shares",
+        );
+        let r = s.update("ladder-input-fault", &only);
+        s.passes(&r);
+        s.edit(
+            shared,
+            "the base's input can't be judged now, and doubled errs as the base did",
+            |a| {
+                drop_sections("in/calc/error")(a);
+                insert("in/calc/input-fault", "the view has no sheet/ tree\n", "gaps")(a);
+                insert("variant/doubled/delete", "calc/input-fault\n", "variant/doubled/in/")(a);
+                insert(
+                    "variant/doubled/in/calc/error",
+                    "A1: unexpected \"-\"\n",
+                    "variant/doubled/in/",
+                )(a);
+            },
+        );
+        let before = s.files_of(shared);
+        for update in [false, true] {
+            let r = s.run("", "ladder-input-fault", update, &only);
+            s.fails(
+                &r,
+                &["calc says the input can't be judged: reading the view: the view has no sheet/ tree"],
+            );
+            s.result(&r, "script/shared/variant/doubled/calc", Status::Pass);
+            s.lacks(&r, &["the base's failure"]);
+        }
+        s.same_files(shared, &before);
+
+        // With no committed failure, the base's faulted hypercase has none for
+        // the variant/* line to match, and the line's note says why.
+        s.edit(
+            shared,
+            "remove the base's committed failure, as though its input never could be judged",
+            drop_sections("out/calc/rust/failure"),
+        );
+        let before = s.files_of(shared);
+        for update in [false, true] {
+            let r = s.run("", "ladder-input-fault", update, &only);
+            s.fails(
+                &r,
+                &[
+                    "calc says the input can't be judged: reading the view: the view has no sheet/ tree",
+                    "and it marks none: the base's hypercase of calc/rust says its input can't be judged, and commits no failure.",
+                    "Fix the base's input, or remove the line.",
+                    "gaps, line 2, marks the hypercase where it fails with the base's failure, and the base's hypercase says its input can't be judged, and commits none.",
+                    "Fix the base's input, or give the variant a gap of its own.",
+                ],
+            );
+            s.lacks(&r, &["ran nothing", "the base's hypercase has none"]);
+        }
+        s.same_files(shared, &before);
+        s.done();
+    });
+}
+
 /// There is exactly one path to each type a test consumes, or the run
 /// fails before any hypercase runs.
 #[test]

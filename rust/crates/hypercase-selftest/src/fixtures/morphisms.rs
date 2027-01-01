@@ -13,6 +13,7 @@
 //!
 //! ```text
 //! <morphism>/error          returned as the error, less its final newline
+//! <morphism>/input-fault    returned as a decl::InputFault, less its final newline
 //! <morphism>/errorf         failed the hypercase with, less its final newline
 //! <morphism>/fatal          given to t.fatal, less its final newline
 //! <morphism>/panic          panicked with, less its final newline
@@ -31,7 +32,9 @@ use std::io::Write;
 use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Inputs, InputsFn, Output, Project, Range, Type};
+use hypercase::decl::{
+    CorpusType, CorpusView, InputFault, Inputs, InputsFn, Output, Project, Range, Type,
+};
 use hypercase::{
     Error, Morphism, RegisterOption, Registration, Suite, T, root, root_package, r#use,
 };
@@ -197,10 +200,11 @@ pub fn written_from() -> InputsFn {
 /// write-error is given to t.write_error, write/<path> is written as
 /// <path>, fatal is given to t.fatal, and recover-fatal too, under a
 /// catch_unwind, as code that recovers around a callback has; failnow calls
-/// t.fail_now; panic panics, errorf fails the hypercase with its text, and error
-/// is the error the morphism returns. cleanup registers a cleanup that
-/// logs its run, then fails the hypercase, which panics, since the morphism's
-/// run has returned.
+/// t.fail_now; panic panics, errorf fails the hypercase with its text,
+/// input-fault is the reason of the decl::InputFault the morphism returns,
+/// and error is the error it returns where it has no input-fault. cleanup
+/// registers a cleanup that logs its run, then fails the hypercase, which
+/// panics, since the morphism's run has returned.
 ///
 /// Go's cleanup also logs whether t.Context is canceled, in the run and in
 /// the cleanup: hypercase's T has no Context, so this logs neither, which
@@ -248,6 +252,12 @@ pub fn steer_morphism(t: &T, name: &str, input: &View) -> Result<(), Error> {
     }
     if let Some(data) = read("panic") {
         panic!("{}", trimmed(&data));
+    }
+    if let Some(data) = read("input-fault") {
+        return Err(InputFault {
+            err: trimmed(&data).into(),
+        }
+        .into());
     }
     if let Some(data) = read("error") {
         return Err(trimmed(&data).into());
@@ -540,6 +550,48 @@ pub fn project_render() -> Project {
     }
 }
 
+/// The project that is [`project_render`] with codes, which give no code.
+/// Its render_error, codes and positions each log that they received the
+/// input's fault, where the error holds an [`InputFault`], which hypercase
+/// never gives them. Go: projectInputFault.
+pub fn project_input_fault() -> Project {
+    let render = project_render()
+        .render_error
+        .expect("project_render's render_error");
+    Project {
+        positions: Some(Arc::new(|input, err| {
+            log_input_fault("Positions", err);
+            super::steered_positions(input, err)
+        })),
+        render_error: Some(Arc::new(move |input, err| {
+            log_input_fault("RenderError", err);
+            render(input, err)
+        })),
+        codes: Some(Arc::new(|err| {
+            log_input_fault("Codes", err);
+            Vec::new()
+        })),
+        ..project()
+    }
+}
+
+/// Logs that the hook received the input's fault, where `err` holds an
+/// [`InputFault`], through `source` or inside jenny's error. Go:
+/// logInputFault.
+fn log_input_fault(hook: &str, err: &(dyn std::error::Error + 'static)) {
+    let mut at = Some(err);
+    while let Some(e) = at {
+        if e.is::<InputFault>()
+            || e.downcast_ref::<jenny::Error>()
+                .is_some_and(|je| je.find::<InputFault>().is_some())
+        {
+            log_run(format!("{hook} received the input's fault: {err}"));
+            return;
+        }
+        at = e.source();
+    }
+}
+
 /// A copy of parse under another name. Go: parse2.
 pub fn parse2() -> Morphism<Script, Parsed> {
     Morphism {
@@ -612,6 +664,12 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("ladder-render", || {
         ladder(
             project_render(),
+            own![parse(), resolve(), evaluate(), format(), calc()],
+        )
+    }),
+    ("ladder-input-fault", || {
+        ladder(
+            project_input_fault(),
             own![parse(), resolve(), evaluate(), format(), calc()],
         )
     }),

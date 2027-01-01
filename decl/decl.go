@@ -6,6 +6,7 @@ package decl
 
 import (
 	"io/fs"
+	"strings"
 
 	"github.com/sdboyer/jenny"
 )
@@ -23,12 +24,13 @@ type Project struct {
 	UpdateVar string
 	// RenderError renders an error that a test wrote with T.WriteError, or
 	// that a morphism's Run returned, for the hypercase's error.txt. It
-	// receives the hypercase's input view, so it can quote the input the error
-	// points at, and what it returns ends with a newline. Without it,
+	// receives the hypercase's input view, so it can quote the input the
+	// error points at, and what it returns ends with a newline. Without it,
 	// error.txt is the error's text and a newline. A panic's error.txt is
 	// never rendered: it is the panic's value, then the function the panic
 	// came from, where hypercase finds one, on a line of its own, as
-	// "in <function>".
+	// "in <function>". An InputFault is never rendered either: no run
+	// writes an error.txt for its hypercase.
 	RenderError func(in fs.FS, err error) []byte
 	// Codes gives the codes of an error that a test wrote or a morphism
 	// returned, for the codes line of the hypercase's outcome, sorted, each
@@ -173,6 +175,51 @@ type Flaw struct {
 	Name string
 	// Description says what the fact is. It is required.
 	Description string
+}
+
+// An InputFault is an error that says a hypercase's input can't be judged
+// at all: its view lacks what the test reads, such as the sheet/ tree every
+// sheet has, or holds two files where the test reads one. That is the
+// input's fault, not a verdict of the code under test, and no flaw states
+// it. A morphism's Run returns one, or a test writes one with T.WriteError,
+// itself or wrapped, and hypercase finds it with errors.As. The hypercase
+// then fails in every run, with the error's text, whether or not a gap
+// marks it, and an update writes nothing for it. The faults T records in
+// the same run, such as a call of Has with no flaw, and a panic are
+// reported beside it. The test's failure and the files it wrote aren't
+// checked: they come from an input that can't be judged. The project's
+// RenderError, Codes and Positions never receive it.
+//
+// An error that joins one with other errors is the input's fault as a
+// whole: the note quotes all their text, and none of them is rendered. Past
+// a value morphism that returns one, the hypercases stop, as past any
+// error. Past a file morphism, an update writes nothing for them, and a
+// normal run runs them on the product and outcome the morphism's hypercase
+// commits, or, where it commits none, fails them with a note that the
+// update writes nothing for them. What the test wrote to stdout and stderr
+// is logged, since no stdout.txt or stderr.txt is checked. The files a
+// faulted hypercase commits stay as they are, and the hypercases and checks
+// that read them go on reading them until the input is fixed.
+type InputFault struct {
+	// Err says what the input lacks: no sheet/ tree.
+	Err error
+}
+
+// Error returns Err's text, or says there is none where the fault, or its
+// Err, is nil, or the text is only space.
+func (f *InputFault) Error() string {
+	if f == nil || f.Err == nil || strings.TrimSpace(f.Err.Error()) == "" {
+		return "no reason given"
+	}
+	return f.Err.Error()
+}
+
+// Unwrap returns Err, nil where the fault is.
+func (f *InputFault) Unwrap() error {
+	if f == nil {
+		return nil
+	}
+	return f.Err
 }
 
 // A Property is a named fact about an input that a hypothesis classifies

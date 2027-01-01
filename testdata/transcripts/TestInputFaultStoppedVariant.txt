@@ -1,0 +1,39 @@
+$ edit testdata/script/stalled.txtar  # a base whose gap its variant would share, if parse could judge it
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/stalled/  # ladder-input-fault
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/stalled/variant/unparsed: the input stopped at parse, on evaluate's path, where the morphism says the input can't be judged, so it has no product for the input.
+    script/stalled/variant/unparsed: the input stopped at parse, on format's path, where the morphism says the input can't be judged, so it has no product for the input.
+    script/stalled/variant/unparsed: parse can't judge the variant, whose view has no sheet/ tree, so evaluate stops at parse.
+        parse: Parses the script, as its parse/ tree says.
+        parse says the input can't be judged: the view has no sheet/ tree
+        Fix the input. An update writes nothing for this hypercase.
+    script/stalled/variant/unparsed: the input stopped at parse, on resolve's path, where the morphism says the input can't be judged, so it has no product for the input.
+    script/stalled: evaluate fails on A1, and its variant would share the gap, if parse could judge it.
+        gaps, line 2, marks the hypercase of evaluate/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of evaluate/go that the variant's own gaps don't mark fails with the base's failure.
+        If no variant shares the base's gap, remove the line.
+    what ran, in order:
+        calc ran on stalled
+        parse ran on stalled
+        resolve ran on stalled
+        evaluate's probe ran
+        evaluate ran on stalled
+        format's probe ran
+        format ran on stalled
+        calc ran on stalled
+        parse ran on stalled
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/stalled
+            --- PASS: TestCorpus/script/stalled/calc
+            --- PASS: TestCorpus/script/stalled/evaluate
+            --- PASS: TestCorpus/script/stalled/format
+            --- PASS: TestCorpus/script/stalled/parse
+            --- PASS: TestCorpus/script/stalled/resolve
+            --- FAIL: TestCorpus/script/stalled/variant/unparsed
+                --- PASS: TestCorpus/script/stalled/variant/unparsed/calc
+                --- SKIP: TestCorpus/script/stalled/variant/unparsed/evaluate
+                --- SKIP: TestCorpus/script/stalled/variant/unparsed/format
+                --- FAIL: TestCorpus/script/stalled/variant/unparsed/parse
+                --- SKIP: TestCorpus/script/stalled/variant/unparsed/resolve
+FAIL
+[exit 1]

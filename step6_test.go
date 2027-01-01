@@ -2,6 +2,8 @@ package hypercase_test
 
 import (
 	"bytes"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -223,6 +225,228 @@ func TestRenderError(t *testing.T) {
 	for a, files := range before {
 		s.sameFiles("testdata/script/"+a+".txtar", files)
 	}
+	s.done()
+}
+
+// TestInputFault: an error that is a decl.InputFault, itself or wrapped,
+// says the hypercase's input can't be judged, whether a morphism returns it
+// or a suite's test writes it. The hypercase fails with a note that quotes
+// the error and says to fix the input, in every run, whatever flaws the
+// input states and whether or not a gap marks it, and no note of the gap.
+// The project's RenderError, Codes and Positions never receive the error,
+// and the test's verdict on it, as whether it states a flaw, isn't
+// reported: each test here fails on an error where the input states no flaw
+// it reads. Nor are the files it wrote checked, and what it wrote to stdout
+// and stderr is logged. The faults T records and the test's panic are
+// reported. A reason of more than one line is indented under the note's
+// first. The update writes nothing for the hypercase, and the hypercases
+// past the morphism stop there, for the fault. A faulted hypercase's
+// committed files stay as they are, and no note names them.
+func TestInputFault(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "input-fault")
+	const (
+		noTree   = "parse says the input can't be judged: the view has no sheet/ tree\nFix the input. An update writes nothing for this hypercase."
+		twoFiles = "calc says the input can't be judged: reading the view: the view has two index files\nFix the input."
+	)
+	faults := map[string][]string{
+		"parse-fault":  {noTree},
+		"calc-fault":   {twoFiles + " An update writes nothing for this hypercase."},
+		"flawed-fault": {noTree},
+		"gapped-fault": {noTree},
+		"noisy-fault": {
+			"calc says the input can't be judged: reading the view: the view has two index files\n  and no sheet/ tree\nFix the input.",
+			"The test called Has with no flaw.",
+			"calc panicked too: calc panics",
+		},
+	}
+	faulted := map[string]string{"parse-fault": "parse", "calc-fault": "calc", "flawed-fault": "parse", "gapped-fault": "parse", "noisy-fault": "calc"}
+	for _, update := range []bool{true, false} {
+		r := s.run("", "ladder-input-fault", update)
+		for _, a := range slices.Sorted(maps.Keys(faults)) {
+			s.fails(r, append([]string{"script/" + a + ": "}, faults[a]...)...)
+		}
+		s.lacks(r, "The project's", "received the input's fault", "failed", "gaps, line 1, marks the hypercase", "a name the framework owns")
+		for _, a := range []string{"parse-fault", "flawed-fault", "gapped-fault"} {
+			s.contains(r, "script/"+a+": the input stopped at parse, on evaluate's path, where the morphism says the input can't be judged, so it has no product for the input.")
+		}
+		s.contains(r, "--- PASS: TestCorpus/script/parse-fault/calc", "--- PASS: TestCorpus/script/flawed-fault/calc", "--- PASS: TestCorpus/script/calc-fault/parse", "stack of the panic:", "calc wrote to stdout:", "read the view", "calc wrote to stderr:", "found index.txt and index.csv")
+	}
+	// The update wrote nothing for the faulted hypercases, and the rest as
+	// on any input: the hypercases past parse stopped there.
+	for _, a := range slices.Sorted(maps.Keys(faulted)) {
+		rel := "testdata/script/" + a + ".txtar"
+		s.catInput(rel)
+		for _, sec := range s.merged(rel).Sections {
+			if strings.HasPrefix(sec.Name, "out/"+faulted[a]+"/") {
+				t.Errorf("%s holds %s, which the update should not write", rel, sec.Name)
+			}
+		}
+	}
+	s.hasSections("testdata/script/gapped-fault.txtar", map[string]string{
+		"gaps":                    "parse/go A view with no sheet/ tree can't be judged. Waits on sheets#6.\n",
+		"out/evaluate/go/outcome": "stopped parse\n",
+	})
+
+	// Files committed from before the fault stay, and no note names them:
+	// once the input is fixed, the hypercase is judged against them. The
+	// hypercases past parse stop for the fault, not for the committed
+	// error.
+	const parseFault = "testdata/script/parse-fault.txtar"
+	s.edit(parseFault, "commit an outcome for parse's hypercase, as a run before the fault wrote it", insert("out/parse/go/outcome", "passed\n", ""))
+	s.edit(parseFault, "commit an error for parse's hypercase, as a run before the fault wrote it", insert("out/parse/go/error.txt", "A1: unexpected \"-\"\n", ""))
+	before := s.filesOf(parseFault)
+	for _, update := range []bool{false, true} {
+		r := s.run("", "ladder-input-fault", update)
+		s.fails(r, "script/parse-fault: parse finds no tree it reads, which no flaw states.", noTree)
+		s.contains(r, "script/parse-fault: the input stopped at parse, on evaluate's path, where the morphism says the input can't be judged, so it has no product for the input.")
+		s.lacks(r, "out/parse/outcome", "out/parse/error.txt", "records the error")
+	}
+	s.sameFiles(parseFault, before)
+	s.done()
+}
+
+// TestInputFaultVariants: a base's variant/* line marks a hand-written
+// variant's hypercase by how it fails, which a variant whose input can't be
+// judged doesn't tell. Where the line marks no hypercase, and some variant
+// says its input can't be judged, the line's note says so, and advises
+// fixing those inputs before removing the line. A variant whose own gaps
+// mark the hypercase doesn't count: the line can't mark it. A variant that
+// fails otherwise, beside a base whose input can't be judged, is told the
+// failure the base commits, as where the base's hypercase ran nothing.
+func TestInputFaultVariants(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "input-fault")
+	const shared = "testdata/script/shared.txtar"
+	only := "-test.run=TestCorpus/script/shared/"
+	s.write(shared, []byte(`calc errs on A1, which the input doesn't state, and its variants share the gap.
+-- in/calc/error --
+A1: unexpected "-"
+-- gaps --
+calc/go A negative number is valid. Waits on sheets#3.
+variant/* calc/go A negative number is valid. Waits on sheets#3.
+-- variant/unread/about --
+calc can't judge the variant, whose view has two index files.
+-- variant/unread/delete --
+calc/error
+-- variant/unread/in/calc/input-fault --
+the view has two index files
+`), "a base whose gap its variant would share, if calc could judge it")
+	const faultedVariant = "and it marks none: no hand-written variant's hypercase of calc/go that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged."
+	r := s.update("ladder-input-fault", only)
+	s.fails(r, "calc says the input can't be judged: reading the view: the view has two index files",
+		faultedVariant, "Fix those variants' inputs. If no variant shares the base's gap then, remove the line.")
+	s.lacks(r, "If no variant shares the base's gap, remove the line.")
+
+	s.edit(shared, "the base's input can't be judged now, and a new variant errs otherwise", func(a *archive.Archive) {
+		drop("in/calc/error")(a)
+		insert("in/calc/input-fault", "the view has no sheet/ tree\n", "gaps")(a)
+		drop("variant/unread/delete")(a)
+		insert("variant/tripled/about", "B1 triples A1, and calc errs on B1, not as the base did.\n", "variant/unread/")(a)
+		insert("variant/tripled/delete", "calc/input-fault\n", "variant/unread/")(a)
+		insert("variant/tripled/in/calc/error", "B1: unexpected \"*\"\n", "variant/unread/")(a)
+	})
+	for _, update := range []bool{true, false} {
+		r := s.run("", "ladder-input-fault", update, only)
+		s.fails(r, "calc says the input can't be judged: reading the view: the view has no sheet/ tree",
+			"gaps, line 2, marks the hypercase where it fails with the base's failure, which is:",
+			"Fix the code or the test, or give the variant a gap of its own.",
+			faultedVariant)
+	}
+	s.catInput(shared)
+	for _, sec := range s.merged(shared).Sections {
+		if strings.HasPrefix(sec.Name, "variant/unread/out/calc/") || strings.HasPrefix(sec.Name, "variant/tripled/out/calc/") {
+			t.Errorf("%s holds %s, which the update should not write", shared, sec.Name)
+		}
+	}
+
+	s.edit(shared, "a gap of unread's own marks its hypercase of calc", insert("variant/unread/gaps", "calc/go A view with two index files can't be judged. Waits on sheets#7.\n", "variant/unread/in/"))
+	r = s.run("", "ladder-input-fault", false, only)
+	s.fails(r, "and it marks none: no hand-written variant's hypercase of calc/go that the variant's own gaps don't mark fails with the base's failure.",
+		"If no variant shares the base's gap, remove the line.")
+	s.lacks(r, "some say their input can't be judged")
+	s.done()
+}
+
+// TestInputFaultStoppedVariant: a hand-written variant whose hypercase of a
+// base's variant/* line stops past a value morphism that says the
+// variant's input can't be judged counts as any stopped hypercase, and the
+// line's note advises removing the line, where fixing the input may let
+// the line mark the hypercase (#333). This records today's note.
+func TestInputFaultStoppedVariant(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "input-fault")
+	const stalled = "testdata/script/stalled.txtar"
+	s.write(stalled, []byte(`evaluate fails on A1, and its variant would share the gap, if parse could judge it.
+-- in/evaluate/errorf --
+A1 is negative
+-- gaps --
+evaluate/go A negative number is valid. Waits on sheets#3.
+variant/* evaluate/go A negative number is valid. Waits on sheets#3.
+-- variant/unparsed/about --
+parse can't judge the variant, whose view has no sheet/ tree, so evaluate stops at parse.
+-- variant/unparsed/in/parse/input-fault --
+the view has no sheet/ tree
+`), "a base whose gap its variant would share, if parse could judge it")
+	r := s.update("ladder-input-fault", "-test.run=TestCorpus/script/stalled/")
+	s.fails(r, "parse says the input can't be judged: the view has no sheet/ tree",
+		"and it marks none: no hand-written variant's hypercase of evaluate/go that the variant's own gaps don't mark fails with the base's failure.",
+		"If no variant shares the base's gap, remove the line.")
+	s.done()
+}
+
+// TestInputFaultSharedGap: a base's run that says its input can't be judged
+// tells nothing of how its hypercase fails, so a variant/* line of its gaps
+// marks each hand-written variant's hypercase by the failure the base
+// commits, as where the base's hypercase ran nothing. Where the base
+// commits none, the line's note, and the variant's, say that its input
+// can't be judged.
+func TestInputFaultSharedGap(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "input-fault")
+	const shared = "testdata/script/shared.txtar"
+	only := "-test.run=TestCorpus/script/shared/"
+	s.write(shared, []byte(`calc errs on A1, which the input doesn't state, and its variant shares the gap.
+-- in/calc/error --
+A1: unexpected "-"
+-- gaps --
+calc/go A negative number is valid. Waits on sheets#3.
+variant/* calc/go A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and calc errs on A1 as on the base.
+-- variant/doubled/in/calc/out/b.txt --
+b1 is twice a1
+`), "a base whose gap its variant shares")
+	s.passes(s.update("ladder-input-fault", only))
+	s.edit(shared, "the base's input can't be judged now, and doubled errs as the base did", func(a *archive.Archive) {
+		drop("in/calc/error")(a)
+		insert("in/calc/input-fault", "the view has no sheet/ tree\n", "gaps")(a)
+		insert("variant/doubled/delete", "calc/input-fault\n", "variant/doubled/in/")(a)
+		insert("variant/doubled/in/calc/error", "A1: unexpected \"-\"\n", "variant/doubled/in/")(a)
+	})
+	before := s.filesOf(shared)
+	for _, update := range []bool{false, true} {
+		r := s.run("", "ladder-input-fault", update, only)
+		s.fails(r, "calc says the input can't be judged: reading the view: the view has no sheet/ tree")
+		s.contains(r, "--- PASS: TestCorpus/script/shared/variant/doubled/calc")
+		s.lacks(r, "the base's failure")
+	}
+	s.sameFiles(shared, before)
+
+	// With no committed failure, the base's faulted hypercase has none for
+	// the variant/* line to match, and the line's note says why.
+	s.edit(shared, "remove the base's committed failure, as though its input never could be judged", drop("out/calc/go/failure"))
+	before = s.filesOf(shared)
+	for _, update := range []bool{false, true} {
+		r := s.run("", "ladder-input-fault", update, only)
+		s.fails(r, "calc says the input can't be judged: reading the view: the view has no sheet/ tree",
+			"and it marks none: the base's hypercase of calc/go says its input can't be judged, and commits no failure.",
+			"Fix the base's input, or remove the line.",
+			"gaps, line 2, marks the hypercase where it fails with the base's failure, and the base's hypercase says its input can't be judged, and commits none.",
+			"Fix the base's input, or give the variant a gap of its own.")
+		s.lacks(r, "ran nothing", "the base's hypercase has none")
+	}
+	s.sameFiles(shared, before)
 	s.done()
 }
 

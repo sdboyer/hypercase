@@ -1,0 +1,7 @@
+parse finds no tree it reads, and the input states malformed, the flaw parse reads, which changes nothing of that. calc errs on malformed, as it should.
+-- in/parse/input-fault --
+the view has no sheet/ tree
+-- in/calc/error --
+D1: not a number
+-- flaws --
+malformed

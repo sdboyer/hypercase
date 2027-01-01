@@ -613,6 +613,9 @@ var messageSites = map[string][]messageSite{
 		{"use", "out.t != nil", "whether the morphism's run, which has a T, failed with no text, which its fault says: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
+	"runner.verdict": {
+		{"use", "out.t != nil", "whether a run whose error says its input can't be judged has a T, whose faults notes then report: no message"},
+	},
 	"runner.outputs": {
 		{"assign", "t := out.t", "the T of the test's run, whose files the hypercase's outputs are: no message"},
 		{"use", "t != nil", "whether a test's run, which has a T, made the call: no message"},
@@ -787,6 +790,10 @@ var messageSites = map[string][]messageSite{
 		{"assign", "tt := c.state.newT(t, test.name, false)", "the test's T on the hypercase, which records what it reports: no message"},
 		{"pass", "c.state.newT", "the hypercase's Go test, which the test's T embeds: no message"},
 		{"Logf", "stack of the panic: %s", "the stack of a panic, after report gives the panic's note: a log, it fails nothing"},
+		{"Logf", "stack of the panic: %s", "the stack of a panic of a run whose error says its input can't be judged, after report gives the panic's note: a log, it fails nothing"},
+		{"Logf", "%s wrote to stdout: %s", "what a run whose error says its input can't be judged wrote to stdout, which no stdout.txt records, after report gives the fault's note: a log, it fails nothing"},
+		{"Logf", "%s wrote to stderr: %s", "what a run whose error says its input can't be judged wrote to stderr, which no stderr.txt records, after report gives the fault's note: a log, it fails nothing"},
+		{"use", "out.t != nil", "whether a run whose error says its input can't be judged has a T, whose stdout and stderr the log then gives: no message"},
 		{"use", "out.t != nil", "whether the hypercase's test ran, without which its failure is the committed one for its variants' variant/* marks: no message"},
 		{"use", "out.t != nil", "whether the test's run, which has a T, failed, whose failure the base's keeps for its variants' variant/* marks: no message"},
 	},
@@ -830,6 +837,7 @@ var messageSites = map[string][]messageSite{
 		{"Skipf", "%s: the morphism %s, on %s's path, has the committed outcome %q, in %s, %s, which records that the input stopped at %s.", "a hypercase past a file morphism whose committed outcome records that the input stopped at another morphism, which it skips: it fails nothing"},
 		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s, %s, records the morphism's outcome as %q.", "a hypercase before which the input stopped at a file morphism by its committed outcome, which it skips: it fails nothing"},
 		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism has no product for the input: it returned no product and no error.", "a hypercase before which the input stopped at a morphism with no product and no error, which it skips: it fails nothing"},
+		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism says the input can't be judged, so it has no product for the input.", "a hypercase before which the input stopped at a morphism whose error says the input can't be judged, which the morphism's own hypercase reports, and which it skips: it fails nothing"},
 		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism returned an error, so it has no product for the input, and %s, %s, records the error.", "a hypercase before which the input stopped at a morphism whose committed error matches, which it skips: it fails nothing"},
 		{"Skipf", "%s: the input stopped at %s, on %s's path, where the morphism returned an error, so it has no product for the input.", "a hypercase before which the input stopped at a morphism that returned an error no section records yet, as in an update, which it skips: it fails nothing"},
 		{"Skipf", "%s: the input stopped at %s, on %s's path, where %s, %s, records the morphism's error.", "a hypercase before which the input stopped at a file morphism by its committed error, which it skips: it fails nothing"},

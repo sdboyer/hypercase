@@ -22,6 +22,7 @@ import (
 // input view's <morphism>/:
 //
 //	<morphism>/error          returned as the error, less its final newline
+//	<morphism>/input-fault    returned as a decl.InputFault, less its final newline
 //	<morphism>/errorf         failed the hypercase with, less its final newline
 //	<morphism>/fatal          given to t.Fatal, less its final newline
 //	<morphism>/panic          panicked with, less its final newline
@@ -90,10 +91,11 @@ var writtenFrom = decl.InputsFunc(func(in fs.FS, p string) ([]decl.Range, error)
 // code that recovers around a callback has; failnow calls t.FailNow; goexit
 // calls runtime.Goexit, as the testing.TB T embeds does on FailNow; panic
 // panics; errorf fails the hypercase with its text, and then fail with no
-// message, before every other instruction; and error is the error the
-// morphism returns. cleanup logs whether t.Context is canceled, and
-// registers a cleanup that logs it again, then fails the hypercase, which
-// panics, since the morphism's run has returned.
+// message, before every other instruction; input-fault is the reason of
+// the decl.InputFault the morphism returns; and error is the error it
+// returns where it has no input-fault. cleanup logs whether t.Context is
+// canceled, and registers a cleanup that logs it again, then fails the
+// hypercase, which panics, since the morphism's run has returned.
 func steerMorphism(t *hypercase.T, name string, in fs.FS) error {
 	logRun("%s ran on %s", name, t.Archive())
 	if data, err := fs.ReadFile(in, name+"/errorf"); err == nil {
@@ -140,6 +142,9 @@ func steerMorphism(t *hypercase.T, name string, in fs.FS) error {
 	}
 	if data, err := fs.ReadFile(in, name+"/panic"); err == nil {
 		panic(strings.TrimSuffix(string(data), "\n"))
+	}
+	if data, err := fs.ReadFile(in, name+"/input-fault"); err == nil {
+		return &decl.InputFault{Err: errors.New(strings.TrimSuffix(string(data), "\n"))}
 	}
 	if data, err := fs.ReadFile(in, name+"/error"); err == nil {
 		return errors.New(strings.TrimSuffix(string(data), "\n"))
@@ -321,6 +326,34 @@ var projectRender = decl.Project{
 	},
 }
 
+// projectInputFault is projectRender with Codes, which give no code. Its
+// RenderError, Codes and Positions each log that they received the input's
+// fault, where the error holds a decl.InputFault, which hypercase never
+// gives them.
+var projectInputFault = decl.Project{
+	UpdateVar: fixtureUpdate,
+	Positions: func(in fs.FS, err error) []decl.Range {
+		logInputFault("Positions", err)
+		return steeredPositions(in, err)
+	},
+	RenderError: func(in fs.FS, err error) []byte {
+		logInputFault("RenderError", err)
+		return projectRender.RenderError(in, err)
+	},
+	Codes: func(err error) []string {
+		logInputFault("Codes", err)
+		return nil
+	},
+}
+
+// logInputFault logs that the hook received the input's fault, where err
+// holds a decl.InputFault.
+func logInputFault(hook string, err error) {
+	if f := (*decl.InputFault)(nil); errors.As(err, &f) {
+		logRun("%s received the input's fault: %v", hook, err)
+	}
+}
+
 var ladderFlaws = []any{malformed, circular, dangling}
 
 // parse2 is a copy of parse under another name.
@@ -366,11 +399,12 @@ func writing[In, Out any](l hypercase.Morphism[In, Out]) hypercase.Morphism[In, 
 
 // morphismRegistrations are step 6's declaration sets, by name.
 var morphismRegistrations = map[string]func(){
-	"ladder":          func() { ladder(project, parse, resolve, evaluate, format, calc) },
-	"ladder-shuffled": func() { ladder(project, format, calc, resolve, evaluate, parse) },
-	"ladder-mutate":   func() { ladder(project, parse, resolve, evaluate, format, calc, mutate) },
-	"ladder-render":   func() { ladder(projectRender, parse, resolve, evaluate, format, calc) },
-	"ladder-writes":   func() { ladder(project, writing(parse), resolve, evaluate, format, calc) },
+	"ladder":             func() { ladder(project, parse, resolve, evaluate, format, calc) },
+	"ladder-shuffled":    func() { ladder(project, format, calc, resolve, evaluate, parse) },
+	"ladder-mutate":      func() { ladder(project, parse, resolve, evaluate, format, calc, mutate) },
+	"ladder-render":      func() { ladder(projectRender, parse, resolve, evaluate, format, calc) },
+	"ladder-input-fault": func() { ladder(projectInputFault, parse, resolve, evaluate, format, calc) },
+	"ladder-writes":      func() { ladder(project, writing(parse), resolve, evaluate, format, calc) },
 
 	// Packages over one shared ladder: a owns the morphisms, b uses parse.
 	"ladder-a": func() { ladder(project, parse, resolve, evaluate) },

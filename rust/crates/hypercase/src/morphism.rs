@@ -54,14 +54,15 @@ pub struct Morphism<In: 'static, Out: 'static> {
     /// those `run` writes with [`T::write_file`], as a suite declares its
     /// outputs, each with a description.
     pub outputs: Vec<Output>,
-    /// Makes the product from the input. An error it returns means only
-    /// that the input has no product: it is the hypercase's error.txt, and every
-    /// test past the morphism is stopped there. Whether erring was right
-    /// is the morphism's own call, made through its T, as a suite's test
-    /// makes it. A [`T::fatal`], or any other end of its run but a return,
-    /// is a fault, as a panic is: the input has no product, and the
-    /// morphism's hypercase fails. The tests that read its product get it by
-    /// reference, read-only.
+    /// Makes the product from the input. An error it returns means only that
+    /// the input has no product: it is the hypercase's error.txt, and every
+    /// test past the morphism is stopped there. Whether erring was right is the
+    /// morphism's own call, made through its T, as a suite's test makes it. A
+    /// [`decl::InputFault`](crate::decl::InputFault) says instead that the
+    /// input can't be judged at all, which fails the hypercase. A [`T::fatal`],
+    /// or any other end of its run but a return, is a fault, as a panic is: the
+    /// input has no product, and the morphism's hypercase fails. The tests that
+    /// read its product get it by reference, read-only.
     pub run: MorphismRunFn<In, Out>,
 }
 

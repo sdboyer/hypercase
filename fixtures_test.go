@@ -60,6 +60,7 @@ var (
 //	<tree>/stdout          written to stdout
 //	<tree>/stderr          written to stderr
 //	<tree>/error           written as the error, less its final newline
+//	<tree>/input-fault     written as a decl.InputFault, wrapped, less its final newline
 //	<tree>/panic           panicked with, less its final newline
 //	<tree>/panic-deeper    panicked with, less its final newline, by
 //	                       panicDeeper, a function of its own
@@ -248,6 +249,7 @@ func steeredErrOf(t *hypercase.T) error {
 // fails the hypercase with its text, and fail-on fails it where a file that
 // out/ writes contains its text, as a perturbation's variant may where the
 // base doesn't; fail-on/<test> does so only in that test's hypercase.
+// input-fault writes a decl.InputFault of its text, wrapped, as the error.
 // concurrent fails with its text, reads circular and writes to stderr
 // from goroutines of the run's own, 1024 times in all; has asks Has of a
 // flaw named by its text, which no package registers; late fails
@@ -318,6 +320,10 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			fmt.Fprint(t.Stderr(), string(data))
 		case "error":
 			err := errors.New(text)
+			steeredErrs.Store(t, err)
+			t.WriteError(err)
+		case "input-fault":
+			err := fmt.Errorf("reading the view: %w", &decl.InputFault{Err: errors.New(text)})
 			steeredErrs.Store(t, err)
 			t.WriteError(err)
 		case "panic":
@@ -797,6 +803,7 @@ var fixturePackages = map[string][]fixturePkg{
 	"ladder":          {{".", "ladder"}},
 	"morphism-errors": {{".", "ladder"}},
 	"render":          {{".", "ladder-render"}},
+	"input-fault":     {{".", "ladder-input-fault"}},
 	"params":          {{".", "calc-only"}},
 	"two-types":       {{".", "two-types"}},
 	"shared-ladder":   {{".", "ladder-a"}, {"b", "ladder-b"}},

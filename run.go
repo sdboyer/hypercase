@@ -946,13 +946,16 @@ type anInput struct {
 	// by test, and base is the base, whose failures they match.
 	shared map[string]archive.Gap
 	base   *anInput
-	// judged records the tests whose hypercase of the input this run judged,
-	// ran each whose test ran, failures the failure of each whose test
-	// failed, panics each whose test panicked, byShared each that a
-	// variant/* line of the base's marked, and byPanic each it would have
-	// marked but that the hypercase's test panicked in this run, by test.
+	// judged records the tests whose hypercase of the input this run
+	// judged, ran each whose test ran on an input it could judge, faulted
+	// each whose run says its input can't be judged, failures the failure
+	// of each whose test failed, panics each whose test panicked, byShared
+	// each that a variant/* line of the base's marked, and byPanic each it
+	// would have marked but that the hypercase's test panicked in this run,
+	// by test.
 	judged   map[string]bool
 	ran      map[string]bool
+	faulted  map[string]bool
 	failures map[string][]byte
 	panics   map[string]bool
 	byShared map[string]bool
@@ -985,6 +988,7 @@ func (r *runner) newInput(p *plan, pc plannedArchive, id archive.InputID, about 
 		gaps:     gaps,
 		judged:   map[string]bool{},
 		ran:      map[string]bool{},
+		faulted:  map[string]bool{},
 		failures: map[string][]byte{},
 		panics:   map[string]bool{},
 		byShared: map[string]bool{},
@@ -1021,15 +1025,17 @@ func (c *anInput) gap(test string) (archive.Gap, bool) {
 	return archive.Gap{}, false
 }
 
-// mark returns the known gap that marks a test's hypercase, if any, given out,
-// the hypercase's run: the input's own, or, for a hand-written variant whose
-// own gaps don't mark the hypercase, the base's variant/* line for the test,
-// where the hypercase's test failed with the base's failure, byte for byte,
-// and didn't panic. Where the hypercase's test didn't run, out being nil or
-// holding no T, as where the input stopped before it or its probe skipped
-// it, failed or panicked, the hypercase's committed files and the base's say
-// how they failed, as hypercases.Marks reads them, so that the run, like
-// everything that reads the archive, takes the hypercase as marked.
+// mark returns the known gap that marks a test's hypercase, if any, given
+// out, the hypercase's run: the input's own, or, for a hand-written variant
+// whose own gaps don't mark the hypercase, the base's variant/* line for
+// the test, where the hypercase's test failed with the base's failure, byte
+// for byte, and didn't panic. Where the hypercase's test didn't run, out
+// being nil or holding no T, as where the input stopped before it or its
+// probe skipped it, failed or panicked, or where its run said the input
+// can't be judged, which the caller passes as nil, the hypercase's
+// committed files and the base's say how they failed, as hypercases.Marks
+// reads them, so that the run, like everything that reads the archive,
+// takes the hypercase as marked.
 func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 	if g, ok := c.gap(test); ok {
 		return g, true
@@ -1053,10 +1059,11 @@ func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 }
 
 // failure returns the input's failure on a test, and reports whether it
-// has one: what the test said where the input's hypercase's test ran in this
-// run and failed, or the failure file the input commits for the hypercase
-// where its test didn't run, as under a -run that leaves the hypercase out,
-// or where the input stopped before it or its probe said no or panicked. A
+// has one: what the test said where the input's hypercase's test ran in
+// this run and failed, or the failure file the input commits for the
+// hypercase where its test didn't run, as under a -run that leaves the
+// hypercase out, or where the input stopped before it or its probe said no
+// or panicked, or where its run said the input can't be judged. A
 // hypercase whose committed files are its run's commits its run's failure.
 func (c *anInput) failure(test string) ([]byte, bool) {
 	if c.ran[test] {
@@ -1195,9 +1202,13 @@ func (r *runner) markedNone(t *testing.T, p *plan, pc plannedArchive, base *anIn
 		switch {
 		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { return c.byPanic[name] }):
 			why, advice = fmt.Sprintf("each hand-written variant's hypercase of %s that fails with the base's failure panicked too, and the line marks no hypercase that panicked", g.Test), "Fix what panics, or give each such variant a gap of its own, and remove this one."
+		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { _, own := c.gap(name); return c.faulted[name] && !own }):
+			why, advice = fmt.Sprintf("no hand-written variant's hypercase of %s that the variant's own gaps don't mark fails with the base's failure, and some say their input can't be judged", g.Test), "Fix those variants' inputs. If no variant shares the base's gap then, remove the line."
 		case failed:
 		case !base.judged[name]:
 			why, advice = fmt.Sprintf("the base's hypercase of %s commits no failure, and this run left it out", g.Test), "Run the base's hypercase too, to learn why."
+		case base.faulted[name]:
+			why, advice = fmt.Sprintf("the base's hypercase of %s says its input can't be judged, and commits no failure", g.Test), "Fix the base's input, or remove the line."
 		case !base.ran[name]:
 			why, advice = fmt.Sprintf("the base's hypercase of %s ran nothing, and commits no failure", g.Test), "Fix what keeps the base's hypercase from running, or remove the line."
 		case base.panics[name]:
@@ -1683,6 +1694,14 @@ func (c *called) none() bool {
 	return c.panicked || c.err != nil || c.noProduct || c.fatal || c.skipped || c.misused || c.goexit
 }
 
+// inputFault reports whether the error a hypercase's test wrote, or its
+// morphism returned, says the hypercase's input can't be judged: whether a
+// *decl.InputFault is in its tree.
+func inputFault(out *called) bool {
+	var f *decl.InputFault
+	return out.err != nil && errors.As(out.err, &f)
+}
+
 // setRan records whether an input's subtest ran, under the runner's lock.
 func (r *runner) setRan(input string, ran bool) {
 	r.mu.Lock()
@@ -1767,14 +1786,22 @@ func (r *runner) runHypercase(t *testing.T, c *anInput, test *aTest, res *hyperc
 		tt := c.state.newT(t, test.name, false)
 		out = runT(tt, func(*called) { test.run(tt, in) })
 	}
-	c.ran[test.name] = out.t != nil
-	if out.t != nil && out.t.failed {
+	// A run whose input can't be judged tells nothing of how the hypercase
+	// fails: its committed files tell, as for a hypercase that ran nothing.
+	fault := inputFault(out)
+	c.faulted[test.name] = fault
+	c.ran[test.name] = out.t != nil && !fault
+	if out.t != nil && out.t.failed && !fault {
 		c.failures[test.name] = out.t.failure()
 	}
-	c.panics[test.name] = out.panicked && !out.inProbe
+	c.panics[test.name] = out.panicked && !out.inProbe && !fault
 	// A variant/* line of the base's marks the hypercase by how its test
 	// failed, which only its run tells.
-	gap, marked = c.mark(test.name, out)
+	marking := out
+	if fault {
+		marking = nil
+	}
+	gap, marked = c.mark(test.name, marking)
 	c.byShared[test.name] = marked && gap.Variants
 	markedWithFiles := cf.markedWithFiles(marked)
 	// What the update does with the hypercase, which a normal run tells once,
@@ -1794,6 +1821,27 @@ func (r *runner) runHypercase(t *testing.T, c *anInput, test *aTest, res *hyperc
 		files, unjudged, writable = maps.Clone(v.files), maps.Clone(v.unjudged), v.writable
 	} else {
 		files, unjudged, writable = r.verdict(&ns, c, test, in, from, out, nil)
+	}
+	if fault {
+		// The input can't be judged, as the verdict's note says: the
+		// hypercase has nothing to compare, and a gap that marks it changes
+		// nothing.
+		report(t, header, ns, stg)
+		if out.panicked {
+			t.Logf("stack of the panic:\n%s", out.stack)
+		}
+		// No stdout.txt or stderr.txt is checked, so the log is where
+		// what the test wrote to them shows, as a clue to what the input
+		// lacks.
+		if out.t != nil {
+			if out.t.stdout.Len() > 0 {
+				t.Logf("%s wrote to stdout:\n%s", test.name, strings.TrimSuffix(out.t.stdout.String(), "\n"))
+			}
+			if out.t.stderr.Len() > 0 {
+				t.Logf("%s wrote to stderr:\n%s", test.name, strings.TrimSuffix(out.t.stderr.String(), "\n"))
+			}
+		}
+		return
 	}
 	// A file morphism's hypercase includes its product. A fault of its jenny
 	// leaves the product uncompared: the fault comes first.
@@ -1892,12 +1940,31 @@ func (r *runner) runHypercase(t *testing.T, c *anInput, test *aTest, res *hyperc
 	res.product = product
 }
 
-// verdict is a hypercase's files, what it made and what the framework writes
-// for it, with its outcome and its inputs file, the files left unjudged,
-// and whether an update may write the hypercase, its gap aside. It adds what
-// is wrong to ns. from is the hypercase's input view, and lr the run of a file
-// morphism's hypercase, nil for any other test.
+// verdict is a hypercase's files, what it made and what the framework
+// writes for it, with its outcome and its inputs file, the files left
+// unjudged, and whether an update may write the hypercase, its gap aside.
+// It adds what is wrong to ns. from is the hypercase's input view, and lr
+// the run of a file morphism's hypercase, nil for any other test. A
+// hypercase whose error says its input can't be judged has no files,
+// whatever else its run did, and a note that says so, beside one for each
+// fault of T and for the test's panic, if it had any.
 func (r *runner) verdict(ns *notes, c *anInput, test *aTest, in any, from *origin, out *called, lr *morphismRun) (files map[string][]byte, unjudged map[string]bool, writable bool) {
+	if inputFault(out) {
+		ns.add(aboutFault, fmt.Sprintf("%s says the input can't be judged: %s", test.name, indent(strings.TrimSuffix(out.err.Error(), "\n"), "  ")), closing{"Fix the input.", claims{Nothing: true}})
+		// The faults of T and the test's panic are the code's, whatever
+		// the input. Its failure is its verdict on an input it can't
+		// judge, which says nothing, and the files it wrote come from
+		// that input, so none is checked.
+		if out.t != nil {
+			for _, f := range out.t.faults {
+				ns.add(aboutFault, f.body, closing{f.advice, claims{Nothing: true}})
+			}
+		}
+		if out.panicked {
+			ns.add(aboutFault, fmt.Sprintf("%s panicked too: %v", test.name, out.panicValue), closing{"Fix the code.", claims{Nothing: true}})
+		}
+		return map[string][]byte{}, map[string]bool{}, false
+	}
 	files, unjudged, writable = r.outputs(ns, c, test, from.view, out)
 	if o, ok := r.outcome(ns, test, in, out, files); ok {
 		files[outcomeFile] = o.Format()
@@ -2036,12 +2103,16 @@ func (r *runner) judge(ns *notes, c *anInput, test *aTest, o archive.Outcome, ou
 		if g, ok := c.shared[test.name]; ok {
 			// The base's variant/* line marks the hypercase only where it fails
 			// as the base's does.
-			if want, ok := c.base.failure(test.name); ok {
+			advice = "Fix the code or the test, or give the variant a gap of its own."
+			switch want, ok := c.base.failure(test.name); {
+			case ok:
 				msg += fmt.Sprintf("\n%s marks the hypercase where it fails with the base's failure, which is:\n  %s", c.gapAt(g), indent(strings.TrimSuffix(string(want), "\n"), "  "))
-			} else {
+			case c.base.faulted[test.name]:
+				msg += fmt.Sprintf("\n%s marks the hypercase where it fails with the base's failure, and the base's hypercase says its input can't be judged, and commits none.", c.gapAt(g))
+				advice = "Fix the base's input, or give the variant a gap of its own."
+			default:
 				msg += fmt.Sprintf("\n%s marks the hypercase where it fails with the base's failure, and the base's hypercase has none.", c.gapAt(g))
 			}
-			advice = "Fix the code or the test, or give the variant a gap of its own."
 		}
 		ns.add(aboutFault, msg, closing{advice, claims{Nothing: true}})
 	default:
@@ -2244,6 +2315,8 @@ func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b
 		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism has no product for the input: its run ended before it returned.", c.name, b.failed, test.name)
 	case c.state.runs[b.morphism].out.panicked || c.state.runs[b.morphism].out.misused:
 		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism panicked on the input.", c.name, b.failed, test.name)
+	case inputFault(c.state.runs[b.morphism].out):
+		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism says the input can't be judged, so it has no product for the input.", c.name, b.failed, test.name)
 	case !r.update && hasSection(c.a, c.outName(b.failed, errorFile)):
 		// An update's archive may be another package's to write, in its
 		// own update, which go test ./... runs at once: only a normal run
