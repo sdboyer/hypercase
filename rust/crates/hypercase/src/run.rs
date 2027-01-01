@@ -2482,6 +2482,9 @@ pub(crate) struct Called {
     /// The panic's value, as Go's %v gives it: a string payload's text, an
     /// error's, or Rust's words for any other payload.
     pub(crate) panic_value: String,
+    /// The function the panic came from, as [`panic_site`] finds it in
+    /// its backtrace: empty where it finds none. Go: panicSite.
+    pub(crate) panic_site: String,
     /// The backtrace of the panic.
     pub(crate) stack: String,
     /// The panic was the probe's.
@@ -2544,6 +2547,7 @@ pub(crate) fn call(f: impl FnOnce(&mut Called)) -> Called {
         c.panicked = true;
         c.panic_value = panic_text(&*payload);
         c.stack = STACK.with(|s| s.borrow_mut().take()).unwrap_or_default();
+        c.panic_site = panic_site(&c.stack);
     }
     c
 }
@@ -2590,12 +2594,14 @@ pub(crate) fn run_t(t: &Rc<T>, f: impl FnOnce(&T, &mut Called)) -> Called {
             if ce.panicked && !e.panicked {
                 e.panicked = true;
                 e.value = ce.value;
+                e.site = ce.site;
                 e.stack = ce.stack;
             }
         }
     }
     c.panicked = e.panicked;
     c.panic_value = e.value;
+    c.panic_site = e.site;
     c.stack = e.stack;
     c.fatal = (e.exited && ended) || ended_run;
     if c.err.is_none() {
@@ -2613,6 +2619,8 @@ struct RunEnd {
     /// Through a panic, caught.
     panicked: bool,
     value: String,
+    /// The function the panic came from, as [`panic_site`] finds it.
+    site: String,
     stack: String,
 }
 
@@ -2625,13 +2633,126 @@ fn go_run(f: impl FnOnce()) -> RunEnd {
             exited: true,
             ..RunEnd::default()
         },
-        Err(payload) => RunEnd {
-            panicked: true,
-            value: panic_text(&*payload),
-            stack: STACK.with(|s| s.borrow_mut().take()).unwrap_or_default(),
-            ..RunEnd::default()
-        },
+        Err(payload) => {
+            let stack = STACK.with(|s| s.borrow_mut().take()).unwrap_or_default();
+            RunEnd {
+                panicked: true,
+                value: panic_text(&*payload),
+                site: panic_site(&stack),
+                stack,
+                ..RunEnd::default()
+            }
+        }
     }
+}
+
+/// Names the function a panic came from, from its backtrace as
+/// `std::backtrace::Backtrace` prints it, as the panic hook of [`catching`]
+/// captures it, whatever `RUST_BACKTRACE` says: the innermost frame below
+/// std's `panicking` frames that is outside the standard library, whose
+/// crates, `std`, `core` and `alloc`, raise the panics of Rust's own
+/// operations, as an `unwrap` of `None` or an index out of bounds, from
+/// frames of their own. The name is the function's alone, as the
+/// backtrace gives it, with no file, line, address or hash, so it reads
+/// the same on every machine. A frame inlined away, as a release build
+/// may inline one, is missing from the backtrace, so a build that inlines
+/// may name another function. It returns "" where it finds no such frame,
+/// as for a panic resumed through `std::panic::resume_unwind`, which no
+/// panic hook sees. Go: panicSite, which passes over the runtime's frames.
+pub(crate) fn panic_site(stack: &str) -> String {
+    let mut below = false;
+    for line in stack.lines() {
+        // Each symbol is a line: a frame's first as `<n>: <name>`, and
+        // each further one, of a function inlined into it, as `<name>`;
+        // each may be followed by its `at <file>` line.
+        let line = line.trim_start();
+        if line.starts_with("at ") {
+            continue;
+        }
+        let name = match line.split_once(": ") {
+            Some((n, name)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => name,
+            _ => line,
+        };
+        if name.starts_with("std::panicking::") {
+            below = true;
+        } else if below && !in_std(name) {
+            return name.to_owned();
+        }
+    }
+    String::new()
+}
+
+/// Whether a function, named as a backtrace names it, is the standard
+/// library's, or a part of the panic runtime with no path: `__rustc::`'s,
+/// or one the backtrace couldn't name. A method of an impl of a trait,
+/// `<Type as Trait>::method`, is the standard library's where the trait is
+/// and its type is too; a method of an inherent impl, `<Type>::method`,
+/// where its type is. A primitive, a slice or an array, or any type named
+/// with no path, is the standard library's, which alone defines inherent
+/// impls on them.
+fn in_std(name: &str) -> bool {
+    if name == "<unknown>" || name.starts_with("__rustc::") {
+        return true;
+    }
+    let Some(inner) = name.strip_prefix('<') else {
+        return std_path(name);
+    };
+    let mut depth = 0usize;
+    let mut prev = ' ';
+    for (i, c) in inner.char_indices() {
+        match c {
+            '<' => depth += 1,
+            '>' if prev == '-' => {}
+            '>' if depth == 0 => return std_type(&inner[..i]),
+            '>' => depth -= 1,
+            ' ' if depth == 0 && inner[i..].starts_with(" as ") => {
+                let (ty, tr) = (&inner[..i], &inner[i + " as ".len()..]);
+                return std_path(tr) && std_type(ty);
+            }
+            _ => {}
+        }
+        prev = c;
+    }
+    false
+}
+
+/// Whether a type is the standard library's: one of its crates' types, or
+/// one named with no path, as a primitive, a slice or an array is.
+fn std_type(ty: &str) -> bool {
+    std_path(ty) || !path_of(ty).contains("::")
+}
+
+/// Whether a path names an item of the standard library's crates.
+fn std_path(p: &str) -> bool {
+    let p = path_of(p);
+    ["std::", "core::", "alloc::"]
+        .iter()
+        .any(|c| p.starts_with(c))
+}
+
+/// A type's path, less the references, pointers, `dyn` and brackets
+/// before it.
+fn path_of(mut ty: &str) -> &str {
+    loop {
+        let before = ty;
+        for prefix in ["&", "mut ", "*const ", "*mut ", "dyn ", "[", "("] {
+            ty = ty.strip_prefix(prefix).unwrap_or(ty);
+        }
+        if ty == before {
+            return ty;
+        }
+    }
+}
+
+/// A panicked case's error.txt: the panic's value, as Go's %v gives it,
+/// then the function it came from, on a line of its own, as
+/// `in <function>`, where [`panic_site`] found one. Go: panicError.
+fn panic_error(out: &Called) -> Vec<u8> {
+    let mut data = format!("{}\n", out.panic_value);
+    if !out.panic_site.is_empty() {
+        data.push_str(&format!("in {}\n", out.panic_site));
+    }
+    data.into_bytes()
 }
 
 /// A panic's value, as Go's %v gives a recovered value.
@@ -3931,10 +4052,7 @@ impl Runner {
             }
         }
         if out.panicked {
-            files.insert(
-                ERROR_FILE.to_owned(),
-                format!("{}\n", out.panic_value).into_bytes(),
-            );
+            files.insert(ERROR_FILE.to_owned(), panic_error(out));
         } else if let Some(err) = &out.err {
             let (data, ok) = self.render(hooks, ns, test, view, &**err);
             files.insert(ERROR_FILE.to_owned(), data);
@@ -4460,5 +4578,216 @@ mod tests {
             assert!(ok && ns.is_empty(), "{err}: no RenderError fails no case");
             assert_eq!(String::from_utf8(data).unwrap(), want);
         }
+    }
+
+    // The functions panic_site_names_the_function panics in, each named
+    // for where its panic comes from.
+
+    struct Evaluator {
+        cells: BTreeMap<String, i32>,
+    }
+
+    struct Resolver {
+        names: BTreeMap<String, i32>,
+    }
+
+    impl Evaluator {
+        /// Unwraps a lookup of a cell there is none of: the panic of
+        /// [`Resolver::resolve`], from another function.
+        fn eval(&self, cell: &str) -> i32 {
+            *self.cells.get(cell).unwrap()
+        }
+    }
+
+    impl Resolver {
+        /// Unwraps a lookup of a name there is none of.
+        fn resolve(&self, name: &str) -> i32 {
+            *self.names.get(name).unwrap()
+        }
+    }
+
+    /// Panics with a value of its own.
+    fn explicit() {
+        panic!("a cycle through A1")
+    }
+
+    /// Indexes past its array's end, a panic core raises.
+    fn indexed(i: usize) -> i32 {
+        [1, 2][i]
+    }
+
+    /// Borrows a RefCell twice, a panic core raises.
+    fn borrowed() {
+        let cell = RefCell::new(1);
+        let _first = cell.borrow_mut();
+        let _second = cell.borrow_mut();
+    }
+
+    /// Assigns to an index of a JSON object, a panic serde_json raises.
+    fn assigned() {
+        let mut v = serde_json::json!({});
+        v[0] = serde_json::Value::Null;
+    }
+
+    /// Catches the panic of [`explicit`], then panics again, with its
+    /// value.
+    fn repanicked() {
+        if let Err(p) = panic::catch_unwind(explicit) {
+            panic!("{}", panic_text(&*p));
+        }
+    }
+
+    /// Resumes a panic, which no panic hook sees.
+    fn resumed() {
+        panic::resume_unwind(Box::new("resumed"));
+    }
+
+    /// A caught panic records the function it came from, by name alone,
+    /// the innermost frame outside the standard library: core's own
+    /// frames, which raise an `unwrap` of `None`, an index out of bounds or
+    /// a RefCell borrowed twice, are passed over, and a panic raised in a
+    /// dependency, as serde_json raises one, names the dependency's
+    /// function. Two panics of one value, from two functions, differ by it.
+    /// A panic resumed with no hook to see it names none. A panic in a
+    /// test's run records it as a call does. Go: TestPanicSite.
+    #[test]
+    fn panic_site_names_the_function() {
+        const M: &str = "hypercase::run::tests::";
+        let cases: Vec<(&str, fn(), String)> = vec![
+            (
+                "unwrap in eval",
+                || {
+                    Evaluator {
+                        cells: BTreeMap::new(),
+                    }
+                    .eval("A1");
+                },
+                format!("<{M}Evaluator>::eval"),
+            ),
+            (
+                "unwrap in resolve",
+                || {
+                    Resolver {
+                        names: BTreeMap::new(),
+                    }
+                    .resolve("total");
+                },
+                format!("<{M}Resolver>::resolve"),
+            ),
+            ("explicit", explicit, format!("{M}explicit")),
+            (
+                "index out of bounds",
+                || {
+                    indexed(std::hint::black_box(2));
+                },
+                format!("{M}indexed"),
+            ),
+            ("borrowed twice", borrowed, format!("{M}borrowed")),
+            (
+                "in a dependency",
+                assigned,
+                "<usize as serde_json::value::index::Index>::index_or_insert".to_owned(),
+            ),
+            (
+                "panicked again, after a catch",
+                repanicked,
+                format!("{M}repanicked"),
+            ),
+            ("resumed", resumed, String::new()),
+        ];
+        for (name, f, site) in cases {
+            let c = call(|_| f());
+            assert!(c.panicked, "{name}: call panicked");
+            assert_eq!(c.panic_site, site, "{name}: call");
+            let e = go_run(f);
+            assert!(e.panicked, "{name}: go_run panicked");
+            assert_eq!(e.site, site, "{name}: go_run");
+        }
+    }
+
+    /// The site is read from a backtrace as std prints it: past the
+    /// panic hook's own frames, above std's panicking, and past each
+    /// frame of the standard library, the panic runtime's and one with no
+    /// name, whether a frame's first symbol or one inlined into it.
+    #[test]
+    fn panic_site_reads_a_backtrace() {
+        let stack = "   0: <std::backtrace::Backtrace>::create
+             at /rustc/0/library/std/src/backtrace.rs:331:13
+   1: sheets::hook::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: __rustc::rust_begin_unwind
+   4: core::panicking::panic_fmt
+   5: <unknown>
+   6: core::option::unwrap_failed
+      <core::option::Option<i32>>::unwrap
+             at /rustc/0/library/core/src/option.rs:1010:21
+      <sheets::Evaluator>::eval
+             at ./src/eval.rs:10:5
+   7: sheets::main
+";
+        assert_eq!(panic_site(stack), "<sheets::Evaluator>::eval");
+        assert_eq!(panic_site(""), "");
+        assert_eq!(panic_site("   0: sheets::main\n"), "", "no panicking frame");
+    }
+
+    /// A function is the standard library's by its crate; a method of a
+    /// trait's impl, by its trait and its type; a method of an inherent
+    /// impl, by its type.
+    #[test]
+    fn in_std_by_crate_trait_and_type() {
+        for (name, want) in [
+            ("core::panicking::panic_fmt", true),
+            ("std::panicking::begin_panic::<&str>", true),
+            ("alloc::raw_vec::capacity_overflow", true),
+            ("__rustc::rust_begin_unwind", true),
+            ("<unknown>", true),
+            ("<core::option::Option<i32>>::unwrap", true),
+            ("<[u8]>::repeat", true),
+            ("<str>::repeat", true),
+            ("<dyn core::any::Any>::downcast_ref::<i32>", true),
+            ("<dyn sheets::Sheet>::cells", false),
+            (
+                "<usize as core::slice::index::SliceIndex<[i32]>>::index",
+                true,
+            ),
+            ("<[i32; 2] as core::ops::index::Index<usize>>::index", true),
+            (
+                "<&mut [i32] as core::ops::index::Index<usize>>::index",
+                true,
+            ),
+            (
+                "<fn() -> u8 as core::ops::function::FnOnce<()>>::call_once",
+                true,
+            ),
+            (
+                "<alloc::vec::Vec<i32> as core::ops::index::Index<usize>>::index",
+                true,
+            ),
+            ("sheets::eval", false),
+            ("sheets::eval::{closure#0}", false),
+            ("<sheets::Evaluator>::eval", false),
+            ("<sheets::Cell as core::fmt::Display>::fmt", false),
+            ("<alloc::string::String as sheets::Parse>::parse", false),
+            (
+                "<usize as serde_json::value::index::Index>::index_or_insert",
+                false,
+            ),
+        ] {
+            assert_eq!(in_std(name), want, "{name}");
+        }
+    }
+
+    /// A panicked case's error.txt is the panic's value, then the function
+    /// it came from, on a line of its own; with no function found, the
+    /// value alone. Go: TestPanicError.
+    #[test]
+    fn error_txt_of_a_panic_names_its_function() {
+        let out = call(|_| explicit());
+        assert_eq!(
+            String::from_utf8(panic_error(&out)).unwrap(),
+            "a cycle through A1\nin hypercase::run::tests::explicit\n"
+        );
+        let out = call(|_| resumed());
+        assert_eq!(String::from_utf8(panic_error(&out)).unwrap(), "resumed\n");
     }
 }

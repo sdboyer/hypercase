@@ -303,7 +303,7 @@ func TestPanicIsNeverExpected(t *testing.T) {
 	s.write("testdata/script/loop.txtar", []byte(marked), "mark the case as a known gap")
 	s.passes(s.update("judged"))
 	s.catInput("testdata/script/loop.txtar")
-	s.bytesAre(harnessDir(".")+"script/loop.hypercase/out/echo/error.txt", "stack overflow\n")
+	s.bytesAre(harnessDir(".")+"script/loop.hypercase/out/echo/error.txt", "stack overflow\nin github.com/sdboyer/hypercase_test.runSteered\n")
 	s.passes(s.normal("judged"))
 	s.done()
 }

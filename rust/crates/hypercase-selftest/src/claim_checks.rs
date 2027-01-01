@@ -403,9 +403,11 @@ fn panic(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
             u.case.fate
         ));
     };
-    if got != format!("{v}\n") {
+    // The panic's value, then the function it came from: the probe's.
+    let site = std::any::type_name_of_val(&crate::fixtures::steered_probe);
+    if got != format!("{v}\nin {site}\n") {
         return u.verdict(format!(
-            "the closing says the update writes the panic {v:?} in error.txt, and the archive has {got:?}"
+            "the closing says the update writes the panic {v:?}, from {site}, in error.txt, and the archive has {got:?}"
         ));
     }
     u.holds()

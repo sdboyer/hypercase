@@ -111,6 +111,7 @@ A1 6
 echo/go The probe reads every cell. Waits on sheets#13.
 $ cat testdata/hypercase/go/_top/script/panics.hypercase/out/echo/error.txt
 probe overflow
+in github.com/sdboyer/hypercase_test.steeredProbe
 $ cat testdata/hypercase/go/_top/script/panics.hypercase/out/echo/inputs
 error.txt
 $ cat testdata/hypercase/go/_top/script/panics.hypercase/out/echo/outcome

@@ -139,7 +139,7 @@ fn test_probes() {
         s.cat_input("testdata/script/panics.txtar");
         s.bytes_are(
             &format!("{}script/panics.hypercase/out/echo/error.txt", rust_harness(".")),
-            "probe overflow\n",
+            "probe overflow\nin hypercase_selftest::fixtures::steered_probe\n",
         );
         let r = s.normal("probe", &[]);
         s.result(&r, "script/panics/echo", Status::Pass);

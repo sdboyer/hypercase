@@ -1438,6 +1438,7 @@ type called struct {
 	err        error // the error the test wrote, or a morphism returned
 	panicked   bool
 	panicValue any
+	panicSite  string // the function the panic came from, as panicSite finds it
 	stack      []byte
 	inProbe    bool // the panic was the probe's
 	noProduct  bool // a morphism returned neither a product nor an error
@@ -1457,7 +1458,7 @@ func call(fn func(c *called)) (c *called) {
 			return
 		}
 		if v := recover(); v != nil {
-			c.panicked, c.panicValue, c.stack = true, v, debug.Stack()
+			c.panicked, c.panicValue, c.panicSite, c.stack = true, v, panicSite(), debug.Stack()
 		}
 	}()
 	fn(c)
@@ -1514,11 +1515,11 @@ func runT(t *T, fn func(c *called)) *called {
 		t.mu.Unlock()
 		e.misused = e.misused || ce.misused
 		if ce.panicked && !e.panicked {
-			e.panicked, e.value, e.stack = true, ce.value, ce.stack
+			e.panicked, e.value, e.site, e.stack = true, ce.value, ce.site, ce.stack
 		}
 	}
 	c.misused = e.misused
-	c.panicked, c.panicValue, c.stack = e.panicked, e.value, e.stack
+	c.panicked, c.panicValue, c.panicSite, c.stack = e.panicked, e.value, e.site, e.stack
 	if e.exited {
 		switch ended {
 		case endedFatal:
@@ -1555,6 +1556,7 @@ type runEnd struct {
 	misused  bool // through the panic of T.Run or T.Parallel
 	panicked bool // through another panic, recovered
 	value    any
+	site     string // the function the panic came from, as panicSite finds it
 	stack    []byte
 }
 
@@ -1575,7 +1577,7 @@ func goRun(fn func()) (e runEnd) {
 			case misuse:
 				e.misused = true
 			default:
-				e.panicked, e.value, e.stack = true, v, debug.Stack()
+				e.panicked, e.value, e.site, e.stack = true, v, panicSite(), debug.Stack()
 			}
 		}()
 		fn()
@@ -1583,6 +1585,51 @@ func goRun(fn func()) (e runEnd) {
 	}()
 	<-done
 	return e
+}
+
+// panicSite names the function a panic came from: the innermost frame
+// below the runtime's gopanic that is outside the runtime, which raises
+// the panics of Go's own operations, as a nil pointer's dereference or an
+// index out of range, from frames of its own. It is called from the
+// deferred function that recovers the panic, while the panicking frames
+// are still on the stack. The name is the function's alone, with no file,
+// line or address, so it reads the same on every machine, and an inlined
+// function is named as if it weren't. It returns "" where it finds no
+// such frame.
+func panicSite() string {
+	pcs := make([]uintptr, 64)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(1, pcs)])
+	below := false
+	for {
+		f, more := frames.Next()
+		switch {
+		case f.Function == "runtime.gopanic":
+			below = true
+		case below && f.Function != "" && !inRuntime(f.Function):
+			return f.Function
+		}
+		if !more {
+			return ""
+		}
+	}
+}
+
+// inRuntime reports whether a function, named as runtime.Frame names it,
+// is the runtime's: of the package runtime, or of one of the runtime's
+// internal packages, under internal/runtime/.
+func inRuntime(function string) bool {
+	return strings.HasPrefix(function, "runtime.") || strings.HasPrefix(function, "internal/runtime/")
+}
+
+// panicError is a panicked case's error.txt: the panic's value, as %v
+// gives it, then the function it came from, on a line of its own, as
+// "in <function>", where panicSite found one.
+func panicError(out *called) []byte {
+	data := fmt.Appendf(nil, "%v\n", out.panicValue)
+	if out.panicSite != "" {
+		data = fmt.Appendf(data, "in %s\n", out.panicSite)
+	}
+	return data
 }
 
 // none reports whether a morphism's run left no product: it panicked,
@@ -2374,7 +2421,7 @@ func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *ca
 	}
 	switch {
 	case out.panicked:
-		files[errorFile] = fmt.Appendf(nil, "%v\n", out.panicValue)
+		files[errorFile] = panicError(out)
 	case out.err != nil:
 		data, ok := r.render(ns, test, view, out.err)
 		files[errorFile] = data

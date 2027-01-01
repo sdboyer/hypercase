@@ -11,7 +11,7 @@
 mod common;
 
 use common::*;
-use hypercase_selftest::sandbox::{insert, rust_harness, set};
+use hypercase_selftest::sandbox::{drop_sections, insert, rust_harness, set};
 
 #[test]
 fn test_matching_golden_passes() {
@@ -144,7 +144,8 @@ fn test_panic_fails_its_case() {
         );
         s.same("testdata/script/boom.txtar", &boom);
         // Marked as a known gap, the case is written: its error.txt is the
-        // panic's value, with no stack, the same from any process.
+        // panic's value, then the function it came from, with no stack, the
+        // same from any process.
         let mut marked = boom;
         marked.extend_from_slice(
             b"-- gaps --\necho/rust Panics on a panic tree. Waits on sheets#9.\n",
@@ -158,10 +159,8 @@ fn test_panic_fails_its_case() {
         s.passes(&r);
         s.cat_input("testdata/script/boom.txtar");
         let boom_dir = format!("{}script/boom.hypercase", rust_harness("."));
-        s.bytes_are(
-            &format!("{boom_dir}/out/echo/error.txt"),
-            "index out of range\n",
-        );
+        const RECORDED: &str = "index out of range\nin hypercase_selftest::fixtures::run_steered\n";
+        s.bytes_are(&format!("{boom_dir}/out/echo/error.txt"), RECORDED);
         let mut again = sandbox("TestPanicFailsItsCase", "panic");
         again.write(
             "testdata/script/boom.txtar",
@@ -178,6 +177,25 @@ fn test_panic_fails_its_case() {
         again.finish();
         let r = s.normal("echo", &[]);
         s.passes(&r);
+        // The same value, panicked from another function: error.txt
+        // differs, and the gap fails, in a normal run and in the update,
+        // which leaves the file as it was.
+        s.edit(
+            "testdata/script/boom.txtar",
+            "move the panic to another function",
+            |a| {
+                drop_sections("in/do/panic")(a);
+                insert("in/do/panic-deeper", "index out of range\n", "gaps")(a);
+            },
+        );
+        let moved = "Its committed files record today's behavior, and the run now produces different ones:\nout/echo/error.txt differs (-committed +got):\n  index out of range\n- in hypercase_selftest::fixtures::run_steered\n+ in hypercase_selftest::fixtures::panic_deeper";
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &[moved]);
+        s.result(&r, "script/boom/echo", Status::Fail);
+        let r = s.update("echo", &[]);
+        s.fails(&r, &[moved]);
+        s.result(&r, "script/boom/echo", Status::Fail);
+        s.bytes_are(&format!("{boom_dir}/out/echo/error.txt"), RECORDED);
         s.done();
     });
 }

@@ -546,7 +546,7 @@ fn test_panic_is_never_expected() {
         s.cat_input("testdata/script/loop.txtar");
         s.bytes_are(
             &format!("{}script/loop.hypercase/out/echo/error.txt", rust_harness(".")),
-            "stack overflow\n",
+            "stack overflow\nin hypercase_selftest::fixtures::run_steered\n",
         );
         let r = s.normal("judged", &[]);
         s.passes(&r);

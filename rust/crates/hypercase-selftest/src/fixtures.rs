@@ -165,6 +165,8 @@ pub fn later_type() -> Type<Later> {
 /// <tree>/stderr          written to stderr
 /// <tree>/error           written as the error, less its final newline
 /// <tree>/panic           panicked with, less its final newline
+/// <tree>/panic-deeper    panicked with, less its final newline, by
+///                        panic_deeper, a function of its own
 /// <tree>/fatal           given to t.fatal, which ends the run
 /// <tree>/errorf          given to t.error, less its final newline
 /// <tree>/fail            calls t.fail, which gives no text
@@ -507,6 +509,7 @@ pub fn run_steered(t: &T, tree: &str, input: &View) {
                 t.write_error(text);
             }
             "panic" => panic!("{text}"),
+            "panic-deeper" => panic_deeper(&text),
             "fatal" => t.fatal(text),
             "errorf" => t.error(text),
             "fail" => t.fail(),
@@ -588,6 +591,12 @@ pub fn run_steered(t: &T, tree: &str, input: &View) {
             }
         }
     }
+}
+
+/// Panics with `text`, from a function other than [`run_steered`], as a
+/// panic that moved to another function would. Go: panicDeeper.
+pub fn panic_deeper(text: &str) -> ! {
+    panic!("{text}")
 }
 
 /// Whether `data` holds `what`. Go: bytes.Contains.

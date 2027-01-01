@@ -562,13 +562,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        2038,
+        2039,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        756,
+        757,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -928,6 +928,37 @@ pub const RULES: &[Rule] = &[
         to: fixtures::chain::UNPACKED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 2,
+    },
+    // The functions the fixtures panic in, as a panicked case's error.txt
+    // names them: in the transcripts, and in the committed files of a
+    // known gap, whose packed file gives each file's length.
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "github.com/sdboyer/hypercase_test.runSteered",
+        to: "hypercase_selftest::fixtures::run_steered",
+        why: PANIC_SITE,
+        fires: 5,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "github.com/sdboyer/hypercase_test.steeredProbe",
+        to: "hypercase_selftest::fixtures::steered_probe",
+        why: PANIC_SITE,
+        fires: 4,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "github.com/sdboyer/hypercase_test.panicDeeper",
+        to: "hypercase_selftest::fixtures::panic_deeper",
+        why: PANIC_SITE,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/fixtures/morphism-errors/",
+        from: "== out/parse/error.txt 63 ==\nparse: boom\nin github.com/sdboyer/hypercase_test.steerMorphism\n",
+        to: "== out/parse/error.txt 71 ==\nparse: boom\nin hypercase_selftest::fixtures::morphisms::steer_morphism\n",
+        why: PANIC_SITE,
+        fires: 1,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1742,7 +1773,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 387,
+        fires: 389,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -2882,6 +2913,8 @@ const RAW_INPUT_NAME: &str = "a registry spells the raw input view raw in every 
 const RAW_VIEW_PATH: &str = "hypercase::archive::fs::View";
 
 /// Why a rule spells a type as Rust does.
+const PANIC_SITE: &str = "a panicked case's error.txt names the function the panic came from as each language names a function: Go's by its package's import path and its name, Rust's by its module path, as its backtrace gives it";
+
 const SPELLING: &str = "a registry records a type by its spelling, as its language writes it, and by its path, and a disagreement names it by both: Rust's spelling shortens each path in std::any::type_name's to its last module and the type's name, where Go's is reflect.Type's String, which names the type's package by its name";
 
 /// Why a rule spells a stage as Rust does.
