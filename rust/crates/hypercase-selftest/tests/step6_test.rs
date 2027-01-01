@@ -357,12 +357,11 @@ fn test_render_error() {
 /// render_error, codes and positions never receive the error, and the
 /// test's verdict on it, as whether it states a flaw, isn't reported: each
 /// test here fails on an error where the input states no flaw it reads.
-/// Nor are the files it wrote checked. What is the code's fault is
-/// reported: each fault of T, and the test's panic. A reason of more than
-/// one line is indented under the note's first. The update writes nothing
-/// for the case, and the cases past the morphism stop there, as on any
-/// error. A faulted case's committed files stay as they are, and no note
-/// names them.
+/// Nor are the files it wrote checked. The faults T records and the test's
+/// panic are reported. A reason of more than one line is indented under
+/// the note's first. The update writes nothing for the case, and the cases
+/// past the morphism stop there, for the fault. A faulted case's committed
+/// files stay as they are, and no note names them.
 #[test]
 fn test_input_fault() {
     run("TestInputFault", || {
@@ -406,7 +405,7 @@ fn test_input_fault() {
             for a in ["parse-fault", "flawed-fault", "gapped-fault"] {
                 s.contains(
                     &r,
-                    &[&format!("script/{a}: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.")],
+                    &[&format!("script/{a}: the input stopped at parse, on evaluate's path, where the morphism says the input can't be judged, so it has no product for the input.")],
                 );
             }
             s.contains(&r, &["stack of the panic:"]);
@@ -445,13 +444,20 @@ fn test_input_fault() {
             &[],
         );
 
-        // A committed outcome from before the fault stays, and no note names
-        // it: once the input is fixed, the case is judged against it.
+        // Files committed from before the fault stay, and no note names
+        // them: once the input is fixed, the case is judged against them.
+        // The cases past parse stop for the fault, not for the committed
+        // error.
         let parse_fault = "testdata/script/parse-fault.txtar";
         s.edit(
             parse_fault,
             "commit an outcome for parse's case, as a run before the fault wrote it",
             insert("out/parse/rust/outcome", "passed\n", ""),
+        );
+        s.edit(
+            parse_fault,
+            "commit an error for parse's case, as a run before the fault wrote it",
+            insert("out/parse/rust/error.txt", "A1: unexpected \"-\"\n", ""),
         );
         let before = s.files_of(parse_fault);
         for update in [false, true] {
@@ -463,7 +469,14 @@ fn test_input_fault() {
                     no_tree,
                 ],
             );
-            s.lacks(&r, &["out/parse/outcome"]);
+            s.contains(
+                &r,
+                &["script/parse-fault: the input stopped at parse, on evaluate's path, where the morphism says the input can't be judged, so it has no product for the input."],
+            );
+            s.lacks(
+                &r,
+                &["out/parse/outcome", "out/parse/error.txt", "records the error"],
+            );
         }
         s.same_files(parse_fault, &before);
         s.done();
@@ -473,7 +486,8 @@ fn test_input_fault() {
 /// A base's run that says its input can't be judged tells nothing of how
 /// its case fails, so a `variant/*` line of its gaps marks each
 /// hand-written variant's case by the failure the base commits, as where
-/// the base's case ran nothing.
+/// the base's case ran nothing. Where the base commits none, the line's
+/// note says that its input can't be judged.
 #[test]
 fn test_input_fault_shared_gap() {
     run("TestInputFaultSharedGap", || {
@@ -520,6 +534,28 @@ b1 is twice a1
             );
             s.result(&r, "script/shared/variant/doubled/calc", Status::Pass);
             s.lacks(&r, &["the base's failure"]);
+        }
+        s.same_files(shared, &before);
+
+        // With no committed failure, the base's faulted case has none for
+        // the variant/* line to match, and the line's note says why.
+        s.edit(
+            shared,
+            "remove the base's committed failure, as though its input never could be judged",
+            drop_sections("out/calc/rust/failure"),
+        );
+        let before = s.files_of(shared);
+        for update in [false, true] {
+            let r = s.run("", "ladder-input-fault", update, &only);
+            s.fails(
+                &r,
+                &[
+                    "calc says the input can't be judged: reading the view: the view has no sheet/ tree",
+                    "and it marks none: the base's case of calc/rust says its input can't be judged, and commits no failure.",
+                    "Fix the base's input, or remove the line.",
+                ],
+            );
+            s.lacks(&r, &["ran nothing"]);
         }
         s.same_files(shared, &before);
         s.done();

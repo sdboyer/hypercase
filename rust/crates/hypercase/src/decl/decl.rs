@@ -34,7 +34,15 @@ pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 /// such as a call of `has` with no flaw, and a panic are reported beside
 /// it. The test's failure and the files it wrote aren't checked: they come
 /// from an input that can't be judged. The project's `render_error`,
-/// `codes` and `positions` never receive it. Go: InputFault.
+/// `codes` and `positions` never receive it.
+///
+/// An error that joins one with other errors, as jenny's error can, is the
+/// input's fault as a whole: the note quotes all their text, and none of
+/// them is rendered. Past a value morphism that returns one, the cases
+/// stop, as past any error. Past a file morphism, they read the product the
+/// input commits, and an update writes nothing for them. The files a
+/// faulted case commits stay as they are, and the cases and checks that
+/// read them go on reading them until the input is fixed. Go: InputFault.
 ///
 /// ```
 /// use hypercase::decl::InputFault;

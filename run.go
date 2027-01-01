@@ -947,13 +947,15 @@ type anInput struct {
 	shared map[string]archive.Gap
 	base   *anInput
 	// judged records the tests whose case of the input this run judged,
-	// ran each whose test ran on an input it could judge, failures the
-	// failure of each whose test failed, panics each whose test panicked,
-	// byShared each that a variant/* line of the base's marked, and
-	// byPanic each it would have marked but that the case's test panicked
-	// in this run, by test.
+	// ran each whose test ran on an input it could judge, faulted each
+	// whose run says its input can't be judged, failures the failure of
+	// each whose test failed, panics each whose test panicked, byShared
+	// each that a variant/* line of the base's marked, and byPanic each it
+	// would have marked but that the case's test panicked in this run, by
+	// test.
 	judged   map[string]bool
 	ran      map[string]bool
+	faulted  map[string]bool
 	failures map[string][]byte
 	panics   map[string]bool
 	byShared map[string]bool
@@ -986,6 +988,7 @@ func (r *runner) newInput(p *plan, pc plannedArchive, id archive.InputID, about 
 		gaps:     gaps,
 		judged:   map[string]bool{},
 		ran:      map[string]bool{},
+		faulted:  map[string]bool{},
 		failures: map[string][]byte{},
 		panics:   map[string]bool{},
 		byShared: map[string]bool{},
@@ -1201,6 +1204,8 @@ func (r *runner) markedNone(t *testing.T, p *plan, pc plannedArchive, base *anIn
 		case failed:
 		case !base.judged[name]:
 			why, advice = fmt.Sprintf("the base's case of %s commits no failure, and this run left it out", g.Test), "Run the base's case too, to learn why."
+		case base.faulted[name]:
+			why, advice = fmt.Sprintf("the base's case of %s says its input can't be judged, and commits no failure", g.Test), "Fix the base's input, or remove the line."
 		case !base.ran[name]:
 			why, advice = fmt.Sprintf("the base's case of %s ran nothing, and commits no failure", g.Test), "Fix what keeps the base's case from running, or remove the line."
 		case base.panics[name]:
@@ -1691,6 +1696,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	// A run whose input can't be judged tells nothing of how the case
 	// fails: its committed files tell, as for a case that ran nothing.
 	fault := inputFault(out)
+	c.faulted[test.name] = fault
 	c.ran[test.name] = out.t != nil && !fault
 	if out.t != nil && out.t.failed && !fault {
 		c.failures[test.name] = out.t.failure()
@@ -2200,6 +2206,8 @@ func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b
 		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism has no product for the input: its run ended before it returned.", c.name, b.failed, test.name)
 	case c.state.runs[b.morphism].out.panicked || c.state.runs[b.morphism].out.misused:
 		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism panicked on the input.", c.name, b.failed, test.name)
+	case inputFault(c.state.runs[b.morphism].out):
+		t.Skipf("%s: the input stopped at %s, on %s's path, where the morphism says the input can't be judged, so it has no product for the input.", c.name, b.failed, test.name)
 	case !r.update && hasSection(c.a, c.outName(b.failed, errorFile)):
 		// An update's archive may be another package's to write, in its
 		// own update, which go test ./... runs at once: only a normal run

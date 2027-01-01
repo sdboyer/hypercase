@@ -236,11 +236,11 @@ func TestRenderError(t *testing.T) {
 // project's RenderError, Codes and Positions never receive the error, and
 // the test's verdict on it, as whether it states a flaw, isn't reported:
 // each test here fails on an error where the input states no flaw it reads.
-// Nor are the files it wrote checked. What is the code's fault is reported:
-// each fault of T, and the test's panic. A reason of more than one line is
-// indented under the note's first. The update writes nothing for the case,
-// and the cases past the morphism stop there, as on any error. A faulted
-// case's committed files stay as they are, and no note names them.
+// Nor are the files it wrote checked. The faults T records and the test's
+// panic are reported. A reason of more than one line is indented under the
+// note's first. The update writes nothing for the case, and the cases past
+// the morphism stop there, for the fault. A faulted case's committed files
+// stay as they are, and no note names them.
 func TestInputFault(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "input-fault")
@@ -267,7 +267,7 @@ func TestInputFault(t *testing.T) {
 		}
 		s.lacks(r, "The project's", "received the input's fault", "failed", "gaps, line 1, marks the case", "a name the framework owns")
 		for _, a := range []string{"parse-fault", "flawed-fault", "gapped-fault"} {
-			s.contains(r, "script/"+a+": the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.")
+			s.contains(r, "script/"+a+": the input stopped at parse, on evaluate's path, where the morphism says the input can't be judged, so it has no product for the input.")
 		}
 		s.contains(r, "--- PASS: TestCorpus/script/parse-fault/calc", "--- PASS: TestCorpus/script/flawed-fault/calc", "--- PASS: TestCorpus/script/calc-fault/parse", "stack of the panic:")
 	}
@@ -287,15 +287,18 @@ func TestInputFault(t *testing.T) {
 		"out/evaluate/go/outcome": "stopped parse\n",
 	})
 
-	// A committed outcome from before the fault stays, and no note names
-	// it: once the input is fixed, the case is judged against it.
+	// Files committed from before the fault stay, and no note names them:
+	// once the input is fixed, the case is judged against them. The cases
+	// past parse stop for the fault, not for the committed error.
 	const parseFault = "testdata/script/parse-fault.txtar"
 	s.edit(parseFault, "commit an outcome for parse's case, as a run before the fault wrote it", insert("out/parse/go/outcome", "passed\n", ""))
+	s.edit(parseFault, "commit an error for parse's case, as a run before the fault wrote it", insert("out/parse/go/error.txt", "A1: unexpected \"-\"\n", ""))
 	before := s.filesOf(parseFault)
 	for _, update := range []bool{false, true} {
 		r := s.run("", "ladder-input-fault", update)
 		s.fails(r, "script/parse-fault: parse finds no tree it reads, which no flaw states.", noTree)
-		s.lacks(r, "out/parse/outcome")
+		s.contains(r, "script/parse-fault: the input stopped at parse, on evaluate's path, where the morphism says the input can't be judged, so it has no product for the input.")
+		s.lacks(r, "out/parse/outcome", "out/parse/error.txt", "records the error")
 	}
 	s.sameFiles(parseFault, before)
 	s.done()
@@ -304,7 +307,8 @@ func TestInputFault(t *testing.T) {
 // TestInputFaultSharedGap: a base's run that says its input can't be
 // judged tells nothing of how its case fails, so a variant/* line of its
 // gaps marks each hand-written variant's case by the failure the base
-// commits, as where the base's case ran nothing.
+// commits, as where the base's case ran nothing. Where the base commits
+// none, the line's note says that its input can't be judged.
 func TestInputFaultSharedGap(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "input-fault")
@@ -334,6 +338,19 @@ b1 is twice a1
 		s.fails(r, "calc says the input can't be judged: reading the view: the view has no sheet/ tree")
 		s.contains(r, "--- PASS: TestCorpus/script/shared/variant/doubled/calc")
 		s.lacks(r, "the base's failure")
+	}
+	s.sameFiles(shared, before)
+
+	// With no committed failure, the base's faulted case has none for the
+	// variant/* line to match, and the line's note says why.
+	s.edit(shared, "remove the base's committed failure, as though its input never could be judged", drop("out/calc/go/failure"))
+	before = s.filesOf(shared)
+	for _, update := range []bool{false, true} {
+		r := s.run("", "ladder-input-fault", update, only)
+		s.fails(r, "calc says the input can't be judged: reading the view: the view has no sheet/ tree",
+			"and it marks none: the base's case of calc/go says its input can't be judged, and commits no failure.",
+			"Fix the base's input, or remove the line.")
+		s.lacks(r, "ran nothing")
 	}
 	s.sameFiles(shared, before)
 	s.done()

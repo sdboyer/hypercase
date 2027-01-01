@@ -1663,15 +1663,16 @@ pub(crate) fn new_input(
 }
 
 /// What a run learned of an input's cases, by test: the tests whose case
-/// it judged, those whose test ran, the failure of each whose test failed,
-/// those whose test panicked, those a `variant/*` line of the base's
-/// marked, and those it would have marked but that the case's test
-/// panicked in this run. Go: anInput's judged, ran, failures, panics,
-/// byShared and byPanic.
+/// it judged, those whose test ran, those whose run says its input can't
+/// be judged, the failure of each whose test failed, those whose test
+/// panicked, those a `variant/*` line of the base's marked, and those it
+/// would have marked but that the case's test panicked in this run. Go:
+/// anInput's judged, ran, faulted, failures, panics, byShared and byPanic.
 #[derive(Default)]
 pub(crate) struct CasesSeen {
     judged: BTreeSet<String>,
     ran: BTreeSet<String>,
+    faulted: BTreeSet<String>,
     failures: BTreeMap<String, Vec<u8>>,
     panics: BTreeSet<String>,
     by_shared: BTreeSet<String>,
@@ -1929,12 +1930,14 @@ impl AnInput {
         );
     }
 
-    /// Records how a test's case ran: whether its test ran, its failure if
-    /// it failed, and whether it panicked. A run whose input can't be
-    /// judged, `fault`, records none of them, as a case that ran nothing.
-    /// Go: the assignments of c.ran, c.failures and c.panics in runCase.
+    /// Records how a test's case ran: whether its run says its input can't
+    /// be judged, `fault`, whether its test ran, its failure if it failed,
+    /// and whether it panicked. A faulted run records none of the last
+    /// three, as a case that ran nothing. Go: the assignments of c.faulted,
+    /// c.ran, c.failures and c.panics in runCase.
     fn ran(&self, test: &str, out: &Called, fault: bool) {
         let mut seen = self.seen.borrow_mut();
+        put(&mut seen.faulted, test, fault);
         put(&mut seen.ran, test, out.t.is_some() && !fault);
         if let Some(t) = &out.t {
             let st = t.st();
@@ -2151,6 +2154,13 @@ impl Runner {
                         "the base's case of {test} commits no failure, and this run left it out"
                     ),
                     "Run the base's case too, to learn why.",
+                )
+            } else if seen.faulted.contains(name) {
+                (
+                    format!(
+                        "the base's case of {test} says its input can't be judged, and commits no failure"
+                    ),
+                    "Fix the base's input, or remove the line.",
                 )
             } else if !seen.ran.contains(name) {
                 (
@@ -3555,6 +3565,13 @@ impl Runner {
         {
             t.skip(format_args!(
                 "{}: the input stopped at {}, on {}'s path, where the morphism panicked on the input.",
+                c.name, b.failed, test.name
+            ));
+        } else if let Some(out) = self.stopped_run(c, b)
+            && input_fault(&out)
+        {
+            t.skip(format_args!(
+                "{}: the input stopped at {}, on {}'s path, where the morphism says the input can't be judged, so it has no product for the input.",
                 c.name, b.failed, test.name
             ));
         } else if !self.update

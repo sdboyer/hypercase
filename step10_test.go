@@ -858,6 +858,8 @@ func TestChainMorphismNowErrs(t *testing.T) {
 // update writes nothing for them, and the update runs none of them. An
 // export whose committed product and outcome are from before the fault
 // keeps them, and a normal run runs the cases past the morphism on them.
+// A fault joined with another error is the input's fault as a whole: the
+// note quotes both, and the other error is judged by no flaw.
 func TestChainInputFault(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
@@ -877,6 +879,19 @@ func TestChainInputFault(t *testing.T) {
 	for _, sec := range s.merged(unread).Sections {
 		if strings.HasPrefix(sec.Name, "out/") || strings.HasPrefix(sec.Name, "via/") {
 			t.Errorf("%s holds %s, which the update should not write", unread, sec.Name)
+		}
+	}
+
+	const joined = "testdata/export/joined.txtar"
+	aboutJoined := "export/joined: import finds an unclosed quote and no sheet/ tree in the export, and returns both errors, joined, which no flaw states.\n"
+	s.write(joined, []byte(aboutJoined[len("export/joined: "):]+"-- in/import/error --\nthe export holds an unclosed quote\n-- in/import/input-fault --\nthe export has no sheet/ tree\n"), "an export import errs on and can't judge")
+	joinedFault := "import says the input can't be judged: import: the export holds an unclosed quote\n  the export has no sheet/ tree\nFix the input. An update writes nothing for this case."
+	s.fails(s.normal("chain"), aboutJoined+"import: Imports the export as a script, as its import/ tree says.\n"+joinedFault)
+	s.fails(s.update("chain"), aboutJoined+"import: Imports the export as a script, as its import/ tree says.\n"+joinedFault)
+	s.catInput(joined)
+	for _, sec := range s.merged(joined).Sections {
+		if strings.HasPrefix(sec.Name, "out/") || strings.HasPrefix(sec.Name, "via/") {
+			t.Errorf("%s holds %s, which the update should not write", joined, sec.Name)
 		}
 	}
 

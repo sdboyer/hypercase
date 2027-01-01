@@ -3011,6 +3011,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "skip",
+                "{}: the input stopped at {}, on {}'s path, where the morphism says the input can't be judged, so it has no product for the input.",
+                "a case before which the input stopped at a morphism whose error says the input can't be judged, which the morphism's own case reports, and which it skips: it fails nothing",
+            ),
+            (
+                "skip",
                 "{}: the input stopped at {}, on {}'s path, where the morphism returned an error, so it has no product for the input, and {}, {}, records the error.",
                 "a case before which the input stopped at a morphism whose committed error matches, which it skips: it fails nothing",
             ),

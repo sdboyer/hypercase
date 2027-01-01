@@ -1648,7 +1648,9 @@ fn test_chain_morphism_now_errs() {
 /// doesn't write: a normal run says the update writes nothing for them, and
 /// the update runs none of them. An export whose committed product and
 /// outcome are from before the fault keeps them, and a normal run runs the
-/// cases past the morphism on them.
+/// cases past the morphism on them. A fault joined with another error is
+/// the input's fault as a whole: the note quotes both, and the other error
+/// is judged by no flaw.
 #[test]
 fn test_chain_input_fault() {
     run("TestChainInputFault", || {
@@ -1694,6 +1696,32 @@ fn test_chain_input_fault() {
         for name in written {
             s.error(format!(
                 "{unread} holds {name}, which the update should not write"
+            ));
+        }
+
+        let joined = "testdata/export/joined.txtar";
+        let about_joined = "import finds an unclosed quote and no sheet/ tree in the export, and returns both errors, joined, which no flaw states.\n";
+        s.write(
+            joined,
+            format!("{about_joined}-- in/import/error --\nthe export holds an unclosed quote\n-- in/import/input-fault --\nthe export has no sheet/ tree\n").as_bytes(),
+            "an export import errs on and can't judge",
+        );
+        let joined_fault = format!("export/joined: {about_joined}import: Imports the export as a script, as its import/ tree says.\nimport says the input can't be judged: import: the export holds an unclosed quote\n  the export has no sheet/ tree\nFix the input. An update writes nothing for this case.");
+        let r = s.normal("chain", &[]);
+        s.fails(&r, &[&joined_fault]);
+        let r = s.update("chain", &[]);
+        s.fails(&r, &[&joined_fault]);
+        s.cat_input(joined);
+        let written: Vec<String> = s
+            .merged(joined)
+            .sections
+            .iter()
+            .filter(|sec| sec.name.starts_with("out/") || sec.name.starts_with("via/"))
+            .map(|sec| sec.name.clone())
+            .collect();
+        for name in written {
+            s.error(format!(
+                "{joined} holds {name}, which the update should not write"
             ));
         }
 
