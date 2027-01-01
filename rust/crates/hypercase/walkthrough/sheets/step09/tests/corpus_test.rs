@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use hypercase::archive::{Name, Outcome};
 use hypercase::decl::Output;
-use hypercase::{Case, Check, Classifier, Registration, RunResult, Suite, T};
+use hypercase::{Hypercase, Check, Classifier, Registration, RunResult, Suite, T};
 
 fn registration() -> Registration {
     let mut r = Registration::new();
@@ -63,12 +63,12 @@ fn evaluate() -> Suite<sheet::Graph> {
 fn codes() -> Check {
     Check {
         name: Name::new("codes"),
-        description: "Every code the formula evaluator defines is the code of some case's error."
+        description: "Every code the formula evaluator defines is the code of some hypercase's error."
             .to_owned(),
-        run: Arc::new(|cases: &[Case]| {
+        run: Arc::new(|hypercases: &[Hypercase]| {
             let mut seen = BTreeSet::new();
-            for c in cases {
-                // empty unless the case's test wrote an error
+            for c in hypercases {
+                // empty unless the hypercase's test wrote an error
                 for code in c.outcome.iter().filter_map(Outcome::codes).flatten() {
                     seen.insert(code.as_bytes());
                 }
@@ -82,7 +82,7 @@ fn codes() -> Check {
                 }
             }
             if !missing.is_empty() {
-                return Err(format!("no case's error has {}", missing.join(", ")).into());
+                return Err(format!("no hypercase's error has {}", missing.join(", ")).into());
             }
             Ok(found)
         }),

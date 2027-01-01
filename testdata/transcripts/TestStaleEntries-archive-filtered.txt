@@ -38,7 +38,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -90,7 +90,7 @@ $ rm testdata/script/plain.txtar  # delete an archive
 $ go test  # strip-a
     testdata/hypercase/go/_top/script/plain.hypercase is left by an update, and no update of the package writes it any longer: testdata/script/plain.txtar is gone.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+    testdata/hypercase/go/_top/checks/hypercases.txt, the corpus check hypercases's findings, differs (-golden +got):
           export/prices/variant/doubled list/go: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
           export/prices/variant/doubled parse/go: passed; the morphism parse of .; states []; files [inputs outcome]
           export/prices/variant/doubled resolve/go: passed; the morphism resolve of .; states []; files [inputs outcome]
@@ -129,7 +129,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
 FAIL
 [exit 1]
 $ go test ./b  # strip-b
@@ -203,7 +203,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:

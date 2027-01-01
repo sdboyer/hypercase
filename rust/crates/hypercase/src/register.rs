@@ -26,10 +26,10 @@ use crate::{Check, CrossCheck, FileMorphism, Hypothesis, Morphism, RawSuite, Sui
 /// registered directly is one the package owns, as one given to [`own`] is.
 ///
 /// A refusal, such as two tests with one name, panics with the message
-/// the framework would otherwise print, so no case runs. A check that needs
+/// the framework would otherwise print, so no test runs. A check that needs
 /// the whole set, such as a perturbation's gives naming a flaw, or the
 /// paths from the corpus types to the types the tests consume, waits until
-/// the registration is complete, and fails the run before any case runs.
+/// the registration is complete, and fails the run before any hypercase runs.
 ///
 /// Only what hypercase registers converts into an [`Item`], so registering
 /// a morphism or a perturbation directly, or anything else, doesn't
@@ -62,7 +62,7 @@ impl Registration {
     /// Registers each item, in order. Go: Register, which a package calls
     /// from its init functions; here the registration is built in the
     /// function the test target passes to [`main`](crate::main), before any
-    /// case runs, so Go's refusal of a Register once a test started has no
+    /// hypercase runs, so Go's refusal of a Register once a test started has no
     /// counterpart.
     pub fn register(&mut self, items: impl IntoIterator<Item = Item>) -> &mut Registration {
         for item in items {
@@ -271,7 +271,7 @@ impl<In: 'static, Out: CorpusType> From<FileMorphism<In, Out>> for Used {
 
 /// The option that registers the tests the package owns: suites, and
 /// morphisms, [`Morphism`] and [`FileMorphism`] values. The package runs
-/// their cases, and writes and judges their sections. One package owns each
+/// their hypercases, and writes and judges their sections. One package owns each
 /// test, by its name and language.
 ///
 /// It also takes the corpus checks, the hypotheses and the cross-checks the
@@ -282,10 +282,10 @@ impl<In: 'static, Out: CorpusType> From<FileMorphism<In, Out>> for Used {
 /// Every package's normal run fails a variant the perturbation makes whose
 /// inputs make no input view; for a base the perturbation declines, the
 /// owner's normal run fails on any inputs the archive commits. Every
-/// package's update runs the variants' cases on what the perturbations
+/// package's update runs the variants' hypercases on what the perturbations
 /// make, and every normal run on the inputs the archive commits. So after a
 /// perturbation changed, the update of a package that doesn't own it, alone,
-/// leaves that package's normal run failing on each case whose output on
+/// leaves that package's normal run failing on each hypercase whose output on
 /// those inputs differs from what the update wrote, until the workspace's
 /// update rewrites them. A corpus type the package registers lists each,
 /// and in each language one package owns each perturbation. Go: Own.
@@ -316,10 +316,10 @@ pub fn own(tests: impl IntoIterator<Item = Owned>) -> RegisterOption {
 /// [`FileMorphism`] values, whose products the package's tests read, and
 /// whose tests another package owns. The package computes their products,
 /// and neither writes nor judges their sections. The input still stops at
-/// a morphism that has no product, before the package's cases past it, and
+/// a morphism that has no product, before the package's hypercases past it, and
 /// what the morphism writes, to stderr and with
 /// [`T::write_file`](crate::T::write_file), is dropped. A file morphism's
-/// product is the exception in a normal run: the package's cases past it
+/// product is the exception in a normal run: the package's hypercases past it
 /// read the product and the outcome the archive commits, as every package's
 /// do, and the morphism doesn't run. Go: Use.
 pub fn r#use(morphisms: impl IntoIterator<Item = Used>) -> RegisterOption {
@@ -379,21 +379,21 @@ pub fn root(dir: &str) -> RegisterOption {
 /// [`root`]`(".")`. While none of a language's registries over the corpus
 /// root records the check, a normal run of any language over it fails, and
 /// the report and the view refuse the registries. [`main`](crate::main)
-/// runs the check first, before the package's cases, in normal runs only.
+/// runs the check first, before the package's hypercases, in normal runs only.
 /// It reads every package's registry and every archive under the root, and
 /// reports what no test owns.
 ///
 /// It also compares the files of the languages whose tests run over the corpus
-/// root. A test of one name is one test, which each language runs, so each of
-/// its cases commits the same files in every language: its case on the base,
-/// and on each hand-written variant, and on the variants of a perturbation of
-/// one name, each language's case on the variant its own perturbation makes. A
+/// root. A test of one name is one test, which each language runs, so on each
+/// variant its hypercases in every language commit the same files: on the base,
+/// on each hand-written variant, and on the variants of a perturbation of
+/// one name, each language's hypercase on the variant its own perturbation makes. A
 /// perturbation of one name is one perturbation, so each language's variant of
 /// an input has the same in/ tree and delete section, or the same declined
 /// section, and a variant that one language makes and another declines differs.
-/// A case that commits no file, or a variant no section, as one whose
-/// language's update hasn't written it yet, isn't compared, nor is a case a gap
-/// marks, nor a variant a gap marks and the cases on it, which the gap says are
+/// A hypercase that commits no file, or a variant no section, as one whose
+/// language's update hasn't written it yet, isn't compared, nor is a hypercase a gap
+/// marks, nor a variant a gap marks and the hypercases on it, which the gap says are
 /// wrong: the check compares the others with each other, where at least two
 /// remain. Where the variants that commit sections and that no gap marks, of
 /// one at least, are each the same as a marked one, the gap is closed, and the
@@ -419,7 +419,7 @@ pub fn root_package() -> RegisterOption {
 /// `--test-threads 0`, a `RUST_TEST_THREADS` that isn't a whole number of 1 or
 /// more, and, without either, a machine whose parallelism can't be counted each
 /// fail the run, saying why, unless it only lists its tests. An archive's own
-/// inputs run in order on its thread, as without the option: its base's cases,
+/// inputs run in order on its thread, as without the option: its base's hypercases,
 /// then each variant's, then, in an update, the write of what they made. An
 /// input's tests run in order too, since they share its morphisms' products.
 /// The corpora run one after another, and what runs before them, such as the
@@ -428,7 +428,7 @@ pub fn root_package() -> RegisterOption {
 ///
 /// Each archive's thread is named after the archive, `<corpus>/<archive>`,
 /// and has a stack of 8 MiB, the main thread's on Linux and macOS, where the
-/// cases run without the option. A panic on it that nothing catches prints
+/// hypercases run without the option. A panic on it that nothing catches prints
 /// where the harness reports the step it struck in, as without the option,
 /// under the thread's name, in the form std's panic hook gives it as
 /// `RUST_BACKTRACE` asks: unset or `0`, std's note on backtraces follows the
@@ -438,11 +438,11 @@ pub fn root_package() -> RegisterOption {
 /// prints.
 ///
 /// What the run writes is what a run of one input at a time writes, byte for
-/// byte, and the harness reports each case, with its messages, in the order
+/// byte, and the harness reports each hypercase, with its messages, in the order
 /// such a run does. A bug in hypercase can make the two runs differ
 /// ([sdboyer/hypercase#268](https://github.com/sdboyer/hypercase/issues/268)):
-/// where one of hypercase's own steps panics right after a case that panicked,
-/// a run one at a time doesn't run the archive's next case, and the archive's
+/// where one of hypercase's own steps panics right after a hypercase that panicked,
+/// a run one at a time doesn't run the archive's next hypercase, and the archive's
 /// thread runs it, before the archive's write. The package's suites,
 /// morphisms, probes, predicates and project hooks then run on several threads
 /// at once, which is why each function a package registers is `Send + Sync`;
@@ -744,7 +744,7 @@ fn check_patterns(kind: &str, name: &str, outputs: &[Output]) {
             ));
         }
         // A pattern that may match a path under via/, as */x may, and
-        // other paths too, is left to the run, which fails a case on an
+        // other paths too, is left to the run, which fails a hypercase on an
         // output there.
         if o.pattern
             .split_once('/')
@@ -863,7 +863,7 @@ pub(crate) fn refuse(msg: &str) -> ! {
 }
 
 // Go's inTest, the stack walk that refuses a Register once a test started,
-// has no counterpart: a registration is complete before main runs a case.
+// has no counterpart: a registration is complete before main runs a hypercase.
 // Go's updateVarRE is decl::UpdateVar's constructor's, and nameRule and
 // validName are archive's NAME_RULE and valid_name.
 

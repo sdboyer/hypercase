@@ -26,15 +26,15 @@ fn later() -> String {
     )
 }
 
-/// A cross-check is checked as the test checks/<name>, over the cases'
+/// A cross-check is checked as the test checks/<name>, over the hypercases'
 /// committed files. Its findings are the inputs its tests agree on. Where
-/// the cases of an input differ in a file the cross-check compares, or one
+/// the hypercases of an input differ in a file the cross-check compares, or one
 /// has the file and another lacks it, the cross-check fails every run,
 /// updates included, in a note that shows each difference, and an update
-/// writes the cases and no findings. A cross-check that lists files
+/// writes the hypercases and no findings. A cross-check that lists files
 /// compares those alone; one that lists none compares every file, the
 /// inputs file among them. An input that only some of the cross-check's
-/// tests have a case of fails it too, and so does a test that has no case
+/// tests have a hypercase of fails it too, and so does a test that has no hypercase
 /// at all, or two: where no package registers it, an update skips the
 /// cross-check, and a normal run fails on it.
 #[test]
@@ -44,10 +44,10 @@ fn test_cross_checks() {
         let values = rust_checks("", "same-values");
         let values = values.as_str();
         let differ = format!(
-            "the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.\nscript/differs: values.txt differs (-echo +shout):\n- A1 6\n+ A1 7\nscript/lacks: echo has values.txt, and shout has none.\n{CROSS_CHECK_CLOSING}"
+            "the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have hypercases of.\nscript/differs: values.txt differs (-echo +shout):\n- A1 6\n+ A1 7\nscript/lacks: echo has values.txt, and shout has none.\n{CROSS_CHECK_CLOSING}"
         );
 
-        // The update writes the cases, and the findings of the cross-check
+        // The update writes the hypercases, and the findings of the cross-check
         // whose tests agree. The other cross-check fails it.
         let r = s.update("cross-checks", &[]);
         s.fails(&r, &[&differ]);
@@ -83,7 +83,7 @@ fn test_cross_checks() {
         s.fails(
             &r,
             &[
-                "the cross-check same-values fails: echo and shout don't give the same files for 3 of the 3 inputs they have cases of.\nscript/agrees: inputs differs (-echo +shout):\n  values.txt\n-   in/do/out/values.txt\n+   in/shout/out/values.txt\n",
+                "the cross-check same-values fails: echo and shout don't give the same files for 3 of the 3 inputs they have hypercases of.\nscript/agrees: inputs differs (-echo +shout):\n  values.txt\n-   in/do/out/values.txt\n+   in/shout/out/values.txt\n",
                 "script/lacks: shout has b.txt, and echo has none.\n",
             ],
         );
@@ -106,18 +106,18 @@ fn test_cross_checks() {
         let r = s.normal("cross-checks", &[]);
         s.passes(&r);
 
-        // An input that one of the cross-check's tests has no case of fails
-        // the cross-check, beside the case that has no files.
+        // An input that one of the cross-check's tests has no hypercase of fails
+        // the cross-check, beside the hypercase that has no files.
         s.edit(
             "testdata/script/agrees.txtar",
-            "shout's case of the input is not committed",
+            "shout's hypercase of the input is not committed",
             drop_sections("out/shout/rust/"),
         );
         let r = s.normal("cross-checks", &[]);
         s.fails(
             &r,
             &[&format!(
-                "the cross-check same-values fails: echo and shout don't give the same files for 1 of the 3 inputs they have cases of.\nscript/agrees: echo has a case, and shout has none.\n{CROSS_CHECK_CLOSING}"
+                "the cross-check same-values fails: echo and shout don't give the same files for 1 of the 3 inputs they have hypercases of.\nscript/agrees: echo has a hypercase, and shout has none.\n{CROSS_CHECK_CLOSING}"
             )],
         );
         let r = s.update("cross-checks", &[]);
@@ -125,11 +125,11 @@ fn test_cross_checks() {
         let r = s.normal("cross-checks", &[]);
         s.passes(&r);
 
-        // A test that has no case at all fails the cross-check by its name.
+        // A test that has no hypercase at all fails the cross-check by its name.
         // No package registers it, so another package's update may yet
-        // write its cases: the update skips the cross-check, and a normal
+        // write its hypercases: the update skips the cross-check, and a normal
         // run fails on it.
-        let unknown = "it names the test nosuch, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers.";
+        let unknown = "it names the test nosuch, and no test of that name has a hypercase of an input under the corpus root.\nName a test that a package under the corpus root registers.";
         let r = s.update("cross-check-unknown-test", &[]);
         s.passes(&r);
         s.result(&r, "checks/same-values", Status::Skip);
@@ -148,12 +148,12 @@ fn test_cross_checks() {
             )],
         );
 
-        // So does a cross-check none of whose tests has a case, which
+        // So does a cross-check none of whose tests has a hypercase, which
         // compares nothing.
-        let r = s.normal("cross-check-no-cases", &[]);
+        let r = s.normal("cross-check-no-hypercases", &[]);
         s.fails(
             &r,
-            &["the cross-check same-values fails: it names the tests nosuch and nothing, and no test of those names has a case of an input under the corpus root.\nName tests that a package under the corpus root registers.\nAn update writes no findings."],
+            &["the cross-check same-values fails: it names the tests nosuch and nothing, and no test of those names has a hypercase of an input under the corpus root.\nName tests that a package under the corpus root registers.\nAn update writes no findings."],
         );
         s.done();
     });
@@ -173,8 +173,8 @@ fn test_cross_check_unsettled() {
         let findings = rust_checks("", "same-values");
         let findings = findings.as_str();
 
-        // ./b's update hasn't written shout's cases yet.
-        let no_shout = "it names the test shout, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers.";
+        // ./b's update hasn't written shout's hypercases yet.
+        let no_shout = "it names the test shout, and no test of that name has a hypercase of an input under the corpus root.\nName a test that a package under the corpus root registers.";
         let r = s.update("cross-checks-a", &[]);
         s.passes(&r);
         s.result(&r, "checks/same-values", Status::Skip);
@@ -218,7 +218,7 @@ fn test_cross_check_unsettled() {
             "shout now prints 7 for A1",
             set("in/shout/out/values.txt", "A1 7\n"),
         );
-        let differs = "echo and shout don't give the same files for 1 of the 1 inputs they have cases of.\nscript/agrees: values.txt differs (-echo +shout):\n- A1 7\n+ A1 6\nFix the code so that the tests agree, or change the cross-check.";
+        let differs = "echo and shout don't give the same files for 1 of the 1 inputs they have hypercases of.\nscript/agrees: values.txt differs (-echo +shout):\n- A1 7\n+ A1 6\nFix the code so that the tests agree, or change the cross-check.";
         let before = s.read(findings);
         let r = s.update("cross-checks-a", &[]);
         s.passes(&r);
@@ -258,8 +258,8 @@ fn test_cross_check_unsettled() {
 /// the test its other pattern names with the same words in place of the
 /// *, which stands for whole words: *-again pairs echo-again with echo and
 /// shout-again with shout, and pairs nothing with again. Its findings are
-/// the case of each group's first test of each input the group agrees on.
-/// A test the patterns name that has no case fails the cross-check by the
+/// the hypercase of each group's first test of each input the group agrees on.
+/// A test the patterns name that has no hypercase fails the cross-check by the
 /// pair, and so does a first pattern that matches no test; where no
 /// package registers those tests, an update skips the cross-check, and a
 /// normal run fails on it.
@@ -275,16 +275,16 @@ fn test_cross_check_patterns() {
         s.passes(&r);
 
         // No package registers lone, nor a test *-twice matches, so another
-        // package's update may yet write their cases: an update skips the
+        // package's update may yet write their hypercases: an update skips the
         // cross-check, and a normal run fails on it.
         for (reg, why) in [
             (
                 "cross-check-pattern-no-partner",
-                "it pairs lone-again with lone, and no test of that name has a case of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers.",
+                "it pairs lone-again with lone, and no test of that name has a hypercase of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers.",
             ),
             (
                 "cross-check-pattern-no-match",
-                "no test whose name *-twice matches has a case of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers.",
+                "no test whose name *-twice matches has a hypercase of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers.",
             ),
         ] {
             let r = s.update(reg, &[]);
@@ -320,7 +320,7 @@ fn test_cross_check_pattern_differs() {
         s.fails(
             &r,
             &[&format!(
-                "the cross-check twins fails: shout-again and shout don't give the same files for 2 of the 3 inputs they have cases of.\nscript/differs: values.txt differs (-shout-again +shout):\n- A1 6\n+ A1 7\nscript/lacks: shout-again has values.txt, and shout has none.\n{CROSS_CHECK_CLOSING}"
+                "the cross-check twins fails: shout-again and shout don't give the same files for 2 of the 3 inputs they have hypercases of.\nscript/differs: values.txt differs (-shout-again +shout):\n- A1 6\n+ A1 7\nscript/lacks: shout-again has values.txt, and shout has none.\n{CROSS_CHECK_CLOSING}"
             )],
         );
         s.lacks(&r, &["echo-again and echo"]);
@@ -345,7 +345,7 @@ fn test_cross_check_refusals() {
             ),
             (
                 "cross-check-one-test",
-                "hypercase: the cross-check same-values names fewer than two tests, so it has nothing to compare. Give it the name of each test whose cases commit the same files.",
+                "hypercase: the cross-check same-values names fewer than two tests, so it has nothing to compare. Give it the name of each test whose hypercases commit the same files.",
             ),
             (
                 "cross-check-bad-test",

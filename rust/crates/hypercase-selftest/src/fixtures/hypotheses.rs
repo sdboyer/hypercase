@@ -750,7 +750,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     // The same, and first-row-empty, which predicts show and classifies no
     // input, since no input states first-row-empty, and the corpus type of
     // testdata/grid/, which no test runs over, so that its archives are
-    // inputs of no case.
+    // inputs of no hypercase.
     ("hyp-unsettled-none", || {
         unsettled_hypotheses(vec![
             grid_type().into(),
@@ -808,7 +808,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         )
     }),
     // A test the package registers over a corpus with no archive, so no
-    // case is of it.
+    // hypercase is of it.
     ("hyp-own-unknown", || {
         let tally = Suite {
             name: Name::new("tally"),

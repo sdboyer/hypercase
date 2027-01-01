@@ -14,7 +14,7 @@ import (
 // A repeated range appears once, overlapping and adjacent line ranges of
 // one section merge, a whole section absorbs its line ranges, and a range
 // of a section's first lines stays one. A file with no ranges is its path
-// line alone, a case with no files an empty file, and a file that depends
+// line alone, a hypercase with no files an empty file, and a file that depends
 // on all inputs reads "all inputs". A name that isn't plain is quoted.
 func TestFormat(t *testing.T) {
 	for _, tt := range []struct {
@@ -280,14 +280,14 @@ func TestPlainNames(t *testing.T) {
 
 // TestProductResolve: an inputs file names a file of a file morphism's
 // product as Product writes it, without the language of the morphism's
-// case or of a perturbation's variant, so a case of every language writes
-// the same name, and Resolve gives back, in the case's language, the
-// section that commits the file: its path for a file of the case's own
-// product, where the case's test is a file morphism, and each range's
+// hypercase or of a perturbation's variant, so a hypercase of every language writes
+// the same name, and Resolve gives back, in the hypercase's language, the
+// section that commits the file: its path for a file of the hypercase's own
+// product, where the hypercase's test is a file morphism, and each range's
 // section for a file of any morphism's product, in any input. Generated
 // over the base, a hand-written variant and a perturbation's variant, made
-// by the case's language, as every perturbation's variant a case reads is,
-// two morphisms and the case's test, nested paths and a path with a
+// by the hypercase's language, as every perturbation's variant a hypercase reads is,
+// two morphisms and the hypercase's test, nested paths and a path with a
 // space, in two languages, and checked against archive's names of the
 // sections.
 func TestProductResolve(t *testing.T) {
@@ -311,7 +311,7 @@ func TestProductResolve(t *testing.T) {
 					want := File{Path: "parsed.txt", Ranges: []Range{{Section: section, Start: 1, End: 2}, {Section: section}}}
 					for _, product := range []bool{true, false} {
 						if got := f.Resolve(test, product); !reflect.DeepEqual(got, want) {
-							t.Errorf("%q, in a case of %s: Resolve gives %+v, want %+v", name, test, got, want)
+							t.Errorf("%q, in a hypercase of %s: Resolve gives %+v, want %+v", name, test, got, want)
 						}
 					}
 				}
@@ -330,9 +330,9 @@ func TestProductResolve(t *testing.T) {
 	}
 }
 
-// TestWritten: Written names each section of a case's input view, and of
+// TestWritten: Written names each section of a hypercase's input view, and of
 // a product, as an inputs file writes it: without the language of a file
-// morphism's case or of a perturbation's variant. Resolve, in a case of
+// morphism's hypercase or of a perturbation's variant. Resolve, in a hypercase of
 // the language those name, gives back the section's name, and an origin's
 // name, as Written writes it, of a range is the same in every language.
 // Generated over the base, a hand-written variant and a perturbation's
@@ -356,7 +356,7 @@ func TestWritten(t *testing.T) {
 				}
 				f := File{Path: "parsed.txt", Ranges: []Range{{Section: name, Start: 1, End: 1}}}
 				if got := f.Resolve(test, false).Ranges[0].Section; got != m.String() {
-					t.Errorf("Written(%s) = %q, which Resolve, in a case of %s, takes to %q", m, name, test, got)
+					t.Errorf("Written(%s) = %q, which Resolve, in a hypercase of %s, takes to %q", m, name, test, got)
 				}
 				key := strings.ReplaceAll(m.String(), "/"+lang+"/", "/L/")
 				if w, ok := written[key]; ok && w != name {
@@ -383,9 +383,9 @@ func TestWritten(t *testing.T) {
 }
 
 // TestResolveLeaves: Resolve leaves every other name as it is: a path that
-// is an output's, or a file of another morphism's product, which no case
+// is an output's, or a file of another morphism's product, which no hypercase
 // maps, or a morphism's with no path below it, and every path where the
-// case's test is no file morphism, whose outputs aren't its product; and
+// hypercase's test is no file morphism, whose outputs aren't its product; and
 // a range's section that is an input's, in the base or a hand-written
 // variant, or a via/ name with no morphism or no path below it, which
 // names no section. A name that isn't UTF-8, as no section's name is,
@@ -399,7 +399,7 @@ func TestResolveLeaves(t *testing.T) {
 	}
 	for _, p := range []string{"via/parse/cells/A1", "via/parse/x", "values.txt"} {
 		if got := (File{Path: p}).Resolve(test, false); got.Path != p {
-			t.Errorf("Resolve, in a case of no file morphism, takes the path %q to %q, want it as it is", p, got.Path)
+			t.Errorf("Resolve, in a hypercase of no file morphism, takes the path %q to %q, want it as it is", p, got.Path)
 		}
 	}
 	for _, s := range []string{"in/sheet/A1", "variant/cycle/in/sheet/A1", "via", "via/parse", "via/parse/", "via//cells/A1", "variant/cycle/via/parse", "variant/cycle", "perturbation/looped", "perturbation//in/sheet/A1", "in/via/parse/cells/A1", "via/parse/cells/\xff", "perturbation/looped/in/\xff"} {
@@ -411,9 +411,9 @@ func TestResolveLeaves(t *testing.T) {
 }
 
 // TestResolveOneToOne: Resolve takes no two paths of files to one, in a
-// case of a file morphism or of any other test, in either language: over
+// hypercase of a file morphism or of any other test, in either language: over
 // paths of its own product, written as Product writes them and with a
-// language in them, of another morphism's, of the case's own files, and
+// language in them, of another morphism's, of the hypercase's own files, and
 // ones Resolve leaves as they are. An inputs file maps no path twice, as
 // Parse refuses one, so a reader's map of an inputs file's files, by
 // their resolved paths, has one entry for each.
@@ -432,7 +432,7 @@ func TestResolveOneToOne(t *testing.T) {
 			for _, p := range paths {
 				r := (File{Path: p}).Resolve(test, product).Path
 				if q, ok := from[r]; ok && q != p {
-					t.Errorf("Resolve, in a %s case (product %v), takes both %q and %q to %q", lang, product, q, p, r)
+					t.Errorf("Resolve, in a %s hypercase (product %v), takes both %q and %q to %q", lang, product, q, p, r)
 				}
 				from[r] = p
 			}

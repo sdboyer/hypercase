@@ -21,11 +21,11 @@
 //!   "variant/<name>"]` for a hand-written variant, and
 //!   `"perturbation/<name>/<lang>"` for a perturbation's, by the language
 //!   of the hypercase that made it;
-//! - a case: the path of its input, the archive or the variant, then its
+//! - a hypercase: the path of its input, the archive or the variant, then its
 //!   test's name;
 //! - the corpus checks, `["checks"]`, and each check, `["checks", <name>]`.
 //!
-//! A case and a check are each a test of the harness, whose name is its
+//! A hypercase and a check are each a test of the harness, whose name is its
 //! path's segments joined with slashes: `script/twice/echo`,
 //! `script/twice/variant/cycle/echo`, `checks/coverage`.
 //!
@@ -39,7 +39,7 @@
 //!   once the node is over, so after those of the nodes below it. The
 //!   status is `fail` for a node that failed or below which one failed,
 //!   `skip` for one that skipped and didn't fail, and `pass` for any other.
-//!   A node the run didn't reach, such as a case the harness's filter
+//!   A node the run didn't reach, such as a hypercase the harness's filter
 //!   leaves out, has none.
 //! - `{"record":"refusal","text":"hypercase: ..."}`: hypercase refused what
 //!   the package registered, and the run panics with the text. A refusal

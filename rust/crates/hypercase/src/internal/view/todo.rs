@@ -10,9 +10,9 @@ use super::{
     CaseChange, FindingsChange, HypercaseChange, Input, KIND_APPEARED, KIND_BYTES, KIND_DECLINED,
     KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, Member, MemberChange,
     Model, Problem, Row, STAND_MISSING, STAND_NO_OUTCOME, STAND_NONE, STAND_UNREACHED, Segment,
-    Text, case_address, case_at, no_variant, own_stage, rows_by_input, test_ids,
+    Text, hypercase_address, hypercase_at, no_variant, own_stage, rows_by_input, test_ids,
 };
-use crate::archive::{CaseId, FAILED, PANICKED, SKIPPED, TestId};
+use crate::archive::{FAILED, HypercaseId, PANICKED, SKIPPED, TestId};
 use crate::internal::json;
 
 #[cfg(test)]
@@ -21,16 +21,16 @@ mod todo_test;
 /// What a person has to do about the revision, or, given changes, about
 /// the change: the lists a page shows a switch away from its matrix, in
 /// the order a person takes them up, each one only where it has something
-/// in it. A case is in one list at most, the first of these that takes it:
+/// in it. A hypercase is in one list at most, the first of these that takes it:
 ///
 ///   - [`TODO_FAILED`], [`TODO_CLOSED`], [`TODO_MISPLACED`] and
 ///     [`TODO_NO_OUTCOME`], which the run fails or refuses, or an update
 ///     has yet to write, whatever changed, [`TODO_NO_OUTCOME`]'s missing
 ///     variant taking every change of its variant, under each test;
-///   - [`TODO_APPROVE`], given changes: every other case that changed;
+///   - [`TODO_APPROVE`], given changes: every other hypercase that changed;
 ///   - [`TODO_GAPS`]: every other known gap.
 ///
-/// No list has a member of a hypercase whose corpus doesn't reach its test
+/// No list has a member of a [`Case`](super::Case) whose corpus doesn't reach its test
 /// ([`STAND_UNREACHED`](super::STAND_UNREACHED)), which the matrix counts
 /// in none. A page shows them in `lists`' order, which puts
 /// [`TODO_APPROVE`] first.
@@ -40,7 +40,7 @@ pub struct Todo {
     pub lists: Vec<TodoList>,
 }
 
-/// Given changes, the cases that changed and that no list before it in the
+/// Given changes, the hypercases that changed and that no list before it in the
 /// order of taking takes: those whose outputs are new, changed or removed,
 /// which a person approves against what their test received, then those
 /// with a change no output records. Its groups are the kinds of change, in
@@ -51,24 +51,24 @@ pub const TODO_APPROVE: &str = "approve";
 /// of which a page opens. Go: TodoUnplaced.
 pub const TODO_UNPLACED: &str = "unplaced";
 /// Given changes, the corpus checks whose findings changed, which a person
-/// approves as a case's outputs. Go: TodoFindings.
+/// approves as a hypercase's outputs. Go: TodoFindings.
 pub const TODO_FINDINGS: &str = "findings";
-/// The cases the run fails as committed
-/// ([`Case::fails`](super::Case::fails)) but the closed gaps: grouped by
+/// The hypercases the run fails as committed
+/// ([`Hypercase::fails`](super::Hypercase::fails)) but the closed gaps: grouped by
 /// their outcome's state, failed, panicked, or skipped under a test with no
 /// probe. Go: TodoFailed.
 pub const TODO_FAILED: &str = "failed";
-/// The cases a gap marks whose test passed
-/// ([`Case::closed`](super::Case::closed)), and the perturbations' variants
+/// The hypercases a gap marks whose test passed
+/// ([`Hypercase::closed`](super::Hypercase::closed)), and the perturbations' variants
 /// a gap marks that are the same as the other languages'
 /// ([`Row::gap_closed`]), each with no test: a gap that is closed, which
 /// the run fails until the gap is removed. Go: TodoClosed.
 pub const TODO_CLOSED: &str = "closed";
-/// The cases a gap marks that ran nothing
-/// ([`Case::misplaced`](super::Case::misplaced)), which the run refuses.
+/// The hypercases a gap marks that ran nothing
+/// ([`Hypercase::misplaced`](super::Hypercase::misplaced)), which the run refuses.
 /// Go: TodoMisplaced.
 pub const TODO_MISPLACED: &str = "misplaced";
-/// What an update has yet to write: the cases with no outcome under a test
+/// What an update has yet to write: the hypercases with no outcome under a test
 /// their corpus reaches ([`STAND_NO_OUTCOME`]), grouped apart from the
 /// perturbations whose variant is missing ([`STAND_MISSING`]), each once,
 /// with no test. Go: TodoNoOutcome.
@@ -81,7 +81,7 @@ pub const TODO_PROBLEMS: &str = "problems";
 /// each gap names. Go: TodoGaps.
 pub const TODO_GAPS: &str = "gaps";
 
-/// The kinds of change, as [`TODO_APPROVE`] groups its cases: the new cases
+/// The kinds of change, as [`TODO_APPROVE`] groups its hypercases: the new hypercases
 /// first, then those whose outputs changed, those removed, and those with a
 /// change no output records. Go: TodoKinds.
 pub const TODO_KINDS: [&str; 8] = [
@@ -95,21 +95,21 @@ pub const TODO_KINDS: [&str; 8] = [
     KIND_STANDING,
 ];
 
-/// The group of [`TODO_NO_OUTCOME`] of the cases with no outcome. Go:
+/// The group of [`TODO_NO_OUTCOME`] of the hypercases with no outcome. Go:
 /// TodoGroupNoOutcome.
 pub const TODO_GROUP_NO_OUTCOME: &str = STAND_NO_OUTCOME;
 /// The group of [`TODO_NO_OUTCOME`] of the missing variants. Go:
 /// TodoGroupMissing.
 pub const TODO_GROUP_MISSING: &str = STAND_MISSING;
 
-/// One list of a [`Todo`]. A list of cases has its cases in `groups`;
+/// One list of a [`Todo`]. A list of hypercases has its hypercases in `groups`;
 /// [`TODO_PROBLEMS`] has `problems` instead, [`TODO_FINDINGS`] `findings`,
 /// and [`TODO_UNPLACED`] `unplaced`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TodoList {
     pub kind: String,
-    /// How many items the list has: its cases, its problems, its checks or
+    /// How many items the list has: its hypercases, its problems, its checks or
     /// its changes.
     pub n: usize,
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -119,16 +119,16 @@ pub struct TodoList {
     #[serde(skip_serializing_if = "json::is_empty")]
     pub findings: Vec<FindingsChange>,
     #[serde(skip_serializing_if = "json::is_empty")]
-    pub unplaced: Vec<CaseChange>,
+    pub unplaced: Vec<HypercaseChange>,
 }
 
-/// Cases of one list that share what the list groups them by, in the
+/// Hypercases of one list that share what the list groups them by, in the
 /// head's matrix's order, or, in [`TODO_APPROVE`], in the order of the
-/// changes' hypercases.
+/// changes' [`Case`](super::Case)s.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TodoGroup {
-    /// The group's kind: in [`TODO_APPROVE`], its cases' kind of change; in
+    /// The group's kind: in [`TODO_APPROVE`], its hypercases' kind of change; in
     /// [`TODO_FAILED`], their outcome's state; in [`TODO_NO_OUTCOME`],
     /// [`TODO_GROUP_NO_OUTCOME`] or [`TODO_GROUP_MISSING`]; and empty in any
     /// other list.
@@ -139,16 +139,16 @@ pub struct TodoGroup {
     /// none, which comes last, and in any other list.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub issue: Option<Segment>,
-    pub cases: Vec<TodoCase>,
+    pub hypercases: Vec<TodoHypercase>,
 }
 
-/// One case of a to-do list, or, in [`TODO_NO_OUTCOME`]'s group
+/// One hypercase of a to-do list, or, in [`TODO_NO_OUTCOME`]'s group
 /// [`TODO_GROUP_MISSING`], one perturbation's missing variant, or, in
 /// [`TODO_CLOSED`] and [`TODO_GAPS`], one perturbation's variant a gap
 /// marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct TodoCase {
+pub struct TodoHypercase {
     /// Its archive's path.
     pub archive: String,
     /// The archive's input's name, its base's
@@ -156,9 +156,9 @@ pub struct TodoCase {
     pub name: String,
     /// Its variant, by [`Row::input`](super::Row::input).
     pub input: String,
-    /// The address [`TodoCase::input`] writes out. Go: id.
+    /// The address [`TodoHypercase::input`] writes out. Go: id.
     #[serde(skip)]
-    pub case_id: CaseId,
+    pub hypercase_id: HypercaseId,
     /// The variant's kind, from whichever revision has it, the head first.
     pub kind: String,
     /// The variant's name, from whichever revision has it, the head first.
@@ -177,41 +177,41 @@ pub struct TodoCase {
     pub test: String,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub tests: Vec<String>,
-    /// The case's address, as [`Case::address`](super::Case::address) names
+    /// The hypercase's address, as [`Hypercase::address`](super::Hypercase::address) names
     /// it, where a page opens it: where its member opens
     /// ([`Member::opens`](super::Member::opens)), or, in [`TODO_APPROVE`],
     /// where it changed. It is empty where none does, as for a missing
-    /// variant, a variant a gap marks and a case with no outcome.
+    /// variant, a variant a gap marks and a hypercase with no outcome.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub address: String,
     /// Names the item uniquely in the [`Todo`], for a page to keep what it
     /// shows of it by: its address, or, where it has none, its list's kind,
     /// its group's kind, its input and its test.
     pub key: String,
-    /// The stage, by ID, a page's handle opens the case at on the left: its
+    /// The stage, by ID, a page's handle opens the hypercase at on the left: its
     /// test's immediate input, what its test received, the stage just
-    /// before the test's on the case's first path. Empty where the head has
-    /// no stages of the case.
+    /// before the test's on the hypercase's first path. Empty where the head has
+    /// no stages of the hypercase.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub l: String,
-    /// The stage, by ID, a page's handle opens the case at on the right:
+    /// The stage, by ID, a page's handle opens the hypercase at on the right:
     /// its output, the test's stage. Empty where the head has no stages of
-    /// the case.
+    /// the hypercase.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub r: String,
-    /// The address of the case a page opens before it, in the order of the
-    /// lists a page shows, then of their groups and cases, or empty at the
+    /// The address of the hypercase a page opens before it, in the order of the
+    /// lists a page shows, then of their groups and hypercases, or empty at the
     /// start.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub prev: String,
-    /// The address of the case a page opens after it, as `prev`, or empty at
+    /// The address of the hypercase a page opens after it, as `prev`, or empty at
     /// the end.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub next: String,
-    /// Its standing in its hypercase at the head, as
+    /// Its standing in its [`Case`](super::Case) at the head, as
     /// [`Member::standing`](super::Member::standing) gives it, or
-    /// [`STAND_NONE`](super::STAND_NONE) where the head lacks the case's
-    /// variant or its hypercase, as for a variant a gap marks, which is in
+    /// [`STAND_NONE`](super::STAND_NONE) where the head lacks the hypercase's
+    /// variant or its [`Case`](super::Case), as for a variant a gap marks, which is in
     /// none.
     pub standing: String,
     /// In [`TODO_MISPLACED`], where its gap is, as the loader's
@@ -253,7 +253,7 @@ impl Model {
                                 standing: STAND_MISSING.to_owned(),
                                 ..Member::default()
                             };
-                            let tc = t.new_case(input, vi, "", &missing);
+                            let tc = t.new_hypercase(input, vi, "", &missing);
                             t.add(TODO_NO_OUTCOME, TODO_GROUP_MISSING, None, tc);
                             t.missing.insert(&v.input);
                         }
@@ -271,7 +271,7 @@ impl Model {
                                 standing: STAND_NONE.to_owned(),
                                 ..Member::default()
                             };
-                            let mut tc = t.new_case(input, vi, "", &none);
+                            let mut tc = t.new_hypercase(input, vi, "", &none);
                             if row.gap_closed {
                                 tc.issue = issue_of(&row.gap);
                                 t.add(TODO_CLOSED, "", None, tc);
@@ -280,12 +280,12 @@ impl Model {
                             }
                         }
                         for (ti, test) in mx.tests.iter().enumerate() {
-                            let Some(mb) = &input.hypercases[ti].members[vi] else {
+                            let Some(mb) = &input.cases[ti].members[vi] else {
                                 continue;
                             };
                             let row = t.rows.get(v.input.as_str()).copied();
-                            let kase = row.and_then(|r| case_at(r, test));
-                            let mut tc = t.new_case(input, vi, test, mb);
+                            let hc = row.and_then(|r| hypercase_at(r, test));
+                            let mut tc = t.new_hypercase(input, vi, test, mb);
                             if mb.standing == STAND_UNREACHED {
                                 continue;
                             }
@@ -293,20 +293,20 @@ impl Model {
                                 t.add(TODO_NO_OUTCOME, TODO_GROUP_NO_OUTCOME, None, tc);
                                 continue;
                             }
-                            let Some(kase) = kase.filter(|k| k.present) else {
+                            let Some(hc) = hc.filter(|k| k.present) else {
                                 continue;
                             };
-                            if kase.misplaced {
-                                tc.r#where = t.where_of(&kase.address);
-                                tc.issue = issue_of(&kase.gap);
-                                t.misplaced.insert(&kase.address);
+                            if hc.misplaced {
+                                tc.r#where = t.where_of(&hc.address);
+                                tc.issue = issue_of(&hc.gap);
+                                t.misplaced.insert(&hc.address);
                                 t.add(TODO_MISPLACED, "", None, tc);
-                            } else if kase.closed {
-                                tc.issue = issue_of(&kase.gap);
+                            } else if hc.closed {
+                                tc.issue = issue_of(&hc.gap);
                                 t.add(TODO_CLOSED, "", None, tc);
-                            } else if kase.fails {
-                                t.add(TODO_FAILED, &kase.state, None, tc);
-                            } else if kase.known_gap {
+                            } else if hc.fails {
+                                t.add(TODO_FAILED, &hc.state, None, tc);
+                            } else if hc.known_gap {
                                 gaps.push(tc);
                             }
                         }
@@ -317,25 +317,25 @@ impl Model {
                 // A variant's change, as one, under every test it changed
                 // under, by its archive, its input and its kind.
                 let mut under: BTreeMap<(&str, &str, &str), Vec<String>> = BTreeMap::new();
-                for hc in &ch.hypercases {
-                    for mc in &hc.members {
+                for cc in &ch.cases {
+                    for mc in &cc.members {
                         if of_variant(mc) {
-                            let k = (hc.archive.as_str(), mc.input.as_str(), mc.kinds[0].as_str());
-                            under.entry(k).or_default().push(hc.test.clone());
+                            let k = (cc.archive.as_str(), mc.input.as_str(), mc.kinds[0].as_str());
+                            under.entry(k).or_default().push(cc.test.clone());
                         }
                     }
                 }
                 let mut added = BTreeSet::new();
-                for hc in &ch.hypercases {
-                    for mc in &hc.members {
-                        if t.taken.contains(&(mc.input.clone(), hc.test.clone()))
+                for cc in &ch.cases {
+                    for mc in &cc.members {
+                        if t.taken.contains(&(mc.input.clone(), cc.test.clone()))
                             || t.missing.contains(mc.input.as_str())
                         {
                             continue;
                         }
-                        let mut tc = t.changed_case(hc, mc);
+                        let mut tc = t.changed_hypercase(cc, mc);
                         if of_variant(mc) {
-                            let k = (hc.archive.as_str(), mc.input.as_str(), mc.kinds[0].as_str());
+                            let k = (cc.archive.as_str(), mc.input.as_str(), mc.kinds[0].as_str());
                             if !added.insert(k) {
                                 continue;
                             }
@@ -360,13 +360,13 @@ impl Model {
                 let issue = if tc.test.is_empty() {
                     row.and_then(|r| issue_of(&r.gap))
                 } else {
-                    let kase = row.and_then(|r| case_at(r, &tc.test));
-                    kase.and_then(|k| issue_of(&k.gap))
+                    let hc = row.and_then(|r| hypercase_at(r, &tc.test));
+                    hc.and_then(|k| issue_of(&k.gap))
                 };
                 t.add(TODO_GAPS, "", issue, tc);
             }
             for p in &m.problems {
-                if !t.misplaced.contains(p.case.as_str()) {
+                if !t.misplaced.contains(p.hypercase.as_str()) {
                     t.list(TODO_PROBLEMS).problems.push(p.clone());
                 }
             }
@@ -385,11 +385,11 @@ struct Todoer<'m> {
     rows: BTreeMap<&'m str, &'m Row>,
     /// The inputs' names, by archive, the head's first.
     names: BTreeMap<&'m str, String>,
-    /// The cases some list takes, by input and test.
+    /// The hypercases some list takes, by input and test.
     taken: BTreeSet<(String, String)>,
     /// The variants [`TODO_NO_OUTCOME`] takes, by input.
     missing: BTreeSet<&'m str>,
-    /// The addresses of the cases [`TODO_MISPLACED`] takes.
+    /// The addresses of the hypercases [`TODO_MISPLACED`] takes.
     misplaced: BTreeSet<&'m str>,
     lists: BTreeMap<&'static str, TodoList>,
 }
@@ -424,15 +424,21 @@ impl<'m> Todoer<'m> {
         })
     }
 
-    /// Adds a case to a list, in its group of a kind and an issue, with its
+    /// Adds a hypercase to a list, in its group of a kind and an issue, with its
     /// handles. Go: todoer.add.
-    fn add(&mut self, kind: &'static str, group: &str, issue: Option<Segment>, mut tc: TodoCase) {
+    fn add(
+        &mut self,
+        kind: &'static str,
+        group: &str,
+        issue: Option<Segment>,
+        mut tc: TodoHypercase,
+    ) {
         (tc.l, tc.r) = self.judge(&tc);
         tc.key = tc.address.clone();
         if tc.key.is_empty() {
             tc.key = format!(
                 "{kind} {group} {}",
-                case_address(&tc.case_id, &self.test_id(&tc.test))
+                hypercase_address(&tc.hypercase_id, &self.test_id(&tc.test))
             );
         }
         if !tc.test.is_empty() {
@@ -450,75 +456,75 @@ impl<'m> Todoer<'m> {
                 l.groups.push(TodoGroup {
                     kind: group.to_owned(),
                     issue,
-                    cases: Vec::new(),
+                    hypercases: Vec::new(),
                 });
                 l.groups.len() - 1
             }
         };
-        l.groups[i].cases.push(tc);
+        l.groups[i].hypercases.push(tc);
     }
 
-    /// The to-do case of an input's variant and a test, its member in their
-    /// hypercase. Go: todoer.newCase.
-    fn new_case(&self, input: &Input, vi: usize, test: &str, mb: &Member) -> TodoCase {
+    /// The to-do hypercase of an input's variant and a test, its member in their
+    /// [`Case`](super::Case). Go: todoer.newHypercase.
+    fn new_hypercase(&self, input: &Input, vi: usize, test: &str, mb: &Member) -> TodoHypercase {
         let v = &input.variants[vi];
-        let mut tc = TodoCase {
+        let mut tc = TodoHypercase {
             archive: input.archive.clone(),
             name: input.address.clone(),
             input: v.input.clone(),
-            case_id: v.case_id.clone(),
+            hypercase_id: v.hypercase_id.clone(),
             kind: v.kind.clone(),
             variant: v.name.clone(),
             lang: v.lang.clone(),
             test: test.to_owned(),
             standing: mb.standing.clone(),
-            ..TodoCase::default()
+            ..TodoHypercase::default()
         };
         if !test.is_empty() && mb.opens {
             let row = self.rows.get(v.input.as_str()).copied();
-            if let Some(kase) = row.and_then(|r| case_at(r, test)) {
-                tc.address = kase.address.clone();
+            if let Some(hc) = row.and_then(|r| hypercase_at(r, test)) {
+                tc.address = hc.address.clone();
             }
         }
         tc
     }
 
-    /// The to-do case of a hypercase's member that changed. Go:
-    /// todoer.changedCase.
-    fn changed_case(&self, hc: &HypercaseChange, mc: &MemberChange) -> TodoCase {
-        TodoCase {
-            archive: hc.archive.clone(),
+    /// The to-do hypercase of a [`Case`](super::Case)'s member that changed. Go:
+    /// todoer.changedHypercase.
+    fn changed_hypercase(&self, cc: &CaseChange, mc: &MemberChange) -> TodoHypercase {
+        TodoHypercase {
+            archive: cc.archive.clone(),
             // Go: a missing name is the empty string.
             name: self
                 .names
-                .get(hc.archive.as_str())
+                .get(cc.archive.as_str())
                 .cloned()
                 .unwrap_or_default(),
             input: mc.input.clone(),
-            case_id: mc.case_id.clone(),
+            hypercase_id: mc.hypercase_id.clone(),
             kind: mc.kind.clone(),
             variant: mc.name.clone(),
             lang: mc.lang.clone(),
-            test: hc.test.clone(),
+            test: cc.test.clone(),
             standing: mc.to.clone(),
-            // A page opens a change whether the head has its case or only
+            // A page opens a change whether the head has its hypercase or only
             // the base does.
             address: mc.address.clone(),
-            ..TodoCase::default()
+            ..TodoHypercase::default()
         }
     }
 
-    /// Where the gap that marks a case is, as the problem the loader
+    /// Where the gap that marks a hypercase is, as the problem the loader
     /// found with it names it, or empty. Go: todoer.where.
     fn where_of(&self, address: &str) -> String {
-        let p = self.m.problems.iter().find(|p| p.case == address);
+        let p = self.m.problems.iter().find(|p| p.hypercase == address);
         p.map_or_else(String::new, |p| p.r#where.clone())
     }
 
-    /// The stages a case opens at, as [`TodoCase::l`] and [`TodoCase::r`]
+    /// The stages a hypercase opens at, as [`TodoHypercase::l`] and [`TodoHypercase::r`]
     /// say, or empty for each where the head has no stages of it. Go:
     /// todoer.judge.
-    fn judge(&self, tc: &TodoCase) -> (String, String) {
+    fn judge(&self, tc: &TodoHypercase) -> (String, String) {
         let none = (String::new(), String::new());
         let Some(&row) = self.rows.get(tc.input.as_str()) else {
             return none;
@@ -526,7 +532,7 @@ impl<'m> Todoer<'m> {
         if tc.test.is_empty() {
             return none;
         }
-        let Some(p) = case_at(row, &tc.test).and_then(|k| k.paths.first()) else {
+        let Some(p) = hypercase_at(row, &tc.test).and_then(|k| k.paths.first()) else {
             return none;
         };
         let own = own_stage(&self.test_id(&tc.test));
@@ -537,7 +543,7 @@ impl<'m> Todoer<'m> {
     }
 
     /// The to-do lists, in the order a page shows them, with each list's
-    /// count and each case's `prev` and `next`. Go: todoer.done.
+    /// count and each hypercase's `prev` and `next`. Go: todoer.done.
     fn done(mut self) -> Todo {
         let mut td = Todo::default();
         for kind in [
@@ -565,13 +571,13 @@ impl<'m> Todoer<'m> {
                 sort_issues(&mut l.groups);
             }
             l.n = l.problems.len() + l.findings.len() + l.unplaced.len();
-            l.n += l.groups.iter().map(|g| g.cases.len()).sum::<usize>();
+            l.n += l.groups.iter().map(|g| g.hypercases.len()).sum::<usize>();
             td.lists.push(l);
         }
         let mut order = Vec::new();
         for l in &mut td.lists {
             for g in &mut l.groups {
-                order.extend(g.cases.iter_mut().filter(|c| !c.address.is_empty()));
+                order.extend(g.hypercases.iter_mut().filter(|c| !c.address.is_empty()));
             }
         }
         let addresses: Vec<String> = order.iter().map(|c| c.address.clone()).collect();
@@ -589,7 +595,7 @@ impl<'m> Todoer<'m> {
 
 /// Whether a member's change is its variant's alone: a perturbation's that
 /// made no variant at either revision, or that only one revision has, which
-/// no case records. Go: ofVariant.
+/// no hypercase records. Go: ofVariant.
 fn of_variant(mc: &MemberChange) -> bool {
     let none = |s: &str| no_variant(s) || s == STAND_NONE;
     none(&mc.from) && none(&mc.to)

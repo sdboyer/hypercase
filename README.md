@@ -10,8 +10,8 @@ them say together.
 
 ## The tutorial
 
-The tutorial follows one Go test from a table test to a matrix, in eleven steps,
-on the API as built. Read it
+The tutorial follows one Go test, from inputs written in its code to a
+matrix, in eleven steps, on the API as built. Read it
 at <https://sdboyer.github.io/hypercase/>, where each step stands beside
 its files as they are at that step and the page `hypercase view` writes of
 them, or as one document, [TUTORIAL.md](TUTORIAL.md).
@@ -23,9 +23,11 @@ reference is its package documentation, `go doc` in `walkthrough/site`.
 ## The name
 
 `hyper` is for higher dimensions, and for hyperproperties: claims that
-relate several runs, where an ordinary test's claim is about one. `case` is
-the unit present at every step, from a row of a table test to one half of a
-pair.
+relate several runs, where an ordinary test's claim is about one. An input
+and a test name a base case, which belongs to no language and so has no
+result. A hypercase is a base case taken into more dimensions, such as a
+language or one of the input's variants. Only a hypercase has a result, and
+it exists only where a run made one.
 
 ## The principle
 
@@ -49,7 +51,7 @@ what matters.
 
 - `hypercase find` answers whether a corpus root already knows about a
   failure. It lists the gaps and the inputs that match an error code, an
-  issue, a test or words: each gap with its case's outcome, or the
+  issue, a test or words: each gap with its hypercase's outcome, or the
   perturbation's variant it marks, its text and the issues the text links
   to, and each input with the first sentence of its description and the
   flaws it states. Then it lists the problems `hypercase view` shows, such
@@ -66,7 +68,7 @@ what matters.
   revisions and the details, folded.
 - `hypercase sections <archive>` writes the sections of one archive
   merged with what updates wrote for it: the archive's own, which people
-  write, and each case's outputs and each perturbation's variant, in their
+  write, and each hypercase's outputs and each perturbation's variant, in their
   places. It writes their names, or, with `--json`, the archive's comment
   and each section's name and bytes for a program, as text, or as base64
   where the bytes aren't UTF-8. A test that isn't written in Go or Rust
@@ -77,10 +79,10 @@ what matters.
   to write again.
 - `hypercase view --base <a>` writes one HTML page of what changed in a corpus
   root since revision `<a>`: a matrix of the inputs against the tests, grouped
-  by type, that keeps only the inputs and the tests with a case that
-  changed, and those only one revision has, most significant first, and folds
-  the rest, or, at a switch, shows the whole matrix, with what only the earlier
-  revision has, and the changes marked. Each changed case shows how its variants
+  by type, that keeps only the inputs and the tests with a change, and those
+  only one revision has, most significant first, and folds the rest, or, at a
+  switch, shows the whole matrix, with what only the earlier revision has, and
+  the changes marked. Each base case with a change shows how its variants
   changed, and each changed hypercase its files' diffs and the input lines they
   come from. Its inputs expand into their variants and its tests into theirs,
   where there is more than one, and every variant with no hypercase says why. A

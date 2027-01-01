@@ -107,7 +107,7 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           an error, and the input states none of unterminated: import: line 1: unclosed quote
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
@@ -407,7 +407,7 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           no error, and the input states one of unterminated
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
@@ -417,7 +417,7 @@ $ go test  # chain
         import failed:
           no error, and the input states one of unterminated
         The variant states what louder gives, and each flaw it keeps that the base states. Here, that is unterminated.
-        Fix the code or the test, or louder's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or louder's jenny, Gives or Keeps. An update writes nothing for this hypercase.
     what ran, in order:
         parse ran on empty
         resolve ran on empty
@@ -613,7 +613,7 @@ $ go test  # chain
         resolve: Resolves the parsed script, as its resolve/ tree says.
         resolve failed:
           an error, and the input states none of circular, dangling: A1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     export/looped/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         perturbation/louder/declined differs (-golden +got):
         - the base states circular, which louder neither gives nor keeps
@@ -722,7 +722,7 @@ $ go test  # chain
         resolve: Resolves the parsed script, as its resolve/ tree says.
         resolve failed:
           an error, and the input states none of circular, dangling: A1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     export/looped/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         perturbation/louder/declined differs (-golden +got):
         - the base states circular, which louder neither gives nor keeps
@@ -731,7 +731,7 @@ $ go test  # chain
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        variant/unclosed/gaps, line 1, marks the case, and the input stopped at import, on evaluate's path, where the morphism has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the case runs nothing.
+        variant/unclosed/gaps, line 1, marks the hypercase, and the input stopped at import, on evaluate's path, where the morphism has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the hypercase runs nothing.
         Remove the line, or fix the morphism or the input.
     export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.

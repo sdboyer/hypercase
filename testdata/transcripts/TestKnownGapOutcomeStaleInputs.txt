@@ -21,10 +21,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
-$ edit testdata/script/twice.txtar  # mark upper's echo case as a known gap as before outcomes were written, with the values the changed jenny's variant gives
-$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/outcome  # mark upper's echo case as a known gap as before outcomes were written, with the values the changed jenny's variant gives
-$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/failure  # mark upper's echo case as a known gap as before outcomes were written, with the values the changed jenny's variant gives
-$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # mark upper's echo case as a known gap as before outcomes were written, with the values the changed jenny's variant gives
+$ edit testdata/script/twice.txtar  # mark upper's echo hypercase as a known gap as before outcomes were written, with the values the changed jenny's variant gives
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/outcome  # mark upper's echo hypercase as a known gap as before outcomes were written, with the values the changed jenny's variant gives
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/failure  # mark upper's echo hypercase as a known gap as before outcomes were written, with the values the changed jenny's variant gives
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # mark upper's echo hypercase as a known gap as before outcomes were written, with the values the changed jenny's variant gives
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
@@ -75,9 +75,9 @@ $ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/ec
 $ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/in/do/out/values.txt  # restore the settled archive
 $ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/outcome  # restore the settled archive
 $ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/values.txt  # restore the settled archive
-$ edit testdata/script/twice.txtar  # mark upper's echo case as a known gap as before outcomes were written, with the values the old inputs give
-$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/outcome  # mark upper's echo case as a known gap as before outcomes were written, with the values the old inputs give
-$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/failure  # mark upper's echo case as a known gap as before outcomes were written, with the values the old inputs give
+$ edit testdata/script/twice.txtar  # mark upper's echo hypercase as a known gap as before outcomes were written, with the values the old inputs give
+$ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/outcome  # mark upper's echo hypercase as a known gap as before outcomes were written, with the values the old inputs give
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/upper/out/echo/failure  # mark upper's echo hypercase as a known gap as before outcomes were written, with the values the old inputs give
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
@@ -85,12 +85,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "perturbation/upper/go echo/go The values are printed once. Waits on sheets#9."
+        gaps, line 1, marks the hypercase: "perturbation/upper/go echo/go The values are printed once. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/echo/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs

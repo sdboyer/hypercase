@@ -24,7 +24,7 @@ import (
 // The sections fixture: a module at the top of its repository, whose
 // corpus root is its root, with the archive loop of the corpus sheet, as a
 // person writes it, and the members of its packed files, as the updates
-// of the Go root package and of the Rust package r write them: the cases
+// of the Go root package and of the Rust package r write them: the hypercases
 // of evaluate in each language, a hand-written variant's, extra, the
 // variant of the perturbation looped, and the decline of the perturbation
 // emptied. The base's Go error.txt has no final newline, looped's has a
@@ -497,7 +497,7 @@ func TestReadersOnPaths(t *testing.T) {
 			name:   "a name that breaks the rule, and no testdata/",
 			set:    func(t *testing.T, td, cdir, file, out string) { removeAll(t, td) },
 			file:   "Loop.txtar",
-			want:   "$P: the archive's name, \"Loop\", breaks the naming rule: " + archive.NameRule + ", so none of its cases run, and no update writes its files, so no run reads it as an input.\nRename the archive.",
+			want:   "$P: the archive's name, \"Loop\", breaks the naming rule: " + archive.NameRule + ", so no test runs on it, and no update writes its files, so no run reads it as an input.\nRename the archive.",
 			before: true,
 		},
 	} {

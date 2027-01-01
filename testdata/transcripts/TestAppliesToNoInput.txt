@@ -33,7 +33,7 @@ $ go test -run=TestCorpus/script/a/  # probe
             --- SKIP: TestCorpus/script/a/echo
 PASS
 $ go test  # echo
-    the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+    the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

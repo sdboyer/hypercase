@@ -375,7 +375,7 @@ fn test_notes() {
         result(&["sheet", "loop", "format"], Status::Skip),
         message(
             &["sheet", "loop", "parse"],
-            "a message of a case that passed",
+            "a message of a hypercase that passed",
         ),
         result(&["sheet", "loop", "parse"], pass),
         message(

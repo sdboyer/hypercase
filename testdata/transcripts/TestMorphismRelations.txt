@@ -4,7 +4,7 @@ $ go test  # morphism-only
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # calc-only
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+    the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -133,7 +133,7 @@ $ go test  # morphism-reads-unregistered
     script/fine: A script parse reads.
         parse: Parses the script, as its parse/ tree says.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
-        Register the flaw, or fix the test. An update writes nothing for this case.
+        Register the flaw, or fix the test. An update writes nothing for this hypercase.
     what ran, in order:
         parse ran on fine
 --- FAIL: TestCorpus

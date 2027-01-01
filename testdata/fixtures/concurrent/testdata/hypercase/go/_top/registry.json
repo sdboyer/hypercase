@@ -177,8 +177,8 @@
   ],
   "checks": [
     {
-      "name": "cases",
-      "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
+      "name": "hypercases",
+      "description": "Lists every hypercase, with its outcome, its test's entry, its input's flaws and its files.",
       "hypothesis": null,
       "crossCheck": null
     }

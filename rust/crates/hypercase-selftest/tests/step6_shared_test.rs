@@ -37,9 +37,9 @@ fn test_use() {
         s.passes(&r);
 
         // parse errs where no flaw says it should, so its test fails. Its
-        // owner fails; b neither judges nor writes parse's case, drops what
+        // owner fails; b neither judges nor writes parse's hypercase, drops what
         // parse writes to stderr, and the input stops at parse, before its
-        // case past it.
+        // hypercase past it.
         s.write(
             "testdata/script/bad.txtar",
             b"parse errs on the script, and nothing says it should.\n-- in/parse/error --\nA1: not a number\n-- in/parse/stderr --\nparse: a warning\n-- in/outline/out/values.txt --\noutline 2\n",
@@ -63,7 +63,7 @@ fn test_use() {
         let r = s.normal("ladder-a", &[]);
         s.fails(&r, &[failed]);
         // The owner's update fails on the input too, and writes nothing for it,
-        // only the outcomes of the cases past it.
+        // only the outcomes of the hypercases past it.
         let r = s.update("ladder-a", &[]);
         s.fails(&r, &[failed]);
         s.has_sections(
@@ -75,7 +75,7 @@ fn test_use() {
             &["out/parse/rust/"],
         );
         if find(&s.read("testdata/script/bad.txtar"), b"-- out/parse/").is_some() {
-            s.error("the owner's update wrote parse's case, whose test fails");
+            s.error("the owner's update wrote parse's hypercase, whose test fails");
         }
         s.done();
     });
@@ -131,14 +131,14 @@ fn test_root_check_morphisms() {
 /// A package that uses a morphism reaches it from each corpus by the path
 /// the morphism's owner records. Here . owns parse and resolve, and ./b
 /// uses resolve, and reaches it through parse2, a copy of parse it owns, so
-/// the cases of resolve that ./b's cases past it are built through are
-/// cases no package writes, and the root-package check fails. The paths
-/// check finds resolve's case of the input built through parse, where ./b's
-/// evaluate case is built through parse2. The failure states the two ways
+/// the hypercases of resolve that ./b's hypercases past it are built through are
+/// hypercases no package writes, and the root-package check fails. The paths
+/// check finds resolve's hypercase of the input built through parse, where ./b's
+/// evaluate hypercase is built through parse2. The failure states the two ways
 /// the conflict ends, and applying either makes every run pass: ./b reaches
 /// resolve by .'s path, using parse in place of parse2, or . by ./b's,
 /// using parse2 in place of parse. The update of the package that gives its
-/// copy up deletes the copy's cases, which are files of its own harness
+/// copy up deletes the copy's hypercases, which are files of its own harness
 /// directory only.
 #[test]
 fn test_root_check_used_path() {
@@ -163,16 +163,16 @@ fn test_root_check_used_path() {
             let r = s.update("ladder-a-paths", &[]);
             s.passes(&r);
             s.cat("testdata/hypercase/rust/_top/checks/paths.txt");
-            // A check that reads the cases sees the break, whatever the
+            // A check that reads the hypercases sees the break, whatever the
             // root-package check says.
-            let built = "script evaluate/rust: resolve/rust's case of script/x is built through parse/rust, and the case through parse2/rust past it\n";
+            let built = "script evaluate/rust: resolve/rust's hypercase of script/x is built through parse/rust, and the hypercase through parse2/rust past it\n";
             if !holds(&s.read("testdata/hypercase/rust/_top/checks/paths.txt"), built) {
-                s.error("the paths check finds no case built otherwise than the case past it");
+                s.error("the paths check finds no hypercase built otherwise than the hypercase past it");
             }
             let r = s.normal("ladder-a-paths", &[]);
             s.fails(
                 &r,
-                &["the morphism resolve/rust is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the cases of resolve that ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top."],
+                &["the morphism resolve/rust is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the hypercases of resolve that ./b's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top."],
             );
             let n = r.count(" is used by ");
             if n != 1 {
@@ -345,7 +345,7 @@ fn test_root_check_morphism_suite_name() {
         );
         s.lacks(&r, &["all but one", "the morphism parse/rust is used by"]);
 
-        // The root package owns parse. Its update writes parse's case in its
+        // The root package owns parse. Its update writes parse's hypercase in its
         // own harness directory, and reads nothing of what b's suite of the
         // same name wrote in b's, so it passes, and logs the disagreement.
         let r = s.update("ladder-a", &[]);

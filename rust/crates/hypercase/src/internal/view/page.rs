@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The view's page: a [`Model`] rendered as one static HTML page, with the
-//! model embedded as JSON, the files of its cases highlighted, the script
+//! model embedded as JSON, the files of its hypercases highlighted, the script
 //! and style sheet that render them, and hypercase's mark, as its icon and
 //! at the head of its header, inline. The page loads
 //! nothing, so it works opened from disk and kept as a CI artifact. It
@@ -120,9 +120,9 @@ fn write_in(
 <div id="controls"></div>
 <main id="app">
 <section id="todo-pane" aria-label="To do"><div id="todo"></div></section>
-<section id="matrix-pane" aria-label="Cases"><div id="matrix"></div><div id="legend"></div></section>
+<section id="matrix-pane" aria-label="Base cases"><div id="matrix"></div><div id="legend"></div></section>
 </main>
-<dialog id="case" aria-label="A hypercase" tabindex="-1"><div id="case-body"></div></dialog>
+<dialog id="hypercase" aria-label="A hypercase" tabindex="-1"><div id="hypercase-body"></div></dialog>
 <div id="pop" popover></div>
 <noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view --json writes the model as JSON.</p></noscript>
 <script type="application/json" id="{MODEL_ID}">"#,
@@ -183,13 +183,13 @@ fn is_hash(name: &str, commit: &str) -> bool {
 }
 
 /// The page's files: for each archive, by path, each of its sections that
-/// is a file a case shows, by section name, as HTML. Those are each file of
-/// a variant's input, under `in/`, and each file of a case, under
+/// is a file a hypercase shows, by section name, as HTML. Those are each file of
+/// a variant's input, under `in/`, and each file of a hypercase, under
 /// `out/<test>/<lang>/` and `via/<morphism>/<lang>/`, but its outcome and
 /// inputs files, which have no output. A section that isn't UTF-8, or that
-/// the loader dropped, is left out. An inputs file a case lists among its
-/// files, one beside a case the run doesn't run, is a file the run fails,
-/// which a case shows though the loader drops its maps. It fails where a
+/// the loader dropped, is left out. An inputs file a hypercase lists among its
+/// files, one beside a hypercase the run doesn't run, is a file the run fails,
+/// which a hypercase shows though the loader drops its maps. It fails where a
 /// file's lexer takes longer than [`BOUND`], naming the file's archive. Go:
 /// Files.
 pub fn files(m: &Model) -> Result<BTreeMap<String, BTreeMap<String, File>>, jenny::Error> {
@@ -206,11 +206,11 @@ fn files_in(
     let mut listed: BTreeSet<(&str, String)> = BTreeSet::new();
     for c in &m.corpora {
         for r in &c.rows {
-            for kase in &r.cases {
-                if kase.files.iter().any(|f| f == INPUTS) {
+            for hc in &r.hypercases {
+                if hc.files.iter().any(|f| f == INPUTS) {
                     listed.insert((
                         &r.archive,
-                        r.id.input().out(&kase.test_id, INPUTS).to_string(),
+                        r.id.input().out(&hc.test_id, INPUTS).to_string(),
                     ));
                 }
             }
@@ -234,11 +234,11 @@ fn files_in(
     Ok(out)
 }
 
-/// The name of a case's inputs file.
+/// The name of a hypercase's inputs file.
 const INPUTS: &str = "inputs";
 
-/// Whether a section is a file a case shows: an input's, a product's, or
-/// a case's but its outcome and its inputs file.
+/// Whether a section is a file a hypercase shows: an input's, a product's, or
+/// a hypercase's but its outcome and its inputs file.
 fn is_file(name: &str) -> bool {
     let Ok(m) = parse_member(name) else {
         return false;

@@ -10,9 +10,9 @@ use crate::archive::Name;
 use crate::run::SharedError;
 use crate::suite::typed;
 
-/// Refines a suite's outcomes: it reads what a case's run produced, and
+/// Refines a suite's outcomes: it reads what a hypercase's run produced, and
 /// gives a detail that follows the outcome's state, as in passed div-zero.
-/// It can't change the state, and runs only on cases whose test ran and
+/// It can't change the state, and runs only on hypercases whose test ran and
 /// returned, passed or failed. A suite has at most one.
 ///
 /// A classifier has its function. Go's Register refuses a classifier with
@@ -32,10 +32,10 @@ pub struct Classifier<In: 'static> {
     pub name: Name,
     /// What the classifier's details mean. It is required.
     pub description: String,
-    /// The case's detail, or `None` for none, from the value the suite
+    /// The hypercase's detail, or `None` for none, from the value the suite
     /// consumed and what its run produced. A detail is one line, with no
     /// space at either end, and has no semicolon; an empty one is none, as
-    /// Go's "" is. An error, or a panic, fails the case, and an update then
+    /// Go's "" is. An error, or a panic, fails the hypercase, and an update then
     /// writes nothing for it.
     pub classify: ClassifyFn<In>,
 }
@@ -44,7 +44,7 @@ pub struct Classifier<In: 'static> {
 pub type ClassifyFn<In> =
     Arc<dyn Fn(&In, &RunResult) -> Result<Option<String>, Error> + Send + Sync>;
 
-/// What a case's run produced, as a classifier reads it: the case's files,
+/// What a hypercase's run produced, as a classifier reads it: the hypercase's files,
 /// the framework's among them, the error its test wrote, and whether its
 /// test failed. Go: Result.
 pub struct RunResult {
@@ -54,15 +54,15 @@ pub struct RunResult {
 }
 
 impl RunResult {
-    /// The case's file at a path under `out/<test>/<lang>/`, such as values.txt
+    /// The hypercase's file at a path under `out/<test>/<lang>/`, such as values.txt
     /// or stdout.txt, or `None` when the run produced none there. Go returns a
     /// copy; here the classifier reads the result's own bytes, which are a copy
-    /// of the case's.
+    /// of the hypercase's.
     pub fn file(&self, path: &str) -> Option<&[u8]> {
         self.files.get(path).map(Vec::as_slice)
     }
 
-    /// The paths of the case's files, sorted.
+    /// The paths of the hypercase's files, sorted.
     pub fn paths(&self) -> Vec<String> {
         self.files.keys().cloned().collect()
     }
@@ -78,7 +78,7 @@ impl RunResult {
         self.failed
     }
 
-    /// A case's result, from its files, which it copies. Go: newResult.
+    /// A hypercase's result, from its files, which it copies. Go: newResult.
     pub(crate) fn new(
         files: &BTreeMap<String, Vec<u8>>,
         err: Option<SharedError>,

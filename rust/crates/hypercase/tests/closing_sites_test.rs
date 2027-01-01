@@ -1,8 +1,8 @@
 // Ported from github.com/sdboyer/hypercase/closing_sites_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! TestOneClosing: `report` is the one way a case's notes fail its test, so
-//! `close` gives every closing of a message about a case; every other
+//! TestOneClosing: `report` is the one way a hypercase's notes fail its test, so
+//! `close` gives every closing of a message about a hypercase; every other
 //! message the runner writes is a site MESSAGE_SITES lists, saying what it
 //! reports; and no note's body gives its closing's advice or names the
 //! update.
@@ -10,7 +10,7 @@
 //! Go's test finds, with the type checker, every use of a testing value in
 //! the package's non-test source. Here the types do part of that work: the
 //! handles a node reports through, [`HANDLES`], are the crate's own, so no
-//! code outside it holds one; a case fails only with a CaseFailure, which
+//! code outside it holds one; a hypercase fails only with a HypercaseFailure, which
 //! only `report` makes (choke_points' compile-fail checks show it from
 //! outside the crate, and this test that within it no other code makes
 //! one); and the handles' message methods take `fmt::Arguments`, so each
@@ -40,9 +40,9 @@ use source::{File, Func, Source, TempCrate, cfg_holds, load_source, stmt_holds, 
 use source::{type_name, type_names};
 
 /// The handles through which the runner's nodes report: a node that is no
-/// case, and a case. Go: *testing.T and testing.TB, and the types that
+/// hypercase, and a hypercase. Go: *testing.T and testing.TB, and the types that
 /// implement TB.
-const HANDLES: &[&str] = &["NodeRun", "CaseRun"];
+const HANDLES: &[&str] = &["NodeRun", "HypercaseRun"];
 
 /// The methods of the handles, as the harness declares them for the rest
 /// of the crate, that fail a node, write to its log or skip it, and those
@@ -50,7 +50,7 @@ const HANDLES: &[&str] = &["NodeRun", "CaseRun"];
 const MESSAGE_METHODS: &[&str] = &["error", "fail", "log", "skip"];
 const QUIET_METHODS: &[&str] = &["failed"];
 
-/// Of the message methods, those whose message is a CaseFailure, which
+/// Of the message methods, those whose message is a HypercaseFailure, which
 /// only `report` makes: each call gives report's notes, as Go's report's
 /// one t.Errorf does, so no call is a site.
 const REPORT_METHODS: &[&str] = &["fail"];
@@ -70,7 +70,7 @@ struct Site {
 }
 
 /// A site MESSAGE_SITES lists: what it is, as a site names it, its
-/// message, and what it reports, which is no case's note. Go: messageSite.
+/// message, and what it reports, which is no hypercase's note. Go: messageSite.
 type Row = (&'static str, &'static str, &'static str);
 
 /// TestOneClosing.
@@ -130,7 +130,7 @@ fn test_one_closing() {
             let n = listed.get(k).map_or(0, Vec::len);
             for st in sts.iter().skip(n) {
                 errs.push(format!(
-                    "{}: {name} uses {}, with the message {:?}, a site MESSAGE_SITES doesn't list.\nA message about a case is a list of notes, which report fails its test with, so close gives its closings. If it is about no case, list it in MESSAGE_SITES, under {name}, by what it is and its message, saying what it reports.",
+                    "{}: {name} uses {}, with the message {:?}, a site MESSAGE_SITES doesn't list.\nA message about a hypercase is a list of notes, which report fails its test with, so close gives its closings. If it is about no hypercase, list it in MESSAGE_SITES, under {name}, by what it is and its message, saying what it reports.",
                     st.at, st.what, st.msg
                 ));
             }
@@ -153,10 +153,10 @@ fn test_one_closing() {
     assert!(errs.is_empty(), "{}", errs.join("\n\n"));
 }
 
-/// report is the one way a case's notes fail its test: a CaseFailure is
-/// what a case fails with, and only report makes one. Go checks that
+/// report is the one way a hypercase's notes fail its test: a HypercaseFailure is
+/// what a hypercase fails with, and only report makes one. Go checks that
 /// report's one use of a testing value is its t.Errorf; here report holds
-/// no handle, and returns the CaseFailure a handle's REPORT_METHODS take.
+/// no handle, and returns the HypercaseFailure a handle's REPORT_METHODS take.
 /// Outside closing::choke the compiler refuses to make one, as its field
 /// is private to it.
 fn one_report(s: &Source, errs: &mut Vec<String>) {
@@ -164,7 +164,7 @@ fn one_report(s: &Source, errs: &mut Vec<String>) {
     for f in s.files.iter().filter(|f| !f.test) {
         visit_items(&f.ast.items, &f.module, &mut |module, item| {
             if let Item::Struct(st) = item
-                && st.ident == "CaseFailure"
+                && st.ident == "HypercaseFailure"
             {
                 fields = Some((module.join("::"), st.fields.clone()));
             }
@@ -175,16 +175,16 @@ fn one_report(s: &Source, errs: &mut Vec<String>) {
             for fd in fields.iter() {
                 if !matches!(fd.vis, Visibility::Inherited) {
                     errs.push(format!(
-                        "CaseFailure's field {} is visible outside closing::choke, so code there may make a CaseFailure, and fail a case with what no note says.",
+                        "HypercaseFailure's field {} is visible outside closing::choke, so code there may make a HypercaseFailure, and fail a hypercase with what no note says.",
                         fd.ident.as_ref().map_or("0".to_string(), |i| i.to_string())
                     ));
                 }
             }
         }
         Some((module, _)) => errs.push(format!(
-            "CaseFailure is declared in {module}, and report's module is closing::choke."
+            "HypercaseFailure is declared in {module}, and report's module is closing::choke."
         )),
-        None => errs.push("the crate declares no CaseFailure".to_string()),
+        None => errs.push("the crate declares no HypercaseFailure".to_string()),
     }
     let report = s.func("closing::choke::report");
     for arg in &report.sig.inputs {
@@ -192,7 +192,7 @@ fn one_report(s: &Source, errs: &mut Vec<String>) {
             && type_names(&pt.ty, HANDLES)
         {
             errs.push(format!(
-                "{}: report takes a handle, {}, and the boundary is the CaseFailure it returns.",
+                "{}: report takes a handle, {}, and the boundary is the HypercaseFailure it returns.",
                 report.file.at(pt.span()),
                 report.file.src(&*pt.ty)
             ));
@@ -201,7 +201,7 @@ fn one_report(s: &Source, errs: &mut Vec<String>) {
     let mut makers = Vec::new();
     for f in s.funcs() {
         let mut v = StructLits {
-            name: "CaseFailure",
+            name: "HypercaseFailure",
             found: Vec::new(),
         };
         v.visit_block(f.block);
@@ -211,7 +211,7 @@ fn one_report(s: &Source, errs: &mut Vec<String>) {
     }
     if makers.len() != 1 || !makers[0].ends_with(" in closing::choke::report") {
         errs.push(format!(
-            "the CaseFailures the crate makes are {makers:?}, and report makes the one."
+            "the HypercaseFailures the crate makes are {makers:?}, and report makes the one."
         ));
     }
 }
@@ -847,7 +847,7 @@ fn test_message_sites_followed() {
 /// and a function that gives a closure a handle.
 const HARNESS: &str = r#"
 pub(crate) struct NodeRun<'a>(&'a mut Vec<String>);
-pub(crate) struct CaseRun<'a>(&'a mut Vec<String>);
+pub(crate) struct HypercaseRun<'a>(&'a mut Vec<String>);
 
 impl NodeRun<'_> {
     pub(crate) fn log(&mut self, msg: std::fmt::Arguments<'_>) {}
@@ -966,7 +966,7 @@ fn starred(t: &mut NodeRun<'_>, n: usize, msg: &str) { t.error(format_args!("{:>
 
 fn named(t: &mut NodeRun<'_>, msg: &str) { t.error(format_args!("{msg}")) }
 
-fn worded(t: &mut NodeRun<'_>, msg: &str) { t.error(format_args!("the case {msg} fails")) }
+fn worded(t: &mut NodeRun<'_>, msg: &str) { t.error(format_args!("the hypercase {msg} fails")) }
 "#;
 
 // ---------------------------------------------------------------------------
@@ -2273,14 +2273,14 @@ const STARTS: &[(&str, &[&str])] = &[
 // MESSAGE_SITES.
 
 /// The sites of each function but report, each by what it is and its
-/// message, with what it reports, which is no case's note. Their order is
+/// message, with what it reports, which is no hypercase's note. Their order is
 /// free. A function is named as [`Func::key`] names it, and a message as
 /// [`message`] gives it. Go: messageSites, each of whose rows is one here,
 /// under the function that ports the one Go lists it under, but those of
 /// Go's testing values. Go lists where the package passes, keeps or uses a
 /// testing.TB, or a T, which embeds one, and runT's report of a cleanup's
 /// panic past a Goexit through that embedded testing.TB: a T here holds no
-/// handle, so none of these is a site. And Go's runner.stopped skips a case
+/// handle, so none of these is a site. And Go's runner.stopped skips a hypercase
 /// past a morphism that returned no product and no error, which a Rust
 /// morphism can't: its run returns one or the other. The rows of a corpus
 /// type's from_view that panics, and of the archive it stops, have no row
@@ -2299,11 +2299,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
-        "run::emit_cases",
+        "run::emit_hypercases",
         &[(
             "skip",
-            "{}: {}'s case doesn't run, since {why}.",
-            "a case of an archive that stopped before it, as a corpus type's from_view panicked: it fails nothing",
+            "{}: {}'s hypercase doesn't run, since {why}.",
+            "a hypercase of an archive that stopped before it, as a corpus type's from_view panicked: it fails nothing",
         )],
     ),
     (
@@ -2312,7 +2312,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "A cleanup of the morphism {} on {} panicked: {}",
-                "a morphism's cleanup's panic, on the input's Go test, past every case of the input",
+                "a morphism's cleanup's panic, on the input's Go test, past every hypercase of the input",
             ),
             ("log", "stack of the panic: {}", "the stack of that panic"),
         ],
@@ -2322,8 +2322,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the suite {} applies to no input: {what} no archive whose cases run. A suite that applies to no input checks nothing. Add an input it applies to.",
-                "a suite with no archive whose cases run",
+                "the suite {} applies to no input: {what} no archive whose hypercases run. A suite that applies to no input checks nothing. Add an input it applies to.",
+                "a suite with no archive whose hypercases run",
             ),
             (
                 "error",
@@ -2342,7 +2342,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel} has problems of form, so none of its cases run, and no update writes its files: {} Fix the archive by hand.",
+                "{rel} has problems of form, so no test runs on it, and no update writes its files: {} Fix the archive by hand.",
                 "an archive's problems of form, in the root-package check",
             ),
             (
@@ -2378,7 +2378,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "reading the files of {rel} in the harness directories: {err}",
-                "the files of an archive's cases in the harness directories of the corpus root's registries, which can't be read, in the root-package check",
+                "the files of an archive's hypercases in the harness directories of the corpus root's registries, which can't be read, in the root-package check",
             ),
         ],
     ),
@@ -2553,8 +2553,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "log",
-                "No case runs until the registrations agree.",
-                "that no case runs until the registrations agree",
+                "No test runs until the registrations agree.",
+                "that no test runs until the registrations agree",
             ),
         ],
     ),
@@ -2594,12 +2594,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "the hypothesis {} classifies inputs by the property {}, and the package registers no property of that name. Register the property.",
-                "a hypothesis whose property the package doesn't register, before any case runs",
+                "a hypothesis whose property the package doesn't register, before any hypercase runs",
             ),
             (
                 "error",
                 "the hypothesis {} classifies inputs by a property named {}, which the package registers with another description. Keep one declaration of {}, with one description: register it, and give it to the hypothesis.",
-                "a hypothesis whose property the package registers with another description, before any case runs",
+                "a hypothesis whose property the package registers with another description, before any hypercase runs",
             ),
         ],
     ),
@@ -2628,8 +2628,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "{rel}: {} and {} commit different files. {} A test of one name is one test, which each language runs, so each of its cases commits the same files in every language. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
-                "the cases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check",
+                "{rel}: {} and {} commit different files. {} A test of one name is one test, which each language runs, so on each variant, the base included, its hypercases in every language commit the same files. Fix the code of the language whose files are wrong, then run that language's update: {}'s is {}, and {}'s is {}.",
+                "the hypercases of a test that two languages run, on one input, whose committed files differ between them, in the root-package check",
             ),
             (
                 "error",
@@ -2657,27 +2657,27 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "{} is a temp file left by a write that was cut short. {}.",
-                "a temp file a write left in a corpus's directory, as walk::inputs refuses it, in a normal run, before any case runs",
+                "a temp file a write left in a corpus's directory, as walk::inputs refuses it, in a normal run, before any hypercase runs",
             ),
             (
                 "error",
                 "{} is no archive a run reads: {}. {}.",
-                "an entry of a corpus's directory that is no input, as walk::inputs refuses it, before any case runs",
+                "an entry of a corpus's directory that is no input, as walk::inputs refuses it, before any hypercase runs",
             ),
             (
                 "error",
                 "reading {}: {err}",
-                "a corpus directory that can't be read, before any case runs",
+                "a corpus directory that can't be read, before any hypercase runs",
             ),
             (
                 "error",
                 "reading {}: {}",
-                "a corpus directory that can't be walked for symbolic links, before any case runs",
+                "a corpus directory that can't be walked for symbolic links, before any hypercase runs",
             ),
             (
                 "error",
                 "{reason}. Remove {}, or replace it with a copy of what it names, if it names anything.",
-                "the symbolic links in place of testdata/ or of a corpus's directory, or in one, as walk::link_reason words them, before any case runs",
+                "the symbolic links in place of testdata/ or of a corpus's directory, or in one, as walk::link_reason words them, before any hypercase runs",
             ),
         ],
     ),
@@ -2686,13 +2686,13 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "log",
-                "{} has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.",
-                "an archive whose problems of form keep its cases from running, which the root-package check reports",
+                "{} has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them.",
+                "an archive whose problems of form keep its hypercases from running, which the root-package check reports",
             ),
             (
                 "error",
                 "reading the files of {}: {}",
-                "the files of an archive's cases in the harness directories the package reads, which can't be read",
+                "the files of an archive's hypercases in the harness directories the package reads, which can't be read",
             ),
         ],
     ),
@@ -2706,22 +2706,22 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}: {} There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.",
-                "a type reached by more than one path, before any case runs",
+                "a type reached by more than one path, before any hypercase runs",
             ),
             (
                 "error",
                 "{} fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.",
-                "a test that consumes fs.FS, before any case runs",
+                "a test that consumes fs.FS, before any hypercase runs",
             ),
             (
                 "error",
                 "{} {}, which no registered corpus type reaches. Register the morphism that produces it, or the corpus type.",
-                "a type no corpus type reaches, before any case runs",
+                "a type no corpus type reaches, before any hypercase runs",
             ),
             (
                 "log",
-                "No case runs until each type a test consumes is reached by one path.",
-                "that no case runs until each type has one path",
+                "No test runs until each type a test consumes is reached by one path.",
+                "that no test runs until each type has one path",
             ),
         ],
     ),
@@ -2751,12 +2751,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "the registries of {} disagree: {} {}",
-                "a disagreement of the corpus root's registries, as registry::declare words it, with how to end it, before any case runs",
+                "a disagreement of the corpus root's registries, as registry::declare words it, with how to end it, before any hypercase runs",
             ),
             (
                 "error",
                 "reading the registries of {}: {}",
-                "the corpus root's registries, which can't be read, before any case runs",
+                "the corpus root's registries, which can't be read, before any hypercase runs",
             ),
             (
                 "log",
@@ -2766,57 +2766,57 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "{reg} has git's conflict markers at byte {}. An update writes every file under testdata/hypercase/, and no one merges them by hand: take the main branch's side of every file under testdata/hypercase/, run each language's update until it changes nothing, then run the tests normally.",
-                "a registry of the repository a merge left git's conflict markers in, as conflict::Error words it, with how to end the conflict, before any case runs",
+                "a registry of the repository a merge left git's conflict markers in, as conflict::Error words it, with how to end the conflict, before any hypercase runs",
             ),
             (
                 "error",
                 "{reg} is a registry, and {}. Delete its harness directory, {dir}, or restore its package's tests.",
-                "a registry of the repository whose package has no tests, before any case runs",
+                "a registry of the repository whose package has no tests, before any hypercase runs",
             ),
             (
                 "error",
                 "{reg} is a temp file left by a write that was cut short. Delete it.",
-                "a temp file a write left among the repository's registries, of any package, in a normal run, before any case runs",
+                "a temp file a write left among the repository's registries, of any package, in a normal run, before any hypercase runs",
             ),
             (
                 "error",
                 "{reg} is a registry, and {err}. Delete its harness directory, {dir}, and run its package's tests by the package's real path.",
-                "a registry of the repository whose package's path goes through a symbolic link, before any case runs",
+                "a registry of the repository whose package's path goes through a symbolic link, before any hypercase runs",
             ),
             (
                 "error",
                 "{reg} is a registry, and {err}. Delete its harness directory, {dir}, and pass hypercase.Root, in its package, a corpus root in the package's repository.",
-                "a registry of the repository whose package is in a repository nested in it, before any case runs",
+                "a registry of the repository whose package is in a repository nested in it, before any hypercase runs",
             ),
             (
                 "error",
                 "{reg} is a registry, and {err}. Delete its harness directory, {dir}, and pass hypercase.Root, in its package, the corpus root's real path, a directory of the package's repository.",
-                "a registry of the repository whose corpus root registry::check_root refuses, before any case runs",
+                "a registry of the repository whose corpus root registry::check_root refuses, before any hypercase runs",
             ),
             (
                 "error",
                 "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it. Delete it, or run the update that writes its registry.json.",
-                "a harness directory with no registry, before any case runs",
+                "a harness directory with no registry, before any hypercase runs",
             ),
             (
                 "error",
                 "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete its harness directory, {dir}.",
-                "a registry.json no update writes, by its head, before any case runs",
+                "a registry.json no update writes, by its head, before any hypercase runs",
             ),
             (
                 "error",
                 "{reg} can't be read: {err}, so the run can't tell what corpus root it names, or the update that writes it. Fix the file, or delete it.",
-                "a file of the repository's registries no update writes, by its place or its name, before any case runs",
+                "a file of the repository's registries no update writes, by its place or its name, before any hypercase runs",
             ),
             (
                 "error",
                 "{reg} can't be read: {err}. Run {} to write it.",
-                "the package's own registry, which the registry set refuses, before any case runs",
+                "the package's own registry, which the registry set refuses, before any hypercase runs",
             ),
             (
                 "error",
                 "{reg} can't be read: {err}. Run the update of the {} package in {} to write it.",
-                "another package's registry, which the registry set refuses, before any case runs",
+                "another package's registry, which the registry set refuses, before any hypercase runs",
             ),
         ],
     ),
@@ -2884,7 +2884,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
-        "Runner::run_case",
+        "Runner::run_hypercase",
         &[(
             "log",
             "stack of the panic: {}",
@@ -2912,11 +2912,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "{} fails: {err} An update writes no findings.",
-                "a cross-check whose tests don't agree, or that names a test with no case",
+                "a cross-check whose tests don't agree, or that names a test with no hypercase",
             ),
             (
                 "error",
-                "the corpus check {} fails: {err} The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
+                "the corpus check {} fails: {err} The hypercases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
                 "a corpus check that failed",
             ),
             (
@@ -2961,7 +2961,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "skip",
-                "the hypothesis {} classifies inputs by its predicate, and the cases of {} didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
+                "the hypothesis {} classifies inputs by its predicate, and the hypercases of {} didn't run, so the predicate didn't classify them. A run that runs every hypercase evaluates it.",
                 "a hypothesis whose predicate's inputs' tests didn't run, as under a filter or --skip, which it skips: it fails nothing",
             ),
             (
@@ -2981,7 +2981,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[(
             "skip",
             "{}: {}'s probe says the input isn't for it: {why}",
-            "a case whose probe says the input isn't for it, with no note, which it skips: it fails nothing",
+            "a hypercase whose probe says the input isn't for it, with no note, which it skips: it fails nothing",
         )],
     ),
     (
@@ -2989,43 +2989,43 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "skip",
-                "{}: the input stopped at {}, on {}'s path, where {} holds no {}, the morphism's outcome, which the cases past it read in a normal run.",
-                "a case before which the input stopped at a morphism with no committed outcome, which it skips: it fails nothing",
+                "{}: the input stopped at {}, on {}'s path, where {} holds no {}, the morphism's outcome, which the hypercases past it read in a normal run.",
+                "a hypercase before which the input stopped at a morphism with no committed outcome, which it skips: it fails nothing",
             ),
             (
                 "skip",
                 "{}: the morphism {}, on {}'s path, has the committed outcome {}, in {}, {}, which records that the input stopped at {}.",
-                "a case past a file morphism whose committed outcome records that the input stopped at another morphism, which it skips: it fails nothing",
+                "a hypercase past a file morphism whose committed outcome records that the input stopped at another morphism, which it skips: it fails nothing",
             ),
             (
                 "skip",
                 "{}: the input stopped at {}, on {}'s path, where {}, {}, records the morphism's outcome as {}.",
-                "a case before which the input stopped at a file morphism by its committed outcome, which it skips: it fails nothing",
+                "a hypercase before which the input stopped at a file morphism by its committed outcome, which it skips: it fails nothing",
             ),
             (
                 "skip",
                 "{}: the input stopped at {}, on {}'s path, where the morphism returned an error, so it has no product for the input, and {}, {}, records the error.",
-                "a case before which the input stopped at a morphism whose committed error matches, which it skips: it fails nothing",
+                "a hypercase before which the input stopped at a morphism whose committed error matches, which it skips: it fails nothing",
             ),
             (
                 "skip",
                 "{}: the input stopped at {}, on {}'s path, where the morphism returned an error, so it has no product for the input.",
-                "a case before which the input stopped at a morphism that returned an error no section records yet, as in an update, which it skips: it fails nothing",
+                "a hypercase before which the input stopped at a morphism that returned an error no section records yet, as in an update, which it skips: it fails nothing",
             ),
             (
                 "skip",
                 "{}: the input stopped at {}, on {}'s path, where {}, {}, records the morphism's error.",
-                "a case before which the input stopped at a file morphism by its committed error, which it skips: it fails nothing",
+                "a hypercase before which the input stopped at a file morphism by its committed error, which it skips: it fails nothing",
             ),
             (
                 "skip",
                 "{}: the input stopped at {}, on {}'s path, where the morphism has no product for the input: its run ended before it returned.",
-                "a case before which the input stopped at a morphism whose run ended through FailNow, which the morphism's own case reports, and which it skips: it fails nothing",
+                "a hypercase before which the input stopped at a morphism whose run ended through FailNow, which the morphism's own hypercase reports, and which it skips: it fails nothing",
             ),
             (
                 "skip",
                 "{}: the input stopped at {}, on {}'s path, where the morphism panicked on the input.",
-                "a case before which the input stopped at a morphism that panicked, which the morphism's own case reports, and which it skips: it fails nothing",
+                "a hypercase before which the input stopped at a morphism that panicked, which the morphism's own hypercase reports, and which it skips: it fails nothing",
             ),
         ],
     ),
@@ -3035,42 +3035,42 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "reading {}: {}",
-                "the package's harness directory, which can't be read, before any case runs",
+                "the package's harness directory, which can't be read, before any hypercase runs",
             ),
             (
                 "error",
                 "reading {}: {}",
-                "the checks/ directory of the package's harness directory, which can't be read, before any case runs",
+                "the checks/ directory of the package's harness directory, which can't be read, before any hypercase runs",
             ),
             (
                 "error",
                 "reading {}: {}",
-                "a corpus's directory in the package's harness directory, which can't be read, before any case runs",
+                "a corpus's directory in the package's harness directory, which can't be read, before any hypercase runs",
             ),
             (
                 "error",
                 "{} is a temp file left by a write that was cut short. Delete it.",
-                "a temp file a write left in the package's harness directory, before any case runs",
+                "a temp file a write left in the package's harness directory, before any hypercase runs",
             ),
             (
                 "error",
                 "{} is a file a harness directory has no place for: {NO_PLACE}. Delete it, or run hypercase strip, which removes it.",
-                "an entry of the package's harness directory that the layout has no place for, before any case runs",
+                "an entry of the package's harness directory that the layout has no place for, before any hypercase runs",
             ),
             (
                 "error",
                 "{} is a perturbation's declined member, and its bytes aren't UTF-8: a declined member says, in text, why the perturbation declines the base. Delete it, or run hypercase strip, which removes it.",
-                "a perturbation's declined member, in a packed file of the package's harness directory, whose bytes aren't UTF-8, before any case runs",
+                "a perturbation's declined member, in a packed file of the package's harness directory, whose bytes aren't UTF-8, before any hypercase runs",
             ),
             (
                 "error",
                 "{} is a member a packed file has no place for: {}. Delete it, or run hypercase strip, which removes it.",
-                "a member of a packed file of the package's harness directory that the layout has no place for, before any case runs",
+                "a member of a packed file of the package's harness directory that the layout has no place for, before any hypercase runs",
             ),
             (
                 "error",
                 "{} is left by an update, and no update of the package writes it any longer: {}. Run {} to delete it.",
-                "a stale entry of the package's harness directory, in a normal run, before any case runs",
+                "a stale entry of the package's harness directory, in a normal run, before any hypercase runs",
             ),
             (
                 "error",
@@ -3099,12 +3099,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. {}",
+                "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its hypercases of that corpus's inputs, which {user}'s hypercases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If one holds already, a registry is stale. {}",
                 "a morphism used from a corpus its owner doesn't run it over, in the root-package check",
             ),
             (
                 "error",
-                "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. {}",
+                "the morphism {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the hypercases of {name} that {user}'s hypercases past it are built through. A package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. {}",
                 "a morphism used by a path other than its owner's, in the root-package check",
             ),
         ],
@@ -3115,22 +3115,22 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "taking the lock of {} to write the files of {rel}: {err}",
-                "the corpus root's lock, which the update can't take to write the files of an archive's cases",
+                "the corpus root's lock, which the update can't take to write the files of an archive's hypercases",
             ),
             (
                 "error",
                 "reading {rel} again: {err}",
-                "an archive the update can't read again before it writes the files of its cases",
+                "an archive the update can't read again before it writes the files of its hypercases",
             ),
             (
                 "error",
-                "{rel} changed while the update ran: its bytes differ from those its cases ran on, so the update wrote nothing for it. Run {} again.",
+                "{rel} changed while the update ran: its bytes differ from those its hypercases ran on, so the update wrote nothing for it. Run {} again.",
                 "an archive that changed while the update ran, for which it writes nothing",
             ),
             (
                 "error",
                 "writing the files of {rel}: {err}",
-                "the files of an archive's cases, which the update can't write in the package's harness directory",
+                "the files of an archive's hypercases, which the update can't write in the package's harness directory",
             ),
         ],
     ),
@@ -3139,32 +3139,32 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "skip",
-                "{} can't read its cases yet: the run refuses registries of {}, and says why of each. The workspace's update runs packages one after another, so a later package's update may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.",
+                "{} can't read its hypercases yet: the run refuses registries of {}, and says why of each. The workspace's update runs packages one after another, so a later package's update may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.",
                 "a corpus check or hypothesis whose corpus root's registry set is refused, in an update, which skips it",
             ),
             (
                 "error",
-                "{} can't read its cases: the run refuses registries of {}, and says why of each. No check runs, and an update writes no findings.",
+                "{} can't read its hypercases: the run refuses registries of {}, and says why of each. No check runs, and an update writes no findings.",
                 "a corpus check or hypothesis whose corpus root's registry set the run refuses",
             ),
             (
                 "skip",
-                "{} can't read its cases yet: the registries of {} disagree, and the run says how. The workspace's update runs packages one after another, so a later package's update may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.",
+                "{} can't read its hypercases yet: the registries of {} disagree, and the run says how. The workspace's update runs packages one after another, so a later package's update may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.",
                 "a corpus check or hypothesis whose corpus root's registries disagree, in an update, which skips it",
             ),
             (
                 "error",
-                "{} can't read its cases: the registries of {} disagree, and the run says how. No check runs, and an update writes no findings.",
+                "{} can't read its hypercases: the registries of {} disagree, and the run says how. No check runs, and an update writes no findings.",
                 "a corpus check or hypothesis whose corpus root's registries disagree",
             ),
             (
                 "error",
-                "{} can't read its cases: {} Fix what the message names. No check runs, and an update writes no findings.",
-                "a corpus check or hypothesis that can't read its cases",
+                "{} can't read its hypercases: {} Fix what the message names. No check runs, and an update writes no findings.",
+                "a corpus check or hypothesis that can't read its hypercases",
             ),
             (
                 "error",
-                "{} can't read its cases: {}. No check runs, and an update writes no findings. {}.",
+                "{} can't read its hypercases: {}. No check runs, and an update writes no findings. {}.",
                 "a corpus check or hypothesis whose corpus has an entry that is no input, as walk::inputs refuses it",
             ),
         ],

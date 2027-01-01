@@ -17,11 +17,11 @@ import (
 // findings changed, the perturbations' variants whose own gap changed, the
 // ranked changes with each changed file's line diff, what changed in its
 // reverse map and the input lines it comes from, and each change's gap,
-// labelled a closed gap where the case's test passed and a misplaced gap where
-// the case ran nothing, or the known gap it closed, then the matrix of each
+// labelled a closed gap where the hypercase's test passed and a misplaced gap where
+// the test ran nothing, or the known gap it closed, then the matrix of each
 // corpus at B, each input with the flaws it states and the gap that marks it,
 // where it is a perturbation's variant a gap marks, labelled a known, a closed
-// or an unrecorded gap, each known gap on the case it marks, and each case
+// or an unrecorded gap, each known gap on the hypercase it marks, and each hypercase
 // marked where the run fails it or it is a known gap, then the descriptions of
 // what the registries declare. Where the report read nothing at A
 // (Report.Unread), what it says of A takes the changes' place. Text that names
@@ -275,7 +275,7 @@ var pageTemplate = `<!doctype html>
 {{- if .Unread}}
 <p class="unread">{{.Unread}}</p>
 {{- else if not .Changes}}
-<p class="none">No case changed.</p>
+<p class="none">No hypercase changed.</p>
 {{- end}}
 {{- range groups .Changes}}
 <h3 class="rank {{class .Rank}}">{{.Rank}} <span class="count">{{len .Changes}}</span></h3>
@@ -351,8 +351,8 @@ var pageTemplate = `<!doctype html>
 <th scope="row"><span class="input">{{.Input}}</span>{{template "flaws" .Flaws}}
 {{- if .Description}}<div class="desc">{{template "text" .Description}}</div>{{end}}
 {{- with .Gap}}<div class="gap"><span class="badge">{{.Label}}</span> {{template "text" .Text}}</div>{{end}}</th>
-{{- range .Cases}}
-<td class="case s-{{if .Present}}{{.State}}{{else}}empty{{end}}{{if .Changed}} {{class .Change}}{{end}}{{if .KnownGap}} known-gap{{end}}{{if .Fails}} fails{{end}}">
+{{- range .Hypercases}}
+<td class="hypercase s-{{if .Present}}{{.State}}{{else}}empty{{end}}{{if .Changed}} {{class .Change}}{{end}}{{if .KnownGap}} known-gap{{end}}{{if .Fails}} fails{{end}}">
 {{- if .Present}}<span class="outcome">{{.Outcome}}</span>{{end}}
 {{- if .KnownGap}} <span class="badge">known gap</span>{{end}}
 {{- if .Fails}} <span class="badge fails">fails</span>{{end}}
@@ -495,13 +495,13 @@ th, td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; t
 thead th { background: var(--head); white-space: nowrap; }
 tbody th { font-weight: normal; min-width: 220px; }
 .desc { color: var(--muted); font-size: 0.9em; margin-top: 2px; }
-td.case { min-width: 120px; }
+td.hypercase { min-width: 120px; }
 td.s-passed { background: var(--passed); }
 td.s-failed { background: var(--failed); }
 td.s-panicked { background: var(--panicked); }
 td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
-td.case .outcome { background: transparent; padding: 0; }
+td.hypercase .outcome { background: transparent; padding: 0; }
 td.outcome-changed { box-shadow: inset 0 0 0 2px var(--changed); }
 td.appeared { box-shadow: inset 0 0 0 2px var(--appeared); }
 td.bytes-changed { box-shadow: inset 0 0 0 2px var(--bytes); }

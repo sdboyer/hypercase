@@ -32,7 +32,7 @@ func Synced(name string, data []byte) error { return write(name, data, true) }
 // an output or a corpus check's findings with what the run gives, and
 // parses a registry. The rename still means no reader sees part of a file
 // while the system runs. A sync costs some milliseconds a file on some
-// systems, and an update of every case writes thousands.
+// systems, and an update of every hypercase writes thousands.
 func Unsynced(name string, data []byte) error { return write(name, data, false) }
 
 // UnsyncedWithDir writes as Unsynced does where the file's directory is

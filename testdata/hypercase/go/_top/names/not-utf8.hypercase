@@ -1,6 +1,6 @@
-== out/names/addresses.txt 231 ==
+== out/names/addresses.txt 224 ==
 "names/base/variant/\xff"
-  refused: "names/base/variant/\xff" is no case's address: the variant's name, "\xff", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+  refused: "names/base/variant/\xff" is no address: the variant's name, "\xff", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 
 == out/names/inputs 100 ==
 addresses.txt

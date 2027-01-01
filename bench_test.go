@@ -17,7 +17,7 @@ import (
 
 // A benchCorpus is a corpus BenchmarkLarge builds: archives archives of
 // the corpus type Bench, each with a base input and variants hand-written
-// variants, inputs in all, whose cases make the output files a large
+// variants, inputs in all, whose hypercases make the output files a large
 // corpus's do.
 type benchCorpus struct {
 	name     string
@@ -33,9 +33,9 @@ type benchCorpus struct {
 }
 
 // benchCorpora are the corpora BenchmarkLarge times, of the sizes a
-// realistic large corpus has. One archive's cases make about 800 output
+// realistic large corpus has. One archive's hypercases make about 800 output
 // files, its largest archive's now, or about 3,200, once a dimension of
-// four values multiplies its cases; and 2,000 archives make about 60 each,
+// four values multiplies its hypercases; and 2,000 archives make about 60 each,
 // the median, about 120,000 in all.
 var benchCorpora = []benchCorpus{
 	{name: "archive-800", archives: 1, variants: func(int) int { return 21 }, large: func(int) bool { return true }, report: true},
@@ -49,7 +49,7 @@ var benchCorpora = []benchCorpus{
 // the corpora that say so, a report over two revisions. Each output file
 // that isn't metadata has a size drawn as a large corpus's are: a median
 // of about 500 bytes, about 3 KB at the 90th percentile; about 70% of the
-// files are the cases' inputs and outcome files, of tens of bytes. For a
+// files are the hypercases' inputs and outcome files, of tens of bytes. For a
 // corpus of many archives, it times too the reading of every archive's
 // packed file in its harness directory, one archive after another, which
 // a run makes once, several archives at once. It builds each corpus again for
@@ -148,7 +148,7 @@ func benchWrite(b testing.TB, dir string, c benchCorpus) {
 }
 
 // benchSpec returns an input's spec: its seed, then, for each suite that
-// writes an output, a line of the sizes of its outputs. A case writes no
+// writes an output, a line of the sizes of its outputs. A hypercase writes no
 // output in one in five, one in three of four, and two in one in twenty,
 // so its inputs and outcome files are about 70% of its files. With large,
 // t1's first output is 1 MB.
@@ -196,7 +196,7 @@ func benchSize(r *rand.Rand) int {
 }
 
 // benchSettle runs the update in dir until a normal run after it passes,
-// as the first updates write the registry and then the cases' files.
+// as the first updates write the registry and then the hypercases' files.
 func benchSettle(b testing.TB, dir, salt string) {
 	b.Helper()
 	for range 3 {
@@ -220,7 +220,7 @@ func benchRun(b *testing.B, dir string, update bool, salt string) {
 }
 
 // benchExec runs the child in dir with the registration bench, as
-// execRaw does, but for its verbose output, which a large corpus's cases
+// execRaw does, but for its verbose output, which a large corpus's hypercases
 // would swell.
 func benchExec(dir string, update bool, salt string) rawResult {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestCorpus$", "-test.count=1")
@@ -239,7 +239,7 @@ func benchExec(dir string, update bool, salt string) rawResult {
 	return r
 }
 
-// benchOutputs counts the output files of the cases in dir, the members of
+// benchOutputs counts the output files of the hypercases in dir, the members of
 // the packed files the update wrote in the harness directory.
 func benchOutputs(b testing.TB, dir string) int {
 	b.Helper()

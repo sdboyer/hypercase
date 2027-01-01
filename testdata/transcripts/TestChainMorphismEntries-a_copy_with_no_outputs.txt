@@ -38,12 +38,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b-nooutputs
         The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     export/quoted: import errs on the export.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the morphism import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on evaluate's path, nor for this case.
+        The hypercase of the morphism import, on evaluate's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on evaluate's path, nor for this hypercase.
     export/quoted: import errs on the export.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on list's path, nor for this case.
+        The hypercase of the morphism import, on list's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on list's path, nor for this hypercase.
     export/quoted/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     what ran, in order:
         import ran
@@ -77,7 +77,7 @@ $ go test  # chain-a
           outputs:
             .: error.txt "Why the importer errs on the export." (inputs: positions)
             ./b: none
-        Every package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's case, and so the cases past it. Declare the morphism once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
+        Every package that owns or uses a morphism registers one declaration of it: a package that only uses a file morphism tells by its own declaration whether an update writes the morphism's hypercase, and so the hypercases past it. Declare the morphism once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
     export/quoted: the input stopped at import, on parse's path, where testdata/export/quoted.txtar, out/import/error.txt, records the morphism's error.
     export/quoted: the input stopped at import, on resolve's path, where testdata/export/quoted.txtar, out/import/error.txt, records the morphism's error.
     export/quoted/perturbation/louder/go: louder declines the base: the export makes no output of evaluate

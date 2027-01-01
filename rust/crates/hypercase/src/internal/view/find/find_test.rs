@@ -1,12 +1,12 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/find_test.go (1b132d7c).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use super::super::hypercase::hypercase_test::{address, go_case, go_id, go_names, strs};
+use super::super::case::case_test::{address, go_hypercase, go_id, go_names, strs};
 use super::super::{
-    BASE, Case, Corpus, HAND_VARIANT, Model, PERTURBATION_VARIANT, Perturbation, Problem, Row,
+    BASE, Corpus, HAND_VARIANT, Hypercase, Model, PERTURBATION_VARIANT, Perturbation, Problem, Row,
     Segment, Stated, Text,
 };
-use super::{Found, FoundCase, FoundGap, FoundInput, Query, alone, equal_fold, folded};
+use super::{Found, FoundGap, FoundHypercase, FoundInput, Query, alone, equal_fold, folded};
 use crate::toolchain::LANG;
 
 /// The link of the issue sheets#`n`.
@@ -33,33 +33,33 @@ fn stated(name: &str, how: &str) -> Stated {
     }
 }
 
-/// A case of the input's, of a test of the Go registries' name, that
+/// A hypercase of the input's, of a test of the Go registries' name, that
 /// exists, with its outcome and the codes it records, and its address.
-fn kase(input: &str, test: &str, outcome: &str, codes: &[&str]) -> Case {
+fn hypercase(input: &str, test: &str, outcome: &str, codes: &[&str]) -> Hypercase {
     let state = outcome.split(';').next().unwrap_or("");
     let state = state.split(' ').next().unwrap_or("");
-    let mut c = go_case(Case {
+    let mut c = go_hypercase(Hypercase {
         test: test.to_owned(),
         present: true,
         outcome: outcome.to_owned(),
         state: state.to_owned(),
         codes: strs(codes),
-        ..Case::default()
+        ..Hypercase::default()
     });
     c.address = format!("{input}#{}", c.test);
     c
 }
 
-/// The case, a known gap the text marks.
-fn known(mut c: Case, t: &Text) -> Case {
+/// The hypercase, a known gap the text marks.
+fn known(mut c: Hypercase, t: &Text) -> Hypercase {
     c.known_gap = true;
     c.gap = t.clone();
     c
 }
 
 /// A row of the input, in the archive its corpus and name give, of a kind,
-/// with a description of plain text, or none, its flaws and its cases.
-fn row(input: &str, kind: &str, desc: &str, flaws: Vec<Stated>, cases: Vec<Case>) -> Row {
+/// with a description of plain text, or none, its flaws and its hypercases.
+fn row(input: &str, kind: &str, desc: &str, flaws: Vec<Stated>, hypercases: Vec<Hypercase>) -> Row {
     let archive = input.splitn(3, '/').take(2).collect::<Vec<_>>().join("/");
     let mut r = Row {
         input: input.to_owned(),
@@ -67,7 +67,7 @@ fn row(input: &str, kind: &str, desc: &str, flaws: Vec<Stated>, cases: Vec<Case>
         archive: format!("testdata/{archive}.txtar"),
         kind: kind.to_owned(),
         flaws,
-        cases,
+        hypercases,
         ..Row::default()
     };
     if !desc.is_empty() {
@@ -78,14 +78,14 @@ fn row(input: &str, kind: &str, desc: &str, flaws: Vec<Stated>, cases: Vec<Case>
 
 /// A model of a sheets project for find: one corpus, sheet, whose tests
 /// are parse and calc, and whose type has one perturbation, looped.
-/// negative's two cases are known gaps whose text links sheets#3 twice,
+/// negative's two hypercases are known gaps whose text links sheets#3 twice,
 /// and its hand-written variant doubled's parse is one too, marked by the
 /// base's variant/* line. twice's variant cycle states circular, and its
 /// description links sheets#7; looped's variant of twice states it as
 /// given, and spill's variant of twice is of a perturbation no registry
 /// lists. stray's parse records S101, and its calc no code. closed has a
-/// gap on a case whose test passed, a closed gap, stopped one on a case
-/// where the input stopped, a misplaced gap, and wide one on a case that
+/// gap on a hypercase whose test passed, a closed gap, stopped one on a hypercase
+/// where the input stopped, a misplaced gap, and wide one on a hypercase that
 /// doesn't exist; each of those three links sheets#3. blank's calc says
 /// skipped under a test with no probe, which the run fails, and its gap
 /// names #12 in plain text, as a project with no issue link patterns
@@ -104,8 +104,8 @@ fn find_model() -> Model {
         "",
         vec![stated("circular", "")],
         vec![
-            kase("sheet/twice/variant/cycle", "parse", "passed", &[]),
-            kase(
+            hypercase("sheet/twice/variant/cycle", "parse", "passed", &[]),
+            hypercase(
                 "sheet/twice/variant/cycle",
                 "calc",
                 "passed; codes S201; reads circular",
@@ -118,20 +118,20 @@ fn find_model() -> Model {
         link("7"),
         plain("."),
     ]);
-    let mut closed = kase("sheet/closed", "calc", "passed", &[]);
+    let mut closed = hypercase("sheet/closed", "calc", "passed", &[]);
     closed.gap = Text(vec![plain("calc fails on closed. Waits on "), link("3")]);
     (closed.closed, closed.fails) = (true, true);
-    let mut stopped = kase("sheet/stopped", "calc", "stopped parse", &[]);
+    let mut stopped = hypercase("sheet/stopped", "calc", "stopped parse", &[]);
     stopped.gap = Text(vec![plain("calc fails on stopped. Waits on "), link("3")]);
     stopped.misplaced = true;
-    let mut absent = go_case(Case {
+    let mut absent = go_hypercase(Hypercase {
         test: "calc".to_owned(),
         gap: Text(vec![plain("calc fails on wide. Waits on "), link("3")]),
-        ..Case::default()
+        ..Hypercase::default()
     });
     absent.address = "sheet/wide#calc/go".to_owned();
     let mut doubled = known(
-        kase(
+        hypercase(
             "sheet/negative/variant/doubled",
             "parse",
             "failed; codes S101",
@@ -140,7 +140,7 @@ fn find_model() -> Model {
         &gap,
     );
     doubled.shared = true;
-    let mut blank = kase("sheet/blank", "calc", "skipped no formulas", &[]);
+    let mut blank = hypercase("sheet/blank", "calc", "skipped no formulas", &[]);
     blank.gap = Text(vec![plain("calc runs on every sheet. Waits on #12.")]);
     blank.fails = true;
     Model {
@@ -179,11 +179,11 @@ fn find_model() -> Model {
                     vec![],
                     vec![
                         known(
-                            kase("sheet/negative", "parse", "failed; codes S101", &["S101"]),
+                            hypercase("sheet/negative", "parse", "failed; codes S101", &["S101"]),
                             &gap,
                         ),
                         known(
-                            kase("sheet/negative", "calc", "failed; codes S101", &["S101"]),
+                            hypercase("sheet/negative", "calc", "failed; codes S101", &["S101"]),
                             &gap,
                         ),
                     ],
@@ -195,7 +195,7 @@ fn find_model() -> Model {
                     vec![],
                     vec![
                         doubled,
-                        kase("sheet/negative/variant/doubled", "calc", "passed", &[]),
+                        hypercase("sheet/negative/variant/doubled", "calc", "passed", &[]),
                     ],
                 ),
                 row(
@@ -211,13 +211,13 @@ fn find_model() -> Model {
                     "D1 has a word.",
                     vec![stated("malformed", "")],
                     vec![
-                        kase(
+                        hypercase(
                             "sheet/stray",
                             "parse",
                             "passed; codes S101; reads malformed",
                             &["S101"],
                         ),
-                        kase("sheet/stray", "calc", "passed", &[]),
+                        hypercase("sheet/stray", "calc", "passed", &[]),
                     ],
                 ),
                 row(
@@ -226,8 +226,8 @@ fn find_model() -> Model {
                     "A1 is twice B1.\nIts\tformula   is =B1*2.",
                     vec![],
                     vec![
-                        kase("sheet/twice", "parse", "passed", &[]),
-                        kase("sheet/twice", "calc", "passed", &[]),
+                        hypercase("sheet/twice", "parse", "passed", &[]),
+                        hypercase("sheet/twice", "calc", "passed", &[]),
                     ],
                 ),
                 cycle,
@@ -236,7 +236,7 @@ fn find_model() -> Model {
                     PERTURBATION_VARIANT,
                     "",
                     vec![stated("circular", "given")],
-                    vec![kase(
+                    vec![hypercase(
                         "sheet/twice/perturbation/looped/go",
                         "calc",
                         "passed; codes S201; reads circular",
@@ -248,7 +248,7 @@ fn find_model() -> Model {
                     PERTURBATION_VARIANT,
                     "",
                     vec![],
-                    vec![kase(
+                    vec![hypercase(
                         "sheet/twice/perturbation/spill/go",
                         "calc",
                         "passed",
@@ -258,7 +258,7 @@ fn find_model() -> Model {
                 row(
                     "sheet/wide",
                     BASE,
-                    "A gap on no case.",
+                    "A gap on no hypercase.",
                     vec![],
                     vec![absent],
                 ),
@@ -270,7 +270,7 @@ fn find_model() -> Model {
 }
 
 /// What find found, as lines a test compares: each gap's address, then
-/// each input's name, with the tests of the cases it lists after it. Go:
+/// each input's name, with the tests of the hypercases it lists after it. Go:
 /// foundOutline.
 fn outline(f: &Found) -> Vec<String> {
     let mut out = Vec::new();
@@ -279,7 +279,7 @@ fn outline(f: &Found) -> Vec<String> {
     }
     for i in &f.inputs {
         let mut line = format!("input {}", i.input);
-        for c in &i.cases {
+        for c in &i.hypercases {
             line += " ";
             line += &c.test;
         }
@@ -291,9 +291,9 @@ fn outline(f: &Found) -> Vec<String> {
 /// Go: TestFindQueries. What find finds for each kind of filter, alone and
 /// together. Repeats of a filter ask for any of them, and filters of
 /// different kinds for all. Every gap is found, the closed, the misplaced
-/// and the one on a case that doesn't exist among them. An input lists the
-/// cases that match the tests and codes, where the query asks for either,
-/// and is found only where one case matches both. A perturbation's variant
+/// and the one on a hypercase that doesn't exist among them. An input lists the
+/// hypercases that match the tests and codes, where the query asks for either,
+/// and is found only where one hypercase matches both. A perturbation's variant
 /// is described by its perturbation, where a registry lists it.
 #[test]
 fn test_find_queries() {
@@ -361,7 +361,7 @@ fn test_find_queries() {
                 "input sheet/wide calc/go",
             ],
         ),
-        // One case must match both: stray's parse records S101, and its
+        // One hypercase must match both: stray's parse records S101, and its
         // calc records none.
         (
             "test and code",
@@ -527,7 +527,7 @@ fn test_find_items() {
         known_gap: true,
         ..FoundGap::default()
     };
-    let case = |address: &str, test: &str, outcome: &str, codes: &[&str]| FoundCase {
+    let hypercase = |address: &str, test: &str, outcome: &str, codes: &[&str]| FoundHypercase {
         address: address.to_owned(),
         test: test.to_owned(),
         outcome: outcome.to_owned(),
@@ -556,14 +556,14 @@ fn test_find_items() {
         ],
         inputs: vec![
             FoundInput {
-                cases: vec![
-                    case(
+                hypercases: vec![
+                    hypercase(
                         "sheet/negative#parse/go",
                         "parse/go",
                         "failed; codes S101",
                         &["S101"],
                     ),
-                    case(
+                    hypercase(
                         "sheet/negative#calc/go",
                         "calc/go",
                         "failed; codes S101",
@@ -578,7 +578,7 @@ fn test_find_items() {
                 )
             },
             FoundInput {
-                cases: vec![case(
+                hypercases: vec![hypercase(
                     "sheet/negative/variant/doubled#parse/go",
                     "parse/go",
                     "failed; codes S101",
@@ -593,7 +593,7 @@ fn test_find_items() {
             },
             FoundInput {
                 flaws: vec![stated("malformed", "")],
-                cases: vec![case(
+                hypercases: vec![hypercase(
                     "sheet/stray#parse/go",
                     "parse/go",
                     "passed; codes S101; reads malformed",
@@ -609,7 +609,7 @@ fn test_find_items() {
             FoundInput {
                 issues: vec![link("7")],
                 flaws: vec![stated("circular", "")],
-                cases: vec![case(
+                hypercases: vec![hypercase(
                     "sheet/twice/variant/cycle#calc/go",
                     "calc/go",
                     "passed; codes S201; reads circular",
@@ -624,7 +624,7 @@ fn test_find_items() {
             },
             FoundInput {
                 flaws: vec![stated("circular", "given")],
-                cases: vec![case(
+                hypercases: vec![hypercase(
                     "sheet/twice/perturbation/looped/go#calc/go",
                     "calc/go",
                     "passed; codes S201; reads circular",
@@ -647,11 +647,11 @@ fn test_find_items() {
     assert_eq!(got, want, "find found, against what it should");
 }
 
-/// Go: TestFindNoCasesAsked. An input found by its words or its issues
-/// alone lists no case, and a query that asks nothing finds every gap and
+/// Go: TestFindNoHypercasesAsked. An input found by its words or its issues
+/// alone lists no hypercase, and a query that asks nothing finds every gap and
 /// every input.
 #[test]
-fn test_find_no_cases_asked() {
+fn test_find_no_hypercases_asked() {
     let m = find_model();
     for q in [
         Query {
@@ -665,10 +665,10 @@ fn test_find_no_cases_asked() {
     ] {
         for i in m.find(&q).inputs {
             assert!(
-                i.cases.is_empty(),
-                "find({q:?}) lists the cases of {}: {:?}",
+                i.hypercases.is_empty(),
+                "find({q:?}) lists the hypercases of {}: {:?}",
                 i.input,
-                i.cases
+                i.hypercases
             );
         }
     }
@@ -702,8 +702,8 @@ fn test_find_no_cases_asked() {
 }
 
 /// Go: TestFindGapStates. A gap says whether it is a known gap, whether
-/// the run fails it, and whether it is closed or misplaced, as its case
-/// does, and a gap on a case that doesn't exist is none of them, with no
+/// the run fails it, and whether it is closed or misplaced, as its hypercase
+/// does, and a gap on a hypercase that doesn't exist is none of them, with no
 /// outcome and no codes.
 #[test]
 fn test_find_gap_states() {
@@ -762,14 +762,14 @@ fn test_find_gap_states() {
 /// test, no outcome and no codes, a known gap the run doesn't fail. A word
 /// finds it in the gap's text, the variant's address or one of its texts,
 /// and an issue in the gap's text; a query that asks for a test or a code
-/// doesn't, since it marks no case. The variant's own case's gap is found
+/// doesn't, since it marks no hypercase. The variant's own hypercase's gap is found
 /// apart.
 #[test]
 fn test_find_variant_gap() {
     let issue = link("11");
     let input = "sheet/twice/perturbation/looped/go";
     let calc = known(
-        kase(input, "calc", "failed; codes S201", &["S201"]),
+        hypercase(input, "calc", "failed; codes S201", &["S201"]),
         &Text(vec![plain("calc names the cycle.")]),
     );
     let mut looped = row(
@@ -838,7 +838,7 @@ fn test_find_variant_gap() {
             "find({q:?}) found the gaps {got:?}, want {want:?}"
         );
     }
-    // The variant's address and texts are its case's input's too.
+    // The variant's address and texts are its hypercase's input's too.
     for q in [
         words(&["perturbation/looped"]),
         words(&["itself", "circular"]),

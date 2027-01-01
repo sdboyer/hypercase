@@ -16,7 +16,7 @@ func TestIssueLinks(t *testing.T) {
 }
 
 // TestIssueLinkRefusals: a link whose pattern doesn't compile, or that has
-// no URL, is refused at registration, whichever cases -run selects.
+// no URL, is refused at registration, whichever hypercases -run selects.
 func TestIssueLinkRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")

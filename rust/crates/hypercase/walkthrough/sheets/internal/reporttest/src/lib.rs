@@ -54,7 +54,7 @@ pub struct Step {
     pub test: &'static str,
     /// How many updates of the packages write the corpus root, one when it
     /// is 0. The update runs the packages one after another, so a corpus
-    /// check or a hypothesis that reads a later package's cases can read
+    /// check or a hypothesis that reads a later package's hypercases can read
     /// them before that package writes them, and its findings take a
     /// second update to settle.
     pub updates: usize,

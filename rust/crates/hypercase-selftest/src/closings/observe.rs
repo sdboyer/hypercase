@@ -55,7 +55,7 @@ use std::rc::Rc;
 
 use hypercase::testkit::Observed;
 
-use super::{CaseKey, Indexed, MorphismKey, NoteCheck};
+use super::{HypercaseKey, Indexed, MorphismKey, NoteCheck};
 
 /// A claim's check: what is wrong with the claim, by what the runs did,
 /// or that it holds. Go: claimCheck's check, whose unobserved has no
@@ -75,12 +75,12 @@ impl Verdict {
     }
 }
 
-/// What the runs did, which a claim's check observes: every case's record
-/// in the update, and the note's case's, the archive after it, the
+/// What the runs did, which a claim's check observes: every hypercase's record
+/// in the update, and the note's hypercase's, the archive after it, the
 /// morphisms whose functions it ran, the perturbations the registries it
-/// wrote record a package owns, and each case's record in the normal run
+/// wrote record a package owns, and each hypercase's record in the normal run
 /// after it, where the scenario runs one; and of the normal run before it,
-/// each case's record and the morphisms whose functions it ran, in its
+/// each hypercase's record and the morphisms whose functions it ran, in its
 /// staging of an input as its update stages it too. Go: updated.
 ///
 /// Its private field keeps code outside this module from building one:
@@ -89,31 +89,31 @@ impl Verdict {
 #[allow(clippy::manual_non_exhaustive)]
 #[derive(Clone, Debug)]
 pub struct Updated {
-    pub case: Observed,
-    pub cases: BTreeMap<CaseKey, Observed>,
+    pub hypercase: Observed,
+    pub hypercases: BTreeMap<HypercaseKey, Observed>,
     pub after: Rc<Indexed>,
     pub morphisms: BTreeSet<MorphismKey>,
     pub owners: BTreeSet<String>,
-    pub post: BTreeMap<CaseKey, Observed>,
-    pub normal: BTreeMap<CaseKey, Observed>,
+    pub post: BTreeMap<HypercaseKey, Observed>,
+    pub normal: BTreeMap<HypercaseKey, Observed>,
     pub normal_morphisms: BTreeSet<MorphismKey>,
     /// Keeps code outside this module from building one.
     seal: (),
 }
 
 impl Updated {
-    /// What the runs of a case did, with no note's case.
+    /// What the runs of a hypercase did, with no note's hypercase.
     pub(in crate::closings) fn new(
         after: Rc<Indexed>,
         owners: BTreeSet<String>,
-        cases: BTreeMap<CaseKey, Observed>,
+        hypercases: BTreeMap<HypercaseKey, Observed>,
         morphisms: BTreeSet<MorphismKey>,
-        normal: BTreeMap<CaseKey, Observed>,
+        normal: BTreeMap<HypercaseKey, Observed>,
         normal_morphisms: BTreeSet<MorphismKey>,
     ) -> Updated {
         Updated {
-            case: Observed::default(),
-            cases,
+            hypercase: Observed::default(),
+            hypercases,
             after,
             morphisms,
             owners,

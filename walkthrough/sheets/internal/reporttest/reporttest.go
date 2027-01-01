@@ -40,7 +40,7 @@ type Step struct {
 	Packages string
 	// Updates is how many updates of Packages write the corpus root, one
 	// when it is 0. The update runs the packages at once, so a corpus
-	// check or a hypothesis that reads another package's cases can read
+	// check or a hypothesis that reads another package's hypercases can read
 	// them before that package writes them, and its findings take a
 	// second update to settle.
 	Updates int

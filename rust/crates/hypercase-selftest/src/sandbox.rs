@@ -1256,7 +1256,7 @@ impl Sandbox {
     /// Records in the transcript the archive at `rel`, then each file of
     /// its directory in each harness directory of the sandbox, in path
     /// order: the archive's hand-written sections, and what the updates
-    /// wrote for its cases. Go: catInput.
+    /// wrote for its hypercases. Go: catInput.
     pub fn cat_input(&mut self, rel: &str) {
         self.cat(rel);
         for p in self.harness_files_of(rel) {
@@ -1405,8 +1405,8 @@ impl Sandbox {
 
     /// Checks an archive, merged with the files of its directory in the
     /// harness directories, has each section, with its bytes, and lacks
-    /// each section whose name starts with one in `lacking`, but a case's
-    /// outcome, which every case has, and the sections `want` names. Go:
+    /// each section whose name starts with one in `lacking`, but a hypercase's
+    /// outcome, which every hypercase has, and the sections `want` names. Go:
     /// step6_test.go's hasSections.
     pub fn has_sections(&mut self, rel: &str, want: &[(&str, &str)], lacking: &[&str]) {
         let a = self.merged(rel);
@@ -1722,7 +1722,7 @@ fn moved(rel: &str) -> String {
     format!("shared/{}.d", jenny::fs::base(rel))
 }
 
-/// Whether a section is a case's outcome: `out/<test>/<lang>/outcome`, under
+/// Whether a section is a hypercase's outcome: `out/<test>/<lang>/outcome`, under
 /// an input's prefix. Go: step6_test.go's isOutcome.
 pub fn is_outcome(section: &str) -> bool {
     archive::parse_member(section)

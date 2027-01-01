@@ -261,7 +261,7 @@ $ cat testdata/hypercase/go/_top/export/prices.hypercase/via/import/quote/A1
 $ cat testdata/hypercase/go/_top/export/prices.hypercase/via/import/quote/B1
 =A1*2
 $ cat testdata/export/names.txtar
-import makes files named as a case's own files are, which list reads.
+import makes files named as a hypercase's own files are, which list reads.
 -- in/import/out/inputs/x --
 a tree named inputs
 -- in/import/out/names/error.txt --
@@ -438,7 +438,7 @@ $ cat testdata/hypercase/go/_top/registry.json
         },
         {
           "pattern": "inputs/*",
-          "description": "A tree named as a case's inputs file is.",
+          "description": "A tree named as a hypercase's inputs file is.",
           "inputs": "func"
         },
         {
@@ -448,7 +448,7 @@ $ cat testdata/hypercase/go/_top/registry.json
         },
         {
           "pattern": "names/*",
-          "description": "Files named as a case's own files are.",
+          "description": "Files named as a hypercase's own files are.",
           "inputs": "func"
         },
         {

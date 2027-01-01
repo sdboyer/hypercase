@@ -8,13 +8,15 @@ The structure, in one paragraph:
 - Corpus types are input types, and lifts are functions between them that
   can fail; the type a lift produces is the stage it reaches. Tests are
   the lifts and suites; a suite observes what a lift produces.
-- A case is one input run through one test.
+- An input and a test name a base case, which has no result. A hypercase
+  is a base case taken into more dimensions, such as a language, and only
+  a hypercase has a result.
 - A flaw is a named fact about an input that the code under test should
   refuse it for. An input states its flaws, and a test reads them to judge
   the code's error.
 - A property P classifies inputs: an input's polarity (P, anti-P or neither)
   is a fact about it. Properties are named apart from flaws (#19). A
-  hypothesis predicts, test by test, the outcomes of the cases of P inputs
+  hypothesis predicts, test by test, the outcomes of the hypercases of P inputs
   and of anti-P inputs; no test has a polarity of its own (#20).
 - A perturbation makes a variant of an input. A pair is an input and a
   variant that differ in P.
@@ -75,7 +77,7 @@ revisions are not built (#142).
 **Hypotheses first.** Stating a hypothesis before reading results is
 preregistration. Inference that only explains violations of stated
 hypotheses avoids the forking-paths problem: slice an evaluation enough ways
-and something always looks significant, and with thousands of cases and many
+and something always looks significant, and with thousands of hypercases and many
 properties it will.
 
 **Attribution.** ML has to estimate which training examples shaped an
@@ -94,11 +96,11 @@ that, and they are not the same:
 
 **Where the analogy breaks.**
 - **No noise.** Everything here is deterministic and compared byte for byte.
-  ML evaluation is statistical; a case has no noise to average away.
+  ML evaluation is statistical; a hypercase has no noise to average away.
 - **No held-out set.** Goldens are committed beside the code, to be read by
   whoever changes it. They are a specification, so "contamination" doesn't
   apply. The risk in its place is an update that accepts whatever the code
-  now does. That is why accepting a change in a case's state should take an
+  now does. That is why accepting a change in a hypercase's state should take an
   explicit step.
 
 **Speculative: the corpus as training data.** A corpus is a structured,
@@ -108,7 +110,7 @@ versioned record. For each input it holds:
 - where each output line came from;
 - the input's flaws, and which of them each test read;
 - the properties the input states, and each hypothesis's findings: every
-  input's polarity, and each prediction its cases break.
+  input's polarity, and each prediction its hypercases break.
 
 Across revisions it adds each change's delta, the predictions stated for
 it, and whether they held. That is the shape of supervision for agents that
@@ -124,7 +126,7 @@ that the implementation needs one.
 - A lift can fail, so it is a Kleisli arrow `A → E + B` for the error monad
   `E + –`.
 - Lifts compose by Kleisli composition.
-- A stopped case is what that composition does with a failure: the error
+- A stopped hypercase is what that composition does with a failure: the error
   propagates, lifting stops, and nothing downstream runs.
 
 **Exactly one path.** From each root type there is exactly one path to each
@@ -134,9 +136,9 @@ to compare. Allowing two paths would turn commutativity into a claim to
 test: that both routes give the same observation. That would be a test kind
 of its own.
 
-**Inputs and cases.**
+**Inputs and hypercases.**
 - An input is a global element `x: 1 → R` of its root type `R`.
-- Take a test `s` over a type `T`, reached by the path `p: R → T`. Its case
+- Take a test `s` over a type `T`, reached by the path `p: R → T`. Its hypercase
   for `x` is the composite `s ∘ p ∘ x: 1 → E + Out`.
 - The matrix evaluates every test at every input. It is an
   Outcome-valued relation between the set of inputs and the set of tests.
@@ -163,7 +165,7 @@ partial, because it may decline a base. A pair is `(x, t ∘ x)`.
 - A hypothesis claims that, for each test it predicts, the outcome
   relation on the P and anti-P inputs factors through `π_C` and its
   prediction for that test.
-- Its violations are the cases where it doesn't factor.
+- Its violations are the hypercases where it doesn't factor.
 
 **Properties across types.**
 - Take a predicate `P_A` on `A` and `P_B` on `B` for one property, which

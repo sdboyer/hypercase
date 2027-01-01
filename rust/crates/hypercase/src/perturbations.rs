@@ -22,7 +22,7 @@ use crate::regfile::flaw_names;
 use crate::register::{Registrations, check_listed, refuse};
 use crate::run::{
     AnInput, ArchiveWrites, PlannedArchive, Runner, Stop, and_list, call, check_registered,
-    emit_cases, new_input,
+    emit_hypercases, new_input,
 };
 use crate::stages::CorpusPlan;
 use crate::subtree::{shown, shown_problems};
@@ -197,9 +197,9 @@ impl Runner {
     }
 }
 
-/// A variant of an archive's base, with what its cases run on. A
+/// A variant of an archive's base, with what its hypercases run on. A
 /// perturbation's is made when its archive is planned, so a perturbation runs
-/// once per base, outside the cases. Go: plannedVariant.
+/// once per base, outside the hypercases. Go: plannedVariant.
 pub(crate) struct PlannedVariant {
     pub(crate) id: InputId,
     pub(crate) about: Vec<u8>,
@@ -234,40 +234,40 @@ pub(crate) struct PlannedVariant {
 }
 
 /// How a variant runs, which Go's runVariant decides as the variant's Go
-/// test runs. A case is a test the harness takes whole, before the run, so
+/// test runs. Rust's harness takes each test whole, before the run, so
 /// here it is decided as the variant is planned, from what the archive
 /// holds and the perturbation made, which the run doesn't change.
 #[derive(Clone)]
 pub(crate) enum VariantRun {
-    /// A hand-written variant: its cases run on its committed inputs.
+    /// A hand-written variant: its hypercases run on its committed inputs.
     HandWritten,
     /// The perturbation failed on the base, in the package that owns it: the
-    /// variant fails, and no case runs.
+    /// variant fails, and no test runs on it.
     OwnerProblem,
     /// The perturbation failed on the base, in a package that doesn't own it:
     /// the variant skips.
     Problem,
-    /// The perturbation declines the base: no case runs.
+    /// The perturbation declines the base: no test runs on the variant.
     Declined { owner: bool },
-    /// The cases run on what the perturbation makes: in an update, and where
+    /// The hypercases run on what the perturbation makes: in an update, and where
     /// the archive holds none of the variant's inputs.
     Made { owner: bool },
     /// A gap marks the variant, whose committed inputs record today's
-    /// behavior: every run's cases read them, but none where they are
+    /// behavior: every run's hypercases read them, but none where they are
     /// invalid.
     Marked {
         owner: bool,
         invalid: Vec<archive::Problem>,
     },
-    /// The committed inputs for the variant are invalid, and no case runs
-    /// on them.
+    /// The committed inputs for the variant are invalid, and no test runs on
+    /// them.
     Invalid(Vec<archive::Problem>),
-    /// A normal run's cases run on the committed inputs.
+    /// A normal run's hypercases run on the committed inputs.
     Committed { owner: bool },
 }
 
 impl PlannedVariant {
-    /// Whether the variant's cases run. A marked variant's cases run as its
+    /// Whether the variant's hypercases run. A marked variant's hypercases run as its
     /// committed sections record it: on its committed inputs, and not where
     /// they record that the perturbation declines the base.
     pub(crate) fn runs(&self) -> bool {
@@ -304,7 +304,7 @@ impl Runner {
     /// Plans an archive's variants: its hand-written ones, in the order
     /// written, then one per perturbation of its corpus type, by name. Each
     /// perturbation runs here, on the base's input view, since whether its
-    /// variant has cases sets the count of each suite's cases, which
+    /// variant has hypercases sets the count of each suite's hypercases, which
     /// doesn't depend on the harness's filter. Go: planVariants, and the
     /// part of runVariant that decides how each runs.
     pub(crate) fn plan_variants(
@@ -759,13 +759,13 @@ impl Runner {
     }
 
     /// Finishes a perturbation's variant that the perturbation declines: no
-    /// case runs. Its owner's update replaces the variant's inputs with its
+    /// hypercase runs. Its owner's update replaces the variant's inputs with its
     /// declined section, which says why, and its owner's normal run
     /// compares the section as it does an outcome. What is left under
     /// perturbation/<name>/<lang>/out/ is each test's orphan. A file
     /// morphism has no product on the variant, so its owner's update
-    /// removes the committed one, which other cases read, unless a gap marks
-    /// its case. A variant a gap marks, whose committed declined section
+    /// removes the committed one, which other hypercases read, unless a gap marks
+    /// its hypercase. A variant a gap marks, whose committed declined section
     /// records that the perturbation declines the base, is declined for the
     /// reason that section gives, and its owner judges what the
     /// perturbation makes against its committed sections, which no update
@@ -854,9 +854,9 @@ impl Runner {
                 ns.add(
                     NoteKind::Gap,
                     format!(
-                        "{} marks the case of {}, and {} declines the base: {}",
+                        "{} marks {}, where no hypercase exists, since {} declines the base: {}",
                         c.gap_at(g),
-                        g.case(),
+                        g.hypercase(),
                         v.id.name(),
                         why
                     ),
@@ -926,10 +926,10 @@ fn is_are(n: usize) -> &'static str {
     if n == 1 { "is" } else { "are" }
 }
 
-/// Plans one variant's node: its work and cases, as it runs, and, in the
+/// Plans one variant's node: its work and hypercases, as it runs, and, in the
 /// package that owns its perturbation, the judging of its inputs. `base`
 /// is the base's input, and `shared` the base's `variant/*` lines, which
-/// mark a hand-written variant's cases; a hand-written variant's input
+/// mark a hand-written variant's hypercases; a hand-written variant's input
 /// joins `hand` once its node runs. Once the archive stops, `stop`, the
 /// variant skips, and runs nothing but its morphisms' cleanups. Go:
 /// runVariant, as the variant's Go test runs it, and the append to hand of
@@ -983,7 +983,7 @@ pub(crate) fn emit_variant(
         });
     }
     // A variant whose perturbation another package owns, and failed on the
-    // base, runs none of its cases, as if the harness's filter had left
+    // base, runs none of its hypercases, as if the harness's filter had left
     // them out.
     if !matches!(v.run, VariantRun::Problem) {
         let (c, stop) = (c.clone(), stop.clone());
@@ -1010,7 +1010,7 @@ pub(crate) fn emit_variant(
                     c.view_or_stop(r, t, &p, from, &stop);
                 });
             }
-            emit_cases(plan, &c, &p.tests, &w, &stop);
+            emit_hypercases(plan, &c, &p.tests, &w, &stop);
         }
         VariantRun::OwnerProblem => plan.work(move |r, t| {
             if stop.stopped() {
@@ -1046,7 +1046,7 @@ pub(crate) fn emit_variant(
                         return;
                     }
                     let v = &pc.variants[vi];
-                    // An update runs the cases on what the perturbation makes,
+                    // An update runs the hypercases on what the perturbation makes,
                     // in every package: what it writes depends on the inputs
                     // and the code alone, never on sections an update wrote.
                     if owner {
@@ -1055,7 +1055,7 @@ pub(crate) fn emit_variant(
                     c.view_or_stop(r, t, &p, made_origin(v), &stop);
                 });
             }
-            emit_cases(plan, &c, &p.tests, &w, &stop);
+            emit_hypercases(plan, &c, &p.tests, &w, &stop);
         }
         VariantRun::Marked { owner, invalid } => {
             // A gap marks the variant, whose committed inputs record today's
@@ -1078,7 +1078,7 @@ pub(crate) fn emit_variant(
                         ns.add(
                             NoteKind::Inputs,
                             format!(
-                                "The committed inputs for {}'s variant are invalid, and no case runs on them:\n{}",
+                                "The committed inputs for {}'s variant are invalid, and no test runs on them:\n{}",
                                 v.id.name(),
                                 shown_problems(&invalid)
                             ),
@@ -1099,7 +1099,7 @@ pub(crate) fn emit_variant(
                 });
             }
             if runs {
-                emit_cases(plan, &c, &p.tests, &w, &stop);
+                emit_hypercases(plan, &c, &p.tests, &w, &stop);
             }
         }
         VariantRun::Invalid(invalid) => plan.work(move |r, t| {
@@ -1114,7 +1114,7 @@ pub(crate) fn emit_variant(
             ns.add(
                 NoteKind::Inputs,
                 format!(
-                    "The committed inputs for {}'s variant are invalid, and no case runs on them:\n{}",
+                    "The committed inputs for {}'s variant are invalid, and no test runs on them:\n{}",
                     v.id.name(),
                     shown_problems(&invalid)
                 ),
@@ -1124,7 +1124,7 @@ pub(crate) fn emit_variant(
         }),
         VariantRun::Committed { owner } => {
             // The differences of the committed inputs from what the
-            // perturbation makes, where a failing case may be one the
+            // perturbation makes, where a failing hypercase may be one the
             // workspace's update fixes: another package's normal run reads
             // committed inputs that may differ from what the perturbation
             // makes.
@@ -1154,11 +1154,11 @@ pub(crate) fn emit_variant(
                     if !c.view_or_stop(r, t, &p, from, &stop) {
                         return;
                     }
-                    // A case before which the input stops on the inputs may
+                    // A hypercase before which the input stops on the inputs may
                     // be one the update, which stages the variant on what
                     // the perturbation makes, runs. Inputs that differ only in
                     // a delete line naming a path the base lacks give the
-                    // same view, on which the update runs each case as this
+                    // same view, on which the update runs each hypercase as this
                     // run does, so no failure is theirs.
                     let diffs = v.input_diffs(pc.a.archive());
                     if !diffs.is_empty() && !made {
@@ -1169,7 +1169,7 @@ pub(crate) fn emit_variant(
                     }
                 });
             }
-            emit_cases(plan, &c, &p.tests, &w, &stop);
+            emit_hypercases(plan, &c, &p.tests, &w, &stop);
             plan.work(move |r, t| {
                 if stop.stopped() {
                     return;
@@ -1180,8 +1180,8 @@ pub(crate) fn emit_variant(
                 if !t.failed() {
                     return;
                 }
-                // However its cases failed, the failures may be the
-                // inputs'. Each case's notes say what the update does with
+                // However its hypercases failed, the failures may be the
+                // inputs'. Each hypercase's notes say what the update does with
                 // it.
                 let v = &pc.variants[vi];
                 let tr = v.tr.as_ref().expect("a perturbation's variant");
@@ -1189,7 +1189,7 @@ pub(crate) fn emit_variant(
                 ns.add(
                     NoteKind::Inputs,
                     format!(
-                        "A case of the variant failed, and the committed inputs for {}'s variant, which a normal run reads, differ from what {} makes now:\n{diffs}",
+                        "A hypercase of the variant failed, and the committed inputs for {}'s variant, which a normal run reads, differ from what {} makes now:\n{diffs}",
                         v.id.name(), v.id.name()
                     ),
                     Closing::claims(r.rewrites_inputs(tr)),

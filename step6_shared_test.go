@@ -21,8 +21,8 @@ func TestUse(t *testing.T) {
 	s.passes(s.run("b", "ladder-b", false))
 
 	// parse errs where no flaw says it should, so its test fails. Its owner
-	// fails; b neither judges nor writes parse's case, drops what parse
-	// writes to stderr, and the input stops at parse, before its case past
+	// fails; b neither judges nor writes parse's hypercase, drops what parse
+	// writes to stderr, and the input stops at parse, before its hypercase past
 	// it.
 	s.write("testdata/script/bad.txtar", []byte("parse errs on the script, and nothing says it should.\n-- in/parse/error --\nA1: not a number\n-- in/parse/stderr --\nparse: a warning\n-- in/outline/out/values.txt --\noutline 2\n"), "an input parse wrongly errs on")
 	b := s.run("b", "ladder-b", true)
@@ -32,12 +32,12 @@ func TestUse(t *testing.T) {
 	s.passes(s.run("b", "ladder-b", false))
 	failed := "parse failed:\n  an error, and the input states none of malformed: A1: not a number"
 	s.fails(s.normal("ladder-a"), failed)
-	// The owner's update fails on the case too, and writes nothing for it,
-	// only the outcomes of the cases past it.
+	// The owner's update fails on the hypercase too, and writes nothing for it,
+	// only the outcomes of the hypercases past it.
 	s.fails(s.update("ladder-a"), failed)
 	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/evaluate/go/outcome": "stopped parse\n", "out/resolve/go/outcome": "stopped parse\n"}, "out/parse/go/")
 	if bytes.Contains(s.read("testdata/script/bad.txtar"), []byte("-- out/parse/")) {
-		t.Error("the owner's update wrote parse's case, whose test fails")
+		t.Error("the owner's update wrote parse's hypercase, whose test fails")
 	}
 	s.done()
 }
@@ -65,14 +65,14 @@ func TestRootCheckMorphisms(t *testing.T) {
 // TestRootCheckUsedPath: a package that uses a morphism reaches it from
 // each corpus by the path the morphism's owner records. Here . owns parse
 // and resolve, and ./b uses resolve, and reaches it through parse2, a copy
-// of parse it owns, so the cases of resolve that ./b's cases past it are
-// built through are cases no package writes, and the root-package check
-// fails. The paths check finds resolve's case of the input built through
-// parse, where ./b's evaluate case is built through parse2. The failure
+// of parse it owns, so the hypercases of resolve that ./b's hypercases past it are
+// built through are hypercases no package writes, and the root-package check
+// fails. The paths check finds resolve's hypercase of the input built through
+// parse, where ./b's evaluate hypercase is built through parse2. The failure
 // states the two ways the conflict ends, and applying either makes every
 // run pass: ./b reaches resolve by .'s path, using parse in place of
 // parse2, or . by ./b's, using parse2 in place of parse. The update of the
-// package that gives its copy up deletes the copy's cases, which are files
+// package that gives its copy up deletes the copy's hypercases, which are files
 // of its own harness directory only.
 func TestRootCheckUsedPath(t *testing.T) {
 	t.Parallel()
@@ -88,14 +88,14 @@ func TestRootCheckUsedPath(t *testing.T) {
 			s.passes(s.run("b", "ladder-b-producer", true))
 			s.passes(s.update("ladder-a-paths"))
 			s.cat("testdata/hypercase/go/_top/checks/paths.txt")
-			// A check that reads the cases sees the break, whatever the
+			// A check that reads the hypercases sees the break, whatever the
 			// root-package check says.
-			const built = "script evaluate/go: resolve/go's case of script/x is built through parse/go, and the case through parse2/go past it\n"
+			const built = "script evaluate/go: resolve/go's hypercase of script/x is built through parse/go, and the hypercase through parse2/go past it\n"
 			if !strings.Contains(string(s.read("testdata/hypercase/go/_top/checks/paths.txt")), built) {
-				t.Errorf("the paths check finds no case built otherwise than the case past it")
+				t.Errorf("the paths check finds no hypercase built otherwise than the hypercase past it")
 			}
 			r := s.normal("ladder-a-paths")
-			s.fails(r, "the morphism resolve/go is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the cases of resolve that ./b's cases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.")
+			s.fails(r, "the morphism resolve/go is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the hypercases of resolve that ./b's hypercases past it are built through.\nA package that uses a morphism reaches it from each corpus by the path the morphism's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a morphism that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.")
 			if n := strings.Count(string(r.out), " is used by "); n != 1 {
 				t.Errorf("the root-package check fails %d times on morphisms used otherwise than their owner reaches them, and should fail once", n)
 			}
@@ -201,7 +201,7 @@ func TestRootCheckMorphismSuiteName(t *testing.T) {
 	s.fails(r, disagree("the test parse/go is owned by ./b as a suite, and used by . and ./c, each as a morphism. Morphisms share the suites' test names, which are unique per language per corpus root. No package owns the morphism, and owning it would add a test of the name.", "Rename the suite or the morphism, or remove one. To remove the morphism, drop it from hypercase.Use in every package that uses it."))
 	s.lacks(r, "all but one", "the morphism parse/go is used by")
 
-	// The root package owns parse. Its update writes parse's case in its
+	// The root package owns parse. Its update writes parse's hypercase in its
 	// own harness directory, and reads nothing of what b's suite of the
 	// same name wrote in b's, so it passes, and logs the disagreement.
 	s.passes(s.update("ladder-a"))

@@ -519,7 +519,7 @@ func docCorpusRootFiles(files map[string]string) map[string]string {
 
 // A sections block shows the sections the names match, in the archive's
 // order: a name ending in a slash matches every section under it. The
-// archive is merged with the files of its cases in its corpus root's
+// archive is merged with the files of its hypercases in its corpus root's
 // harness directories, so a name may be that of an update-written
 // section, a value morphism's among them. A block closes at a longer
 // fence indented less than four spaces, with a tab after it. A name that
@@ -586,14 +586,14 @@ func TestDocGoldenTree(t *testing.T) {
 }
 
 // A matrix has a row per input and an entry per test, of each archive
-// merged with the files of its cases in its corpus root's harness
+// merged with the files of its hypercases in its corpus root's harness
 // directories: a value morphism's, as parse is, among them. A
 // perturbation's variant that the perturbation declines, one with a
 // declined file and no inputs, has an entry for each test, as every other
 // row does; one whose declined file sits beside its inputs is an input like
-// any other. A case a gap marks says so. An archive that archive.Check
+// any other. A hypercase a gap marks says so. An archive that archive.Check
 // refuses, an update-written section among its problems, a perturbation's
-// variant with neither inputs nor a declined file, and a test with no case
+// variant with neither inputs nor a declined file, and a test with no hypercase
 // are each a problem.
 func TestDocGoldenMatrix(t *testing.T) {
 	matrix := func(t *testing.T, archives, harness map[string]string, tests ...string) (string, error) {
@@ -657,9 +657,9 @@ func TestDocGoldenMatrix(t *testing.T) {
 			t.Errorf("got error %v, want the unwritten variant named", err)
 		}
 	})
-	t.Run("a test with no case", func(t *testing.T) {
+	t.Run("a test with no hypercase", func(t *testing.T) {
 		_, err := matrix(t, map[string]string{"self.txtar": "-- in/sheet/A1 --\n1\n"}, map[string]string{"self/out/parse/outcome": "passed\n"}, "parse", "evalute")
-		if want := "walkthrough/s's corpus has no case of a test named evalute"; err == nil || err.Error() != want {
+		if want := "walkthrough/s's corpus has no hypercase of a test named evalute"; err == nil || err.Error() != want {
 			t.Errorf("got error %v, want %q", err, want)
 		}
 	})

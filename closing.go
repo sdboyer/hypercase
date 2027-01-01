@@ -10,48 +10,48 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 )
 
-// A case's failure is a list of notes, each one problem of the case: its
+// A hypercase's failure is a list of notes, each one problem of the hypercase: its
 // body says what is wrong, and its last line, its closing, what to do. One
 // function, close, gives every closing, from what the package's update does
-// with the case, as the staging tells: the note's own default where the
-// update does with the case what this run does, what the update does where
+// with the hypercase, as the staging tells: the note's own default where the
+// update does with the hypercase what this run does, what the update does where
 // it does otherwise, and that the package can't tell where it doesn't own
-// every file morphism on the case's path. A note's default is all a
+// every file morphism on the hypercase's path. A note's default is all a
 // message site gives of its closing, and report, which takes the notes and
-// the staging, is the one way a case's notes fail its test. The notes of a
-// perturbation's variant that are about no one case close on their
+// the staging, is the one way a hypercase's notes fail its test. The notes of a
+// perturbation's variant that are about no one hypercase close on their
 // defaults, and fail the variant's test through report too.
 
 // A noteKind is what a note is about, which decides what its closing says
-// when the update does otherwise with the case than this run.
+// when the update does otherwise with the hypercase than this run.
 type noteKind int
 
 const (
-	// aboutFault is what the case's run, its code, its test, its probe or
+	// aboutFault is what the hypercase's run, its code, its test, its probe or
 	// the project's hooks did wrong on the input, a failure of its test
 	// among them.
 	aboutFault noteKind = iota
-	// aboutFile is a file the case made, or a file morphism's product
+	// aboutFile is a file the hypercase made, or a file morphism's product
 	// file, that differs from its golden or has none.
 	aboutFile
-	// aboutOutcome is the case's outcome, which differs from its golden or
+	// aboutOutcome is the hypercase's outcome, which differs from its golden or
 	// has none.
 	aboutOutcome
-	// aboutOrphan is a file the case commits under out/<test>/<lang>/ that this
+	// aboutOrphan is a file the hypercase commits under out/<test>/<lang>/ that this
 	// run doesn't produce.
 	aboutOrphan
 	// aboutProductOrphan is a file of a file morphism's committed product
 	// that this run of the morphism doesn't make.
 	aboutProductOrphan
-	// aboutGap is a gap that marks a case that ran nothing.
+	// aboutGap is a gap that marks a hypercase that ran nothing.
 	aboutGap
-	// aboutClosed is a gap that marks a case whose test passes.
+	// aboutClosed is a gap that marks a hypercase whose test passes.
 	aboutClosed
-	// aboutProbeFault is a probe's fault in a case that ran nothing: it said
+	// aboutProbeFault is a probe's fault in a hypercase that ran nothing: it said
 	// the input isn't for it with no reason, or with one an outcome can't
-	// hold, so the case has no outcome.
+	// hold, so the hypercase has no outcome.
 	aboutProbeFault
-	// aboutKnownGap is a case a gap marks, other than a closed gap,
+	// aboutKnownGap is a hypercase a gap marks, other than a closed gap,
 	// whose run differs from its committed files, or that lacks an outcome.
 	aboutKnownGap
 	// aboutInputs is the committed inputs of a perturbation's variant, which
@@ -59,15 +59,15 @@ const (
 	// written where the perturbation declines the base; or its declined
 	// section, which is missing or differs where the perturbation declines
 	// the base, or is written where it makes the variant. Such a note is
-	// about no one case.
+	// about no one hypercase.
 	aboutInputs
 	// aboutVariantsGap is a variant/* line of the base's gaps that marks no
-	// case of a hand-written variant. Such a note is about no one case.
+	// hypercase of a hand-written variant. Such a note is about no one hypercase.
 	aboutVariantsGap
 )
 
-// A note is one problem of a case: body says what is wrong, and def what
-// to do when the update does with the case what this run does. file is
+// A note is one problem of a hypercase: body says what is wrong, and def what
+// to do when the update does with the hypercase what this run does. file is
 // the section a note about one file is about, which a closing may say the
 // update leaves, removes or may still write.
 type note struct {
@@ -77,7 +77,7 @@ type note struct {
 	def  closing
 }
 
-// notes collects a case's notes, in the order its message gives them.
+// notes collects a hypercase's notes, in the order its message gives them.
 type notes []note
 
 // add adds a note of the given kind, with its body and its default
@@ -102,69 +102,69 @@ type closing struct {
 	claims claims
 }
 
-// claims are what a closing says the update does with a case, and writes
+// claims are what a closing says the update does with a hypercase, and writes
 // or leaves. TestClosings checks each field against what the update did,
 // and fails on a field it has no check for. A file is named as a message
 // names it, by its member's name in the archive's packed file in the Go
 // harness directory.
 type claims struct {
-	// Does is what the update does with the case, as fateWords words its
+	// Does is what the update does with the hypercase, as fateWords words its
 	// fate there, where it does otherwise than this run. It is "" in the
 	// note's default, which the update does where it does what this run
 	// does, and where the package can't tell.
 	Does string `json:"does,omitempty"`
-	// Another records that the update runs the case on another value than
+	// Another records that the update runs the hypercase on another value than
 	// this run, which ran it.
 	Another bool `json:"another,omitempty"`
 	// Variant names the perturbation on whose output the update stages the
 	// input, a variant of it, where this run reads its committed inputs.
 	Variant string `json:"variant,omitempty"`
 	// Reruns names the file morphism the update reruns, whose committed
-	// outcome and product this run reads: the last on the case's path that
+	// outcome and product this run reads: the last on the hypercase's path that
 	// the update reaches.
 	Reruns string `json:"reruns,omitempty"`
-	// Reads names the last file morphism on the case's path, whose
+	// Reads names the last file morphism on the hypercase's path, whose
 	// committed outcome and product this run reads, where, in the update,
 	// the input stops at a morphism before every file morphism there, so
 	// it reaches none of them, and stages no variant.
 	Reads string `json:"reads,omitempty"`
-	// Unwritten names the file morphism on the case's path whose case the
-	// update writes nothing for, as a problem of the case keeps it from
-	// being written, so the update writes nothing for the case either.
+	// Unwritten names the file morphism on the hypercase's path whose hypercase the
+	// update writes nothing for, as a problem of the hypercase keeps it from
+	// being written, so the update writes nothing for the hypercase either.
 	Unwritten string `json:"unwritten,omitempty"`
-	// CantTell names the file morphism on the case's path that the package
-	// doesn't own, so it can't tell what the update does with the case: a
+	// CantTell names the file morphism on the hypercase's path that the package
+	// doesn't own, so it can't tell what the update does with the hypercase: a
 	// normal run of the package reads the morphism's committed outcome and
 	// product, and only the package that owns it runs it. A
 	// morphism before it may fail in the update, which then reaches it in
 	// no package, so CantTell says nothing of what the update reruns.
 	CantTell string `json:"cantTell,omitempty"`
-	// PastFresh records, of a file morphism's case that is a known gap,
-	// that the update writes the cases past the morphism from what it
-	// makes now, and leaves the case's committed outcome and product in
+	// PastFresh records, of a file morphism's hypercase that is a known gap,
+	// that the update writes the hypercases past the morphism from what it
+	// makes now, and leaves the hypercase's committed outcome and product in
 	// place.
 	PastFresh bool `json:"pastFresh,omitempty"`
-	// RunWrites records that what the update writes for the case, if
+	// RunWrites records that what the update writes for the hypercase, if
 	// anything, is its run's.
 	RunWrites bool `json:"runWrites,omitempty"`
-	// MayWrite is a section the update's run of the case, on another
+	// MayWrite is a section the update's run of the hypercase, on another
 	// value, may still write.
 	MayWrite string `json:"mayWrite,omitempty"`
-	// Outcome is the outcome the update writes for the case, as its file
+	// Outcome is the outcome the update writes for the hypercase, as its file
 	// holds it, less its newline. Differs records that this run's outcome
 	// differs from what the update writes, and Panic that the update
 	// writes the probe's panic in error.txt.
 	Outcome string `json:"outcome,omitempty"`
 	Differs bool   `json:"differs,omitempty"`
 	Panic   bool   `json:"panic,omitempty"`
-	// Nothing records that the update writes nothing for the case, and
-	// MarkedWithFiles that a gap marks the case, which has committed
+	// Nothing records that the update writes nothing for the hypercase, and
+	// MarkedWithFiles that a gap marks the hypercase, which has committed
 	// files.
 	Nothing         bool `json:"nothing,omitempty"`
 	MarkedWithFiles bool `json:"markedWithFiles,omitempty"`
 	// Writes is a section the update writes, OnlyAdds the sections of a
 	// known gap's framework files that it adds, changing nothing else of
-	// the case, Leaves a section it leaves in place, and Removes one it
+	// the hypercase, Leaves a section it leaves in place, and Removes one it
 	// removes.
 	Writes   string   `json:"writes,omitempty"`
 	OnlyAdds []string `json:"onlyAdds,omitempty"`
@@ -183,25 +183,25 @@ type claims struct {
 }
 
 // A staging is what a normal run tells of what the package's update does
-// with one case, which the case's closings say. The update may stage the
+// with one hypercase, which the hypercase's closings say. The update may stage the
 // input otherwise than this run: on what a perturbation makes, where this
 // run reads a variant's committed inputs, and rerunning each file morphism
-// on the case's path, where this run reads what the archive commits for it.
+// on the hypercase's path, where this run reads what the archive commits for it.
 // It is told once, when a closing first needs it, since telling may run
 // morphisms again.
 type staging struct {
 	r    *runner
 	c    *anInput
 	test *aTest
-	// this is the case's fate in this run, and ran says whether this run
-	// ran the case on a value, so that the update does what this run does
-	// only when it runs the case on that value too.
+	// this is the hypercase's fate in this run, and ran says whether this run
+	// ran the hypercase on a value, so that the update does what this run does
+	// only when it runs the hypercase on that value too.
 	this updateFate
 	ran  bool
-	// markedWithFiles records that a gap marks the case, which has
+	// markedWithFiles records that a gap marks the hypercase, which has
 	// committed files, so no update writes it.
 	markedWithFiles bool
-	// outcome is the case's outcome in this run, as its file holds it, or
+	// outcome is the hypercase's outcome in this run, as its file holds it, or
 	// nil where it has none.
 	outcome []byte
 	// declined records the staging of a variant its perturbation declines,
@@ -209,21 +209,21 @@ type staging struct {
 	declined bool
 
 	told bool
-	// last is the last file morphism on the case's path, nil where there
+	// last is the last file morphism on the hypercase's path, nil where there
 	// is none, and unowned the last there that the package doesn't own,
 	// which keeps it from telling: only the package that owns a file
 	// morphism runs it in a normal run.
 	last, unowned *morphism
-	// f is the case's fate in the update, and otherwise says whether the
-	// update does otherwise with the case than this run. reran is the last
-	// file morphism on the case's path that the update runs, nil where it
+	// f is the hypercase's fate in the update, and otherwise says whether the
+	// update does otherwise with the hypercase than this run. reran is the last
+	// file morphism on the hypercase's path that the update runs, nil where it
 	// runs none.
 	f         updateFate
 	otherwise bool
 	reran     *morphism
 }
 
-// staging makes a case's staging, untold: this is the case's fate in this
+// staging makes a hypercase's staging, untold: this is the hypercase's fate in this
 // run, ran whether this run ran it on a value, markedWithFiles whether a
 // gap marks it and it has committed files, and outcome its outcome in
 // this run, if it has one.
@@ -232,7 +232,7 @@ func (r *runner) staging(c *anInput, test *aTest, this updateFate, ran, markedWi
 }
 
 // variantStaging is the staging of the notes of a perturbation's variant
-// that are about no one case, which close on their defaults.
+// that are about no one hypercase, which close on their defaults.
 func (r *runner) variantStaging(c *anInput) *staging {
 	return &staging{r: r, c: c, told: true}
 }
@@ -244,7 +244,7 @@ func (r *runner) declinedStaging(c *anInput) *staging {
 	return &staging{r: r, c: c, told: true, declined: true}
 }
 
-// tell tells, once, what the update does with the case. An update, and a
+// tell tells, once, what the update does with the hypercase. An update, and a
 // normal run that stages the input as its update does, tell nothing.
 func (st *staging) tell() {
 	if st.told {
@@ -265,7 +265,7 @@ func (st *staging) tell() {
 		return
 	}
 	st.f = s.updateFate(st.test)
-	// A case this run ran meets another value in the update when the last
+	// A hypercase this run ran meets another value in the update when the last
 	// file morphism on its path makes another product, or, with none, when
 	// the update stages the variant on what the perturbation makes.
 	if st.f.same(st.this) && !(st.ran && st.this.runs() && s.restages(st.test)) {
@@ -274,7 +274,7 @@ func (st *staging) tell() {
 	st.otherwise, st.reran = true, s.plan.reran(st.test.consumes, st.f)
 }
 
-// differs reports whether the update does otherwise with the case than
+// differs reports whether the update does otherwise with the hypercase than
 // this run, or the package can't tell.
 func (st *staging) differs() bool {
 	st.tell()
@@ -282,7 +282,7 @@ func (st *staging) differs() bool {
 }
 
 // close gives a note's closing, and what it claims: the note's default
-// where the update does with the case what this run does, what the update
+// where the update does with the hypercase what this run does, what the update
 // does where it does otherwise, and where the package can't tell, that it
 // can't.
 func (st *staging) close(n note) (string, claims) {
@@ -304,7 +304,7 @@ func (st *staging) close(n note) (string, claims) {
 		if st.reran != nil {
 			c.claims.Reruns = st.reran.name
 		} else if st.c.state.made == nil {
-			// The update reaches no file morphism on the case's path, so
+			// The update reaches no file morphism on the hypercase's path, so
 			// the input stops there at a morphism before them all, and
 			// this run differs from it by reading the last one's outcome
 			// and product.
@@ -319,25 +319,25 @@ func (st *staging) close(n note) (string, claims) {
 	return st.text(n, c), c.claims
 }
 
-// tail is a note's closing where the update does otherwise with the case
+// tail is a note's closing where the update does otherwise with the hypercase
 // than this run, but for what the update does, which close claims: what
 // to do, by what the note is about, and what the update writes or leaves.
 func (st *staging) tail(n note) closing {
 	u := st.r.updateCmd()
 	f := st.f
 	if f.stop != nil && f.stop.broken {
-		// The update writes nothing for the case, past the morphism whose
-		// case it writes nothing for: what is left to do is that case's.
+		// The update writes nothing for the hypercase, past the morphism whose
+		// hypercase it writes nothing for: what is left to do is that hypercase's.
 		if n.kind == aboutOrphan || n.kind == aboutProductOrphan {
-			return closing{advice: fmt.Sprintf("Fix what %s's case reports, and delete nothing by hand before %s has run.", f.stop.morphism.name, u)}
+			return closing{advice: fmt.Sprintf("Fix what %s's hypercase reports, and delete nothing by hand before %s has run.", f.stop.morphism.name, u)}
 		}
-		return closing{advice: fmt.Sprintf("Fix what %s's case reports.", f.stop.morphism.name)}
+		return closing{advice: fmt.Sprintf("Fix what %s's hypercase reports.", f.stop.morphism.name)}
 	}
 	switch n.kind {
 	case aboutOutcome:
 		switch {
 		case f.runs():
-			// The normal run doesn't run the case as the update does, so it
+			// The normal run doesn't run the hypercase as the update does, so it
 			// can't tell what outcome the update's run gives.
 			return closing{claims: claims{RunWrites: true}}
 		case f.fault != "":
@@ -365,7 +365,7 @@ func (st *staging) tail(n note) closing {
 		case f.skip != "":
 			return closing{"If the suite should run on the input, fix the probe. If not, delete the file by hand;", claims{Leaves: n.file}}
 		}
-		return closing{fmt.Sprintf("If the case should run, fix the morphism or %s. If not, delete the file by hand;", st.c.inputsAt()), claims{Leaves: n.file}}
+		return closing{fmt.Sprintf("If the hypercase should run, fix the morphism or %s. If not, delete the file by hand;", st.c.inputsAt()), claims{Leaves: n.file}}
 	case aboutProductOrphan:
 		switch {
 		case f.runs() && st.ran:
@@ -387,9 +387,9 @@ func (st *staging) tail(n note) closing {
 	return closing{advice: "Run it, fix what it reports, and read the diff before committing."}
 }
 
-// faultWrites is what the update writes for a case whose probe fails
-// there: for a panic on a case a gap marks, the outcome panicked, and
-// the panic in error.txt; for a panic on any other case, and for any other
+// faultWrites is what the update writes for a hypercase whose probe fails
+// there: for a panic on a hypercase a gap marks, the outcome panicked, and
+// the panic in error.txt; for a panic on any other hypercase, and for any other
 // fault, nothing.
 func (st *staging) faultWrites() claims {
 	if _, marked := st.c.gap(st.test.name); !st.f.panicked || !marked {
@@ -400,9 +400,9 @@ func (st *staging) faultWrites() claims {
 	return cl
 }
 
-// writesOutcome is what the update writes for a case it skips, or before
+// writesOutcome is what the update writes for a hypercase it skips, or before
 // which the input stops, otherwise than this run: that outcome. tail gives
-// the closing past a morphism whose case the update writes nothing for.
+// the closing past a morphism whose hypercase the update writes nothing for.
 func (st *staging) writesOutcome() claims {
 	if st.f.skip != "" {
 		return st.writes(archive.Outcome{State: archive.Skipped, Detail: st.f.skip})
@@ -410,7 +410,7 @@ func (st *staging) writesOutcome() claims {
 	return st.writes(archive.Outcome{State: archive.Stopped, Detail: st.f.stop.failed})
 }
 
-// writes claims the update writes the outcome o for the case, and whether
+// writes claims the update writes the outcome o for the hypercase, and whether
 // this run's outcome, if it has one, differs from it.
 func (st *staging) writes(o archive.Outcome) claims {
 	return claims{Outcome: outcomeLine(o), Differs: st.outcome != nil && !bytes.Equal(st.outcome, o.Format())}
@@ -441,13 +441,13 @@ func (st *staging) text(n note, c closing) string {
 		}
 	}
 	if cl.PastFresh {
-		lead = append(lead, fmt.Sprintf("The cases past %s fail in normal runs until the known gap is resolved: an update writes them from what %s makes now, and leaves the case's committed outcome and product in place, which a normal run reads.", st.test.name, st.test.name))
+		lead = append(lead, fmt.Sprintf("The hypercases past %s fail in normal runs until the known gap is resolved: an update writes them from what %s makes now, and leaves the hypercase's committed outcome and product in place, which a normal run reads.", st.test.name, st.test.name))
 		sep = "\n"
 	}
 	staged := cl.Does != "" || cl.CantTell != ""
 	var says []said
 	if cl.RunWrites {
-		says = append(says, said{"What it writes for the case, if anything, is its run's.", "what it writes for the case, if anything, is its run's."})
+		says = append(says, said{"What it writes for the hypercase, if anything, is its run's.", "what it writes for the hypercase, if anything, is its run's."})
 	}
 	if cl.MayWrite != "" {
 		made := "write"
@@ -467,15 +467,15 @@ func (st *staging) text(n note, c closing) string {
 		says = append(says, s.then("."))
 	}
 	if cl.Unwritten != "" && !staged {
-		// Where the closing says what the update does with the case, its
+		// Where the closing says what the update does with the hypercase, its
 		// fate's sentence says it.
 		l, test := cl.Unwritten, st.test.name
-		says = append(says, said{fmt.Sprintf("An update writes nothing for the case of the morphism %s, on %s's path, nor for this case.", l, test), fmt.Sprintf("an update writes nothing for the case of the morphism %s, on %s's path, nor for this case.", l, test)})
+		says = append(says, said{fmt.Sprintf("An update writes nothing for the hypercase of the morphism %s, on %s's path, nor for this hypercase.", l, test), fmt.Sprintf("an update writes nothing for the hypercase of the morphism %s, on %s's path, nor for this hypercase.", l, test)})
 	}
 	if cl.Nothing {
-		s := said{"An update writes nothing for this case", "an update writes nothing for this case"}
+		s := said{"An update writes nothing for this hypercase", "an update writes nothing for this hypercase"}
 		if staged {
-			s = said{"It writes nothing for the case", "it writes nothing for the case"}
+			s = said{"It writes nothing for the hypercase", "it writes nothing for the hypercase"}
 		}
 		if cl.MarkedWithFiles {
 			s = s.then(", as a gap marks it while it has committed files")
@@ -538,7 +538,7 @@ func (st *staging) text(n note, c closing) string {
 	return all + sep + strings.Join(rest, " ")
 }
 
-// frameworkWords names, in a closing, the framework's files of a case
+// frameworkWords names, in a closing, the framework's files of a hypercase
 // whose sections are given.
 func frameworkWords(sections []string) string {
 	var words []string
@@ -578,7 +578,7 @@ func staged(cl claims) string {
 	return strings.Join(how, ", and ")
 }
 
-// does words what the package's update does with the case, as cl claims:
+// does words what the package's update does with the hypercase, as cl claims:
 // its fate there, and how it stages the input otherwise than this normal
 // run. A skip's sentence ends with the probe's reason.
 func (st *staging) does(cl claims) string {
@@ -595,17 +595,17 @@ func (st *staging) does(cl claims) string {
 	case fateSkipped:
 		return fmt.Sprintf("%s skips %s: %s, and %s's probe says the input isn't for it: %s", u, test, how, test, detail)
 	case fateBroken:
-		// The update reruns the morphism whose case it writes nothing for:
-		// the last file morphism it runs on the case's path, as Reruns
+		// The update reruns the morphism whose hypercase it writes nothing for:
+		// the last file morphism it runs on the hypercase's path, as Reruns
 		// names it. Its claims name the morphism three times, and the
 		// sentence names the one Does does, and says once whose outcome and
 		// product a normal run reads, in how.
 		if cl.Reruns != detail || cl.Unwritten != detail {
-			panic(fmt.Sprintf("hypercase: an update that writes nothing for a case past the morphism %s, whose claims say it reruns %q, and writes nothing for the case of %q", detail, cl.Reruns, cl.Unwritten))
+			panic(fmt.Sprintf("hypercase: an update that writes nothing for a hypercase past the morphism %s, whose claims say it reruns %q, and writes nothing for the hypercase of %q", detail, cl.Reruns, cl.Unwritten))
 		}
-		return fmt.Sprintf("%s writes nothing for %s: %s, and it writes nothing for the case of the morphism %s, on %s's path.", u, test, how, detail, test)
+		return fmt.Sprintf("%s writes nothing for %s: %s, and it writes nothing for the hypercase of the morphism %s, on %s's path.", u, test, how, detail, test)
 	case fateStopped:
-		// The update runs every morphism on the case's path, so the
+		// The update runs every morphism on the hypercase's path, so the
 		// morphism where the input stops there has no product for the
 		// input. One before every file morphism on the path, with no
 		// variant, leaves the update nothing it stages otherwise than this
@@ -616,7 +616,7 @@ func (st *staging) does(cl claims) string {
 		}
 		return fmt.Sprintf("%s doesn't run %s: %s, and the input stopped at %s, on %s's path, where the morphism has no product for it.", u, test, how, detail, test)
 	}
-	panic(fmt.Sprintf("hypercase: no words for what an update does with a case, %q", cl.Does))
+	panic(fmt.Sprintf("hypercase: no words for what an update does with a hypercase, %q", cl.Does))
 }
 
 // The first word of each kind of fate, as fateWords words it.
@@ -671,14 +671,14 @@ func report(t *testing.T, header string, ns notes, st *staging) {
 }
 
 // observe is nil but in hypercase's own tests, which set its functions in
-// the test binaries they run as children, to see each case's result and
+// the test binaries they run as children, to see each hypercase's result and
 // fate in every run, each note's closing, and each run of a morphism's
 // function, and check what a normal run says the update does against what
 // the update did.
 var observe struct {
-	kase     func(c *anInput, test *aTest, res *caseResult, failed bool)
-	note     func(st *staging, n note, closing string, cl claims)
-	morphism func(s *inputState, l *morphism)
+	hypercase func(c *anInput, test *aTest, res *hypercaseResult, failed bool)
+	note      func(st *staging, n note, closing string, cl claims)
+	morphism  func(s *inputState, l *morphism)
 }
 
 // outcomeLine is an outcome as its file holds it, less its newline.

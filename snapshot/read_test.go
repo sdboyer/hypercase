@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/sdboyer/hypercase/archive"
-	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/conflict"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/hypercases"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
@@ -28,8 +28,8 @@ import (
 
 // loopArchive is the archive of the merged reader's tests, as a person
 // writes it: a cycle, with a hand-written variant, extra, whose cycle is
-// the same, and the gaps of a base's case, of the variant's case by
-// variant/*, of a case of the variant of the perturbation looped, and of
+// the same, and the gaps of a base's hypercase, of the variant's hypercase by
+// variant/*, of a hypercase of the variant of the perturbation looped, and of
 // the variant of the perturbation emptied itself.
 const loopArchive = `A1 and B1 refer to each other.
 -- in/sheet/A1 --
@@ -54,7 +54,7 @@ perturbation/emptied/go * Keeps a formula that refers to a cell the sheet has. W
 
 // loopGo are the members of the archive's packed file in the Go harness
 // directory of the module's root package, by name, as its update writes
-// them: the cases of evaluate in Go, whose error.txt of the base has no
+// them: the hypercases of evaluate in Go, whose error.txt of the base has no
 // final newline and whose error.txt of looped's variant has a line shaped
 // like a txtar marker, which txtar can't carry; the variant of looped, its
 // in/ and delete; and emptied's decline.
@@ -74,7 +74,7 @@ var loopGo = map[string]string{
 }
 
 // loopRust are the members of the archive's packed file in the Rust
-// harness directory of the package r: the base's case of evaluate in
+// harness directory of the package r: the base's hypercase of evaluate in
 // Rust, whose error.txt has a byte that isn't UTF-8.
 var loopRust = map[string]string{
 	"out/evaluate/outcome":   "failed\n",
@@ -252,9 +252,9 @@ func TestReadMerged(t *testing.T) {
 }
 
 // TestMarks: Marks of the merged archive is what the run reads with
-// cases.Marks: the base's case, the hand-written variant's that the
+// hypercases.Marks: the base's hypercase, the hand-written variant's that the
 // variant/* gap marks, as its failure is the base's, looped's variant's
-// case, and emptied's variant itself. Of the archive's file alone, which
+// hypercase, and emptied's variant itself. Of the archive's file alone, which
 // has no failure files, the variant/* gap marks nothing.
 func TestMarks(t *testing.T) {
 	c, path := mergedCorpus(t)
@@ -265,7 +265,7 @@ func TestMarks(t *testing.T) {
 	evaluate := archive.NewTestID("evaluate", lang.Go)
 	looped, emptied := archive.PerturbationID("looped", lang.Go), archive.PerturbationID("emptied", lang.Go)
 	extra := archive.VariantID("extra")
-	want := map[Case]Mark{
+	want := map[Hypercase]Mark{
 		{Test: evaluate}:                {Gaps: "gaps", Line: 1, Text: "Names each cell of the cycle once. Waits on sheets#7."},
 		{Input: extra, Test: evaluate}:  {Input: extra, Gaps: "gaps", Line: 2, Text: "Names each cell of the cycle once. Waits on sheets#7."},
 		{Input: looped, Test: evaluate}: {Input: looped, Gaps: "gaps", Line: 3, Text: "Names the cell that refers to itself. Waits on sheets#8."},
@@ -275,15 +275,15 @@ func TestMarks(t *testing.T) {
 	if s, w := markLines(got), markLines(want); s != w {
 		t.Errorf("Marks gives:\n%s\nwant:\n%s", s, w)
 	}
-	run := map[Case]Mark{}
-	for c, m := range cases.Marks(a) {
-		run[Case{c.Input, c.Test}] = Mark{m.Input, m.Gaps, m.Line, m.Text}
+	run := map[Hypercase]Mark{}
+	for c, m := range hypercases.Marks(a) {
+		run[Hypercase{c.Input, c.Test}] = Mark{m.Input, m.Gaps, m.Line, m.Text}
 	}
 	if s, w := markLines(got), markLines(run); s != w {
 		t.Errorf("Marks gives:\n%s\nand the run reads:\n%s", s, w)
 	}
 	alone := Marks(archive.Parse([]byte(loopArchive)))
-	if _, ok := alone[Case{Input: extra, Test: evaluate}]; ok || len(alone) != 3 {
+	if _, ok := alone[Hypercase{Input: extra, Test: evaluate}]; ok || len(alone) != 3 {
 		t.Errorf("Marks of the archive's file alone gives:\n%s\nwant every mark but the variant's", markLines(alone))
 	}
 }
@@ -746,7 +746,7 @@ func TestReadMergedRefuses(t *testing.T) {
 				writeFile(t, path, []byte(loopArchive+"-- notes --\nx\n"))
 				return path
 			},
-			want: archivePath + " has problems of form, so none of its cases run, and no update writes their files:\n  notes: ",
+			want: archivePath + " has problems of form, so no test runs on it, and no update writes its files:\n  notes: ",
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -821,7 +821,7 @@ func variantNames(a *archive.Archive) []string {
 }
 
 // markLines is each mark, a line each, sorted.
-func markLines(m map[Case]Mark) string {
+func markLines(m map[Hypercase]Mark) string {
 	var lines []string
 	for c, mk := range m {
 		lines = append(lines, fmt.Sprintf("%s %s: %s %s:%d %s", c.Input, c.Test, mk.Input, mk.Gaps, mk.Line, mk.Text))

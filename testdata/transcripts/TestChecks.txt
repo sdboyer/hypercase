@@ -23,7 +23,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-checks
@@ -48,13 +48,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-checks
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
 $ go test  # tr-checks
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
-    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+    testdata/hypercase/go/_top/checks/hypercases.txt, the corpus check hypercases's findings, differs (-golden +got):
         + script/errs copy/go: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
           script/errs echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
         + script/errs/perturbation/upper/go copy/go: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
@@ -87,7 +87,7 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- FAIL: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
@@ -115,7 +115,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ go test  # tr-checks
@@ -141,7 +141,7 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ go test ./b  # tr-b-checks
@@ -166,9 +166,9 @@ $ go test ./b  # tr-b-checks
             --- PASS: TestCorpus/script/twice/perturbation/upper/go
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
 PASS
-$ cat testdata/hypercase/go/_top/checks/cases.txt
+$ cat testdata/hypercase/go/_top/checks/hypercases.txt
 script/errs copy/go: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
 script/errs echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
 script/errs/perturbation/upper/go copy/go: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
@@ -181,12 +181,12 @@ script/twice/perturbation/looped/go copy/go: passed; reads circular; the suite c
 script/twice/perturbation/looped/go echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
 script/twice/perturbation/upper/go copy/go: passed; the suite copy of ./b; states []; files [inputs outcome values.txt]
 script/twice/perturbation/upper/go echo/go: passed; the suite echo of .; states []; files [inputs outcome values.txt]
-$ edit testdata/hypercase/go/_top/checks/cases.txt  # add a finding by hand
+$ edit testdata/hypercase/go/_top/checks/hypercases.txt  # add a finding by hand
 $ go test  # tr-checks
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
-    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+    testdata/hypercase/go/_top/checks/hypercases.txt, the corpus check hypercases's findings, differs (-golden +got):
         - a finding by hand
           script/errs copy/go: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
           script/errs echo/go: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
@@ -211,7 +211,7 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- FAIL: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
@@ -239,7 +239,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ rm testdata/hypercase/go/_top/checks/unsorted.txt  # remove a check's findings
@@ -268,7 +268,7 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- FAIL: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- FAIL: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
@@ -296,7 +296,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ go test  # tr-checks
@@ -322,7 +322,7 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ edit testdata/hypercase/go/_top/checks/gone.txt  # leave the findings of a check that is gone
@@ -351,7 +351,7 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
@@ -379,7 +379,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ edit testdata/hypercase/go/_top/script/twice.hypercase/out/echo/outcome  # record another outcome by hand
@@ -393,7 +393,7 @@ $ go test  # tr-checks
           passed
         - reads circular
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    testdata/hypercase/go/_top/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+    testdata/hypercase/go/_top/checks/hypercases.txt, the corpus check hypercases's findings, differs (-golden +got):
           script/garbled copy/go: passed; the suite copy of ./b; states [malformed]; files [inputs outcome values.txt]
           script/garbled echo/go: passed; the suite echo of .; states [malformed]; files [inputs outcome values.txt]
           script/twice copy/go: passed; the suite copy of ./b; states []; files [inputs outcome values.txt]
@@ -422,7 +422,7 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- FAIL: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
@@ -450,7 +450,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ go test  # tr-checks
@@ -476,23 +476,23 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ edit testdata/script/broken.txtar  # an archive with a problem of form
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/broken.txtar has problems of form, so none of its cases run, and no update writes their files. The root-package check reports them.
+    testdata/script/broken.txtar has problems of form, so no test runs on it, and no update writes its files. The root-package check reports them.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
-    the corpus check alters can't read its cases: testdata/script/broken.txtar has problems of form:
+    the corpus check alters can't read its hypercases: testdata/script/broken.txtar has problems of form:
           in/do/out/values.txt: the section appears twice
         Fix what the message names. No check runs, and an update writes no findings.
-    the corpus check cases can't read its cases: testdata/script/broken.txtar has problems of form:
+    the corpus check hypercases can't read its hypercases: testdata/script/broken.txtar has problems of form:
           in/do/out/values.txt: the section appears twice
         Fix what the message names. No check runs, and an update writes no findings.
-    the corpus check unsorted can't read its cases: testdata/script/broken.txtar has problems of form:
+    the corpus check unsorted can't read its hypercases: testdata/script/broken.txtar has problems of form:
           in/do/out/values.txt: the section appears twice
         Fix what the message names. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus
@@ -514,7 +514,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- FAIL: TestCorpus/checks
         --- FAIL: TestCorpus/checks/alters
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
         --- FAIL: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
@@ -546,12 +546,12 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
 $ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/declined  # remove the section
-$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/out/echo/outcome  # leave the cases of a perturbation no corpus type lists
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/out/echo/outcome  # leave the hypercases of a perturbation no corpus type lists
 $ go test  # tr-checks
     testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation gone.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
@@ -577,7 +577,7 @@ $ go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
@@ -605,7 +605,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 PASS
 $ edit testdata/script/twice.txtar  # state a flaw each perturbation declines
@@ -637,11 +637,11 @@ $ go test  # tr-checks
         If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         perturbation/upper/out/echo/values.txt is recorded, and upper declines the base: the base states malformed, which upper neither gives nor keeps
         If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    the corpus check alters can't read its cases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its committed files don't record the decline: the update of the package that owns looped records it
+    the corpus check alters can't read its hypercases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its committed files don't record the decline: the update of the package that owns looped records it
         Fix what the message names. No check runs, and an update writes no findings.
-    the corpus check cases can't read its cases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its committed files don't record the decline: the update of the package that owns looped records it
+    the corpus check hypercases can't read its hypercases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its committed files don't record the decline: the update of the package that owns looped records it
         Fix what the message names. No check runs, and an update writes no findings.
-    the corpus check unsorted can't read its cases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its committed files don't record the decline: the update of the package that owns looped records it
+    the corpus check unsorted can't read its hypercases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its committed files don't record the decline: the update of the package that owns looped records it
         Fix what the message names. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -660,7 +660,7 @@ $ go test  # tr-checks
             --- FAIL: TestCorpus/script/twice/perturbation/upper/go
     --- FAIL: TestCorpus/checks
         --- FAIL: TestCorpus/checks/alters
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
         --- FAIL: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
@@ -691,11 +691,11 @@ $ go test  # tr-checks
         If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         perturbation/upper/out/echo/values.txt is recorded, and upper declines the base: the base states malformed, which upper neither gives nor keeps
         If the perturbation should make the variant, fix it. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    the corpus check alters can't read its cases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its declined file sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it
+    the corpus check alters can't read its hypercases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its declined file sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it
         Fix what the message names. No check runs, and an update writes no findings.
-    the corpus check cases can't read its cases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its declined file sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it
+    the corpus check hypercases can't read its hypercases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its declined file sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it
         Fix what the message names. No check runs, and an update writes no findings.
-    the corpus check unsorted can't read its cases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its declined file sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it
+    the corpus check unsorted can't read its hypercases: testdata/script/twice.txtar: perturbation/looped/go has committed files, and looped declines the base: the base states malformed, which looped neither gives nor keeps. Its declined file sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it
         Fix what the message names. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -714,7 +714,7 @@ $ go test  # tr-checks
             --- FAIL: TestCorpus/script/twice/perturbation/upper/go
     --- FAIL: TestCorpus/checks
         --- FAIL: TestCorpus/checks/alters
-        --- FAIL: TestCorpus/checks/cases
+        --- FAIL: TestCorpus/checks/hypercases
         --- FAIL: TestCorpus/checks/unsorted
 FAIL
 [exit 1]
@@ -757,7 +757,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
             --- FAIL: TestCorpus/script/twice/perturbation/upper/go
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/alters
-        --- PASS: TestCorpus/checks/cases
+        --- PASS: TestCorpus/checks/hypercases
         --- PASS: TestCorpus/checks/unsorted
 FAIL
 [exit 1]

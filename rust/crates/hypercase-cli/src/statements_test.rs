@@ -13,7 +13,7 @@ use hypercase::internal::revmap::{self, File};
 use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::strings;
-use crate::inputs_test::{case_of, file_map, lines};
+use crate::inputs_test::{file_map, hypercase_of, lines};
 use crate::main_test::{
     WORKSPACE_MANIFEST, consuming, m_sheet, m_update, module, module_registry, ok, reg_in,
     reg_path, revisions, type_name, with_tests,
@@ -233,14 +233,14 @@ fn test_page_statements() {
     }
 }
 
-/// Go: TestInputLinesKept. A case's map at a revision carries a note where
-/// its test's declarations there say no update writes the case's inputs
-/// file, so its ranges may not be what the case read: the case has a file
+/// Go: TestInputLinesKept. A hypercase's map at a revision carries a note where
+/// its test's declarations there say no update writes the hypercase's inputs
+/// file, so its ranges may not be what the hypercase read: the hypercase has a file
 /// of a declaration that states no source of ranges, or one that takes its
 /// ranges from Positions where the project doesn't supply it. The note is
 /// shown with the map's statement, all inputs or no ranges among them, and
 /// where the map's ranges show no lines. A file morphism's product file is
-/// a file of its case. A case with neither, an error.txt whose project
+/// a file of its hypercase. A hypercase with neither, an error.txt whose project
 /// supplies Positions, and a file two declarations match, carry none.
 #[test]
 fn test_input_lines_kept() {
@@ -278,7 +278,7 @@ fn test_input_lines_kept() {
                 "kept",
                 format!(
                     "An input.\n{A1}{}",
-                    case_of(
+                    hypercase_of(
                         "",
                         "calc",
                         "passed",
@@ -291,7 +291,7 @@ fn test_input_lines_kept() {
                 "unsupplied",
                 format!(
                     "An input.\n{A1}{}",
-                    case_of(
+                    hypercase_of(
                         "",
                         "evaluate",
                         "failed",
@@ -304,7 +304,7 @@ fn test_input_lines_kept() {
                 "all-kept",
                 format!(
                     "An input.\n{A1}{}",
-                    case_of(
+                    hypercase_of(
                         "",
                         "evaluate",
                         "failed",
@@ -321,7 +321,7 @@ fn test_input_lines_kept() {
                 "supplied",
                 format!(
                     "An input.\n{A1}{}",
-                    case_of(
+                    hypercase_of(
                         "",
                         "calc",
                         "failed",
@@ -334,7 +334,7 @@ fn test_input_lines_kept() {
                 "plain",
                 format!(
                     "An input.\n{A1}{}",
-                    case_of(
+                    hypercase_of(
                         "",
                         "evaluate",
                         "passed",
@@ -347,7 +347,7 @@ fn test_input_lines_kept() {
                 "dup",
                 format!(
                     "An input.\n{A1}{}",
-                    case_of(
+                    hypercase_of(
                         "",
                         "calc",
                         "passed",
@@ -361,7 +361,7 @@ fn test_input_lines_kept() {
                 "kept-bad",
                 format!(
                     "An input.\n{A1}{}",
-                    case_of(
+                    hypercase_of(
                         "",
                         "calc",
                         "passed",
@@ -389,7 +389,7 @@ fn test_input_lines_kept() {
                 "testdata/csv/product.txtar".to_owned(),
                 format!(
                     "A CSV.\n-- in/csv/data --\na\n{}-- via/import/go/sheet/A1 --\n{v}",
-                    case_of(
+                    hypercase_of(
                         "",
                         "import",
                         "passed",
@@ -410,7 +410,7 @@ fn test_input_lines_kept() {
     let c = revisions(&g, &revs);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
     let at = format!(r#"<p class="note">At <span class="rev">{}</span>: "#, c[1]);
-    const TAIL: &str = ", so no update writes the case&#39;s inputs file, and its ranges may not be what the case read.</p>";
+    const TAIL: &str = ", so no update writes the hypercase&#39;s inputs file, and its ranges may not be what the hypercase read.</p>";
 
     holds(
         "kept calc's change",

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use hypercase::archive::{Name, Outcome, TestId};
 use hypercase::decl::{CorpusType, Project};
 use hypercase::toolchain::LANG;
-use hypercase::{Case, Check, Classifier, Item, Registration, Suite, TestKind, root_package};
+use hypercase::{Hypercase, Check, Classifier, Item, Registration, Suite, TestKind, root_package};
 use jenny::fs::Fs;
 
 use super::morphisms::{calc, evaluate, format, grid_parse, grid_type, ladder, parse, resolve};
@@ -49,7 +49,7 @@ pub fn project_codes() -> Project {
 ///
 /// ```text
 /// cl/detail  its bytes, less a final newline, are the detail
-/// cl/file    names a case's file, whose bytes, trimmed, are the detail
+/// cl/file    names a hypercase's file, whose bytes, trimmed, are the detail
 /// cl/err     the detail says whether the run returned an error
 /// cl/failed  the detail says whether the test failed
 /// cl/error   the classifier fails with what it holds
@@ -116,9 +116,9 @@ pub fn classified() -> Suite<Script> {
     )
 }
 
-/// A case's input: its corpus, its archive, and the variant, if any. Go:
+/// A hypercase's input: its corpus, its archive, and the variant, if any. Go:
 /// inputOf.
-pub fn input_of(c: &Case) -> String {
+pub fn input_of(c: &Hypercase) -> String {
     let mut name = format!("{}/{}", c.r#type, c.archive);
     if !c.input.is_base() {
         name.push('/');
@@ -127,17 +127,17 @@ pub fn input_of(c: &Case) -> String {
     name
 }
 
-/// A check that lists every case, with what a check reads of it. Go:
-/// casesCheck.
-pub fn cases_check() -> Check {
+/// A check that lists every hypercase, with what a check reads of it. Go:
+/// hypercasesCheck.
+pub fn hypercases_check() -> Check {
     Check {
-        name: Name::new("cases"),
+        name: Name::new("hypercases"),
         description:
-            "Lists every case, with its outcome, its test's entry, its input's flaws and its files."
+            "Lists every hypercase, with its outcome, its test's entry, its input's flaws and its files."
                 .to_owned(),
-        run: Arc::new(|cases| {
+        run: Arc::new(|hypercases| {
             let mut out = Vec::new();
-            for c in cases {
+            for c in hypercases {
                 let outcome = match &c.outcome {
                     None => "no outcome".to_owned(),
                     Some(o) => String::from_utf8_lossy(&o.line()).into_owned(),
@@ -189,17 +189,17 @@ pub fn unsorted_check() -> Check {
     )
 }
 
-/// Changes the cases it reads, which no other check sees. Its name sorts
+/// Changes the hypercases it reads, which no other check sees. Its name sorts
 /// first, so it runs before the others. Go: mutatingCheck, which changes
-/// the copy of the cases it is given; a check here reads the cases by
+/// the copy of the hypercases it is given; a check here reads the hypercases by
 /// reference, so it changes a copy of its own.
 pub fn mutating_check() -> Check {
     Check {
         name: Name::new("alters"),
-        description: "Changes the cases it reads, and finds nothing.".to_owned(),
-        run: Arc::new(|cases| {
-            let mut cases = cases.to_vec();
-            for c in &mut cases {
+        description: "Changes the hypercases it reads, and finds nothing.".to_owned(),
+        run: Arc::new(|hypercases| {
+            let mut hypercases = hypercases.to_vec();
+            for c in &mut hypercases {
                 c.test = TestId::new("changed", LANG.rust);
                 for data in c.files.values_mut() {
                     data.clear();
@@ -210,8 +210,8 @@ pub fn mutating_check() -> Check {
     }
 }
 
-/// Whether Go's refLead, `^[A-Z]+[0-9]+: `, matches `data`: a case's name,
-/// then a colon and a space, at its start.
+/// Whether Go's refLead, `^[A-Z]+[0-9]+: `, matches `data`: a reference, such as
+/// A1, then a colon and a space, at its start.
 fn ref_lead(data: &[u8]) -> bool {
     let letters = data.iter().take_while(|b| b.is_ascii_uppercase()).count();
     let digits = data[letters..]
@@ -221,17 +221,17 @@ fn ref_lead(data: &[u8]) -> bool {
     letters > 0 && digits > 0 && data[letters + digits..].starts_with(b": ")
 }
 
-/// Requires every error.txt to start with the cell it is about, as "A1: ". A case a gap marks is excused. Each such case
+/// Requires every error.txt to start with the cell it is about, as "A1: ". A hypercase a gap marks is excused. Each such hypercase
 /// is a finding, with its gap, whatever its outcome, so the findings
-/// record every case's Gap. Go: locatedCheck.
+/// record every hypercase's Gap. Go: locatedCheck.
 pub fn located_check() -> Check {
     Check {
         name: Name::new("located"),
         description:
-            "Every case's error starts with the cell it is about, but a known gap's.".to_owned(),
-        run: Arc::new(|cases| {
+            "Every hypercase's error starts with the cell it is about, but a known gap's.".to_owned(),
+        run: Arc::new(|hypercases| {
             let (mut findings, mut unlocated) = (Vec::new(), Vec::new());
-            for c in cases {
+            for c in hypercases {
                 let name = format!("{} {}", input_of(c), c.test);
                 if !c.gap.is_empty() {
                     findings.push(format!("{name} is a known gap: {}", c.gap));
@@ -253,8 +253,8 @@ pub fn located_check() -> Check {
     }
 }
 
-/// echo_judged, which also fails a case whose error starts with no cell,
-/// which is what located requires of the cases it checks. Go: locatedEcho.
+/// echo_judged, which also fails a hypercase whose error starts with no cell,
+/// which is what located requires of the hypercases it checks. Go: locatedEcho.
 pub fn located_echo() -> Suite<Script> {
     let mut s = echo_judged();
     let run = s.run;
@@ -269,20 +269,20 @@ pub fn located_echo() -> Suite<Script> {
     s
 }
 
-/// Lists the path of each test from each corpus, as each of its cases gives
-/// it, so a case whose path differs from its test's others' adds a finding.
-/// So does each morphism on a case's path that has no case of the input,
-/// and a nearest morphism whose case of the input is built through other
-/// morphisms than the rest of the case's path, so it isn't the case the
-/// case is built through. Go: pathsCheck.
+/// Lists the path of each test from each corpus, as each of its hypercases gives
+/// it, so a hypercase whose path differs from its test's others' adds a finding.
+/// So does each morphism on a hypercase's path that has no hypercase of the input,
+/// and a nearest morphism whose hypercase of the input is built through other
+/// morphisms than the rest of the hypercase's path, so it isn't the hypercase the
+/// hypercase is built through. Go: pathsCheck.
 pub fn paths_check() -> Check {
     Check {
         name: Name::new("paths"),
-        description: "Lists the morphisms each test's cases are built through, from each corpus, each morphism on a case's path with no case of the input, and each nearest morphism whose case is built otherwise.".to_owned(),
-        run: Arc::new(|cases| {
-            // "<input> <test>" → its case's path.
+        description: "Lists the morphisms each test's hypercases are built through, from each corpus, each morphism on a hypercase's path with no hypercase of the input, and each nearest morphism whose hypercase is built otherwise.".to_owned(),
+        run: Arc::new(|hypercases| {
+            // "<input> <test>" → its hypercase's path.
             let mut paths: HashMap<String, &[TestId]> = HashMap::new();
-            for c in cases {
+            for c in hypercases {
                 paths.insert(format!("{} {}", input_of(c), c.test), &c.path);
             }
             let show = |path: &[TestId]| {
@@ -294,7 +294,7 @@ pub fn paths_check() -> Check {
                 }
             };
             let mut findings = Vec::new();
-            for c in cases {
+            for c in hypercases {
                 findings.push(format!(
                     "{} {}: through {}",
                     c.r#type,
@@ -304,13 +304,13 @@ pub fn paths_check() -> Check {
                 for (i, l) in c.path.iter().enumerate() {
                     match paths.get(&format!("{} {l}", input_of(c))) {
                         None => findings.push(format!(
-                            "{} {}: {l} has no case of {}",
+                            "{} {}: {l} has no hypercase of {}",
                             c.r#type,
                             c.test,
                             input_of(c)
                         )),
                         Some(p) if i == 0 && *p != &c.path[1..] => findings.push(format!(
-                            "{} {}: {l}'s case of {} is built through {}, and the case through {} past it",
+                            "{} {}: {l}'s hypercase of {} is built through {}, and the hypercase through {} past it",
                             c.r#type,
                             c.test,
                             input_of(c),
@@ -326,18 +326,18 @@ pub fn paths_check() -> Check {
     }
 }
 
-/// Changes the paths of the cases it reads, which no other check sees. Its
+/// Changes the paths of the hypercases it reads, which no other check sees. Its
 /// name sorts before paths_check's, so it runs first. Go:
-/// pathMutatingCheck, which changes the copy of the cases it is given; a
-/// check here reads the cases by reference, so it changes a copy of its
+/// pathMutatingCheck, which changes the copy of the hypercases it is given; a
+/// check here reads the hypercases by reference, so it changes a copy of its
 /// own.
 pub fn path_mutating_check() -> Check {
     Check {
         name: Name::new("alters-paths"),
-        description: "Changes the paths of the cases it reads, and finds nothing.".to_owned(),
-        run: Arc::new(|cases| {
-            let mut cases = cases.to_vec();
-            for c in &mut cases {
+        description: "Changes the paths of the hypercases it reads, and finds nothing.".to_owned(),
+        run: Arc::new(|hypercases| {
+            let mut hypercases = hypercases.to_vec();
+            for c in &mut hypercases {
                 for l in &mut c.path {
                     *l = TestId::new("changed", LANG.rust);
                 }
@@ -347,25 +347,25 @@ pub fn path_mutating_check() -> Check {
     }
 }
 
-/// Lists what a page made of evaluate's cases that ran shows. It leaves out
-/// each case a gap marks, and each case built through a morphism's
-/// case a gap marks: the gap marks the morphism's case, and the
-/// morphism's product still reaches the cases past it, which may be built
+/// Lists what a page made of evaluate's hypercases that ran shows. It leaves out
+/// each hypercase a gap marks, and each hypercase built through a morphism's
+/// hypercase a gap marks: the gap marks the morphism's hypercase, and the
+/// morphism's product still reaches the hypercases past it, which may be built
 /// on what the gap says is wrong. Go: pageCheck.
 pub fn page_check() -> Check {
     Check {
         name: Name::new("page"),
-        description: "Lists what a page of evaluate's cases that ran shows, leaving out each known gap and each case built through one.".to_owned(),
-        run: Arc::new(|cases| {
-            // A case, by its input and its test.
+        description: "Lists what a page of evaluate's hypercases that ran shows, leaving out each known gap and each hypercase built through one.".to_owned(),
+        run: Arc::new(|hypercases| {
+            // A hypercase, by its input and its test.
             let mut gapped = HashSet::new();
-            for c in cases {
+            for c in hypercases {
                 if !c.gap.is_empty() {
                     gapped.insert(format!("{} {}", input_of(c), c.test));
                 }
             }
             let mut findings = Vec::new();
-            for c in cases {
+            for c in hypercases {
                 let ran = matches!(
                     c.outcome,
                     Some(Outcome::Passed { .. } | Outcome::Failed { .. })
@@ -464,7 +464,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         perturbations([
             perturbation_type().into(),
             own![echo_judged(), looped(), upper()].into(),
-            cases_check().into(),
+            hypercases_check().into(),
             unsorted_check().into(),
             mutating_check().into(),
         ])
@@ -509,7 +509,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         let mut r = register![
             project(),
             perturbation_type(),
-            own![with_name(echo_judged(), "copy"), cases_check()],
+            own![with_name(echo_judged(), "copy"), hypercases_check()],
         ];
         r.register(sheets_flaws());
         r
@@ -517,7 +517,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("check-error", || {
         checks([
             own![echo()].into(),
-            steered_check("fails", Vec::new(), Some("no case failed")).into(),
+            steered_check("fails", Vec::new(), Some("no hypercase failed")).into(),
         ])
     }),
     ("check-panic", || {
@@ -552,7 +552,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("check-bad-name", || {
         checks([
             own![echo()].into(),
-            steered_check("Cases", Vec::new(), None).into(),
+            steered_check("Hypercases", Vec::new(), None).into(),
         ])
     }),
     ("check-twice", || {

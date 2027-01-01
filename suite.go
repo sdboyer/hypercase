@@ -15,7 +15,7 @@ import (
 // command. In is the type the suite consumes: a corpus type, for the raw
 // trees, or a stage, the product of a value morphism. The suite runs over
 // every archive whose corpus type reaches In through the registered
-// morphisms, and its files for an input are that case's files, under
+// morphisms, and its files for an input are that hypercase's files, under
 // out/<Name>/<lang>/. A Suite[fs.FS] runs over the archives of the
 // directory its Corpus names, on their raw input views, with no corpus
 // type.
@@ -34,36 +34,36 @@ type Suite[In any] struct {
 	// Probe decides whether an input is for the suite, from the value of the
 	// type it consumes alone. When it says no, it gives the reason, one line
 	// with no space at either end and no semicolon, as an outcome's detail
-	// is, and the case is skipped: it runs nothing. A suite with no probe is
+	// is, and the hypercase is skipped: it runs nothing. A suite with no probe is
 	// for every input. A probe says no only to an input the suite can never
 	// apply to. An input the test gets wrong today is a known gap, a line in
 	// its archive's gaps section.
 	Probe func(in In) (why string, ok bool)
-	// Outputs declares every file the suite's cases may write, stdout.txt,
+	// Outputs declares every file the suite's hypercases may write, stdout.txt,
 	// stderr.txt and error.txt included. A file no declaration matches fails
-	// its case, and so does one that two declarations match.
+	// its hypercase, and so does one that two declarations match.
 	Outputs []decl.Output
 	// Run runs the test on one input, as a Go test does: it reads the
 	// input's flaws with t.Has, calls the code under test, and fails
-	// with t.Error when the code did wrong. It writes the case's files with
+	// with t.Error when the code did wrong. It writes the hypercase's files with
 	// t.WriteFile, the error the code returned with t.WriteError, and what
 	// the code wrote with t.Stdout and t.Stderr, compared as stdout.txt and
-	// stderr.txt. Whether the case passes is the test's call, made through
+	// stderr.txt. Whether the hypercase passes is the test's call, made through
 	// t.
 	Run func(t *T, in In)
-	// Classifier refines the outcomes of the suite's cases that ran and
+	// Classifier refines the outcomes of the suite's hypercases that ran and
 	// returned. A suite with none leaves them unrefined.
 	Classifier Classifier[In]
 }
 
 // testID names the test of the given name, as this hypercase runs it: in
 // its language, lang.Go, which follows the test's name wherever an archive
-// or a case's address names the test, as out/<test>/<lang>/.
+// or a hypercase's address names the test, as out/<test>/<lang>/.
 func testID(name string) archive.TestID { return archive.NewTestID(name, lang.Go) }
 
-// ownGaps returns the lines of gaps that mark cases of this hypercase's
+// ownGaps returns the lines of gaps that mark hypercases of this hypercase's
 // tests, and the variants its perturbations make: those in its language,
-// as archive.Gap.Lang gives it. A line in another language marks a case
+// as archive.Gap.Lang gives it. A line in another language marks a hypercase
 // that language's hypercase runs, or a variant it makes.
 func ownGaps(gaps []archive.Gap) []archive.Gap {
 	var own []archive.Gap

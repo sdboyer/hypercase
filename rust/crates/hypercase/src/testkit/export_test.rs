@@ -40,7 +40,7 @@ fn a_record_holds_the_first_six_fields_and_what_else_is_set() {
 fn fields_are_in_go_order_by_their_tags() {
     let m = |k: &str, v: &str| BTreeMap::from([(k.to_owned(), v.to_owned())]);
     let o = Observed {
-        record: "case".to_owned(),
+        record: "hypercase".to_owned(),
         update: true,
         pkg: "p".to_owned(),
         input: "c".to_owned(),
@@ -76,7 +76,7 @@ fn fields_are_in_go_order_by_their_tags() {
     assert_eq!(
         String::from_utf8(o.marshal()).unwrap(),
         concat!(
-            r#"{"record":"case","update":true,"pkg":"p","input":"c","prefix":"x/","test":"echo","#,
+            r#"{"record":"hypercase","update":true,"pkg":"p","input":"c","prefix":"x/","test":"echo","#,
             r#""fate":"runs","ran":true,"writable":true,"files":{"f":"1"},"via":true,"#,
             r#""product":{"sheet/p":"2"},"markedWithFiles":true,"onValue":true,"view":{"sheet/v":"3"},"#,
             r#""root":{"sheet/r":"4"},"path":["b","a"],"failed":true,"kind":2,"file":"out/echo/f","#,
@@ -147,7 +147,7 @@ fn claims_are_held_whole_and_empty_claims_are_kept() {
 #[test]
 fn maps_are_sorted_and_strings_escaped_as_go_escapes_them() {
     let o = Observed {
-        record: "case".to_owned(),
+        record: "hypercase".to_owned(),
         files: BTreeMap::from([
             ("b".to_owned(), "<&>".to_owned()),
             ("a".to_owned(), "\"\n\u{2028}".to_owned()),
@@ -190,7 +190,7 @@ fn a_record_reads_back_as_go_reads_it() {
     // names a field by its name exactly: Go's matches a tag case-blind,
     // where serde_json skips "Record", as a member that names no field.
     let o = Observed::parse(
-        br#"{"record":"note","kind":3,"claims":{"does":"runs"},"extra":1,"Record":"case"}"#,
+        br#"{"record":"note","kind":3,"claims":{"does":"runs"},"extra":1,"Record":"hypercase"}"#,
     )
     .unwrap();
     assert_eq!(

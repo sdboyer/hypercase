@@ -12,8 +12,8 @@ import (
 // A Morphism is a value morphism: a test that makes, from each input of
 // the type it consumes, a corpus type or the product of another morphism,
 // a Go value of the type it reaches, which the tests past it consume. It
-// runs once per input, for whichever case first needs its product, and its
-// own case is tested once, as every test's is. Its case's files go under
+// runs once per input, for whichever hypercase first needs its product, and its
+// own hypercase is tested once, as every test's is. Its hypercase's files go under
 // out/<Name>/<lang>/: error.txt when its Run returns an error, stderr.txt
 // when it writes to t.Stderr, and each file it writes with t.WriteFile,
 // such as a rendering of its product.
@@ -23,16 +23,16 @@ type Morphism[In, Out any] struct {
 	Name string
 	// Description says what the morphism does. It is required.
 	Description string
-	// Outputs declares the case's files, error.txt, stderr.txt and those
+	// Outputs declares the hypercase's files, error.txt, stderr.txt and those
 	// Run writes with t.WriteFile, as a suite declares its outputs, each
 	// with a description.
 	Outputs []decl.Output
 	// Run makes the product from the input. An error it returns means only
-	// that the input has no product: it is the case's error.txt, and every
+	// that the input has no product: it is the hypercase's error.txt, and every
 	// test past the morphism is stopped there. Whether erring was right is
 	// the morphism's own call, made through t, as a suite's test makes it.
 	// A t.Fatal, or any other end of its run but a return, is a fault, as a
-	// panic is: the input has no product, and the morphism's case fails.
+	// panic is: the input has no product, and the morphism's hypercase fails.
 	// Its product is read-only to the tests that read it.
 	Run func(t *T, in In) (Out, error)
 }
@@ -43,7 +43,7 @@ type Morphism[In, Out any] struct {
 // would be: via/<Name>/<lang>/sheet/A1 is sheet/A1 in the view its readers
 // get. A normal run gives the tests past it the committed product, and an
 // update the product the morphism makes. The files its Run writes with
-// t.WriteFile are its case's, under out/<Name>/<lang>/, as a value
+// t.WriteFile are its hypercase's, under out/<Name>/<lang>/, as a value
 // morphism's are, and never part of the product.
 type FileMorphism[In any, Out ~struct{ fs.FS }] struct {
 	// Name is the test's name, and names its directory, out/<Name>/<lang>/,
@@ -52,23 +52,23 @@ type FileMorphism[In any, Out ~struct{ fs.FS }] struct {
 	Name string
 	// Description says what the morphism does. It is required.
 	Description string
-	// Outputs declares the case's files, error.txt, stderr.txt and those
+	// Outputs declares the hypercase's files, error.txt, stderr.txt and those
 	// Run writes with t.WriteFile, as a suite declares its outputs, each
 	// with a description.
 	Outputs []decl.Output
 	// Product declares the product's files, by their paths in its input
-	// view, as Outputs declares the case's files: sheet/*. Each file is in a
+	// view, as Outputs declares the hypercase's files: sheet/*. Each file is in a
 	// tree, a top-level directory of the view, and the tree params is
 	// reserved, as in every input view. A file no declaration matches fails
-	// the morphism's case, and so does one that two match.
+	// the morphism's hypercase, and so does one that two match.
 	Product []decl.Output
 	// Run makes the product's files from the input, by their paths in its
 	// input view, through the jenny pipeline that makes them, which it
 	// calls with GenerateWith(t.Calls, in): t.Calls records each call the
 	// pipeline makes, and a Run that returns a product with no call
-	// recorded, an empty one included, fails the morphism's case. The
+	// recorded, an empty one included, fails the morphism's hypercase. The
 	// framework validates the files as a jenny FS does, and a file it
-	// refuses fails the case. An error Run returns means only that the
+	// refuses fails the hypercase. An error Run returns means only that the
 	// input has no product, as a value morphism's does.
 	Run func(t *T, in In) (jenny.Files, error)
 }

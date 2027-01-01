@@ -103,7 +103,7 @@ func (id InputID) NameAndLang() string {
 // IsBase reports whether id names the base.
 func (id InputID) IsBase() bool { return id.kind == "" }
 
-// String names the input as a case's name and the report do, after its
+// String names the input as a hypercase's name and the report do, after its
 // archive's name: "" for the base, variant/<name>, or
 // perturbation/<name>/<lang>.
 func (id InputID) String() string {
@@ -145,7 +145,7 @@ func (id InputID) Compare(o InputID) int {
 // after the input's prefix.
 func (id InputID) InDir() string { return id.Prefix() + In + "/" }
 
-// OutDir is what the names of the input's sections of a test's case start
+// OutDir is what the names of the input's sections of a test's hypercase start
 // with: out/<test>/<lang>/, after the input's prefix.
 func (id InputID) OutDir(test TestID) string { return id.Prefix() + Out + "/" + test.String() + "/" }
 
@@ -161,13 +161,13 @@ func (id InputID) ViaDir(morphism TestID) string {
 func (id InputID) In(p string) Member { return Member{input: id, top: In, path: p} }
 
 // Out is the member of the input that records the file at p, a path below
-// a test's directory, of the test's case: out/<test>/<lang>/<p>.
+// a test's directory, of the test's hypercase: out/<test>/<lang>/<p>.
 func (id InputID) Out(test TestID, p string) Member {
 	return Member{input: id, top: Out, test: test, path: p}
 }
 
 // Via is the member of the input that records the file at p, a path in
-// the file morphism's product, of the morphism's case:
+// the file morphism's product, of the morphism's hypercase:
 // via/<morphism>/<lang>/<tree>/<file>.
 func (id InputID) Via(morphism TestID, p string) Member {
 	return Member{input: id, top: Via, test: morphism, path: p}
@@ -180,7 +180,7 @@ func (id InputID) Section(top string) Member { return Member{input: id, top: top
 
 // A Member is a section's name, taken apart by the grammar of an archive's
 // names: the input whose section it is, its top-level name among the
-// input's sections, the test or morphism whose case it is part of, with
+// input's sections, the test or morphism whose hypercase it is part of, with
 // the language that ran it, and the path below that. Only [ParseMember]
 // and [InputID]'s methods make one.
 //
@@ -189,7 +189,7 @@ func (id InputID) Section(top string) Member { return Member{input: id, top: top
 // optionally after variant/<name>/ or perturbation/<name>/<lang>/. A
 // hand-written variant has about and delete too, and a perturbation's
 // variant has delete and declined, but none of flaws, properties and gaps.
-// The hypercase that makes a perturbation's variant runs its cases, so the
+// The hypercase that makes a perturbation's variant runs its hypercases, so the
 // out/ and via/ sections under perturbation/<name>/<lang>/ are of tests in
 // that language.
 type Member struct {
@@ -236,7 +236,7 @@ func ParseMember(name string) (Member, error) {
 			return Member{}, err
 		}
 		if id.kind == Perturbation && m.test.lang != id.lang {
-			return Member{}, fmt.Errorf("the hypercase that makes a perturbation's variant runs its cases, so a section under %s belongs to a test of %s, not of %s", id.Prefix(), id.lang, m.test.lang)
+			return Member{}, fmt.Errorf("the hypercase that makes a perturbation's variant runs its hypercases, so a section under %s belongs to a test of %s, not of %s", id.Prefix(), id.lang, m.test.lang)
 		}
 		return m, nil
 	}
@@ -335,7 +335,7 @@ func (m Member) Input() InputID { return m.input }
 // hand-written variant's [About], or a perturbation's [Declined].
 func (m Member) Top() string { return m.top }
 
-// Test is the test whose case an out/<test>/<lang>/… member is part of,
+// Test is the test whose hypercase an out/<test>/<lang>/… member is part of,
 // or the morphism whose product a via/<morphism>/<lang>/… member is a
 // file of, and the zero TestID for any other member.
 func (m Member) Test() TestID { return m.test }
@@ -476,7 +476,7 @@ func (t TestID) IsZero() bool { return t == TestID{} }
 // the naming rule accepts.
 func (t TestID) Valid() bool { return ValidTestName(t.name) && ValidName(t.lang) }
 
-// String is the test as an archive's names and a case's address write it:
+// String is the test as an archive's names and a hypercase's address write it:
 // <name>/<lang>, or "" for the zero TestID.
 func (t TestID) String() string {
 	if t.IsZero() {
@@ -490,73 +490,73 @@ func (t TestID) Compare(o TestID) int {
 	return cmp.Or(cmp.Compare(t.name, o.name), cmp.Compare(t.lang, o.lang))
 }
 
-// A CaseID is a case's address, as a page's link names it: its input's
+// A HypercaseID is a hypercase's address, as a page's link names it: its input's
 // corpus, archive and name within the archive, then #, then its test and
 // the language that ran it, as sheet/twice/variant/cycle#resolve/go. One
 // with no test addresses the input itself, sheet/twice/variant/cycle, as a
-// case's name and a page's link to the input's view do. Only [NewCaseID]
-// and [ParseCaseID] make one.
-type CaseID struct {
+// hypercase's name and a page's link to the input's view do. Only [NewHypercaseID]
+// and [ParseHypercaseID] make one.
+type HypercaseID struct {
 	corpus, archive string
 	input           InputID
 	test            TestID
 }
 
-// NewCaseID returns the address of the case of input and test in the
+// NewHypercaseID returns the address of the hypercase of input and test in the
 // archive of the given name in the corpus, or, with the zero TestID, of the
 // input.
-func NewCaseID(corpus, archive string, input InputID, test TestID) CaseID {
-	return CaseID{corpus: corpus, archive: archive, input: input, test: test}
+func NewHypercaseID(corpus, archive string, input InputID, test TestID) HypercaseID {
+	return HypercaseID{corpus: corpus, archive: archive, input: input, test: test}
 }
 
-// ParseCaseID parses a case's address, as [CaseID.String] writes it: a
+// ParseHypercaseID parses a hypercase's address, as [HypercaseID.String] writes it: a
 // corpus's directory, a name [ValidCorpusDir] accepts, and an archive's
 // name, one the naming rule accepts, the input's name within the archive,
 // if not the base's, then # and the test, as [ParseTestID] takes it,
 // unless it addresses the input itself. It refuses any other way of
 // writing an address.
-func ParseCaseID(s string) (CaseID, error) {
+func ParseHypercaseID(s string) (HypercaseID, error) {
 	in, testName, hasTest := strings.Cut(s, "#")
 	corpus, rest, _ := strings.Cut(in, "/")
 	name, input, _ := strings.Cut(rest, "/")
 	if !ValidCorpusDir(corpus) || !ValidName(name) {
-		return CaseID{}, fmt.Errorf("%q is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each %s, and no corpus's directory is %s or %s", s, NameRule, ChecksDir, RegistriesDir)
+		return HypercaseID{}, fmt.Errorf("%q is no address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each %s, and no corpus's directory is %s or %s", s, NameRule, ChecksDir, RegistriesDir)
 	}
 	var test TestID
 	if hasTest {
 		var err error
 		if test, err = ParseTestID(testName); err != nil {
-			return CaseID{}, fmt.Errorf("%q is no case's address: a test follows #, and %v", s, err)
+			return HypercaseID{}, fmt.Errorf("%q is no address: a test follows #, and %v", s, err)
 		}
 	}
 	id, err := ParseInput(input)
 	if err != nil {
-		return CaseID{}, fmt.Errorf("%q is no case's address: %v", s, err)
+		return HypercaseID{}, fmt.Errorf("%q is no address: %v", s, err)
 	}
-	c := CaseID{corpus: corpus, archive: name, input: id, test: test}
+	c := HypercaseID{corpus: corpus, archive: name, input: id, test: test}
 	if c.String() != s {
-		return CaseID{}, fmt.Errorf("%q is no case's address: the address of that case is %q", s, c.String())
+		return HypercaseID{}, fmt.Errorf("%q is no address: that address is written %q", s, c.String())
 	}
 	return c, nil
 }
 
-// Corpus is the directory of the case's corpus, testdata/<corpus>/ under
+// Corpus is the directory of the hypercase's corpus, testdata/<corpus>/ under
 // its corpus root.
-func (c CaseID) Corpus() string { return c.corpus }
+func (c HypercaseID) Corpus() string { return c.corpus }
 
-// Archive is the name of the case's archive, less .txtar.
-func (c CaseID) Archive() string { return c.archive }
+// Archive is the name of the hypercase's archive, less .txtar.
+func (c HypercaseID) Archive() string { return c.archive }
 
-// Input is the case's input within its archive.
-func (c CaseID) Input() InputID { return c.input }
+// Input is the hypercase's input within its archive.
+func (c HypercaseID) Input() InputID { return c.input }
 
-// Test is the case's test, or the zero TestID for an address of the input
+// Test is the hypercase's test, or the zero TestID for an address of the input
 // itself.
-func (c CaseID) Test() TestID { return c.test }
+func (c HypercaseID) Test() TestID { return c.test }
 
 // String is the address: <corpus>/<archive>, then /<input> for a variant,
 // then #<test>/<lang> unless it addresses the input itself.
-func (c CaseID) String() string {
+func (c HypercaseID) String() string {
 	s := c.corpus + "/" + c.archive
 	if !c.input.IsBase() {
 		s += "/" + c.input.String()

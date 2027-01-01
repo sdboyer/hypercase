@@ -1,7 +1,7 @@
 // Package archive reads and writes hypercase's archives. An archive is one
 // txtar file of an input, its base, as people write it: its description,
 // its in/ files, what it states and its hand-written variants. What updates
-// write for it, the goldens of every case and each perturbation's variant,
+// write for it, the goldens of every hypercase and each perturbation's variant,
 // is in its packed files, in harness directories under testdata/hypercase/,
 // so an archive read alone has none of it. snapshot.ReadMerged reads an
 // archive merged with its packed files, as a run reads it.
@@ -43,7 +43,7 @@ type Section struct {
 // comment and the sections' data share data's bytes, each clipped to its
 // length, so an append to one never writes over the next. An archive's
 // file has only what people write, so the Archive Parse returns has no
-// case's out/ or via/ files, and [Archive.Variants] lists none of the
+// hypercase's out/ or via/ files, and [Archive.Variants] lists none of the
 // perturbations' variants: snapshot.ReadMerged reads the archive with
 // them.
 func Parse(data []byte) *Archive {
@@ -168,8 +168,8 @@ func (p Problem) String() string {
 }
 
 // Check reports the problems of the archive's form, in section order. An
-// archive with a problem of form runs no cases, and no update writes its
-// cases' files. It takes each section's name apart with [ParseMember],
+// archive with a problem of form runs no hypercases, and no update writes its
+// hypercases' files. It takes each section's name apart with [ParseMember],
 // whose refusal is the section's problem, and refuses a section an update
 // writes, which is a member of a packed file in a harness directory, under
 // testdata/hypercase/, since an archive is what people write.

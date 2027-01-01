@@ -189,7 +189,7 @@ impl Runner {
         }
         if !ok {
             t.log(format_args!(
-                "No case runs until each type a test consumes is reached by one path."
+                "No test runs until each type a test consumes is reached by one path."
             ));
         }
         ok
@@ -334,7 +334,7 @@ pub(crate) fn key(l: &Arc<RegisteredMorphism>) -> MorphismKey {
 /// The runs of the morphisms on an input's paths, by morphism.
 pub(crate) type MorphismRuns = Rc<RefCell<HashMap<MorphismKey, Rc<RefCell<MorphismRun>>>>>;
 
-/// What an input's cases read: its view, as the corpus type's value,
+/// What an input's hypercases read: its view, as the corpus type's value,
 /// and the products of the morphisms on their paths, each made once. Go:
 /// inputState, whose r and c are the arguments of its methods here.
 pub(crate) struct InputState {
@@ -372,9 +372,9 @@ pub(crate) struct MorphismRun {
     pub(crate) product: BTreeMap<String, Vec<u8>>,
     pub(crate) origin: Option<Rc<Origin>>,
     pub(crate) problems: Notes,
-    /// A file morphism's case's verdict, once judged.
+    /// A file morphism's hypercase's verdict, once judged.
     pub(crate) verdict: Option<Rc<MorphismVerdict>>,
-    /// A file morphism's case's verdict under a bare Project, once judged.
+    /// A file morphism's hypercase's verdict under a bare Project, once judged.
     pub(crate) bare: Option<Rc<MorphismVerdict>>,
 }
 
@@ -404,7 +404,7 @@ pub(crate) struct Stoppage {
     /// archive commits one, which stops the input at the morphism in a
     /// normal run.
     pub(crate) erred: String,
-    /// A problem of the file morphism's case keeps it from being written,
+    /// A problem of the file morphism's hypercase keeps it from being written,
     /// so the input stops there in an update.
     pub(crate) broken: bool,
 }
@@ -467,9 +467,9 @@ impl InputState {
         Ok((value, lr.origin.clone().expect("a product's origin")))
     }
 
-    /// Whether a file morphism's run is held back: its case has a problem
+    /// Whether a file morphism's run is held back: its hypercase has a problem
     /// that keeps an update from writing it, so the input stops there in
-    /// an update. A package that doesn't own the morphism judges the case
+    /// an update. A package that doesn't own the morphism judges the hypercase
     /// under a bare Project, as the morphism's owner's Project is not its
     /// own.
     fn held_back(
@@ -496,7 +496,7 @@ impl InputState {
         !bare.writable
     }
 
-    /// A file morphism's case's verdict on the input, judged once.
+    /// A file morphism's hypercase's verdict on the input, judged once.
     pub(crate) fn morphism_verdict(
         &self,
         r: &Runner,
@@ -543,7 +543,7 @@ impl InputState {
         })
     }
 
-    /// What the update does with a test's case: staging the input as an
+    /// What the update does with a test's hypercase: staging the input as an
     /// update does, from what a perturbation makes where this staging has it,
     /// and running the test's probe. Go: inputState.updateFate.
     pub(crate) fn update_fate(&self, r: &Runner, c: &AnInput, test: &Test) -> UpdateFate {
@@ -603,8 +603,8 @@ impl InputState {
         au
     }
 
-    /// Whether the update stages a test's case on another value than this
-    /// run, where it reaches the case: on what a perturbation makes, or on
+    /// Whether the update stages a test's hypercase on another value than this
+    /// run, where it reaches the hypercase: on what a perturbation makes, or on
     /// another product of the last file morphism on its path than the one
     /// the archive commits. update_fate has staged the update. Go:
     /// inputState.restages.
@@ -688,7 +688,7 @@ impl InputState {
     /// before it, whose input both stage alike. A file morphism's Run
     /// returns its product's files, made by the jenny pipeline it calls
     /// with [`T::calls`], which records each call: one that returns files
-    /// with no call recorded fails the case, and so do files jenny refuses,
+    /// with no call recorded fails the hypercase, and so do files jenny refuses,
     /// and a product no update can write. Go: inputState.runMorphism.
     pub(crate) fn run_morphism(
         &self,
@@ -765,7 +765,7 @@ fn run_morphism_in(
             ),
             Closing::new(
                 format!(
-                    "Fix {}'s Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes.",
+                    "Fix {}'s Run: call the pipeline with GenerateWith(t.Calls, in), so the hypercase records each call it makes.",
                     l.name
                 ),
                 nothing(),
@@ -883,7 +883,7 @@ fn product_of(
     (files, problems)
 }
 
-/// The claims that the update writes nothing for the case.
+/// The claims that the update writes nothing for the hypercase.
 pub(crate) fn nothing() -> Claims {
     Claims {
         nothing: true,
@@ -932,19 +932,19 @@ impl CorpusPlan {
     }
 }
 
-/// What the update does with a case: the input stops before it, its probe
+/// What the update does with a hypercase: the input stops before it, its probe
 /// says the input isn't for it, its probe has a fault there, or it runs. Go:
 /// updateFate, a struct of a stoppage and flags, whose words fateWords
 /// refuses, by panicking, for a fate whose fields no one kind gives; here
 /// each kind is a variant, so no fate combines two.
 #[derive(Clone, Default)]
 pub(crate) enum UpdateFate {
-    /// The update runs the case.
+    /// The update runs the hypercase.
     #[default]
     Runs,
-    /// The input stops before the case, where a morphism on its path
+    /// The input stops before the hypercase, where a morphism on its path
     /// failed, or, for a broken stoppage, where a problem of a file
-    /// morphism's case keeps the update from writing it. Go: stop,
+    /// morphism's hypercase keeps the update from writing it. Go: stop,
     /// compared by identity.
     Stopped(Rc<Stoppage>),
     /// The probe says the input isn't for the test, for this reason. Go:
@@ -956,12 +956,12 @@ pub(crate) enum UpdateFate {
 }
 
 impl UpdateFate {
-    /// Whether the update runs the case.
+    /// Whether the update runs the hypercase.
     pub(crate) fn runs(&self) -> bool {
         matches!(self, UpdateFate::Runs)
     }
 
-    /// Where the input stops before the case, if it does. Go: stop.
+    /// Where the input stops before the hypercase, if it does. Go: stop.
     pub(crate) fn stop(&self) -> Option<&Rc<Stoppage>> {
         match self {
             UpdateFate::Stopped(b) => Some(b),

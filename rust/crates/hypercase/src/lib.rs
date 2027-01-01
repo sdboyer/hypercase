@@ -1,18 +1,22 @@
 // Ported from github.com/sdboyer/hypercase/doc.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! hypercase organizes tests as a matrix of inputs × tests, from a table
-//! test up to claims about groups of cases.
+//! hypercase organizes tests as a matrix of inputs × tests, from a test over
+//! a list of inputs up to claims about groups of hypercases. An input and a
+//! test name a base case, which belongs to no language and so has no result.
+//! A hypercase is a base case taken into more dimensions, such as a language
+//! or one of the input's variants. Only a hypercase has a result, and it
+//! exists only where a run made one.
 //!
 //! An input is an archive: one txtar file under `testdata/<corpus>/` holding
-//! the input's description, its in/ files, and the goldens of each of its cases
+//! the input's description, its in/ files, and the goldens of each of its hypercases
 //! under `out/<test>/<lang>/` ([`archive`]). A test is a [`Suite`], which runs
 //! the code under test on an input, or a morphism ([`Morphism`],
 //! [`FileMorphism`]), which turns one type into the next.
-//! A case is one input through one test, which judges it through its [`T`].
+//! A test judges each of its hypercases through its [`T`].
 //! A corpus test target registers what it declares in a [`Registration`]
-//! and passes it to [`main`], which runs one Rust test per case and
-//! compares each case's files with its goldens, or, with the project's
+//! and passes it to [`main`], which runs one Rust test per hypercase and
+//! compares each hypercase's files with its goldens, or, with the project's
 //! update variable set to 1, writes them. With [`records::ENV`] set, a run
 //! also writes what it did as [`records`].
 //!
@@ -55,7 +59,7 @@ pub use classify::*;
 // Public only so that choke_points' compile-fail checks can name it: no
 // public function takes or returns one.
 #[doc(hidden)]
-pub use closing::CaseFailure;
+pub use closing::HypercaseFailure;
 pub use crosschecks::CrossCheck;
 pub use decl::Error;
 pub use hypotheses::*;

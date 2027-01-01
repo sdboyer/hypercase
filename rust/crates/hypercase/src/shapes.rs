@@ -162,7 +162,7 @@
 //! let none = Polarity::P + 1;
 //! ```
 //!
-//! A range of a case's input view has no negative line, which Go fails at
+//! A range of a hypercase's input view has no negative line, which Go fails at
 //! run time, "its Start, -1, or its End, 2, is negative":
 //!
 //! ```compile_fail,E0600

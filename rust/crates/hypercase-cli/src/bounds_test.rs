@@ -9,7 +9,7 @@ use hypercase::internal::revmap::Range;
 use hypercase::toolchain::MANIFEST;
 use regex::Regex;
 
-use crate::inputs_test::{case_of, file_map, lines};
+use crate::inputs_test::{file_map, hypercase_of, lines};
 use crate::main_test::{
     WORKSPACE_MANIFEST, module_registry, ok, reg_in, reg_path, revisions, with_tests,
 };
@@ -17,7 +17,7 @@ use crate::page_test::{change, holds, lacks};
 
 /// Go: TestInputBounds. The page's input lines stay within their caps, over
 /// a generated corpus whose changed outputs each map long sections that
-/// changed. Each archive's one case has one or two outputs, each mapping
+/// changed. Each archive's one hypercase has one or two outputs, each mapping
 /// the first l lines of each of k sections, where l is about
 /// MAX_RANGE_LINES or three times it, and k such ranges hold fewer lines
 /// than MAX_FILE_LINES, as many, or more.
@@ -82,7 +82,7 @@ fn test_input_bounds() {
             }
             rev.insert(
                 format!("testdata/sheet/{}.txtar", name(c)),
-                s + &case_of("", "calc", "passed", &files, &maps),
+                s + &hypercase_of("", "calc", "passed", &files, &maps),
             );
         }
         // Sections A to E of m lines each, of which E changed, and a file
@@ -105,7 +105,7 @@ fn test_input_bounds() {
         rev.insert(
             "testdata/sheet/shared-first.txtar".to_owned(),
             five.clone()
-                + &case_of(
+                + &hypercase_of(
                     "",
                     "calc",
                     "passed",
@@ -118,7 +118,7 @@ fn test_input_bounds() {
         );
         rev.insert(
             "testdata/sheet/shared-last.txtar".to_owned(),
-            five + &case_of(
+            five + &hypercase_of(
                 "",
                 "calc",
                 "passed",
@@ -141,7 +141,7 @@ fn test_input_bounds() {
         ];
         rev.insert(
             "testdata/sheet/cut-at-cap.txtar".to_owned(),
-            s + &case_of(
+            s + &hypercase_of(
                 "",
                 "calc",
                 "passed",

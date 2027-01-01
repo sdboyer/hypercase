@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::super::load::{CaseKey, InputKey, Snapshot, declare, load_harnessed};
+use super::super::load::{HypercaseKey, InputKey, Snapshot, declare, load_harnessed};
 use super::super::{
     DEFAULT_MAX_BYTES, Inputs, Map, MarkdownOptions, Segment, Text, describe, matrices, new_linker,
 };
@@ -18,7 +18,7 @@ use crate::internal::registry::{
 use crate::internal::root::top_dir;
 use crate::toolchain::LANG;
 
-/// Go: TestChangeClosedGap. A changed case that a gap marks at A, and that
+/// Go: TestChangeClosedGap. A changed hypercase that a gap marks at A, and that
 /// no gap marks at B, whose outcome there says passed, shows A's gap as the
 /// gap the change closed, with its link, and no gap at B. The test compares
 /// the whole change, so the gap is in `closed` and nowhere else.
@@ -32,13 +32,13 @@ fn test_change_closed_gap() {
         "b",
         "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n",
     );
-    let marked = CaseKey {
+    let marked = HypercaseKey {
         c: InputKey::base("sheet", "negative"),
         test: TestId::new("parse", LANG.go),
     };
     assert!(
         a.gaps.len() == 1 && a.gaps.contains_key(&marked),
-        "at a, the gaps mark {:?}, not negative's parse case alone",
+        "at a, the gaps mark {:?}, not negative's parse hypercase alone",
         a.gaps.keys().collect::<Vec<_>>()
     );
     let (links, bad) = new_linker(&b.links);
@@ -88,11 +88,11 @@ fn test_change_closed_gap() {
 }
 
 /// Go: TestChangeNoClosedGap. A change closes no gap where a line still
-/// marks the case at B, even where its test passed there; where its outcome
-/// at B says other than passed, as when the line went and the case still
-/// fails, or the case is gone; or where A's line marked no known gap: on a
-/// case that ran nothing, on one whose test passed, a gap already closed,
-/// which the run failed, or on no case.
+/// marks the hypercase at B, even where its test passed there; where its outcome
+/// at B says other than passed, as when the line went and the hypercase still
+/// fails, or the hypercase is gone; or where A's line marked no known gap: on a
+/// hypercase that ran nothing, on one whose test passed, a gap already closed,
+/// which the run failed, or on no hypercase.
 #[test]
 fn test_change_no_closed_gap() {
     const HEAD: &str = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n";
@@ -101,45 +101,45 @@ fn test_change_no_closed_gap() {
     );
     for (name, a, b) in [
         (
-            "the line reworded, the case passing",
+            "the line reworded, the hypercase passing",
             failed_a.clone(),
             format!(
                 "{HEAD}-- gaps --\nparse/go Still waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"
             ),
         ),
         (
-            "the line reworded, the case failing",
+            "the line reworded, the hypercase failing",
             failed_a.clone(),
             format!(
                 "{HEAD}-- gaps --\nparse/go Still waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S102\n"
             ),
         ),
         (
-            "the line gone, the case failing",
+            "the line gone, the hypercase failing",
             failed_a.clone(),
             format!(
                 "{HEAD}-- out/parse/go/error.txt --\nA1: no\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n"
             ),
         ),
         (
-            "the line gone, the case panicking",
+            "the line gone, the hypercase panicking",
             failed_a.clone(),
             format!("{HEAD}-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npanicked\n"),
         ),
         (
-            "the case gone",
+            "the hypercase gone",
             failed_a.clone(),
             "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n".to_owned(),
         ),
         (
-            "a line on a case where the input stopped",
+            "a line on a hypercase where the input stopped",
             format!(
                 "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/outcome --\nstopped import\n"
             ),
             format!("{HEAD}-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"),
         ),
         (
-            "a line on a case whose test passed",
+            "a line on a hypercase whose test passed",
             format!(
                 "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"
             ),
@@ -148,7 +148,7 @@ fn test_change_no_closed_gap() {
             ),
         ),
         (
-            "a line on no case",
+            "a line on no hypercase",
             format!("{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n"),
             format!("{HEAD}-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"),
         ),
@@ -309,7 +309,7 @@ fn test_report_variant_gap() {
         .expect("the Markdown");
     let md = String::from_utf8_lossy(&md);
     for want in [
-        "0 cases fail · 0 cases changed · 1 variant's gap changed\n".to_owned(),
+        "0 hypercases fail · 0 hypercases changed · 1 variant's gap changed\n".to_owned(),
         format!(
             "<details><summary>1 variant's gap changed</summary>\n\n- `{LOOPED}`: known gap added: looped should make a cycle of two\\. Waits on [sheets\\#4](<https://example.com/sheets/issues/4>)\\.\n"
         ),
@@ -462,7 +462,7 @@ fn test_describe_outputs_of_one_pattern() {
     assert_eq!(got, want, "the output declarations differ");
 }
 
-/// Go: TestChangeGapClosed. A changed case whose test passes at B under a
+/// Go: TestChangeGapClosed. A changed hypercase whose test passes at B under a
 /// gap has the gap marked closed, as the shared judgement says; one that
 /// ran nothing at B has it marked misplaced; and one whose test fails under
 /// the gap has it as a known gap, marked neither. So does one skipped under

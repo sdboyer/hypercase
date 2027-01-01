@@ -88,7 +88,7 @@ type Registry struct {
 	// for its corpus root.
 	RootPackage bool `json:"rootPackage"`
 	// Codes records that the project supplies Codes, which gives the
-	// outcome of each case that wrote an error its codes.
+	// outcome of each hypercase that wrote an error its codes.
 	Codes bool `json:"codes"`
 	// Positions records that the project supplies Positions, which finds
 	// where an error points: the ranges of each error.txt whose
@@ -212,8 +212,8 @@ type Morphism struct {
 	// Owned records that the package owns the morphism's test.
 	Owned bool `json:"owned"`
 	// File records a file morphism: its product is a corpus type's input
-	// view, which each case commits under via/<Name>/<lang>/, beside the
-	// morphism's case's files under out/<Name>/<lang>/.
+	// view, which each hypercase commits under via/<Name>/<lang>/, beside the
+	// morphism's hypercase's files under out/<Name>/<lang>/.
 	File bool `json:"file"`
 	// Corpora are the directories of the corpus types that reach the
 	// morphism's input, under the corpus root's testdata/.
@@ -245,7 +245,7 @@ type Suite struct {
 	// Parse refuses a registry that doesn't say.
 	Probe   *bool    `json:"probe"`
 	Outputs []Output `json:"outputs"`
-	// Classifier is the suite's classifier, which refines its cases'
+	// Classifier is the suite's classifier, which refines its hypercases'
 	// outcomes, or nil.
 	Classifier *Classifier `json:"classifier"`
 }
@@ -278,7 +278,7 @@ type Check struct {
 	CrossCheck *CrossCheck `json:"crossCheck"`
 }
 
-// A CrossCheck is what a registered cross-check declares: that the cases of
+// A CrossCheck is what a registered cross-check declares: that the hypercases of
 // the tests it pairs commit the same files for every input.
 type CrossCheck struct {
 	// Tests gives the tests the cross-check relates, two or more, in the
@@ -317,7 +317,7 @@ type Predicate struct {
 	Paths []Path `json:"paths"`
 }
 
-// A Prediction is what a hypothesis predicts of one test's cases. P and
+// A Prediction is what a hypothesis predicts of one test's hypercases. P and
 // AntiP are outcomes on one line, as an outcome's Line gives them less
 // its reads, or "" for none.
 type Prediction struct {

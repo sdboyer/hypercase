@@ -17,7 +17,7 @@ type Matrix struct {
 }
 
 // A Test is one of a corpus's tests: each the registries at B claim
-// over the corpus, and each that some case or gap names.
+// over the corpus, and each that some hypercase or gap names.
 type Test struct {
 	Name        string // written <name>/<lang>
 	Description Text   // nil for a test no registry claims
@@ -30,8 +30,8 @@ type Row struct {
 	Description Text
 	Flaws       []Flaw
 	// Gap is the gap that marks a perturbation's variant itself, or nil.
-	Gap   *VariantGap
-	Cases []Case // one per test, in the matrix's test order
+	Gap        *VariantGap
+	Hypercases []Hypercase // one per test, in the matrix's test order
 }
 
 // A VariantGap is the gap that marks a perturbation's variant itself, at
@@ -68,28 +68,28 @@ func (s *snapshot) variantGap(k inputKey, links *linker) *VariantGap {
 	return &VariantGap{Text: links.text(in.gap), Closed: in.gapClosed, Unrecorded: in.gapUnrecorded}
 }
 
-// A Case is one case of the matrix.
-type Case struct {
+// A Hypercase is one hypercase of the matrix.
+type Hypercase struct {
 	Test string
-	// Present says the case exists: its outcome file does.
+	// Present says the hypercase exists: its outcome file does.
 	Present bool
 	// Outcome is its outcome, as the outcome file holds it less its
-	// newline, and State its first word: each "" for a case that isn't.
+	// newline, and State its first word: each "" for a hypercase that isn't.
 	Outcome, State string
-	// Gap is the text of the gap that marks the case, or nil, and
+	// Gap is the text of the gap that marks the hypercase, or nil, and
 	// Shared says the gap is a variant/* gap of the base's, which marks
-	// the case of a hand-written variant whose failure is the base's.
+	// the hypercase of a hand-written variant whose failure is the base's.
 	Gap    Text
 	Shared bool
-	// Fails, Closed and KnownGap are how the run judges the case as
-	// committed (verdict): it fails the case where its outcome says failed
+	// Fails, Closed and KnownGap are how the run judges the hypercase as
+	// committed (verdict): it fails the hypercase where its outcome says failed
 	// or panicked and no gap marks it, where it says skipped under
 	// a test that skips nothing, or where a gap marks it and it says
-	// passed, a gap that is closed; a case the run runs, and judges
-	// failed, that a gap marks is a known gap. A gap on a case
+	// passed, a gap that is closed; a hypercase the run runs, and judges
+	// failed, that a gap marks is a known gap. A gap on a hypercase
 	// that ran nothing does neither.
 	Fails, Closed, KnownGap bool
-	// Changed says the case changed between A and B, and Change how.
+	// Changed says the hypercase changed between A and B, and Change how.
 	Changed bool
 	Change  Rank
 }
@@ -107,7 +107,7 @@ func matrices(b *snapshot, changes []Change, flaws map[string]string, links *lin
 	for _, corpus := range slices.Sorted(maps.Keys(b.corpora())) {
 		m := Matrix{Corpus: corpus, Description: links.text(b.types[corpus])}
 		tests := b.testsOver(corpus)
-		for k := range b.cases {
+		for k := range b.hypercases {
 			if k.c.corpus == corpus {
 				tests[k.test] = true
 			}
@@ -139,20 +139,20 @@ func matrices(b *snapshot, changes []Change, flaws map[string]string, links *lin
 				Gap:         b.variantGap(k, links),
 			}
 			for _, test := range m.Tests {
-				ck := caseKey{c: k, test: test.id}
-				kase := Case{Test: test.Name}
-				if c := b.cases[ck]; c != nil {
-					kase.Present, kase.Outcome, kase.State = true, c.line, c.outcome.State
+				ck := hypercaseKey{c: k, test: test.id}
+				hc := Hypercase{Test: test.Name}
+				if c := b.hypercases[ck]; c != nil {
+					hc.Present, hc.Outcome, hc.State = true, c.line, c.outcome.State
 				}
 				if text, ok := b.gaps[ck]; ok {
-					kase.Gap, kase.Shared = links.text(text), b.shared[ck]
+					hc.Gap, hc.Shared = links.text(text), b.shared[ck]
 				}
 				v := b.judge(ck)
-				kase.Fails, kase.Closed, kase.KnownGap = v.fails, v.closed, v.knownGap
+				hc.Fails, hc.Closed, hc.KnownGap = v.fails, v.closed, v.knownGap
 				if r, ok := changed[[2]string{row.Input, test.Name}]; ok {
-					kase.Changed, kase.Change = true, r
+					hc.Changed, hc.Change = true, r
 				}
-				row.Cases = append(row.Cases, kase)
+				row.Hypercases = append(row.Hypercases, hc)
 			}
 			m.Rows = append(m.Rows, row)
 		}

@@ -35,12 +35,12 @@
 //! import/ranges/<path>  read by imported_from, as steered_ranges reads
 //!                       it, in place of its own map of the product's
 //!                       <path>
-//! import/fail-on        read by import's run, which fails its case where
+//! import/fail-on        read by import's run, which fails its hypercase where
 //!                       a file of the product contains its text, less
 //!                       its final newline
 //! import/write/<path>   written by import's run, with t.write_file, as
 //!                       <path> under out/import/
-//! import/errorf         failed the case with, by import's run, less its
+//! import/errorf         failed the hypercase with, by import's run, less its
 //!                       final newline
 //! ```
 //!
@@ -258,8 +258,8 @@ pub fn steer_import(name: &str, input: &View) -> Result<Files, jenny::Error> {
     Ok(Files(out))
 }
 
-/// Fails a case where `input` holds `<name>/fail-on` and one of `files`,
-/// by path, contains its text, less its final newline: a case whose test
+/// Fails a hypercase where `input` holds `<name>/fail-on` and one of `files`,
+/// by path, contains its text, less its final newline: a hypercase whose test
 /// fails on what some inputs make, as a known gap's does. Go: failOn.
 pub fn fail_on(t: &T, input: &View, name: &str, files: &BTreeMap<String, Vec<u8>>) {
     let Ok(data) = input.read_file(&format!("{name}/fail-on")) else {
@@ -308,8 +308,8 @@ pub fn import_product(name: &'static str) -> Vec<Output> {
         ),
         decl("evaluate/out/*", "An output evaluate returns."),
         decl("quote/*", "What a renderer of errors quotes."),
-        decl("names/*", "Files named as a case's own files are."),
-        decl("inputs/*", "A tree named as a case's inputs file is."),
+        decl("names/*", "Files named as a hypercase's own files are."),
+        decl("inputs/*", "A tree named as a hypercase's inputs file is."),
         decl("list/*", "What list does, as a script's list/ tree says."),
     ]
 }
@@ -635,9 +635,9 @@ pub fn export_check() -> Check {
     Check {
         name: Name::new("products"),
         description: "Lists each file of import's committed product.".to_owned(),
-        run: Arc::new(|cases| {
+        run: Arc::new(|hypercases| {
             let mut findings = Vec::new();
-            for c in cases {
+            for c in hypercases {
                 let Some(product) = &c.product else {
                     continue;
                 };

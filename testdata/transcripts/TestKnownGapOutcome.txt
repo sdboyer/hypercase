@@ -4,8 +4,8 @@ $ go test  # judged
         Register the test, or remove the line.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
-        Its committed files match the run, and it has no out/echo/outcome, which every case that ran has.
+        gaps, line 1, marks the hypercase: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        Its committed files match the run, and it has no out/echo/outcome, which every hypercase that ran has.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.
     script/unwritten: A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
         echo: Does what the input's do/ tree says.
@@ -57,12 +57,12 @@ $ go test  # judged
         Register the test, or remove the line.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps, line 1, marks the hypercase: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/error.txt differs (-committed +got):
         - A1: bad number
         + A1: unexpected "-"
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/div-zero
@@ -83,12 +83,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps, line 1, marks the hypercase: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/error.txt differs (-committed +got):
         - A1: bad number
         + A1: unexpected "-"
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/div-zero
@@ -115,7 +115,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
         out/echo/zz.undeclared is not declared.
-        Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.
+        Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/div-zero
@@ -138,7 +138,7 @@ $ go test  # judged
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
         out/echo/zz.undeclared is not declared.
-        Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.
+        Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/div-zero

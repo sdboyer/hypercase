@@ -41,7 +41,7 @@
 // of its corpus root's registries, as a run reads it, so a name may be that of a
 // section an update writes.
 //
-// A matrix block shows the outcome of each case of the corpus root named,
+// A matrix block shows the outcome of each hypercase of the corpus root named,
 // for the tests named: a row for each input, by archive and variant, and an
 // entry for each test, in that order.
 //

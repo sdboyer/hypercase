@@ -7,7 +7,7 @@
 //! has the package's registry, `registry.json`, its corpus checks'
 //! findings, under `checks/`, and a packed file for each archive it has
 //! members of, `<corpus>/<archive>.hypercase`, whose members are what the
-//! package's update writes for the archive's cases and variants, each named
+//! package's update writes for the archive's hypercases and variants, each named
 //! as [`Member::harness_path`](crate::archive::Member::harness_path) names
 //! it. A reader merges the members of an archive's packed file in each
 //! harness directory it reads with the archive's sections, which people

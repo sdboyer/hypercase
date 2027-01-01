@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::FileChange;
 use super::html::lines;
-use super::load::{ArchiveKey, CaseAt, CaseKey, InputKey, Snapshot, case_map_of};
+use super::load::{ArchiveKey, HypercaseAt, HypercaseKey, InputKey, Snapshot, hypercase_map_of};
 use super::report::{map_key, product_prefix};
 use crate::archive::{self, VIA};
 use crate::internal::{diff, registry, revmap};
@@ -57,12 +57,12 @@ pub struct Cut {
 pub struct Map {
     /// The revision's name.
     pub at: String,
-    /// The file depends on all of its case's inputs.
+    /// The file depends on all of its hypercase's inputs.
     pub all: bool,
     /// The file comes from some ranges. A file with neither `all` nor
     /// `ranges` comes from no input lines.
     pub ranges: bool,
-    /// Why the map may not be what the case's run gives, or empty.
+    /// Why the map may not be what the hypercase's run gives, or empty.
     pub note: String,
 }
 
@@ -89,7 +89,7 @@ pub struct Excerpt {
     /// The path of the file of the change that shows the section's diff,
     /// where an earlier file does, or empty.
     pub diff_at: String,
-    /// Why the lines may not be the ones the case read, or empty.
+    /// Why the lines may not be the ones the hypercase read, or empty.
     pub note: String,
 }
 
@@ -112,15 +112,15 @@ pub struct ExcerptLine {
     pub mark: String,
 }
 
-/// The input lines a changed file of a case comes from, or `None` where the
+/// The input lines a changed file of a hypercase comes from, or `None` where the
 /// page shows none: where no revision it shows maps the file, or each range
 /// it maps names lines the archive doesn't have, which the problems list.
-/// `at` says whether the file is at A and at B, and `cases` are the case at
+/// `at` says whether the file is at A and at B, and `hypercases` are the hypercase at
 /// each, `None` where it isn't. Go: inputsOf.
 pub(super) fn inputs_of(
     snaps: [&Snapshot; 2],
-    cases: [Option<&CaseAt>; 2],
-    k: &CaseKey,
+    hypercases: [Option<&HypercaseAt>; 2],
+    k: &HypercaseKey,
     fc: &FileChange,
     at: [bool; 2],
 ) -> Option<Inputs> {
@@ -129,14 +129,14 @@ pub(super) fn inputs_of(
     let mut ranges: [BTreeMap<&[u8], Vec<&revmap::Range>>; 2] = Default::default(); // by section
     for i in 0..2 {
         let m = if shown[i] {
-            case_map_of(cases[i], &map_key(fc, &k.test))
+            hypercase_map_of(hypercases[i], &map_key(fc, &k.test))
         } else {
             None
         };
         let Some(m) = m else {
             continue;
         };
-        let c = cases[i].expect("a case that maps the file");
+        let c = hypercases[i].expect("a hypercase that maps the file");
         inp.maps[i] = Some(Map {
             at: snaps[i].rev.name.clone(),
             all: m.all,
@@ -397,11 +397,11 @@ pub(super) fn excerpt_lines(
 }
 
 impl Snapshot {
-    /// Why lines of a section that a case's ranges name may not be the ones
-    /// the case read, where the report can tell from the revision's files,
-    /// or empty: past a file morphism whose case a gap marks while it has
-    /// committed files, whose product stays as committed while the cases
-    /// past it run on what the morphism makes now. `c` is the case's
+    /// Why lines of a section that a hypercase's ranges name may not be the ones
+    /// the hypercase read, where the report can tell from the revision's files,
+    /// or empty: past a file morphism whose hypercase a gap marks while it has
+    /// committed files, whose product stays as committed while the hypercases
+    /// past it run on what the morphism makes now. `c` is the hypercase's
     /// input. The section is named by its bytes, which are read as
     /// UTF-8: a section that isn't, or whose name breaks the grammar, is no
     /// archive's, and its note is shown nowhere. Go: snapshot.note.
@@ -415,7 +415,7 @@ impl Snapshot {
         let input = m.input();
         if m.top() == VIA {
             let morphism = m.test();
-            let ck = CaseKey {
+            let ck = HypercaseKey {
                 c: InputKey {
                     corpus: c.corpus.clone(),
                     archive: c.archive.clone(),
@@ -423,24 +423,24 @@ impl Snapshot {
                 },
                 test: morphism.to_owned(),
             };
-            if self.gaps.contains_key(&ck) && self.cases.contains_key(&ck) {
+            if self.gaps.contains_key(&ck) && self.hypercases.contains_key(&ck) {
                 return format!(
-                    "The case of {morphism} that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what {morphism} makes now, and they may not be the lines this case read."
+                    "The hypercase of {morphism} that makes these lines has committed files, and a gap marks it, so they stay as committed while the hypercases past it run on what {morphism} makes now, and they may not be the lines this hypercase read."
                 );
             }
         }
         String::new()
     }
 
-    /// Why a case's committed inputs file may not be the map its run gives,
-    /// where its test's declarations tell, or empty: a file of the case,
+    /// Why a hypercase's committed inputs file may not be the map its run gives,
+    /// where its test's declarations tell, or empty: a file of the hypercase,
     /// its product's among them, is of a declaration that states no source
     /// of ranges, or that takes its ranges from Positions where the project
     /// doesn't supply Positions. Such a declaration fails the run, and the
-    /// update leaves the case's inputs file as it is. A file that more than
+    /// update leaves the hypercase's inputs file as it is. A file that more than
     /// one declaration matches can't be judged, so no declaration decides
     /// it. Go: snapshot.kept.
-    pub(super) fn kept(&self, k: &CaseKey, c: &CaseAt) -> String {
+    pub(super) fn kept(&self, k: &HypercaseKey, c: &HypercaseAt) -> String {
         let Some(test) = self.test(&k.c.corpus, &k.test) else {
             return String::new();
         };
@@ -461,7 +461,7 @@ impl Snapshot {
                 continue;
             };
             return why
-                + ", so no update writes the case's inputs file, and its ranges may not be what the case read.";
+                + ", so no update writes the hypercase's inputs file, and its ranges may not be what the hypercase read.";
         }
         String::new()
     }

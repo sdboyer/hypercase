@@ -1,11 +1,11 @@
 # the first update writes the package's registry, which names the corpus root Create writes under, and fails, since no suite has an input yet
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+    the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
-    the suite evaluate applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+    the suite evaluate applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
-    the suite format applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+    the suite format applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -22,7 +22,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         resolve: Resolves the parsed script, as its resolve/ tree says.
         resolve failed:
           an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     what ran, in order:
         calc ran on cycle
         parse ran on cycle
@@ -63,7 +63,7 @@ $ go test  # ladder
         resolve: Resolves the parsed script, as its resolve/ tree says.
         resolve failed:
           an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this case.
+        Fix the code or the test. An update writes nothing for this hypercase.
     what ran, in order:
         calc ran on cycle
         parse ran on cycle

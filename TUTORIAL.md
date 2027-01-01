@@ -198,9 +198,10 @@ hypercase stores each **input** in a single
 The files under `testdata/sheet/` form the **corpus** `sheet`.
 
 The table loop becomes a hypercase **test** (`hypercase.Suite`), which runs on
-every input in its corpus. Running one input through one test is a **case**.
+every input in its corpus. An input and a test name a **base case**. The test's
+result on the input, in Go, is a **hypercase**.
 The test receives the input as an `fs.FS` and a `*hypercase.T`, which wraps
-`testing.TB` and writes the case's output files. See `evaluate_test.go`:
+`testing.TB` and writes the hypercase's output files. See `evaluate_test.go`:
 
 <!-- source: walkthrough/sheets/tutorial/step03/evaluate_test.go -->
 ```go
@@ -248,7 +249,7 @@ var evaluate = hypercase.Suite[fs.FS]{
 	},
 }
 
-// Runs every case registered in this package.
+// Runs every hypercase registered in this package.
 func TestCorpus(t *testing.T) { hypercase.Test(t) }
 ```
 
@@ -264,7 +265,7 @@ A1 is twice B1.
 2 |         |         |
 ```
 
-hypercase writes the rest: each case's outputs, and a registry of everything
+hypercase writes the rest: each hypercase's outputs, and a registry of everything
 the package registered. It writes them in the package's **harness
 directory**, at the top of the package's git repository, the nearest directory
 at or above it with a `.git`, so the package has to be in one. The harness
@@ -306,7 +307,7 @@ passed
 
 ```
 
-`table.txt` is the expected output, `outcome` records whether the case
+`table.txt` is the expected output, `outcome` records whether the hypercase
 passed, and `inputs` records each output's declared inputs.
 
 Give the repository's `.gitattributes` the line
@@ -444,7 +445,7 @@ An input that states no flaws, such as `twice.txtar`, has no `reads` line.
 
 Sometimes you find a bug in the system under test and want to commit a
 reproducing input before fixing it, without breaking CI or hiding the bug
-behind a skip. A **gap** lets you commit that failing case by adding a `gaps`
+behind a skip. A **gap** lets you commit that failing hypercase by adding a `gaps`
 section. Each line of the section names a test and its language, as
 `evaluate/go`, then says what the right behavior is and names the tracking
 issue. hypercase records the test's current outputs, and its failure message
@@ -584,7 +585,7 @@ func init() {
 		circular,
 		sheetType,
 		cellsType,
-		// Own registers parse so this package runs and records its cases.
+		// Own registers parse so this package runs and records its hypercases.
 		hypercase.Own(parse),
 		evaluate,
 	)
@@ -804,7 +805,7 @@ variant.
 
 Like [QuickCheck](https://en.wikipedia.org/wiki/QuickCheck), perturbations
 expand test coverage mechanically instead of relying only on hand-written
-cases. Unlike QuickCheck's random generation, perturbations start from your
+inputs. Unlike QuickCheck's random generation, perturbations start from your
 curated inputs and apply deterministic, named edits so every variant stays
 reviewable in the matrix.
 
@@ -814,15 +815,15 @@ Inspecting changes across the matrix.
 
 ## 9. Reading a change
 
-A single code change can affect cases across the entire corpus, and raw git
+A single code change can affect hypercases across the entire corpus, and raw git
 diffs sort those changes by file path rather than importance.
 `hypercase report` compares two git revisions and ranks what changed: changed
-outcomes first, then cases that disappeared, then changed files, then cases
+outcomes first, then hypercases that disappeared, then changed files, then hypercases
 that appeared. `hypercase view --base` shows the changes in the matrix.
 
 Here we fix the bug from step 5 so `sheet.ParseTableFS` accepts negative
 numbers like `-3`. In `negative.txtar`, we remove the gap. We also delete the
-case's `error.txt`, the member `out/parse/error.txt` of
+hypercase's `error.txt`, the member `out/parse/error.txt` of
 `sheet/negative.hypercase` in the harness directory, by hand, because an
 update leaves in place an output that the test no longer writes. Then we run an update and commit the
 result on a branch. On the branch:
@@ -834,7 +835,7 @@ hypercase report --format text "$(git merge-base main HEAD)" HEAD
 
 The text report (`report.txt`) shows the two outcomes that changed. Before the
 fix, `parse` failed on `negative`, so the input stopped at `parse` and
-`evaluate` did not run. After the fix, both cases pass.
+`evaluate` did not run. After the fix, both hypercases pass.
 
 <!-- source: walkthrough/sheets/tutorial/step09/testdata/report.txt -->
 ```
@@ -849,7 +850,7 @@ outcome changed
 
 Pass `--format markdown` to get a comment for a pull request. The
 `hypercase view` and `hypercase report` tabs on the right show the same change
-as HTML pages. The view labels the change to the case of `parse` on `negative`
+as HTML pages. The view labels the change to the hypercase of `parse` on `negative`
 "known gap removed", and the report labels it "known gap closed".
 
 # Part 3: More than one implementation
@@ -897,11 +898,11 @@ var evaluatorsAgree = hypercase.CrossCheck{
 }
 ```
 
-hypercase checks a cross-check after the cases have run. For each input, it
+hypercase checks a cross-check after the hypercases have run. For each input, it
 compares the files that the paired tests committed. It records, in
-`checks/evaluators-agree.txt` in the harness directory, each case of
+`checks/evaluators-agree.txt` in the harness directory, each hypercase of
 `evaluate-iterative` that
-agrees with the case of `evaluate` on the same input. Each line names a case
+agrees with the hypercase of `evaluate` on the same input. Each line names a hypercase
 by its input, then `#`, then its test and the test's language.
 
 <!-- source: testdata/hypercase/go/walkthrough~sheets~tutorial~step10/checks/evaluators-agree.txt -->
@@ -928,7 +929,7 @@ show this, `differs_test.go` copies the toy into a temporary directory and
 adds a bug to the second evaluator: for a sheet with a cycle, it reports every
 cell it could not evaluate, instead of only the cells on the cycle.
 
-A normal run in the copy fails two `evaluate-iterative` cases, because the
+A normal run in the copy fails two `evaluate-iterative` hypercases, because the
 error each one gets no longer matches its committed `error.txt`.
 
 <!-- source: walkthrough/sheets/tutorial/step11/testdata/differs-run.txt -->
@@ -955,7 +956,7 @@ during every update of the package that registers `hypercase.RootPackage()`.)
 <!-- source: walkthrough/sheets/tutorial/step11/testdata/differs-update.txt -->
 ```
 The root-package check for the corpus root tutorial/step11 runs in normal runs, so it runs after the update: go test ./...
-the cross-check evaluators-agree fails: evaluate-iterative and evaluate don't give the same files for 2 of the 9 inputs they have cases of.
+the cross-check evaluators-agree fails: evaluate-iterative and evaluate don't give the same files for 2 of the 9 inputs they have hypercases of.
     sheet/loop/perturbation/looped/go: error.txt differs (-evaluate-iterative +evaluate):
     - A1 -> B1 -> A1: cycle
     + A1 -> A1: cycle

@@ -73,28 +73,28 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/archive.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/inputs is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         format: Does what the input's format/ tree says, from the stage it consumes.
         out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
           can't read the script
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
@@ -159,28 +159,28 @@ $ go test  # ladder
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/archive.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/inputs is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         format: Does what the input's format/ tree says, from the stage it consumes.
         out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
           can't read the script
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
@@ -246,28 +246,28 @@ $ go test  # ladder
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/archive.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/inputs is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         format: Does what the input's format/ tree says, from the stage it consumes.
         out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
           can't read the script
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
@@ -333,27 +333,27 @@ $ go test  # ladder
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/archive.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/inputs is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         format: Does what the input's format/ tree says, from the stage it consumes.
         out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
@@ -419,27 +419,27 @@ $ go test  # ladder
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/archive.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/inputs is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         format: Does what the input's format/ tree says, from the stage it consumes.
         out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
@@ -505,27 +505,27 @@ $ go test  # ladder
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/archive.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/inputs is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         format: Does what the input's format/ tree says, from the stage it consumes.
         out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.
-        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+        Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
-        If the case should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.

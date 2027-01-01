@@ -118,23 +118,23 @@ $ go test  # chain-via-writes
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file morphism's product.
-        Write the file outside via/. An update writes nothing for this case.
+        Write the file outside via/. An update writes nothing for this hypercase.
     export/prices/variant/unclosed: the input stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         import: Imports the export as a script, as its import/ tree says.
         The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file morphism's product.
-        Write the file outside via/. An update writes nothing for this case.
+        Write the file outside via/. An update writes nothing for this hypercase.
     export/prices/variant/unclosed: the input stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/unclosed: the input stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/unclosed: the input stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the morphism's error.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
         The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file morphism's product.
-        Write the file outside via/. An update writes nothing for this case.
+        Write the file outside via/. An update writes nothing for this hypercase.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
         The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file morphism's product.
-        Write the file outside via/. An update writes nothing for this case.
+        Write the file outside via/. An update writes nothing for this hypercase.
     what ran, in order:
         parse ran on empty
         resolve ran on empty
@@ -232,84 +232,84 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-via-writes
     export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the morphism import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on evaluate's path, nor for this case.
+        The hypercase of the morphism import, on evaluate's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on evaluate's path, nor for this hypercase.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file morphism's product.
-        Write the file outside via/. An update writes nothing for this case.
+        Write the file outside via/. An update writes nothing for this hypercase.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on list's path, nor for this case.
+        The hypercase of the morphism import, on list's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on list's path, nor for this hypercase.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         parse: Parses the script, as its parse/ tree says.
-        The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on parse's path, nor for this case.
+        The hypercase of the morphism import, on parse's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on parse's path, nor for this hypercase.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the morphism import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on resolve's path, nor for this case.
+        The hypercase of the morphism import, on resolve's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on resolve's path, nor for this hypercase.
     export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the morphism import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on evaluate's path, nor for this case.
+        The hypercase of the morphism import, on evaluate's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on evaluate's path, nor for this hypercase.
     export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         import: Imports the export as a script, as its import/ tree says.
         The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file morphism's product.
-        Write the file outside via/. An update writes nothing for this case.
+        Write the file outside via/. An update writes nothing for this hypercase.
     export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on list's path, nor for this case.
+        The hypercase of the morphism import, on list's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on list's path, nor for this hypercase.
     export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         parse: Parses the script, as its parse/ tree says.
-        The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on parse's path, nor for this case.
+        The hypercase of the morphism import, on parse's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on parse's path, nor for this hypercase.
     export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the morphism import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on resolve's path, nor for this case.
+        The hypercase of the morphism import, on resolve's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on resolve's path, nor for this hypercase.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the morphism import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on evaluate's path, nor for this case.
+        The hypercase of the morphism import, on evaluate's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on evaluate's path, nor for this hypercase.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
         The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file morphism's product.
-        Write the file outside via/. An update writes nothing for this case.
+        Write the file outside via/. An update writes nothing for this hypercase.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on list's path, nor for this case.
+        The hypercase of the morphism import, on list's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on list's path, nor for this hypercase.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         parse: Parses the script, as its parse/ tree says.
-        The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on parse's path, nor for this case.
+        The hypercase of the morphism import, on parse's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on parse's path, nor for this hypercase.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the morphism import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on resolve's path, nor for this case.
+        The hypercase of the morphism import, on resolve's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on resolve's path, nor for this hypercase.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        The case of the morphism import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on evaluate's path, nor for this case.
+        The hypercase of the morphism import, on evaluate's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on evaluate's path, nor for this hypercase.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
         The test wrote a file at via/import/quote/A1, under via/, where an inputs file names a file morphism's product.
-        Write the file outside via/. An update writes nothing for this case.
+        Write the file outside via/. An update writes nothing for this hypercase.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
-        The case of the morphism import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on list's path, nor for this case.
+        The hypercase of the morphism import, on list's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on list's path, nor for this hypercase.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
-        The case of the morphism import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on parse's path, nor for this case.
+        The hypercase of the morphism import, on parse's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on parse's path, nor for this hypercase.
     export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The case of the morphism import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this case runs nothing.
-        Fix what import's case reports. An update writes nothing for the case of the morphism import, on resolve's path, nor for this case.
+        The hypercase of the morphism import, on resolve's path, has a problem, which that hypercase reports, in the package that owns it. A normal run reads the committed product and outcome of import, so this hypercase runs nothing.
+        Fix what import's hypercase reports. An update writes nothing for the hypercase of the morphism import, on resolve's path, nor for this hypercase.
     what ran, in order:
         import ran
         parse ran on empty

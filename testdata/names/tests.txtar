@@ -1,4 +1,4 @@
-The tests a case names, each a test's name and the language of the
+The tests a hypercase names, each a test's name and the language of the
 hypercase that runs it: a Go test and a Rust one; and names that are no
 test, each for one of the grammar's rules.
 -- in/names/tests --

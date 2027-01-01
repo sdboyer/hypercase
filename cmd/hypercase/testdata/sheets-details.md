@@ -1,10 +1,10 @@
 ### hypercase report
 
-**2 cases fail** · 8 cases changed · 5 cases appeared · 1 corpus check's findings changed
+**2 hypercases fail** · 8 hypercases changed · 5 hypercases appeared · 1 corpus check's findings changed
 
-From `9b9df8765255` to `aafaba084566`, over the corpus root `step09`.
+From `606a5322e065` to `f4caf9160657`, over the corpus root `step09`.
 
-<details><summary>2 cases fail at <code>aafaba084566</code></summary>
+<details><summary>2 hypercases fail at <code>f4caf9160657</code></summary>
 
 - `sheet/negative/variant/positive` `calc/go`: `panicked`
 - `sheet/twice/perturbation/looped/go` `format/go`: `passed`, closed gap: Prints the reference to itself as \=A1\. Waits on [sheets\#7](<https://example.com/sheets/issues/7>)\.
@@ -13,7 +13,7 @@ From `9b9df8765255` to `aafaba084566`, over the corpus root `step09`.
 
 <details><summary>1 corpus check's findings changed</summary>
 
-`step09` `codes`: Every code the formula evaluator defines is the code of some case\'s error\.
+`step09` `codes`: Every code the formula evaluator defines is the code of some hypercase\'s error\.
 
 ```diff
 + S202
@@ -21,7 +21,7 @@ From `9b9df8765255` to `aafaba084566`, over the corpus root `step09`.
 
 </details>
 
-<details><summary>8 cases changed: 2 outcome changed, 2 disappeared, 4 bytes changed</summary>
+<details><summary>8 hypercases changed: 2 outcome changed, 2 disappeared, 4 bytes changed</summary>
 
 **outcome changed: 2**
 
@@ -54,7 +54,7 @@ From `9b9df8765255` to `aafaba084566`, over the corpus root `step09`.
 
 </details>
 
-<details><summary>5 cases appeared</summary>
+<details><summary>5 hypercases appeared</summary>
 
 - `sheet/ratio`: `calc/go`, `evaluate/go`, `format/go`, `parse/go`, `resolve/go`
 

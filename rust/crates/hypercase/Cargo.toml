@@ -1,6 +1,6 @@
 [package]
 name = "hypercase"
-description = "A port of github.com/sdboyer/hypercase: tests organized as a matrix of inputs and tests, from a table test up to claims about groups of cases."
+description = "A port of github.com/sdboyer/hypercase: tests organized as a matrix of inputs and tests, from a table test up to claims about groups of hypercases."
 version.workspace = true
 edition.workspace = true
 # The archive lock is std::fs::File::lock, which is stable from Rust 1.89.

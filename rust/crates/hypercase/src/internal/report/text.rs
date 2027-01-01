@@ -25,9 +25,9 @@ impl Report {
     /// line per variant, its input, how its gap changed, labelled a known, a
     /// closed or an unrecorded gap, and the gap's text, at B, or at A for a gap
     /// removed. Each rank that has changes has a heading, in rank order. Under
-    /// it is one line per case: its input, its test, and its outcome, or the
+    /// it is one line per hypercase: its input, its test, and its outcome, or the
     /// change in it, so the outcome file is never listed as a file, and nor is
-    /// the inputs file. Under each case is one line per other file of the case
+    /// the inputs file. Under each hypercase is one line per other file of the hypercase
     /// that was added, changed or removed, or whose reverse map alone changed,
     /// and under a file that both revisions map, what changed in its map: each
     /// line of A's that B's lacks, marked `-`, then each of B's that A's lacks,
@@ -99,7 +99,7 @@ impl Report {
 
 impl Change {
     /// The outcomes the change shows: at A and at B when the outcome
-    /// changed; at A when the case disappeared; and at B otherwise. Each is
+    /// changed; at A when the hypercase disappeared; and at B otherwise. Each is
     /// bytes, as the outcome file has it.
     pub fn outcomes(&self) -> Vec<&[u8]> {
         match self.rank {

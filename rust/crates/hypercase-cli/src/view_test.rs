@@ -344,8 +344,8 @@ fn test_view_working_tree() {
 }
 
 /// Go: TestViewBase. With --base, the model has what changed in each
-/// hypercase since that revision, naming it: an input only the working
-/// tree has gives its hypercase a case that appears, and is its row
+/// Case since that revision, naming it: an input only the working tree has
+/// gives its Case a hypercase that appears, and is its row
 /// group's one changed input, first. Without --base, the model has no
 /// changes, and the page's title names one revision.
 #[test]
@@ -361,7 +361,7 @@ fn test_view_base() {
     );
     // The view compares the revisions only with --base, and its problems
     // say so only then.
-    const COMPARES: &str = ", and doesn't compare its case's product. ";
+    const COMPARES: &str = ", and doesn't compare its hypercase's product. ";
     let said = |m: &Model| m.problems.iter().any(|p| p.msg.contains(COMPARES));
     let m = model(&g, "step11", &[]);
     assert!(
@@ -390,7 +390,7 @@ fn test_view_base() {
         ch.base
     );
     let found = ch
-        .hypercases
+        .cases
         .iter()
         .filter(|h| h.archive == "step11/testdata/sheet/fresh.txtar" && h.test == go_test("calc"))
         .flat_map(|h| &h.members)
@@ -398,10 +398,10 @@ fn test_view_base() {
         .last();
     assert!(
         found.is_some_and(|f| f.from == view::STAND_NONE
-            && f.to == view::STAND_CASE
+            && f.to == view::STAND_HYPERCASE
             && f.to_outcome == "passed"
             && f.kinds == [view::KIND_APPEARED]),
-        "fresh × calc's change is {found:?}, want sheet/fresh appearing as a passed case"
+        "fresh × calc's change is {found:?}, want sheet/fresh appearing as a passed hypercase"
     );
     let want = strings(&["step11/testdata/sheet/fresh.txtar"]);
     assert!(
@@ -428,7 +428,7 @@ fn test_view_base() {
 
 /// Go: TestViewBaseNoModule. A base with no workspace manifest at the
 /// corpus root, from before the workspace was created, has no registries
-/// and no corpus, so every case of the revision shown appears since it.
+/// and no corpus, so every hypercase of the revision shown appears since it.
 #[test]
 fn test_view_base_no_module() {
     let g = Repo::new();
@@ -450,7 +450,7 @@ fn test_view_base_no_module() {
         c[0]
     );
     let found = ch
-        .hypercases
+        .cases
         .iter()
         .filter(|h| h.archive == "testdata/sheet/x.txtar" && h.test == go_test("calc"))
         .flat_map(|h| &h.members)
@@ -458,10 +458,10 @@ fn test_view_base_no_module() {
         .last();
     assert!(
         found.is_some_and(|f| f.from == view::STAND_NONE
-            && f.to == view::STAND_CASE
+            && f.to == view::STAND_HYPERCASE
             && f.to_outcome == "passed"
             && f.kinds == [view::KIND_APPEARED]),
-        "x × calc's change is {found:?}, want sheet/x appearing as a passed case"
+        "x × calc's change is {found:?}, want sheet/x appearing as a passed hypercase"
     );
     let want = strings(&["testdata/sheet/x.txtar"]);
     assert!(
@@ -472,8 +472,8 @@ fn test_view_base_no_module() {
     ok(&g, "", &["view", "--base", &c[0], "--rev", &c[1]]);
 }
 
-/// Go: TestViewOutputUnderVia. An output of an input's case that sits in a
-/// directory named via/ in its test's out/ directory is the case's output,
+/// Go: TestViewOutputUnderVia. An output of an input's hypercase that sits in a
+/// directory named via/ in its test's out/ directory is the hypercase's output,
 /// not a file of a product, so its change's section is in out/, whatever
 /// its path: under via/ and the test's name too, as a product's is. A file
 /// of a morphism's product is in via/.
@@ -503,7 +503,7 @@ fn test_view_output_under_via() {
         .expect("with --base, the model has changes");
     let sections = |archive: &str, test: &str, c: &str| -> BTreeMap<String, String> {
         let mut got = BTreeMap::new();
-        for h in &ch.hypercases {
+        for h in &ch.cases {
             for mc in &h.members {
                 if h.archive == archive && h.test == test && mc.input == c {
                     for f in &mc.files {
@@ -688,7 +688,7 @@ fn test_view_usage() {
         &bad,
         &module(&[(
             "bad",
-            "An input whose case's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n",
+            "An input whose hypercase's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n",
         )]),
     );
     fails(
@@ -905,15 +905,15 @@ fn write_bytes(g: &Repo, p: &str, data: &[u8]) {
 }
 
 /// A repository whose corpus has what the registries don't account for,
-/// and what the model must have as it is: a case's files of a test no
+/// and what the model must have as it is: a hypercase's files of a test no
 /// registry declares, in a harness directory; a gap naming a test none has;
-/// a section no input or case has; a section that isn't UTF-8; text that would end a script element, or open an HTML
-/// comment, if it weren't escaped; cases whose outcomes contradict what
-/// their cases state, both ways, and one a gap marks; an inputs file's
-/// range past its section's end; a case with no outcome file, and one its
+/// a section no input or hypercase has; a section that isn't UTF-8; text that would end a script element, or open an HTML
+/// comment, if it weren't escaped; hypercases whose outcomes contradict what
+/// their inputs state, both ways, and one a gap marks; an inputs file's
+/// range past its section's end; a hypercase with no outcome file, and one its
 /// suite's probe skipped with an inputs file; and a cycle of morphisms, ab
 /// and ba, which a run refuses but a registry records. Its suites have
-/// probes, so a case whose outcome says skipped ran nothing. Go: oddModule.
+/// probes, so a hypercase whose outcome says skipped ran nothing. Go: oddModule.
 fn odd_module() -> Repo {
     let mut reg = module_registry();
     reg.types = vec![corpus_type("sheet", "A sheet.", odd_sheet(), Vec::new())];
@@ -984,7 +984,7 @@ fn odd_module() -> Repo {
         ),
         (
             "no-outcome",
-            "An input whose case has a file and no outcome file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/stdout.txt --\n1\n",
+            "An input with a file and no outcome file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/stdout.txt --\n1\n",
         ),
         (
             "idle",
@@ -1006,8 +1006,8 @@ fn odd_module() -> Repo {
     g
 }
 
-/// The case's inputs file's maps, or none.
-fn maps(c: &view::Case) -> &[view::Map] {
+/// The hypercase's inputs file's maps, or none.
+fn maps(c: &view::Hypercase) -> &[view::Map] {
     c.inputs.as_deref().unwrap_or_default()
 }
 
@@ -1023,12 +1023,12 @@ fn problem_lines(m: &Model) -> Vec<String> {
 /// archives have, as they have it. The corpus's type is its corpus type,
 /// not the raw input view calc consumes. On the cycle of morphisms, a
 /// type's depth is what the walk from each type in turn, by ID, gives it.
-/// The run fails a case whose test's verdict says failed, but where a gap
+/// The run fails a hypercase whose test's verdict says failed, but where a gap
 /// marks it. A file of a test no registry declares is one no update
-/// writes, so the view leaves it out, and the test has no case. A section
+/// writes, so the view leaves it out, and the test has no hypercase. A section
 /// that isn't UTF-8 is its bytes' base64, and those the loader
-/// leaves out are dropped: one it can't place, a case's with no outcome
-/// file, and the inputs file of a case that didn't run. A range past its
+/// leaves out are dropped: one it can't place, a hypercase's with no outcome
+/// file, and the inputs file of a hypercase that didn't run. A range past its
 /// section's end says why it shows no lines. A problem says it is the
 /// view's.
 #[test]
@@ -1052,7 +1052,7 @@ fn test_view_odd() {
     );
     let mut failing = BTreeSet::new();
     for r in &m.corpora[0].rows {
-        for c in &r.cases {
+        for c in &r.hypercases {
             if c.fails {
                 failing.insert(format!("{} {}", r.input, c.test));
             }
@@ -1064,7 +1064,7 @@ fn test_view_odd() {
     ]);
     assert!(
         failing == want,
-        "the cases the run fails are {failing:?}, want {want:?}"
+        "the hypercases the run fails are {failing:?}, want {want:?}"
     );
     let dropped = [
         ("html", "nowhere/x"),
@@ -1106,7 +1106,7 @@ fn test_view_odd() {
     assert!(errs.is_empty(), "{}", errs.join("\n"));
     let mut bad = Vec::new();
     for r in &m.corpora[0].rows {
-        for c in &r.cases {
+        for c in &r.hypercases {
             for mp in maps(c) {
                 for rg in &mp.ranges {
                     if !rg.bad.is_empty() {
@@ -1126,7 +1126,7 @@ fn test_view_odd() {
         &problem_lines(&m).join("\n"),
         &[
             "testdata/hypercase/go/_top/sheet/ghost.hypercase/out/ghost/outcome: no update writes the member, by what the registries say, so the view leaves it out.",
-            "testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a case, and leaves it out.",
+            "testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a hypercase, and leaves it out.",
             "testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.",
         ],
     );
@@ -1228,13 +1228,13 @@ fn test_view_flaw_two_languages() {
     check_references(&m);
 }
 
-/// Go: TestViewReferences. Every case of the model is of a test the model
+/// Go: TestViewReferences. Every hypercase of the model is of a test the model
 /// has and its corpus shows, in the corpus's test order, and its outcome
 /// file, its files, its product's, its inputs file and the sections its
 /// ranges point into are sections of its archive; every morphism goes
 /// between types the model has, every suite consumes one, and every path
 /// names morphisms; every owner and user is a package; and each test's
-/// end states count each of its cases once. It is true of the toy, the
+/// end states count each of its hypercases once. It is true of the toy, the
 /// report's sheets fixture, and a corpus with what no registry accounts
 /// for.
 #[test]
@@ -1274,7 +1274,7 @@ fn check_references(m: &Model) {
             errs.push(format!("{what} is {dir}, which is no package of the model"));
         }
     };
-    let mut present: BTreeMap<&str, usize> = BTreeMap::new(); // test → its cases that exist
+    let mut present: BTreeMap<&str, usize> = BTreeMap::new(); // test → its hypercases that exist
     let empty = BTreeSet::new();
     for cp in &m.corpora {
         if !cp.r#type.is_empty() && !types.contains(cp.r#type.as_str()) {
@@ -1312,37 +1312,37 @@ fn check_references(m: &Model) {
                 }
             };
             let mut last: Option<usize> = None;
-            for kase in &r.cases {
-                let i = at.get(kase.test.as_str()).copied();
+            for hc in &r.hypercases {
+                let i = at.get(hc.test.as_str()).copied();
                 match i {
                     None => errs.push(format!(
-                        "case {} {} is of a test corpus {} doesn't show",
-                        r.input, kase.test, cp.name
+                        "hypercase {} {} is of a test corpus {} doesn't show",
+                        r.input, hc.test, cp.name
                     )),
                     Some(i) if last.is_some_and(|l| i <= l) => errs.push(format!(
-                        "case {} {} is out of its corpus's test order",
-                        r.input, kase.test
+                        "hypercase {} {} is out of its corpus's test order",
+                        r.input, hc.test
                     )),
                     Some(_) => {}
                 }
                 // Go's index of a test the corpus doesn't show is 0.
                 last = Some(i.unwrap_or(0));
-                if !kase.present {
+                if !hc.present {
                     continue;
                 }
-                *present.entry(kase.test.as_str()).or_default() += 1;
-                let out = format!("{}out/{}/", r.prefix, kase.test);
+                *present.entry(hc.test.as_str()).or_default() += 1;
+                let out = format!("{}out/{}/", r.prefix, hc.test);
                 let mut want = vec![format!("{out}{OUTCOME_FILE}")];
-                for f in &kase.files {
+                for f in &hc.files {
                     want.push(format!("{out}{f}"));
                 }
-                for f in &kase.product {
-                    want.push(format!("{}via/{}/{f}", r.prefix, kase.test));
+                for f in &hc.product {
+                    want.push(format!("{}via/{}/{f}", r.prefix, hc.test));
                 }
-                if kase.inputs.is_some() {
+                if hc.inputs.is_some() {
                     want.push(format!("{out}{}", revmap::NAME));
                 }
-                for mp in maps(kase) {
+                for mp in maps(hc) {
                     for rg in &mp.ranges {
                         want.push(rg.section.clone());
                     }
@@ -1350,8 +1350,8 @@ fn check_references(m: &Model) {
                 for s in &want {
                     if !secs.contains(s.as_str()) {
                         errs.push(format!(
-                            "case {} {} names the section {s}, which {} doesn't have",
-                            r.input, kase.test, r.archive
+                            "hypercase {} {} names the section {s}, which {} doesn't have",
+                            r.input, hc.test, r.archive
                         ));
                     }
                 }
@@ -1401,11 +1401,11 @@ fn check_references(m: &Model) {
                 }
             }
         }
-        let n: usize = c.end_states.iter().map(|es| es.cases).sum();
+        let n: usize = c.end_states.iter().map(|es| es.hypercases).sum();
         let has = present.get(c.name.as_str()).copied().unwrap_or(0);
         if n != has {
             errs.push(format!(
-                "test {}'s end states count {n} cases, and it has {has}",
+                "test {}'s end states count {n} hypercases, and it has {has}",
                 c.name
             ));
         }
@@ -1595,8 +1595,8 @@ fn check_elements(page: &str) {
         "controls",
         "matrix",
         "legend",
-        "case",
-        "case-body",
+        "hypercase",
+        "hypercase-body",
         "pop",
         "model",
         "files",
@@ -1738,8 +1738,8 @@ fn plain_text(t: &view::Text) -> String {
 /// packages use, each over its own corpus, runs over both, with both
 /// packages' paths, and its users, in their packages' order, list the rest
 /// of its declaration alike. A package runs, writes and judges only the
-/// tests it owns, so no update writes such a morphism's cases: it has
-/// none, and the view predicts each end state it could reach with no case
+/// tests it owns, so no update writes such a morphism's hypercases: it has
+/// none, and the view predicts each end state it could reach with no hypercase
 /// of it, stopped at the morphism before it on one package's path among
 /// them.
 #[test]
@@ -1856,10 +1856,10 @@ fn test_view_used_morphism() {
     );
     for corpus in &m.corpora {
         for row in &corpus.rows {
-            for kase in &row.cases {
+            for hc in &row.hypercases {
                 assert!(
-                    !(kase.test == go_test("resolve") && kase.present),
-                    "{} has a case of resolve, which no update writes: {kase:?}",
+                    !(hc.test == go_test("resolve") && hc.present),
+                    "{} has a hypercase of resolve, which no update writes: {hc:?}",
                     row.input
                 );
             }
@@ -1870,8 +1870,8 @@ fn test_view_used_morphism() {
         .iter()
         .find(|es| es.state == "stopped" && es.morphism == go_test("convert"));
     assert!(
-        stopped.is_some_and(|es| es.basis == view::POSSIBLE && es.cases == 0),
-        "resolve's end states are {:?}, want stopped convert possible, with no case",
+        stopped.is_some_and(|es| es.basis == view::POSSIBLE && es.hypercases == 0),
+        "resolve's end states are {:?}, want stopped convert possible, with no hypercase",
         c.end_states
     );
 }
@@ -1922,7 +1922,7 @@ fn test_view_stray_gap() {
             } else {
                 view::NOT_RUN
             };
-            let got = &input.hypercases[at].unreached;
+            let got = &input.cases[at].unreached;
             if got != want {
                 errs.push(format!(
                     "{} × evalute: unreached {got:?}, want {want:?}",
@@ -1977,7 +1977,7 @@ fn test_view_unowned_morphism_no_corpus() {
 
 /// The hypercases of the matrix's test `test`, of each input of the
 /// archive `archive`.
-fn hypercases_of<'m>(m: &'m Model, archive: &str, test: &str) -> Vec<&'m view::Hypercase> {
+fn cases_of<'m>(m: &'m Model, archive: &str, test: &str) -> Vec<&'m view::Case> {
     let matrix = m.matrix.as_ref().expect("the model has a matrix");
     let Some(at) = matrix.tests.iter().position(|t| t == test) else {
         return Vec::new();
@@ -1987,13 +1987,13 @@ fn hypercases_of<'m>(m: &'m Model, archive: &str, test: &str) -> Vec<&'m view::H
         .iter()
         .flat_map(|rg| &rg.inputs)
         .filter(|i| i.archive == archive)
-        .map(|i| &i.hypercases[at])
+        .map(|i| &i.cases[at])
         .collect()
 }
 
 /// Go: TestViewNotRunInputs. An inputs file an earlier run left beside a
-/// case that didn't run is among the case's files, which the run fails, so
-/// the page opens the case to show it.
+/// hypercase that didn't run is among the hypercase's files, which the run fails, so
+/// the page opens the hypercase to show it.
 #[test]
 fn test_view_not_run_inputs() {
     let g = toy();
@@ -2013,16 +2013,16 @@ fn test_view_not_run_inputs() {
             if r.input != "csv/open-quote" {
                 continue;
             }
-            for kase in &r.cases {
+            for hc in &r.hypercases {
                 assert!(
-                    kase.test != calc || kase.files.iter().any(|f| f == revmap::NAME),
+                    hc.test != calc || hc.files.iter().any(|f| f == revmap::NAME),
                     "open-quote × calc's files {:?}, want its inputs file among them",
-                    kase.files
+                    hc.files
                 );
             }
         }
     }
-    for h in hypercases_of(&m, OPEN_QUOTE, &calc) {
+    for h in cases_of(&m, OPEN_QUOTE, &calc) {
         let mb = h.members[0].as_ref().expect("a member of the base");
         assert!(
             mb.opens && mb.standing == view::STAND_STOPPED,
@@ -2031,8 +2031,8 @@ fn test_view_not_run_inputs() {
     }
 }
 
-/// Go: TestViewNoProbeSkippedNoInputs. A case whose outcome says skipped,
-/// in a test that skips no case, and that has no inputs file, is reported
+/// Go: TestViewNoProbeSkippedNoInputs. A hypercase whose outcome says skipped,
+/// in a test that skips no hypercase, and that has no inputs file, is reported
 /// as one a run runs, which has one, with why the run runs it.
 #[test]
 fn test_view_no_probe_skipped_no_inputs() {
@@ -2049,7 +2049,7 @@ fn test_view_no_probe_skipped_no_inputs() {
     write(&g, &files(&[(&outcome, "skipped no formulas\n")]));
     remove_member(&g, &inputs);
     let m = model(&g, "step11", &[]);
-    const WANT: &str = "the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the view shows no ranges for its files.";
+    const WANT: &str = "the hypercase is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every hypercase a run runs has. So the view shows no ranges for its files.";
     let r#where = format!("{LOOP}, out/import/");
     assert!(
         m.problems
@@ -2062,7 +2062,7 @@ fn test_view_no_probe_skipped_no_inputs() {
 
 /// Go: TestViewNoProbeSkipped. An outcome that says skipped in a test with
 /// no probe, a morphism or a suite whose registry records none, is one the
-/// run runs and fails: the case is one the run fails, its member a case,
+/// run runs and fails: the hypercase is one the run fails, its member a hypercase,
 /// and its inputs file one the run reads, not a file it fails, whose maps
 /// the model has, and of which the loader records no problem.
 #[test]
@@ -2092,43 +2092,43 @@ fn test_view_no_probe_skipped() {
             let mut found = false;
             for c in &m.corpora {
                 for r in &c.rows {
-                    for kase in &r.cases {
-                        if r.archive == archive && r.prefix.is_empty() && kase.test == id.to_string()
+                    for hc in &r.hypercases {
+                        if r.archive == archive && r.prefix.is_empty() && hc.test == id.to_string()
                         {
                             found = true;
                             assert!(
-                                kase.state == "skipped"
-                                    && kase.fails
-                                    && !kase.files.iter().any(|f| f == "inputs")
-                                    && kase.inputs.is_some(),
-                                "{kase:?}, want skipped, failed by the run, no inputs file among its files, and its inputs file's maps"
+                                hc.state == "skipped"
+                                    && hc.fails
+                                    && !hc.files.iter().any(|f| f == "inputs")
+                                    && hc.inputs.is_some(),
+                                "{hc:?}, want skipped, failed by the run, no inputs file among its files, and its inputs file's maps"
                             );
                         }
                     }
                 }
             }
-            assert!(found, "no such case");
+            assert!(found, "no such hypercase");
             for p in &m.problems {
                 assert!(
                     !(p.r#where.starts_with(&format!("{archive}, "))
                         && p.r#where.contains(&inputs)),
-                    "the loader records a problem of the case's inputs file: {p:?}"
+                    "the loader records a problem of the hypercase's inputs file: {p:?}"
                 );
             }
             for a in &m.archives {
                 for sec in &a.sections {
                     assert!(
                         !(a.path == archive && sec.name == inputs && sec.dropped),
-                        "the loader drops the case's inputs file"
+                        "the loader drops the hypercase's inputs file"
                     );
                 }
             }
-            for h in hypercases_of(&m, archive, &id.to_string()) {
+            for h in cases_of(&m, archive, &id.to_string()) {
                 assert!(
-                    h.members[0].as_ref().is_some_and(|mb| mb.standing == view::STAND_CASE)
+                    h.members[0].as_ref().is_some_and(|mb| mb.standing == view::STAND_HYPERCASE)
                         && h.failed == 1
                         && h.na == 0,
-                    "its hypercase {h:?}, want a case the run fails"
+                    "its hypercase {h:?}, want a hypercase the run fails"
                 );
             }
         });
@@ -2149,12 +2149,12 @@ const SHARED_NEGATIVE: &str = concat!(
     "-- variant/moved/out/calc/go/failure --\ncalc failed: B1: unexpected \"-\"\n-- variant/moved/out/calc/go/inputs --\n-- variant/moved/out/calc/go/outcome --\nfailed\n",
 );
 
-/// Go: TestViewSharedGaps. The model shows a hand-written variant's case
+/// Go: TestViewSharedGaps. The model shows a hand-written variant's hypercase
 /// that a `variant/*` line of the base's marks as a known gap, with the
 /// line's text, and the line the base's; one whose failure differs it shows
-/// failing, with no gap; and a `variant/*` line that marks no case, which
+/// failing, with no gap; and a `variant/*` line that marks no hypercase, which
 /// the run fails, is a problem, saying why: no variant commits the base's
-/// failure, or the base commits none, its case passing. A variant's case
+/// failure, or the base commits none, its hypercase passing. A variant's hypercase
 /// the model leaves out, with files and no outcome, shows no gap, and the
 /// line that marks it by its failure isn't one that marks none.
 #[test]
@@ -2170,7 +2170,7 @@ fn test_view_shared_gaps() {
         "-- variant/doubled/out/calc/go/outcome --\npanicked\n",
         1,
     );
-    // Today a variant's own line still shows its gap on a case left out:
+    // Today a variant's own line still shows its gap on a hypercase left out:
     // #161.
     let owned = dropped.replacen(
         "-- variant/doubled/about --",
@@ -2202,7 +2202,7 @@ fn test_view_shared_gaps() {
     let calc = go_test("calc");
     let mut got = BTreeMap::new();
     for r in &m.corpora[0].rows {
-        for c in &r.cases {
+        for c in &r.hypercases {
             if c.test == calc {
                 got.insert(
                     r.input.clone(),
@@ -2253,14 +2253,14 @@ fn test_view_shared_gaps() {
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
     .collect();
-    assert!(got == want, "the calc cases are {got:?}, want {want:?}");
+    assert!(got == want, "the calc hypercases are {got:?}, want {want:?}");
     let want = strings(&[
-        "testdata/sheet/burst.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of calc/go that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark. The run fails such a line.",
-        "testdata/sheet/dropped.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
-        "testdata/sheet/fixed.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of calc/go commits no failure. The run fails such a line.",
-        "testdata/sheet/lonely.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
-        "testdata/sheet/owned.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
-        "testdata/sheet/owned.txtar, gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
+        "testdata/sheet/burst.txtar, gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's hypercase of calc/go that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark. The run fails such a line.",
+        "testdata/sheet/dropped.txtar, variant/doubled/out/calc/: the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the view shows no hypercase here.",
+        "testdata/sheet/fixed.txtar, gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and it marks none: the base's hypercase of calc/go commits no failure. The run fails such a line.",
+        "testdata/sheet/lonely.txtar, gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
+        "testdata/sheet/owned.txtar, variant/doubled/out/calc/: the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the view shows no hypercase here.",
+        "testdata/sheet/owned.txtar, gaps, line 2: the line marks the hypercase of calc/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's hypercase of calc/go that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
     ]);
     let problems = problem_lines(&m);
     assert!(
@@ -2271,9 +2271,9 @@ fn test_view_shared_gaps() {
 
 /// Go: TestSharedGapMove. A gap that moves between a hand-written variant's
 /// own line and the base's `variant/*` line, with the same text, is the
-/// same gap, so the view counts no change to the case, either way; a change
+/// same gap, so the view counts no change to the hypercase, either way; a change
 /// to the gap's text it counts. The report's list of changes has no notion
-/// of a change to a gap: it doesn't name the case even where the text
+/// of a change to a gap: it doesn't name the hypercase even where the text
 /// changes.
 #[test]
 fn test_shared_gap_move() {
@@ -2287,7 +2287,7 @@ fn test_shared_gap_move() {
         1,
     );
     write(&g, &module(&[("negative", &own)]));
-    let a = g.commit("doubled's own line marks its case");
+    let a = g.commit("doubled's own line marks its hypercase");
     write(&g, &module(&[("negative", &negative)]));
     let b = g.commit("the base's variant/* line marks it");
     write(
@@ -2308,7 +2308,7 @@ fn test_shared_gap_move() {
         let ch = m
             .changes
             .unwrap_or_else(|| panic!("the model from {base} to {rev} has no changes"));
-        ch.hypercases
+        ch.cases
             .into_iter()
             .filter(|h| h.test == calc)
             .flat_map(|h| h.members)
@@ -2317,12 +2317,12 @@ fn test_shared_gap_move() {
     let mc = doubled(&a, &b);
     assert!(
         mc.is_none(),
-        "the view counts doubled's case of calc as changed, though its gap only moved to the base's variant/* line: {mc:?}"
+        "the view counts doubled's hypercase of calc as changed, though its gap only moved to the base's variant/* line: {mc:?}"
     );
     let mc = doubled(&b, &a);
     assert!(
         mc.is_none(),
-        "the view counts doubled's case of calc as changed, though its gap only moved to its own line: {mc:?}"
+        "the view counts doubled's hypercase of calc as changed, though its gap only moved to its own line: {mc:?}"
     );
     let mc = doubled(&b, &c);
     assert!(
@@ -2333,7 +2333,7 @@ fn test_shared_gap_move() {
     let md = ok(&g, "", &["report", "--format", "markdown", &b, &c]);
     assert!(
         !md.contains("sheet/negative/variant/doubled"),
-        "the Markdown report names doubled, whose case changed only in its gap's text:\n{md}"
+        "the Markdown report names doubled, whose hypercase changed only in its gap's text:\n{md}"
     );
 }
 
@@ -2397,11 +2397,11 @@ fn excerpt<'a>(page: &'a str, at: &str, len: usize) -> &'a str {
     &page[i..end]
 }
 
-/// Go: TestReportSharedGap. The report shows a changed case of a
+/// Go: TestReportSharedGap. The report shows a changed hypercase of a
 /// hand-written variant that a `variant/*` line of the base's marks as a
 /// known gap, by the base's line, in Markdown and on its page, and the
-/// gap's closing by the same line when the case passes; and, in Markdown's
-/// list of failing cases, a case the line marks whose committed outcome
+/// gap's closing by the same line when the hypercase passes; and, in Markdown's
+/// list of failing hypercases, a hypercase the line marks whose committed outcome
 /// says passed.
 #[test]
 fn test_report_shared_gap() {
@@ -2427,7 +2427,7 @@ fn test_report_shared_gap() {
     );
     assert!(
         md.matches("(the base's `variant/*` line)").count() == 1,
-        "the Markdown report labels other than doubled's case by the base's variant/* line:\n{md}"
+        "the Markdown report labels other than doubled's hypercase by the base's variant/* line:\n{md}"
     );
     let page = ok(&g, "", &["report", &a, &b]);
     assert!(
@@ -2435,16 +2435,16 @@ fn test_report_shared_gap() {
         "the report's page doesn't label doubled's known gap by the base's variant/* line:\n{}",
         excerpt(&page, r#"class="gap""#, 400)
     );
-    // The matrix labels doubled's case alone: the base's case is marked by
+    // The matrix labels doubled's hypercase alone: the base's hypercase is marked by
     // its own line, and moved's by moved's.
     const MATRIX_GAP: &str = r#"<div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid."#;
     assert!(
         page.matches(MATRIX_GAP).count() == 1,
-        "the report's matrix labels other than doubled's case by the base's variant/* line, or not doubled's:\n{}",
+        "the report's matrix labels other than doubled's hypercase by the base's variant/* line, or not doubled's:\n{}",
         excerpt(&page, "<table", page.len())
     );
 
-    // At c, doubled's case passes, so the base's line no longer marks it.
+    // At c, doubled's hypercase passes, so the base's line no longer marks it.
     let passes = filtered(&marked, "^variant/doubled/out/calc/").replacen(
         "-- variant/doubled/in/sheet/B1 --",
         "-- variant/doubled/out/calc/go/inputs --\n-- variant/doubled/out/calc/go/outcome --\npassed\n-- variant/doubled/in/sheet/B1 --",
@@ -2471,7 +2471,7 @@ fn test_report_shared_gap() {
     );
 
     // At d, doubled's outcome says passed beside the base's failure, so the
-    // line marks a case whose test passed, which fails.
+    // line marks a hypercase whose test passed, which fails.
     write(
         &g,
         &module(&[(

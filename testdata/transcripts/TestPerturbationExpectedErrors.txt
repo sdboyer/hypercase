@@ -8,13 +8,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-flaws
         echo failed:
           an error, and the input states none of circular, dangling: A1 -> A1: cycle
         The variant states what looped gives, and each flaw it keeps that the base states. Here, that is nothing.
-        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this hypercase.
     script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
         echo failed:
           no error, and the input states one of circular, dangling
         The variant states what upper gives, and each flaw it keeps that the base states. Here, that is circular.
-        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this case.
+        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this hypercase.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs

@@ -10,7 +10,7 @@ use hypercase::{Item, Owned, Used, concurrent_inputs, root_package, r#use};
 
 use super::chain::{chain, chain_flaws, export_check, export_type, import_morphism, list, louder};
 use super::morphisms::{evaluate, parse, resolve};
-use super::outcomes::cases_check;
+use super::outcomes::hypercases_check;
 use super::strip::strip_b;
 use super::{Registered, Script, echo, project, script_type, steered};
 
@@ -65,7 +65,14 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             [
                 export_type().into(),
-                crate::own![import_morphism(), parse(), resolve(), cases_check(), list()].into(),
+                crate::own![
+                    import_morphism(),
+                    parse(),
+                    resolve(),
+                    hypercases_check(),
+                    list()
+                ]
+                .into(),
             ],
         )
     }),
@@ -76,7 +83,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             [
                 concurrent_inputs().into(),
                 export_type().into(),
-                crate::own![import_morphism(), parse(), resolve(), cases_check()].into(),
+                crate::own![import_morphism(), parse(), resolve(), hypercases_check()].into(),
             ],
         )
     }),

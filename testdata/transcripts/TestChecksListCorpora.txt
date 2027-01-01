@@ -47,15 +47,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    the hypothesis circular can't read its cases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
+    the hypothesis circular can't read its hypercases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
         If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
-    the hypothesis circular-stated can't read its cases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
+    the hypothesis circular-stated can't read its hypercases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
         If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
-    the hypothesis rowed can't read its cases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
+    the hypothesis rowed can't read its hypercases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
         If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
-    the hypothesis shown can't read its cases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
+    the hypothesis shown can't read its hypercases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
         If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
-    the hypothesis shown-parsed can't read its cases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
+    the hypothesis shown-parsed can't read its hypercases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
         If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
@@ -95,15 +95,15 @@ $ go test  # hyp-unsettled
         Remove it, or replace it with a copy of what it names, if it names anything.
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    the hypothesis circular can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+    the hypothesis circular can't read its hypercases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
         Remove it, or replace it with a copy of what it names, if it names anything.
-    the hypothesis circular-stated can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+    the hypothesis circular-stated can't read its hypercases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
         Remove it, or replace it with a copy of what it names, if it names anything.
-    the hypothesis rowed can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+    the hypothesis rowed can't read its hypercases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
         Remove it, or replace it with a copy of what it names, if it names anything.
-    the hypothesis shown can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+    the hypothesis shown can't read its hypercases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
         Remove it, or replace it with a copy of what it names, if it names anything.
-    the hypothesis shown-parsed can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+    the hypothesis shown-parsed can't read its hypercases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
         Remove it, or replace it with a copy of what it names, if it names anything.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells

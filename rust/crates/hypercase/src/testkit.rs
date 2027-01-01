@@ -24,17 +24,17 @@ use serde::{Deserialize, Serialize};
 use crate::archive::View;
 use crate::closing::{self, OBSERVE, fate_words};
 use crate::internal::{json, osfs, utf8};
-use crate::run::REVERSE_CASES;
+use crate::run::REVERSE_HYPERCASES;
 
 /// What a closing claims the update does, as an [`Observed`] records it.
 pub use crate::closing::Claims;
 
 /// The self-tests run a child with REVERSE_ENV set to 1 to run each input's
-/// cases in reverse test-name order.
+/// hypercases in reverse test-name order.
 pub const REVERSE_ENV: &str = "HYPERCASE_SELFTEST_REVERSE";
 
 /// The self-tests run a child with OBSERVE_ENV set to a file's path to have
-/// it append, one JSON object to a line, each case's result and fate, and
+/// it append, one JSON object to a line, each hypercase's result and fate, and
 /// each note's closing: the records the closings' self-test reads.
 pub const OBSERVE_ENV: &str = "HYPERCASE_SELFTEST_OBSERVE";
 
@@ -63,7 +63,7 @@ pub fn run(registration: impl FnOnce() -> crate::Registration, args: &[&str]) ->
 /// Sets a child's run up from REVERSE_ENV and OBSERVE_ENV, as
 /// [`main`](crate::main) starts. Go: export_test.go's init.
 pub(crate) fn init() {
-    REVERSE_CASES.store(
+    REVERSE_HYPERCASES.store(
         osfs::getenv(REVERSE_ENV) == "1",
         std::sync::atomic::Ordering::Relaxed,
     );
@@ -73,7 +73,7 @@ pub(crate) fn init() {
     }
 }
 
-/// One record of a child's run: a case's result and fate, a note's closing,
+/// One record of a child's run: a hypercase's result and fate, a note's closing,
 /// or a run of a morphism's function. Its JSON is Go's: the names of Go's
 /// fields' tags, each its field's name in camelCase, in their order, each
 /// but the first six left out where it is empty. A map that is empty is as
@@ -81,7 +81,7 @@ pub(crate) fn init() {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Observed {
-    /// "case", "note" or "morphism".
+    /// "hypercase", "note" or "morphism".
     pub record: String,
     pub update: bool,
     /// The package's directory, from the workspace root.
@@ -89,11 +89,11 @@ pub struct Observed {
     pub input: String,
     /// What the input's sections' names start with.
     pub prefix: String,
-    /// "" for a note of a variant about no one case.
+    /// "" for a note of a variant about no one hypercase.
     pub test: String,
 
-    // A case's.
-    /// The case's fate, as the package words it.
+    // A hypercase's.
+    /// The hypercase's fate, as the package words it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub fate: String,
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -108,7 +108,7 @@ pub struct Observed {
     pub product: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub marked_with_files: bool,
-    /// The case ran on a value.
+    /// The hypercase ran on a value.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub on_value: bool,
     /// The files of the input view the value comes from.
@@ -117,10 +117,10 @@ pub struct Observed {
     /// The files of the input's view.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub root: BTreeMap<String, String>,
-    /// The file morphisms on the case's path, the last first.
+    /// The file morphisms on the hypercase's path, the last first.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub path: Vec<String>,
-    /// The case's test failed.
+    /// The hypercase's test failed.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub failed: bool,
 
@@ -141,7 +141,7 @@ pub struct Observed {
     /// says what the update does, and "cantTell".
     #[serde(skip_serializing_if = "json::is_empty")]
     pub form: String,
-    /// The case's fate in this run.
+    /// The hypercase's fate in this run.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub this: String,
     /// What the closing claims: a note's record always holds them, and no
@@ -212,7 +212,7 @@ fn files(view: Option<&View>) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Sets the run's hooks to append a record of each case's result, each
+/// Sets the run's hooks to append a record of each hypercase's result, each
 /// note's closing and each morphism's run to the file at `path`. The file
 /// is opened once, and each record written whole with one write, so a child
 /// that exits leaves every record it made. Go: observeTo.
@@ -237,10 +237,10 @@ fn observe_to(path: String) {
             .write_all(&data)
             .unwrap_or_else(|e| panic!("write {path}: {e}"));
     });
-    let (case, note, morphism) = (write.clone(), write.clone(), write);
+    let (hypercase, note, morphism) = (write.clone(), write.clone(), write);
     {
         let mut ob = OBSERVE.write().expect("the self-tests' hooks");
-        ob.case = Some(Arc::new(move |r, c, test, res, failed| {
+        ob.hypercase = Some(Arc::new(move |r, c, test, res, failed| {
             let marked = c.gap(&test.name).is_some();
             let state = c.state();
             let mut path = Vec::new();
@@ -252,8 +252,8 @@ fn observe_to(path: String) {
                 }
                 typ = l.input;
             }
-            case(Observed {
-                record: "case".to_owned(),
+            hypercase(Observed {
+                record: "hypercase".to_owned(),
                 update: r.update,
                 pkg: r.rel(&r.pkg_dir),
                 input: c.name.clone(),

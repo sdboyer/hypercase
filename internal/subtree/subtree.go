@@ -5,7 +5,7 @@
 // registry.json, its corpus checks' findings, under checks/, and a packed
 // file for each archive it has members of, <corpus>/<archive>.hypercase,
 // whose members are what the package's update writes for the archive's
-// cases and variants, each named as archive.Member.HarnessPath names it.
+// hypercases and variants, each named as archive.Member.HarnessPath names it.
 // A reader merges the members of an archive's packed file in each harness
 // directory it reads with the archive's sections, which people write,
 // into one archive in memory, with the names an archive's grammar gives
@@ -585,7 +585,7 @@ func ReadArchive(dir, corpus, name, rootName, base string) (*archive.Archive, er
 	}
 	a := archive.Parse(data)
 	if ps := a.Check(); len(ps) > 0 {
-		return nil, fmt.Errorf("%s has problems of form, so none of its cases run, and no update writes their files:\n%s\nFix the archive by hand.", shownFile, problemLines(ps))
+		return nil, fmt.Errorf("%s has problems of form, so no test runs on it, and no update writes its files:\n%s\nFix the archive by hand.", shownFile, problemLines(ps))
 	}
 	// Of the members Read has no place for, a perturbation's declined
 	// member is one whose bytes aren't UTF-8, by its location, as

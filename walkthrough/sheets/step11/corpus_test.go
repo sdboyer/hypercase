@@ -54,11 +54,11 @@ var evaluate = hypercase.Suite[*sheet.Graph]{
 
 var codes = hypercase.Check{
 	Name:        "codes",
-	Description: "Every code the formula evaluator and the CSV importer define is the code of some case's error.",
-	Run: func(cases []hypercase.Case) ([]string, error) {
+	Description: "Every code the formula evaluator and the CSV importer define is the code of some hypercase's error.",
+	Run: func(hypercases []hypercase.Hypercase) ([]string, error) {
 		seen := map[string]bool{}
-		for _, c := range cases {
-			for _, code := range c.Outcome.Codes { // empty unless the case's test wrote an error
+		for _, c := range hypercases {
+			for _, code := range c.Outcome.Codes { // empty unless the hypercase's test wrote an error
 				seen[code] = true
 			}
 		}
@@ -71,7 +71,7 @@ var codes = hypercase.Check{
 			}
 		}
 		if len(missing) > 0 {
-			return nil, fmt.Errorf("no case's error has %s", strings.Join(missing, ", "))
+			return nil, fmt.Errorf("no hypercase's error has %s", strings.Join(missing, ", "))
 		}
 		return found, nil
 	},

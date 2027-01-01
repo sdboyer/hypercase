@@ -755,9 +755,9 @@ func TestLabel(t *testing.T) {
 }
 
 // TestFiles: the files a page holds are each variant's input files and
-// each case's outputs, under out/ and via/, but its outcome and inputs
+// each hypercase's outputs, under out/ and via/, but its outcome and inputs
 // files; no other section, and none that isn't UTF-8 or that the loader
-// dropped. An inputs file a case lists among its files, beside a case the
+// dropped. An inputs file a hypercase lists among its files, beside a hypercase the
 // run doesn't run, is one, though the loader drops it.
 func TestFiles(t *testing.T) {
 	sections := []view.Section{
@@ -784,17 +784,17 @@ func TestFiles(t *testing.T) {
 		{Name: "out/calc/go/data.bin", Data: "AAEC", Base64: true},
 		{Name: "out/calc/go/dropped.txt", Data: "x\n", Dropped: true},
 	}
-	// kase is a case of a test of the Go registries, as the loader builds
+	// hc is a hypercase of a test of the Go registries, as the loader builds
 	// it.
-	kase := func(test string, files ...string) view.Case {
+	hc := func(test string, files ...string) view.Hypercase {
 		id := archive.NewTestID(test, lang.Go)
-		return view.Case{Test: id.String(), TestID: id, Files: files}
+		return view.Hypercase{Test: id.String(), TestID: id, Files: files}
 	}
-	// The skipped calc case of perturbation/renamed/go lists its inputs file;
-	// no case lists import's, nor the base's calc's, which ran.
+	// The skipped calc hypercase of perturbation/renamed/go lists its inputs file;
+	// no hypercase lists import's, nor the base's calc's, which ran.
 	rows := []view.Row{
-		{Input: "sheet/a", ID: archive.NewCaseID("sheet", "a", archive.InputID{}, archive.TestID{}), Archive: "testdata/sheet/a.txtar", Cases: []view.Case{kase("calc", "stdout.txt")}},
-		{Input: "sheet/a/perturbation/renamed/go", ID: archive.NewCaseID("sheet", "a", archive.PerturbationID("renamed", lang.Go), archive.TestID{}), Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/go/", Cases: []view.Case{kase("calc", "inputs"), kase("import")}},
+		{Input: "sheet/a", ID: archive.NewHypercaseID("sheet", "a", archive.InputID{}, archive.TestID{}), Archive: "testdata/sheet/a.txtar", Hypercases: []view.Hypercase{hc("calc", "stdout.txt")}},
+		{Input: "sheet/a/perturbation/renamed/go", ID: archive.NewHypercaseID("sheet", "a", archive.PerturbationID("renamed", lang.Go), archive.TestID{}), Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/go/", Hypercases: []view.Hypercase{hc("calc", "inputs"), hc("import")}},
 	}
 	files, err := Files(&view.Model{Corpora: []view.Corpus{{Rows: rows}}, Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
 	if err != nil {
@@ -975,7 +975,7 @@ func TestHeaderMark(t *testing.T) {
 // shade is on a delta's class alone: the shaded names, and a diff's
 // added and removed lines.
 func TestBackgroundsAreDeltas(t *testing.T) {
-	surfaces := map[string]bool{"body": true, "table.hx thead th": true, "table.hx th.rh": true, "#pop": true, "#case": true, "#case::backdrop": true, "#case .phead": true}
+	surfaces := map[string]bool{"body": true, "table.hx thead th": true, "table.hx th.rh": true, "#pop": true, "#hypercase": true, "#hypercase::backdrop": true, "#hypercase .phead": true}
 	shade := regexp.MustCompile(`var\(--d-(add|del|chg)\)`)
 	deltaClass := regexp.MustCompile(`\.(dl-(add|del|chg)|d-add|d-del|rm)\b`)
 	n := 0

@@ -49,7 +49,7 @@ fn lines(section: &str, start: usize, end: usize) -> Range {
 /// range appears once, overlapping and adjacent line ranges of one section
 /// merge, a whole section absorbs its line ranges, and a range of a
 /// section's first lines stays one. A file with no ranges is its path line
-/// alone, a case with no files an empty file, and a file that depends on
+/// alone, a hypercase with no files an empty file, and a file that depends on
 /// all inputs reads "all inputs". A name that isn't plain is quoted. Go:
 /// TestFormat.
 #[test]
@@ -466,15 +466,15 @@ fn test_plain_names() {
 }
 
 /// An inputs file names a file of a file morphism's product as
-/// [`product`] writes it, without the language of the morphism's case or
-/// of a perturbation's variant, so a case of every language writes the same
-/// name, and [`File::resolve`] gives back, in the case's language, the
-/// section that commits the file: its path for a file of the case's own
-/// product, where the case's test is a file morphism, and each range's
+/// [`product`] writes it, without the language of the morphism's hypercase or
+/// of a perturbation's variant, so a hypercase of every language writes the same
+/// name, and [`File::resolve`] gives back, in the hypercase's language, the
+/// section that commits the file: its path for a file of the hypercase's own
+/// product, where the hypercase's test is a file morphism, and each range's
 /// section for a file of any morphism's product, in any input. Generated
 /// over the base, a hand-written variant and a perturbation's variant, made
-/// by the case's language, as every perturbation's variant a case reads is,
-/// two morphisms and the case's test, nested paths and a path with a
+/// by the hypercase's language, as every perturbation's variant a hypercase reads is,
+/// two morphisms and the hypercase's test, nested paths and a path with a
 /// space, in two languages, and checked against archive's names of the
 /// sections. Go: TestProductResolve.
 #[test]
@@ -509,7 +509,7 @@ fn test_product_resolve() {
                         assert_eq!(
                             f.resolve(&test, product),
                             want,
-                            "{name:?}, in a case of {}/{}",
+                            "{name:?}, in a hypercase of {}/{}",
                             test.name(),
                             test.lang()
                         );
@@ -532,10 +532,10 @@ fn test_product_resolve() {
     assert_eq!(n, 2 * 3 * 3 * 3, "the grid's names");
 }
 
-/// [`written`] names each section of a case's input view, and of a
+/// [`written`] names each section of a hypercase's input view, and of a
 /// product, as an inputs file writes it: without the language of a file
-/// morphism's case or of a perturbation's variant. [`File::resolve`], in a
-/// case of the language those name, gives back the section's name, and an
+/// morphism's hypercase or of a perturbation's variant. [`File::resolve`], in a
+/// hypercase of the language those name, gives back the section's name, and an
 /// origin's name, as [`written`] writes it, of a range is the same in every
 /// language. Generated over the base, a hand-written variant and a
 /// perturbation's variant, an in/ file, a file of two morphisms' products
@@ -572,7 +572,7 @@ fn test_written() {
                 assert_eq!(
                     f.resolve(&test, false).ranges[0].section,
                     m.to_string().as_bytes(),
-                    "written({m}) = {name:?}, which resolve, in a case of {}/{}, takes elsewhere",
+                    "written({m}) = {name:?}, which resolve, in a hypercase of {}/{}, takes elsewhere",
                     test.name(),
                     test.lang()
                 );
@@ -613,8 +613,8 @@ fn test_written() {
 }
 
 /// [`File::resolve`] leaves every other name as it is: a path that is an
-/// output's, or a file of another morphism's product, which no case maps,
-/// or a morphism's with no path below it, and every path where the case's
+/// output's, or a file of another morphism's product, which no hypercase maps,
+/// or a morphism's with no path below it, and every path where the hypercase's
 /// test is no file morphism, whose outputs aren't its product; and a
 /// range's section that is an input's, in the base or a hand-written
 /// variant, or a via/ name with no morphism or no path below it, which
@@ -648,7 +648,7 @@ fn test_resolve_leaves() {
         assert_eq!(
             file(p).resolve(&test, false).path,
             p.as_bytes(),
-            "resolve, in a case of no file morphism, takes the path {p:?}, want it as it is"
+            "resolve, in a hypercase of no file morphism, takes the path {p:?}, want it as it is"
         );
     }
     for s in [
@@ -683,10 +683,10 @@ fn test_resolve_leaves() {
     }
 }
 
-/// Resolve takes no two paths of files to one, in a case of a file
+/// Resolve takes no two paths of files to one, in a hypercase of a file
 /// morphism or of any other test, in either language: over paths of its
 /// own product, written as product writes them and with a language in
-/// them, of another morphism's, of the case's own files, and ones resolve
+/// them, of another morphism's, of the hypercase's own files, and ones resolve
 /// leaves as they are. An inputs file maps no path twice, as parse refuses
 /// one, so a reader's map of an inputs file's files, by their resolved
 /// paths, has one entry for each. Go: TestResolveOneToOne.
@@ -734,7 +734,7 @@ fn test_resolve_one_to_one() {
                 if let Some(q) = from.get(&r) {
                     assert!(
                         q == p,
-                        "resolve, in a {lang} case (product {product}), takes both {:?} and {:?} to {:?}",
+                        "resolve, in a {lang} hypercase (product {product}), takes both {:?} and {:?} to {:?}",
                         String::from_utf8_lossy(q),
                         String::from_utf8_lossy(p),
                         String::from_utf8_lossy(&r)

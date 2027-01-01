@@ -82,7 +82,7 @@ fn made() -> InputId {
     InputId::perturbation("t", LANG.rust)
 }
 
-/// Where a case of each kind commits a file of each status, with no bytes
+/// Where a hypercase of each kind commits a file of each status, with no bytes
 /// morphism on the path, as an inputs file names it: the base's in/, or
 /// the input's own in/, a perturbation's variant's without its language. A
 /// deleted file has none.
@@ -142,7 +142,7 @@ fn corpus_type<T: CorpusType>() -> Arc<RegisteredType> {
     })
 }
 
-/// TestOrigins: the origin of the value a case reads names, for each file
+/// TestOrigins: the origin of the value a hypercase reads names, for each file
 /// of the view the value comes from, the section the archive commits it in:
 /// where a normal run reads it, and where an update writes it. It is
 /// generated over every kind of input, every status of a path against the
@@ -448,7 +448,7 @@ fn made_variant(
     }
 }
 
-/// TestRangeGrid: a range of a case's input view holds when its Path names
+/// TestRangeGrid: a range of a hypercase's input view holds when its Path names
 /// a file of the view and it is the whole file, Start and End both 0, or
 /// lines of it, from 1, End at or after Start and at or before the last.
 /// Otherwise its fault is the first of: no path, an invalid path, a

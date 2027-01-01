@@ -87,19 +87,19 @@ func (s *sandbox) registers(registration string) {
 // TestSnapshotFlaws: an input that Create wrote from a script whose
 // resolve/ tree makes resolve err, as a sheet with a cycle does, states
 // no flaw. resolve's test finds an error on an input that states none of
-// the flaws it reads, so the case fails, and the update writes
+// the flaws it reads, so the hypercase fails, and the update writes
 // nothing for it. Once a person adds a flaws section stating
-// circular, the update writes the case, and it passes.
+// circular, the update writes the hypercase, and it passes.
 func TestSnapshotFlaws(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
 	s.registers("ladder")
 	rel := s.create("cycle", map[string]fs.FS{"resolve": fstest.MapFS{"error": {Data: []byte("A1 -> B1 -> A1: cycle\n")}}})
-	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case."
+	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this hypercase."
 	s.fails(s.update("ladder"), failed)
 	s.catInput(rel)
 	if _, ok := s.merged(rel).Section("out/resolve/go/outcome"); ok {
-		t.Errorf("the update wrote resolve's outcome, for a case whose test fails:\n%s", s.read(rel))
+		t.Errorf("the update wrote resolve's outcome, for a hypercase whose test fails:\n%s", s.read(rel))
 	}
 	s.edit(rel, "a person describes the input", func(a *archive.Archive) {
 		a.Comment = []byte("resolve meets a cycle.\n")
@@ -130,7 +130,7 @@ func TestSnapshotDescription(t *testing.T) {
 }
 
 // TestSnapshotRewriteAfterUpdate: a command loads an input that Create
-// wrote, an update in another process writes the case's outputs, then the
+// wrote, an update in another process writes the hypercase's outputs, then the
 // command's RewriteInputs runs: the update's files survive, in the harness
 // directory, beside the replaced input, and the next normal run compares
 // the output against them.

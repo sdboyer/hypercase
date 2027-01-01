@@ -59,7 +59,7 @@ pub fn others(top: &str, own: &root::RepoDir, roots: &[root::RepoDir]) -> Vec<St
 /// reads.
 ///
 /// It reads the directories at each depth several at once: a harness
-/// directory has a directory for each case of each archive, which reads
+/// directory has a directory for each hypercase of each archive, which reads
 /// one after another would wait on in turn. Go: Links; here the error is
 /// the second of the pair.
 pub fn links(dir: &str) -> (Vec<String>, Option<jenny::Error>) {
@@ -275,8 +275,8 @@ pub fn is_file(p: &str) -> bool {
 /// one: a file of a corpus's directory, `testdata/<corpus>/<archive>.txtar`
 /// under the root, where the corpus's directory is not `checks`, the name
 /// of a harness directory's directory of corpus checks' findings, and each
-/// name follows the naming rule. Only such an archive's cases run, so only
-/// its cases' files are ones an update writes. The error ends with the fix: it is a [`PathError`], but where
+/// name follows the naming rule. Only such an archive's hypercases run, so only
+/// its hypercases' files are ones an update writes. The error ends with the fix: it is a [`PathError`], but where
 /// the path can't be made relative to the root.
 pub fn check_path(root: &str, path: &str) -> Result<(), jenny::Error> {
     let abs_root = osfs::abs(root)?;
@@ -413,7 +413,7 @@ fn not_txtar(file: &str) -> String {
 /// fix. The name is bytes, as a directory's entry has it. Go: badName.
 fn bad_name(name: &[u8]) -> String {
     format!(
-        "the archive's name, {}, breaks the naming rule: {NAME_RULE}, so none of its cases run, and no update writes its files",
+        "the archive's name, {}, breaks the naming rule: {NAME_RULE}, so no test runs on it, and no update writes its files",
         quote_bytes(name)
     )
 }
