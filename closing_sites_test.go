@@ -791,6 +791,8 @@ var messageSites = map[string][]messageSite{
 		{"pass", "c.state.newT", "the case's Go test, which the test's T embeds: no message"},
 		{"Logf", "stack of the panic: %s", "the stack of a panic, after report gives the panic's note: a log, it fails nothing"},
 		{"Logf", "stack of the panic: %s", "the stack of a panic of a run whose error says its input can't be judged, after report gives the panic's note: a log, it fails nothing"},
+		{"Logf", "%s wrote to stderr: %s", "what a run whose error says its input can't be judged wrote to stderr, which no stderr.txt records, after report gives the fault's note: a log, it fails nothing"},
+		{"use", "out.t != nil", "whether a run whose error says its input can't be judged has a T, whose stderr the log then gives: no message"},
 		{"use", "out.t != nil", "whether the case's test ran, without which its failure is the committed one for its variants' variant/* marks: no message"},
 		{"use", "out.t != nil", "whether the test's run, which has a T, failed, whose failure the base's keeps for its variants' variant/* marks: no message"},
 	},

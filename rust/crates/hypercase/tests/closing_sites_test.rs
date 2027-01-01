@@ -2896,6 +2896,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "stack of the panic: {}",
                 "the stack of a panic of a run whose error says its input can't be judged, after report gives the panic's note: a log, it fails nothing",
             ),
+            (
+                "log",
+                "{} wrote to stderr: {}",
+                "what a run whose error says its input can't be judged wrote to stderr, which no stderr.txt records, after report gives the fault's note: a log, it fails nothing",
+            ),
         ],
     ),
     (

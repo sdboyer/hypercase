@@ -6,6 +6,7 @@ package decl
 
 import (
 	"io/fs"
+	"strings"
 
 	"github.com/sdboyer/jenny"
 )
@@ -190,19 +191,22 @@ type Flaw struct {
 // An error that joins one with other errors is the input's fault as a
 // whole: the note quotes all their text, and none of them is rendered.
 // Past a value morphism that returns one, the cases stop, as past any
-// error. Past a file morphism, they read the product the input commits,
-// and an update writes nothing for them. The files a faulted case commits
-// stay as they are, and the cases and checks that read them go on reading
-// them until the input is fixed.
+// error. Past a file morphism, an update writes nothing for them, and a
+// normal run runs them on the product and outcome the morphism's case
+// commits, or, where it commits none, fails them with a note that the
+// update writes nothing for them. What the test wrote to stderr is
+// logged, since no stderr.txt is checked. The files a faulted case
+// commits stay as they are, and the cases and checks that read them go on
+// reading them until the input is fixed.
 type InputFault struct {
 	// Err says what the input lacks: no sheet/ tree.
 	Err error
 }
 
 // Error returns Err's text, or says there is none where the fault, or its
-// Err, is nil.
+// Err, is nil, or the text is only space.
 func (f *InputFault) Error() string {
-	if f == nil || f.Err == nil {
+	if f == nil || f.Err == nil || strings.TrimSpace(f.Err.Error()) == "" {
 		return "no reason given"
 	}
 	return f.Err.Error()

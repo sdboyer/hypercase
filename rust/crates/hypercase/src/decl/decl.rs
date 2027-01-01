@@ -39,10 +39,13 @@ pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 /// An error that joins one with other errors, as jenny's error can, is the
 /// input's fault as a whole: the note quotes all their text, and none of
 /// them is rendered. Past a value morphism that returns one, the cases
-/// stop, as past any error. Past a file morphism, they read the product the
-/// input commits, and an update writes nothing for them. The files a
-/// faulted case commits stay as they are, and the cases and checks that
-/// read them go on reading them until the input is fixed. Go: InputFault.
+/// stop, as past any error. Past a file morphism, an update writes nothing
+/// for them, and a normal run runs them on the product and outcome the
+/// morphism's case commits, or, where it commits none, fails them with a
+/// note that the update writes nothing for them. What the test wrote to
+/// stderr is logged, since no stderr.txt is checked. The files a faulted
+/// case commits stay as they are, and the cases and checks that read them
+/// go on reading them until the input is fixed. Go: InputFault.
 ///
 /// ```
 /// use hypercase::decl::InputFault;
@@ -56,10 +59,15 @@ pub struct InputFault {
     pub err: Error,
 }
 
-/// Its text is `err`'s. Go: Error.
+/// Its text is `err`'s, or says there is none where that is only space.
+/// Go: Error.
 impl std::fmt::Display for InputFault {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(&self.err, f)
+        let text = self.err.to_string();
+        if text.trim().is_empty() {
+            return f.write_str("no reason given");
+        }
+        f.write_str(&text)
     }
 }
 

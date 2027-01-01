@@ -1736,6 +1736,11 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		if out.panicked {
 			t.Logf("stack of the panic:\n%s", out.stack)
 		}
+		// No stderr.txt is checked, so the log is where what the test
+		// wrote to stderr shows, as a clue to what the input lacks.
+		if out.t != nil && out.t.stderr.Len() > 0 {
+			t.Logf("%s wrote to stderr:\n%s", test.name, strings.TrimSuffix(out.t.stderr.String(), "\n"))
+		}
 		return
 	}
 	// A file morphism's case includes its product. A fault of its jenny
@@ -1998,12 +2003,16 @@ func (r *runner) judge(ns *notes, c *anInput, test *aTest, o archive.Outcome, ou
 		if g, ok := c.shared[test.name]; ok {
 			// The base's variant/* line marks the case only where it fails
 			// as the base's does.
-			if want, ok := c.base.failure(test.name); ok {
+			advice = "Fix the code or the test, or give the variant a gap of its own."
+			switch want, ok := c.base.failure(test.name); {
+			case ok:
 				msg += fmt.Sprintf("\n%s marks the case where it fails with the base's failure, which is:\n  %s", c.gapAt(g), indent(strings.TrimSuffix(string(want), "\n"), "  "))
-			} else {
+			case c.base.faulted[test.name]:
+				msg += fmt.Sprintf("\n%s marks the case where it fails with the base's failure, and the base's case says its input can't be judged, and commits none.", c.gapAt(g))
+				advice = "Fix the base's input, or give the variant a gap of its own."
+			default:
 				msg += fmt.Sprintf("\n%s marks the case where it fails with the base's failure, and the base's case has none.", c.gapAt(g))
 			}
-			advice = "Fix the code or the test, or give the variant a gap of its own."
 		}
 		ns.add(aboutFault, msg, closing{advice, claims{Nothing: true}})
 	default:

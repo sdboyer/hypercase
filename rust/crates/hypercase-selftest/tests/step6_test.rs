@@ -357,11 +357,12 @@ fn test_render_error() {
 /// render_error, codes and positions never receive the error, and the
 /// test's verdict on it, as whether it states a flaw, isn't reported: each
 /// test here fails on an error where the input states no flaw it reads.
-/// Nor are the files it wrote checked. The faults T records and the test's
-/// panic are reported. A reason of more than one line is indented under
-/// the note's first. The update writes nothing for the case, and the cases
-/// past the morphism stop there, for the fault. A faulted case's committed
-/// files stay as they are, and no note names them.
+/// Nor are the files it wrote checked, and what it wrote to stderr is
+/// logged. The faults T records and the test's panic are reported. A
+/// reason of more than one line is indented under the note's first. The
+/// update writes nothing for the case, and the cases past the morphism stop
+/// there, for the fault. A faulted case's committed files stay as they
+/// are, and no note names them.
 #[test]
 fn test_input_fault() {
     run("TestInputFault", || {
@@ -408,7 +409,14 @@ fn test_input_fault() {
                     &[&format!("script/{a}: the input stopped at parse, on evaluate's path, where the morphism says the input can't be judged, so it has no product for the input.")],
                 );
             }
-            s.contains(&r, &["stack of the panic:"]);
+            s.contains(
+                &r,
+                &[
+                    "stack of the panic:",
+                    "calc wrote to stderr:",
+                    "found index.txt and index.csv",
+                ],
+            );
             s.result(&r, "script/parse-fault/calc", Status::Pass);
             s.result(&r, "script/flawed-fault/calc", Status::Pass);
             s.result(&r, "script/calc-fault/parse", Status::Pass);
@@ -487,7 +495,7 @@ fn test_input_fault() {
 /// its case fails, so a `variant/*` line of its gaps marks each
 /// hand-written variant's case by the failure the base commits, as where
 /// the base's case ran nothing. Where the base commits none, the line's
-/// note says that its input can't be judged.
+/// note, and the variant's, say that its input can't be judged.
 #[test]
 fn test_input_fault_shared_gap() {
     run("TestInputFaultSharedGap", || {
@@ -553,9 +561,11 @@ b1 is twice a1
                     "calc says the input can't be judged: reading the view: the view has no sheet/ tree",
                     "and it marks none: the base's case of calc/rust says its input can't be judged, and commits no failure.",
                     "Fix the base's input, or remove the line.",
+                    "gaps, line 2, marks the case where it fails with the base's failure, and the base's case says its input can't be judged, and commits none.",
+                    "Fix the base's input, or give the variant a gap of its own.",
                 ],
             );
-            s.lacks(&r, &["ran nothing"]);
+            s.lacks(&r, &["ran nothing", "the base's case has none"]);
         }
         s.same_files(shared, &before);
         s.done();

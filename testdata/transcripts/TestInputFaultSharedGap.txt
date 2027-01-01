@@ -115,8 +115,8 @@ $ go test -run=TestCorpus/script/shared/  # ladder-input-fault
         calc: Does what the input's calc/ tree says.
         calc failed:
           an error, and the input states none of malformed: A1: unexpected "-"
-        gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.
-        Fix the code or the test, or give the variant a gap of its own. An update writes nothing for this case.
+        gaps, line 2, marks the case where it fails with the base's failure, and the base's case says its input can't be judged, and commits none.
+        Fix the base's input, or give the variant a gap of its own. An update writes nothing for this case.
     script/shared: calc errs on A1, which the input doesn't state, and its variant shares the gap.
         gaps, line 2, marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of calc/go says its input can't be judged, and commits no failure.
         Fix the base's input, or remove the line.
@@ -161,8 +161,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/shared/  # ladder-input
         calc: Does what the input's calc/ tree says.
         calc failed:
           an error, and the input states none of malformed: A1: unexpected "-"
-        gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.
-        Fix the code or the test, or give the variant a gap of its own. An update writes nothing for this case.
+        gaps, line 2, marks the case where it fails with the base's failure, and the base's case says its input can't be judged, and commits none.
+        Fix the base's input, or give the variant a gap of its own. An update writes nothing for this case.
     script/shared: calc errs on A1, which the input doesn't state, and its variant shares the gap.
         gaps, line 2, marks the case of calc/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of calc/go says its input can't be judged, and commits no failure.
         Fix the base's input, or remove the line.

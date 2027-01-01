@@ -2818,6 +2818,18 @@ impl Runner {
             if out.panicked {
                 t.log(format_args!("stack of the panic:\n{}", out.stack));
             }
+            // No stderr.txt is checked, so the log is where what the test
+            // wrote to stderr shows, as a clue to what the input lacks.
+            if let Some(tt) = &out.t {
+                let st = tt.st();
+                if !st.stderr.is_empty() {
+                    t.log(format_args!(
+                        "{} wrote to stderr:\n{}",
+                        test.name,
+                        trim_newline(&String::from_utf8_lossy(&st.stderr))
+                    ));
+                }
+            }
             return;
         }
         // A file morphism's case includes its product. A fault of its
@@ -3126,19 +3138,27 @@ impl Runner {
                 // The base's variant/* line marks the case only where it
                 // fails as the base's does.
                 let base = c.base.as_ref().expect("a hand-written variant's base");
+                advice =
+                    "Fix the code or the test, or give the variant a gap of its own.".to_owned();
                 match base.failure(&test.name) {
                     Some(want) => msg.push_str(&format!(
                         "\n{} marks the case where it fails with the base's failure, which is:\n  {}",
                         c.gap_at(g),
                         indent(trim_newline(&String::from_utf8_lossy(&want)), "  ")
                     )),
+                    None if base.seen.borrow().faulted.contains(&test.name) => {
+                        msg.push_str(&format!(
+                            "\n{} marks the case where it fails with the base's failure, and the base's case says its input can't be judged, and commits none.",
+                            c.gap_at(g)
+                        ));
+                        advice =
+                            "Fix the base's input, or give the variant a gap of its own.".to_owned();
+                    }
                     None => msg.push_str(&format!(
                         "\n{} marks the case where it fails with the base's failure, and the base's case has none.",
                         c.gap_at(g)
                     )),
                 }
-                advice =
-                    "Fix the code or the test, or give the variant a gap of its own.".to_owned();
             }
             ns.add(NoteKind::Fault, msg, Closing::new(advice, nothing()));
         } else {

@@ -1,3 +1,5 @@
-calc, a suite over the raw trees, finds two files where it reads one, and writes that as the input's fault, wrapped. The input states no flaw calc reads.
+calc, a suite over the raw trees, finds two files where it reads one, writes their names to stderr, and writes that as the input's fault, wrapped. The input states no flaw calc reads.
 -- in/calc/input-fault --
 the view has two index files
+-- in/calc/stderr --
+found index.txt and index.csv

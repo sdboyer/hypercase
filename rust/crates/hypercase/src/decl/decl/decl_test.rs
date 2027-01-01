@@ -2,7 +2,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use super::{IssueLink, UpdateVar};
+use super::{InputFault, IssueLink, UpdateVar};
 
 /// The message of the panic `f` ends with.
 fn panic_message(f: impl FnOnce()) -> String {
@@ -60,5 +60,23 @@ fn test_issue_link_refusals() {
             r#"hypercase: the project's issue link pattern "sheets#(\\d+)" has no URL. Give the template of the issue's URL, such as https://example.com/sheets/issues/$1."#,
             "the URL {url:?}"
         );
+    }
+}
+
+/// An InputFault gives its err's text, and its source is err. One whose
+/// err's text is empty, or only space, says it gives no reason, so no note
+/// ends at "can't be judged:". Go: TestInputFault, whose nil cases Rust
+/// can't make.
+#[test]
+fn test_input_fault() {
+    for (err, text) in [
+        ("the view has no sheet/ tree", "the view has no sheet/ tree"),
+        ("", "no reason given"),
+        (" \n", "no reason given"),
+    ] {
+        let fault = InputFault { err: err.into() };
+        assert_eq!(fault.to_string(), text, "the text of a fault of {err:?}");
+        let source = std::error::Error::source(&fault).map(|e| e.to_string());
+        assert_eq!(source.as_deref(), Some(err), "the source of a fault of {err:?}");
     }
 }
