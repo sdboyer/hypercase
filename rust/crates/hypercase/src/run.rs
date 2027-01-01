@@ -5941,6 +5941,16 @@ mod tests {
                 "<alloc::string::String as core::convert::From<sheets::Cell>>::from",
                 true,
             ),
+            (
+                "<alloc::string::String as core::convert::From<alloc::boxed::Box<sheets::Cell>>>::from",
+                true,
+            ),
+            // A `Box` of the crate's type is the crate's own to the orphan
+            // rule, but std's blanket impls on it are spelled the same way.
+            (
+                "<alloc::boxed::Box<sheets::Cell> as core::fmt::Display>::fmt",
+                true,
+            ),
             // Wrong today: code of the standard library's run for the
             // crate's type, a trait's provided method or a blanket impl's,
             // reads as the crate's with v0 (hypercase#338).
