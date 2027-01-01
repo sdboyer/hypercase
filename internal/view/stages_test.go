@@ -682,7 +682,7 @@ func TestNavigate(t *testing.T) {
 			t.Errorf("given changes of a test in two languages, %s has the neighbours %q, want %q", address, got[address], want)
 		}
 	}
-	// Given changes where no case changed, no hypercase has a neighbour.
+	// Given changes where no Case changed, no hypercase has a neighbour.
 	m = grid()
 	m.Changes = &Changes{Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{{Archive: "testdata/sheet/x.txtar"}, {Archive: "testdata/sheet/y.txtar"}}}}, TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{order("a", false), order("b", false), order("c", false)}}}}
 	for address, n := range neighbours(m) {

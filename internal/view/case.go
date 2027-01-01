@@ -10,7 +10,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// A Matrix is the revision's cases, laid out as a page shows them.
+// A Matrix is the revision's base cases, laid out as a page shows them.
 // Down its side are inputs, archives' bases, grouped by their corpus's
 // type, in row groups; across its top are tests, every suite and morphism,
 // grouped by the type each consumes, in test groups. Both kinds of group
@@ -18,17 +18,17 @@ import (
 // test of one name is one test, which each language that has it runs, so a
 // test group's tests of one name are one test of the matrix.
 //
-// Where an input meets a test is a case: the hypercases the test ran on the
-// input's variants, in each language that runs it. A case holds only
-// its own hypercases. Each of its axes is in the matrix with every member: the
-// input's variants, the base included, with the perturbations that declined
-// the base, down the side; the test's variants across the top; and the
-// paths from the input's type to the test's, for each pair of a row group
-// and a test group. A member that is no hypercase of the case stands in it
-// with a reason: stopped, where the input stopped at a morphism on the
-// path, skipped by the test's probe, declined, missing, with no variant and
-// no recorded decline, or with no outcome. Each language's part of a
-// case is a Case of its own, of that language's test.
+// Where an input meets a test is a base case, which has no result: its
+// hypercases do, each the test in one language that runs it on one of the
+// input's variants. A base case holds only its own hypercases. Each of its axes
+// is in the matrix with every member: the input's variants, the base included,
+// with the perturbations that declined the base, down the side; the test's
+// variants across the top; and the paths from the input's type to the test's,
+// for each pair of a row group and a test group. A member that is no hypercase
+// of the base case stands in it with a reason: stopped, where the input stopped
+// at a morphism on the path, skipped by the test's probe, declined, missing,
+// with no variant and no recorded decline, or with no outcome. Each language's
+// part of a base case is a Case of its own, of that language's test.
 type Matrix struct {
 	// Order is every type node in morphism order: a topological order of
 	// the morphism graph, depth first from each type no morphism reaches,
@@ -50,13 +50,13 @@ type Matrix struct {
 	// Rows are the row groups: one for each corpus type, in morphism
 	// order, then one whose Type is "" for the corpora with no type.
 	Rows []RowGroup `json:"rows"`
-	// Expands are the axes some case expands, in the order
+	// Expands are the axes some Case expands, in the order
 	// AxisVariants, AxisPaths, AxisTestVariants: those a page can expand
 	// for every input or test at once.
 	Expands []string `json:"expands"`
 }
 
-// The axes of a case, as Case.Expands names them.
+// The axes of a Case, as Case.Expands names them.
 const (
 	// AxisVariants is the input's variants.
 	AxisVariants = "variants"
@@ -93,7 +93,7 @@ type MatrixTest struct {
 	// records a mutant, so each test has one: its base, the test itself,
 	// in each of its languages, named as the test is.
 	Variants []string `json:"variants"`
-	// Expands is AxisTestVariants where some case of the test expands
+	// Expands is AxisTestVariants where some Case of the test expands
 	// its variants, and empty otherwise, as for every test while each has
 	// one variant.
 	Expands []string `json:"expands"`
@@ -119,7 +119,7 @@ type RowGroup struct {
 }
 
 // A Reach is what a row group's type reaches of one test group's: the
-// path axis of every case of the pair.
+// path axis of every Case of the pair.
 type Reach struct {
 	// ByType records that the row group's type is the test group's, or a
 	// chain of morphisms goes from the one to the other, or the test
@@ -138,7 +138,7 @@ type Reach struct {
 }
 
 // An Input is one archive's base, with its variant axis and its
-// cases.
+// Cases.
 type Input struct {
 	Corpus string `json:"corpus"`
 	// Archive is the archive's path, and Name its name. Address is the
@@ -157,7 +157,7 @@ type Input struct {
 	Variants []Variant `json:"variants"`
 	// Cases are one for each of the matrix's tests, in its order.
 	Cases []Case `json:"cases"`
-	// Expands are the input's axes that some case of it expands:
+	// Expands are the input's axes that some Case of it expands:
 	// AxisVariants and AxisPaths, in that order.
 	Expands []string `json:"expands"`
 }
@@ -250,9 +250,9 @@ const (
 	NotRun = "corpus"
 )
 
-// The marks of a case, from its own hypercases alone.
+// The marks of a Case, from its own hypercases alone.
 const (
-	// MarkFailed is a case with a hypercase the run fails as committed
+	// MarkFailed is a Case with a hypercase the run fails as committed
 	// (Hypercase.Fails): its test failed or panicked on it, and no gap
 	// marks it; its outcome says skipped under a test with no probe,
 	// whether or not a gap marks it; or a gap marks it and its
@@ -265,9 +265,9 @@ const (
 	MarkPassed = "passed"
 )
 
-// A variant's standing in a case.
+// A variant's standing in a Case.
 const (
-	// StandHypercase is a variant the test ran: a hypercase of the case.
+	// StandHypercase is a variant the test ran: a hypercase of the Case.
 	StandHypercase = "hypercase"
 	// StandNA is one the test's probe skipped: reached, and not for the
 	// test. One whose outcome says skipped under a test with no probe is a
@@ -290,7 +290,7 @@ const (
 	// StandUnrecorded is a perturbation with no variant and no recorded
 	// decline, as Variant.Unrecorded says.
 	StandUnrecorded = "unrecorded"
-	// StandUnreached is any member of a case whose corpus doesn't
+	// StandUnreached is any member of a Case whose corpus doesn't
 	// reach its test.
 	StandUnreached = "unreached"
 	// StandNone is a member where no hypercase exists at a revision: the
@@ -299,7 +299,8 @@ const (
 	StandNone = "none"
 )
 
-// A Case is where one input meets one test.
+// A Case is where one input meets one language's test: that language's
+// part of a base case.
 type Case struct {
 	Test string `json:"test"`
 	// Unreached is why the input's corpus doesn't reach the test, ByType or
@@ -310,7 +311,7 @@ type Case struct {
 	// first: none where the test doesn't run over the corpus, and nil where
 	// it does and records no path from it.
 	Paths []Path `json:"paths"`
-	// Members are each variant's standing in the case, in the order of
+	// Members are each variant's standing in the Case, in the order of
 	// the input's Variants, under the test's one variant: nil for a variant
 	// another language's perturbation makes, or would make, which no test of
 	// the test's language runs on.
@@ -325,17 +326,17 @@ type Case struct {
 	Failed     int    `json:"failed"`
 	Gaps       int    `json:"gaps"`
 	// Standing and Reason are, where the test reaches the input and the
-	// case has no hypercase, the standing and the reason every member of a
+	// Case has no hypercase, the standing and the reason every member of a
 	// variant that exists has, when they all have the same ones, which a
-	// page words the case by; otherwise "".
+	// page words the Case by; otherwise "".
 	Standing string `json:"standing,omitempty"`
 	Reason   string `json:"reason,omitempty"`
-	// Key is the case's merge key, as Member.Key is a member's: where
+	// Key is the Case's merge key, as Member.Key is a member's: where
 	// it has no hypercase, the key every member of a variant that exists has,
-	// when they all have the same one; otherwise "". So a case whose
+	// when they all have the same one; otherwise "". So a Case whose
 	// variants a page opens has none, though it may have a Standing.
 	Key string `json:"key,omitempty"`
-	// Expands are the case's axes that have more than one member, in
+	// Expands are the Case's axes that have more than one member, in
 	// the order AxisVariants, AxisPaths, AxisTestVariants: those a page
 	// can expand it along. An axis of one member, as each test's variants
 	// and a corpus type's one path to a test, or of none, as paths no
@@ -343,7 +344,7 @@ type Case struct {
 	Expands []string `json:"expands"`
 }
 
-// A Member is one variant's standing in a case.
+// A Member is one variant's standing in a Case.
 type Member struct {
 	// Standing is one of StandHypercase, StandNA, StandStopped, StandNoOutcome,
 	// StandDeclined, StandMissing, StandUnrecorded and StandUnreached.
@@ -466,14 +467,14 @@ func NewMatrix(m *Model) *Matrix {
 	return mx
 }
 
-// axes are the axes of a case, in their order.
+// axes are the axes of a Case, in their order.
 var axes = []string{AxisVariants, AxisPaths, AxisTestVariants}
 
-// expand records the axes each case expands, those with more than one
+// expand records the axes each Case expands, those with more than one
 // member, and from them those each input, each test and the matrix expand.
 func (mx *Matrix) expand() {
 	type at struct{ g, t int } // a test's test group, and its place in it
-	var tests []at             // a case's test, by its place in Tests
+	var tests []at             // a Case's test, by its place in Tests
 	for gi, cg := range mx.TestGroups {
 		for ti, mt := range cg.Tests {
 			for range mt.Langs {

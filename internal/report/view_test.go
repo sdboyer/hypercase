@@ -1300,8 +1300,8 @@ func TestNoProbeAgrees(t *testing.T) {
 
 // TestViewClosedGap: a gap on a hypercase whose test passed is closed,
 // which the run fails until the gap is removed, so the hypercase
-// is closed, fails and is no known gap, and its case is marked
-// failed; so does a hypercase that says skipped under a test with no probe,
+// is closed, fails and is no known gap, and its Case is marked failed; so does
+// a hypercase that says skipped under a test with no probe,
 // which the run runs, with a gap or without, though it isn't
 // closed; a gap on a hypercase whose test failed makes it a known gap.
 // The report's matrix has the same known gaps.

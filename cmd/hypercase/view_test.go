@@ -269,9 +269,9 @@ func TestViewWorkingTree(t *testing.T) {
 	}
 }
 
-// TestViewBase: with --base, the model holds what changed in each
-// case since that revision, naming it: an input only the working tree
-// has gives its case a hypercase that appears, and is its row group's one
+// TestViewBase: with --base, the model holds what changed in each Case since
+// that revision, naming it: an input only the working tree
+// has gives its Case a hypercase that appears, and is its row group's one
 // changed input, first. Without --base, the model
 // holds no changes, and the page's title names one revision.
 func TestViewBase(t *testing.T) {

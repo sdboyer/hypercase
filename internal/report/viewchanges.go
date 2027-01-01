@@ -11,7 +11,7 @@ import (
 
 // viewChanges returns what changed from bs, the base's snapshot, to hs,
 // the head's, as the view's model has it: the hypercases' changes as the
-// report ranks them, each placed in its case by view.Compare, the
+// report ranks them, each placed in its Case by view.Compare, the
 // corpus checks' findings changes and the base's problems, as its model
 // gives them. bm and hm are the two snapshots' models.
 func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Changes {

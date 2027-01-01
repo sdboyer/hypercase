@@ -13,7 +13,7 @@ import (
 )
 
 // TestViewRanks: with --base, each hypercase the report ranks, in each of
-// TestRanks's table entries, is a member of its case whose first kind is the
+// TestRanks's table entries, is a member of its Case whose first kind is the
 // hypercase's rank and whose files are the hypercase's, and no member takes a rank
 // the report gives no hypercase.
 func TestViewRanks(t *testing.T) {
@@ -81,7 +81,7 @@ func TestViewBaseUnregistered(t *testing.T) {
 	fails(t, g, "", 1, []string{"view", "--base", c[0], "--rev", c[2]}, "hypercase view: no registry in testdata/hypercase/ names a directory from . upward as its corpus root, at "+c[0]+" or at "+c[2]+".\nName the corpus root with --root, relative to the current directory, or run the view inside one.\n")
 }
 
-// memberAt returns a model's change of a variant in a case, or nil.
+// memberAt returns a model's change of a variant in a Case, or nil.
 func memberAt(m *view.Model, archive, test, variant string) *view.MemberChange {
 	for _, h := range m.Changes.Cases {
 		if h.Archive != archive || h.Test != test {

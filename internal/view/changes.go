@@ -10,7 +10,7 @@ import (
 // Changes are what changed between a base revision and the model's, the
 // head: the page's subject, where a view is asked for two revisions.
 //
-// A case changed where one of its members did: a variant whose hypercase
+// A Case changed where one of its members did: a variant whose hypercase
 // the report ranks, whose gap or declined section changed, or whose
 // standing changed where no hypercase records it. Each member's change has
 // kinds, in Kinds' order, and a mark, which says how its hypercase stands at
@@ -30,11 +30,11 @@ type Changes struct {
 	// apart, by significance, ties in the head's order of row groups,
 	// inputs and tests, then those only the base has, in its.
 	Cases []CaseChange `json:"cases"`
-	// Marks count the cases with a change of each mark, an input's and a
+	// Marks count the base cases with a change of each mark, an input's and a
 	// test's once, whichever of the test's languages changed, by their
 	// most significant member's mark, in ChangeMarks' order; Kinds count
 	// the variants with a change of each kind, each once, whichever
-	// cases it changed in, in Kinds' order. Each leaves out a mark or
+	// Cases it changed in, in Kinds' order. Each leaves out a mark or
 	// a kind with none.
 	Marks []MarkCount `json:"marks"`
 	Kinds []KindCount `json:"kinds"`
@@ -56,7 +56,7 @@ type Changes struct {
 	// Types are the type nodes only the base has, by ID, which the base's
 	// row groups and test groups name.
 	Types []Type `json:"types"`
-	// Rows and Columns are how a page lays the cases out: the row
+	// Rows and Columns are how a page lays the base cases out: the row
 	// groups, and the groups of tests, those with a change first, by
 	// significance, then the rest, in the head's order; and in each, its
 	// inputs, or its tests, likewise. Unchanged and Unreached count the
@@ -104,7 +104,7 @@ var Kinds = []string{KindOutcome, KindDisappeared, KindBytes, KindRanges, KindAp
 // ChangeMarks are the marks of a change, in order of significance.
 var ChangeMarks = []string{MarkFailed, MarkGap, MarkPassed}
 
-// A CaseChange is one case's changes.
+// A CaseChange is one Case's changes.
 type CaseChange struct {
 	Corpus  string `json:"corpus"`
 	Archive string `json:"archive"`
@@ -134,7 +134,7 @@ type KindCount struct {
 	N    int    `json:"n"`
 }
 
-// A MarkCount is how many cases have a change of one mark.
+// A MarkCount is how many base cases have a change of one mark.
 type MarkCount struct {
 	Mark string `json:"mark"`
 	N    int    `json:"n"`
@@ -200,9 +200,9 @@ type InputOrder struct {
 	// with none.
 	Mark string `json:"mark,omitempty"`
 	Kind string `json:"kind,omitempty"`
-	// Variants are its variants that changed in some case of it, by
+	// Variants are its variants that changed in some Case of it, by
 	// input, by significance: each by its most significant change in any
-	// case of the input, ties in its order of variants, then the
+	// Case of the input, ties in its order of variants, then the
 	// base's order of those only the base has. Unchanged and Unreached
 	// count the variants of its rows of variants with none that changed,
 	// as rowKey groups its variants and those only the base has, which a
@@ -269,21 +269,21 @@ type Unchanged struct {
 
 // Unreached counts the inputs and the tests at both revisions with no change
 // that the change doesn't reach. A test reaches an input at a revision where
-// their case there is reached, its Unreached empty, in any of the test's
+// their Case there is reached, its Unreached empty, in any of the test's
 // languages, and a test with a change is one with a change in any of its
-// languages. Where some case changed, an input is unreached where no test
+// languages. Where some Case changed, an input is unreached where no test
 // with a change reaches it at either revision, and a test where it reaches no
 // input with a change at either revision; an input's variant in a row of
 // variants with none that changed, which InputOrder.Unreached counts, is
 // unreached where no test with a change reaches its input at a revision that
-// has the variant. Where no case changed, nothing is unreached: there is
+// has the variant. Where no Case changed, nothing is unreached: there is
 // no change for it to be outside of.
 type Unreached struct {
 	Inputs int `json:"inputs"`
 	Tests  int `json:"tests"`
 }
 
-// A MemberChange is one variant of a case that changed.
+// A MemberChange is one variant of a Case that changed.
 type MemberChange struct {
 	// Input is the variant, by Variant.Input, and Kind, Name and Lang its
 	// kind, name and language, as Variant gives them, from whichever
@@ -458,7 +458,7 @@ type FindingsChange struct {
 	Appeared    []string `json:"appeared"`
 }
 
-// A side is one revision's case, its input and the model's rows and
+// A side is one revision's Case, its input and the model's rows and
 // sections, for Compare.
 type side struct {
 	input *Input
@@ -469,7 +469,7 @@ type side struct {
 
 // Compare returns what changed in head since base. hypercases are the report's
 // changes of the hypercases between the two, which say how each hypercase's outcome
-// and files changed. A case whose corpus doesn't reach its test is
+// and files changed. A Case whose corpus doesn't reach its test has
 // no hypercase there.
 func Compare(base, head *Model, hypercases []HypercaseChange) *Changes {
 	ch := &Changes{
@@ -671,7 +671,7 @@ type matrixTest struct{ typ, name string }
 
 // reachedAt is which tests reach which inputs at each revision, the base's
 // then the head's: the revision's inputs, by archive, and each pair of an
-// archive and a test whose case is reached there.
+// archive and a test whose Case is reached there.
 type reachedAt struct {
 	inputs [2]map[string]*Input
 	pairs  [2]map[[2]string]bool
@@ -688,20 +688,20 @@ func (r reachedAt) reaches(archive, test, variant string) bool {
 	return false
 }
 
-// count counts the cases with a change of each mark, each input's and
+// count counts the base cases with a change of each mark, each input's and
 // test's once, by its most significant change in any of the test's
 // languages, and the variants with a change of each kind, each once. of
 // gives each language's test its test of the matrix.
 func (ch *Changes) count(of map[string]matrixTest) {
 	marks, kinds := map[string]int{}, map[string]int{}
-	type kase struct {
+	type baseCase struct {
 		archive string
 		test    matrixTest
 	}
-	best := map[kase]rank{}      // each case's most significant change
+	best := map[baseCase]rank{}  // each base case's most significant change
 	seen := map[[3]string]bool{} // a kind, an archive and a variant
 	for _, cc := range ch.Cases {
-		k := kase{cc.Archive, of[cc.Test]}
+		k := baseCase{cc.Archive, of[cc.Test]}
 		r := significance(cc.Mark, cc.Kind)
 		if old, ok := best[k]; ok {
 			r = least(old, r)
@@ -768,7 +768,7 @@ func (r rank) words() (mark, kind string) {
 	return ChangeMarks[r.mark], Kinds[r.kind]
 }
 
-// summarize records a case's most significant change, how many of
+// summarize records a Case's most significant change, how many of
 // its members changed in each kind, and its tally of hypercases.
 func (cc *CaseChange) summarize() {
 	best := noRank
@@ -808,7 +808,7 @@ func (cc *CaseChange) summarize() {
 // its languages. It also counts the inputs and the tests at both revisions with
 // no change, and the variants of each input's rows of variants with none, each
 // unchanged or unreached, as Unreached says. hm is the head's matrix, ra which
-// tests reach which inputs, and the cases are in their order.
+// tests reach which inputs, and the Cases are in their order.
 func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 	inputRank, testRank := map[string]rank{}, map[string]rank{}
 	changed := map[string]map[string]rank{} // an archive → its variants that changed, each with its most significant change
@@ -857,7 +857,7 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 		}
 	}
 	// reachedBy reports whether a test with a change reaches an archive's
-	// input in any of its languages, or whether no case changed. Where
+	// input in any of its languages, or whether no Case changed. Where
 	// v isn't nil, the test reaches it at a revision that has the variant
 	// v, and runs on it: a perturbation's variant, only in the
 	// perturbation's language.
@@ -873,7 +873,7 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt, of map[string]matrixTest) {
 		})
 	}
 	// reachesChanged reports whether a test reaches an input with a change,
-	// or whether no case changed.
+	// or whether no Case changed.
 	reachesChanged := func(test string) bool {
 		if len(ch.Cases) == 0 {
 			return true
@@ -1089,7 +1089,7 @@ func standingOf(s side, variant, test string) (string, *Hypercase) {
 	return standing, nil
 }
 
-// memberChange returns what changed of one variant of a case, by
+// memberChange returns what changed of one variant of a Case, by
 // its address, and whether anything did, of the test of the given name, as
 // the model writes it, and ID. hypercases are the report's changes, by input and
 // test.
@@ -1149,10 +1149,10 @@ func memberChange(id archive.HypercaseID, test string, testID archive.TestID, b,
 	}
 	// A perturbation with no recorded decline may have declined the base,
 	// so against it, every standing of a perturbation that made no variant
-	// is the same. One that made no variant in a case the other
+	// is the same. One that made no variant in a Case the other
 	// revision doesn't have, of an input it doesn't have or under a test
 	// it doesn't reach, is no hypercase at either, so it changed no standing
-	// either. One that the other revision's case has no variant of, a
+	// either. One that the other revision's Case has no variant of, a
 	// perturbation added or removed there, changed its standing. A
 	// standing that a hypercase records changes with the hypercase, which the report
 	// ranks.

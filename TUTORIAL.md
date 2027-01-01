@@ -198,7 +198,7 @@ hypercase stores each **input** in a single
 The files under `testdata/sheet/` form the **corpus** `sheet`.
 
 The table loop becomes a hypercase **test** (`hypercase.Suite`), which runs on
-every input in its corpus. An input and a test name a **case**. The test's
+every input in its corpus. An input and a test name a **base case**. The test's
 result on the input, in Go, is a **hypercase**.
 The test receives the input as an `fs.FS` and a `*hypercase.T`, which wraps
 `testing.TB` and writes the hypercase's output files. See `evaluate_test.go`:

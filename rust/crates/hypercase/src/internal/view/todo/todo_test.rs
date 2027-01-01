@@ -645,7 +645,7 @@ fn test_todo_missing_takes() {
     }
 }
 
-/// Go: TestTodoUnreached. A hypercase of a case whose corpus doesn't reach
+/// Go: TestTodoUnreached. A hypercase of a Case whose corpus doesn't reach
 /// its test is in no list, though it failed, as the matrix counts it in
 /// none.
 #[test]

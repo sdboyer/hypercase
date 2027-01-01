@@ -18,7 +18,7 @@ use crate::internal::{base64, json};
 #[cfg(test)]
 pub(crate) mod case_test;
 
-/// The revision's cases, laid out as a page shows them. Down its side
+/// The revision's base cases, laid out as a page shows them. Down its side
 /// are inputs, archives' bases, grouped by their corpus's type, in row
 /// groups; across its top are tests, every suite and morphism, grouped by
 /// the type each consumes, in test groups. Both kinds of group are in
@@ -26,18 +26,18 @@ pub(crate) mod case_test;
 /// one name is one test, which each language that has it runs, so a test
 /// group's tests of one name are one test of the matrix.
 ///
-/// Where an input meets a test is a case: the hypercases the test ran on
-/// the input's variants, in each language that runs it. A case has
-/// only its own hypercases. Each of its axes is in the matrix with every member:
-/// the input's variants, the base included, with the perturbations that
-/// declined the base, down the side; the test's variants across the top;
-/// and the paths from the input's type to the test's, for each pair of a
-/// row group and a test group. A member that is no hypercase of the case
-/// stands in it with a reason: stopped, where the input stopped at a
-/// morphism on the path, skipped by the test's probe, declined, missing,
-/// with no variant and no recorded decline, or with no outcome. Each
-/// language's part of a case is a [`Case`] of its own, of that
-/// language's test.
+/// Where an input meets a test is a base case, which has no result: its
+/// hypercases do, each the test in one language that runs it on one of the
+/// input's variants. A base case has only its own hypercases. Each of its axes
+/// is in the matrix with every member: the input's variants, the base included,
+/// with the perturbations that declined the base, down the side; the test's
+/// variants across the top; and the paths from the input's type to the test's,
+/// for each pair of a row group and a test group. A member that is no hypercase
+/// of the base case stands in it with a reason: stopped, where the input
+/// stopped at a morphism on the path, skipped by the test's probe, declined,
+/// missing, with no variant and no recorded decline, or with no outcome. Each
+/// language's part of a base case is a [`Case`] of its own, of that language's
+/// test.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Matrix {
@@ -61,18 +61,18 @@ pub struct Matrix {
     /// The row groups: one for each corpus type, in morphism order, then
     /// one whose type is empty for the corpora with no type.
     pub rows: Vec<RowGroup>,
-    /// The axes some case expands, in the order [`AXIS_VARIANTS`],
+    /// The axes some [`Case`] expands, in the order [`AXIS_VARIANTS`],
     /// [`AXIS_PATHS`], [`AXIS_TEST_VARIANTS`]: those a page can expand for
     /// every input or test at once.
     pub expands: Vec<String>,
 }
 
-/// The axis of a case that is the input's variants. Go: AxisVariants.
+/// The axis of a [`Case`] that is the input's variants. Go: AxisVariants.
 pub const AXIS_VARIANTS: &str = "variants";
-/// The axis of a case that is the paths from the input's type to the
+/// The axis of a [`Case`] that is the paths from the input's type to the
 /// test's: its row group's reach of the test's test group. Go: AxisPaths.
 pub const AXIS_PATHS: &str = "paths";
-/// The axis of a case that is the test's variants. Go:
+/// The axis of a [`Case`] that is the test's variants. Go:
 /// AxisTestVariants.
 pub const AXIS_TEST_VARIANTS: &str = "testVariants";
 
@@ -106,7 +106,7 @@ pub struct MatrixTest {
     /// mutant, so each test has one: its base, the test itself, in each of
     /// its languages, named as the test is.
     pub variants: Vec<String>,
-    /// [`AXIS_TEST_VARIANTS`] where some case of the test expands its
+    /// [`AXIS_TEST_VARIANTS`] where some [`Case`] of the test expands its
     /// variants, and empty otherwise, as for every test while each has one
     /// variant.
     pub expands: Vec<String>,
@@ -136,7 +136,7 @@ pub struct RowGroup {
 }
 
 /// What a row group's type reaches of one test group's: the path axis of
-/// every case of the pair.
+/// every [`Case`] of the pair.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Reach {
@@ -156,7 +156,7 @@ pub struct Reach {
     pub paths: Option<Vec<Vec<String>>>,
 }
 
-/// One archive's base, with its variant axis and its cases.
+/// One archive's base, with its variant axis and its [`Case`]s.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Input {
@@ -179,7 +179,7 @@ pub struct Input {
     pub variants: Vec<Variant>,
     /// One for each of the matrix's tests, in its order.
     pub cases: Vec<Case>,
-    /// The input's axes that some case of it expands: [`AXIS_VARIANTS`]
+    /// The input's axes that some [`Case`] of it expands: [`AXIS_VARIANTS`]
     /// and [`AXIS_PATHS`], in that order.
     pub expands: Vec<String>,
 }
@@ -284,19 +284,19 @@ pub const BY_TYPE: &str = "type";
 /// exists, and the corpus's other inputs aren't. Go: NotRun.
 pub const NOT_RUN: &str = "corpus";
 
-/// The mark of a case with a hypercase the run fails as committed
+/// The mark of a [`Case`] with a hypercase the run fails as committed
 /// ([`Hypercase::fails`]): its test failed or panicked on it, and no gap
 /// marks it; its outcome says skipped under a test with no probe, whether
 /// or not a gap marks it; or a gap marks it and its test
 /// passed, a gap that is closed. Go: MarkFailed.
 pub const MARK_FAILED: &str = "failed";
-/// The mark of a case with no such hypercase and some known gap: a hypercase
+/// The mark of a [`Case`] with no such hypercase and some known gap: a hypercase
 /// whose test fails and that a gap marks. Go: MarkGap.
 pub const MARK_GAP: &str = "gap";
-/// The mark of a case whose every hypercase passed. Go: MarkPassed.
+/// The mark of a [`Case`] whose every hypercase passed. Go: MarkPassed.
 pub const MARK_PASSED: &str = "passed";
 
-/// The standing of a variant the test ran: a hypercase of the case. Go:
+/// The standing of a variant the test ran: a hypercase of the [`Case`]. Go:
 /// StandHypercase.
 pub const STAND_HYPERCASE: &str = "hypercase";
 /// The standing of a variant the test's probe skipped: reached, and not for
@@ -322,7 +322,7 @@ pub const STAND_MISSING: &str = "missing";
 /// The standing of a perturbation with no variant and no recorded decline,
 /// as [`Variant::unrecorded`] says. Go: StandUnrecorded.
 pub const STAND_UNRECORDED: &str = "unrecorded";
-/// The standing of any member of a case whose corpus doesn't reach its
+/// The standing of any member of a [`Case`] whose corpus doesn't reach its
 /// test. Go: StandUnreached.
 pub const STAND_UNREACHED: &str = "unreached";
 /// The standing of a member where no hypercase exists at a revision: the
@@ -330,7 +330,8 @@ pub const STAND_UNREACHED: &str = "unreached";
 /// doesn't reach the test there. Only changes use it. Go: StandNone.
 pub const STAND_NONE: &str = "none";
 
-/// Where one input meets one test.
+/// Where one input meets one language's test: that language's part of a
+/// base case.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Case {
@@ -344,7 +345,7 @@ pub struct Case {
     /// where the test doesn't run over the corpus, and `None` where it does
     /// and records no path from it.
     pub paths: Option<Vec<Path>>,
-    /// Each variant's standing in the case, in the order of the
+    /// Each variant's standing in the [`Case`], in the order of the
     /// input's variants, under the test's one variant: `None` for a variant
     /// another language's perturbation makes, or would make, which no test
     /// of the test's language runs on.
@@ -360,22 +361,22 @@ pub struct Case {
     pub failed: usize,
     /// How many hypercases are known gaps.
     pub gaps: usize,
-    /// Where the test reaches the input and the case has no hypercase, the
+    /// Where the test reaches the input and the [`Case`] has no hypercase, the
     /// standing every member of a variant that exists has, when they all
-    /// have the same standing and reason, which a page words the case
+    /// have the same standing and reason, which a page words the [`Case`]
     /// by; otherwise empty.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub standing: String,
     /// The reason that goes with `standing`, as `standing` says.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reason: String,
-    /// The case's merge key, as [`Member::key`] is a member's: where
+    /// The [`Case`]'s merge key, as [`Member::key`] is a member's: where
     /// it has no hypercase, the key every member of a variant that exists has,
-    /// when they all have the same one; otherwise empty. So a case
+    /// when they all have the same one; otherwise empty. So a [`Case`]
     /// whose variants a page opens has none, though it may have a standing.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub key: String,
-    /// The case's axes that have more than one member, in the order
+    /// The [`Case`]'s axes that have more than one member, in the order
     /// [`AXIS_VARIANTS`], [`AXIS_PATHS`], [`AXIS_TEST_VARIANTS`]: those a page
     /// can expand it along. An axis of one member, as each test's variants
     /// and a corpus type's one path to a test, or of none, as paths no
@@ -383,7 +384,7 @@ pub struct Case {
     pub expands: Vec<String>,
 }
 
-/// One variant's standing in a case.
+/// One variant's standing in a [`Case`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Member {
@@ -532,15 +533,15 @@ pub fn new_matrix(m: &Model) -> Matrix {
     mx
 }
 
-/// The axes of a case, in their order. Go: axes.
+/// The axes of a [`Case`], in their order. Go: axes.
 const AXES: [&str; 3] = [AXIS_VARIANTS, AXIS_PATHS, AXIS_TEST_VARIANTS];
 
 impl Matrix {
-    /// Records the axes each case expands, those with more than one
+    /// Records the axes each [`Case`] expands, those with more than one
     /// member, and from them those each input, each test and the matrix
     /// expand. Go: Matrix.expand.
     fn expand(&mut self) {
-        // A case's test, by its place in the matrix's tests: its test
+        // A Case's test, by its place in the matrix's tests: its test
         // group, and its place in it.
         let mut tests = Vec::new();
         for (gi, cg) in self.test_groups.iter().enumerate() {

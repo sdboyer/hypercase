@@ -720,7 +720,7 @@ func rewriteToy(t *testing.T, g *gittest.Repo, reg func(l string, r *registry.Re
 // langs out of langsToy's repository g: out of the language's registries,
 // out of each archive's files, with its variants', and out of each
 // cross-check's findings, as the updates would write them. Taken out of
-// both languages, it leaves each test's case of an input that has no
+// both languages, it leaves each test's base case of an input that has no
 // hand-written variant one member, the input itself.
 func withoutPerturbations(t *testing.T, g *gittest.Repo, langs ...string) {
 	t.Helper()

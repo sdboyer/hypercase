@@ -40,7 +40,7 @@ func TestViewKinds(t *testing.T) {
 }
 
 // TestViewChanges: a view's changes have the report's change of each
-// hypercase, in the member of its case, its file with the section that
+// hypercase, in the member of its Case, its file with the section that
 // contains it, its diff and its input lines; a known gap the change closes,
 // which the report shows none of (#51), as the member's; the base's
 // problems; and the findings changes.
@@ -72,7 +72,7 @@ func TestViewChanges(t *testing.T) {
 	b := at("b", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n", "")
 	links := b.linker()
 	ch := viewChanges(a, b, newModel(a, links), newModel(b, links), links)
-	// stray, which only the base has, is a case too, after negative's.
+	// stray, which only the base has, is a Case too, after negative's.
 	if len(ch.Cases) != 2 || ch.Cases[0].Archive != "testdata/sheet/negative.txtar" || len(ch.Cases[0].Members) != 1 {
 		t.Fatalf("cases %+v, want negative × parse's, then stray's", ch.Cases)
 	}

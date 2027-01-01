@@ -21,7 +21,7 @@ import (
 //   - TodoApprove, given Changes: every other hypercase that changed;
 //   - TodoGaps: every other known gap.
 //
-// No list has a member of a case whose corpus doesn't reach its test
+// No list has a member of a Case whose corpus doesn't reach its test
 // (StandUnreached), which the matrix counts in none. A page shows them in
 // Lists' order, which puts TodoApprove first.
 type Todo struct {
@@ -95,7 +95,7 @@ type TodoList struct {
 
 // A TodoGroup is hypercases of one list that share what the list groups them
 // by, in the head's matrix's order, or, in TodoApprove, in the order of
-// Changes' cases.
+// Changes' Cases.
 type TodoGroup struct {
 	// Kind is the group's: in TodoApprove, its hypercases' kind of change; in
 	// TodoFailed, their outcome's state; in TodoNoOutcome,
@@ -153,9 +153,9 @@ type TodoHypercase struct {
 	// their groups and hypercases, each "" at the end.
 	Prev string `json:"prev,omitempty"`
 	Next string `json:"next,omitempty"`
-	// Standing is its standing in its case at the head, as
+	// Standing is its standing in its Case at the head, as
 	// Member.Standing gives it, or StandNone where the head lacks the
-	// hypercase's variant or its case, as for a variant a gap marks, which
+	// hypercase's variant or its Case, as for a variant a gap marks, which
 	// is in none.
 	Standing string `json:"standing"`
 	// Where is, in TodoMisplaced, where its gap is, as the loader's
@@ -338,7 +338,7 @@ func (t *todoer) add(kind, group string, issue *Segment, tc TodoHypercase) {
 }
 
 // newHypercase returns the to-do hypercase of an input's variant and a test, its
-// member in their case.
+// member in their Case.
 func (t *todoer) newHypercase(in *Input, vi int, test string, mb Member) TodoHypercase {
 	v := in.Variants[vi]
 	tc := TodoHypercase{Archive: in.Archive, Name: in.Address, Input: v.Input, id: v.id, Kind: v.Kind, Variant: v.Name, Lang: v.Lang, Test: test, Standing: mb.Standing}
@@ -350,7 +350,7 @@ func (t *todoer) newHypercase(in *Input, vi int, test string, mb Member) TodoHyp
 	return tc
 }
 
-// changedHypercase returns the to-do hypercase of a case's member that changed.
+// changedHypercase returns the to-do hypercase of a Case's member that changed.
 func (t *todoer) changedHypercase(cc CaseChange, mc MemberChange) TodoHypercase {
 	tc := TodoHypercase{Archive: cc.Archive, Name: t.names[cc.Archive], Input: mc.Input, id: mc.id, Kind: mc.Kind, Variant: mc.Name, Lang: mc.Lang, Test: cc.Test, Standing: mc.To}
 	// A page opens a change whether the head has its hypercase or only the

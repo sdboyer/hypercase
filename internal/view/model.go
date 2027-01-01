@@ -51,11 +51,11 @@ type Model struct {
 	// Archives are the archives of the corpora, by path, each with its
 	// sections, which hypercases' files, inputs and ranges name.
 	Archives []Archive `json:"archives"`
-	// Matrix is the corpora's cases, derived from the rest of the
+	// Matrix is the corpora's base cases, derived from the rest of the
 	// model by NewMatrix.
 	Matrix *Matrix `json:"matrix"`
-	// Changes are what changed in the cases since a base revision,
-	// for a view asked to compare two, and nil for one that isn't.
+	// Changes are what changed since a base revision, for a view asked to
+	// compare two, and nil for one that isn't.
 	Changes *Changes `json:"changes,omitempty"`
 	// Todo is what a person has to do about the revision, or about the
 	// change since the base, which a page shows a switch away from its

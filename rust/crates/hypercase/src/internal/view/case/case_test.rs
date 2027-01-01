@@ -512,14 +512,14 @@ pub(crate) fn input(m: &Matrix, archive: &str) -> Input {
     panic!("no input of {archive}");
 }
 
-/// An input's case under a test. Go: kase.
+/// An input's Case under a test. Go: kase.
 pub(crate) fn kase(m: &Matrix, archive: &str, test: &str) -> Case {
     let input = input(m, archive);
     let i = m.tests.iter().position(|t| t == test);
     match i {
         Some(i) if input.cases.len() == m.tests.len() => input.cases[i].clone(),
         _ => panic!(
-            "{archive} has {} cases, and the matrix {} tests, {test} among them at {i:?}",
+            "{archive} has {} Cases, and the matrix {} tests, {test} among them at {i:?}",
             input.cases.len(),
             m.tests.len()
         ),
@@ -672,7 +672,7 @@ fn test_new_matrix_order_cycle() {
 }
 
 /// Go: TestNewMatrixReach. Each row group's reach of each test group, the
-/// path axis of its cases: whether its type reaches the group's, and
+/// path axis of its Cases: whether its type reaches the group's, and
 /// the distinct paths the group's tests record from its corpora, none where
 /// no test runs over them.
 #[test]
@@ -1141,7 +1141,7 @@ fn test_new_matrix_own_variants() {
         );
     }
     // The JSON writes no member as null, as Go's does.
-    let data = json::marshal(&kase(&mx, EMPTY_A, "format/rust")).expect("a case encodes");
+    let data = json::marshal(&kase(&mx, EMPTY_A, "format/rust")).expect("a Case encodes");
     assert_eq!(
         String::from_utf8(data).expect("JSON is UTF-8"),
         r#"{"test":"format/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"hypercases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}"#,
@@ -1303,7 +1303,7 @@ fn test_new_matrix_two_paths() {
     assert!(seen, "no Sheet row group");
 }
 
-/// The axes each input and each of its cases expands, as `input` and
+/// The axes each input and each of its Cases expands, as `input` and
 /// `input × test`, each test's, as `test`, and the matrix's, as the empty
 /// string. Go: expandsOf.
 fn expands_of(m: &Matrix) -> BTreeMap<String, Vec<String>> {
@@ -1327,12 +1327,12 @@ fn expands_of(m: &Matrix) -> BTreeMap<String, Vec<String>> {
     out
 }
 
-/// Go: TestNewMatrixExpands. A case expands only its axes with more
+/// Go: TestNewMatrixExpands. A Case expands only its axes with more
 /// than one member: the variants of an input that has more than its base,
 /// the paths where its row group's type has more than one to the test's
 /// test group, and the variants of a test that has more than itself. An
-/// input expands what one of its cases does, a test its variants where
-/// one of its cases does, and the matrix each axis one case does;
+/// input expands what one of its Cases does, a test its variants where one of
+/// its Cases does, and the matrix each axis one Case does;
 /// so an axis of one member everywhere expands nowhere.
 #[test]
 fn test_new_matrix_expands() {
@@ -1424,7 +1424,7 @@ fn test_new_matrix_expands() {
 
 /// Go: TestNewMatrixNoPaths. Where no test records paths, no reach of a
 /// test group whose tests run over the row group's corpora has paths, nor
-/// any case; a reach of a group none of whose tests runs over them has
+/// any Case; a reach of a group none of whose tests runs over them has
 /// none.
 #[test]
 fn test_new_matrix_no_paths() {
@@ -1689,12 +1689,12 @@ fn opens(standing: &str, reason: &str) -> Option<Member> {
     })
 }
 
-/// A case's member of its input's ith variant, which it has.
+/// A Case's member of its input's ith variant, which it has.
 fn nth_member(h: &Case, i: usize) -> &Member {
     h.members[i].as_ref().expect("a member of the variant")
 }
 
-/// Go: TestNewMatrixCases. Each case has a member for each
+/// Go: TestNewMatrixCases. Each Case has a member for each
 /// variant of its input: a hypercase, or why it is none, stopped at a morphism,
 /// skipped by the probe, declined, with no outcome, or unreached, by type or
 /// because the test doesn't run over the corpus; with the hypercases counted and
@@ -1702,7 +1702,7 @@ fn nth_member(h: &Case, i: usize) -> &Member {
 /// text of the gap that marks it; and each but a hypercase and an n/a,
 /// which a page opens, with a key of its standing and reason, so two
 /// perturbations that declined the base for one reason share one; a hypercase
-/// whose test failed or panicked marks its case failed.
+/// whose test failed or panicked marks its Case failed.
 #[test]
 fn test_new_matrix_cases() {
     let m = new_matrix(&sheets());
@@ -1927,7 +1927,7 @@ pub(crate) fn ranked(rank: &str, c: &str, tests: &[&str]) -> Vec<HypercaseChange
         .collect()
 }
 
-/// The members of the changes' case of an archive and a test, the
+/// The members of the changes' Case of an archive and a test, the
 /// last where there are more, or none.
 fn members_of<'a>(ch: &'a Changes, archive: &str, test: &str) -> &'a [MemberChange] {
     ch.cases
@@ -1965,8 +1965,8 @@ fn gone_test(name: &str, r#type: &str) -> GoneTest {
 /// Go: TestCompare. A variant that appears, a perturbation that no longer
 /// declines the base, a hypercase where the input now stops, whose known gap
 /// goes, an outcome, an expectation and an inputs file that change are each
-/// a member change of their case, of the kinds the report ranks its
-/// hypercase on, and those it doesn't, and a case with none isn't listed; a
+/// a member change of their Case, of the kinds the report ranks its hypercase
+/// on, and those it doesn't, and a Case with none isn't listed; a
 /// hand-written variant only the base has is gone, and an input and a test
 /// only the base has are named, with their types.
 #[test]
@@ -2414,7 +2414,7 @@ fn test_compare_gone_declined() {
 
 /// Go: TestCompareDeclineAddedRemoved. A perturbation added where it
 /// declines an input, or removed where it declined one, changed its
-/// standing in each case of the input, which no hypercase records; one
+/// standing in each Case of the input, which no hypercase records; one
 /// removed is among its input's variants with a change.
 #[test]
 fn test_compare_decline_added_removed() {
@@ -3146,7 +3146,7 @@ fn test_new_matrix_opens() {
         m.standing == STAND_STOPPED && !m.opens && !m.key.is_empty(),
         "loop × evaluate's base: {m:?}, want stopped, with a key"
     );
-    // A case with no hypercase whose variants a page opens has no key, and the
+    // A Case with no hypercase whose variants a page opens has no key, and the
     // standing they share, if they share one.
     let h = kase(&mx, EMPTY_A, "evaluate/go");
     assert!(
@@ -3195,7 +3195,7 @@ fn test_new_matrix_unrecorded_key() {
 
 /// Go: TestNewMatrixPartialPaths. A test over two corpora that records a
 /// path from one alone leaves its paths from the other unknown, for its row
-/// group and for its cases there.
+/// group and for its Cases there.
 #[test]
 fn test_new_matrix_partial_paths() {
     let mut model = sheets();

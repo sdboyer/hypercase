@@ -1243,7 +1243,7 @@ fn want_neighbours(entries: &[(&str, [&str; 4])]) -> BTreeMap<String, Option<Vec
         .collect()
 }
 
-/// A case's change of one member, whose bytes changed, under a test of
+/// A Case's change of one member, whose bytes changed, under a test of
 /// the Go registries' name.
 fn bytes_changed(archive: &str, test: &str, input: &str) -> CaseChange {
     CaseChange {
@@ -1432,7 +1432,7 @@ fn test_navigate() {
             "given changes of a test in two languages, {address}'s neighbours"
         );
     }
-    // Given changes where no case changed, no hypercase has a neighbour.
+    // Given changes where no Case changed, no hypercase has a neighbour.
     let mut m = grid();
     m.changes = Some(Changes {
         rows: vec![RowOrder {

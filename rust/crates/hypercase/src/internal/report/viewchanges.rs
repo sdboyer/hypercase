@@ -18,7 +18,7 @@ mod viewchanges_test;
 
 /// What changed from `bs`, the base's snapshot, to `hs`, the head's, as
 /// the view's model has it: the hypercases' changes as the report ranks them,
-/// each placed in its case by [`view::compare`], the corpus checks'
+/// each placed in its [`Case`](view::Case) by [`view::compare`], the corpus checks'
 /// findings changes and the base's problems, as its model gives them. `bm`
 /// and `hm` are the two snapshots' models. Go: viewChanges.
 pub(super) fn view_changes(

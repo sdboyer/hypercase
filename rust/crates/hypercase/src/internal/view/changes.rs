@@ -29,7 +29,7 @@ pub(crate) mod changes_test;
 /// What changed between a base revision and the model's, the head: the
 /// page's subject, where a view is asked for two revisions.
 ///
-/// A case changed where one of its members did: a variant whose hypercase
+/// A [`Case`] changed where one of its members did: a variant whose hypercase
 /// the report ranks, whose gap or declined section changed, or whose
 /// standing changed where no hypercase records it. Each member's change has
 /// kinds, in [`KINDS`]' order, and a mark, which says how its hypercase stands
@@ -52,13 +52,13 @@ pub struct Changes {
     /// significance, ties in the head's order of row groups, inputs and
     /// tests, then those only the base has, in its.
     pub cases: Vec<CaseChange>,
-    /// How many cases have a change of each mark, an input's and a test's
+    /// How many base cases have a change of each mark, an input's and a test's
     /// once, whichever of the test's languages changed, by their most
     /// significant member's mark, in [`CHANGE_MARKS`]' order, a mark with
     /// none left out.
     pub marks: Vec<MarkCount>,
     /// How many variants have a change of each kind, each once, whichever
-    /// cases it changed in, in [`KINDS`]' order, a kind with none left
+    /// [`Case`]s it changed in, in [`KINDS`]' order, a kind with none left
     /// out.
     pub kinds: Vec<KindCount>,
     /// The variants of the head's inputs that only the base has, in the
@@ -147,7 +147,7 @@ pub const KINDS: [&str; 8] = [
 /// The marks of a change, in order of significance. Go: ChangeMarks.
 pub const CHANGE_MARKS: [&str; 3] = [MARK_FAILED, MARK_GAP, MARK_PASSED];
 
-/// One case's changes.
+/// One [`Case`]'s changes.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct CaseChange {
@@ -182,7 +182,7 @@ pub struct KindCount {
     pub n: usize,
 }
 
-/// How many cases have a change of one mark.
+/// How many base cases have a change of one mark.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct MarkCount {
@@ -272,8 +272,8 @@ pub struct InputOrder {
     /// Its most significant change's kind, or empty for an input with none.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub kind: String,
-    /// Its variants that changed in some case of it, by input, by
-    /// significance: each by its most significant change in any case
+    /// Its variants that changed in some [`Case`] of it, by input, by
+    /// significance: each by its most significant change in any [`Case`]
     /// of the input, ties in its order of variants, then the base's order
     /// of those only the base has.
     pub variants: Vec<String>,
@@ -366,15 +366,15 @@ pub struct Unchanged {
 
 /// How many inputs and tests at both revisions have no change that the
 /// change doesn't reach. A test reaches an input at a revision where their
-/// case there is reached, its `unreached` empty, in any of the test's
+/// [`Case`] there is reached, its `unreached` empty, in any of the test's
 /// languages, and a test with a change is one with a change in any of its
-/// languages. Where some case changed, an input is unreached where no
+/// languages. Where some [`Case`] changed, an input is unreached where no
 /// test with a change reaches it at either revision, and a test where it
 /// reaches no input with a change at either revision; an input's variant
 /// in a row of variants with none that changed, which
 /// [`InputOrder::unreached`] counts, is unreached where no test with a
 /// change reaches its input at a revision that has the variant. Where no
-/// case changed, nothing is unreached: there is no change for it to be
+/// [`Case`] changed, nothing is unreached: there is no change for it to be
 /// outside of.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -383,7 +383,7 @@ pub struct Unreached {
     pub tests: usize,
 }
 
-/// One variant of a case that changed.
+/// One variant of a [`Case`] that changed.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct MemberChange {
@@ -608,9 +608,9 @@ pub struct FindingsChange {
     pub appeared: Vec<String>,
 }
 
-/// One revision's case, its input and the model's rows and sections,
-/// for [`compare`]: the input and the case are `None` where the
-/// revision has no such case. Go: side.
+/// One revision's [`Case`], its input and the model's rows and sections,
+/// for [`compare`]: the input and the [`Case`] are `None` where the
+/// revision has no such [`Case`]. Go: side.
 #[derive(Clone, Copy)]
 struct Side<'a> {
     input: Option<&'a Input>,
@@ -623,7 +623,7 @@ struct Side<'a> {
 /// key.
 type Key<'a> = (&'a str, &'a str, &'a str);
 
-/// A case a corpus reaches, and its input. Go: Compare's entry.
+/// A [`Case`] a corpus reaches, and its input. Go: Compare's entry.
 #[derive(Clone, Copy)]
 struct Entry<'a> {
     key: Key<'a>,
@@ -631,7 +631,7 @@ struct Entry<'a> {
     kase: &'a Case,
 }
 
-/// A matrix's cases that their corpus reaches, in its order of row
+/// A matrix's [`Case`]s that their corpus reaches, in its order of row
 /// groups, inputs and tests, as a list and by key, and its inputs, reached
 /// or not, by archive. Go: Compare's collect.
 #[allow(clippy::type_complexity)] // Go: collect's three results
@@ -671,7 +671,7 @@ fn collect(
 
 /// What changed in `head` since `base`. `hypercases` are the report's changes of
 /// the hypercases between the two, which say how each hypercase's outcome and files
-/// changed. A case whose corpus doesn't reach its test is no
+/// changed. A [`Case`] whose corpus doesn't reach its test has no
 /// hypercase there. Go: Compare.
 pub fn compare(base: &Model, head: &Model, hypercases: &[HypercaseChange]) -> Changes {
     let mut ch = Changes {
@@ -710,7 +710,7 @@ pub fn compare(base: &Model, head: &Model, hypercases: &[HypercaseChange]) -> Ch
             ra.pairs[i].insert((e.key.1, e.key.2));
         }
     }
-    // Each case of the head, with the base's of its key, then each
+    // Each Case of the head, with the base's of its key, then each
     // only the base has.
     let mut sides = Vec::new();
     for e in &hlist {
@@ -901,7 +901,7 @@ type MatrixTestAt = (String, String);
 
 /// Which tests reach which inputs at each revision, the base's then the
 /// head's: the revision's inputs, by archive, and each pair of an archive
-/// and a test whose case is reached there. Go: reachedAt.
+/// and a test whose [`Case`] is reached there. Go: reachedAt.
 struct ReachedAt<'a> {
     inputs: [&'a BTreeMap<&'a str, &'a Input>; 2],
     pairs: [BTreeSet<(&'a str, &'a str)>; 2],
@@ -920,7 +920,7 @@ impl ReachedAt<'_> {
 }
 
 impl Changes {
-    /// Counts the cases with a change of each mark, each input's and
+    /// Counts the base cases with a change of each mark, each input's and
     /// test's once, by its most significant change in any of the test's
     /// languages, and the variants with a change of each kind, each once.
     /// `of` gives each language's test its test of the matrix. Go:
@@ -929,7 +929,7 @@ impl Changes {
         let mut marks: BTreeMap<String, usize> = BTreeMap::new();
         let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
         let none = MatrixTestAt::default();
-        // each case's most significant change
+        // each base case's most significant change
         let mut best: BTreeMap<(&str, &MatrixTestAt), Rank> = BTreeMap::new();
         let mut seen = BTreeSet::new(); // a kind, an archive and a variant
         for cc in &self.cases {
@@ -1016,7 +1016,7 @@ impl Rank {
 }
 
 impl CaseChange {
-    /// Records a case's most significant change, how many of its
+    /// Records a [`Case`]'s most significant change, how many of its
     /// members changed in each kind, and its tally of hypercases. Go:
     /// CaseChange.summarize.
     fn summarize(&mut self) {
@@ -1063,7 +1063,7 @@ impl Changes {
     /// variants of each input's rows of variants with none, each unchanged or
     /// unreached, as [`Unreached`] says. `hm` is the head's matrix, `ra` which
     /// tests reach which inputs, `of` each language's test's test of the
-    /// matrix, and the cases are in their order. Go: Changes.layout.
+    /// matrix, and the [`Case`]s are in their order. Go: Changes.layout.
     fn layout(&mut self, hm: &Matrix, ra: &ReachedAt, of: &BTreeMap<String, MatrixTestAt>) {
         let mut input_rank: BTreeMap<&str, Rank> = BTreeMap::new();
         let mut test_rank: BTreeMap<&str, Rank> = BTreeMap::new();
@@ -1111,7 +1111,7 @@ impl Changes {
             .map(|(t, _)| t.as_str())
             .collect();
         // Whether a test with a change reaches an archive's input in any of its
-        // languages, or whether no case changed. Where `v` isn't None, the
+        // languages, or whether no Case changed. Where `v` isn't None, the
         // test reaches it at a revision that has the variant `v`, and runs on
         // it: a perturbation's variant, only in the perturbation's language.
         let reached_by = |archive: &str, v: Option<VariantAt>| {
@@ -1126,7 +1126,7 @@ impl Changes {
                 })
         };
         // Whether a test reaches an input with a change, or whether no
-        // case changed.
+        // Case changed.
         let reaches_changed =
             |test: &str| none_changed || input_rank.keys().any(|a| ra.reaches(a, test, ""));
         // An input laid out, of its variants, then those of them only the
@@ -1380,23 +1380,23 @@ fn standing_of<'a>(s: Side<'a>, variant: &str, test: &str) -> (&'a str, Option<&
     }
 }
 
-/// The member of a variant in one side's case, which has the variant
+/// The member of a variant in one side's [`Case`], which has the variant
 /// and a member of it. Go: `s.kase.Members[variantOf(s.input, variant)]`.
 fn member_at<'a>(s: Side<'a>, variant: &str) -> &'a Member {
     let (Some(input), Some(kase)) = (s.input, s.kase) else {
-        panic!("no case has {variant}");
+        panic!("no Case has {variant}");
     };
     let i = variant_of(input, variant)
         .unwrap_or_else(|| panic!("{} has no variant {variant}", input.archive));
     kase.members[i].as_ref().unwrap_or_else(|| {
         panic!(
-            "{}'s case of {} has no member of {variant}",
+            "{}'s Case of {} has no member of {variant}",
             input.archive, kase.test
         )
     })
 }
 
-/// What changed of one variant of a case, by its address `id`, or
+/// What changed of one variant of a [`Case`], by its address `id`, or
 /// `None` where nothing did, of the test of the name `test`, as the model
 /// writes it, and `test_id`. `hypercases` are the report's changes, by input and
 /// test. Go: memberChange.
@@ -1494,10 +1494,10 @@ fn member_change(
     }
     // A perturbation with no recorded decline may have declined the base,
     // so against it, every standing of a perturbation that made no variant
-    // is the same. One that made no variant in a case the other
+    // is the same. One that made no variant in a Case the other
     // revision doesn't have, of an input it doesn't have or under a test it
     // doesn't reach, is no hypercase at either, so it changed no standing
-    // either. One that the other revision's case has no variant of, a
+    // either. One that the other revision's Case has no variant of, a
     // perturbation added or removed there, changed its standing. A standing
     // that a hypercase records changes with the hypercase, which the report ranks.
     let same = from == to

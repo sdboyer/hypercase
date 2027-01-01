@@ -199,13 +199,13 @@ func input(t *testing.T, m *Matrix, archive string) Input {
 	return Input{}
 }
 
-// kase returns an input's case under a test.
+// kase returns an input's Case under a test.
 func kase(t *testing.T, m *Matrix, archive, test string) Case {
 	t.Helper()
 	in := input(t, m, archive)
 	i := slices.Index(m.Tests, test)
 	if i < 0 || len(in.Cases) != len(m.Tests) {
-		t.Fatalf("%s has %d cases, and the matrix %d tests, %s among them at %d", archive, len(in.Cases), len(m.Tests), test, i)
+		t.Fatalf("%s has %d Cases, and the matrix %d tests, %s among them at %d", archive, len(in.Cases), len(m.Tests), test, i)
 	}
 	return in.Cases[i]
 }
@@ -272,7 +272,7 @@ func TestNewMatrixOrderCycle(t *testing.T) {
 }
 
 // TestNewMatrixReach: each row group's reach of each test group, the
-// path axis of its cases: whether its type reaches the group's, and
+// path axis of its Cases: whether its type reaches the group's, and
 // the distinct paths the group's tests record from its corpora, none
 // where no test runs over them.
 func TestNewMatrixReach(t *testing.T) {
@@ -676,7 +676,7 @@ func TestNewMatrixTwoPaths(t *testing.T) {
 	}
 }
 
-// expandsOf returns the axes each input and each of its cases
+// expandsOf returns the axes each input and each of its Cases
 // expands, as "input" and "input × test", each test's, as "test", and the
 // matrix's, as "".
 func expandsOf(m *Matrix) map[string][]string {
@@ -697,12 +697,12 @@ func expandsOf(m *Matrix) map[string][]string {
 	return out
 }
 
-// TestNewMatrixExpands: a case expands only its axes with more than
+// TestNewMatrixExpands: a Case expands only its axes with more than
 // one member: the variants of an input that has more than its base, the
 // paths where its row group's type has more than one to the test's test
 // group, and the variants of a test that has more than itself. An input
-// expands what one of its cases does, a test its variants where one
-// of its cases does, and the matrix each axis one case does; so
+// expands what one of its Cases does, a test its variants where one of its
+// Cases does, and the matrix each axis one Case does; so
 // an axis of one member everywhere expands nowhere.
 func TestNewMatrixExpands(t *testing.T) {
 	v, vp, none := []string{AxisVariants}, []string{AxisVariants, AxisPaths}, []string{}
@@ -760,7 +760,7 @@ func TestNewMatrixExpands(t *testing.T) {
 }
 
 // TestNewMatrixNoPaths: where no test records paths, no reach of a test group whose tests run over
-// the row group's corpora has paths, nor any case; a reach of a group
+// the row group's corpora has paths, nor any Case; a reach of a group
 // none of whose tests runs over them has none.
 func TestNewMatrixNoPaths(t *testing.T) {
 	model := sheets()
@@ -876,7 +876,7 @@ func TestNewMatrixVariants(t *testing.T) {
 	}
 }
 
-// TestNewMatrixCases: each case holds a member for each variant
+// TestNewMatrixCases: each Case holds a member for each variant
 // of its input: a hypercase, or why it is none, stopped at a morphism, skipped
 // by the probe, declined, with no outcome, or unreached, by type or because
 // the test doesn't run over the corpus; with the hypercases counted and marked,
@@ -884,7 +884,7 @@ func TestNewMatrixVariants(t *testing.T) {
 // gap that marks it; and each but a hypercase and an n/a, which a page opens,
 // with a key of its standing and reason, so two perturbations that declined
 // the base for one reason share one; a hypercase whose test failed or panicked
-// marks its case failed.
+// marks its Case failed.
 func TestNewMatrixCases(t *testing.T) {
 	m := NewMatrix(sheets())
 	const renamed = "A1048576 is on the last row, so it can't move down"
@@ -963,8 +963,8 @@ func ranked(rank, c string, tests ...string) []HypercaseChange {
 // TestCompare: a variant that appears, a perturbation that no longer
 // declines the base, a hypercase where the input now stops, whose known gap
 // goes, an outcome, an expectation and an inputs file that change are each
-// a member change of their case, of the kinds the report ranks its
-// hypercase on, and those it doesn't, and a case with none isn't listed; a
+// a member change of their Case, of the kinds the report ranks its hypercase
+// on, and those it doesn't, and a Case with none isn't listed; a
 // hand-written variant only the base has is gone, and an input and a test
 // only the base has are named, with their types.
 func TestCompare(t *testing.T) {
@@ -1211,8 +1211,8 @@ func TestCompareGoneDeclined(t *testing.T) {
 }
 
 // TestCompareDeclineAddedRemoved: a perturbation added where it declines
-// an input, or removed where it declined one, changed its standing in each
-// case of the input, which no hypercase records; one removed is among its
+// an input, or removed where it declined one, changed its standing in each Case
+// of the input, which no hypercase records; one removed is among its
 // input's variants with a change.
 func TestCompareDeclineAddedRemoved(t *testing.T) {
 	without := sheets()
@@ -1702,7 +1702,7 @@ func TestNewMatrixOpens(t *testing.T) {
 	if m := kase(t, mx, loopA, "evaluate/go").Members[0]; m.Standing != StandStopped || m.Opens || m.Key == "" {
 		t.Errorf("loop × evaluate's base: %+v, want stopped, with a key", m)
 	}
-	// A case with no hypercase whose variants a page opens has no key, and
+	// A Case with no hypercase whose variants a page opens has no key, and
 	// the standing they share, if they share one.
 	if h := kase(t, mx, emptyA, "evaluate/go"); !h.Members[0].Opens || h.Key != "" || h.Standing != StandStopped || h.Reason != "parse" {
 		t.Errorf("empty × evaluate, its base stopped at parse with a gap: %+v, want no key, and stopped at parse", h)
@@ -1733,7 +1733,7 @@ func TestNewMatrixUnrecordedKey(t *testing.T) {
 
 // TestNewMatrixPartialPaths: a test over two corpora that records a path
 // from one alone leaves its paths from the other unknown, for its row
-// group and for its cases there.
+// group and for its Cases there.
 func TestNewMatrixPartialPaths(t *testing.T) {
 	model := sheets()
 	for i, c := range model.Tests {

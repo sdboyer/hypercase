@@ -344,8 +344,8 @@ fn test_view_working_tree() {
 }
 
 /// Go: TestViewBase. With --base, the model has what changed in each
-/// case since that revision, naming it: an input only the working
-/// tree has gives its case a hypercase that appears, and is its row
+/// Case since that revision, naming it: an input only the working tree has
+/// gives its Case a hypercase that appears, and is its row
 /// group's one changed input, first. Without --base, the model has no
 /// changes, and the page's title names one revision.
 #[test]

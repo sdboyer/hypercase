@@ -30,7 +30,7 @@ mod todo_test;
 ///   - [`TODO_APPROVE`], given changes: every other hypercase that changed;
 ///   - [`TODO_GAPS`]: every other known gap.
 ///
-/// No list has a member of a case whose corpus doesn't reach its test
+/// No list has a member of a [`Case`](super::Case) whose corpus doesn't reach its test
 /// ([`STAND_UNREACHED`](super::STAND_UNREACHED)), which the matrix counts
 /// in none. A page shows them in `lists`' order, which puts
 /// [`TODO_APPROVE`] first.
@@ -124,7 +124,7 @@ pub struct TodoList {
 
 /// Hypercases of one list that share what the list groups them by, in the
 /// head's matrix's order, or, in [`TODO_APPROVE`], in the order of the
-/// changes' cases.
+/// changes' [`Case`](super::Case)s.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TodoGroup {
@@ -208,10 +208,10 @@ pub struct TodoHypercase {
     /// the end.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub next: String,
-    /// Its standing in its case at the head, as
+    /// Its standing in its [`Case`](super::Case) at the head, as
     /// [`Member::standing`](super::Member::standing) gives it, or
     /// [`STAND_NONE`](super::STAND_NONE) where the head lacks the hypercase's
-    /// variant or its case, as for a variant a gap marks, which is in
+    /// variant or its [`Case`](super::Case), as for a variant a gap marks, which is in
     /// none.
     pub standing: String,
     /// In [`TODO_MISPLACED`], where its gap is, as the loader's
@@ -465,7 +465,7 @@ impl<'m> Todoer<'m> {
     }
 
     /// The to-do hypercase of an input's variant and a test, its member in their
-    /// case. Go: todoer.newHypercase.
+    /// [`Case`](super::Case). Go: todoer.newHypercase.
     fn new_hypercase(&self, input: &Input, vi: usize, test: &str, mb: &Member) -> TodoHypercase {
         let v = &input.variants[vi];
         let mut tc = TodoHypercase {
@@ -489,7 +489,7 @@ impl<'m> Todoer<'m> {
         tc
     }
 
-    /// The to-do hypercase of a case's member that changed. Go:
+    /// The to-do hypercase of a [`Case`](super::Case)'s member that changed. Go:
     /// todoer.changedHypercase.
     fn changed_hypercase(&self, cc: &CaseChange, mc: &MemberChange) -> TodoHypercase {
         TodoHypercase {

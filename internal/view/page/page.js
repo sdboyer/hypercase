@@ -7,7 +7,7 @@
 // one member.
 // The side pane shows one hypercase's files. Nothing is fetched. Given a base,
 // the page starts from what changed since it: it shows the inputs and
-// the tests with a changed case, most significant first,
+// the tests with a change, most significant first,
 // as the model orders them, and those with none fold into one summary per
 // axis; the side pane shows a changed hypercase's diff. A switch shows instead
 // the whole matrix: every input and every test either revision has, in the
@@ -230,13 +230,13 @@
   }
   if (C) for (const h of C.cases) for (const m of h.members) address(m.address, [h.archive, m.input, h.test]);
   const addressOf = sel => addresses.get(JSON.stringify(sel));
-  // The axes each case, input and test expands, those with more than
+  // The axes each base case, input and test expands, those with more than
   // one member, as the model says, each by its letter: an input's
   // variants, v, its paths, p, and a test's variants, t. An axis of one
   // member opens nowhere: no handle, level control or click opens it.
   const AXIS = { variants: 'v', paths: 'p', testVariants: 't' };
   const letters = xs => new Set((xs || []).map(x => AXIS[x]));
-  // A case's axes, by its input and its test's key, are those of its
+  // A base case's axes, by its input and its test's key, are those of its
   // languages' parts.
   const expands = new Map();
   X.rows.forEach(g => g.inputs.forEach(i => i.cases.forEach((h, ti) => {
@@ -261,7 +261,7 @@
     for (const g of C.testGroups) for (const to of g.tests) testOrder.set(mkey(g.type, to.name), to);
   }
   const goneInputs = new Map(C ? C.inputs.map(i => [i.archive, i]) : []);
-  // A case of an input the head has, in which a variant only the
+  // A base case of an input the head has, in which a variant only the
   // base has changed, has more than one member: the head's and that one.
   // It expands its variants, and so does its input. The level control
   // opens variants wherever an input's open, an input only the base has
@@ -459,7 +459,7 @@
     }
   } catch (e) { /* a hash this page didn't write */ }
   // isShown reports whether a selection names what the panel shows: an
-  // input's variant that is a member of a test's case whose hypercase the
+  // input's variant that is a member of a test's Case whose hypercase the
   // panel shows, or, with no test, a variant that exists.
   const isShown = sel => {
     if (Array.isArray(sel) && sel.length === 3 && memberChanges.has(hkey(sel[0], sel[2]) + '\u0000' + sel[1])) return true;
@@ -506,7 +506,7 @@
   function renderTop() {
     const problems = M.problems.length ? `<button class="link" ${data('pop', ['problems'])} title="${esc(PROBLEMS + (M.rev.commit ? '\n' + revTitle(M.rev) : ''))}">${problemsAt(M.rev, M.problems.length)}</button>` : '';
     if (C) {
-      // Given a base, the header says what changed: the cases, by mark and
+      // Given a base, the header says what changed: the base cases, by mark and
       // by kind, as the model counts them, what folds, the corpus checks'
       // findings, the changed hypercases the matrix doesn't show, and the
       // problems with the corpus at the base and at the later revision.
@@ -521,7 +521,7 @@
         .filter(([o]) => o.inputs || o.tests).map(([o, w]) => `${axes(o)} ${w}`);
       document.getElementById('top').innerHTML =
         `<h1>${M.rev.commit ? `Changes from ${revName(C.base)} to ${revName(M.rev)}` : `Changes since ${revName(C.base)}`}</h1>` +
-        `<span class="stat">${count(changed, 'case')} ${fw('changed')}${changed ? ` · ${byMark} · ${byKind}` : ''}</span>` +
+        `<span class="stat">${count(changed, 'base case')} ${fw('with a change')}${changed ? ` · ${byMark} · ${byKind}` : ''}</span>` +
         (folded.length ? `<span class="stat">${folded.join(' · ')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
         (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed hypercase')} the matrix doesn’t show</button>` : '') +
@@ -529,19 +529,19 @@
         problems;
       return;
     }
-    // A case is where an input meets a test: every input, by its base,
-    // against every test, a test of one name being one test whichever
-    // languages run it, whether or not the test reaches the input. A
-    // hypercase is a test's result, in one language, on one of an input's
-    // variants, its base or another: each member a hypercase of the model
-    // counts in its hypercases, so not one the test's probe skipped, one where
-    // the input stopped at a morphism, one a perturbation declined or is
-    // missing, or one with no outcome.
-    const cases = X.rows.reduce((n, g) => n + g.inputs.length, 0) * X.testGroups.reduce((n, g) => n + g.tests.length, 0);
+    // A base case is where an input meets a test: every input, by its base,
+    // against every test, a test of one name being one test whichever languages
+    // run it, whether or not the test reaches the input. A base case has no
+    // result: its hypercases do, each the test in one language on one of the
+    // input's variants, its base or another. Each member that is a hypercase of
+    // the model counts in its hypercases, so not one the test's probe skipped,
+    // one where the input stopped at a morphism, one a perturbation declined or
+    // is missing, or one with no outcome.
+    const baseCases = X.rows.reduce((n, g) => n + g.inputs.length, 0) * X.testGroups.reduce((n, g) => n + g.tests.length, 0);
     let hypercases = 0;
     for (const g of X.rows) for (const i of g.inputs) for (const h of i.cases) hypercases += h.hypercases;
     document.getElementById('top').innerHTML =
-      `<h1>${M.rev.commit ? `State at ${revName(M.rev)}` : 'Current state'}</h1><span class="stat">${count(cases, 'case')} · ${count(hypercases, 'hypercase')}</span>` + problems;
+      `<h1>${M.rev.commit ? `State at ${revName(M.rev)}` : 'Current state'}</h1><span class="stat">${count(baseCases, 'base case')} · ${count(hypercases, 'hypercase')}</span>` + problems;
   }
 
   // ---- the controls: modes, what a click does, and the level controls ----
@@ -590,9 +590,9 @@
       html += `<label>${fw('variant')} <select data-f="align"><option value="">pick one</option>` + alignOptions().map(o =>
         `<option value="${esc(o.k)}"${o.k === S.align ? ' selected' : ''}>${esc(o.label)} (${o.made}${o.declined || o.missing || o.unrecorded ? `, ${noVariantN(o.declined, o.missing, o.unrecorded)}` : ''}${o.gone ? `, ${o.gone} only before` : ''})</option>`).join('') + '</select></label>';
     } else {
-      html += `<span class="ctl">${fw('a click on a case')} ${seg('click', S.click, [
+      html += `<span class="ctl">${fw('a click on a base case')} ${seg('click', S.click, [
         ['expand', 'expand', 'Opens or closes the input’s variants and paths, for every test, and the test’s variants, for every input.'],
-        ['drill', 'hypercases', 'As a pivot table does: headers expand, and a click on a case lists its hypercases.'],
+        ['drill', 'hypercases', 'As a pivot table does: headers expand, and a click on a base case lists its hypercases.'],
       ])}</span>`;
       // A level control is there for each axis that opens somewhere.
       const level = (axis, label) => levelAxes.has(axis[0]) ? `<span class="level">${fw(label)} <button data-level="${axis}" data-v="1">expand all</button><button data-level="${axis}" data-v="0">collapse all</button></span>` : '';
@@ -602,11 +602,11 @@
   }
 
   // ---- the layout: the rows and the display tests the matrix shows ----
-  // openAxes returns the axes open for one case, of an input and a
+  // openAxes returns the axes open for one base case, of an input and a
   // test by its key: of those it expands, those open for its input, its
   // variants and its paths, and for its test, its variants. An input's
-  // axis is open or closed for every case of the input at once, and a
-  // test's for every case of the test: the header's handle, the level
+  // axis is open or closed for every base case of the input at once, and a
+  // test's for every base case of the test: the header's handle, the level
   // control and a click on any one of their entries all open and close the
   // same thing. An axis of one member is never open, even where it is open
   // for others: an input can have two paths to one test's group and one to
@@ -721,7 +721,7 @@
           if (all.has(S.align)) out.push({ ...variantRowOf(at, all.get(S.align)), aligned: true });
           continue;
         }
-        // An input's rows are those some case of it opens: its paths
+        // An input's rows are those some base case of it opens: its paths
         // under the input, for one that opens its paths and not its
         // variants; its variants, for one that opens them; and their
         // paths under each variant, for one that opens both.
@@ -783,15 +783,15 @@
     return blank;
   }
   // entryFor returns what one row shows under one display test. Where rows
-  // or display tests show for another case's open axis, one whose axis
+  // or display tests show for another base case's open axis, one whose axis
   // is closed shows as one entry over them: each of its entries there shows
   // what the row or display test it folds into shows, keyed so the merge rule makes
-  // them one. A case shows its paths under its input where it opens
+  // them one. A base case shows its paths under its input where it opens
   // its paths and not its variants, and under each variant where it opens
   // both; it folds over the other's rows. One that shows its paths under
   // its input shows the variants' rows below them as one empty entry, so
   // its total doesn't show twice, unless they continue its input's entry
-  // down every path row, as an unreached case's do. Each lane's entry
+  // down every path row, as an unreached base case's do. Each lane's entry
   // is found so, and combine makes them one.
   // sub marks a subtotal, subRow one over a row axis's members and subTest
   // one over a test axis's.
@@ -802,8 +802,8 @@
     if (row.kind === 'ifold') return flat({ kind: 'fold', key: 'fold\u0000rows' });
     if (dtest.fold) return flat({ kind: 'fold', key: 'fold\u0000cols' });
     // An input's fold of its variants with no change is a fold under a
-    // case that opens its variants; under one that doesn't, it
-    // continues the case's entry, as the variants' rows do.
+    // base case that opens its variants; under one that doesn't, it
+    // continues the base case's entry, as the variants' rows do.
     if (row.kind === 'vfold' && (row.gi || dtest.gone || openAxes(row.input.archive, dtest.k).v)) return flat({ kind: 'fold', key: 'fold\u0000' + row.input.archive });
     // In a row of an input only the base has, or under a test only the
     // base has, each lane shows its change.
@@ -856,7 +856,7 @@
   // cross-check relates them: a path's row's input's or variant's.
   const relRow = r => r.kind !== 'path' ? r : { ...r, kind: r.v === null ? 'input' : 'variant' };
   // noHypercase reports whether an entry stands for no hypercase of its test: one of a
-  // path its hypercase doesn't take, or one whose case's total and paths
+  // path its hypercase doesn't take, or one whose base case's total and paths
   // are above it.
   const noHypercase = c => c.kind === 'nottaken' || c.kind === 'away';
   // relRows are the rows whose hypercases the entries cs of rows rs stand for, each
@@ -909,14 +909,14 @@
     const key = keys.some(x => !x) ? '' : once && keys.every(x => x === keys[0]) ? keys[0] : ['langs', once, ...sides.map(x => x.lane.lang + '\u0002' + x.c.key)].join('\u0001');
     return once ? { ...sides[0].c, sides, once, key } : { kind: 'split', sides, once, key };
   }
-  // subtotal reports whether a case's entry is a subtotal: the entry,
+  // subtotal reports whether a base case's entry is a subtotal: the entry,
   // above or before the members an axis it opens shows, that holds its
   // counts over them. By a row axis, row, that is its entry in an input's
   // row, over its variants, or over its paths where they show under the
   // input, and in a variant's row, over the variant's paths; by a test
   // axis, dtest, its entry under a test's total, before the test's
   // variants. r and k are the row and the display test the entry folds
-  // into, and ax the case's open axes. This is the one place the page
+  // into, and ax the base case's open axes. This is the one place the page
   // decides where a subtotal is: a row's header takes the subtotal's tint
   // where an entry of its row is one by a row axis, and a test's total's
   // header where an entry under it is one by its test axis.
@@ -936,7 +936,7 @@
       return { kind: 'gone', h, m, key: '' };
     }
     if (h.unreached) {
-      // A case the head doesn't reach, whose hypercases the base had, is
+      // A Case the head doesn't reach, whose hypercases the base had, is
       // where those hypercases went.
       const hk = hkey(input.archive, dtest.test);
       const ch = C && (row.v === null ? changes.get(hk) : memberChanges.get(hk + '\u0000' + input.variants[row.v].input));
@@ -957,7 +957,7 @@
       // morphisms by name, and a hypercase in the language of its test.
       const takes = (hc, lang) => (hc.paths || []).some(p => sameMorphisms(p.morphisms, morphisms.map(x => testIn(x, lang))));
       let c;
-      // A case with no path known from its corpus, as one a hypercase of a
+      // A Case with no path known from its corpus, as one a hypercase of a
       // test that doesn't run over the corpus reaches, holds its hypercases in
       // each path row.
       if (morphisms && h.paths && h.paths.length && !takes(h, dtest.lang)) {
@@ -1021,7 +1021,7 @@
     }
     return '';
   }
-  // unreachedWhy says, as plain text, why a case is unreached.
+  // unreachedWhy says, as plain text, why a base case is unreached.
   function unreachedWhy(c, span) {
     if (c.h.unreached === 'type') return `no chain of morphisms goes from ${shortType(X.rows[span.row.g].type)} to ${[...new Set(span.dtests.map(dtest => shortType(X.testGroups[dtest.g].type)))].join(', ')}`;
     return `${new Set(span.dtests.map(dtest => dtest.name)).size === 1 ? 'this test doesn’t' : 'these tests don’t'} run over ${span.row.input.corpus}`;
@@ -1077,8 +1077,8 @@
     if (c.kind === 'fold') return { cls: 'fold', body: '', title: 'no change' };
     const dtest = ld;
     const title = pre === undefined ? entryTitle(span, c, ld) : pre;
-    // Given a base, what has no change reads muted, as an unchanged
-    // case does.
+    // Given a base, what has no change reads muted, as a base case with
+    // no change does.
     const quiet = x => C ? { ...x, cls: x.cls + ' dim', body: `<span class="cb">${x.body}</span>` } : x;
     switch (c.kind) {
       case 'unreached': return quiet({ cls: 'u', body: `<span class="whytext">${why(c, span, ld)}</span>`, title: title + ': unreached: ' + unreachedWhy(c, span) });
@@ -1194,7 +1194,7 @@
   function totalTitle(h) {
     return `: ${plural(h.hypercases, 'hypercase')}` + (h.gaps ? ` · ${plural(h.gaps, 'known gap')}` : '') + (h.failed ? ` · ${h.failed} failed` : '') + (h.na ? ` · ${h.na} n/a, not counted` : '');
   }
-  // totalChange draws a case's change: its mark, and its members'
+  // totalChange draws a Case's change: its mark, and its members'
   // kinds, each with how many members have it; totalWords says it, with
   // how many of its members are a hypercase at the head alone, at the base
   // alone, at both and at neither.
@@ -1270,7 +1270,7 @@
     // One merge rule: under a display test, a run of entries with the same
     // key shows as one, and, next to each other, runs with the same key over
     // the same rows show as one. A display test's runs depend on its entries
-    // alone, so no neighbour's rows cut a case's entry in two. run is
+    // alone, so no neighbour's rows cut a base case's entry in two. run is
     // the height of the run an entry starts, or 0 for one that continues
     // the entry above.
     const run = drows.map(() => dtests.map(() => 0));
@@ -1416,7 +1416,7 @@
       html += '</tr>';
     });
     html += '</tbody></table>';
-    if (C && !C.cases.length) html = `<p class="hint">No case changed from ${side('before')} to ${side('after')}.${whole() ? '' : ' The inputs and the tests fold below; each fold opens.'}</p>` + html;
+    if (C && !C.cases.length) html = `<p class="hint">No base case has a change from ${side('before')} to ${side('after')}.${whole() ? '' : ' The inputs and the tests fold below; each fold opens.'}</p>` + html;
     if (S.mode === 'align' && !S.align) html = '<p class="hint">Pick a variant above: its row in every input that has it shows, aligned.</p>' + html;
     document.getElementById('matrix').innerHTML = html;
   }
@@ -1572,7 +1572,7 @@
   }
 
   // renderLegend lists what the matrix draws, one entry a line, in
-  // groups: the result, of a case or after a change; what changed;
+  // groups: the result, of the hypercases or after a change; what changed;
   // and what the matrix shows.
   function renderLegend() {
     // Each item has its key, its term and its words in that order, the
@@ -1852,7 +1852,7 @@
     if (!tests.length) return '';
     let html = '';
     for (const test of tests) {
-      // An input or a test only the base has lists its case's changes
+      // An input or a test only the base has lists its Case's changes
       // alone.
       if (!f || !testAt.has(test)) { html += C ? changesPop(archive, test) : ''; continue; }
       const h = f.input.cases[testAt.get(test)], lane = laneOf.get(test);
@@ -1890,7 +1890,7 @@
     }
     return html;
   }
-  // changesPop lists a case's changes, where its input or its test
+  // changesPop lists a Case's changes, where its input or its test
   // is only the base's: each member that changed, with its change, which
   // opens its diff.
   function changesPop(archive, test) {
@@ -2573,7 +2573,7 @@
     const one = oneHypercase(r, [x], () => x.c.h.expands);
     return one && one.input;
   }
-  // entryAxes are the axes the cases of an entry's display tests,
+  // entryAxes are the axes the base cases of an entry's display tests,
   // dtests, expand, in row r, each with its display test's key: the
   // input's variants and paths, and each test's variants.
   function entryAxes(r, dtests) {
@@ -2624,13 +2624,13 @@
     if (one) return () => openHypercase([archive, one.input, one.test]);
     return manyAction(archive, totals, entryAxes(r, dtests), drill);
   }
-  // laneAction returns what a link's click on a case does, or null where
-  // it does nothing, where the case's lane's entry, x, is one of those of
+  // laneAction returns what a link's click on a Case does, or null where
+  // it does nothing, where the Case's lane's entry, x, is one of those of
   // row r's entry under display test dtest: what a click on the entry does,
   // were the lane its only one. It opens the hypercase laneHypercase gives, which the
   // lane's line opens where the entry is split; otherwise a total lists its
   // hypercase's members alone, or opens or closes the axes the test's
-  // cases expand, as a click on the entry does.
+  // base cases expand, as a click on the entry does.
   function laneAction(r, dtest, x) {
     const archive = r.input.archive;
     const drill = () => openPop(['drill', archive, x.ld.test], entryElement(r, dtest));
@@ -2641,17 +2641,17 @@
   }
   // manyAction returns what a click on an entry of the input archive does where
   // it opens no one hypercase of the entry's lanes' totals, totals, or null where it
-  // does nothing; axes are the axes the entry's cases expand, and drill
+  // does nothing; axes are the axes the entry's base cases expand, and drill
   // lists their members.
   function manyAction(archive, totals, axes, drill) {
-    // Under drill, it lists the cases' members, as it does where one
+    // Under drill, it lists the base cases' members, as it does where one
     // changed, to show the changes.
     if (S.click === 'drill') return drill;
-    // Under expand, it opens or closes the axes the entry's cases
+    // Under expand, it opens or closes the axes the entry's base cases
     // expand, those with more than one member, as the handles in the
     // headers do: the input's variants and paths, for every test, and each
     // test's variants, for every input. With no axis to expand, a
-    // case that changed lists its members, as the other switch does.
+    // base case with a change lists its members, as the other switch does.
     const open = (a, k) => a === 't' ? S.to.has(k) : (a === 'v' ? S.vo : S.po).has(archive);
     if (!axes.length && totals.some(x => x.c.change)) return drill;
     if (!axes.length) return null;
@@ -2935,11 +2935,11 @@
   // the matrix shows them.
   const inputRow = archive => layout.drows.find(x => (x.kind === 'input' || x.kind === 'goneinput') && x.input.archive === archive);
   const displayTest = test => layout.dtests.find(x => x.tv === null && !x.fold && x.lanes.some(l => l.test === test));
-  // A link's click is on a case's language's part of its entry in its
+  // A link's click is on a base case's language's part of its entry in its
   // input's row, which align mode doesn't show, so there it clicks nothing.
   if (act && S.mode !== 'align' && S.view === 'matrix') {
     const [archive, test] = act.hypercase;
-    // Given a base, a link's click on a case of an input or a test
+    // Given a base, a link's click on a Case of an input or a test
     // with no change opens its fold first.
     const ui = C && !inputRow(archive) && inputOrder.has(archive), ut = C && !displayTest(test) && laneOf.has(test) && testOrder.has(laneOf.get(test).k);
     if (ui) S.ui = true;

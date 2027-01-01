@@ -120,7 +120,7 @@ fn write_in(
 <div id="controls"></div>
 <main id="app">
 <section id="todo-pane" aria-label="To do"><div id="todo"></div></section>
-<section id="matrix-pane" aria-label="Cases"><div id="matrix"></div><div id="legend"></div></section>
+<section id="matrix-pane" aria-label="Base cases"><div id="matrix"></div><div id="legend"></div></section>
 </main>
 <dialog id="hypercase" aria-label="A hypercase" tabindex="-1"><div id="hypercase-body"></div></dialog>
 <div id="pop" popover></div>

@@ -19,7 +19,7 @@ use crate::strip_test::go_test;
 use crate::view_test::{model, toy};
 
 /// Go: TestViewRanks. With --base, each hypercase the report ranks, in each of
-/// test_ranks's table entries, is a member of its case whose first
+/// test_ranks's table entries, is a member of its Case whose first
 /// kind is the hypercase's rank and whose files are the hypercase's, and no member
 /// takes a rank the report gives no hypercase.
 #[test]
@@ -148,7 +148,7 @@ fn test_view_base_unregistered() {
     );
 }
 
-/// A model's change of a variant in a case, or `None`. Go: memberAt.
+/// A model's change of a variant in a Case, or `None`. Go: memberAt.
 fn member_at<'m>(
     m: &'m Model,
     archive: &str,

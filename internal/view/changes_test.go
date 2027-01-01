@@ -198,7 +198,7 @@ func TestCompareSummary(t *testing.T) {
 	t.Errorf("divide × resolve has no change")
 }
 
-// TestCompareCounts: the changes count the cases of each mark, and
+// TestCompareCounts: the changes count the base cases of each mark, and
 // the variants of each kind, each once over every hypercase, each in its
 // order, a mark or a kind with none left out.
 func TestCompareCounts(t *testing.T) {
@@ -741,7 +741,7 @@ func TestCompareNoVariantAlone(t *testing.T) {
 }
 
 // TestCompareNoVariantUnreached: a perturbation that made no variant at
-// one revision, in a case of a test that doesn't reach the input
+// one revision, in a Case of a test that doesn't reach the input
 // from its corpus at the other, is no hypercase at either, and is no change;
 // the input's base, which appeared, is.
 func TestCompareNoVariantUnreached(t *testing.T) {
@@ -881,7 +881,7 @@ func TestCompareLanguagesRegrouped(t *testing.T) {
 		n += m.N
 	}
 	if n != len(archives) || n == 0 {
-		t.Errorf("the marks count %d cases, want one for each of the %d inputs whose lint changed", n, len(archives))
+		t.Errorf("the marks count %d base cases, want one for each of the %d inputs whose lint changed", n, len(archives))
 	}
 }
 
@@ -890,7 +890,7 @@ func TestCompareLanguagesRegrouped(t *testing.T) {
 // language the head alone has is new, and one the base alone has gone,
 // and the test itself is neither while another language is at both. Its
 // change is its most significant in any language, and the marks count an
-// input's case of it once, whichever of its languages changed: here
+// input's base case of it once, whichever of its languages changed: here
 // divide × parse changed in Go and in Rust, and counts once.
 func TestCompareLanguages(t *testing.T) {
 	base, head := sheets(), sheets()
@@ -925,7 +925,7 @@ func TestCompareLanguages(t *testing.T) {
 		t.Errorf("gone tests %+v and new tests %v, want resolve/rust gone and calc/rust new", ch.Tests, ch.NewTests)
 	}
 	// loop × format and loop × calc failed; divide × parse, divide × calc,
-	// empty × calc, and resolve's three cases passed.
+	// empty × calc, and resolve's three base cases passed.
 	if want := []MarkCount{{MarkFailed, 2}, {MarkPassed, 6}}; !reflect.DeepEqual(ch.Marks, want) {
 		t.Errorf("marks %+v, want %+v", ch.Marks, want)
 	}
@@ -963,7 +963,7 @@ func countsOf(ch *Changes) []string {
 // raw input views is over those of the same corpora, as TestNewMatrixRawViews
 // shows, so Go's and Rust's count over the raw input view of the grid corpus
 // are one test of the layout, as they are of the matrix: where both changed on
-// wide, the two hypercases are one case, of count, which has the change. A
+// wide, the two hypercases are one base case, of count, which has the change. A
 // language's test only the base has is a language of the head's test of its
 // name, whether a registry lists it, as zig's count over the raw input view of
 // the grid corpus, or only archives have it, as zig's count no registry lists,
@@ -985,7 +985,7 @@ func TestCompareRawViews(t *testing.T) {
 		n += m.N
 	}
 	if n != 1 {
-		t.Errorf("where Go's and Rust's count changed on wide, the marks count %d cases, want 1", n)
+		t.Errorf("where Go's and Rust's count changed on wide, the marks count %d base cases, want 1", n)
 	}
 
 	unlistedZig := model("rust", "zig")

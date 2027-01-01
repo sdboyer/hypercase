@@ -24,10 +24,10 @@ reference is its package documentation, `go doc` in `walkthrough/site`.
 
 `hyper` is for higher dimensions, and for hyperproperties: claims that
 relate several runs, where an ordinary test's claim is about one. An input
-and a test name a `case`, as a row of a table test does, whether or not the
-test has run. A hypercase is a case taken into more dimensions: a result at
-an address that names more than the case, such as one of the input's
-variants or a language, where a run made one.
+and a test name a base case, which belongs to no language and so has no
+result. A hypercase is a base case taken into more dimensions, such as a
+language or one of the input's variants. Only a hypercase has a result, and
+it exists only where a run made one.
 
 ## The principle
 
@@ -79,10 +79,10 @@ what matters.
   to write again.
 - `hypercase view --base <a>` writes one HTML page of what changed in a corpus
   root since revision `<a>`: a matrix of the inputs against the tests, grouped
-  by type, that keeps only the inputs and the tests with a case that
-  changed, and those only one revision has, most significant first, and folds
-  the rest, or, at a switch, shows the whole matrix, with what only the earlier
-  revision has, and the changes marked. Each changed case shows how its variants
+  by type, that keeps only the inputs and the tests with a change, and those
+  only one revision has, most significant first, and folds the rest, or, at a
+  switch, shows the whole matrix, with what only the earlier revision has, and
+  the changes marked. Each base case with a change shows how its variants
   changed, and each changed hypercase its files' diffs and the input lines they
   come from. Its inputs expand into their variants and its tests into theirs,
   where there is more than one, and every variant with no hypercase says why. A

@@ -8,8 +8,9 @@ The structure, in one paragraph:
 - Corpus types are input types, and lifts are functions between them that
   can fail; the type a lift produces is the stage it reaches. Tests are
   the lifts and suites; a suite observes what a lift produces.
-- An input and a test name a case. A hypercase is the result of running
-  the test on the input.
+- An input and a test name a base case, which has no result. A hypercase
+  is a base case taken into more dimensions, such as a language, and only
+  a hypercase has a result.
 - A flaw is a named fact about an input that the code under test should
   refuse it for. An input states its flaws, and a test reads them to judge
   the code's error.

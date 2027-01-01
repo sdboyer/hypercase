@@ -386,7 +386,7 @@
 // header never names, or, with --rev, the state at --rev, by the name it was
 // given, a hash by its first 12 digits, with its title giving the name, unless
 // that is a hash, its commit's subject and its hash's first 12 digits; then how
-// many cases it has, every input against every test, whether or not the test
+// many base cases it has, every input against every test, whether or not the test
 // reaches the input, and how many hypercases, each a test's result in one
 // language on one of an input's variants, its base or another; and the problems
 // hypercase found with the corpus, where there are any.
@@ -408,26 +408,26 @@
 // entry says the test has none in them. A type shows as its language spells it,
 // or, where names the project gives relate types of more than one language as
 // one, as each language's spelling with the language, and pointing at it shows
-// each language's full path of it. Where an input meets a test is a case,
-// whether or not the test reaches the input, and each result the test has, in
-// one language, on one of the input's variants, its base, its hand-written
-// variants and its perturbations' variants, is a hypercase. Where the test
-// reaches the input, the case's entry shows how many hypercases it has, marked
-// failed where the run fails one: its test failed or panicked on it, and no gap
-// marks it; its outcome says a probe skipped it under a test with none, as a
-// morphism, whether or not a gap marks it; or a gap marks it and its test
-// passed, a gap that is closed; else gap where one is a known gap, else passed;
-// variants the test's probe skipped are counted apart, as n/a. An input's
-// variants and its paths expand into rows below it, and a test's variants
-// beside it, each axis of more than one member showing how many it has, and the
-// input's and the test's totals stay; an axis of one member, as each test's
-// variants and an input's paths to a test its type has one path to, doesn't
-// expand. The variants a perturbation of one name makes in
-// each language that lists it share a row, named by the perturbation's name,
+// each language's full path of it. Where an input meets a test is a base case,
+// whether or not the test reaches the input. A base case has no result: its
+// hypercases do, each the test in one language on one of the input's variants,
+// its base, its hand-written variants and its perturbations' variants. Where
+// the test reaches the input, the base case's entry shows how many hypercases
+// it has, marked failed where the run fails one: its test failed or panicked on
+// it, and no gap marks it; its outcome says a probe skipped it under a test
+// with none, as a morphism, whether or not a gap marks it; or a gap marks it
+// and its test passed, a gap that is closed; else gap where one is a known gap,
+// else passed; variants the test's probe skipped are counted apart, as n/a. An
+// input's variants and its paths expand into rows below it, and a test's
+// variants beside it, each axis of more than one member showing how many it
+// has, and the input's and the test's totals stay; an axis of one member, as
+// each test's variants and an input's paths to a test its type has one path to,
+// doesn't expand. The variants a perturbation of one name makes in each
+// language that lists it share a row, named by the perturbation's name,
 // whose entry under a test shows each language's hypercase of its own variant,
 // once or each on a line of its own, as an input's entry does; a perturbation
 // only one language lists has a row of its own variant, named with its
-// language. A variant with no hypercase in a case says why: the input stopped
+// language. A variant with no hypercase in a base case says why: the input stopped
 // at a morphism on the test's path, which points to the morphism's entry in its
 // row; skipped by the probe; no outcome, with the known gap that marks it, if
 // one does; or a perturbation's that made no variant: one that
@@ -439,16 +439,16 @@
 // have no hypercase for the same reason show as one, but for those the page
 // opens, below, which show apart: among an input's variants and paths, and,
 // under tests its corpus doesn't reach, across a corpus's inputs, and, where no
-// chain of morphisms goes to the tests, across a type's corpora. A switch picks
-// what a click on a case does: expand its axes of more than one member, or list
-// each of its variants, as a hypercase or with why it is none. A click expands
-// its case alone: each other case the rows or tests it opens cross shows as one
-// entry over them. Under the first, a case with no such axis opens its one
+// chain of morphisms goes to the tests, across a type's corpora. A switch picks what
+// a click on a base case does: expand its axes of more than one member, or list
+// each of its variants, as a hypercase or with why it is none. A click expands its
+// base case alone: each other base case the rows or tests it opens cross shows as one
+// entry over them. Under the first, a base case with no such axis opens its one
 // variant's hypercase, where the page opens it, and under the second, one of
 // whose variants the page opens one alone, whether its test ran on it or the
 // probe skipped it, and whose other variants are each one where the input
 // stopped or a perturbation's that made no variant, opens that hypercase,
-// unless the case changed since --base, where either lists its variants with
+// unless the base case has a change since --base, where either lists its variants with
 // their changes. Another switch shows one row of variants, such as a
 // perturbation's, in every input that has it. Selecting a hypercase opens it in
 // a modal, which shows its known gap and, with --base, how its gap changed,
@@ -505,8 +505,8 @@
 // the same files, ≠ where some file differs, and ? where only some of the tests
 // have a hypercase, and the built-in one gives only ≠ and ?, as an entry that
 // shows its languages' hypercases once says they agree; an entry over several
-// cases, as one merged across tests, carries a sign for each cross-check name
-// and standing its cases have, and an entry that shows each language's
+// base cases, as one merged across tests, carries a sign for each cross-check
+// name and standing its base cases have, and an entry that shows each language's
 // hypercase on a line of its own carries the sign of a cross-check that names
 // one language's test on that language's line. The built-in cross-check
 // compares the hypercases a language's update has written: an input whose
@@ -549,8 +549,8 @@
 // mark; where gaps leave fewer than two variants to compare, none is compared,
 // and the header has the words not compared in place of a sign.
 //
-// With --base, the page starts from what changed. A case changed where one
-// of its variants did, and each variant's change has kinds and a mark. Its
+// With --base, the page starts from what changed. A base case has a change where
+// one of its variants changed, and each variant's change has kinds and a mark. Its
 // kinds are first the rank report gives its hypercase: its outcome changed, it
 // disappeared, its files' bytes changed, its inputs file alone changed, or it
 // appeared; then what report ranks no hypercase on: its gap was added, removed or
@@ -558,14 +558,14 @@
 // where no hypercase records it, as a perturbation's that is added or removed where
 // it makes no variant, a perturbation that made no variant at either revision
 // counting as unchanged where either couldn't record whether it declined the
-// base, and one in a case only one revision has, of an input the other
+// base, and one in a base case only one revision has, of an input the other
 // doesn't have or under a test the other doesn't have or doesn't reach the
 // input from, as no change. Its mark is failed where the run fails its
 // hypercase at --rev, or in the working tree without it, gap where a known gap
 // opened or moved, or a gap was removed, and passed otherwise. Each kind is a
-// glyph and each mark a dot, and a case shows its most significant variant's
+// glyph and each mark a dot, and a base case shows its most significant variant's
 // mark and how many of its variants have each kind. The matrix keeps only the
-// inputs and the tests with a case that changed, in any of a test's languages,
+// inputs and the tests with a change, in any of a test's languages,
 // and those only one revision has, in any of a test's languages, and within an
 // input, its rows of variants with a variant that changed; each comes in order
 // of its most significant change, by mark, failed, gap, then passed, then by
@@ -578,14 +578,14 @@
 // change reads muted. Each fold counts what it folds, an input's rows of
 // variants by their variants, and counts apart, as unreached, what the change
 // doesn't reach, and the rest as unchanged: a test reaches an input at a
-// revision where their case is reached, and an input is unreached where no
+// revision where their base case is reached, and an input is unreached where no
 // test with a change reaches it at either revision, a test where it reaches no
 // input with a change at either revision, and a variant where no test with a
-// change reaches its input at a revision that has the variant; where no
-// case changed, nothing is unreached. What only one revision has is
+// change reaches its input at a revision that has the variant; where no base
+// case has a change, nothing is unreached. What only one revision has is
 // marked: an input, a test or a variant only --base has, and an input or a test
 // --base doesn't have, each language of a test only one revision has in its
-// header, and that language's line in the test's entries, with its change. A
+// header, and that language's line in the test's entries, with its change. A base
 // case only --base reaches stays where it was. A changed hypercase shows each
 // file that changed as its diff from --base, with the input lines it comes
 // from, or that only its inputs file changed, and its other files closed. A
@@ -593,7 +593,7 @@
 // revision has, in the same order, each fold open and each change marked. The
 // page's header names the changes since --base, or, with --rev, from --base to
 // --rev, each revision by the name it was given, a hash by its first 12 digits,
-// then counts the cases that changed by mark, an input's and a test's once,
+// then counts the base cases with a change by mark, an input's and a test's once,
 // whichever of the test's languages changed, and the variants that changed by
 // kind, each once, counts the inputs and the tests with no change, which the
 // changes fold, and opens the corpus checks whose findings changed, the changed

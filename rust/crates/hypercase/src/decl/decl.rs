@@ -351,7 +351,7 @@ pub struct Perturbation<T: CorpusType> {
     pub jenny: Jenny<'static, T>,
 }
 
-/// A probe: whether a case is for what probes it, from the value it
+/// A probe: whether an input is for what probes it, from the value it
 /// consumes alone. `Ok(())` is yes; `Err(why)` is no, and why. Go: `func(in
 /// T) (why string, ok bool)`.
 pub type ProbeFn<T> = Arc<dyn Fn(&T) -> Result<(), String> + Send + Sync>;

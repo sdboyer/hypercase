@@ -42,13 +42,12 @@ pub struct Model {
     /// The archives of the corpora, by path, each with its sections, which
     /// hypercases' files, inputs and ranges name.
     pub archives: Vec<Archive>,
-    /// The corpora's cases, derived from the rest of the model by
+    /// The corpora's base cases, derived from the rest of the model by
     /// [`new_matrix`](super::new_matrix). Go: a pointer, written `null`
     /// where it is nil.
     pub matrix: Option<Matrix>,
-    /// What changed in the cases since a base revision, for a view
-    /// asked to compare two, and `None` for one that isn't, which the JSON
-    /// leaves out.
+    /// What changed since a base revision, for a view asked to compare two,
+    /// and `None` for one that isn't, which the JSON leaves out.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub changes: Option<Changes>,
     /// What a person has to do about the revision, or about the change

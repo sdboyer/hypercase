@@ -134,7 +134,7 @@ fn line(kind: &str, text: &str) -> Line {
 }
 
 /// Go: TestViewChanges. A view's changes have the report's change of each
-/// hypercase, in the member of its case, its file with the section that
+/// hypercase, in the member of its Case, its file with the section that
 /// contains it, its diff and its input lines; a known gap the change
 /// closes, which the report shows none of (hypercase#51), as the member's;
 /// the base's problems; and the findings changes.
@@ -193,7 +193,7 @@ fn test_view_changes() {
     let links = b.linker();
     let (am, mut bm) = (new_model(&a, &links), new_model(&b, &links));
     let ch = view_changes(&a, &b, &am, &mut bm, &links);
-    // stray, which only the base has, is a case too, after negative's.
+    // stray, which only the base has, is a Case too, after negative's.
     assert!(
         ch.cases.len() == 2
             && ch.cases[0].archive == "testdata/sheet/negative.txtar"

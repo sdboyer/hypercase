@@ -476,7 +476,7 @@ func TestTodoMissingTakes(t *testing.T) {
 	}
 }
 
-// TestTodoUnreached: a hypercase of a case whose corpus doesn't reach its
+// TestTodoUnreached: a hypercase of a Case whose corpus doesn't reach its
 // test is in no list, though it failed, as the matrix counts it in none.
 func TestTodoUnreached(t *testing.T) {
 	t.Parallel()

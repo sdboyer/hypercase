@@ -407,7 +407,7 @@ fn test_compare_summary() {
     );
 }
 
-/// Go: TestCompareCounts. The changes count the cases of each mark,
+/// Go: TestCompareCounts. The changes count the base cases of each mark,
 /// and the variants of each kind, each once over every hypercase, each in
 /// its order, a mark or a kind with none left out.
 #[test]
@@ -1250,7 +1250,7 @@ fn test_compare_no_variant_alone() {
 }
 
 /// Go: TestCompareNoVariantUnreached. A perturbation that made no variant
-/// at one revision, in a case of a test that doesn't reach the input
+/// at one revision, in a Case of a test that doesn't reach the input
 /// from its corpus at the other, is no hypercase at either, and is no change;
 /// the input's base, which appeared, is.
 #[test]
@@ -1440,7 +1440,7 @@ fn test_compare_languages_regrouped() {
     let n: usize = ch.marks.iter().map(|m| m.n).sum();
     assert!(
         n == archives.len() && n > 0,
-        "the marks count {n} cases, want one for each of the {} inputs whose lint changed",
+        "the marks count {n} base cases, want one for each of the {} inputs whose lint changed",
         archives.len()
     );
 }
@@ -1450,7 +1450,7 @@ fn test_compare_languages_regrouped() {
 /// language the head alone has is new, and one the base alone has gone, and
 /// the test itself is neither while another language is at both. Its
 /// change is its most significant in any language, and the marks count an
-/// input's case of it once, whichever of its languages changed: here
+/// input's base case of it once, whichever of its languages changed: here
 /// divide × parse changed in Go and in Rust, and counts once.
 #[test]
 fn test_compare_languages() {
@@ -1552,7 +1552,7 @@ fn test_compare_languages() {
         "gone tests and new tests, want resolve/rust gone and calc/rust new"
     );
     // loop × format and loop × calc failed; divide × parse, divide × calc,
-    // empty × calc, and resolve's three cases passed.
+    // empty × calc, and resolve's three base cases passed.
     assert_eq!(
         ch.marks,
         vec![
@@ -1599,7 +1599,7 @@ fn counts_of(ch: &Changes) -> Vec<String> {
 /// over raw input views is over those of the same corpora, as
 /// test_new_matrix_raw_views shows, so Go's and Rust's count over the raw input
 /// view of the grid corpus are one test of the layout, as they are of the
-/// matrix: where both changed on wide, the two hypercases are one case, of
+/// matrix: where both changed on wide, the two hypercases are one base case, of
 /// count, which has the change. A language's test only the base has is a
 /// language of the head's test of its name, whether a registry lists it, as
 /// zig's count over the raw input view of the grid corpus, or only archives
@@ -1630,7 +1630,7 @@ fn test_compare_raw_views() {
     let n: usize = ch.marks.iter().map(|m| m.n).sum();
     assert_eq!(
         n, 1,
-        "where Go's and Rust's count changed on wide, the cases the marks count"
+        "where Go's and Rust's count changed on wide, the base cases the marks count"
     );
 
     let mut unlisted_zig = model(&[LANG.rust, "zig"]);

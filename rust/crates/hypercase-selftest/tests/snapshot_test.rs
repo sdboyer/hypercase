@@ -237,7 +237,7 @@ fn test_snapshot_rewrite_after_update() {
 }
 
 /// One case of TestSnapshotCorpusRoot: the corpus root a package passes,
-/// the other one, the registration, the test of the input's case, the
+/// the other one, the registration, the test that runs on the input, the
 /// case's trees, and the outputs an update writes.
 struct CorpusRootCase {
     name: &'static str,
