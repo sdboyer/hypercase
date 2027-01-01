@@ -2656,14 +2656,13 @@ fn go_run(f: impl FnOnce()) -> RunEnd {
 /// std's `panicking` frames that is outside the standard library, whose
 /// crates, `std`, `core` and `alloc`, raise the panics of Rust's own
 /// operations, as an `unwrap` of `None` or an index out of bounds, from
-/// frames of their own. The name is the function's alone, as the
-/// backtrace gives it, with no file, line, address or hash, so it reads
-/// the same on every machine, and a closure is named by the function it is
-/// written in, as [`enclosing`] names it. The backtrace follows how the code
-/// was built, so a release build, which inlines, or a build whose symbols
-/// are mangled the legacy way, names another function, or spells it
-/// otherwise (hypercase#332). It returns "" where it finds no such frame, or
-/// no backtrace. Go: panicSite, which passes over the runtime's frames.
+/// frames of their own. The name is the function's alone, with no file,
+/// line, address or hash, spelled one way whichever mangling its symbol
+/// has, as [`canonical`] spells it, so it reads the same on every machine.
+/// The backtrace follows how the code was built, so a release build, which
+/// inlines, names another function (hypercase#332). It returns "" where it
+/// finds no such frame, or no backtrace. Go: panicSite, which passes over
+/// the runtime's frames.
 pub(crate) fn panic_site(stack: &str) -> String {
     let mut below = false;
     for line in stack.lines() {
@@ -2680,39 +2679,131 @@ pub(crate) fn panic_site(stack: &str) -> String {
         };
         if name.starts_with("std::panicking::") {
             below = true;
-        } else if below && !in_std(name) {
-            return enclosing(name).to_owned();
+        } else if below && !in_std(name) && !of_panic_macro(name) {
+            return canonical(name);
         }
     }
     String::new()
 }
 
+/// Spells a function's name one way, whichever mangling its symbol has. A
+/// backtrace spells a name as its symbol's mangling does, and which one
+/// rustc uses by default differs by target: legacy on x86_64 Linux, v0 on
+/// aarch64 macOS. So a closure is named by the function it is written in,
+/// as [`enclosing`] names it; generic arguments are dropped, since v0 gives
+/// the types a function was instantiated with and legacy gives its
+/// parameters' names, or none; and a method of an inherent impl, v0's
+/// `<Type>::method`, is `Type::method`, as legacy spells it. A method of a
+/// trait's impl is `<Type as Trait>::method` in both. Go: enclosing, since
+/// Go spells a function's name one way.
+fn canonical(name: &str) -> String {
+    let name = without_generics(enclosing(name));
+    match inherent(&name) {
+        Some((ty, rest)) => format!("{ty}{rest}"),
+        None => name,
+    }
+}
+
 /// Names the function a closure is written in, from the closure's name,
 /// and returns any other function's name as it is. A backtrace names the
-/// first closure written in `f` `f::{closure#0}`, and a closure in a
-/// closure after both, so a closure's number moves when a closure is
-/// written before it. Go: enclosing.
+/// first closure written in `f` `f::{closure#0}` with v0 mangling, and a
+/// closure in a closure after both, so a closure's number moves when a
+/// closure is written before it; legacy mangling names each
+/// `f::{{closure}}`.
 fn enclosing(mut name: &str) -> &str {
     while let Some((outer, last)) = name.rsplit_once("::")
-        && let Some(n) = last
-            .strip_prefix("{closure#")
-            .and_then(|n| n.strip_suffix('}'))
-        && !n.is_empty()
-        && n.bytes().all(|b| b.is_ascii_digit())
+        && (last == "{{closure}}"
+            || last
+                .strip_prefix("{closure#")
+                .and_then(|n| n.strip_suffix('}'))
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())))
     {
         name = outer;
     }
     name
 }
 
+/// A name less its generic arguments: each `<...>` right after a name, as
+/// in `Sheet<i32>`, and each `::<...>`, as in `parse::<i32>`. A qualified
+/// type at the name's start or after a space, as `<Type as Trait>`, stays,
+/// less the arguments inside it.
+fn without_generics(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut chars = name.chars();
+    while let Some(c) = chars.next() {
+        let after_name = out
+            .chars()
+            .next_back()
+            .is_some_and(|p| p.is_alphanumeric() || p == '_');
+        if c != '<' || !(after_name || out.ends_with("::")) {
+            out.push(c);
+            continue;
+        }
+        if let Some(kept) = out.strip_suffix("::") {
+            out.truncate(kept.len());
+        }
+        let (mut depth, mut prev) = (1usize, c);
+        for c in chars.by_ref() {
+            match c {
+                '>' if prev == '-' => {}
+                '<' => depth += 1,
+                '>' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+            prev = c;
+        }
+    }
+    out
+}
+
+/// The type and the rest of the name of a method of an inherent impl, as
+/// v0 spells it, `<Type>::method`, or none for any other name.
+fn inherent(name: &str) -> Option<(&str, &str)> {
+    let inner = name.strip_prefix('<')?;
+    let (mut depth, mut prev) = (0usize, ' ');
+    for (i, c) in inner.char_indices() {
+        match c {
+            '<' => depth += 1,
+            '>' if prev == '-' => {}
+            '>' if depth == 0 => {
+                let rest = &inner[i + 1..];
+                return rest.starts_with("::").then_some((&inner[..i], rest));
+            }
+            '>' => depth -= 1,
+            ' ' if depth == 0 && inner[i..].starts_with(" as ") => return None,
+            _ => {}
+        }
+        prev = c;
+    }
+    None
+}
+
+/// Whether a function is one `panic!` defines where it is written:
+/// `panic!()` calls a function it names `panic_cold_explicit`, and
+/// `panic!("{}", value)` one it names `panic_cold_display`, in the function
+/// that wrote it, so its path is that function's. It is a frame of its own
+/// where the target doesn't fold it into another.
+fn of_panic_macro(name: &str) -> bool {
+    let name = without_generics(name);
+    let last = name.rsplit_once("::").map_or(name.as_str(), |(_, l)| l);
+    last == "panic_cold_explicit" || last == "panic_cold_display"
+}
+
 /// Whether a function, named as a backtrace names it, is the standard
 /// library's, or a part of the panic runtime with no path: `__rustc::`'s,
 /// or one the backtrace couldn't name. A method of an impl of a trait,
 /// `<Type as Trait>::method`, is the standard library's where the trait is
-/// and its type is too; a method of an inherent impl, `<Type>::method`,
-/// where its type is. A primitive, a slice or an array, or any type named
-/// with no path, is the standard library's, which alone defines inherent
-/// impls on them.
+/// and its type is too; a method of an inherent impl, v0's
+/// `<Type>::method`, where its type is. A primitive, a slice or an array,
+/// or any type named with no path, is the standard library's, which alone
+/// defines inherent impls on them. Legacy mangling spells an inherent
+/// method with its type's path, `core::option::Option<T>::unwrap`, or its
+/// module's and the impl, `core::slice::<impl [T]>::len`.
 fn in_std(name: &str) -> bool {
     if name == "<unknown>" || name.starts_with("__rustc::") {
         return true;
@@ -4696,6 +4787,11 @@ mod tests {
         at(0) + at(std::hint::black_box(5))
     }
 
+    /// Panics with no value, through a function `panic!` defines.
+    fn bare() {
+        panic!()
+    }
+
     /// Panics in a closure in a closure.
     fn nested() {
         (|| (|| panic!("a cycle through A1"))())();
@@ -4707,10 +4803,14 @@ mod tests {
     /// a RefCell borrowed twice, are passed over, and a panic raised in a
     /// dependency, as serde_json raises one, names the dependency's
     /// function. Two panics of one value, from two functions, differ by it.
-    /// A closure's panic names the function the closure is written in. A
-    /// panic resumed with no hook to see it names none, unless the call's
-    /// code caught one before, as when it resumes what it caught. A panic
-    /// in a test's run records it as a call does. Go: TestPanicSite.
+    /// A closure's panic names the function the closure is written in, a
+    /// `panic!` that calls a function of its own names the function that
+    /// wrote it, and a method of an inherent impl is `Type::method`,
+    /// whichever mangling the target uses. A panic resumed with no hook to
+    /// see it names none, unless the call's code caught one before, as when
+    /// it resumes what it caught; so, today, does a panic once another
+    /// panic hook replaced hypercase's (hypercase#335). A panic in a test's
+    /// run records it as a call does. Go: TestPanicSite.
     #[test]
     fn panic_site_names_the_function() {
         const M: &str = "hypercase::run::tests::";
@@ -4723,7 +4823,7 @@ mod tests {
                     }
                     .eval("A1");
                 },
-                format!("<{M}Evaluator>::eval"),
+                format!("{M}Evaluator::eval"),
             ),
             (
                 "unwrap in resolve",
@@ -4733,7 +4833,7 @@ mod tests {
                     }
                     .resolve("total");
                 },
-                format!("<{M}Resolver>::resolve"),
+                format!("{M}Resolver::resolve"),
             ),
             ("explicit", explicit, format!("{M}explicit")),
             (
@@ -4768,6 +4868,7 @@ mod tests {
                 format!("{M}summed"),
             ),
             ("in a closure in a closure", nested, format!("{M}nested")),
+            ("panic!() with no value", bare, format!("{M}bare")),
         ];
         for (name, f, site) in cases {
             let c = call(|_| f());
@@ -4823,7 +4924,7 @@ mod tests {
              at ./src/eval.rs:10:5
    7: sheets::main
 ";
-        assert_eq!(panic_site(stack), "<sheets::Evaluator>::eval");
+        assert_eq!(panic_site(stack), "sheets::Evaluator::eval");
         assert_eq!(panic_site(""), "");
         assert_eq!(panic_site("   0: sheets::main\n"), "", "no panicking frame");
     }
@@ -4831,8 +4932,7 @@ mod tests {
     /// Today the site follows how the code was built (hypercase#332). A
     /// release build with no debuginfo leaves out a function inlined into
     /// its caller, so the caller is named; with line tables, it names the
-    /// inlined function without its path; and legacy mangling spells a
-    /// method otherwise than v0, the mangling of the dev profile CI runs.
+    /// inlined function without its path.
     #[test]
     fn panic_site_follows_the_build() {
         let head = "   0: <std::backtrace::Backtrace>::create
@@ -4848,7 +4948,7 @@ mod tests {
             (
                 "dev",
                 "   8: <core::option::Option<i32>>::unwrap\n   9: <sheets::Evaluator>::eval\n  10: sheets::main::{closure#3}\n",
-                "<sheets::Evaluator>::eval",
+                "sheets::Evaluator::eval",
             ),
             (
                 "release",
@@ -4858,15 +4958,144 @@ mod tests {
             (
                 "release, with line tables",
                 "   8: unwrap<i32>\n      eval\n      {closure#3}\n",
-                "unwrap<i32>",
-            ),
-            (
-                "legacy mangling",
-                "   8: core::option::Option<T>::unwrap\n   9: sheets::Evaluator::eval\n  10: sheets::main::{{closure}}\n",
-                "sheets::Evaluator::eval",
+                "unwrap",
             ),
         ] {
             assert_eq!(panic_site(&format!("{head}{rest}")), want, "{build}");
+        }
+    }
+
+    /// The same panics, in backtraces of the same code built for two
+    /// targets, name the same functions: x86_64 Linux, whose symbols rustc
+    /// mangles the legacy way, and aarch64 macOS, whose it mangles with v0:
+    /// an `unwrap` of `None` in a method, a panic in a closure, and a
+    /// `panic!("{}", value)` and a `panic!()`, whose functions x86_64 Linux
+    /// gives frames of their own. Each backtrace is the start of one Rust
+    /// 1.89 printed, less its `at` lines.
+    #[test]
+    fn panic_site_is_one_name_for_either_mangling() {
+        let linux = [
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic
+  11: core::option::unwrap_failed
+  12: core::option::Option<T>::unwrap
+  13: sheets::Evaluator::eval
+  14: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: sheets::closure::{{closure}}
+  11: sheets::closure
+  12: core::ops::function::Fn::call
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_display
+  11: sheets::redisplayed::panic_cold_display
+  12: sheets::redisplayed
+  13: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_display
+  11: core::panicking::panic_explicit
+  12: sheets::bare::panic_cold_explicit
+  13: sheets::bare
+  14: core::ops::function::Fn::call
+",
+        ];
+        let macos = [
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: core::option::unwrap_failed
+   9: <core::option::Option<i32>>::unwrap
+  10: <sheets::Evaluator>::eval
+  11: sheets::main::{closure#3}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: sheets::closure::{closure#0}
+   8: sheets::closure
+   9: <sheets::closure as core::ops::function::Fn<()>>::call
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic_display::<alloc::string::String>
+   8: sheets::redisplayed
+   9: sheets::main::{closure#9}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: sheets::bare
+   9: <sheets::bare as core::ops::function::Fn<()>>::call
+",
+        ];
+        for (i, want) in [
+            "sheets::Evaluator::eval",
+            "sheets::closure",
+            "sheets::redisplayed",
+            "sheets::bare",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(panic_site(linux[i]), *want, "linux {i}");
+            assert_eq!(panic_site(macos[i]), *want, "macos {i}");
         }
     }
 
@@ -4891,8 +5120,66 @@ mod tests {
                 "<sheets::eval::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
             ),
             ("sheets::{closure#}", "sheets::{closure#}"),
+            ("sheets::eval::{{closure}}", "sheets::eval"),
+            ("sheets::eval::{{closure}}::{{closure}}", "sheets::eval"),
+            ("sheets::{{closures}}", "sheets::{{closures}}"),
         ] {
             assert_eq!(enclosing(name), want, "{name}");
+        }
+    }
+
+    /// A name is spelled one way whichever mangling gave it: a closure by
+    /// its function, with no generic arguments, and a method of an inherent
+    /// impl as `Type::method`. A method of a trait's impl keeps its
+    /// qualified type. Go: TestEnclosing, as Go spells a name one way.
+    #[test]
+    fn canonical_spells_either_mangling_one_way() {
+        for (v0, legacy, want) in [
+            ("sheets::eval", "sheets::eval", "sheets::eval"),
+            (
+                "<sheets::Evaluator>::eval",
+                "sheets::Evaluator::eval",
+                "sheets::Evaluator::eval",
+            ),
+            (
+                "<sheets::Evaluator>::eval::{closure#0}",
+                "sheets::Evaluator::eval::{{closure}}",
+                "sheets::Evaluator::eval",
+            ),
+            (
+                "<sheets::Sheet<i32>>::get",
+                "sheets::Sheet<T>::get",
+                "sheets::Sheet::get",
+            ),
+            ("sheets::parse::<i32>", "sheets::parse", "sheets::parse"),
+            (
+                "sheets::catching::<()>::{closure#0}",
+                "sheets::catching::{{closure}}",
+                "sheets::catching",
+            ),
+            (
+                "<sheets::Sheet<'_>>::cells::<fn() -> u8>",
+                "sheets::Sheet::cells",
+                "sheets::Sheet::cells",
+            ),
+            (
+                "<sheets::Cell as core::fmt::Display>::fmt",
+                "<sheets::Cell as core::fmt::Display>::fmt",
+                "<sheets::Cell as core::fmt::Display>::fmt",
+            ),
+            (
+                "<sheets::Sheet<i32> as sheets::Eval<u8>>::eval",
+                "<sheets::Sheet<T> as sheets::Eval<U>>::eval",
+                "<sheets::Sheet as sheets::Eval>::eval",
+            ),
+            (
+                "<usize as serde_json::value::index::Index>::index_or_insert",
+                "<usize as serde_json::value::index::Index>::index_or_insert",
+                "<usize as serde_json::value::index::Index>::index_or_insert",
+            ),
+        ] {
+            assert_eq!(canonical(v0), want, "v0 {v0}");
+            assert_eq!(canonical(legacy), want, "legacy {legacy}");
         }
     }
 
@@ -4934,6 +5221,15 @@ mod tests {
             ("<sheets::Evaluator>::eval", false),
             ("<sheets::Cell as core::fmt::Display>::fmt", false),
             ("<alloc::string::String as sheets::Parse>::parse", false),
+            ("core::option::Option<T>::unwrap", true),
+            ("core::slice::<impl [T]>::len", true),
+            ("alloc::str::<impl str>::repeat", true),
+            (
+                "<alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call",
+                true,
+            ),
+            ("sheets::Evaluator::eval", false),
+            ("sheets::eval::{{closure}}", false),
             (
                 "<usize as serde_json::value::index::Index>::index_or_insert",
                 false,

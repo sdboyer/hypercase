@@ -1626,11 +1626,17 @@ func inRuntime(function string) bool {
 // name, and returns any other function's name as it is. The compiler names
 // the first closure written in F F.func1, the first in a copy of F inlined
 // into another function F.1, and a closure in a closure after both, so
-// which name a closure has depends on what the compiler inlined. A
+// which name a closure has depends on what the compiler inlined. The body
+// of a loop over a function in F is a function of its own, F-range1. A
 // closure in a package-level variable's initializer is the package's init
-// function's.
+// function's. A method named as a closure is, as T.func1, is read as a
+// closure in T (#334).
 func enclosing(function string) string {
 	for {
+		if i := strings.LastIndex(function, "-range"); i >= 0 && digits(function[i+len("-range"):]) {
+			function = function[:i]
+			continue
+		}
 		i := strings.LastIndexByte(function, '.')
 		if i < 0 {
 			return function
@@ -1639,11 +1645,16 @@ func enclosing(function string) string {
 		// What remains names a function in a package, not the package
 		// alone: a function may be named func1 itself.
 		pkg := strings.LastIndexByte(function[:i], '/') + 1
-		if n == "" || strings.Trim(n, "0123456789") != "" || !strings.Contains(function[pkg:i], ".") {
+		if !digits(n) || !strings.Contains(function[pkg:i], ".") {
 			return function
 		}
 		function = function[:i]
 	}
+}
+
+// digits reports whether s is one or more decimal digits.
+func digits(s string) bool {
+	return s != "" && strings.Trim(s, "0123456789") == ""
 }
 
 // panicError is a panicked hypercase's error.txt: the panic's value, as %v

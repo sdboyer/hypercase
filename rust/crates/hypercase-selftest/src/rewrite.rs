@@ -2912,9 +2912,10 @@ const RAW_INPUT_NAME: &str = "a registry spells the raw input view raw in every 
 /// type, as a registry records its path. A test checks it is type_name's.
 const RAW_VIEW_PATH: &str = "hypercase::archive::fs::View";
 
-/// Why a rule spells a type as Rust does.
-const PANIC_SITE: &str = "a panicked hypercase's error.txt names the function the panic came from as each language names a function: Go's by its package's import path and its name, Rust's by its module path, as its backtrace gives it";
+/// Why a rule names a panic's function as Rust does.
+const PANIC_SITE: &str = "a panicked hypercase's error.txt names the function the panic came from as each language names a function: Go's by its package's import path and its name, Rust's by its module path";
 
+/// Why a rule spells a type as Rust does.
 const SPELLING: &str = "a registry records a type by its spelling, as its language writes it, and by its path, and a disagreement names it by both: Rust's spelling shortens each path in std::any::type_name's to its last module and the type's name, where Go's is reflect.Type's String, which names the type's package by its name";
 
 /// Why a rule spells a stage as Rust does.

@@ -54,6 +54,26 @@ func nested() {
 	}()
 }
 
+// deferred closes a closed channel in a defer statement, a panic the
+// runtime raises in the call the compiler writes for the statement, which
+// the stack leaves out.
+func deferred() {
+	ch := make(chan int)
+	defer close(ch)
+	close(ch)
+}
+
+// ranged panics in the body of a loop over a function, which the compiler
+// makes a function of its own.
+func ranged() {
+	for range once {
+		panic("a cycle through A1")
+	}
+}
+
+// once is an iterator that yields once.
+func once(yield func() bool) { yield() }
+
 // parsed panics in a closure in a package-level variable's initializer.
 var parsed = func() { panic("a cycle through A1") }
 
@@ -67,8 +87,9 @@ func func1() { panic("a cycle through A1") }
 // dependency, as strings raises one, names the dependency's function.
 // Two panics of one value, from two functions, differ by it. A closure's
 // panic names the function the closure is written in, whatever the
-// compiler inlined. A panic in a test's run, which runs on a goroutine of
-// its own, records it as a call does.
+// compiler inlined, and so does a panic in a deferred call or in the body
+// of a loop over a function. A panic in a test's run, which runs on a
+// goroutine of its own, records it as a call does.
 func TestPanicSite(t *testing.T) {
 	t.Parallel()
 	const pkg = "github.com/sdboyer/hypercase."
@@ -86,6 +107,8 @@ func TestPanicSite(t *testing.T) {
 		{"panicked again, in a deferred function", repanicked, pkg + "repanicked"},
 		{"in a closure, inlined", func() { summed([]int{1}) }, pkg + "summed"},
 		{"in a closure in a closure", nested, pkg + "nested"},
+		{"in a deferred call", deferred, pkg + "deferred"},
+		{"in a loop over a function", ranged, pkg + "ranged"},
 		{"in a package-level closure", parsed, pkg + "init"},
 		{"named as a closure", func1, pkg + "func1"},
 	} {
@@ -101,8 +124,11 @@ func TestPanicSite(t *testing.T) {
 	}
 }
 
-// TestEnclosing: a closure's name gives the function it is written in,
-// and any other name is kept as it is.
+// TestEnclosing: a closure's name gives the function it is written in, as
+// does the name of the function the compiler makes of the body of a loop
+// over a function, and any other name is kept as it is. A method named as
+// a closure is, func1 of a value receiver, is read as a closure, today
+// (#334).
 func TestEnclosing(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, want string }{
@@ -117,6 +143,11 @@ func TestEnclosing(t *testing.T) {
 		{"example.com/sheets.Sheet.Eval-fm", "example.com/sheets.Sheet.Eval-fm"},
 		{"example.com/sheets%2ev2.eval.func1", "example.com/sheets%2ev2.eval"},
 		{"main.main.func1", "main.main"},
+		{"example.com/sheets.eval-range1", "example.com/sheets.eval"},
+		{"example.com/sheets.eval-range1-range2", "example.com/sheets.eval"},
+		{"example.com/sheets.eval.func1-range1.func2", "example.com/sheets.eval"},
+		{"example.com/sheets-range1.eval", "example.com/sheets-range1.eval"},
+		{"example.com/sheets.Evaluator.func1", "example.com/sheets.Evaluator"},
 		{"strings.Repeat", "strings.Repeat"},
 	} {
 		if got := enclosing(c.name); got != c.want {
