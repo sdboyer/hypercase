@@ -2508,32 +2508,30 @@ thread_local! {
     /// How many calls of [`catching`] are running on the thread.
     static IN_CALL: Cell<usize> = const { Cell::new(0) };
     /// The backtraces of the panics the panic hook saw in the innermost call
-    /// of [`catching`] running on the thread, by their values' type and
-    /// text, as [`panic_text`] gives it: the last of each, unresolved.
+    /// of [`catching`] running on the thread, by their values, as
+    /// [`value_key`] gives them: the last of each, unresolved.
     static STACK: RefCell<BTreeMap<(TypeId, String), Backtrace>> =
         const { RefCell::new(BTreeMap::new()) };
 }
 
 /// Runs `f`, catching a panic. A panic it catches prints nothing, as Go's
-/// recover leaves nothing printed, and comes with the backtrace of the
-/// last panic of its value, by type and text, the panic hook saw during
-/// the call, or none. A panic of another value the call's code caught, as
-/// a drop during the unwinding may, doesn't name it; one of the same value
-/// does (hypercase#337). A panic resumed through
-/// `std::panic::resume_unwind` reaches no hook, so it has the backtrace of
-/// the panic it resumes, where the call's code caught that one, and none
-/// otherwise. Any other panic goes to the panic hook that was in place.
-/// What the hook saw in one call stays in it: a call starts with no
-/// backtraces, and gives back to the call it runs in the ones that call
-/// had.
+/// recover leaves nothing printed, and comes with the backtrace of the last
+/// panic of its value, as [`value_key`] gives it, the panic hook saw during
+/// the call, or none. A panic of another value the call's code caught, as a
+/// drop during the unwinding may, doesn't name it; one of the same value
+/// does (hypercase#337). A panic resumed through `std::panic::resume_unwind`
+/// reaches no hook, so it has the backtrace of the panic it resumes, where
+/// the call's code caught that one, and none otherwise. Any other panic goes
+/// to the panic hook that was in place. What the hook saw in one call stays
+/// in it: a call starts with no backtraces, and gives back to the call it
+/// runs in the ones that call had.
 fn catching<R>(f: impl FnOnce() -> R) -> Result<R, (Box<dyn Any + Send>, String)> {
     static HOOK: Once = Once::new();
     HOOK.call_once(|| {
         let prev = panic::take_hook();
         panic::set_hook(Box::new(move |info| {
             if IN_CALL.with(Cell::get) > 0 {
-                let value = info.payload();
-                let key = ((*value).type_id(), panic_text(value));
+                let key = value_key(info.payload());
                 let stack = Backtrace::force_capture();
                 STACK.with(|s| s.borrow_mut().insert(key, stack));
                 return;
@@ -2547,8 +2545,7 @@ fn catching<R>(f: impl FnOnce() -> R) -> Result<R, (Box<dyn Any + Send>, String)
     IN_CALL.with(|n| n.set(n.get() - 1));
     let seen = STACK.with(|s| std::mem::replace(&mut *s.borrow_mut(), outer));
     ran.map_err(|payload| {
-        let key = ((*payload).type_id(), panic_text(&*payload));
-        let stack = seen.get(&key).map(Backtrace::to_string);
+        let stack = seen.get(&value_key(&*payload)).map(Backtrace::to_string);
         (payload, stack.unwrap_or_default())
     })
 }
@@ -2663,6 +2660,19 @@ fn go_run(f: impl FnOnce()) -> RunEnd {
     }
 }
 
+/// A panic's value, as [`catching`] tells one from another: its text, as
+/// [`panic_text`] gives it, and its type, with a `&str` and a `String`, the
+/// values `panic!` gives, of one type, since code that resumes a caught
+/// panic's message may resume it as either.
+fn value_key(value: &(dyn Any + Send)) -> (TypeId, String) {
+    let ty = if value.is::<&str>() || value.is::<String>() {
+        TypeId::of::<String>()
+    } else {
+        value.type_id()
+    };
+    (ty, panic_text(value))
+}
+
 /// Names the function a panic came from, from its backtrace as
 /// `std::backtrace::Backtrace` prints it, as the panic hook of [`catching`]
 /// captures it, whatever `RUST_BACKTRACE` says: the innermost frame below
@@ -2701,19 +2711,22 @@ pub(crate) fn panic_site(stack: &str) -> String {
 }
 
 /// Spells a function's name one way, whichever mangling its symbol has. A
-/// backtrace spells a name as its symbol's mangling does, and which one
-/// rustc uses by default differs by release: rustc 1.89, the crate's
-/// `rust-version`, mangles the legacy way, and a later rustc, as 1.99, with
-/// v0. So a closure is named by the function it is written in,
-/// as [`enclosing`] names it; generic arguments are dropped, since v0 gives
-/// the types a function was instantiated with and legacy gives its
-/// parameters' names, or none; and a method of an inherent impl, v0's
-/// `<Type>::method`, is `Type::method`, as legacy spells it. A method of a
-/// trait's impl is `<Type as Trait>::method`, as v0 spells it, and as legacy
-/// does unless the impl is in a module of its own, which [`as_v0_impl`]
-/// reads. Go: enclosing, since Go spells a function's name one way.
+/// backtrace spells a name as its symbol's mangling does, legacy or v0,
+/// whichever the rustc that built the code used. So a closure is named by
+/// the function it is written in, as [`enclosing`] names it; generic
+/// arguments are dropped, since v0 gives the types a function was
+/// instantiated with and legacy gives its parameters' names, or none; and a
+/// method of an inherent impl, v0's `<Type>::method`, is `Type::method`, as
+/// legacy spells it. A method of a trait's impl is
+/// `<Type as Trait>::method`, as v0 spells it, and as legacy does unless the
+/// impl is in a module of its own, which [`as_v0_impl`] reads. The types of
+/// a tuple or of a function pointer's parameters are separated by `, `, as
+/// v0 spells them, where legacy leaves out the space. Go: enclosing, since
+/// Go spells a function's name one way.
 fn canonical(name: &str) -> String {
-    let name = without_generics(&as_v0_impl(enclosing(name)));
+    let name = without_generics(&as_v0_impl(enclosing(name)))
+        .replace(", ", ",")
+        .replace(',', ", ");
     match inherent(&name) {
         Some((ty, rest)) => format!("{ty}{rest}"),
         None => name,
@@ -2839,7 +2852,8 @@ fn inherent(name: &str) -> Option<(&str, &str)> {
 /// `panic!()` calls a function it names `panic_cold_explicit`, and
 /// `panic!("{}", value)` one it names `panic_cold_display`, in the function
 /// that wrote it, so its path is that function's. It is a frame of its own
-/// where the compiler doesn't fold it into another, as rustc 1.89 doesn't.
+/// where the compiler doesn't fold it into another, as in the legacy
+/// backtraces the tests read.
 fn of_panic_macro(name: &str) -> bool {
     let name = without_generics(name);
     let last = name.rsplit_once("::").map_or(name.as_str(), |(_, l)| l);
@@ -2847,15 +2861,19 @@ fn of_panic_macro(name: &str) -> bool {
 }
 
 /// Whether a function, named as a backtrace names it, is the standard
-/// library's, or a part of the panic runtime with no path: `__rustc::`'s,
-/// or one the backtrace couldn't name. A method of an impl of a trait,
-/// `<Type as Trait>::method`, is the standard library's where the trait is
-/// and its type is too; a method of an inherent impl, v0's
-/// `<Type>::method`, where its type is. A primitive, a slice or an array,
-/// or any type named with no path, is the standard library's, which alone
-/// defines inherent impls on them. Legacy mangling spells an inherent
-/// method with its type's path, `core::option::Option<T>::unwrap`, or its
-/// module's and the impl, `core::slice::<impl [T]>::len`.
+/// library's, or a part of the panic runtime with no path: `__rustc::`'s, or
+/// one the backtrace couldn't name. A method of an impl of a trait,
+/// `<Type as Trait<Args>>::method`, is the standard library's where the
+/// trait is, and its type and each of the trait's arguments are too, since a
+/// crate can implement a standard library trait only with a type of its own
+/// among them; a method of an inherent impl, v0's `<Type>::method`, where
+/// its type is. Code of the standard library's run for a crate's type, as a
+/// trait's provided method or a blanket impl's is, v0 spells with that type,
+/// so it reads as the crate's, today (hypercase#338). A primitive, a slice
+/// or an array, or any type named with no path, is the standard library's,
+/// which alone defines inherent impls on them. Legacy mangling spells an
+/// inherent method with its type's path, `core::option::Option<T>::unwrap`,
+/// or its module's and the impl, `core::slice::<impl [T]>::len`.
 fn in_std(name: &str) -> bool {
     if name == "<unknown>" || name.starts_with("__rustc::") {
         return true;
@@ -2873,7 +2891,7 @@ fn in_std(name: &str) -> bool {
             '>' => depth -= 1,
             ' ' if depth == 0 && inner[i..].starts_with(" as ") => {
                 let (ty, tr) = (&inner[..i], &inner[i + " as ".len()..]);
-                return std_path(tr) && std_type(ty);
+                return std_path(tr) && std_type(ty) && trait_args(tr).iter().all(|a| std_type(a));
             }
             _ => {}
         }
@@ -2882,17 +2900,27 @@ fn in_std(name: &str) -> bool {
     false
 }
 
-/// Whether a type is the standard library's: one of its crates' types, a
-/// slice, an array, a tuple or a function pointer, whatever it holds, or a
-/// type named with no path, as a primitive is. The orphan rule leaves impls
-/// of the standard library's traits on a slice, an array, a tuple or a
-/// function pointer to the standard library, as it does inherent impls.
+/// Whether a type is no crate's own but the standard library's: one of
+/// its crates' types, a slice, an array, a tuple or a function pointer,
+/// whatever it holds, or a type named with no path, as a primitive is. A
+/// reference is its referent's, whose crate can implement a trait for it.
+/// A crate can implement a standard library trait for a slice, an array, a
+/// tuple or a function pointer only with a type of its own among the
+/// trait's arguments, which [`in_std`] reads.
 fn std_type(ty: &str) -> bool {
     let mut bare = ty;
     loop {
         let before = bare;
         for prefix in ["&", "mut ", "*const ", "*mut "] {
             bare = bare.strip_prefix(prefix).unwrap_or(bare);
+        }
+        // A lifetime, as `&'a T` has, or a higher-ranked function
+        // pointer's binder, `for<'a> fn(&'a T)`.
+        if bare.starts_with('\'') || bare.starts_with("for<") {
+            let end = if bare.starts_with('\'') { " " } else { "> " };
+            if let Some((_, rest)) = bare.split_once(end) {
+                bare = rest;
+            }
         }
         if bare == before {
             break;
@@ -2901,8 +2929,42 @@ fn std_type(ty: &str) -> bool {
     ["[", "(", "fn(", "unsafe ", "extern "]
         .iter()
         .any(|p| bare.starts_with(p))
-        || std_path(ty)
-        || !path_of(ty).contains("::")
+        || std_path(bare)
+        || !path_of(bare).contains("::")
+}
+
+/// The types a trait's path gives it as arguments, from the path as it
+/// follows ` as ` in `<Type as Trait<Args>>::method`: none where it has
+/// none, no lifetime, and the type of an associated type's binding, as
+/// `Output = u8` gives.
+fn trait_args(tr: &str) -> Vec<&str> {
+    let Some(open) = tr.find(['<', '>']).filter(|&i| tr[i..].starts_with('<')) else {
+        return Vec::new();
+    };
+    let mut args = Vec::new();
+    let (mut depth, mut prev, mut start) = (0usize, ' ', open + 1);
+    for (i, c) in tr.char_indices().skip_while(|&(i, _)| i <= open) {
+        match c {
+            '<' | '(' | '[' => depth += 1,
+            '>' if prev == '-' => {}
+            ')' | ']' => depth = depth.saturating_sub(1),
+            '>' | ',' if depth == 0 => {
+                let arg = tr[start..i].trim();
+                let arg = arg.split_once(" = ").map_or(arg, |(_, ty)| ty);
+                if !arg.is_empty() && !arg.starts_with('\'') {
+                    args.push(arg);
+                }
+                if c == '>' {
+                    break;
+                }
+                start = i + 1;
+            }
+            '>' => depth -= 1,
+            _ => {}
+        }
+        prev = c;
+    }
+    args
 }
 
 /// Whether a path names an item of the standard library's crates.
@@ -4898,6 +4960,38 @@ mod tests {
         cells[i].0
     }
 
+    /// Two cells, from a range of them, as the crate converts one.
+    struct Range {
+        cells: Vec<Cell>,
+    }
+
+    impl From<Range> for (Cell, Cell) {
+        /// Takes the range's first and tenth cells.
+        fn from(r: Range) -> Self {
+            (r.cells[0], r.cells[9])
+        }
+    }
+
+    /// Converts a range with one cell to its first and tenth, a panic in
+    /// the crate's impl of a standard library trait for a tuple.
+    fn tupled() -> i32 {
+        let cells: (Cell, Cell) = Range {
+            cells: vec![Cell(1)],
+        }
+        .into();
+        cells.0.0
+    }
+
+    /// Catches the panic of [`explicit`], then resumes its message as a
+    /// `String`.
+    fn resumed_as_string() {
+        let Err(p) = panic::catch_unwind(explicit) else {
+            unreachable!("explicit panics");
+        };
+        let text = p.downcast_ref::<&str>().map(|s| s.to_string());
+        panic::resume_unwind(Box::new(text.unwrap_or_default()));
+    }
+
     /// Catches the panic of [`explicit`], and goes on.
     fn caught() {
         let _ = panic::catch_unwind(explicit);
@@ -5005,6 +5099,18 @@ mod tests {
                 "caught one alike in a drop as it unwound",
                 guarded_alike,
                 format!("{M}nested"),
+            ),
+            (
+                "caught, then its message resumed as a String",
+                resumed_as_string,
+                format!("{M}explicit"),
+            ),
+            (
+                "in the crate's impl of a std trait for a tuple",
+                || {
+                    tupled();
+                },
+                format!("<({M}Cell, {M}Cell) as core::convert::From>::from"),
             ),
             (
                 "index out of bounds of a Vec of the crate's type",
@@ -5125,17 +5231,19 @@ mod tests {
         }
     }
 
-    /// The same panics, in backtraces of the same code built by two
-    /// releases of rustc, name the same functions: 1.89, which mangles
-    /// symbols the legacy way, and 1.100, which mangles them with v0. The
-    /// panics are an `unwrap` of `None` in a method, a panic in a closure, a
-    /// `panic!("{}", value)` and a `panic!()`, whose functions 1.89 gives
-    /// frames of their own, an `unwrap` of `None` in a method of an impl in
-    /// a module of its own, in a trait's impl in a module of its own, and in
-    /// a method of a generic type, and an index out of bounds of a `Vec` of
-    /// the crate's own type, which core raises in impls on a slice of it.
-    /// Each backtrace is the start of one that release printed, less its
-    /// `at` lines.
+    /// The same panics, in backtraces of the same code, one with each mangling,
+    /// legacy and v0, name the same functions. The panics are an `unwrap` of
+    /// `None` in a method, a panic in a closure, a `panic!("{}", value)` and a
+    /// `panic!()`, whose functions the legacy backtraces give frames of their
+    /// own, an `unwrap` of `None` in a method of an impl in a module of its
+    /// own, in a trait's impl in a module of its own, and in a method of a
+    /// generic type, an index out of bounds of a `Vec` of the crate's own type,
+    /// which core raises in impls on a slice of it, and one in the crate's impl
+    /// of `From` for a tuple of its type, which legacy spells with no space
+    /// after the comma. Each backtrace is the start of one printed by hand,
+    /// less its `at` lines: the legacy ones by rustc 1.89, the v0 ones by rustc
+    /// 1.100 (not tested). A panic in `Ord::clamp`, run for the crate's type,
+    /// is named differently by each, today (hypercase#338).
     #[test]
     fn panic_site_is_one_name_for_either_mangling() {
         let legacy = [
@@ -5265,6 +5373,24 @@ mod tests {
   14: sheets::celled
   15: sheets::main::{{closure}}
 ",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_bounds_check
+  11: <usize as core::slice::index::SliceIndex<[T]>>::index
+  12: core::slice::index::<impl core::ops::index::Index<I> for [T]>::index
+  13: <alloc::vec::Vec<T,A> as core::ops::index::Index<I>>::index
+  14: <(sheets::Cell,sheets::Cell) as core::convert::From<sheets::Range>>::from
+  15: <T as core::convert::Into<U>>::into
+  16: sheets::tupled
+",
         ];
         let v0 = [
             "   0: <std::backtrace::Backtrace>::create
@@ -5366,6 +5492,22 @@ mod tests {
   11: sheets::celled
   12: sheets::main::{closure#13}
 ",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic_bounds_check
+   8: <usize as core::slice::index::SliceIndex<[sheets::Cell]>>::index
+   9: <[sheets::Cell] as core::ops::index::Index<usize>>::index
+  10: <alloc::vec::Vec<sheets::Cell> as core::ops::index::Index<usize>>::index
+  11: <(sheets::Cell, sheets::Cell) as core::convert::From<sheets::Range>>::from
+  12: <sheets::Range as core::convert::Into<(sheets::Cell, sheets::Cell)>>::into
+  13: sheets::tupled
+  14: sheets::main::{closure#14}
+",
         ];
         for (i, want) in [
             "sheets::Evaluator::eval",
@@ -5376,6 +5518,7 @@ mod tests {
             "<sheets::Total as core::convert::From>::from",
             "sheets::Sheet::get",
             "sheets::celled",
+            "<(sheets::Cell, sheets::Cell) as core::convert::From>::from",
         ]
         .iter()
         .enumerate()
@@ -5383,6 +5526,42 @@ mod tests {
             assert_eq!(panic_site(legacy[i]), *want, "legacy {i}");
             assert_eq!(panic_site(v0[i]), *want, "v0 {i}");
         }
+        // Wrong today: `Ord::clamp`, a provided method, run for the crate's
+        // type, is core's under legacy and the crate's under v0
+        // (hypercase#338).
+        let legacy_clamp = "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic
+  11: core::cmp::Ord::clamp
+  12: sheets::rank
+  13: sheets::main::{{closure}}
+";
+        let v0_clamp = "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: <sheets::Score as core::cmp::Ord>::clamp
+   9: sheets::rank
+  10: sheets::main::{closure#15}
+";
+        assert_eq!(panic_site(legacy_clamp), "sheets::rank", "legacy clamp");
+        assert_eq!(
+            panic_site(v0_clamp),
+            "<sheets::Score as core::cmp::Ord>::clamp",
+            "v0 clamp"
+        );
     }
 
     /// A closure's name gives the function it is written in, and any other
@@ -5422,6 +5601,11 @@ mod tests {
     fn canonical_spells_either_mangling_one_way() {
         for (v0, legacy, want) in [
             ("sheets::eval", "sheets::eval", "sheets::eval"),
+            (
+                "<(sheets::Cell, u8) as core::convert::From<sheets::Range>>::from",
+                "<(sheets::Cell,u8) as core::convert::From<sheets::Range>>::from",
+                "<(sheets::Cell, u8) as core::convert::From>::from",
+            ),
             (
                 "<sheets::Evaluator>::eval",
                 "sheets::Evaluator::eval",
@@ -5485,8 +5669,8 @@ mod tests {
     }
 
     /// A function is the standard library's by its crate; a method of a
-    /// trait's impl, by its trait and its type; a method of an inherent
-    /// impl, by its type.
+    /// trait's impl, by its trait, its type and the trait's arguments; a
+    /// method of an inherent impl, by its type.
     #[test]
     fn in_std_by_crate_trait_and_type() {
         for (name, want) in [
@@ -5537,6 +5721,46 @@ mod tests {
                 true,
             ),
             ("<[sheets::Cell] as sheets::Eval>::eval", false),
+            (
+                "<(sheets::Cell, sheets::Cell) as core::convert::From<sheets::Range>>::from",
+                false,
+            ),
+            (
+                "<(sheets::Cell,sheets::Cell) as core::convert::From<sheets::Range>>::from",
+                false,
+            ),
+            (
+                "<[sheets::Cell] as core::cmp::PartialEq<sheets::Cell>>::eq",
+                false,
+            ),
+            (
+                "<alloc::string::String as core::convert::From<sheets::Cell>>::from",
+                false,
+            ),
+            (
+                "<usize as core::slice::index::SliceIndex<[sheets::Cell]>>::index",
+                true,
+            ),
+            (
+                "<for<'a> fn(&'a sheets::Cell) -> u8 as core::ops::function::FnOnce<(&sheets::Cell,)>>::call_once",
+                true,
+            ),
+            (
+                "<alloc::boxed::Box<dyn core::ops::function::Fn<(), Output = ()>> as core::ops::function::Fn<()>>::call",
+                true,
+            ),
+            (
+                "<&'static str as core::convert::Into<alloc::string::String>>::into",
+                true,
+            ),
+            (
+                "<sheets::Cell as core::ops::function::FnOnce<(sheets::Range,)>>::call_once",
+                false,
+            ),
+            // Wrong today: code of the standard library's run for the
+            // crate's type, a trait's provided method or a blanket impl's,
+            // reads as the crate's with v0 (hypercase#338).
+            ("<sheets::Score as core::cmp::Ord>::clamp", false),
             ("<&sheets::Cell as core::fmt::Display>::fmt", false),
             ("core::slice::<impl [T]>::len", true),
             ("alloc::str::<impl str>::repeat", true),

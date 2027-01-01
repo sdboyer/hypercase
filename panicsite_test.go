@@ -1,6 +1,7 @@
 package hypercase
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -122,6 +123,23 @@ func TestPanicSite(t *testing.T) {
 				t.Errorf("goRun: panicked %v, at %q; want at %q", got.panicked, got.site, c.site)
 			}
 		})
+	}
+}
+
+// TestPanicSiteOfAStdHelper: a panic the runtime raises in a function of
+// its own linked into the standard library, under a package's name, names
+// that function, today (#338): an assignment to a nil map through
+// reflect.Value.SetMapIndex names a helper of reflect's, whose name can
+// change with a Go release, not SetMapIndex or its caller. Rust: none,
+// since Rust passes over its standard library.
+func TestPanicSiteOfAStdHelper(t *testing.T) {
+	t.Parallel()
+	setCell := func() {
+		reflect.ValueOf(map[string]int(nil)).SetMapIndex(reflect.ValueOf("A1"), reflect.ValueOf(1))
+	}
+	got := call(func(*called) { setCell() })
+	if !got.panicked || !strings.HasPrefix(got.panicSite, "reflect.") || strings.Contains(got.panicSite, "SetMapIndex") {
+		t.Errorf("panicked %v, at %q; want at a helper of reflect's, not SetMapIndex", got.panicked, got.panicSite)
 	}
 }
 
