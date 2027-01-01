@@ -2766,24 +2766,21 @@ pub(crate) fn panic_site(stack: &str) -> String {
 /// whichever the rustc that built the code used. So a closure is named by
 /// the function it is written in, as [`enclosing`] names it; generic
 /// arguments are dropped, since v0 gives the types a function was
-/// instantiated with and legacy gives its parameters' names, or none; and a
-/// method of an inherent impl, v0's `<Type>::method`, is `Type::method`, as
-/// legacy spells it. A method of a trait's impl is
-/// `<Type as Trait>::method`, as v0 spells it, and as legacy does unless the
-/// impl is in a module of its own, which [`as_v0_impl`] reads. The types of
-/// a tuple or of a function pointer's parameters are separated by `, `, as
-/// v0 spells them, where legacy leaves out the space, and a tuple of one
-/// type is `(T,)`. Go: enclosing, since
-/// Go spells a function's name one way.
+/// instantiated with and legacy gives its parameters' names, or none; and an
+/// item of an inherent impl, v0's `<Type>::method`, is `Type::method`, as
+/// legacy spells it, wherever it is in the name, as [`unqualified`] spells
+/// it. A method of a trait's impl is `<Type as Trait>::method`, as v0
+/// spells it, and as legacy does unless the impl is in a module of its own,
+/// which [`as_v0_impl`] reads. The types of a tuple or of a function
+/// pointer's parameters are separated by `, `, as v0 spells them, where
+/// legacy leaves out the space, and a tuple of one type is `(T,)`. Go:
+/// enclosing, since Go spells a function's name one way.
 fn canonical(name: &str) -> String {
     let name = without_generics(&as_v0_impl(enclosing(name)))
         .replace(", ", ",")
         .replace(',', ", ")
         .replace(", )", ",)");
-    match inherent(&name) {
-        Some((ty, rest)) => format!("{ty}{rest}"),
-        None => name,
-    }
+    unqualified(&name)
 }
 
 /// Names the function a closure is written in, from the closure's name,
@@ -2805,17 +2802,34 @@ fn enclosing(mut name: &str) -> &str {
     name
 }
 
-/// A name whose impl, as legacy mangling spells one in a module neither its
-/// type's nor, for a trait's impl, its trait's, `module::<impl Type>` or
-/// `module::<impl Trait for Type>`, is spelled as v0 spells it, `<Type>` or
-/// `<Type as Trait>`. Any other name is returned as it is.
+/// A name with each impl that legacy mangling spells in a module neither
+/// its type's nor, for a trait's impl, its trait's, `module::<impl Type>`
+/// or `module::<impl Trait for Type>`, spelled as v0 spells it, `<Type>` or
+/// `<Type as Trait>`, where it is: the whole name, or a type inside it, as
+/// `core::ptr::drop_in_place<sheets::resolve::<impl sheets::Resolver>::lookup::Names>`
+/// has one. The last is spelled first, so an impl inside another's type is
+/// spelled before it. Any other name is returned as it is.
 fn as_v0_impl(name: &str) -> String {
-    let at = match name.rfind("::<impl ") {
-        Some(i) => i + "::".len(),
-        None if name.starts_with("<impl ") => 0,
-        None => return name.to_owned(),
-    };
-    let inner = &name[at + "<impl ".len()..];
+    let mut name = name.to_owned();
+    while let Some(at) = name.rfind("<impl ") {
+        let start = match name[..at].strip_suffix("::") {
+            Some(module) => module
+                .rfind(['<', ' ', '(', '[', ',', '&', '*'])
+                .map_or(0, |i| i + 1),
+            None => at,
+        };
+        let Some(v0) = impl_as_v0(&name[at + "<impl ".len()..]) else {
+            break;
+        };
+        name = format!("{}{v0}", &name[..start]);
+    }
+    name
+}
+
+/// The text that follows legacy's `<impl `, `Type>rest` or
+/// `Trait for Type>rest`, as v0 spells it, `<Type>rest` or
+/// `<Type as Trait>rest`, or none where its brackets don't close.
+fn impl_as_v0(inner: &str) -> Option<String> {
     let (mut depth, mut prev, mut split) = (0usize, ' ', None);
     for (i, c) in inner.char_indices() {
         match c {
@@ -2823,14 +2837,14 @@ fn as_v0_impl(name: &str) -> String {
             '>' if prev == '-' => {}
             '>' if depth == 0 => {
                 let rest = &inner[i + 1..];
-                return match split {
+                return Some(match split {
                     Some(f) => format!(
                         "<{} as {}>{rest}",
                         &inner[f + " for ".len()..i],
                         &inner[..f]
                     ),
                     None => format!("<{}>{rest}", &inner[..i]),
-                };
+                });
             }
             '>' => depth -= 1,
             ' ' if depth == 0 && inner[i..].starts_with(" for ") => split = Some(i),
@@ -2838,7 +2852,7 @@ fn as_v0_impl(name: &str) -> String {
         }
         prev = c;
     }
-    name.to_owned()
+    None
 }
 
 /// A name less its generic arguments: each `<...>` right after a name, as
@@ -2879,26 +2893,40 @@ fn without_generics(name: &str) -> String {
     out
 }
 
-/// The type and the rest of the name of a method of an inherent impl, as
-/// v0 spells it, `<Type>::method`, or none for any other name.
-fn inherent(name: &str) -> Option<(&str, &str)> {
-    let inner = name.strip_prefix('<')?;
-    let (mut depth, mut prev) = (0usize, ' ');
-    for (i, c) in inner.char_indices() {
+/// The name with each path of an inherent impl's item, as v0 spells one,
+/// `<Type>::item`, spelled `Type::item`, wherever it is: a method's, or a
+/// type's declared in a method, inside another path, as
+/// `<<sheets::Grid>::eval::Local as core::ops::index::Index>::index` has.
+/// A qualified path, `<Type as Trait>::item`, keeps its brackets.
+fn unqualified(name: &str) -> String {
+    // The byte offset of each `<` open, and whether ` as ` follows it at
+    // its own depth; and the offsets of the brackets to leave out.
+    let (mut open, mut drop, mut prev) = (Vec::<(usize, bool)>::new(), Vec::new(), ' ');
+    for (i, c) in name.char_indices() {
         match c {
-            '<' => depth += 1,
+            '<' => open.push((i, false)),
             '>' if prev == '-' => {}
-            '>' if depth == 0 => {
-                let rest = &inner[i + 1..];
-                return rest.starts_with("::").then_some((&inner[..i], rest));
+            '>' => {
+                if let Some((at, qualified)) = open.pop()
+                    && !qualified
+                    && name[i + 1..].starts_with("::")
+                {
+                    drop.extend([at, i]);
+                }
             }
-            '>' => depth -= 1,
-            ' ' if depth == 0 && inner[i..].starts_with(" as ") => return None,
+            ' ' if name[i..].starts_with(" as ") => {
+                if let Some(last) = open.last_mut() {
+                    last.1 = true;
+                }
+            }
             _ => {}
         }
         prev = c;
     }
-    None
+    name.char_indices()
+        .filter(|(i, _)| !drop.contains(i))
+        .map(|(_, c)| c)
+        .collect()
 }
 
 /// Whether a function is one `panic!` defines where it is written:
@@ -5375,13 +5403,14 @@ mod tests {
     /// generic type, an index out of bounds of a `Vec` of the crate's own type,
     /// which core raises in impls on a slice of it, and a missing key of a
     /// `HashMap` keyed by the crate's type, which std raises in its `Index`
-    /// impl, which v0 spells with that type. Each backtrace is the start of
-    /// one printed by hand, less its `at` lines: the legacy ones by rustc
-    /// 1.89, the v0 ones by rustc 1.100 (not tested). A panic in `Ord::clamp`,
-    /// run for the crate's type, and one in the crate's impl of `From` for a
-    /// tuple, reached through `Into`, are named differently by each, today,
-    /// and one in the crate's impl of `From` for `String` is named as its
-    /// caller by both (hypercase#338).
+    /// impl, which v0 spells with that type, and panics in impls on types
+    /// declared in methods, of an impl and of an impl in a module of its own.
+    /// Each backtrace is the start of one printed by hand, less its `at` lines:
+    /// the legacy ones by rustc 1.89, the v0 ones by rustc 1.100 (not tested).
+    /// A panic in `Ord::clamp`, run for the crate's type, and one in the
+    /// crate's impl of `From` for a tuple, reached through `Into`, are named
+    /// differently by each, today, and one in the crate's impl of `From` for
+    /// `String` is named as its caller by both (hypercase#338).
     #[test]
     fn panic_site_is_one_name_for_either_mangling() {
         let legacy = [
@@ -5528,6 +5557,39 @@ mod tests {
   14: sheets::looked_up
   15: sheets::main::{{closure}}
 ",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_bounds_check
+  11: <usize as core::slice::index::SliceIndex<[T]>>::index
+  12: core::slice::index::<impl core::ops::index::Index<I> for [T]>::index
+  13: <alloc::vec::Vec<T,A> as core::ops::index::Index<I>>::index
+  14: <sheets::Grid::eval::Local as core::ops::index::Index<usize>>::index
+  15: sheets::Grid::eval
+  16: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: <sheets::resolve::<impl sheets::Resolver>::lookup::Names as core::ops::drop::Drop>::drop
+  11: core::ptr::drop_in_place<sheets::resolve::<impl sheets::Resolver>::lookup::Names>
+  12: sheets::resolve::<impl sheets::Resolver>::lookup
+  13: sheets::main::{{closure}}
+",
         ];
         let v0 = [
             "   0: <std::backtrace::Backtrace>::create
@@ -5642,6 +5704,33 @@ mod tests {
   10: sheets::looked_up
   11: sheets::main::{closure#15}
 ",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic_bounds_check
+   8: <usize as core::slice::index::SliceIndex<[i32]>>::index
+   9: <[i32] as core::ops::index::Index<usize>>::index
+  10: <alloc::vec::Vec<i32> as core::ops::index::Index<usize>>::index
+  11: <<sheets::Grid>::eval::Local as core::ops::index::Index<usize>>::index
+  12: <sheets::Grid>::eval
+  13: sheets::main::{closure#17}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <<sheets::Resolver>::lookup::Names as core::ops::drop::Drop>::drop
+   8: core::ptr::drop_glue::<<sheets::Resolver>::lookup::Names>
+   9: <sheets::Resolver>::lookup
+  10: sheets::main::{closure#18}
+",
         ];
         for (i, want) in [
             "sheets::Evaluator::eval",
@@ -5653,6 +5742,8 @@ mod tests {
             "sheets::Sheet::get",
             "sheets::celled",
             "sheets::looked_up",
+            "<sheets::Grid::eval::Local as core::ops::index::Index>::index",
+            "<sheets::Resolver::lookup::Names as core::ops::drop::Drop>::drop",
         ]
         .iter()
         .enumerate()
@@ -5828,6 +5919,11 @@ mod tests {
                 "<(sheets::Cell, u8) as core::convert::From>::from",
             ),
             (
+                "<<sheets::Resolver>::lookup::Names as core::ops::drop::Drop>::drop",
+                "<sheets::resolve::<impl sheets::Resolver>::lookup::Names as core::ops::drop::Drop>::drop",
+                "<sheets::Resolver::lookup::Names as core::ops::drop::Drop>::drop",
+            ),
+            (
                 "<(sheets::Cell,) as sheets::Eval>::eval",
                 "<(sheets::Cell,) as sheets::Eval>::eval",
                 "<(sheets::Cell,) as sheets::Eval>::eval",
@@ -5950,6 +6046,14 @@ mod tests {
             (
                 "<std::collections::hash::map::HashMap<sheets::Key, u8> as core::ops::index::Index<&sheets::Key>>::index",
                 true,
+            ),
+            (
+                "core::ptr::drop_in_place<sheets::resolve::<impl sheets::Resolver>::lookup::Names>",
+                true,
+            ),
+            (
+                "<sheets::resolve::<impl sheets::Resolver>::lookup::Names as core::ops::drop::Drop>::drop",
+                false,
             ),
             (
                 "<[sheets::Cell] as core::slice::CloneFromSpec<sheets::Cell>>::spec_clone_from",

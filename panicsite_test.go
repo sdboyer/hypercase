@@ -155,10 +155,11 @@ func TestPanicSiteOfAStdHelper(t *testing.T) {
 
 // TestEnclosing: a closure's name gives the function it is written in, as
 // does the name of the function the compiler makes of the body of a loop
-// over a function, or writes for a defer statement, and any other name is
-// kept as it is. A method named as
-// a closure is, func1 of a value receiver, is read as a closure, today
-// (#334).
+// over a function, or writes for a defer statement. Any other name is kept
+// as it is, as is the name of a function named as one of those in a package
+// whose path's last element has a dot, which a symbol spells %2e. A method
+// named as a closure is, func1 of a value receiver, is read as a closure,
+// today (#334).
 func TestEnclosing(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, want string }{
@@ -180,6 +181,8 @@ func TestEnclosing(t *testing.T) {
 		{"example.com/sheets.eval.deferwrap2", "example.com/sheets.eval"},
 		{"example.com/sheets.eval.func1.deferwrap1", "example.com/sheets.eval"},
 		{"example.com/sheets.deferwrap1", "example.com/sheets.deferwrap1"},
+		{"example.com/sheets/cells%2ev2.deferwrap1", "example.com/sheets/cells%2ev2.deferwrap1"},
+		{"example%2ecom.func1", "example%2ecom.func1"},
 		{"example.com/sheets.Evaluator.func1", "example.com/sheets.Evaluator"},
 		{"strings.Repeat", "strings.Repeat"},
 	} {
