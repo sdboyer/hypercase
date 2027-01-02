@@ -162,9 +162,12 @@ func TestPanicSiteOfAStdHelper(t *testing.T) {
 // before the function. Rust: none, since a crate's name has no dot.
 func TestPanicSiteInADottedPackage(t *testing.T) {
 	t.Parallel()
-	got := call(func(*called) { cells.Eval() })
-	if want := "github.com/sdboyer/hypercase/internal/cells%2ev2.deferwrap1"; !got.panicked || got.panicSite != want {
-		t.Errorf("panicked %v, at %q; want at %q", got.panicked, got.panicSite, want)
+	const want = "github.com/sdboyer/hypercase/internal/cells%2ev2.deferwrap1"
+	if got := call(func(*called) { cells.Eval() }); !got.panicked || got.panicSite != want {
+		t.Errorf("call: panicked %v, at %q; want at %q", got.panicked, got.panicSite, want)
+	}
+	if got := goRun(cells.Eval); !got.panicked || got.site != want {
+		t.Errorf("goRun: panicked %v, at %q; want at %q", got.panicked, got.site, want)
 	}
 }
 

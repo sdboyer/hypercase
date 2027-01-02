@@ -2765,9 +2765,10 @@ pub(crate) fn panic_site(stack: &str) -> String {
 /// backtrace spells a name as its symbol's mangling does, legacy or v0,
 /// whichever the rustc that built the code used. So a closure is named by
 /// the function it is written in, as [`enclosing`] names it; generic
-/// arguments are dropped, since v0 gives the types a function was
-/// instantiated with and legacy gives its parameters' names, or none; and an
-/// item of an inherent impl, v0's `<Type>::method`, is `Type::method`, as
+/// arguments and higher-ranked binders are dropped, as [`without_generics`]
+/// drops them, since v0 gives the types a function was instantiated with,
+/// and a `dyn` type's binder, where legacy gives its parameters' names, or
+/// none; and an item of an inherent impl, v0's `<Type>::method`, is `Type::method`, as
 /// legacy spells it, wherever it is in the name, as [`unqualified`] spells
 /// it. A method of a trait's impl is `<Type as Trait>::method`, as v0
 /// spells it, and as legacy does unless the impl is in a module of its own,
@@ -2880,22 +2881,26 @@ fn impl_as_v0(inner: &str) -> Option<String> {
 }
 
 /// A name less its generic arguments: each `<...>` right after a name, as
-/// in `Sheet<i32>`, and each `::<...>`, as in `parse::<i32>`. A qualified
-/// type at the name's start or after a space, as `<Type as Trait>`, stays,
-/// less the arguments inside it.
+/// in `Sheet<i32>`, and each `::<...>`, as in `parse::<i32>`; and less each
+/// higher-ranked binder, `for<'a> `, which v0 spells in a `dyn` type and
+/// legacy leaves out. A qualified type at the name's start or after a
+/// space, as `<Type as Trait>`, stays, less the arguments inside it.
 fn without_generics(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
-    let mut chars = name.chars();
+    let mut chars = name.chars().peekable();
+    let ident = |p: char| p.is_alphanumeric() || p == '_';
     while let Some(c) = chars.next() {
-        let after_name = out
-            .chars()
-            .next_back()
-            .is_some_and(|p| p.is_alphanumeric() || p == '_');
+        let after_name = out.chars().next_back().is_some_and(ident);
         if c != '<' || !(after_name || out.ends_with("::")) {
             out.push(c);
             continue;
         }
-        if let Some(kept) = out.strip_suffix("::") {
+        let binder = out
+            .strip_suffix("for")
+            .is_some_and(|before| !before.chars().next_back().is_some_and(ident));
+        if binder {
+            out.truncate(out.len() - "for".len());
+        } else if let Some(kept) = out.strip_suffix("::") {
             out.truncate(kept.len());
         }
         let (mut depth, mut prev) = (1usize, c);
@@ -2912,6 +2917,9 @@ fn without_generics(name: &str) -> String {
                 _ => {}
             }
             prev = c;
+        }
+        if binder {
+            chars.next_if_eq(&' ');
         }
     }
     out
@@ -2936,9 +2944,7 @@ fn unqualified(name: &str) -> String {
                 if let Some((at, qualified)) = open.pop()
                     && !qualified
                     && name[i + 1..].starts_with("::")
-                    && !name[at + 1..].starts_with("dyn ")
-                    && name[at + 1..]
-                        .starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '<')
+                    && is_path(&name[at + 1..])
                 {
                     drop.extend([at, i]);
                 }
@@ -2956,6 +2962,17 @@ fn unqualified(name: &str) -> String {
         .filter(|(i, _)| !drop.contains(i))
         .map(|(_, c)| c)
         .collect()
+}
+
+/// Whether the type a text starts with is a path, as `sheets::Grid` or
+/// `<sheets::Grid>::eval::Local` is, not a `dyn` type, a function pointer,
+/// an `impl` left as legacy spells it, a slice, a tuple, a reference or a
+/// pointer.
+fn is_path(ty: &str) -> bool {
+    ty.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '<')
+        && !["dyn ", "fn(", "unsafe ", "extern ", "for<", "impl "]
+            .iter()
+            .any(|p| ty.starts_with(p))
 }
 
 /// Whether a function is one `panic!` defines where it is written:
@@ -5673,6 +5690,19 @@ mod tests {
   10: <[sheets::Cell; 3] as sheets::Eval>::eval
   11: sheets::main::{{closure}}
 ",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: <dyn sheets::Lens>::run
+  11: sheets::main::{{closure}}
+",
         ];
         let v0 = [
             "   0: <std::backtrace::Backtrace>::create
@@ -5854,6 +5884,16 @@ mod tests {
    5: __rustc::rust_begin_unwind
    6: core::panicking::panic_fmt
    7: <[sheets::Cell; 3] as sheets::Eval>::eval
+   8: sheets::main::{closure#23}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <dyn for<'a> sheets::Lens<'a>>::run
    8: sheets::main::{closure#22}
 ",
         ];
@@ -5873,6 +5913,7 @@ mod tests {
             "<sheets::Range as sheets::Eval>::eval",
             "<dyn sheets::Eval + core::marker::Send>::run",
             "<[sheets::Cell; 3] as sheets::Eval>::eval",
+            "<dyn sheets::Lens>::run",
         ]
         .iter()
         .enumerate()
@@ -6133,9 +6174,29 @@ mod tests {
                 "<[sheets::Cell; 3] as sheets::Eval>::eval",
                 "<[sheets::Cell; 3] as sheets::Eval>::eval",
             ),
+            (
+                "<dyn for<'a> sheets::Lens<'a>>::run",
+                "<dyn sheets::Lens>::run",
+                "<dyn sheets::Lens>::run",
+            ),
         ] {
             assert_eq!(canonical(v0), want, "v0 {v0}");
             assert_eq!(canonical(legacy), want, "legacy {legacy}");
+        }
+        // An item of a type that isn't a path keeps its brackets, though no
+        // crate's inherent impl is on such a type but a `dyn` one's, and a
+        // legacy impl `as_v0_impl` couldn't read stays as it is.
+        for name in [
+            "<dyn sheets::Eval>::run",
+            "<fn(u8)>::run",
+            "<unsafe fn()>::run",
+            "<extern \"C\" fn()>::run",
+            "<for<'a> fn(&'a u8)>::run",
+            "<impl sheets::Eval>::run",
+            "<[sheets::Cell]>::run",
+            "<&sheets::Cell>::run",
+        ] {
+            assert_eq!(unqualified(name), name, "{name}");
         }
     }
 
@@ -6254,6 +6315,10 @@ mod tests {
             ),
             (
                 "<alloc::string::String as core::convert::From<alloc::boxed::Box<sheets::Cell>>>::from",
+                true,
+            ),
+            (
+                "<sheets::Grid as core::fmt::Display>::fmt::<impl core::convert::From<sheets::Cell> for alloc::string::String>::from",
                 true,
             ),
             // Wrong today: a `Box` of the crate's type is the crate's own to
