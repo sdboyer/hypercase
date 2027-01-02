@@ -269,10 +269,10 @@ var (
 )
 
 var (
-	evaluate = staged("evaluate", "evaluate", graphView)
-	print    = withTrail(staged("print", "print", parsedView))
-	calc     = withJudge(logged(steered[Script]("calc", "calc")), malformed)
-	outline  = staged("outline", "outline", parsedView)
+	evaluate   = staged("evaluate", "evaluate", graphView)
+	printSuite = withTrail(staged("print", "print", parsedView))
+	calc       = withJudge(logged(steered[Script]("calc", "calc")), malformed)
+	outline    = staged("outline", "outline", parsedView)
 	// mutate appends to the shared *Parsed, which its readers must not do.
 	mutate = hypercase.Suite[*Parsed]{
 		Name:        "mutate",
@@ -399,12 +399,12 @@ func writing[In, Out any](l hypercase.Morphism[In, Out]) hypercase.Morphism[In, 
 
 // morphismRegistrations are step 6's declaration sets, by name.
 var morphismRegistrations = map[string]func(){
-	"ladder":             func() { ladder(project, parse, resolve, evaluate, print, calc) },
-	"ladder-shuffled":    func() { ladder(project, print, calc, resolve, evaluate, parse) },
-	"ladder-mutate":      func() { ladder(project, parse, resolve, evaluate, print, calc, mutate) },
-	"ladder-render":      func() { ladder(projectRender, parse, resolve, evaluate, print, calc) },
-	"ladder-input-fault": func() { ladder(projectInputFault, parse, resolve, evaluate, print, calc) },
-	"ladder-writes":      func() { ladder(project, writing(parse), resolve, evaluate, print, calc) },
+	"ladder":             func() { ladder(project, parse, resolve, evaluate, printSuite, calc) },
+	"ladder-shuffled":    func() { ladder(project, printSuite, calc, resolve, evaluate, parse) },
+	"ladder-mutate":      func() { ladder(project, parse, resolve, evaluate, printSuite, calc, mutate) },
+	"ladder-render":      func() { ladder(projectRender, parse, resolve, evaluate, printSuite, calc) },
+	"ladder-input-fault": func() { ladder(projectInputFault, parse, resolve, evaluate, printSuite, calc) },
+	"ladder-writes":      func() { ladder(project, writing(parse), resolve, evaluate, printSuite, calc) },
 
 	// Packages over one shared ladder: a owns the morphisms, b uses parse.
 	"ladder-a": func() { ladder(project, parse, resolve, evaluate) },
@@ -448,7 +448,7 @@ var morphismRegistrations = map[string]func(){
 	"split-second": func() { ladder(project, direct, evaluate) },
 	"cycle":        func() { ladder(project, parse, resolve, back, evaluate) },
 	"unreached":    func() { ladder(project, evaluate) },
-	"picked":       func() { ladder(project, pick, walk, unpick, print) },
+	"picked":       func() { ladder(project, pick, walk, unpick, printSuite) },
 	"fs-morphism": func() {
 		hypercase.Register(project, rootPkg, scriptFormat, own(hypercase.Morphism[fs.FS, *Parsed]{
 			Name: "parse-raw", Description: "Parses the raw view.",
@@ -456,7 +456,7 @@ var morphismRegistrations = map[string]func(){
 		}))
 	},
 	"two-formats": func() {
-		hypercase.Register(project, rootPkg, malformed, scriptFormat, gridFormat, own(parse, gridParse, print))
+		hypercase.Register(project, rootPkg, malformed, scriptFormat, gridFormat, own(parse, gridParse, printSuite))
 	},
 
 	// Refusals.

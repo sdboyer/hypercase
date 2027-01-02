@@ -185,7 +185,7 @@ The expected output lives in `twice_golden.txt`:
 > [!NOTE]
 > Names to remember:
 >
-> - `sheet`, an input type
+> - `sheet`, a corpus
 > - `evaluate`, a test
 
 Keeping inputs in Go code requires editing Go code to add a new input.
@@ -487,7 +487,7 @@ review the change or remove the gap.
 > New names to remember:
 >
 > - `parse`, a morphism
-> - `cells`, an input type
+> - `cells`, a format
 
 Until now, `evaluate` has done two jobs at once: parsing the ASCII table and
 evaluating its formulas. Because both live in one test, an input that exposes
@@ -498,9 +498,10 @@ product of another, and morphisms chain. Morphisms do not have to produce
 readable files, though writing them here lets you inspect the intermediate
 output.
 
-To split parsing out of `evaluate`, we add `parse_test.go`. It defines typed
-inputs `Sheet` and `Cells` and adds a `parse` morphism that turns a `Sheet`
-into one file per non-empty cell under `via/parse/cells/`.
+To split parsing out of `evaluate`, we add `parse_test.go`. It declares the
+**formats** `sheet` and `cells`, whose types are `Sheet` and `Cells`, and
+adds a `parse` morphism that turns a `Sheet` into one file per non-empty cell
+under `via/parse/cells/`.
 
 <!-- source: walkthrough/sheets/tutorial/step06/parse_test.go -->
 ```go
@@ -713,7 +714,7 @@ base input alongside `cycle`.
 
 Hand-written variants work for one-off edits, but repeating the same edit by
 hand across every input does not scale. A **perturbation** generates a variant
-for every input of an input type using one mechanical edit.
+for every input of a format using one mechanical edit.
 
 We add `looped_test.go` to define `looped`: it replaces a sheet's first cell
 with a self-reference (`=A1`) and marks each generated variant with the

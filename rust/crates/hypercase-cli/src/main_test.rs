@@ -792,8 +792,8 @@ fn test_markdown_no_change() {
     // normalized says, in short.
     golden(
         "nochange.md",
-        &md.replace(&c[0][..12], "f8653ea2e6d7")
-            .replace(&c[1][..12], "b926b9818463"),
+        &md.replace(&c[0][..12], "c67947b3a685")
+            .replace(&c[1][..12], "1a6705e0a512"),
     );
 }
 

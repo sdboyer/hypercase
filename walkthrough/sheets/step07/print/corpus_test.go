@@ -1,5 +1,5 @@
 // walkthrough/sheets/step07/print/corpus_test.go
-package print
+package printSuite
 
 import (
 	"testing"
@@ -18,13 +18,13 @@ func init() {
 		sheetcorpus.Circular, sheetcorpus.Dangling,
 		sheetcorpus.SheetFormat,
 		hypercase.Use(sheetcorpus.Parse), // computed here; parse's sections are left alone
-		hypercase.Own(print),
+		hypercase.Own(printSuite),
 	)
 }
 
 // doc:end register
 
-var print = hypercase.Suite[*sheet.Parsed]{
+var printSuite = hypercase.Suite[*sheet.Parsed]{
 	Name:        "print",
 	Description: "Prints each formula back in canonical form.",
 	Probe: func(p *sheet.Parsed) (why string, ok bool) {

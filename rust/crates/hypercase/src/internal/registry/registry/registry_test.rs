@@ -1126,10 +1126,13 @@ fn test_peek() {
             got.map_err(|e| e.to_string())
         );
     }
+    // A registry written before version 25 records its version under
+    // format, and reads as no registry too, which hypercase#341 asks about.
     for bad in [
         r#"{"version": 0, "corpusRoot": "."}"#,
         r#"{"version": -1}"#,
         r#"{"corpusRoot": "."}"#,
+        r#"{"format": 24, "corpusRoot": ".", "testFiles": ["tests/[^.]*.rs"]}"#,
     ] {
         match peek(bad.as_bytes()) {
             Err(err) if err.to_string() == "it is not a registry: it records no version" => {}

@@ -452,7 +452,7 @@ func unlistedBase(cmd string, e *refusedEntry, head Rev) string {
 }
 
 // unreadable is the error of a registry that can't be read, as refusal
-// says. One of a newer version than registry.Format says which
+// says. One of a newer version than registry.Version says which
 // hypercase's cmd, the command, reads it: a commit's, or, in the working
 // tree, the one its module requires. go run gives either, run as the
 // command was, where it was, with no workspace's go.work to pick another.

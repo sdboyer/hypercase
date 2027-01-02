@@ -1,5 +1,5 @@
 // walkthrough/sheets/step05/print/corpus_test.go
-package print
+package printSuite
 
 import (
 	"io/fs"
@@ -13,10 +13,10 @@ import (
 
 // doc:begin format
 func init() {
-	hypercase.Register(sheetcorpus.Project, hypercase.Root("step05"), sheetcorpus.Malformed, print)
+	hypercase.Register(sheetcorpus.Project, hypercase.Root("step05"), sheetcorpus.Malformed, printSuite)
 }
 
-var print = hypercase.Suite[fs.FS]{
+var printSuite = hypercase.Suite[fs.FS]{
 	Name:        "print",
 	Description: "Prints each formula back in canonical form.",
 	Corpus:      "sheet",

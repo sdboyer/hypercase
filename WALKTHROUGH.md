@@ -937,10 +937,10 @@ its references do, so its test reads `malformed` alone:
 <!-- source: walkthrough/sheets/step05/print/corpus_test.go#format -->
 ```go
 func init() {
-	hypercase.Register(sheetcorpus.Project, hypercase.Root("step05"), sheetcorpus.Malformed, print)
+	hypercase.Register(sheetcorpus.Project, hypercase.Root("step05"), sheetcorpus.Malformed, printSuite)
 }
 
-var print = hypercase.Suite[fs.FS]{
+var printSuite = hypercase.Suite[fs.FS]{
 	Name:        "print",
 	Description: "Prints each formula back in canonical form.",
 	Corpus:      "sheet",
@@ -1503,11 +1503,11 @@ func init() {
 		hypercase.Root("step06"),
 		sheetcorpus.SheetFormat,
 		hypercase.Use(sheetcorpus.Parse), // computed here; parse's sections are left alone
-		hypercase.Own(print),
+		hypercase.Own(printSuite),
 	)
 }
 
-var print = hypercase.Suite[*sheet.Parsed]{
+var printSuite = hypercase.Suite[*sheet.Parsed]{
 	Name:        "print",
 	Description: "Prints each formula back in canonical form.",
 	Probe: func(p *sheet.Parsed) (why string, ok bool) {
@@ -1882,7 +1882,7 @@ func init() {
 		sheetcorpus.Circular, sheetcorpus.Dangling,
 		sheetcorpus.SheetFormat,
 		hypercase.Use(sheetcorpus.Parse), // computed here; parse's sections are left alone
-		hypercase.Own(print),
+		hypercase.Own(printSuite),
 	)
 }
 ```
@@ -3130,7 +3130,7 @@ func init() {
 		sheetcorpus.Circular, sheetcorpus.Dangling,
 		sheetcorpus.SheetFormat, sheetcorpus.CSVFormat,
 		hypercase.Use(sheetcorpus.Import, sheetcorpus.Parse), // computed here; their sections are left alone
-		hypercase.Own(print),
+		hypercase.Own(printSuite),
 	)
 }
 ```

@@ -98,7 +98,7 @@ fn test_ladder() {
                 "script/both: the input stopped at parse, on resolve's path, where the morphism returned an error",
             ],
         );
-        s.result(&r, "script/loop/format", Status::Pass);
+        s.result(&r, "script/loop/print", Status::Pass);
         s.result(&r, "script/loop/resolve", Status::Pass);
         // The probe of a suite before which the input stopped isn't
         // called.
@@ -789,9 +789,9 @@ fn test_two_formats() {
         let r = s.normal("two-formats", &[]);
         s.passes(&r);
         for hc in [
-            "grid/b/format",
+            "grid/b/print",
             "grid/b/grid-parse",
-            "script/a/format",
+            "script/a/print",
             "script/a/parse",
         ] {
             s.result(&r, hc, Status::Pass);
@@ -839,9 +839,9 @@ fn test_morphism_no_product() {
             s.result(r, "script/none/pick", Status::Fail);
             s.result(r, "script/none/walk", Status::Skip);
             s.result(r, "script/none/unpick", Status::Skip);
-            s.result(r, "script/none/format", Status::Skip);
+            s.result(r, "script/none/print", Status::Skip);
             s.result(r, "script/some/walk", Status::Pass);
-            s.result(r, "script/some/format", Status::Pass);
+            s.result(r, "script/some/print", Status::Pass);
         };
         let r = s.normal("picked", &[]);
         s.fails(&r, &want);
@@ -917,7 +917,7 @@ fn test_morphism_write_file() {
             &["out/parse/render/trail differs (-golden +got):\n- parsed\n+ reparsed"],
         );
         s.result(&r, "script/fine/parse", Status::Fail);
-        s.result(&r, "script/fine/format", Status::Pass);
+        s.result(&r, "script/fine/print", Status::Pass);
         s.result(&r, "script/fine/evaluate", Status::Pass);
         s.done();
     });
@@ -1008,7 +1008,7 @@ fn test_morphism_cleanup() {
             &["A cleanup of the morphism parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A morphism's cleanups run when its input's run ends, after the morphism's verdict, so they call nothing of T's that writes."],
         );
         s.result(&r, "script/fine", Status::Fail);
-        s.result(&r, "script/fine/format", Status::Pass);
+        s.result(&r, "script/fine/print", Status::Pass);
         s.result(&r, "script/noisy/parse", Status::Pass);
         s.contains(
             &r,
@@ -1044,7 +1044,7 @@ fn test_morphism_cleanup_after_variants() {
         &["A cleanup of the morphism parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned."],
     );
     s.result(&r, "script/fine", Status::Fail);
-    s.result(&r, "script/fine/variant/plain/format", Status::Pass);
+    s.result(&r, "script/fine/variant/plain/print", Status::Pass);
     s.contains(
         &r,
         &["print ran on fine\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nprint's probe ran\nprint ran on fine\nparse's cleanup ran on fine\ncalc ran on loop\n"],

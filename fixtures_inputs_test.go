@@ -159,7 +159,7 @@ var inputsRegistrations = map[string]func(){
 	"inputs-none-product-b": func() {
 		hypercase.Register(append([]any{project, scriptFormat, exportFormat, hypercase.Use(importNone, parse, resolve), own(evaluate, list, louder)}, chainFlaws...)...)
 	},
-	"inputs-no-positions": func() { ladder(projectNoPositions, parse, resolve, evaluate, print, calc) },
+	"inputs-no-positions": func() { ladder(projectNoPositions, parse, resolve, evaluate, printSuite, calc) },
 	// One declaration, sharedStderr, of a morphism and of a suite.
 	"inputs-shared": func() { ladder(project, parseShared, chatty) },
 

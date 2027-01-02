@@ -58,9 +58,9 @@ func sheetsRegistries(link, codes string) map[string]string {
 	evaluate.Classifier = &registry.Classifier{Name: "div-zero", Description: "Adds div-zero when some cell divides by zero."}
 	// print has a probe, as the walkthrough's does, which skips the
 	// fixture's sheets with no formulas.
-	print := suite("print", "Prints each formula back in canonical form.", parsed, path("parse"),
+	printSuite := suite("print", "Prints each formula back in canonical form.", parsed, path("parse"),
 		registry.Output{Pattern: "formulas.txt", Description: "Each formula, in canonical form, one per line.", Inputs: registry.InputsFunc})
-	print.Probe = new(true)
+	printSuite.Probe = new(true)
 	return map[string]string{
 		"go.mod":                 "module example.com/sheets\n\ngo 1.27\n",
 		"step09/x_test.go":       "package step09\n",
@@ -77,7 +77,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 		regPath("step09/print"): regIn("step09", registry.Registry{
 			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Formats: []registry.Format{sheet},
 			Morphisms: []registry.Morphism{used},
-			Suites:    []registry.Suite{print},
+			Suites:    []registry.Suite{printSuite},
 		}),
 		regPath("step09/cli"): regIn("step09", registry.Registry{
 			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Formats: []registry.Format{sheet},

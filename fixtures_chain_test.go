@@ -472,7 +472,7 @@ var chainRegistrations = map[string]func(){
 	},
 	"chain-render":    func() { chain(projectRender, plainExportFormat, own(importMorphism, parse, resolve, evaluate)) },
 	"chain-past":      func() { chain(project, plainExportFormat, own(unpack, repack, parse, resolve, evaluate, list)) },
-	"chain-two-paths": func() { chain(project, plainExportFormat, own(importMorphism, parse, importParsed, print)) },
+	"chain-two-paths": func() { chain(project, plainExportFormat, own(importMorphism, parse, importParsed, printSuite)) },
 	"chain-twice":     func() { chain(project, gridFormat, plainExportFormat, own(exportGrid, importMorphism, list)) },
 
 	// Packages over one export corpus: . owns import, parse and resolve,

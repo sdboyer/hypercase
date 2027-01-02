@@ -536,7 +536,9 @@ func TestPeek(t *testing.T) {
 			t.Errorf("Peek(%.50s…): got %v, want a VersionError of version %d", tt.data, err, tt.version)
 		}
 	}
-	for _, bad := range []string{`{"version": 0, "corpusRoot": "."}`, `{"version": -1}`, `{"corpusRoot": "."}`} {
+	// A registry written before version 25 records its version under
+	// format, and reads as no registry too, which hypercase#341 asks about.
+	for _, bad := range []string{`{"version": 0, "corpusRoot": "."}`, `{"version": -1}`, `{"corpusRoot": "."}`, `{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"]}`} {
 		if _, err := Peek([]byte(bad)); err == nil || err.Error() != "it is not a registry: it records no version" {
 			t.Errorf("Peek(%s): got %v, want it refused as no registry, for no version", bad, err)
 		}

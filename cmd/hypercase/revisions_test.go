@@ -595,7 +595,7 @@ func TestUnreadBaseRefused(t *testing.T) {
 	}
 }
 
-// TestVersions: the report reads registry.Format alone, and refuses another
+// TestVersions: the report reads registry.Version alone, and refuses another
 // at <b>, giving the revision's version and the one this hypercase reads,
 // and, for a newer one, saying to run the report from that revision's
 // hypercase. It reads both revisions' registries before anything else, so

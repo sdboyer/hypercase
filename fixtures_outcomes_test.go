@@ -323,9 +323,9 @@ var outcomeRegistrations = map[string]func(){
 	},
 	"check-gaps": func() { perturbations(perturbationFormat, own(locatedEcho, looped, upper), locatedCheck) },
 	"two-formats-paths": func() {
-		hypercase.Register(project, rootPkg, malformed, scriptFormat, gridFormat, own(parse, gridParse, print, pathMutatingCheck, pathsCheck))
+		hypercase.Register(project, rootPkg, malformed, scriptFormat, gridFormat, own(parse, gridParse, printSuite, pathMutatingCheck, pathsCheck))
 	},
-	"ladder-page": func() { ladder(project, parse, resolve, evaluate, print, calc, pageCheck) },
+	"ladder-page": func() { ladder(project, parse, resolve, evaluate, printSuite, calc, pageCheck) },
 	"tr-b-checks": func() {
 		hypercase.Register(append([]any{project, perturbationFormat, own(withName(echoJudged, "copy"), hypercasesCheck)}, sheetsFlaws...)...)
 	},
