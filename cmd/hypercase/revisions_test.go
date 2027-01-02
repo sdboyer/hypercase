@@ -291,6 +291,28 @@ func TestUnreadBase(t *testing.T) {
 	}
 }
 
+// TestUnreadBaseBeforeVersion25: a registry written before registry
+// version 25 records its version as "format" and its formats as "types".
+// The report reads such a base's registry as no registry, not as one of an
+// older version, and says so. That is today's behavior, and hypercase#341
+// waits on what the report should say.
+func TestUnreadBaseBeforeVersion25(t *testing.T) {
+	t.Parallel()
+	today := regIn(".", moduleRegistry())
+	before := strings.NewReplacer(fmt.Sprintf(`"version": %d`, registry.Version), `"format": 24`, `"formats":`, `"types":`).Replace(today)
+	if !strings.Contains(before, `"format": 24`) {
+		t.Fatalf("the registry gives no version %d to replace:\n%s", registry.Version, today)
+	}
+	g := gittest.New(t)
+	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\nfine\n"})
+	files[regPath(".")] = before
+	c := revisions(t, g, files, module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"}))
+	want := fmt.Sprintf("%s at %s can't be read: it is not a registry: it records no version. The report shows no change since %s, only the corpus at %s.\n", regPath("."), c[0], c[0], c[1])
+	if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
+		t.Errorf("the text report is:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 // TestRegistriesDisagreeUpdates: where the registries that disagree record
 // different updates, here the root package's of the module at the top and
 // pkg's of a module of its own in pkg, the fix names each registry's own

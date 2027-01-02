@@ -491,6 +491,37 @@ fn test_unread_base() {
 /// its own in pkg, the fix names each registry's own update, in report,
 /// view at a commit and at the working tree, and find. Go:
 /// TestRegistriesDisagreeUpdates.
+/// Go: TestUnreadBaseBeforeVersion25. A registry written before registry
+/// version 25 records its version as "format" and its formats as "types".
+/// The report reads such a base's registry as no registry, not as one of
+/// an older version, and says so. That is today's behavior, and
+/// hypercase#341 waits on what the report should say.
+#[test]
+fn test_unread_base_before_version_25() {
+    let today = reg_in(".", &module_registry());
+    let before = today
+        .replace(&format!(r#""version": {VERSION}"#), r#""format": 24"#)
+        .replace(r#""formats":"#, r#""types":"#);
+    assert!(
+        before.contains(r#""format": 24"#),
+        "the registry gives no version {VERSION} to replace:\n{today}"
+    );
+    let g = Repo::new();
+    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\nfine\n")]);
+    files.insert(reg_path("."), before);
+    let head = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
+    let c = revisions(&g, &[files, head]);
+    let want = format!(
+        "{} at {} can't be read: it is not a registry: it records no version. The report shows no change since {}, only the corpus at {}.\n",
+        reg_path("."),
+        c[0],
+        c[0],
+        c[1]
+    );
+    let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    assert!(got == want, "the text report is:\n{got}\nwant:\n{want}");
+}
+
 #[test]
 fn test_registries_disagree_updates() {
     let arch = [("x", "An input.\n-- out/calc/go/outcome --\npassed\n")];
