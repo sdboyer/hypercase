@@ -1,5 +1,5 @@
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step12",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -34,7 +34,7 @@
     }
   ],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "csv",
       "description": "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.",

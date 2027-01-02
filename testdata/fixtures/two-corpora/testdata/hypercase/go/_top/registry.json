@@ -1,5 +1,5 @@
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -14,7 +14,7 @@
   "issueLinks": [],
   "flaws": [],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "other",
       "description": "Trees of instructions, in another directory.",

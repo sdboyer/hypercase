@@ -13,10 +13,10 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::{
-    Check, CrossCheck, FORMAT, FlatError, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
-    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, LinkError, Morphism, NoRegistryError, Output,
-    OutsideError, PARSE_CHECKS, Path, Perturbation, Predicate, Prediction, Property, RAW_INPUT,
-    Refusal, Reg, Registry, RootError, SetFailure, Suite, TempError, Type, TypeName, Update,
+    Check, CrossCheck, FlatError, Format, Hypothesis, INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE,
+    INPUTS_POSITIONS, IssueLink, LinkError, Morphism, NoRegistryError, Output, OutsideError,
+    PARSE_CHECKS, Path, Perturbation, Predicate, Prediction, Property, RAW_INPUT, Refusal, Reg,
+    Registry, RootError, SetFailure, Suite, TempError, TypeName, Update, VERSION, VersionError,
     has_test_file, one_match, parse, peek, read_roots, read_set, variant_flaws,
 };
 use crate::archive::View;
@@ -27,9 +27,9 @@ use crate::internal::testutil::{TempDir, write};
 use crate::internal::{conflict, diff, gitfs, gittest, hooks, json, osfs, tempwrite};
 use crate::toolchain::TEST_FILES;
 
-/// A registry of an older format, whose head [`peek`] reads. Go:
+/// A registry of an older version, whose head [`peek`] reads. Go:
 /// olderData.
-const OLDER_DATA: &str = r#"{"format": 1, "updateVar": "X", "corpusRoot": "step05", "rootPackage": true,
+const OLDER_DATA: &str = r#"{"version": 1, "updateVar": "X", "corpusRoot": "step05", "rootPackage": true,
 	"suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet",
 		"outputs": [{"pattern": "stdout.txt", "description": "What it prints."}], "rejects": []}]}"#;
 
@@ -37,14 +37,14 @@ fn strs(s: &[&str]) -> Vec<String> {
     s.iter().map(|s| (*s).to_owned()).collect()
 }
 
-/// The format of the [`FormatError`] `err` is, through what it wraps, if it
-/// is one. Go: errors.As with a `*FormatError` target.
-fn format_error_of(err: &jenny::Error) -> Option<i64> {
-    err.find::<FormatError>().map(|fe| fe.format)
+/// The version of the [`VersionError`] `err` is, through what it wraps, if it
+/// is one. Go: errors.As with a `*VersionError` target.
+fn version_error_of(err: &jenny::Error) -> Option<i64> {
+    err.find::<VersionError>().map(|fe| fe.version)
 }
 
-/// TestParse: a registry of this hypercase's format reads back as what was
-/// marshaled; one of another format, older or newer, is a FormatError that
+/// TestParse: a registry of this hypercase's version reads back as what was
+/// marshaled; one of another version, older or newer, is a VersionError that
 /// names it; and what is no registry is refused as none. Marshal sorts a
 /// test's paths by corpus, and keeps each path's morphisms in their order,
 /// the nearest to the test first, writing none as [], sorts the corpus
@@ -68,11 +68,11 @@ fn test_parse() {
     assert_eq!(
         String::from_utf8_lossy(&got.marshal()),
         String::from_utf8_lossy(&marshaled),
-        "format {FORMAT} read back otherwise"
+        "version {VERSION} read back otherwise"
     );
     let text = String::from_utf8_lossy(&marshaled);
     // Marshal sorts the perturbations by name, and their flaws.
-    let trs = &got.types[0].perturbations;
+    let trs = &got.formats[0].perturbations;
     assert!(
         trs[0].name == "looped"
             && trs[1].keeps == strs(&["circular", "dangling"])
@@ -303,37 +303,37 @@ fn test_parse() {
 
     for (data, want) in [
         (OLDER_DATA.to_owned(), 1),
-        (format!(r#"{{"format": {}}}"#, FORMAT + 1), FORMAT + 1),
+        (format!(r#"{{"version": {}}}"#, VERSION + 1), VERSION + 1),
     ] {
-        let err = parse(data.as_bytes()).expect_err("another format is refused");
+        let err = parse(data.as_bytes()).expect_err("another version is refused");
         assert_eq!(
-            format_error_of(&err),
+            version_error_of(&err),
             Some(want),
-            "format {want}: got {}, want a FormatError",
+            "version {want}: got {}, want a VersionError",
             err
         );
     }
 
     for bad in [
-        r#"{"format": 0}"#,
+        r#"{"version": 0}"#,
         r#"{"updateVar": "X"}"#,
-        r#"{"format": "3"}"#,
+        r#"{"version": "3"}"#,
         "[]",
     ] {
         match parse(bad.as_bytes()) {
             Err(err)
                 if err.to_string().starts_with("it is not a registry")
-                    && format_error_of(&err).is_none() => {}
+                    && version_error_of(&err).is_none() => {}
             got => panic!(
                 "{bad}: got {:?}, want it refused as no registry",
                 got.err().map(|e| e.to_string())
             ),
         }
     }
-    // A registry of today's format that has a key the format doesn't is no
+    // A registry of today's version that has a key the version doesn't is no
     // registry: its path gives its language and its package, so one that
-    // records either, as older formats did, is refused, and so is one that
-    // records an update variable, as older formats did in place of the
+    // records either, as older versions did, is refused, and so is one that
+    // records an update variable, as older versions did in place of the
     // update. Go's message is encoding/json's, `json: unknown field "lang"`;
     // serde's names the key and the fields it expected.
     for key in [
@@ -358,48 +358,48 @@ fn test_parse() {
             ),
         }
     }
-    // A registry of another format is a FormatError whatever the types of
-    // the rest of what it records, as the format is read alone first, and
-    // one that gives no format version is no registry, and no FormatError,
+    // A registry of another version is a VersionError whatever the types of
+    // the rest of what it records, as the version is read alone first, and
+    // one that gives no version is no registry, and no VersionError,
     // whatever else it records. These were the known gap hypercase#222.
     for (bad, want) in [
         (
             format!(
-                r#"{{"format": {}, "corpusRoot": {{"go": "."}}}}"#,
-                FORMAT + 1
+                r#"{{"version": {}, "corpusRoot": {{"go": "."}}}}"#,
+                VERSION + 1
             ),
-            FORMAT + 1,
+            VERSION + 1,
         ),
         (
             format!(
-                r#"{{"format": {}, "updateVar": {{"go": "X"}}}}"#,
-                FORMAT + 1
+                r#"{{"version": {}, "updateVar": {{"go": "X"}}}}"#,
+                VERSION + 1
             ),
-            FORMAT + 1,
+            VERSION + 1,
         ),
         (
-            format!(r#"{{"format": {}, "rootPackage": "yes"}}"#, FORMAT + 1),
-            FORMAT + 1,
+            format!(r#"{{"version": {}, "rootPackage": "yes"}}"#, VERSION + 1),
+            VERSION + 1,
         ),
-        (r#"{"format": 1, "corpusRoot": {"go": "."}}"#.to_owned(), 1),
+        (r#"{"version": 1, "corpusRoot": {"go": "."}}"#.to_owned(), 1),
     ] {
-        let err = parse(bad.as_bytes()).expect_err("another format is refused");
+        let err = parse(bad.as_bytes()).expect_err("another version is refused");
         assert_eq!(
-            format_error_of(&err),
+            version_error_of(&err),
             Some(want),
-            "{bad}: got {err}, want a FormatError"
+            "{bad}: got {err}, want a VersionError"
         );
     }
     for bad in [
-        r#"{"format": 0, "corpusRoot": "."}"#,
-        r#"{"format": -1, "corpusRoot": "."}"#,
+        r#"{"version": 0, "corpusRoot": "."}"#,
+        r#"{"version": -1, "corpusRoot": "."}"#,
         r#"{"corpusRoot": "."}"#,
-        r#"{"format": 0, "corpusRoot": {"go": "."}}"#,
+        r#"{"version": 0, "corpusRoot": {"go": "."}}"#,
     ] {
         match parse(bad.as_bytes()) {
-            Err(err) if err.to_string() == "it is not a registry: it holds no format version" => {}
+            Err(err) if err.to_string() == "it is not a registry: it records no version" => {}
             got => panic!(
-                "{bad}: got {:?}, want it refused as no registry, for no format version",
+                "{bad}: got {:?}, want it refused as no registry, for no version",
                 got.err().map(|e| e.to_string())
             ),
         }
@@ -413,7 +413,7 @@ fn test_parse() {
 #[test]
 fn test_marshal_indent() {
     let mut r = parse_now();
-    r.format = FORMAT;
+    r.version = VERSION;
     let got = parse(&r.marshal_indent()).expect("parseNow's registry parses");
     assert_eq!(got, r, "parseNow's registry, through marshal_indent");
     let sorted = parse(&r.marshal()).expect("parseNow's registry parses");
@@ -439,7 +439,7 @@ fn test_marshal_indent() {
 /// noCorpusRoot.
 const NO_CORPUS_ROOT: &str = "it is not a registry: it records no corpus root, where a registry records its package's corpus root, from the repository's top";
 
-/// A registry of today's format that the update could have written, over
+/// A registry of today's version that the update could have written, over
 /// the corpus root at the repository's top, with a test of each kind, and
 /// paths and output declarations of each kind [`parse`] checks. Go:
 /// parseNow.
@@ -479,7 +479,7 @@ fn parse_now() -> Registry {
             pattern: r"sheets#(\d+)".to_owned(),
             url: "https://example.com/$1".to_owned(),
         }],
-        types: vec![Type {
+        formats: vec![Format {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
             r#type: sheet(),
@@ -659,16 +659,16 @@ const BY_HAND: &[ByHand] = &[
         want: r#"the registry records its update with the command "X=1 cargo test --workspace\ncargo clippy", of more than one line, where an update's command is one line"#,
     },
     ByHand {
-        edit: |r| r.types[0].dir = "Sheet".to_owned(),
-        want: r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the repository's registries"#,
+        edit: |r| r.formats[0].dir = "Sheet".to_owned(),
+        want: r#"the format m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the repository's registries"#,
     },
     ByHand {
-        edit: |r| r.types[0].dir = "checks".to_owned(),
-        want: r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "checks", where a corpus's directory has a name that follows the naming rule,"#,
+        edit: |r| r.formats[0].dir = "checks".to_owned(),
+        want: r#"the format m.Sheet (example.com/m.Sheet) declares the directory "checks", where a corpus's directory has a name that follows the naming rule,"#,
     },
     ByHand {
-        edit: |r| r.types[0].dir = "hypercase".to_owned(),
-        want: r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,"#,
+        edit: |r| r.formats[0].dir = "hypercase".to_owned(),
+        want: r#"the format m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,"#,
     },
     ByHand {
         edit: |r| r.morphisms[1].product.path = String::new(),
@@ -993,36 +993,36 @@ fn test_updates() {
     );
 }
 
-/// The file of today's format's key paths: Go's testdata, read from the
+/// The file of today's version's key paths: Go's testdata, read from the
 /// Go tree, as every golden of Go's is. Go: keysFile.
 fn keys_file() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../../internal/registry/testdata")
-        .join(format!("keys-{FORMAT}.txt"))
+        .join(format!("keys-{VERSION}.txt"))
 }
 
 /// The SHA-256 sum of [`keys_file`]. Today's keys change only with it, by
-/// hand: once a commit of main has today's format, a change to its keys
-/// is a new format, which only the person changing them knows, so no
+/// hand: once a commit of main has today's version, a change to its keys
+/// is a new version, which only the person changing them knows, so no
 /// update rewrites the sum. Go: keysSum.
-const KEYS_SUM: &str = "22d3f1656df7fe3774f08a55dc210c9b1e008af5d447b0fe9add12e7646f3375";
+const KEYS_SUM: &str = "2ba5956b5458574b2853816a256dc513ae3b8008a317fa0c89e4075918905151";
 
-/// TestFormatKeys: testdata/keys-<N>.txt lists the key paths of a registry
-/// of today's format, N, as encoding/json writes them, recorded by its sum
-/// in [`KEYS_SUM`], so a change to a registry's keys is a new format, and a
+/// TestVersionKeys: testdata/keys-<N>.txt lists the key paths of a registry
+/// of today's version, N, as encoding/json writes them, recorded by its sum
+/// in [`KEYS_SUM`], so a change to a registry's keys is a new version, and a
 /// registry with every key reads.
 ///
 /// Go's HYPERCASE_UPDATE_GOLDEN=1 writes the keys. The keys here are Go's,
 /// which nothing here writes: they must be those the registry's encoding
 /// writes.
 #[test]
-fn test_format_keys() {
+fn test_version_keys() {
     let now = key_paths::<Registry>().join("\n") + "\n";
     let data =
         std::fs::read(keys_file()).unwrap_or_else(|err| panic!("{}: {err}", keys_file().display()));
     assert!(
         data == now.as_bytes(),
-        "a registry's keys are not those of format {FORMAT} (-{} +today):\n{}\nA change to them is a new format.",
+        "a registry's keys are not those of version {VERSION} (-{} +today):\n{}\nA change to them is a new version.",
         keys_file().display(),
         diff::lines(&data, now.as_bytes())
     );
@@ -1033,7 +1033,7 @@ fn test_format_keys() {
     assert_eq!(
         sum,
         KEYS_SUM,
-        "{} changed: KEYS_SUM is {KEYS_SUM}, the sum of today's format's keys, where the file's is {sum}.\nA change to a registry's keys is a new format.",
+        "{} changed: KEYS_SUM is {KEYS_SUM}, the sum of today's version's keys, where the file's is {sum}.\nA change to a registry's keys is a new version.",
         keys_file().display()
     );
 
@@ -1066,16 +1066,16 @@ fn test_format_keys() {
         ..check("z", "x")
     });
     if let Err(err) = parse(&g.marshal()) {
-        panic!("a registry with every key of format {FORMAT}: {err}");
+        panic!("a registry with every key of version {VERSION}: {err}");
     }
 }
 
 /// TestPeek: a registry's head, its corpus root and the patterns of its
-/// test files, is read once its format is today's, a corpus root with a ~
-/// included. One that gives no format version is no registry, and one of
-/// another format, older or newer, is a FormatError that names it,
-/// whatever else it records, since its format may record its head
-/// otherwise. Of today's format, one that records no corpus root, a corpus
+/// test files, is read once its version is today's, a corpus root with a ~
+/// included. One that gives no version is no registry, and one of
+/// another version, older or newer, is a VersionError that names it,
+/// whatever else it records, since another version may record its head
+/// otherwise. Of today's version, one that records no corpus root, a corpus
 /// root that isn't a clean slash path from the repository's top or that
 /// starts with .., or test file patterns the update couldn't have written,
 /// is refused as no registry, by Peek and Parse alike.
@@ -1093,53 +1093,53 @@ fn test_peek() {
         ),
     }
 
-    for (data, format) in [
+    for (data, version) in [
         (OLDER_DATA.to_owned(), 1),
         (
             format!(
-                r#"{{"format": {}, "harness": "a", "testFiles": ["tests/[^.]*.rs"]}}"#,
-                FORMAT - 1
+                r#"{{"version": {}, "harness": "a", "testFiles": ["tests/[^.]*.rs"]}}"#,
+                VERSION - 1
             ),
-            FORMAT - 1,
+            VERSION - 1,
         ),
-        (format!(r#"{{"format": {}}}"#, FORMAT + 1), FORMAT + 1),
+        (format!(r#"{{"version": {}}}"#, VERSION + 1), VERSION + 1),
         (
             format!(
-                r#"{{"format": {}, "corpusRoot": 7, "testFiles": "x"}}"#,
-                FORMAT + 1
+                r#"{{"version": {}, "corpusRoot": 7, "testFiles": "x"}}"#,
+                VERSION + 1
             ),
-            FORMAT + 1,
+            VERSION + 1,
         ),
         (
             format!(
-                r#"{{"format": {}, "corpusRoot": "../a", "a field of a later hypercase": {{}}}}"#,
-                FORMAT + 1
+                r#"{{"version": {}, "corpusRoot": "../a", "a field of a later hypercase": {{}}}}"#,
+                VERSION + 1
             ),
-            FORMAT + 1,
+            VERSION + 1,
         ),
     ] {
         let got = peek(data.as_bytes());
         assert!(
             got.as_ref()
-                .is_err_and(|err| format_error_of(err) == Some(format)),
-            "Peek({data:.50}…): got {:?}, want a FormatError of format {format}",
+                .is_err_and(|err| version_error_of(err) == Some(version)),
+            "Peek({data:.50}…): got {:?}, want a VersionError of version {version}",
             got.map_err(|e| e.to_string())
         );
     }
     for bad in [
-        r#"{"format": 0, "corpusRoot": "."}"#,
-        r#"{"format": -1}"#,
+        r#"{"version": 0, "corpusRoot": "."}"#,
+        r#"{"version": -1}"#,
         r#"{"corpusRoot": "."}"#,
     ] {
         match peek(bad.as_bytes()) {
-            Err(err) if err.to_string() == "it is not a registry: it holds no format version" => {}
+            Err(err) if err.to_string() == "it is not a registry: it records no version" => {}
             got => panic!(
-                "Peek({bad}): got {:?}, want it refused as no registry, for no format version",
+                "Peek({bad}): got {:?}, want it refused as no registry, for no version",
                 got.map_err(|e| e.to_string())
             ),
         }
     }
-    for bad in ["not json", "[]", r#"{"format": "18"}"#] {
+    for bad in ["not json", "[]", r#"{"version": "18"}"#] {
         match peek(bad.as_bytes()) {
             Err(err) if err.to_string().starts_with("it is not a registry: ") => {}
             got => panic!(
@@ -1219,8 +1219,8 @@ fn test_peek() {
 
 /// TestPeekHandEdited records how [`peek`] reads three heads a person might
 /// write by hand, which Go and Rust read differently, until hypercase#243
-/// settles how both read them. Rust refuses `"format": null` and a key
-/// given twice as no registry, where Go reads the first as no format
+/// settles how both read them. Rust refuses `"version": null` and a key
+/// given twice as no registry, where Go reads the first as no
 /// version and the second as its last value, and reads a key that differs
 /// from a field's name only in case, `"CorpusRoot"`, as no field of the
 /// head, so that the registry records no corpus root, where Go reads it as
@@ -1230,19 +1230,19 @@ fn test_peek_hand_edited() {
     let files = r#""testFiles": ["tests/[^.]*.rs"]"#;
     for (name, data, want) in [
         (
-            "a null format",
-            format!(r#"{{"format": null, "corpusRoot": "p", {files}}}"#),
-            "it is not a registry: invalid type: null, expected i64 at line 1 column 15",
+            "a null version",
+            format!(r#"{{"version": null, "corpusRoot": "p", {files}}}"#),
+            "it is not a registry: invalid type: null, expected i64 at line 1 column 16",
         ),
         (
             "a key in another case",
-            format!(r#"{{"format": {FORMAT}, "CorpusRoot": "p", {files}}}"#),
+            format!(r#"{{"version": {VERSION}, "CorpusRoot": "p", {files}}}"#),
             NO_CORPUS_ROOT,
         ),
         (
             "a key twice",
-            format!(r#"{{"format": {FORMAT}, "corpusRoot": "p", "corpusRoot": "q", {files}}}"#),
-            "it is not a registry: duplicate field `corpusRoot` at line 1 column 46",
+            format!(r#"{{"version": {VERSION}, "corpusRoot": "p", "corpusRoot": "q", {files}}}"#),
+            "it is not a registry: duplicate field `corpusRoot` at line 1 column 47",
         ),
     ] {
         let got = peek(data.as_bytes()).map_err(|err| err.to_string());
@@ -1286,8 +1286,8 @@ fn test_parse_hand_edited() {
 }
 
 /// TestDeclarations: a registry declares the corpora of each suite over the
-/// raw input, in the suites' order, then each corpus type's Dir, with its
-/// type. A suite over a corpus type declares nothing.
+/// raw input, in the suites' order, then each format's Dir, with its
+/// type. A suite over a format declares nothing.
 #[test]
 fn test_declarations() {
     let suite = |name: &str, consumes: TypeName, corpora: &[&str]| Suite {
@@ -1297,14 +1297,14 @@ fn test_declarations() {
         ..Suite::default()
     };
     let r = Registry {
-        types: vec![
-            Type {
+        formats: vec![
+            Format {
                 dir: "sheet".to_owned(),
-                ..Type::default()
+                ..Format::default()
             },
-            Type {
+            Format {
                 dir: "grid".to_owned(),
-                ..Type::default()
+                ..Format::default()
             },
         ],
         suites: vec![
@@ -1320,22 +1320,22 @@ fn test_declarations() {
     };
     let mut got = Vec::new();
     for d in r.declarations() {
-        let Some(t) = d.r#type else {
+        let Some(t) = d.format else {
             got.push(format!("{} (raw)", d.dir));
             continue;
         };
         let i = r
-            .types
+            .formats
             .iter()
             .position(|ct| ct.dir == d.dir)
             .unwrap_or_else(|| {
                 panic!(
-                    "the declaration of {} has a type, and no corpus type of the registry has that Dir",
+                    "the declaration of {} has a type, and no format of the registry has that Dir",
                     d.dir
                 )
             });
         assert!(
-            std::ptr::eq(t, &r.types[i]),
+            std::ptr::eq(t, &r.formats[i]),
             "the declaration of {} points at another type than the registry's {}",
             d.dir,
             d.dir
@@ -1500,10 +1500,10 @@ fn test_read_set() {
     );
     let old = String::from_utf8(dot.clone())
         .expect("a registry is UTF-8")
-        .replacen(&format!(r#""format": {FORMAT}"#), r#""format": 22"#, 1);
+        .replacen(&format!(r#""version": {VERSION}"#), r#""version": 22"#, 1);
     assert!(
         old.as_bytes() != dot,
-        "the registry records no format to edit"
+        "the registry records no version to edit"
     );
     // On disk, as a view has no symbolic link.
     let i_temp = format!(
@@ -1527,7 +1527,7 @@ fn test_read_set() {
             ("testdata/hypercase/go/n/registry.json", b"not json\n"),
             (
                 "testdata/hypercase/go/f/registry.json",
-                br#"{"format": 1, "corpusRoot": "."}"#,
+                br#"{"version": 1, "corpusRoot": "."}"#,
             ),
             ("o/x_test.go", test),
             ("testdata/hypercase/go/o/registry.json", outside.as_bytes()),
@@ -1600,7 +1600,7 @@ fn test_read_set() {
         ),
         (
             "testdata/hypercase/go/f/registry.json",
-            |why| why.format_error().is_some_and(|fe| fe.format == 1),
+            |why| why.version_error().is_some_and(|fe| fe.version == 1),
             false,
         ),
         (
@@ -1648,10 +1648,10 @@ fn test_read_set() {
             |why| match why {
                 Refusal::Unowned(err) => {
                     err.find::<FlatError>().is_some()
-                        && err.find::<FormatError>().is_some_and(|fe| fe.format == 22)
+                        && err.find::<VersionError>().is_some_and(|fe| fe.version == 22)
                         && err
                             .to_string()
-                            .starts_with("it is a registry, of another format: ")
+                            .starts_with("it is a registry, of another version: ")
                 }
                 _ => false,
             },

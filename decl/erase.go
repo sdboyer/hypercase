@@ -23,8 +23,8 @@ func of(v any) (any, bool) {
 	return e.erase(), true
 }
 
-func (t Type[T]) erase() any {
-	e := &erase.Type{
+func (t Format[T]) erase() any {
+	e := &erase.Format{
 		Dir:         t.Dir,
 		Description: t.Description,
 		GoType:      reflect.TypeFor[T](),

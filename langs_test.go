@@ -206,12 +206,12 @@ func TestLangsOneDirectory(t *testing.T) {
 		s.t.Fatal("the update in r wrote no registry")
 	}
 	s.passes(s.run("r", "raw-pkg-b", false))
-	s.write(s.registryOf(otherLang, "r"), fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry of the other language's harness in r, from a later hypercase")
-	s.fails(s.run("r", "raw-pkg-b", false), fmt.Sprintf("testdata/hypercase/rust/r/registry.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun the update of the rust package in r to write it.", registry.Format+1, registry.Format))
+	s.write(s.registryOf(otherLang, "r"), fmt.Appendf(nil, "{\n  \"version\": %d\n}\n", registry.Version+1), "a registry of the other language's harness in r, from a later hypercase")
+	s.fails(s.run("r", "raw-pkg-b", false), fmt.Sprintf("testdata/hypercase/rust/r/registry.json can't be read: it records version %d, and this hypercase reads version %d.\nRun the update of the rust package in r to write it.", registry.Version+1, registry.Version))
 	s.write(s.registryOf(otherLang, "r"), []byte("{}\n"), "a damaged registry of the other language's harness in r")
-	s.fails(s.run("r", "raw-pkg-b", false), "testdata/hypercase/rust/r/registry.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete its harness directory, testdata/hypercase/rust/r/.")
+	s.fails(s.run("r", "raw-pkg-b", false), "testdata/hypercase/rust/r/registry.json can't be read: it is not a registry: it records no version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete its harness directory, testdata/hypercase/rust/r/.")
 	s.remove(s.registryOf(lang.Go, "r"), "remove r's registry")
-	s.contains(s.run("r", "raw-pkg-b", true), updateRefusal("  testdata/hypercase/rust/r/registry.json: it is not a registry: it holds no format version"))
+	s.contains(s.run("r", "raw-pkg-b", true), updateRefusal("  testdata/hypercase/rust/r/registry.json: it is not a registry: it records no version"))
 	if !s.exists(s.registryOf(lang.Go, "r")) {
 		s.t.Fatal("the update in r wrote no registry")
 	}
@@ -308,9 +308,9 @@ func TestLangsApart(t *testing.T) {
 	s.write(s.registryOf(otherLang, "rust"), g.Marshal(), "the registry the other language's update writes for its harness in rust/")
 	s.passes(s.run("go", "apart-go", false))
 	script := registry.TypeName{Spelling: "script::Script", Path: "script::Script"}
-	g.Types = []registry.Type{{Dir: "script", Description: "Scripts.", Type: script, Perturbations: []registry.Perturbation{}}}
+	g.Formats = []registry.Format{{Dir: "script", Description: "Scripts.", Type: script, Perturbations: []registry.Perturbation{}}}
 	g.Suites[0].Consumes = script
-	s.write(s.registryOf(otherLang, "rust"), g.Marshal(), "the other language's registry, whose suite consumes the corpus type of script, where Go's suite reads its raw input views")
+	s.write(s.registryOf(otherLang, "rust"), g.Marshal(), "the other language's registry, whose suite consumes the format of script, where Go's suite reads its raw input views")
 	s.fails(s.run("go", "apart-go", false), "If the code does one of these already, a registry is stale. Each registry's update rewrites it: run "+fixtureUpdate+"=1 go test ./... in go and "+otherUpdate+" in rust.")
 	o, err := registry.Parse(s.read(reg))
 	if err != nil {

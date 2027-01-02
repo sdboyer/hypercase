@@ -192,7 +192,7 @@ impl Written {
                     return Some((
                         prefix,
                         format!(
-                            "the corpus type of {} lists no perturbation {}",
+                            "the format of {} lists no perturbation {}",
                             self.shown,
                             input.name()
                         ),
@@ -556,7 +556,7 @@ impl Runner {
                 found.stale.push(StaleEntry {
                     path: format!("{name}/"),
                     why: format!(
-                        "the package registers no corpus type of {}/",
+                        "the package registers no format of {}/",
                         self.root.corpus(name)
                     ),
                     file: String::new(),

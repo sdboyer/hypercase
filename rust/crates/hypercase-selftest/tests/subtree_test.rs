@@ -1184,7 +1184,7 @@ fn test_stale_under_corpus_root() {
         s.write(
             &format!("{a}script/twice.hypercase/perturbation/gone/out/echo/outcome"),
             b"passed\n",
-            "the outcome of a perturbation no corpus type lists",
+            "the outcome of a perturbation no format lists",
         );
         s.write(
             &format!("{a}grid/x.hypercase/out/echo/outcome"),
@@ -1197,8 +1197,8 @@ fn test_stale_under_corpus_root() {
             &[
                 &format!("{a}script/again.hypercase is left by an update, and no update of the package writes it any longer: corp/testdata/script/again.txtar is gone.\n{DELETE_IT}"),
                 &format!("{a}script/twice.hypercase/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over corp/testdata/script/.\n{DELETE_IT}"),
-                &format!("{a}script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of corp/testdata/script/ lists no perturbation gone.\n{DELETE_IT}"),
-                &format!("{a}grid/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of corp/testdata/grid/.\n{DELETE_IT}"),
+                &format!("{a}script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the format of corp/testdata/script/ lists no perturbation gone.\n{DELETE_IT}"),
+                &format!("{a}grid/ is left by an update, and no update of the package writes it any longer: the package registers no format of corp/testdata/grid/.\n{DELETE_IT}"),
             ],
         );
         let r = s.update("corp-a", &[]);
@@ -1210,7 +1210,7 @@ fn test_stale_under_corpus_root() {
         s.none_match("/out/gone/", "the update deletes a dropped test's files");
         s.none_match(
             "/perturbation/gone/",
-            "the update deletes the files of a perturbation no corpus type lists",
+            "the update deletes the files of a perturbation no format lists",
         );
         s.none_match(
             "/grid/",

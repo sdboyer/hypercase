@@ -1,5 +1,5 @@
 $ go test  # chain-two-paths
-    from the corpus type hypercase_test.Export, of testdata/export/, *hypercase_test.Parsed, which the suite format consumes, is reached by 2 paths:
+    from the format hypercase_test.Export, of testdata/export/, *hypercase_test.Parsed, which the suite print consumes, is reached by 2 paths:
           hypercase_test.Export → import → hypercase_test.Script → parse → *hypercase_test.Parsed
           hypercase_test.Export → import-parse → *hypercase_test.Parsed
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.

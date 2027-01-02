@@ -11,7 +11,7 @@ use super::super::{FileChange, RANGES_ONLY, Rank};
 use super::{view_changes, view_file};
 use crate::archive::{InputId, TestId};
 use crate::internal::diff;
-use crate::internal::registry::{self, Check, IssueLink, Path, Registry, Suite, Type};
+use crate::internal::registry::{self, Check, Format, IssueLink, Path, Registry, Suite};
 use crate::internal::root::top_dir;
 use crate::internal::view::{
     self, Excerpt, FILE_RANGES_ONLY, FindingsChange, Inputs, InputsMap, KIND_GAP, KIND_OUTCOME,
@@ -141,19 +141,19 @@ fn line(kind: &str, text: &str) -> Line {
 #[test]
 fn test_view_changes() {
     let reg = Registry {
-        format: registry::FORMAT,
+        version: registry::VERSION,
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
             url: "https://example.com/sheets/issues/$1".to_owned(),
         }],
-        types: vec![Type {
+        formats: vec![Format {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
             r#type: registry::TypeName {
                 spelling: "a.Sheet".to_owned(),
                 path: "a.Sheet".to_owned(),
             },
-            ..Type::default()
+            ..Format::default()
         }],
         suites: vec![Suite {
             name: "parse".to_owned(),
@@ -338,15 +338,15 @@ fn plain_text(t: &[Segment]) -> String {
 #[test]
 fn test_view_compares() {
     let reg = Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
             r#type: registry::TypeName {
                 spelling: "a.Sheet".to_owned(),
                 path: "a.Sheet".to_owned(),
             },
-            ..Type::default()
+            ..Format::default()
         }],
         suites: vec![Suite {
             name: "parse".to_owned(),

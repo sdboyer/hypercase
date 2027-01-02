@@ -1,6 +1,6 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # used-unowned-b
     The update fails on none of the disagreements of the registries of the module-root corpus:
-          the corpus directory export has two different corpus types:
+          the corpus directory export has two different formats:
             . in go: hypercase_test.Export (github.com/sdboyer/hypercase_test.Export): "Exports, whose import/ tree says what the importer makes of them."; the perturbation louder: "Uppercases every file under import/out/evaluate/out/.", gives [], keeps [unterminated], with a probe
             ./b in go: hypercase_test.Export (github.com/sdboyer/hypercase_test.Export): "Exports, whose import/ tree says what the importer makes of them."
           An archive's directory gives its type.

@@ -113,7 +113,7 @@ func TestPageMatrix(t *testing.T) {
 	for _, c := range regexp.MustCompile(`<th scope="col"[^>]*>([^<]*)</th>`).FindAllStringSubmatch(m, -1) {
 		tests = append(tests, c[1])
 	}
-	if want := []string{"input", "calc/go", "evaluate/go", "format/go", "parse/go", "resolve/go"}; !slices.Equal(tests, want) {
+	if want := []string{"input", "calc/go", "evaluate/go", "parse/go", "print/go", "resolve/go"}; !slices.Equal(tests, want) {
 		t.Errorf("the matrix's header is %q, want %q", tests, want)
 	}
 	var rows []string
@@ -130,9 +130,9 @@ func TestPageMatrix(t *testing.T) {
 	holds(t, "loop's evaluate", hypercases[1], `class="hypercase s-stopped"`, "stopped resolve")
 	_, hypercases = matrixRow(t, page, "sheet", "sheet/div")
 	holds(t, "div's evaluate", hypercases[1], `class="hypercase s-passed outcome-changed"`, "passed div-zero")
-	holds(t, "div's format", hypercases[2], `class="hypercase s-empty"`)
+	holds(t, "div's print", hypercases[3], `class="hypercase s-empty"`)
 	_, hypercases = matrixRow(t, page, "sheet", "sheet/ratio")
-	holds(t, "ratio's parse", hypercases[3], `class="hypercase s-passed appeared"`)
+	holds(t, "ratio's parse", hypercases[2], `class="hypercase s-passed appeared"`)
 	_, hypercases = matrixRow(t, page, "sheet", "sheet/twice")
 	lacks(t, "twice's calc", hypercases[0], "changed", "appeared")
 	lacks(t, "the matrix", m, "sheet/blank")
@@ -181,7 +181,7 @@ func TestPageFlaws(t *testing.T) {
 func TestPageIDs(t *testing.T) {
 	t.Parallel()
 	r := moduleRegistry()
-	r.Types = []registry.Type{
+	r.Formats = []registry.Format{
 		{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}},
 		{Dir: "flaws", Description: "Flaws, as a corpus.", Type: registry.TypeName{Spelling: "m.Flaws", Path: "example.com/m.Flaws"}},
 	}
@@ -245,7 +245,7 @@ func TestPagePerturbationFlaws(t *testing.T) {
 			reg.Flaws = append(reg.Flaws,
 				registry.Flaw{Name: "dangling", Description: "A reference to nothing."},
 				registry.Flaw{Name: "orphan", Description: "A cell nothing refers to."})
-			reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
+			reg.Formats = []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
 				{Name: "t", Description: "Makes A1 refer to itself.", Gives: []string{"circular"}, Keeps: tt.keeps, Owned: true},
 			}}}
 			reg = consuming(reg, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})
@@ -272,7 +272,7 @@ func TestPagePerturbationFlaws(t *testing.T) {
 	// names.
 	reg := moduleRegistry()
 	reg.Flaws = append(reg.Flaws, registry.Flaw{Name: "dangling", Description: "A reference to nothing."})
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
+	reg.Formats = []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
 		{Name: "looped", Description: "Adds a cycle.", Gives: []string{"circular"}, Owned: true},
 		{Name: "kept", Description: "Adds a number.", Keeps: []string{"dangling", "circular"}, Owned: true},
 	}}}
@@ -312,19 +312,19 @@ func TestPageGaps(t *testing.T) {
 	holds(t, "negative's evaluate", hypercases[1], "known gap", `<div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
 	holds(t, "negative's calc", hypercases[0], `class="hypercase s-empty"`, `<div class="gap">A negative number is valid. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
 	lacks(t, "negative's calc", hypercases[0], "known gap")
-	lacks(t, "negative's format", hypercases[2], "gap")
+	lacks(t, "negative's print", hypercases[3], "gap")
 	_, hypercases = matrixRow(t, page, "sheet", "sheet/negative/variant/positive")
 	holds(t, "negative/variant/positive's evaluate", hypercases[1], `class="hypercase s-passed"`)
 	lacks(t, "negative/variant/positive's evaluate", hypercases[1], "known gap", "gap", "fails")
 	holds(t, "negative/variant/positive's calc", hypercases[0], `class="hypercase s-panicked fails"`, `<span class="badge fails">fails</span>`)
 
 	_, hypercases = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped/go")
-	holds(t, "twice/perturbation/looped's format", hypercases[2], `class="hypercase s-passed fails"`, `<span class="badge fails">fails</span>`, `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
-	lacks(t, "twice/perturbation/looped's format", hypercases[2], "known gap")
+	holds(t, "twice/perturbation/looped's print", hypercases[3], `class="hypercase s-passed fails"`, `<span class="badge fails">fails</span>`, `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
+	lacks(t, "twice/perturbation/looped's print", hypercases[3], "known gap")
 	_, hypercases = matrixRow(t, page, "sheet", "sheet/twice")
-	lacks(t, "twice's format", hypercases[2], "known gap", "gap")
+	lacks(t, "twice's print", hypercases[3], "known gap", "gap")
 	_, hypercases = matrixRow(t, page, "sheet", "sheet/twice/variant/cycle")
-	lacks(t, "twice/variant/cycle's format", hypercases[2], "known gap", "gap")
+	lacks(t, "twice/variant/cycle's print", hypercases[3], "known gap", "gap")
 }
 
 // TestPageGapWithoutHypercase: a gap is shown on the hypercase it marks even

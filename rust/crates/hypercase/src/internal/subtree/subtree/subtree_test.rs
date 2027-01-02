@@ -14,7 +14,7 @@ use crate::archive::{Section, parse, parse_member};
 use crate::internal::conflict;
 use crate::internal::osfs;
 use crate::internal::registry::{
-    FORMAT, Morphism, Path, Perturbation, Reg, Registry, Set, Suite, Type, TypeName, declare,
+    Format, Morphism, Path, Perturbation, Reg, Registry, Set, Suite, TypeName, VERSION, declare,
 };
 use crate::internal::root::{harness_of, parse_package, top_dir};
 use crate::internal::testutil::{TempDir, write as write_file};
@@ -252,7 +252,7 @@ fn test_read_declared() {
         corpus: "sheet".to_owned(),
         morphisms: morphisms.iter().map(|c| c.to_string()).collect(),
     };
-    let ty = |owned: bool| Type {
+    let ty = |owned: bool| Format {
         dir: "sheet".to_owned(),
         description: "A sheet.".to_owned(),
         r#type: sheet.clone(),
@@ -264,8 +264,8 @@ fn test_read_declared() {
         }],
     };
     let top = Registry {
-        format: FORMAT,
-        types: vec![ty(true)],
+        version: VERSION,
+        formats: vec![ty(true)],
         morphisms: vec![
             Morphism {
                 name: "parse".to_owned(),
@@ -301,8 +301,8 @@ fn test_read_declared() {
         ..Registry::default()
     };
     let b = Registry {
-        format: FORMAT,
-        types: vec![ty(false)],
+        version: VERSION,
+        formats: vec![ty(false)],
         suites: vec![Suite {
             name: "calc".to_owned(),
             description: "Runs calc.".to_owned(),

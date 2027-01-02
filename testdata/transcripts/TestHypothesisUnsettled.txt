@@ -29,18 +29,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
@@ -62,18 +62,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
@@ -83,8 +83,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
         --- SKIP: TestCorpus/checks/shown-parsed
 PASS
 $ go test  # hyp-unsettled
-    testdata/rows/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
-        Declare a decl.Type with that Dir, or move or delete the archives.
+    testdata/rows/ holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus.
+        Declare a decl.Format with that Dir, or move or delete the archives.
     cells/twice/variant/cycle: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
     cells/twice/perturbation/looped/go: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
     the hypothesis rowed fails: it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input no go test runs over, since no go registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry.
@@ -95,18 +95,18 @@ $ go test  # hyp-unsettled
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- FAIL: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
@@ -139,18 +139,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
@@ -182,18 +182,18 @@ $ go test  # hyp-unsettled
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
@@ -212,18 +212,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- FAIL: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
@@ -245,18 +245,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- FAIL: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
@@ -278,18 +278,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
@@ -308,18 +308,18 @@ $ go test  # hyp-unsettled-none
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- FAIL: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
@@ -341,18 +341,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
@@ -373,18 +373,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
             --- PASS: TestCorpus/cells/twice/evaluate
-            --- PASS: TestCorpus/cells/twice/format
             --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/print
             --- PASS: TestCorpus/cells/twice/resolve
             --- PASS: TestCorpus/cells/twice/variant/cycle
                 --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
-                --- PASS: TestCorpus/cells/twice/variant/cycle/format
                 --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/print
                 --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- SKIP: TestCorpus/cells/twice/perturbation/looped/go/evaluate
-                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/go/print
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular

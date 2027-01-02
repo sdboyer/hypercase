@@ -1,16 +1,16 @@
-A module whose package format passes hypercase.Root the corpus root
+A module whose package print passes hypercase.Root the corpus root
 sub/corp, which lies in a git repository nested in the module's, at sub,
-as a submodule does: sub has a .git of its own. format's registry is at
-the top of the repository, in the harness directory named by format's
-path from there, format, and records the corpus root sub/corp, as
+as a submodule does: sub has a .git of its own. print's registry is at
+the top of the repository, in the harness directory named by print's
+path from there, print, and records the corpus root sub/corp, as
 another hypercase may have written it.
 -- in/module/go.mod --
 module example.com/sheets
--- in/module/format/format_test.go --
-package format_test
+-- in/module/print/print_test.go --
+package print_test
 -- in/module/sub/.git --
 gitdir: ../.git/modules/sub
 -- in/module/sub/corp/README --
-The corpus root of format's tests.
--- in/module/testdata/hypercase/go/format/registry.json --
-{"format": 24, "corpusRoot": "sub/corp", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
+The corpus root of print's tests.
+-- in/module/testdata/hypercase/go/print/registry.json --
+{"version": 25, "corpusRoot": "sub/corp", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "formats": [], "morphisms": [], "suites": [], "checks": []}

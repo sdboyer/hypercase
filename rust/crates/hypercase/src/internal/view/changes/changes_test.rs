@@ -84,9 +84,9 @@ fn test_compare_marks() {
             name: "panicked",
             base: same,
             head: same,
-            changes: ranked(KIND_BYTES, "sheet/loop", &["format"]),
+            changes: ranked(KIND_BYTES, "sheet/loop", &["print"]),
             archive: LOOP_A,
-            test: "format/go",
+            test: "print/go",
             variant: "sheet/loop",
             mark: MARK_FAILED,
             kinds: &[KIND_BYTES],
@@ -538,7 +538,7 @@ fn test_compare_layout() {
     );
     let want = lists(&[
         &["Sheet", MARK_FAILED, &calc, &parse],
-        &["Parsed", MARK_GAP, &resolve, "format "],
+        &["Parsed", MARK_GAP, &resolve, "print "],
         &["CSV", "", "import "],
         &["raw:grid", "", "count "],
         &["Grid", "", "gridparse "],
@@ -644,8 +644,8 @@ fn test_compare_layout() {
 /// change. Any other is unchanged, and where no hypercase changed, every
 /// one is. A change to prices under import, in the csv corpus alone,
 /// reaches calc and parse, which run over csv too, and no sheet or grid
-/// input, nor resolve, format, evaluate, count or gridparse, which don't.
-/// order_changes's changes, of csv and sheet inputs, reach empty, format,
+/// input, nor resolve, print, evaluate, count or gridparse, which don't.
+/// order_changes's changes, of csv and sheet inputs, reach empty, print,
 /// import and evaluate, and not grid's wide, nor count or gridparse, which
 /// run over grid alone; a change to wide under count reaches those too.
 #[test]
@@ -816,7 +816,7 @@ fn test_compare_layout_gone() {
     head.corpora[1].rows.remove(1); // and divide's broken
     head.tests
         .retain(|c| c.id != go_id("count") && c.id != go_id("gridparse"));
-    let all = ["parse", "resolve", "calc", "format", "evaluate"];
+    let all = ["parse", "resolve", "calc", "print", "evaluate"];
     let changes = [
         ranked(KIND_DISAPPEARED, "sheet/divide/variant/broken", &all),
         ranked(KIND_DISAPPEARED, "sheet/empty", &all),
@@ -1225,7 +1225,7 @@ fn test_compare_no_variant_alone() {
     let mut base = sheets();
     base.corpora[2].rows.retain(|r| r.archive != LOOP_A);
     base.archives.retain(|a| a.path != LOOP_A);
-    let all = ["parse", "resolve", "calc", "format", "evaluate"];
+    let all = ["parse", "resolve", "calc", "print", "evaluate"];
     for (b, h, rank) in [
         (base.clone(), sheets(), KIND_APPEARED),
         (sheets(), base.clone(), KIND_DISAPPEARED),
@@ -1455,8 +1455,8 @@ fn test_compare_languages_regrouped() {
 #[test]
 fn test_compare_languages() {
     let (mut base, mut head) = (sheets(), sheets());
-    in_rust(&mut base, &["format", "parse", "resolve"]);
-    in_rust(&mut head, &["calc", "format", "parse"]);
+    in_rust(&mut base, &["print", "parse", "resolve"]);
+    in_rust(&mut head, &["calc", "print", "parse"]);
     let rust_ranked = |rank: &str, c: &str, test: &str| HypercaseChange {
         input: c.to_owned(),
         test: TestId::new(test, LANG.rust).to_string(),
@@ -1465,7 +1465,7 @@ fn test_compare_languages() {
     };
     let mut changes = ranked(KIND_BYTES, "sheet/divide", &["parse"]);
     changes.push(rust_ranked(KIND_BYTES, "sheet/divide", "parse"));
-    changes.push(rust_ranked(KIND_BYTES, "sheet/loop", "format"));
+    changes.push(rust_ranked(KIND_BYTES, "sheet/loop", "print"));
     let ch = compare(&base, &head, &changes);
     let lane = |l: &str, test: &str, gone: bool, new: bool| TestLangOrder {
         test_lang: TestLang {
@@ -1487,10 +1487,10 @@ fn test_compare_languages() {
             "Parsed",
             vec![
                 order(
-                    "format",
+                    "print",
                     vec![
-                        lane("go", "format/go", false, false),
-                        lane("rust", "format/rust", false, false),
+                        lane("go", "print/go", false, false),
+                        lane("rust", "print/rust", false, false),
                     ],
                     MARK_FAILED,
                     KIND_BYTES,
@@ -1551,7 +1551,7 @@ fn test_compare_languages() {
         ),
         "gone tests and new tests, want resolve/rust gone and calc/rust new"
     );
-    // loop × format and loop × calc failed; divide × parse, divide × calc,
+    // loop × print and loop × calc failed; divide × parse, divide × calc,
     // empty × calc, and resolve's three base cases passed.
     assert_eq!(
         ch.marks,

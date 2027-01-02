@@ -1,5 +1,5 @@
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -19,7 +19,7 @@
     }
   ],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "listings",
       "description": "A corpus's directory, under in/dir/: its entries, the archives and whatever else a person or a program leaves beside them, files and directories.",

@@ -551,9 +551,9 @@ $ go test  # tr-checks
 FAIL
 [exit 1]
 $ rm testdata/hypercase/go/_top/script/twice.hypercase/perturbation/looped/declined  # remove the section
-$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/out/echo/outcome  # leave the hypercases of a perturbation no corpus type lists
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/out/echo/outcome  # leave the hypercases of a perturbation no format lists
 $ go test  # tr-checks
-    testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation gone.
+    testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the format of testdata/script/ lists no perturbation gone.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps

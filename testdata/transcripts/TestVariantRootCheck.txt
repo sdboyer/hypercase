@@ -18,13 +18,13 @@ $ edit testdata/hypercase/go/_top/script/twice.hypercase/variant/more/out/shout/
 $ go test  # variants
     testdata/script/twice.txtar: variant/blank/about: the variant has no description: its about section is missing or empty
         Write each variant's description, in prose, in its about section.
-    testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/go, and no corpus type of testdata/script/ in a go registry lists a perturbation named nope.
+    testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/go, and no format of testdata/script/ in a go registry lists a perturbation named nope.
         List the perturbation, or remove the line.
     testdata/script/twice.txtar: variant/more/flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.
         Declare the flaw, or correct the line.
-    testdata/script/twice.txtar: variant/more/gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/twice.txtar: variant/more/gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
-    testdata/hypercase/go/_top/script/twice.hypercase/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation nope.
+    testdata/hypercase/go/_top/script/twice.hypercase/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the format of testdata/script/ lists no perturbation nope.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/twice.hypercase/variant/more/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.

@@ -441,7 +441,7 @@ func TestResolveOneToOne(t *testing.T) {
 }
 
 // TestResolveWithLanguage: a name an inputs file wrote with a language in
-// it, as one did before registry format 22, resolves with its language
+// it, as one did before registry version 22, resolves with its language
 // given twice: a name no section has, but where a product has a top-level
 // directory of the language's name.
 func TestResolveWithLanguage(t *testing.T) {

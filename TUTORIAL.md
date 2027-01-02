@@ -520,12 +520,12 @@ import (
 type Sheet struct{ fs.FS }
 type Cells struct{ fs.FS }
 
-var sheetType = decl.Type[Sheet]{
+var sheetFormat = decl.Format[Sheet]{
 	Dir:         "sheet",
 	Description: "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
 }
 
-var cellsType = decl.Type[Cells]{
+var cellsFormat = decl.Format[Cells]{
 	Dir:         "cells",
 	Description: "Parsed spreadsheet cells, one file per cell under cells/.",
 }
@@ -557,7 +557,7 @@ var parse = hypercase.FileMorphism[Sheet, Cells]{
 With parsing moved out, `evaluate_test.go` shrinks to evaluation alone:
 `evaluate` switches its input from raw `fs.FS` to `Cells` (calling
 `sheet.EvalCellsFS` instead of `sheet.EvalTableFS`), and `init` registers
-`sheetType`, `cellsType`, and `parse`.
+`sheetFormat`, `cellsFormat`, and `parse`.
 
 <!-- source: walkthrough/sheets/tutorial/step06/evaluate_test.go -->
 ```go
@@ -583,8 +583,8 @@ func init() {
 		hypercase.Root("tutorial/step06"),
 		hypercase.RootPackage(),
 		circular,
-		sheetType,
-		cellsType,
+		sheetFormat,
+		cellsFormat,
 		// Own registers parse so this package runs and records its hypercases.
 		hypercase.Own(parse),
 		evaluate,
@@ -744,11 +744,11 @@ var looped = decl.Perturbation[Sheet]{
 }
 ```
 
-In `parse_test.go`, `sheetType` attaches `looped` to `Sheet`.
+In `parse_test.go`, `sheetFormat` attaches `looped` to `Sheet`.
 
 <!-- source: walkthrough/sheets/tutorial/step08/parse_test.go#type -->
 ```go
-var sheetType = decl.Type[Sheet]{
+var sheetFormat = decl.Format[Sheet]{
 	Dir:           "sheet",
 	Description:   "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
 	Perturbations: []decl.Perturbation[Sheet]{looped},
@@ -765,8 +765,8 @@ func init() {
 		hypercase.Root("tutorial/step08"),
 		hypercase.RootPackage(),
 		circular,
-		sheetType,
-		cellsType,
+		sheetFormat,
+		cellsFormat,
 		hypercase.Own(parse, looped),
 		evaluate,
 	)

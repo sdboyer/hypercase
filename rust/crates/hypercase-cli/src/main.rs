@@ -179,24 +179,24 @@
 //! it.
 //!
 //! It reads every registry in the repository's `testdata/hypercase/`, whatever
-//! corpus root it names, of each format from the oldest this hypercase reads to
-//! its own, and refuses another at `<b>`: an older one giving its format and
+//! corpus root it names, of each version from the oldest this hypercase reads to
+//! its own, and refuses another at `<b>`: an older one giving its version and
 //! the oldest this hypercase reads, and a newer one naming the hypercase that
 //! reads it. It refuses at `<b>`, too, a registry none of whose test file
 //! patterns matches a file in its package's directory, as the one a package
 //! leaves where it moves to another directory, since no test compares it with
-//! what the package registers. At `<a>`, a registry it refuses, for its format
+//! what the package registers. At `<a>`, a registry it refuses, for its version
 //! or for any other reason, such as a file in `testdata/hypercase/` that is no
 //! registry, leaves the whole of `<a>` unread past its registries, and report
 //! says so in every format, in the changes' place, saying why of each: it shows
 //! no change, only the corpus at `<b>`, and exits 0. So a change that moves the
-//! hypercase a project requires to one that no longer reads the base's format,
+//! hypercase a project requires to one that no longer reads the base's version,
 //! or back to one that doesn't read it yet, gets a report, not a failure.
 //!
 //! Registries of the corpus root that disagree, as a run fails on them,
 //! fail the report at `<b>`: updates of one language that run in one
-//! directory with two commands, two entries of one flaw, property, corpus
-//! type or morphism that differ, a test more than one package claims, a
+//! directory with two commands, two entries of one flaw, property, format
+//! or morphism that differ, a test more than one package claims, a
 //! perturbation no package owns or more than one does, a test that is a
 //! suite in one language and a morphism in another, a test declared otherwise
 //! in different languages, a suite that runs over the raw input views of
@@ -670,7 +670,7 @@
 //! disagree, as report says they do, a corpus's directory there has an entry
 //! that is no archive, as report refuses it, or a file it reads can't be read
 //! or parsed, as an archive whose outcome file has no outcome can't. A registry
-//! at `--base` that view refuses, for its format or for any other reason, fails
+//! at `--base` that view refuses, for its version or for any other reason, fails
 //! nothing: view reads nothing else at `--base` and shows the revision alone,
 //! with a problem that says so, as report does. So do registries at `--base`
 //! that disagree, and an entry of a corpus's directory at `--base` that is no

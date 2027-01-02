@@ -1,11 +1,11 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on both
@@ -15,20 +15,20 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         resolve ran on fine
         evaluate's probe ran
         evaluate ran on fine
-        format's probe ran
-        format ran on fine
+        print's probe ran
+        print ran on fine
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- PASS: TestCorpus
@@ -36,39 +36,39 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- PASS: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
-            --- PASS: TestCorpus/script/fine/format
             --- PASS: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/print
             --- PASS: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 PASS
 $ edit testdata/script/fine.txtar  # parse ends its run through t.Fatal
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
@@ -79,25 +79,25 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
-        format: Does what the input's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
           can't read the script
         Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
+    script/fine: A script every test reads, on which no morphism errs.
+        print: Does what the input's print/ tree says, from the stage it consumes.
+        out/print/inputs is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/trail.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/values.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on both
@@ -107,15 +107,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- FAIL: TestCorpus
@@ -123,38 +123,38 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- FAIL: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- FAIL: TestCorpus/script/fine/evaluate
-            --- FAIL: TestCorpus/script/fine/format
             --- FAIL: TestCorpus/script/fine/parse
+            --- FAIL: TestCorpus/script/fine/print
             --- FAIL: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 FAIL
 [exit 1]
 $ go test  # ladder
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
@@ -165,25 +165,25 @@ $ go test  # ladder
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
-        format: Does what the input's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
           can't read the script
         Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
+    script/fine: A script every test reads, on which no morphism errs.
+        print: Does what the input's print/ tree says, from the stage it consumes.
+        out/print/inputs is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/trail.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/values.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
@@ -193,15 +193,15 @@ $ go test  # ladder
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- FAIL: TestCorpus
@@ -209,39 +209,39 @@ $ go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- FAIL: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- FAIL: TestCorpus/script/fine/evaluate
-            --- FAIL: TestCorpus/script/fine/format
             --- FAIL: TestCorpus/script/fine/parse
+            --- FAIL: TestCorpus/script/fine/print
             --- FAIL: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 FAIL
 [exit 1]
 $ edit testdata/script/fine.txtar  # parse calls t.Fatal under a recover
 $ go test  # ladder
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
@@ -250,14 +250,6 @@ $ go test  # ladder
         out/evaluate/inputs is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every test reads, on which no morphism errs.
-        format: Does what the input's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
@@ -265,12 +257,20 @@ $ go test  # ladder
           can't read the script
         Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/fine: A script every test reads, on which no morphism errs.
+        print: Does what the input's print/ tree says, from the stage it consumes.
+        out/print/inputs is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/trail.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/values.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
@@ -280,15 +280,15 @@ $ go test  # ladder
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- FAIL: TestCorpus
@@ -296,39 +296,39 @@ $ go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- FAIL: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- FAIL: TestCorpus/script/fine/evaluate
-            --- FAIL: TestCorpus/script/fine/format
             --- FAIL: TestCorpus/script/fine/parse
+            --- FAIL: TestCorpus/script/fine/print
             --- FAIL: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 FAIL
 [exit 1]
 $ edit testdata/script/fine.txtar  # parse calls runtime.Goexit
 $ go test  # ladder
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
@@ -337,26 +337,26 @@ $ go test  # ladder
         out/evaluate/inputs is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every test reads, on which no morphism errs.
-        format: Does what the input's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.
         Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/fine: A script every test reads, on which no morphism errs.
+        print: Does what the input's print/ tree says, from the stage it consumes.
+        out/print/inputs is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/trail.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/values.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
@@ -366,15 +366,15 @@ $ go test  # ladder
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- FAIL: TestCorpus
@@ -382,39 +382,39 @@ $ go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- FAIL: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- FAIL: TestCorpus/script/fine/evaluate
-            --- FAIL: TestCorpus/script/fine/format
             --- FAIL: TestCorpus/script/fine/parse
+            --- FAIL: TestCorpus/script/fine/print
             --- FAIL: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 FAIL
 [exit 1]
 $ edit testdata/script/fine.txtar  # parse fails with no message, then calls runtime.Goexit
 $ go test  # ladder
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
@@ -423,26 +423,26 @@ $ go test  # ladder
         out/evaluate/inputs is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every test reads, on which no morphism errs.
-        format: Does what the input's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.
         Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
     script/fine: A script every test reads, on which no morphism errs.
+        print: Does what the input's print/ tree says, from the stage it consumes.
+        out/print/inputs is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/trail.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/values.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
@@ -452,15 +452,15 @@ $ go test  # ladder
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- FAIL: TestCorpus
@@ -468,39 +468,39 @@ $ go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- FAIL: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- FAIL: TestCorpus/script/fine/evaluate
-            --- FAIL: TestCorpus/script/fine/format
             --- FAIL: TestCorpus/script/fine/parse
+            --- FAIL: TestCorpus/script/fine/print
             --- FAIL: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 FAIL
 [exit 1]
 $ edit testdata/script/fine.txtar  # parse calls t.FailNow
 $ go test  # ladder
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/fine: A script every test reads, on which no morphism errs.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
@@ -511,24 +511,24 @@ $ go test  # ladder
         out/evaluate/values.txt is recorded, and the input stopped at parse, on evaluate's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
-        format: Does what the input's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and the input stopped at parse, on format's path, where the morphism has no product for it.
-        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.
         Fix the morphism: it returns its product, or an error that says why the input has none. An update writes nothing for this hypercase.
+    script/fine: A script every test reads, on which no morphism errs.
+        print: Does what the input's print/ tree says, from the stage it consumes.
+        out/print/inputs is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/trail.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/print/values.txt is recorded, and the input stopped at parse, on print's path, where the morphism has no product for it.
+        If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/fine: A script every test reads, on which no morphism errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/inputs is recorded, and the input stopped at parse, on resolve's path, where the morphism has no product for it.
         If the hypercase should run, fix the morphism or the input. If not, delete the file by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
@@ -538,15 +538,15 @@ $ go test  # ladder
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- FAIL: TestCorpus
@@ -554,32 +554,32 @@ $ go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- FAIL: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- FAIL: TestCorpus/script/fine/evaluate
-            --- FAIL: TestCorpus/script/fine/format
             --- FAIL: TestCorpus/script/fine/parse
+            --- FAIL: TestCorpus/script/fine/print
             --- FAIL: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 FAIL
 [exit 1]

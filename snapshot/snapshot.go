@@ -1,7 +1,7 @@
 // Package snapshot provides the primitives a project's own command uses
 // to make an input from real files, and to work on an input's files:
 // serialize trees of files as an archive's in/ sections, write a new
-// archive, load its input back through its corpus type, extract an input
+// archive, load its input back through its format, extract an input
 // view to a directory, rewrite an archive's in/ sections, and read an
 // archive merged with what updates wrote for it, as the run reads it, with
 // the hypercases its gaps mark. What it writes reads back as the runner reads
@@ -132,12 +132,12 @@ func noCorpus(fn string) error {
 // path. c is as root.Find finds it, and its directory exists; Create makes
 // testdata/<typ.Dir>/ under it if it is missing. A registry that names c as
 // its corpus root, at the top of c's git repository, declares typ.Dir, as a
-// corpus type's directory or the corpus of a suite over the raw input, so
+// format's directory or the corpus of a suite over the raw input, so
 // that its package's tests read the archive: the path a package passes to
 // hypercase.Root and the one a command passes to root.Find are written
 // apart, and Create checks one against the other. Of typ, it checks the
 // directory alone, not the Go type: the package's tests read its input as
-// the corpus type they register with that directory. Every update writes
+// the format they register with that directory. Every update writes
 // the package's registry, so Create works once the package's first update
 // has run. With no archive yet, that update fails for each suite the
 // package registers, since the suite applies to no input, and writes the
@@ -174,7 +174,7 @@ func noCorpus(fn string) error {
 // write: until they do, the root-package check fails on the archive, and
 // an update still writes its outputs. Nor does the new input state any
 // flaw: an input states its flaws by hand.
-func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Type[T], name string, sections []archive.Section) (string, error) {
+func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Format[T], name string, sections []archive.Section) (string, error) {
 	if err := notDuringUpdate("Create", project, "creates an input", "Create the input"); err != nil {
 		return "", err
 	}
@@ -253,7 +253,7 @@ func under(c root.Corpus, rel string) string {
 }
 
 // recorded refuses a corpus root that has no registry, and a corpus
-// directory, dir, that none of its registries declares, as a corpus type's
+// directory, dir, that none of its registries declares, as a format's
 // directory or the corpus of a suite over the raw input, by
 // [registry.Registry.Declarations]: the kinds of declaration the
 // root-package check counts, by the same rule. A refusal of the directory
@@ -370,25 +370,25 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 			}
 			have = "the registries declare " + strings.Join(ds, ", ")
 		}
-		return fmt.Errorf("no registry of the corpus root %q declares the directory %s, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: %s.%s\nPass the corpus type a package of the corpus root registers.", c.Rel(), dirPath(dir), have, fromModule)
+		return fmt.Errorf("no registry of the corpus root %q declares the directory %s, as a format's directory or the corpus of a suite over the raw input, so no package's tests would read the input: %s.%s\nPass the format a package of the corpus root registers.", c.Rel(), dirPath(dir), have, fromModule)
 	}
 	return nil
 }
 
-// checkDir refuses a corpus type's directory that no corpus type can
+// checkDir refuses a format's directory that no format can
 // declare, as registration does: one the naming rule rejects, which a
 // path is, and the directory of corpus checks' findings.
-func checkDir[T ~struct{ fs.FS }](typ decl.Type[T]) error {
+func checkDir[T ~struct{ fs.FS }](typ decl.Format[T]) error {
 	switch {
 	case !archive.ValidName(typ.Dir):
-		return fmt.Errorf("the corpus type's directory, %q, breaks the naming rule: %s.\nPass the corpus type the project registers.", typ.Dir, archive.NameRule)
+		return fmt.Errorf("the format's directory, %q, breaks the naming rule: %s.\nPass the format the project registers.", typ.Dir, archive.NameRule)
 	case !archive.ValidCorpusDir(typ.Dir):
-		return fmt.Errorf("the corpus type's directory, %s, is reserved for %s.\nPass the corpus type the project registers.", typ.Dir, archive.ReservedFor(typ.Dir))
+		return fmt.Errorf("the format's directory, %s, is reserved for %s.\nPass the format the project registers.", typ.Dir, archive.ReservedFor(typ.Dir))
 	}
 	return nil
 }
 
-// Load reads the archive at path back through its corpus type, typ: it reads
+// Load reads the archive at path back through its format, typ: it reads
 // the archive as the runner does, makes the base's input view from its in/
 // sections as the runner does, and wraps the view in the type. So what a
 // project checks after Load is what its tests see. Running morphisms on the
@@ -401,7 +401,7 @@ func checkDir[T ~struct{ fs.FS }](typ decl.Type[T]) error {
 // set. Each failure names the path. Load isn't given the corpus root, so
 // it takes an archive at testdata/<typ.Dir>/<name>.txtar under any
 // directory, whether or not a package's corpus root is that directory.
-func Load[T ~struct{ fs.FS }](typ decl.Type[T], path string) (T, error) {
+func Load[T ~struct{ fs.FS }](typ decl.Format[T], path string) (T, error) {
 	var zero T
 	if err := checkDir(typ); err != nil {
 		return zero, err
@@ -414,7 +414,7 @@ func Load[T ~struct{ fs.FS }](typ decl.Type[T], path string) (T, error) {
 		return zero, formError(path, ps)
 	}
 	if dir := filepath.Base(filepath.Dir(abs)); dir != typ.Dir {
-		return zero, fmt.Errorf("%s is in testdata/%s/, and the corpus type's directory is %s, so no run reads it as an input of that type.\nLoad it through the corpus type of its directory.", path, dir, typ.Dir)
+		return zero, fmt.Errorf("%s is in testdata/%s/, and the format's directory is %s, so no run reads it as an input of that type.\nLoad it through the format of its directory.", path, dir, typ.Dir)
 	}
 	return T(struct{ fs.FS }{a.View()}), nil
 }

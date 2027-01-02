@@ -35,7 +35,7 @@ type ModuleTree struct{ fs.FS }
 // treeDir is the name of a ModuleTree's tree in its input view.
 const treeDir = "module"
 
-var moduleTreeType = decl.Type[ModuleTree]{
+var moduleTreeFormat = decl.Format[ModuleTree]{
 	Dir:           "module",
 	Description:   "A Go module's directory tree, under in/module/, the top of a git repository: its go.mod, the test files that make its packages, its registries in its testdata/hypercase/, and any module nested in it.",
 	Perturbations: []decl.Perturbation[ModuleTree]{underscored, inTestdata, nestedModule},

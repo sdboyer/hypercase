@@ -77,11 +77,11 @@ func TestSerializeFinalNewline(t *testing.T) {
 			}
 			continue
 		}
-		path, err := Create(newCorpus(t), project, sheetType, "nonl", ss)
+		path, err := Create(newCorpus(t), project, sheetFormat, "nonl", ss)
 		if err != nil {
 			t.Fatal(err)
 		}
-		s, err := Load(sheetType, path)
+		s, err := Load(sheetFormat, path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -164,7 +164,7 @@ func TestSerializeTreeNames(t *testing.T) {
 func TestSerializeLarge(t *testing.T) {
 	data := bytes.Repeat([]byte("0123456789abcde\n"), 1<<16)
 	ss := serialize(t, map[string]fs.FS{"sheet": fstest.MapFS{"A1": {Data: data}}})
-	path, err := Create(newCorpus(t), project, sheetType, "large", ss)
+	path, err := Create(newCorpus(t), project, sheetFormat, "large", ss)
 	if err != nil {
 		t.Fatal(err)
 	}

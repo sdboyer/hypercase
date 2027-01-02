@@ -137,7 +137,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
 		"\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],",
 		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {\n            \"spelling\": \"*hypercase_test.hypParsed\",\n            \"path\": \"*github.com/sdboyer/hypercase_test.hypParsed\"\n          },\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"morphisms\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
 		"{\n            \"test\": \"resolve\",\n            \"p\": \"passed; codes S201\",\n            \"antiP\": \"passed\",\n            \"sameOutcome\": false\n          }",
-		"{\n            \"test\": \"format\",\n            \"p\": \"\",\n            \"antiP\": \"\",\n            \"sameOutcome\": true\n          }",
+		"{\n            \"test\": \"print\",\n            \"p\": \"\",\n            \"antiP\": \"\",\n            \"sameOutcome\": true\n          }",
 		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": null,",
 	} {
 		if !strings.Contains(reg, want) {
@@ -201,10 +201,10 @@ func TestHypothesisViolation(t *testing.T) {
 	s.done()
 }
 
-// TestHypothesisPair: format's probe says no to a sheet whose first
+// TestHypothesisPair: print's probe says no to a sheet whose first
 // formula refers only to its own cell, which looped makes of each base
 // with a formula. Over the pair of twice, anti-P, and its looped variant,
-// P, format's outcome is no longer the same, which breaks circular's
+// P, print's outcome is no longer the same, which breaks circular's
 // SameOutcome; over loop's, both P, it predicts nothing. The violation's
 // line gives both polarities, where each came from, and both committed
 // outcomes.
@@ -212,22 +212,22 @@ func TestHypothesisPair(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses")
 	s.passes(s.update("hyp"))
-	s.commit("the corpus, with format running on every sheet with a formula")
-	s.fails(s.update("hyp-format-skips"), "perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself")
+	s.commit("the corpus, with print running on every sheet with a formula")
+	s.fails(s.update("hyp-format-skips"), "perturbation/looped/out/print/formulas.txt is recorded, and print's probe says the input isn't for it: a cell refers to itself")
 	for _, f := range []string{"loop", "interest", "missing", "twice"} {
-		s.edit("testdata/cells/"+f+".txtar", "delete what format no longer writes", drop("perturbation/looped/go/out/format/go/"))
+		s.edit("testdata/cells/"+f+".txtar", "delete what print no longer writes", drop("perturbation/looped/go/out/print/go/"))
 	}
 	s.passes(s.update("hyp-format-skips"))
-	s.commit("format skips a sheet whose first formula refers to itself")
+	s.commit("print skips a sheet whose first formula refers to itself")
 	diffHas(t, s.findingsDiff(), []string{
-		`violation cells/twice/perturbation/looped/go format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed "passed", and this input "skipped a cell refers to itself"`,
+		`violation cells/twice/perturbation/looped/go print: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed "passed", and this input "skipped a cell refers to itself"`,
 	}, nil)
 	s.done()
 }
 
 // TestHypothesisVariantGap: a hypercase on a perturbation's variant that a gap
 // marks is a known gap to a hypothesis, whose line names the variant. Here
-// a gap marks twice's looped variant, and format's probe says no to it, as
+// a gap marks twice's looped variant, and print's probe says no to it, as
 // in TestHypothesisPair, so the violation of circular's SameOutcome names
 // the gap.
 func TestHypothesisVariantGap(t *testing.T) {
@@ -237,14 +237,14 @@ func TestHypothesisVariantGap(t *testing.T) {
 	s.edit("testdata/cells/twice.txtar", "a gap marks twice's looped variant", insert("gaps", "perturbation/looped/go * looped makes a cycle of one formula, which no sheet of twice's has. Waits on sheets#14.\n", "out/"))
 	s.passes(s.normal("hyp"))
 	s.commit("the corpus, with a gap that marks twice's looped variant")
-	s.fails(s.update("hyp-format-skips"), "perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself")
+	s.fails(s.update("hyp-format-skips"), "perturbation/looped/out/print/formulas.txt is recorded, and print's probe says the input isn't for it: a cell refers to itself")
 	for _, f := range []string{"loop", "interest", "missing", "twice"} {
-		s.edit("testdata/cells/"+f+".txtar", "delete what format no longer writes", drop("perturbation/looped/go/out/format/go/"))
+		s.edit("testdata/cells/"+f+".txtar", "delete what print no longer writes", drop("perturbation/looped/go/out/print/go/"))
 	}
 	s.passes(s.update("hyp-format-skips"))
-	s.commit("format skips a sheet whose first formula refers to itself")
+	s.commit("print skips a sheet whose first formula refers to itself")
 	diffHas(t, s.findingsDiff(), []string{
-		`violation cells/twice/perturbation/looped/go format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed "passed", and this input "skipped a cell refers to itself" (known gap: cells/twice/perturbation/looped/go)`,
+		`violation cells/twice/perturbation/looped/go print: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed "passed", and this input "skipped a cell refers to itself" (known gap: cells/twice/perturbation/looped/go)`,
 	}, nil)
 	s.done()
 }
@@ -331,7 +331,7 @@ func TestHypothesisRefusals(t *testing.T) {
 		{"hyp-predicts-none", "panic: hypercase: the hypothesis circular's prediction of resolve predicts nothing. Give it the outcome of a P input's hypercase, of an anti-P input's, or SameOutcome."},
 		{"hyp-no-outcome", `panic: hypercase: the hypothesis circular's prediction of resolve has the P outcome "accepted", which is no outcome: `},
 		{"hyp-reads", `panic: hypercase: the hypothesis circular's prediction of resolve has the AntiP outcome "passed; reads circular", which is no outcome: it predicts the flaws the test reads, circular, and a prediction is of the state, detail and codes alone.`},
-		{"hyp-contradicts", `panic: hypercase: the hypothesis circular's prediction of format predicts "passed" of a P input's hypercase and "skipped no formulas" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.`},
+		{"hyp-contradicts", `panic: hypercase: the hypothesis circular's prediction of print predicts "passed" of a P input's hypercase and "skipped no formulas" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.`},
 		{"hyp-twice", "panic: hypercase: two hypotheses are named circular-stated. Hypothesis names are unique per package; rename one."},
 		{"hyp-check-and-hypothesis", "panic: hypercase: a corpus check and a hypothesis are named circular-stated. Their findings share checks/ in the package's harness directory, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."},
 		{"hyp-two-predicates", "panic: hypercase: the hypotheses circular and loops both classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact: give the predicate to one hypothesis, and let the other classify by statements."},
@@ -375,7 +375,7 @@ func TestHypothesisRelations(t *testing.T) {
 // findings of a hypothesis the package no longer registers are a stale
 // entry, which a normal run fails on, and an update deletes. A predicate
 // over a type nothing reaches fails the run before any hypercase runs. A
-// predicate over the corpus type follows no morphism, and its polarities
+// predicate over the format follows no morphism, and its polarities
 // say so.
 func TestHypothesisFailures(t *testing.T) {
 	t.Parallel()
@@ -397,12 +397,12 @@ func TestHypothesisFailures(t *testing.T) {
 		// The package registers resolve and wrote its registry, so no
 		// other package's update can settle this. P and anti-P predict
 		// alike, and the message says it once.
-		{"hyp-stopped-off-path", "the hypothesis circular fails: it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings."},
+		{"hyp-stopped-off-path", "the hypothesis circular fails: it predicts \"stopped print\" of resolve, and print is on none of resolve's paths.\nAn update writes no findings."},
 		// Nor can it settle a test the package registers that no hypercase is
 		// of, here over a corpus with no archive.
 		{"hyp-own-unknown", "the hypothesis circular fails: it predicts the outcomes of tally, and no go hypercase under the corpus root is of a test of that name.\nAn update writes no findings."},
 		// A fault another package can settle doesn't spare one it can't.
-		{"hyp-mixed", "the hypothesis circular fails: it predicts the outcomes of calc, and no go hypercase under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings."},
+		{"hyp-mixed", "the hypothesis circular fails: it predicts the outcomes of calc, and no go hypercase under the corpus root is of a test of that name; it predicts \"stopped print\" of resolve, and print is on none of resolve's paths.\nAn update writes no findings."},
 	} {
 		for _, update := range []bool{false, true} {
 			s.fails(s.run("", tt.reg, update), tt.want)
@@ -433,7 +433,7 @@ func TestHypothesisFailures(t *testing.T) {
 	s.edit("testdata/cells/missing.txtar", "state circular of a sheet whose formulas make no cycle", insert(archive.Properties, "circular\n", "out/"))
 	s.fails(s.normal("hyp"), "the hypothesis circular fails: its sources disagree:\n  cells/missing states circular, and the predicate through parse says neither\n")
 	s.edit("testdata/cells/missing.txtar", "take the statement back", drop(archive.Properties))
-	s.fails(s.normal("hyp-predicate-unreached"), "the predicate of the hypothesis circular consumes *hypercase_test.hypError, which no registered corpus type reaches.")
+	s.fails(s.normal("hyp-predicate-unreached"), "the predicate of the hypothesis circular consumes *hypercase_test.hypError, which no registered format reaches.")
 
 	s.passes(s.update("hyp-predicate-cells"))
 	s.cat(circularFindings)
@@ -441,7 +441,7 @@ func TestHypothesisFailures(t *testing.T) {
 	for _, want := range []string{
 		"polarity cells/loop/perturbation/looped/go: P, by the predicate\n",
 		"polarity cells/twice: anti-P, stated and by the predicate\n",
-		// The predicate over the corpus type reads negative, where parse stops.
+		// The predicate over the format reads negative, where parse stops.
 		"polarity cells/negative: anti-P, stated and by the predicate\n",
 	} {
 		if !strings.Contains(got, want) {
@@ -529,7 +529,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 	}
 	notWritten("shown", "shown-parsed", "rowed")
 	// ./b's registry from before show ran through parse, and before count
-	// ran over testdata/rows/ rather than consuming the corpus type of
+	// ran over testdata/rows/ rather than consuming the format of
 	// testdata/cells/.
 	stale := reg
 	for _, edit := range []struct {
@@ -683,16 +683,16 @@ func TestHypothesisShared(t *testing.T) {
 // otherHypothesisHarness gives r the other language's harness, its test
 // file and its registry: the root package's registry, as the update wrote
 // it, with r's test file patterns and its root-package check, listing the
-// corpus types given and running the suite given, and registering nothing
+// formats given and running the suite given, and registering nothing
 // else.
-func (s *sandbox) otherHypothesisHarness(types []registry.Type, suite registry.Suite, why string) {
+func (s *sandbox) otherHypothesisHarness(types []registry.Format, suite registry.Suite, why string) {
 	s.t.Helper()
 	g, err := registry.Parse(s.read(s.registryOf(lang.Go, ".")))
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	g.TestFiles, g.RootPackage = otherTestFiles, true
-	g.Properties, g.Types, g.Morphisms, g.Suites, g.Checks = []registry.Property{}, types, []registry.Morphism{}, []registry.Suite{suite}, []registry.Check{}
+	g.Properties, g.Formats, g.Morphisms, g.Suites, g.Checks = []registry.Property{}, types, []registry.Morphism{}, []registry.Suite{suite}, []registry.Check{}
 	s.write("r/"+otherTestFile, []byte("// The other language's harness.\n"), "the test file of the other language's harness")
 	s.write(s.registryOf(otherLang, "r"), g.Marshal(), why)
 }
@@ -714,8 +714,8 @@ func TestHypothesisOtherLanguageVariants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	typ := g.Types[0]
-	s.otherHypothesisHarness([]registry.Type{typ}, registry.Suite{
+	typ := g.Formats[0]
+	s.otherHypothesisHarness([]registry.Format{typ}, registry.Suite{
 		Name: "list", Description: "Lists the sheet's values.", Consumes: typ.Type,
 		Corpora: []string{"cells"}, Paths: []registry.Path{{Corpus: "cells", Morphisms: []string{}}},
 		Probe: new(false), Outputs: []registry.Output{},
@@ -775,7 +775,7 @@ func TestHypothesisOtherLanguageCorpus(t *testing.T) {
 	tally := archive.NewTestID("tally", otherLang)
 	// The other language's registry gives a raw input the path of its own
 	// raw input type.
-	s.otherHypothesisHarness([]registry.Type{}, registry.Suite{
+	s.otherHypothesisHarness([]registry.Format{}, registry.Suite{
 		Name: "tally", Description: "Tallies an input of testdata/grid/.", Consumes: registry.TypeName{Spelling: registry.RawInput, Path: "hypercase::archive::fs::View"},
 		Corpora: []string{"grid"}, Paths: []registry.Path{{Corpus: "grid", Morphisms: []string{}}},
 		Probe: new(false), Outputs: []registry.Output{},
@@ -812,9 +812,9 @@ func TestHypothesisOtherLanguageTest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	typ := g.Types[0]
+	typ := g.Formats[0]
 	typ.Perturbations = []registry.Perturbation{}
-	s.otherHypothesisHarness([]registry.Type{typ}, registry.Suite{
+	s.otherHypothesisHarness([]registry.Format{typ}, registry.Suite{
 		Name: "calc", Description: "Calculates the sheet's values.", Consumes: typ.Type,
 		Corpora: []string{"cells"}, Paths: []registry.Path{{Corpus: "cells", Morphisms: []string{}}},
 		Probe: new(false), Outputs: []registry.Output{},

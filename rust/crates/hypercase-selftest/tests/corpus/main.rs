@@ -39,9 +39,9 @@ fn registration() -> Registration {
         hypercase::root(".").into(),
         hypercase::root_package().into(),
         hypercase::concurrent_inputs().into(),
-        names::name_lists_type().into(),
+        names::name_lists_format().into(),
         names::names().into(),
-        listings::corpus_dir_type().into(),
+        listings::corpus_dir_format().into(),
         listings::listing().into(),
     ]);
     r

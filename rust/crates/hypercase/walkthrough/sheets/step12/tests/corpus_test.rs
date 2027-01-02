@@ -26,8 +26,8 @@ fn registration() -> Registration {
         step12::unterminated().into(),
         step12::stray_quote().into(),
         step12::out_of_range().into(),
-        step12::sheet_type().into(),
-        step12::csv_type().into(),
+        step12::sheet_format().into(),
+        step12::csv_format().into(),
         hypercase::own([
             step12::import().into(),
             step12::parse().into(),
@@ -113,7 +113,7 @@ fn cyclic() -> Property {
 fn circular() -> Hypothesis {
     Hypothesis {
         name: Name::new("circular"),
-        description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.".to_owned(),
+        description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and print's outcome doesn't depend on whether a sheet has one.".to_owned(),
         property: cyclic(),
         predicate: Some(has_cycle().into()),
         predictions: vec![
@@ -130,7 +130,7 @@ fn circular() -> Hypothesis {
                 same_outcome: false,
             },
             Prediction {
-                test: Name::new("format"),
+                test: Name::new("print"),
                 p: String::new(),
                 anti_p: String::new(),
                 same_outcome: true,

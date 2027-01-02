@@ -5,7 +5,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         A suite that applies to no input checks nothing. Add an input it applies to.
     the suite evaluate applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
-    the suite format applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.
+    the suite print applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.
         A suite that applies to no input checks nothing. Add an input it applies to.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -25,15 +25,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         resolve ran on six
         evaluate's probe ran
         evaluate ran on six
-        format's probe ran
-        format ran on six
+        print's probe ran
+        print ran on six
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/six
             --- PASS: TestCorpus/script/six/calc
             --- PASS: TestCorpus/script/six/evaluate
-            --- PASS: TestCorpus/script/six/format
             --- PASS: TestCorpus/script/six/parse
+            --- PASS: TestCorpus/script/six/print
             --- PASS: TestCorpus/script/six/resolve
 PASS
 # snapshot.RewriteInputs replaced in/calc/out/values.txt in testdata/script/six.txtar
@@ -51,15 +51,15 @@ $ cat testdata/hypercase/go/_top/script/six.hypercase/out/calc/values.txt
 $ cat testdata/hypercase/go/_top/script/six.hypercase/out/evaluate/inputs
 $ cat testdata/hypercase/go/_top/script/six.hypercase/out/evaluate/outcome
 passed
-$ cat testdata/hypercase/go/_top/script/six.hypercase/out/format/inputs
-trail.txt
-$ cat testdata/hypercase/go/_top/script/six.hypercase/out/format/outcome
-passed
-$ cat testdata/hypercase/go/_top/script/six.hypercase/out/format/trail.txt
-parse
 $ cat testdata/hypercase/go/_top/script/six.hypercase/out/parse/inputs
 $ cat testdata/hypercase/go/_top/script/six.hypercase/out/parse/outcome
 passed
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/print/inputs
+trail.txt
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/print/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/six.hypercase/out/print/trail.txt
+parse
 $ cat testdata/hypercase/go/_top/script/six.hypercase/out/resolve/inputs
 $ cat testdata/hypercase/go/_top/script/six.hypercase/out/resolve/outcome
 passed
@@ -76,15 +76,15 @@ $ go test  # ladder
         resolve ran on six
         evaluate's probe ran
         evaluate ran on six
-        format's probe ran
-        format ran on six
+        print's probe ran
+        print ran on six
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/six
             --- FAIL: TestCorpus/script/six/calc
             --- PASS: TestCorpus/script/six/evaluate
-            --- PASS: TestCorpus/script/six/format
             --- PASS: TestCorpus/script/six/parse
+            --- PASS: TestCorpus/script/six/print
             --- PASS: TestCorpus/script/six/resolve
 FAIL
 [exit 1]

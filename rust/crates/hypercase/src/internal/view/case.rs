@@ -44,7 +44,7 @@ pub struct Matrix {
     /// Every type node in morphism order: a topological order of the
     /// morphism graph, depth first from each type no morphism reaches, by
     /// ID, so each chain of morphisms stays together. The raw input view
-    /// of a corpus comes just before its corpus type. On a cycle of
+    /// of a corpus comes just before its format. On a cycle of
     /// morphisms, which a run refuses but a registry can record, the types
     /// no walk from such a type reaches come last, in the reverse of a
     /// postorder walk from each in turn, last ID first.
@@ -58,7 +58,7 @@ pub struct Matrix {
     /// of the groups' tests, then of each one's languages: every test some
     /// corpus reaches, each once.
     pub tests: Vec<String>,
-    /// The row groups: one for each corpus type, in morphism order, then
+    /// The row groups: one for each format, in morphism order, then
     /// one whose type is empty for the corpora with no type.
     pub rows: Vec<RowGroup>,
     /// The axes some [`Case`] expands, in the order [`AXIS_VARIANTS`],
@@ -169,10 +169,10 @@ pub struct Input {
     /// it.
     pub address: String,
     /// The input's variant axis: the base, then its hand-written variants,
-    /// in the corpus's row order, then the corpus type's perturbations, by
+    /// in the corpus's row order, then the format's perturbations, by
     /// name, each the variant it made, or the perturbation's having
     /// declined the base, or its variant's missing. A perturbation's variant
-    /// that no corpus type lists, which the loader names a problem, is
+    /// that no format lists, which the loader names a problem, is
     /// among them, by name. Each perturbation's variant is one language's;
     /// a page draws the variants of one perturbation name, every
     /// language's, in one row, as [`row_key`] keys them.
@@ -379,7 +379,7 @@ pub struct Case {
     /// The [`Case`]'s axes that have more than one member, in the order
     /// [`AXIS_VARIANTS`], [`AXIS_PATHS`], [`AXIS_TEST_VARIANTS`]: those a page
     /// can expand it along. An axis of one member, as each test's variants
-    /// and a corpus type's one path to a test, or of none, as paths no
+    /// and a format's one path to a test, or of none, as paths no
     /// registry records, expands into nothing a page doesn't show already.
     pub expands: Vec<String>,
 }
@@ -671,7 +671,7 @@ fn new_graph(m: &Model) -> Graph {
         .map(|c| (c.name.as_str(), c.r#type.as_str()))
         .collect();
     // The order walks morphisms; no morphism goes to a raw input view, so
-    // each is a root, and moves after to just before its corpus type.
+    // each is a root, and moves after to just before its format.
     let mut next: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut into: BTreeSet<&str> = BTreeSet::new();
     for (&from, tos) in &morphisms {
@@ -691,7 +691,7 @@ fn new_graph(m: &Model) -> Graph {
         .collect();
     let mut order = walk_from(&roots, &next, &mut seen);
     order.extend(walk_from(&ids, &next, &mut seen));
-    // A raw input view has no successor but its corpus type, so moving it
+    // A raw input view has no successor but its format, so moving it
     // to just before the type keeps the order topological.
     let mut raw_of: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut moved: BTreeSet<&str> = BTreeSet::new();

@@ -1,5 +1,5 @@
 $ go test  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
     script/unwritten: A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
         echo: Does what the input's do/ tree says.

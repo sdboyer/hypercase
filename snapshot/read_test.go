@@ -138,7 +138,7 @@ func mergedCorpus(t *testing.T) (root.Corpus, string) {
 	writeRegistryOf(t, mod, "corp", registry.Registry{
 		RootPackage: true,
 		Flaws:       []registry.Flaw{loopFlaw},
-		Types:       []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName, Perturbations: []registry.Perturbation{emptied, looped}}},
+		Formats:     []registry.Format{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName, Perturbations: []registry.Perturbation{emptied, looped}}},
 		Suites:      []registry.Suite{evaluate(sheetTypeName)},
 	}, true)
 	r := mustPackage(t, "r")
@@ -164,7 +164,7 @@ func rustRegistry(t *testing.T) registry.Registry {
 		CorpusRoot: corp, TestFiles: []string{"tests/[^.]*.rs"},
 		Update:      registry.Update{Dir: introot.TopDir(), Command: updateVar + "=1 cargo test --workspace"},
 		RootPackage: true,
-		Types:       []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: rustSheet}},
+		Formats:     []registry.Format{{Dir: "sheet", Description: sheetDesc, Type: rustSheet}},
 		Suites:      []registry.Suite{evaluate(rustSheet)},
 	}
 }
@@ -458,7 +458,7 @@ func TestReadMergedThroughLink(t *testing.T) {
 	notes := filepath.Join(c.Dir(), "testdata", "notes", "loop.txtar")
 	writeFile(t, notes, []byte(loopArchive))
 	_, ownErr = ReadMerged(c, notes)
-	const undeclared = "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar."
+	const undeclared = "no registry of the corpus root corp declares the directory testdata/notes/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar."
 	if ownErr == nil || !strings.HasPrefix(ownErr.Error(), undeclared) {
 		t.Fatalf("by the archive's own path, ReadMerged's error is:\n%v\nwant one that starts:\n%s", ownErr, undeclared)
 	}
@@ -554,7 +554,7 @@ func TestReadMergedRegistriesLock(t *testing.T) {
 		t.Fatalf("ReadMerged returned while the test had the lock exclusively: %v", err)
 	case <-time.After(time.Second):
 	}
-	writeRegistryOf(t, filepath.Join(c.Module(), "gone"), "corp", registry.Registry{Types: []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName}}}, false)
+	writeRegistryOf(t, filepath.Join(c.Module(), "gone"), "corp", registry.Registry{Formats: []registry.Format{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName}}}, false)
 	release()
 	const want = "testdata/hypercase/go/gone/registry.json is a registry, and its test file patterns"
 	if err := <-done; err == nil || !strings.HasPrefix(err.Error(), want) {
@@ -613,7 +613,7 @@ func TestReadMergedRefuses(t *testing.T) {
 			name: "a stale registry",
 			change: func(t *testing.T, c root.Corpus, path string) string {
 				pkg := filepath.Join(c.Module(), "gone")
-				writeRegistryOf(t, pkg, "corp", registry.Registry{Types: []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName}}}, false)
+				writeRegistryOf(t, pkg, "corp", registry.Registry{Formats: []registry.Format{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName}}}, false)
 				return path
 			},
 			want: "testdata/hypercase/go/gone/registry.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers.\nDelete its harness directory, testdata/hypercase/go/gone/, or restore its package's tests.",
@@ -631,7 +631,7 @@ func TestReadMergedRefuses(t *testing.T) {
 		{
 			name: "registries that disagree",
 			change: func(t *testing.T, c root.Corpus, path string) string {
-				writeRegistryOf(t, filepath.Join(c.Module(), "other"), "corp", registry.Registry{Flaws: []registry.Flaw{{Name: "circular", Description: "Another."}}, Types: []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName}}}, true)
+				writeRegistryOf(t, filepath.Join(c.Module(), "other"), "corp", registry.Registry{Flaws: []registry.Flaw{{Name: "circular", Description: "Another."}}, Formats: []registry.Format{{Dir: "sheet", Description: sheetDesc, Type: sheetTypeName}}}, true)
 				return path
 			},
 			want: "the registries of the corpus root corp disagree: ",
@@ -701,10 +701,10 @@ func TestReadMergedRefuses(t *testing.T) {
 		{
 			name: "a member no update writes",
 			change: func(t *testing.T, c root.Corpus, path string) string {
-				writePacked(t, c.Module(), goDir, with(loopGo, "out/format/outcome", "passed\n"))
+				writePacked(t, c.Module(), goDir, with(loopGo, "out/print/outcome", "passed\n"))
 				return path
 			},
-			want: "testdata/hypercase/go/_top/sheet/loop.hypercase/out/format/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.",
+			want: "testdata/hypercase/go/_top/sheet/loop.hypercase/out/print/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.",
 		},
 		{
 			name: "a declined member that isn't UTF-8",
@@ -738,7 +738,7 @@ func TestReadMergedRefuses(t *testing.T) {
 				writeFile(t, p, []byte(loopArchive))
 				return p
 			},
-			want: "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.",
+			want: "no registry of the corpus root corp declares the directory testdata/notes/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.",
 		},
 		{
 			name: "an archive with problems of form",

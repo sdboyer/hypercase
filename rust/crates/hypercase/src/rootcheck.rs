@@ -146,7 +146,7 @@ impl Runner {
                 continue;
             }
             t.error(format_args!(
-                "{rel} holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives."
+                "{rel} holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Format with that Dir, or move or delete the archives."
             ));
         }
         for c in &d.corpora {
@@ -202,7 +202,7 @@ impl Runner {
     /// conflict, whatever others share its cause. It states the conflict,
     /// and what must become true to end it, either way, and not the
     /// registrations that make it so: those depend on the morphisms and
-    /// corpus types each package registers beside, and on the other
+    /// formats each package registers beside, and on the other
     /// packages that use them, and the maintainers choose the way. Go:
     /// usedPaths.
     fn used_paths(&self, t: &mut NodeRun<'_>, d: &registry::Declared) {
@@ -262,7 +262,7 @@ struct ArchiveContext<'a> {
     /// The tests packages own over the corpus, each in the language of the
     /// registry that records it.
     tests: &'a BTreeSet<TestId>,
-    /// The variants of the corpus type's perturbations, one per
+    /// The variants of the format's perturbations, one per
     /// perturbation in the language of each registry that lists it.
     variants: &'a BTreeSet<InputId>,
     /// The corpus root's registries, whose flaws and properties the
@@ -333,7 +333,7 @@ impl Runner {
             for g in gaps {
                 if !g.perturbation.is_base() && !cx.variants.contains(&g.perturbation) {
                     t.error(format_args!(
-                        "{rel}: {section}, line {}, names {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}.\nList the perturbation, or remove the line.",
+                        "{rel}: {section}, line {}, names {}, and no format of testdata/{corpus}/ in a {} registry lists a perturbation named {}.\nList the perturbation, or remove the line.",
                         g.line,
                         g.perturbation,
                         g.perturbation.lang(),

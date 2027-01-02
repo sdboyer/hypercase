@@ -177,7 +177,7 @@ func TestSuiteRefusals(t *testing.T) {
 		{"via-pattern", `panic: hypercase: the suite echo declares an output with the pattern "via/echo/values.txt", under via/, where an inputs file names a file morphism's product. Declare the output outside via/.`},
 		{"via-class", `panic: hypercase: the suite echo declares an output with the pattern "[v]ia/echo/*", under via/, where an inputs file names a file morphism's product. Declare the output outside via/.`},
 		{"corpus-set", `panic: hypercase: the suite echo consumes hypercase_test.Script and names the Corpus "script". Only a suite over the raw input view, fs.FS, names a Corpus: the type a suite consumes says which archives it runs over. Remove Corpus.`},
-		{"bad-dir", `panic: hypercase: the corpus type hypercase_test.Script declares the directory "Script", which breaks the naming rule`},
+		{"bad-dir", `panic: hypercase: the format hypercase_test.Script declares the directory "Script", which breaks the naming rule`},
 		{"two-roots", `panic: hypercase: Register was given hypercase.Root a second time, with "b".`},
 		{"bad-root", `panic: hypercase: hypercase.Root was given "/abs", which is not a clean slash path relative to the module root, such as walkthrough/step05, or .. for the directory above it. Pass the corpus root's path.`},
 		{"two-root-packages", "panic: hypercase: Register was given hypercase.RootPackage a second time."},

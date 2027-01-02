@@ -20,12 +20,12 @@ import (
 
 // The topology grids are TestClosings' grids made from every shape a chain
 // of morphisms takes, where each hand-picked grid takes one. A topology is
-// a chain of one to maxChain morphisms from the corpus type Top0, of
-// testdata/top0/, each a file morphism (B) or a stage (N), then the suite
-// list over the type the chain ends in, and the package that owns each of
-// them: the module's root package, a, or ./b, with a owning one at least,
-// and every stage. A package uses the morphisms on its tests' paths that
-// it doesn't own.
+// a chain of one to maxChain morphisms from Top0, the type of the format
+// of testdata/top0/, each a file morphism (B) or a stage (N), then the
+// suite list over the type the chain ends in, and the package that owns
+// each of them: the module's root package, a, or ./b, with a owning one at
+// least, and every stage. A package uses the morphisms on its tests' paths
+// that it doesn't own.
 //
 // The morphism at position k is lk, whose test passes where it errs just
 // on an input that states the flaw pk. It follows its input view's lk/
@@ -59,9 +59,10 @@ import (
 // more than CI's time affords.
 const maxChain = 4
 
-// The types a topology's morphisms take and make: Top0, the corpus type,
-// and at position k, TopkB, the product of a file morphism, a corpus type
-// of testdata/topk/, which holds no archive, or *TopkN, a stage's.
+// The types a topology's morphisms take and make: Top0, the format's,
+// and at position k, TopkB, the product of a file morphism, the type of
+// the format of testdata/topk/, which holds no archive, or *TopkN, a
+// stage's.
 type (
 	Top0  struct{ fs.FS }
 	Top1B struct{ fs.FS }
@@ -92,7 +93,7 @@ func (v *Top4N) topologyView() fs.FS { return v.view }
 // its owners, a letter for each morphism and then list's, a or b. Where
 // perturbation is set, Top0 has the perturbation t, which a owns. starts
 // gives, for a and then b, the position of the first morphism the package
-// registers, after the corpus type it starts from: 1, after Top0, or k+1,
+// registers, after the format it starts from: 1, after Top0, or k+1,
 // after the product of the file morphism at k, and 0 for 1. Where shadow
 // is set, b registers, in place of the stage at that position, which a
 // owns, a copy of it it owns, named for it with an x: l2x for l2. Where
@@ -221,7 +222,7 @@ func topologyRegistration(name string) (func(), bool) {
 }
 
 // register registers the package pkg, a, b or c, of the topology: the flaws
-// of its chain, the corpus type it starts from and each file morphism's
+// of its chain, the format it starts from and each file morphism's
 // product past it, the tests it owns, and the morphisms it uses, those on
 // its tests' paths from its start that it doesn't own, but for b the stage
 // its shadow replaces, whose copy it owns. c owns listc.
@@ -235,7 +236,7 @@ func (tp topology) register(pkg byte) {
 		}
 		items = append(items, top0)
 	} else {
-		items = append(items, topologyType(start-1))
+		items = append(items, topologyFormat(start-1))
 	}
 	if pkg == 'a' {
 		items = append(items, rootPkg)
@@ -243,7 +244,7 @@ func (tp topology) register(pkg byte) {
 	for k := 1; k <= len(tp.kinds); k++ {
 		items = append(items, topologyFlaw(k))
 		if k >= start && tp.kinds[k-1] == 'B' {
-			items = append(items, topologyType(k))
+			items = append(items, topologyFormat(k))
 		}
 	}
 	last := tp.last(pkg) - 1
@@ -270,8 +271,8 @@ func (tp topology) register(pkg byte) {
 	hypercase.Register(items...)
 }
 
-// topologyTop0 is the corpus type Top0, of testdata/top0/.
-var topologyTop0 = decl.Type[Top0]{Dir: "top0", Description: "Trees of instructions, under in/<morphism>/, that a chain of morphisms follows, and the data, under in/data/ or below a file morphism's tree."}
+// topologyTop0 declares the format of testdata/top0/, whose type is Top0.
+var topologyTop0 = decl.Format[Top0]{Dir: "top0", Description: "Trees of instructions, under in/<morphism>/, that a chain of morphisms follows, and the data, under in/data/ or below a file morphism's tree."}
 
 // renamed is a copy of a morphism declared as a decl.Morphism, or of a
 // suite, under another name.
@@ -317,17 +318,17 @@ func topologyFlaw(k int) decl.Flaw {
 	return decl.Flaw{Name: fmt.Sprintf("p%d", k), Description: fmt.Sprintf("The input is one the morphism l%d errs on.", k)}
 }
 
-func topologyType(k int) any {
+func topologyFormat(k int) any {
 	desc := fmt.Sprintf("The products of the file morphism l%d.", k)
 	switch k {
 	case 1:
-		return decl.Type[Top1B]{Dir: "top1", Description: desc}
+		return decl.Format[Top1B]{Dir: "top1", Description: desc}
 	case 2:
-		return decl.Type[Top2B]{Dir: "top2", Description: desc}
+		return decl.Format[Top2B]{Dir: "top2", Description: desc}
 	case 3:
-		return decl.Type[Top3B]{Dir: "top3", Description: desc}
+		return decl.Format[Top3B]{Dir: "top3", Description: desc}
 	}
-	return decl.Type[Top4B]{Dir: "top4", Description: desc}
+	return decl.Format[Top4B]{Dir: "top4", Description: desc}
 }
 
 // test is the topology's test at index i: the morphism at position i+1, or
@@ -1008,7 +1009,7 @@ func (tp topology) usedSignature(pkg byte) string {
 	return b.String()
 }
 
-// corpora are the positions of the corpus types from which the package
+// corpora are the positions of the formats from which the package
 // pkg reaches the test at position j: its start's, and each file
 // morphism's past it, before j.
 func (tp topology) corpora(pkg byte, j int) []int {
@@ -1023,7 +1024,7 @@ func (tp topology) corpora(pkg byte, j int) []int {
 }
 
 // morphisms names the morphisms the package pkg reaches the test at
-// position j through from the corpus type at position c, nearest the test
+// position j through from the format at position c, nearest the test
 // first.
 func (tp topology) morphisms(pkg byte, j, c int) []string {
 	out := []string{}
@@ -1152,7 +1153,7 @@ type pathTopology interface {
 // TestTopologyPaths: over every topology, perturbationGrid's,
 // usedPathTopologies', thirdPackageTopologies' and the branchings', the
 // registry of each package records each test's paths as the topology gives
-// them: one from the corpus type the package starts from, and one from the
+// them: one from the format the package starts from, and one from the
 // product of each file morphism past it before the test, each naming the
 // morphisms between, nearest the test first, with b's shadow for the stage
 // it replaces. And after the first update, the root-package check fails
@@ -1301,7 +1302,7 @@ var cycleRegistrations = func() map[string]func() {
 	l2b := renamed(topologyStage[Top1B](2, func(v fs.FS) *Top2N { return &Top2N{v} }), "l2b")
 	register := func(items ...any) func() {
 		return func() {
-			hypercase.Register(append(items, project, topologyType(1), topologyFlaw(1), topologyFlaw(2), topologyFlaw(3))...)
+			hypercase.Register(append(items, project, topologyFormat(1), topologyFlaw(1), topologyFlaw(2), topologyFlaw(3))...)
 		}
 	}
 	return map[string]func(){
@@ -1374,7 +1375,7 @@ func refusalLines(rs []usedRefusal) string {
 }
 
 // sandbox is a sandbox holding the topology's packages and a base
-// archive at each corpus type a package starts from, after the first
+// archive at each format a package starts from, after the first
 // update, and the grid of its packages.
 func (tp topology) sandbox(t *testing.T) (*sandbox, closingGrid) {
 	t.Helper()
@@ -1420,7 +1421,7 @@ func (tp topology) pkgs() []byte {
 	return pkgs
 }
 
-// startCorpora are the positions of the corpus types the packages start
+// startCorpora are the positions of the formats the packages start
 // from, each once.
 func (tp topology) startCorpora() []int {
 	var out []int
@@ -1490,7 +1491,7 @@ func (tp topology) checkPaths(t *testing.T, s *sandbox) {
 // that the package starts from Top1B and Top2B, and not from Top0. A
 // package registers the tests it owns, the morphisms before them on their
 // branch, from its start, that it doesn't own, with hypercase.Use, and the
-// corpus type of each branch it registers a test of.
+// format of each branch it registers a test of.
 type branching struct {
 	owners string
 	late   [2]bool
@@ -1625,7 +1626,7 @@ func (br branching) register(pkg byte) {
 	}
 	for b := range 2 {
 		if slices.ContainsFunc(append(slices.Clone(owned), used...), func(i int) bool { return i%2 == b }) {
-			items = append(items, topologyType(b+1))
+			items = append(items, topologyFormat(b+1))
 		}
 	}
 	if pkg == 'a' {

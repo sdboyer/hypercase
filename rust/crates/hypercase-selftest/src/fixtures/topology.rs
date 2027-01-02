@@ -3,8 +3,8 @@
 
 //! The topologies' declarations: every shape a chain of morphisms takes,
 //! where each hand-picked grid of the closings' self-test takes one. A
-//! topology is a chain of one to [`MAX_CHAIN`] morphisms from the corpus
-//! type [`Top0`], of testdata/top0/, each a file morphism (B) or a stage
+//! topology is a chain of one to [`MAX_CHAIN`] morphisms from the format
+//! [`Top0`], of testdata/top0/, each a file morphism (B) or a stage
 //! (N), then the suite list over the type the chain ends in, and the
 //! package that owns each of them: the workspace's root package, a, or ./b,
 //! with a owning one at least, and every stage. A package uses the
@@ -29,7 +29,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Flaw, Inputs, Output, Perturbation, Type};
+use hypercase::decl::{Flaw, Format, FormatType, FormatView, Inputs, Output, Perturbation};
 use hypercase::internal::registry;
 use hypercase::{
     FileMorphism, Item, Morphism, Owned, Registration, Suite, Used, own, root_package, r#use,
@@ -57,22 +57,22 @@ pub const MAX_CHAIN: usize = 4;
 /// The names of the morphisms at each position, from 1: lk at k.
 const MORPHISMS: [&str; MAX_CHAIN + 1] = ["", "l1", "l2", "l3", "l4"];
 
-/// The corpus type Top0, of testdata/top0/. Go: Top0.
-pub struct Top0(CorpusView);
-/// The product of the file morphism at position 1, a corpus type of
-/// testdata/top1/, which holds no archive. Go: Top1B.
-pub struct Top1B(CorpusView);
+/// The type of the format of testdata/top0/. Go: Top0.
+pub struct Top0(FormatView);
+/// The product of the file morphism at position 1, the type of the
+/// format of testdata/top1/, which holds no archive. Go: Top1B.
+pub struct Top1B(FormatView);
 /// Go: Top2B.
-pub struct Top2B(CorpusView);
+pub struct Top2B(FormatView);
 /// Go: Top3B.
-pub struct Top3B(CorpusView);
+pub struct Top3B(FormatView);
 /// Go: Top4B.
-pub struct Top4B(CorpusView);
+pub struct Top4B(FormatView);
 
-macro_rules! corpus_types {
+macro_rules! format_types {
     ($($t:ident),*) => {$(
-        impl CorpusType for $t {
-            fn from_view(view: CorpusView) -> $t {
+        impl FormatType for $t {
+            fn from_view(view: FormatView) -> $t {
                 $t(view)
             }
 
@@ -89,7 +89,7 @@ macro_rules! corpus_types {
     )*};
 }
 
-corpus_types!(Top0, Top1B, Top2B, Top3B, Top4B);
+format_types!(Top0, Top1B, Top2B, Top3B, Top4B);
 
 /// The product of the stage at position 1: its input view, passed on. Go:
 /// Top1N, held by a pointer.
@@ -147,7 +147,7 @@ pub trait TopologyValue: 'static {
 /// letter for each morphism and then list's, a or b. Where `perturbation`
 /// is set, Top0 has the perturbation t, which a owns. `starts` gives, for a
 /// and then b, the position of the first morphism the package registers,
-/// after the corpus type it starts from: 1, after Top0, or k+1, after the
+/// after the format it starts from: 1, after Top0, or k+1, after the
 /// product of the file morphism at k, and 0 for 1. Where `shadow` is set,
 /// b registers, in place of the stage at that position, which a owns, a
 /// copy of it it owns, named for it with an x: l2x for l2. Where `third` is
@@ -238,7 +238,7 @@ impl Topology {
         pkgs
     }
 
-    /// The positions of the corpus types the packages start from, each
+    /// The positions of the formats the packages start from, each
     /// once. Go: startCorpora.
     pub fn start_corpora(&self) -> Vec<usize> {
         let mut out = Vec::new();
@@ -252,7 +252,7 @@ impl Topology {
     }
 
     /// The registration of the package `pkg`, a, b or c: the flaws of its
-    /// chain, the corpus type it starts from and each file morphism's
+    /// chain, the format it starts from and each file morphism's
     /// product past it, the tests it owns, and the morphisms it uses,
     /// those on its tests' paths from its start that it doesn't own, but
     /// for b the stage its shadow replaces, whose copy it owns. c owns
@@ -267,7 +267,7 @@ impl Topology {
             }
             items.push(top0.into());
         } else {
-            items.push(topology_type(start - 1));
+            items.push(topology_format(start - 1));
         }
         if pkg == b'a' {
             items.push(root_package().into());
@@ -275,7 +275,7 @@ impl Topology {
         for k in 1..=self.kinds.len() {
             items.push(topology_flaw(k).into());
             if k >= start && self.kind(k) == b'B' {
-                items.push(topology_type(k));
+                items.push(topology_format(k));
             }
         }
         let last = self.last(pkg) as isize - 1;
@@ -336,7 +336,7 @@ impl Topology {
         self.owner_at(k - 1)
     }
 
-    /// The positions of the corpus types from which the package `pkg`
+    /// The positions of the formats from which the package `pkg`
     /// reaches the test at position `j`: its start's, and each file
     /// morphism's past it, before j. Go: corpora.
     pub fn corpora(&self, pkg: u8, j: usize) -> Vec<usize> {
@@ -351,7 +351,7 @@ impl Topology {
     }
 
     /// The morphisms the package `pkg` reaches the test at position `j`
-    /// through from the corpus type at position `c`, nearest the test
+    /// through from the format at position `c`, nearest the test
     /// first. Go: morphisms.
     pub fn morphisms(&self, pkg: u8, j: usize, c: usize) -> Vec<String> {
         let mut out = Vec::new();
@@ -778,9 +778,9 @@ impl Test {
     }
 }
 
-/// The corpus type Top0, of testdata/top0/. Go: topologyTop0.
-pub fn topology_top0() -> Type<Top0> {
-    Type {
+/// The format of testdata/top0/, whose type is Top0. Go: topologyTop0.
+pub fn topology_top0() -> Format<Top0> {
+    Format {
         dir: Name::new("top0"),
         description: "Trees of instructions, under in/<morphism>/, that a chain of morphisms follows, and the data, under in/data/ or below a file morphism's tree.".to_owned(),
         perturbations: Vec::new(),
@@ -828,30 +828,30 @@ pub fn topology_flaw(k: usize) -> Flaw {
     }
 }
 
-/// The corpus type of the products of the file morphism at position k, of
-/// testdata/topk/. Go: topologyType.
-pub fn topology_type(k: usize) -> Item {
+/// The format of the products of the file morphism at position k, of
+/// testdata/topk/. Go: topologyFormat.
+pub fn topology_format(k: usize) -> Item {
     let description = format!("The products of the file morphism l{k}.");
     match k {
-        1 => Type::<Top1B> {
+        1 => Format::<Top1B> {
             dir: Name::new("top1"),
             description,
             perturbations: Vec::new(),
         }
         .into(),
-        2 => Type::<Top2B> {
+        2 => Format::<Top2B> {
             dir: Name::new("top2"),
             description,
             perturbations: Vec::new(),
         }
         .into(),
-        3 => Type::<Top3B> {
+        3 => Format::<Top3B> {
             dir: Name::new("top3"),
             description,
             perturbations: Vec::new(),
         }
         .into(),
-        _ => Type::<Top4B> {
+        _ => Format::<Top4B> {
             dir: Name::new("top4"),
             description,
             perturbations: Vec::new(),
@@ -888,7 +888,7 @@ impl<In: 'static, Out: 'static> Named for Morphism<In, Out> {
     }
 }
 
-impl<In: 'static, Out: CorpusType> Named for FileMorphism<In, Out> {
+impl<In: 'static, Out: FormatType> Named for FileMorphism<In, Out> {
     fn set_name(&mut self, name: Name) {
         self.name = name;
     }
@@ -941,7 +941,7 @@ pub fn topology_tree(kinds: &str, from: usize, j: usize) -> String {
 /// The file morphism at position k of a chain of `kinds`: its product
 /// holds the trees of the morphisms past it, up to the data. Go:
 /// topologyFile.
-fn topology_file<In: TopologyValue, Out: CorpusType>(
+fn topology_file<In: TopologyValue, Out: FormatType>(
     kinds: &str,
     k: usize,
 ) -> impl Fn() -> FileMorphism<In, Out> {
@@ -962,7 +962,7 @@ fn topology_file<In: TopologyValue, Out: CorpusType>(
 /// The file morphism at position k, whose product holds the files
 /// `product` declares, by pattern and description, each from what the
 /// morphism's tree makes. Go: topologyFileOf.
-fn topology_file_of<In: TopologyValue, Out: CorpusType>(
+fn topology_file_of<In: TopologyValue, Out: FormatType>(
     k: usize,
     product: Vec<(String, String)>,
 ) -> impl Fn() -> FileMorphism<In, Out> {
@@ -1076,7 +1076,7 @@ pub fn topology_suite<In: TopologyValue>() -> Suite<In> {
 /// [`BRANCH_TESTS`], in their order, and `late`, for a and then b, that the
 /// package starts from Top1B and Top2B, and not from Top0. A package
 /// registers the tests it owns, the morphisms before them on their branch,
-/// from its start, that it doesn't own, as used, and the corpus type of
+/// from its start, that it doesn't own, as used, and the format of
 /// each branch it registers a test of. Go: branching.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Branching {
@@ -1217,7 +1217,7 @@ impl Branching {
         }
         for b in 0..2 {
             if owned.iter().chain(&used).any(|&i| i % 2 == b) {
-                items.push(topology_type(b + 1));
+                items.push(topology_format(b + 1));
             }
         }
         if pkg == b'a' {
@@ -1382,7 +1382,7 @@ pub const CYCLE_REGISTRATIONS: &[(&str, Registered)] = &[
 fn cycle_register(mut items: Vec<Item>) -> Registration {
     items.extend([
         project().into(),
-        topology_type(1),
+        topology_format(1),
         topology_flaw(1).into(),
         topology_flaw(2).into(),
         topology_flaw(3).into(),

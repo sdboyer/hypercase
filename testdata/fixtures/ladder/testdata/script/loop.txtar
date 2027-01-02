@@ -1,7 +1,7 @@
-resolve errs on the script, which states circular. format reads the parsed script, and runs.
+resolve errs on the script, which states circular. print reads the parsed script, and runs.
 -- in/resolve/error --
 A1 -> A1: cycle
--- in/format/out/values.txt --
-format 2
+-- in/print/out/values.txt --
+print 2
 -- flaws --
 circular

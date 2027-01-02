@@ -196,7 +196,7 @@ func TestRewriteLocks(t *testing.T) {
 // re-reads.
 func TestRewriteRereads(t *testing.T) {
 	corp, path := corpus(t)
-	if _, err := Load(sheetType, path); err != nil {
+	if _, err := Load(sheetFormat, path); err != nil {
 		t.Fatal(err)
 	}
 	if err := toY9(corp.Dir(), path); err != nil {

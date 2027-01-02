@@ -395,10 +395,10 @@ func moduleRegistry() registry.Registry {
 }
 
 // consuming makes each of r's suites over the raw input of testdata/sheet/
-// consume goType, the corpus type of sheet, as a tree whose registries
-// declare that type needs: registries that give a directory both a corpus
-// type and suites over its raw input disagree, which fails every reader of
-// them.
+// consume goType, the type of sheet's format, as a tree whose
+// registries declare that type needs: registries that give a directory
+// both a format and suites over its raw input disagree, which fails every
+// reader of them.
 func consuming(r registry.Registry, goType registry.TypeName) registry.Registry {
 	r.Suites = slices.Clone(r.Suites)
 	for i, s := range r.Suites {

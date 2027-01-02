@@ -53,8 +53,8 @@ func lines(section string, start, end int) revmap.Range {
 func TestInputLines(t *testing.T) {
 	t.Parallel()
 	reg := productRegistry()
-	reg.Types[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
-	reg.Types[1].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
+	reg.Formats[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
+	reg.Formats[1].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
 	const w4 = "-- in/sheet/A1 --\nw\nx\ny\nz\n"
 	out := func(data string) [][2]string { return [][2]string{{"stdout.txt", data}} }
 	std := func(rs ...revmap.Range) revmap.File { return revmap.File{Path: "stdout.txt", Ranges: rs} }
@@ -244,7 +244,7 @@ func TestInputsOutputUnderVia(t *testing.T) {
 
 // TestInputsNamedTwoWays: a product with a top-level directory named as a
 // language, go/, has files whose names an inputs file writes as names of
-// other files of the product were written before registry format 22:
+// other files of the product were written before registry version 22:
 // via/import/go/sheet/A1 names go/sheet/A1 now, and named sheet/A1 then.
 // The report reads such a name only as it is written now, as a file of the
 // hypercase and as a range's section alike, and finds no problem in it.
@@ -279,7 +279,7 @@ func TestInputsNamedTwoWays(t *testing.T) {
 // TestInputsNamedTwoWaysPastEnd: a range into a product with a top-level
 // directory named as a language, go/, whose section is written as the
 // name of another of the product's files was written before registry
-// format 22, and which runs past the end of the section it names now, is a
+// version 22, and which runs past the end of the section it names now, is a
 // range past a section's end, as any other is: its problem says so, and
 // not that the inputs file names the section as it did before.
 func TestInputsNamedTwoWaysPastEnd(t *testing.T) {
@@ -304,7 +304,7 @@ func TestInputsNamedTwoWaysPastEnd(t *testing.T) {
 }
 
 // TestInputsNamedWithLanguage: a hypercase a gap marks keeps its inputs file,
-// as no update rewrites it, and one written before registry format 22
+// as no update rewrites it, and one written before registry version 22
 // names sections with a language in the name: a file of the hypercase's own
 // product, a range into a product, in the base and in a perturbation's
 // variant, and a range into a perturbation's variant's own inputs. Each
@@ -313,8 +313,8 @@ func TestInputsNamedTwoWaysPastEnd(t *testing.T) {
 func TestInputsNamedWithLanguage(t *testing.T) {
 	t.Parallel()
 	reg := productRegistry()
-	reg.Types[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
-	reg.Types[1].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
+	reg.Formats[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
+	reg.Formats[1].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
 	out := [][2]string{{"stdout.txt", "4\n"}}
 	std := func(section string) revmap.File {
 		return revmap.File{Path: "stdout.txt", Ranges: []revmap.Range{lines(section, 0, 0)}}
@@ -334,10 +334,10 @@ func TestInputsNamedWithLanguage(t *testing.T) {
 	c := revisions(t, g, revs[0], revs[1])
 	const fix = " An update doesn't rewrite the inputs file of a hypercase a gap marks: in the inputs file, name the "
 	const x = "    testdata/csv/x.txtar, "
-	problems := x + "out/import/inputs: the inputs file maps via/import/go/sheet/A1, which names the hypercase's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it." + fix + "file via/import/sheet/A1.\n" +
-		x + "out/calc/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section via/import/sheet/A1.\n" +
-		x + "perturbation/t/out/import/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/in/csv/data.\n" +
-		x + "perturbation/t/out/calc/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/via/import/sheet/A1.\n"
+	problems := x + "out/import/inputs: the inputs file maps via/import/go/sheet/A1, which names the hypercase's file as inputs files did before registry version 22, with a language in the name, so the report shows no ranges for it." + fix + "file via/import/sheet/A1.\n" +
+		x + "out/calc/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry version 22, with a language in the name, so the report shows no lines of the range." + fix + "section via/import/sheet/A1.\n" +
+		x + "perturbation/t/out/import/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry version 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/in/csv/data.\n" +
+		x + "perturbation/t/out/calc/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry version 22, with a language in the name, so the report shows no lines of the range." + fix + "section perturbation/t/via/import/sheet/A1.\n"
 	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "problems\n  at "+c[1]+"\n"+problems+"  at "+c[0]+"\n"+problems; got != want {
 		t.Errorf("the text list is\n%s\nwant\n%s", got, want)
 	}

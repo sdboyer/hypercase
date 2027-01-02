@@ -14,28 +14,28 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/shared/  # ladder-input
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/shared
             --- PASS: TestCorpus/script/shared/calc
             --- PASS: TestCorpus/script/shared/evaluate
-            --- PASS: TestCorpus/script/shared/format
             --- PASS: TestCorpus/script/shared/parse
+            --- PASS: TestCorpus/script/shared/print
             --- PASS: TestCorpus/script/shared/resolve
             --- FAIL: TestCorpus/script/shared/variant/unread
                 --- FAIL: TestCorpus/script/shared/variant/unread/calc
                 --- PASS: TestCorpus/script/shared/variant/unread/evaluate
-                --- PASS: TestCorpus/script/shared/variant/unread/format
                 --- PASS: TestCorpus/script/shared/variant/unread/parse
+                --- PASS: TestCorpus/script/shared/variant/unread/print
                 --- PASS: TestCorpus/script/shared/variant/unread/resolve
 FAIL
 [exit 1]
@@ -66,41 +66,41 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/shared/  # ladder-input
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/shared
             --- FAIL: TestCorpus/script/shared/calc
             --- PASS: TestCorpus/script/shared/evaluate
-            --- PASS: TestCorpus/script/shared/format
             --- PASS: TestCorpus/script/shared/parse
+            --- PASS: TestCorpus/script/shared/print
             --- PASS: TestCorpus/script/shared/resolve
             --- FAIL: TestCorpus/script/shared/variant/tripled
                 --- FAIL: TestCorpus/script/shared/variant/tripled/calc
                 --- PASS: TestCorpus/script/shared/variant/tripled/evaluate
-                --- PASS: TestCorpus/script/shared/variant/tripled/format
                 --- PASS: TestCorpus/script/shared/variant/tripled/parse
+                --- PASS: TestCorpus/script/shared/variant/tripled/print
                 --- PASS: TestCorpus/script/shared/variant/tripled/resolve
             --- FAIL: TestCorpus/script/shared/variant/unread
                 --- FAIL: TestCorpus/script/shared/variant/unread/calc
                 --- PASS: TestCorpus/script/shared/variant/unread/evaluate
-                --- PASS: TestCorpus/script/shared/variant/unread/format
                 --- PASS: TestCorpus/script/shared/variant/unread/parse
+                --- PASS: TestCorpus/script/shared/variant/unread/print
                 --- PASS: TestCorpus/script/shared/variant/unread/resolve
 FAIL
 [exit 1]
@@ -129,41 +129,41 @@ $ go test -run=TestCorpus/script/shared/  # ladder-input-fault
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/shared
             --- FAIL: TestCorpus/script/shared/calc
             --- PASS: TestCorpus/script/shared/evaluate
-            --- PASS: TestCorpus/script/shared/format
             --- PASS: TestCorpus/script/shared/parse
+            --- PASS: TestCorpus/script/shared/print
             --- PASS: TestCorpus/script/shared/resolve
             --- FAIL: TestCorpus/script/shared/variant/tripled
                 --- FAIL: TestCorpus/script/shared/variant/tripled/calc
                 --- PASS: TestCorpus/script/shared/variant/tripled/evaluate
-                --- PASS: TestCorpus/script/shared/variant/tripled/format
                 --- PASS: TestCorpus/script/shared/variant/tripled/parse
+                --- PASS: TestCorpus/script/shared/variant/tripled/print
                 --- PASS: TestCorpus/script/shared/variant/tripled/resolve
             --- FAIL: TestCorpus/script/shared/variant/unread
                 --- FAIL: TestCorpus/script/shared/variant/unread/calc
                 --- PASS: TestCorpus/script/shared/variant/unread/evaluate
-                --- PASS: TestCorpus/script/shared/variant/unread/format
                 --- PASS: TestCorpus/script/shared/variant/unread/parse
+                --- PASS: TestCorpus/script/shared/variant/unread/print
                 --- PASS: TestCorpus/script/shared/variant/unread/resolve
 FAIL
 [exit 1]
@@ -195,45 +195,45 @@ failed
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/out/evaluate/inputs
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/out/evaluate/outcome
 passed
-$ cat testdata/hypercase/go/_top/script/shared.hypercase/out/format/inputs
-trail.txt
-$ cat testdata/hypercase/go/_top/script/shared.hypercase/out/format/outcome
-passed
-$ cat testdata/hypercase/go/_top/script/shared.hypercase/out/format/trail.txt
-parse
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/out/parse/inputs
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/out/parse/outcome
 passed
+$ cat testdata/hypercase/go/_top/script/shared.hypercase/out/print/inputs
+trail.txt
+$ cat testdata/hypercase/go/_top/script/shared.hypercase/out/print/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/shared.hypercase/out/print/trail.txt
+parse
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/out/resolve/inputs
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/out/resolve/outcome
 passed
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/evaluate/inputs
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/evaluate/outcome
 passed
-$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/format/inputs
-trail.txt
-$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/format/outcome
-passed
-$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/format/trail.txt
-parse
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/parse/inputs
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/parse/outcome
 passed
+$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/print/inputs
+trail.txt
+$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/print/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/print/trail.txt
+parse
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/resolve/inputs
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/tripled/out/resolve/outcome
 passed
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/evaluate/inputs
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/evaluate/outcome
 passed
-$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/format/inputs
-trail.txt
-$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/format/outcome
-passed
-$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/format/trail.txt
-parse
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/parse/inputs
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/parse/outcome
 passed
+$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/print/inputs
+trail.txt
+$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/print/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/print/trail.txt
+parse
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/resolve/inputs
 $ cat testdata/hypercase/go/_top/script/shared.hypercase/variant/unread/out/resolve/outcome
 passed
@@ -263,41 +263,41 @@ $ go test -run=TestCorpus/script/shared/  # ladder-input-fault
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/shared
             --- FAIL: TestCorpus/script/shared/calc
             --- PASS: TestCorpus/script/shared/evaluate
-            --- PASS: TestCorpus/script/shared/format
             --- PASS: TestCorpus/script/shared/parse
+            --- PASS: TestCorpus/script/shared/print
             --- PASS: TestCorpus/script/shared/resolve
             --- FAIL: TestCorpus/script/shared/variant/tripled
                 --- FAIL: TestCorpus/script/shared/variant/tripled/calc
                 --- PASS: TestCorpus/script/shared/variant/tripled/evaluate
-                --- PASS: TestCorpus/script/shared/variant/tripled/format
                 --- PASS: TestCorpus/script/shared/variant/tripled/parse
+                --- PASS: TestCorpus/script/shared/variant/tripled/print
                 --- PASS: TestCorpus/script/shared/variant/tripled/resolve
             --- FAIL: TestCorpus/script/shared/variant/unread
                 --- FAIL: TestCorpus/script/shared/variant/unread/calc
                 --- PASS: TestCorpus/script/shared/variant/unread/evaluate
-                --- PASS: TestCorpus/script/shared/variant/unread/format
                 --- PASS: TestCorpus/script/shared/variant/unread/parse
+                --- PASS: TestCorpus/script/shared/variant/unread/print
                 --- PASS: TestCorpus/script/shared/variant/unread/resolve
 FAIL
 [exit 1]

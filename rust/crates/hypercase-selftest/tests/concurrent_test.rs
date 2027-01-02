@@ -267,7 +267,7 @@ fn panicked_in(on: &mut Sandbox, r: &Run, path: &str, panic: &str) {
     }
 }
 
-/// A corpus type's from_view that panics fails the input it panicked on,
+/// A format's from_view that panics fails the input it panicked on,
 /// and so its archive, and nothing after it in the archive runs: each later
 /// hypercase skips, and so does each later variant, saying why, and an update
 /// writes nothing of the archive. The run goes on with the next archive.
@@ -275,7 +275,7 @@ fn panicked_in(on: &mut Sandbox, r: &Run, path: &str, panic: &str) {
 /// one, and that of d's variant v, after d's base's hypercase ran. A package
 /// that runs its inputs at once gives the records one that runs them one at
 /// a time gives, in normal runs and updates, and its updates write the same
-/// files. Go has no counterpart: hypercase makes a Go corpus type's value
+/// files. Go has no counterpart: hypercase makes the value of a Go format's type
 /// itself, and nothing of the package's runs as it does. The test has no
 /// transcript: it fails on any error it notes.
 #[test]
@@ -289,11 +289,11 @@ fn test_view_panic_fails_its_archive() {
     }
     let ty = "hypercase_selftest::fixtures::concurrent::ViewPanics";
     let panicked = |input: &str, text: &str| {
-        format!("The corpus type {ty}'s from_view panicked on {input}: {text}")
+        format!("The format {ty}'s from_view panicked on {input}: {text}")
     };
     let skipped = |test: &str, input: &str| {
         format!(
-            "{test}'s hypercase doesn't run, since the corpus type {ty}'s from_view panicked on {input}."
+            "{test}'s hypercase doesn't run, since the format {ty}'s from_view panicked on {input}."
         )
     };
     let threads = ["--test-threads=4"];
@@ -315,7 +315,7 @@ fn test_view_panic_fails_its_archive() {
                 skipped("echo", "script/d/variant/v")
             ),
             &format!(
-                "script/d/variant/w doesn't run, since the corpus type {ty}'s from_view panicked on script/d/variant/v."
+                "script/d/variant/w doesn't run, since the format {ty}'s from_view panicked on script/d/variant/v."
             ),
             &format!(
                 "script/d/variant/w: {}",
@@ -453,14 +453,14 @@ const STALE: (&str, &str) = (
 );
 
 /// A perturbation's variant whose committed inputs differ from what the
-/// perturbation makes now, on which the corpus type's from_view panics: a
+/// perturbation makes now, on which the format's from_view panics: a
 /// normal run, which reads the committed inputs, fails the variant's hypercase
 /// where it tells what the update does with it, and so stages what the
 /// perturbation makes, as a hypercase that panics fails; an update, which reads
 /// what the perturbation makes, stops the archive, as on any input's view
 /// that panics. A package that runs its inputs at once gives the records
 /// one that runs them one at a time gives, and its updates write the same
-/// files. Go has no counterpart: hypercase makes a Go corpus type's value
+/// files. Go has no counterpart: hypercase makes the value of a Go format's type
 /// itself. The test has no transcript: it fails on any error it notes.
 #[test]
 fn test_stale_variant_view_panic_fails_its_hypercase() {
@@ -504,7 +504,7 @@ fn test_stale_variant_view_panic_fails_its_hypercase() {
     same_run(&mut on, &r, &off.update("panicky", &[]));
     on.fails(
         &r,
-        &["The corpus type hypercase_selftest::fixtures::concurrent::ViewPanics's from_view panicked on script/e/perturbation/panicky/rust: the view panicky makes of e panics"],
+        &["The format hypercase_selftest::fixtures::concurrent::ViewPanics's from_view panicked on script/e/perturbation/panicky/rust: the view panicky makes of e panics"],
     );
     on.result(&r, "script/e/perturbation/panicky/rust/echo", Status::Skip);
     same_files(&mut on, &off);

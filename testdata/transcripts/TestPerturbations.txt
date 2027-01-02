@@ -109,7 +109,7 @@ $ cat testdata/hypercase/go/_top/script/garbled.hypercase/perturbation/upper/dec
 the base states malformed, which upper neither gives nor keeps
 $ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -137,7 +137,7 @@ $ cat testdata/hypercase/go/_top/registry.json
     }
   ],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",

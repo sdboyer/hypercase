@@ -6,7 +6,7 @@ $ go test  # echo
 PASS
 $ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -21,7 +21,7 @@ $ cat testdata/hypercase/go/_top/registry.json
   "issueLinks": [],
   "flaws": [],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
@@ -309,7 +309,7 @@ $ go test  # echo-shout-checks
 PASS
 $ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -324,7 +324,7 @@ $ cat testdata/hypercase/go/_top/registry.json
   "issueLinks": [],
   "flaws": [],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",

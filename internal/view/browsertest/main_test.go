@@ -726,8 +726,8 @@ func withoutPerturbations(t *testing.T, g *gittest.Repo, langs ...string) {
 	t.Helper()
 	rewriteToy(t, g, func(l string, r *registry.Registry) {
 		if slices.Contains(langs, l) {
-			for i := range r.Types {
-				r.Types[i].Perturbations = nil
+			for i := range r.Formats {
+				r.Formats[i].Perturbations = nil
 			}
 		}
 	}, func(p string, a *archive.Archive) {

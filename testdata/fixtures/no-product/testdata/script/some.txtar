@@ -1,5 +1,5 @@
 pick picks the script.
--- in/format/out/values.txt --
+-- in/print/out/values.txt --
 A1 6
 -- in/walk/out/values.txt --
 A1 6

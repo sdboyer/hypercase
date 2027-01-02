@@ -114,32 +114,33 @@ type IssueLink struct {
 	URL string
 }
 
-// A Type is a corpus type: a directory of archives, given a Go type. T
-// wraps an input view, everything under its archive's in/, with the trees
-// as its top-level directories. A test that consumes T receives the raw
-// trees.
-type Type[T ~struct{ fs.FS }] struct {
-	// Dir names the directory of the type's archives, testdata/<Dir>/
-	// under the corpus root. Nothing in an archive names its type.
+// A Format declares a format, the shape of the inputs of a directory of
+// archives, and the Go type T bound to it. T wraps an input view,
+// everything under its archive's in/, with the trees as its top-level
+// directories. A test that consumes T receives the raw trees.
+type Format[T ~struct{ fs.FS }] struct {
+	// Dir names the directory of the format's archives, testdata/<Dir>/
+	// under the corpus root. Nothing in an archive names its format.
 	Dir string
-	// Description says what the type's inputs are. It is required.
+	// Description says what the format's inputs are. It is required.
 	Description string
-	// Perturbations are the type's perturbations. Each makes a variant of every
-	// archive's base it doesn't decline, so every package that runs the
-	// type runs them. In each language, one package owns each, by giving
-	// it to hypercase.Own, and writes and judges its variants' inputs.
+	// Perturbations are the format's perturbations. Each makes a variant of
+	// every archive's base it doesn't decline, so every package that runs
+	// the format runs them. In each language, one package owns each, by
+	// giving it to hypercase.Own, and writes and judges its variants'
+	// inputs.
 	Perturbations []Perturbation[T]
 }
 
 // A Perturbation makes a variant of an input from its base: one
 // mechanical change, such as a cycle added, that makes a useful input from
-// most bases of its corpus type. An update writes the variant's in/ files,
+// most bases of its format. An update writes the variant's in/ files,
 // under perturbation/<Name>/<lang>/ in the base's archive, and every test
 // runs on it. Where the perturbation declines the base, the update writes
 // why instead, as perturbation/<Name>/<lang>/declined.
 type Perturbation[T ~struct{ fs.FS }] struct {
 	// Name names the perturbation, and its variant's sections,
-	// perturbation/<Name>/<lang>/. Names are unique per corpus type.
+	// perturbation/<Name>/<lang>/. Names are unique per format.
 	Name string
 	// Description says what the perturbation changes. It is required, and it
 	// is the description of each variant the perturbation makes.

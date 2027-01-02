@@ -40,22 +40,22 @@ $ go test  # cycle-a
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # cycle-a-l2b
-    from the corpus type hypercase_test.Top0, of testdata/top0/, *hypercase_test.Top3N, which the morphism l1 consumes, is reached through the cycle l3, l1, l2b, so by more than one path:
+    from the format hypercase_test.Top0, of testdata/top0/, *hypercase_test.Top3N, which the morphism l1 consumes, is reached through the cycle l3, l1, l2b, so by more than one path:
           hypercase_test.Top0 → l2 → *hypercase_test.Top2N → l3 → *hypercase_test.Top3N
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.
-    from the corpus type hypercase_test.Top0, of testdata/top0/, *hypercase_test.Top2N, which the morphism l3 consumes, is reached through the cycle l3, l1, l2b, so by more than one path:
+    from the format hypercase_test.Top0, of testdata/top0/, *hypercase_test.Top2N, which the morphism l3 consumes, is reached through the cycle l3, l1, l2b, so by more than one path:
           hypercase_test.Top0 → l2 → *hypercase_test.Top2N
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.
-    from the corpus type hypercase_test.Top0, of testdata/top0/, hypercase_test.Top1B, which the morphism l2b consumes, is reached through the cycle l3, l1, l2b, so by more than one path:
+    from the format hypercase_test.Top0, of testdata/top0/, hypercase_test.Top1B, which the morphism l2b consumes, is reached through the cycle l3, l1, l2b, so by more than one path:
           hypercase_test.Top0 → l2 → *hypercase_test.Top2N → l3 → *hypercase_test.Top3N → l1 → hypercase_test.Top1B
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.
-    from the corpus type hypercase_test.Top1B, of testdata/top1/, *hypercase_test.Top3N, which the morphism l1 consumes, is reached through the cycle l2b, l3, l1, so by more than one path:
+    from the format hypercase_test.Top1B, of testdata/top1/, *hypercase_test.Top3N, which the morphism l1 consumes, is reached through the cycle l2b, l3, l1, so by more than one path:
           hypercase_test.Top1B → l2b → *hypercase_test.Top2N → l3 → *hypercase_test.Top3N
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.
-    from the corpus type hypercase_test.Top1B, of testdata/top1/, *hypercase_test.Top2N, which the morphism l3 consumes, is reached through the cycle l2b, l3, l1, so by more than one path:
+    from the format hypercase_test.Top1B, of testdata/top1/, *hypercase_test.Top2N, which the morphism l3 consumes, is reached through the cycle l2b, l3, l1, so by more than one path:
           hypercase_test.Top1B → l2b → *hypercase_test.Top2N
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.
-    from the corpus type hypercase_test.Top1B, of testdata/top1/, hypercase_test.Top1B, which the morphism l2b consumes, is reached through the cycle l2b, l3, l1, so by more than one path:
+    from the format hypercase_test.Top1B, of testdata/top1/, hypercase_test.Top1B, which the morphism l2b consumes, is reached through the cycle l2b, l3, l1, so by more than one path:
           hypercase_test.Top1B
         There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.
     No test runs until each type a test consumes is reached by one path.

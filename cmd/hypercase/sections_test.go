@@ -62,7 +62,7 @@ func sectionsFiles() map[string]string {
 	goReg := registry.Registry{
 		Update: mUpdate, RootPackage: true,
 		Flaws: []registry.Flaw{{Name: "circular", Description: "A loop."}},
-		Types: []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: goType, Perturbations: []registry.Perturbation{
+		Formats: []registry.Format{{Dir: "sheet", Description: sheetDesc, Type: goType, Perturbations: []registry.Perturbation{
 			{Name: "emptied", Description: "Removes every formula but A1's.", Owned: true},
 			{Name: "looped", Description: "Makes A1 refer to itself, and removes B1.", Gives: []string{"circular"}, Owned: true},
 		}}},
@@ -71,8 +71,8 @@ func sectionsFiles() map[string]string {
 	rustReg := registry.Registry{
 		Update: registry.Update{Dir: root.TopDir(), Command: "M_UPDATE_GOLDEN=1 cargo test --workspace"}, RootPackage: true,
 		CorpusRoot: dirAt("."), TestFiles: []string{"tests/[^.]*.rs"},
-		Types:  []registry.Type{{Dir: "sheet", Description: sheetDesc, Type: rustType}},
-		Suites: []registry.Suite{evaluate(rustType)},
+		Formats: []registry.Format{{Dir: "sheet", Description: sheetDesc, Type: rustType}},
+		Suites:  []registry.Suite{evaluate(rustType)},
 	}
 	goFile := registry.DirOf("go", dirAt(".")) + "/sheet/loop.hypercase/"
 	rustFile := registry.DirOf("rust", dirAt("r")) + "/sheet/loop.hypercase/"
@@ -254,7 +254,7 @@ func TestSectionsRefuses(t *testing.T) {
 			files: map[string]string{"testdata/notes/loop.txtar": sectionsArchive},
 			args:  []string{"sections", "testdata/notes/loop.txtar"},
 			code:  1,
-			want:  "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n",
+			want:  "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n",
 		},
 		{
 			name:  "a corpus no registry declares, read from below the corpus root",
@@ -262,15 +262,15 @@ func TestSectionsRefuses(t *testing.T) {
 			dir:   "testdata/sheet",
 			args:  []string{"sections", "../notes/loop.txtar"},
 			code:  1,
-			want:  "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of ../notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n",
+			want:  "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of ../notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n",
 		},
 		{
 			name:  "a member no update writes",
-			files: map[string]string{registry.DirOf("go", dirAt(".")) + "/sheet/loop.hypercase/out/format/outcome": "passed\n"},
+			files: map[string]string{registry.DirOf("go", dirAt(".")) + "/sheet/loop.hypercase/out/print/outcome": "passed\n"},
 			dir:   "testdata/sheet",
 			args:  []string{"sections", "loop.txtar"},
 			code:  1,
-			want:  "hypercase sections: ../hypercase/go/_top/sheet/loop.hypercase/out/format/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n",
+			want:  "hypercase sections: ../hypercase/go/_top/sheet/loop.hypercase/out/print/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n",
 		},
 		{
 			name:   "a corpus root no registry names",
@@ -328,7 +328,7 @@ func TestSectionsRefuses(t *testing.T) {
 // directory of the corpus given: sheet, or notes, which no registry
 // declares.
 func pathsFiles(corpus string) map[string]string {
-	reg := registry.Registry{Update: mUpdate, RootPackage: true, Types: []registry.Type{{
+	reg := registry.Registry{Update: mUpdate, RootPackage: true, Formats: []registry.Format{{
 		Dir: "sheet", Description: "A spreadsheet.",
 		Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"},
 	}}}
@@ -538,7 +538,7 @@ func TestReadersOnPaths(t *testing.T) {
 					p := filepath.Join(dir, "corp", "testdata", corpus, file)
 					want, notExist, lock := cond.want, cond.notExist, declared && !cond.before
 					if !declared && !cond.before {
-						want, notExist = "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.", false
+						want, notExist = "no registry of the corpus root corp declares the directory testdata/notes/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.", false
 					}
 					want = strings.NewReplacer("$C", corpus, "$P", p).Replace(want)
 					resolved, err := filepath.EvalSymlinks(g.Dir)

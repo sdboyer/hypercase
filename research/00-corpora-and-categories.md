@@ -5,7 +5,7 @@ use it. They are for reasoning about where it could go, and much of what
 follows is speculative. Where it is, it says so.
 
 The structure, in one paragraph:
-- Corpus types are input types, and lifts are functions between them that
+- Formats' types are input types, and lifts are functions between them that
   can fail; the type a lift produces is the stage it reaches. Tests are
   the lifts and suites; a suite observes what a lift produces.
 - An input and a test name a base case, which has no result. A hypercase
@@ -26,7 +26,7 @@ The structure, in one paragraph:
 | hypercase | ML data and evaluation practice |
 |---|---|
 | a corpus of inputs | a dataset or benchmark |
-| a corpus type | a schema or modality |
+| a format | a schema or modality |
 | a test | the function under evaluation: a model, or a pipeline stage |
 | the matrix of outcomes | an evaluation matrix: models × items |
 | a property, an input's polarity | a data slice, or an attribute |
@@ -122,7 +122,7 @@ This part is all speculative. It offers a precise vocabulary, not a claim
 that the implementation needs one.
 
 **Types and lifts.**
-- Corpus types and stages are objects.
+- Formats' types and stages are objects.
 - A lift can fail, so it is a Kleisli arrow `A → E + B` for the error monad
   `E + –`.
 - Lifts compose by Kleisli composition.

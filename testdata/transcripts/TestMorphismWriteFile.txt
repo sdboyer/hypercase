@@ -1,11 +1,11 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on both
@@ -15,20 +15,20 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         resolve ran on fine
         evaluate's probe ran
         evaluate ran on fine
-        format's probe ran
-        format ran on fine
+        print's probe ran
+        print ran on fine
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- PASS: TestCorpus
@@ -36,38 +36,38 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- PASS: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
-            --- PASS: TestCorpus/script/fine/format
             --- PASS: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/print
             --- PASS: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 PASS
 $ edit testdata/script/fine.txtar  # parse writes a rendering
 $ go test  # ladder
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
@@ -75,7 +75,7 @@ $ go test  # ladder
         Declare it in parse's Outputs, with a description, or fix the code. An update writes nothing for this hypercase.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
@@ -85,20 +85,20 @@ $ go test  # ladder
         resolve ran on fine
         evaluate's probe ran
         evaluate ran on fine
-        format's probe ran
-        format ran on fine
+        print's probe ran
+        print ran on fine
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- FAIL: TestCorpus
@@ -106,43 +106,43 @@ $ go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- FAIL: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
-            --- PASS: TestCorpus/script/fine/format
             --- FAIL: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/print
             --- PASS: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-writes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on both
@@ -152,20 +152,20 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-writes
         resolve ran on fine
         evaluate's probe ran
         evaluate ran on fine
-        format's probe ran
-        format ran on fine
+        print's probe ran
+        print ran on fine
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- PASS: TestCorpus
@@ -173,41 +173,41 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-writes
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- PASS: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
-            --- PASS: TestCorpus/script/fine/format
             --- PASS: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/print
             --- PASS: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 PASS
 $ go test  # ladder-writes
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
@@ -217,20 +217,20 @@ $ go test  # ladder-writes
         resolve ran on fine
         evaluate's probe ran
         evaluate ran on fine
-        format's probe ran
-        format ran on fine
+        print's probe ran
+        print ran on fine
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- PASS: TestCorpus
@@ -238,38 +238,38 @@ $ go test  # ladder-writes
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- PASS: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
-            --- PASS: TestCorpus/script/fine/format
             --- PASS: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/print
             --- PASS: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 PASS
 $ edit testdata/script/fine.txtar  # parse writes another rendering
 $ go test  # ladder-writes
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/fine: A script every test reads, on which no morphism errs.
         parse: Parses the script, as its parse/ tree says.
@@ -279,7 +279,7 @@ $ go test  # ladder-writes
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
@@ -289,20 +289,20 @@ $ go test  # ladder-writes
         resolve ran on fine
         evaluate's probe ran
         evaluate ran on fine
-        format's probe ran
-        format ran on fine
+        print's probe ran
+        print ran on fine
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- FAIL: TestCorpus
@@ -310,32 +310,32 @@ $ go test  # ladder-writes
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- FAIL: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
-            --- PASS: TestCorpus/script/fine/format
             --- FAIL: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/print
             --- PASS: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 FAIL
 [exit 1]

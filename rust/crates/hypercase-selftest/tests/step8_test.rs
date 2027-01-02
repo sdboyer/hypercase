@@ -1258,12 +1258,12 @@ fn test_checks() {
         s.same("testdata/hypercase/rust/_top/checks/hypercases.txt", &findings);
         s.restore_merged(TWICE, &settled, "remove the section");
 
-        // The hypercases of a perturbation no corpus type lists are a stale entry
+        // The hypercases of a perturbation no format lists are a stale entry
         // of the harness directory they are in: no check reads them, a normal
         // run fails on the entry, and an update deletes it.
         s.edit(
             TWICE,
-            "leave the hypercases of a perturbation no corpus type lists",
+            "leave the hypercases of a perturbation no format lists",
             insert(
                 "perturbation/gone/rust/out/echo/rust/outcome",
                 "passed\n",
@@ -1273,7 +1273,7 @@ fn test_checks() {
         let r = s.normal("tr-checks", &[]);
         s.fails(
             &r,
-            &["testdata/hypercase/rust/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation gone."],
+            &["testdata/hypercase/rust/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the format of testdata/script/ lists no perturbation gone."],
         );
         s.lacks(
             &r,
@@ -1585,27 +1585,27 @@ fn path(corpus: &str, morphisms: &[&str]) -> registry::Path {
 }
 
 /// A hypercase carries the path of morphisms its test's input passes through
-/// from the hypercase's corpus type, nearest the test first, and none for a test
-/// that consumes its corpus type. The update records a test's path from
+/// from the hypercase's format, nearest the test first, and none for a test
+/// that consumes its format. The update records a test's path from
 /// each of its corpora in its registry entry, which a normal run compares
 /// like a golden, and a check reads the path there, as the registry commits
-/// it. So a test over two corpus types has a path from each, and each of
-/// its hypercases the one from the hypercase's corpus type. No check sees a path
+/// it. So a test over two formats has a path from each, and each of
+/// its hypercases the one from the hypercase's format. No check sees a path
 /// another changed.
 #[test]
 fn test_check_paths() {
     run("TestCheckPaths", || {
-        let mut s = sandbox("TestCheckPaths", "two-types");
-        let r = s.update("two-types-paths", &[]);
+        let mut s = sandbox("TestCheckPaths", "two-formats");
+        let r = s.update("two-formats-paths", &[]);
         s.passes(&r);
-        let r = s.normal("two-types-paths", &[]);
+        let r = s.normal("two-formats-paths", &[]);
         s.passes(&r);
         let (reg, findings) = (
             "testdata/hypercase/rust/_top/registry.json",
             "testdata/hypercase/rust/_top/checks/paths.txt",
         );
         s.cat(findings);
-        let want = "grid format/rust: through grid-parse/rust\ngrid grid-parse/rust: through no morphism\nscript format/rust: through parse/rust\nscript parse/rust: through no morphism\n";
+        let want = "grid grid-parse/rust: through no morphism\ngrid print/rust: through grid-parse/rust\nscript parse/rust: through no morphism\nscript print/rust: through parse/rust\n";
         let got = text(s.read(findings));
         if got != want {
             s.error(format!("the hypercases' paths are\n{got}\nwant\n{want}"));
@@ -1618,7 +1618,7 @@ fn test_check_paths() {
             reg,
             &[
                 (
-                    "suite format",
+                    "suite print",
                     vec![path("grid", &["grid-parse"]), path("script", &["parse"])],
                 ),
                 ("morphism grid-parse", vec![path("grid", &[])]),
@@ -1628,33 +1628,33 @@ fn test_check_paths() {
 
         // A path the registry records by hand fails a normal run, which
         // compares the registry like a golden, and the check reads it:
-        // format's hypercases of a script are built through grid-parse, which has
+        // print's hypercases of a script are built through grid-parse, which has
         // none.
         let clean = s.read(reg);
         let mut g = registry::parse(&clean).unwrap_or_else(|e| panic!("{reg}: {e}"));
-        let format = g
+        let print = g
             .suites
             .iter_mut()
-            .find(|c| c.name == "format")
-            .expect("the suite format");
-        format.paths[1].morphisms = vec!["grid-parse".to_owned()];
+            .find(|c| c.name == "print")
+            .expect("the suite print");
+        print.paths[1].morphisms = vec!["grid-parse".to_owned()];
         s.write(
             reg,
             &g.marshal(),
-            "record format's path from script as grid-parse's, by hand",
+            "record print's path from script as grid-parse's, by hand",
         );
-        let r = s.normal("two-types-paths", &[]);
+        let r = s.normal("two-formats-paths", &[]);
         s.fails(
             &r,
             &[
                 "testdata/hypercase/rust/_top/registry.json differs from what the package registers (-committed +registered):",
                 "-             \"grid-parse\"\n+             \"parse\"",
                 "testdata/hypercase/rust/_top/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
-                "- script format/rust: through parse/rust\n+ script format/rust: grid-parse/rust has no hypercase of script/a\n+ script format/rust: through grid-parse/rust",
+                "- script print/rust: through parse/rust\n+ script print/rust: grid-parse/rust has no hypercase of script/a\n+ script print/rust: through grid-parse/rust",
             ],
         );
         s.write(reg, &clean, "restore it");
-        let r = s.normal("two-types-paths", &[]);
+        let r = s.normal("two-formats-paths", &[]);
         s.passes(&r);
         s.done();
     });
@@ -1691,7 +1691,7 @@ fn test_check_path_gaps() {
                 &format!("a script whose hypercases of {both} a gap marks, and whose tests fail on it"),
             );
         };
-        for c in ["parse", "resolve", "evaluate", "format", "calc"] {
+        for c in ["parse", "resolve", "evaluate", "print", "calc"] {
             gapped(&mut s, &format!("gapped-{c}"), &[c]);
         }
         gapped(&mut s, "gapped-both", &["parse", "resolve"]);
@@ -1705,8 +1705,8 @@ fn test_check_path_gaps() {
             script/gapped-both: left out, built through the known gaps of resolve/rust, parse/rust\n\
             script/gapped-calc: shown\n\
             script/gapped-evaluate: left out, a known gap\n\
-            script/gapped-format: shown\n\
             script/gapped-parse: left out, built through the known gaps of parse/rust\n\
+            script/gapped-print: shown\n\
             script/gapped-resolve: left out, built through the known gaps of resolve/rust\n\
             script/noisy: shown\n";
         let got = text(s.read(findings));

@@ -539,8 +539,8 @@ b1 is twice a1
 
 /// TestVariantRootCheck: the root-package check reads each variant's
 /// description, flaws and gaps. A variant's files that no update of the
-/// package writes, of a test it doesn't own or a perturbation its corpus
-/// type doesn't list, are stale entries of its harness directory.
+/// package writes, of a test it doesn't own or a perturbation its format
+/// doesn't list, are stale entries of its harness directory.
 #[test]
 fn test_variant_root_check() {
     run("TestVariantRootCheck", || {
@@ -555,7 +555,7 @@ fn test_variant_root_check() {
                 insert("variant/more/flaws", "loopy\n", "variant/more/out/")(a);
                 insert(
                     "variant/more/gaps",
-                    "format/rust b1 prints wrongly. Waits on sheets#3.\n",
+                    "print/rust b1 prints wrongly. Waits on sheets#3.\n",
                     "variant/more/out/",
                 )(a);
                 insert("gaps", "perturbation/nope/rust echo/rust Waits on sheets#4.\n", "out/")(a);
@@ -570,10 +570,10 @@ fn test_variant_root_check() {
             &[
                 "testdata/script/twice.txtar: variant/blank/about: the variant has no description: its about section is missing or empty\nWrite each variant's description, in prose, in its about section.",
                 "testdata/script/twice.txtar: variant/more/flaws states loopy, and no registry under the workspace-root corpus lists a flaw of that name.",
-                "testdata/script/twice.txtar: variant/more/gaps, line 1, names format/rust, and no rust registry has a test named format over the corpus script.",
-                "testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/rust, and no corpus type of testdata/script/ in a rust registry lists a perturbation named nope.\nList the perturbation, or remove the line.",
+                "testdata/script/twice.txtar: variant/more/gaps, line 1, names print/rust, and no rust registry has a test named print over the corpus script.",
+                "testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/rust, and no format of testdata/script/ in a rust registry lists a perturbation named nope.\nList the perturbation, or remove the line.",
                 "testdata/hypercase/rust/_top/script/twice.hypercase/variant/more/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
-                "testdata/hypercase/rust/_top/script/twice.hypercase/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation nope.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
+                "testdata/hypercase/rust/_top/script/twice.hypercase/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the format of testdata/script/ lists no perturbation nope.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it.",
             ],
         );
         s.done();
@@ -2237,7 +2237,7 @@ fn test_perturbation_owner_untested() {
 }
 
 /// TestPerturbationListedUntested: of a perturbation that only packages
-/// with no tests/*.rs file list, in their corpus types, the run refuses
+/// with no tests/*.rs file list, in their formats, the run refuses
 /// those packages' registries, as it does those of packages that only use
 /// a morphism, and reports nothing beyond.
 #[test]
@@ -2245,7 +2245,7 @@ fn test_perturbation_listed_untested() {
     run("TestPerturbationListedUntested", || {
         let mut s = sandbox("TestPerturbationListedUntested", "perturbations");
         s.write_package_tests("b", "a package b over the corpus");
-        // The root package registers no corpus type, and b lists upper and
+        // The root package registers no format, and b lists upper and
         // looped, and owns neither.
         let r = s.update("root-only", &[]);
         s.passes(&r);
@@ -2319,7 +2319,7 @@ fn test_perturbation_owner_dropped() {
 }
 
 /// TestPerturbationOwners: a perturbation no package owns, or two own, and
-/// a corpus type two packages list differently, are registries that
+/// a format two packages list differently, are registries that
 /// disagree, which fails the normal run.
 #[test]
 fn test_perturbation_owners() {
@@ -2336,7 +2336,7 @@ fn test_perturbation_owners() {
             &[
                 &disagree(
                     "the perturbation looped/rust, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.",
-                    "Give it to hypercase.Own in one package that registers its corpus type.",
+                    "Give it to hypercase.Own in one package that registers its format.",
                 ),
                 "the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package",
             ],
@@ -2358,7 +2358,7 @@ fn test_perturbation_owners() {
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &[&format!("the registries of the workspace-root corpus disagree: the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")],
+            &[&format!("the registries of the workspace-root corpus disagree: the corpus directory script has two different formats:\n  . in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")],
         );
         s.done();
     });
@@ -2457,11 +2457,11 @@ fn test_perturbation_refusals() {
             ),
             (
                 "tr-two-names",
-                format!("hypercase: the corpus type {SCRIPT_TYPE} lists two perturbations named looped. Perturbation names are unique per corpus type; rename one."),
+                format!("hypercase: the format {SCRIPT_TYPE} lists two perturbations named looped. Perturbation names are unique per format; rename one."),
             ),
             (
                 "tr-no-jenny",
-                format!("hypercase: the perturbation looped, of the corpus type {SCRIPT_TYPE}, has no Jenny. Give it the jenny that makes its variant's input view from the base's."),
+                format!("hypercase: the perturbation looped, of the format {SCRIPT_TYPE}, has no Jenny. Give it the jenny that makes its variant's input view from the base's."),
             ),
             (
                 "tr-gives-keeps",
@@ -2499,43 +2499,43 @@ fn test_perturbation_relations() {
             (
                 "tr-own-unlisted",
                 format!(
-                    "the package owns the perturbation upper, and the corpus type {SCRIPT_TYPE} lists no perturbation of that name.\nList the perturbation in the type's Perturbations, or remove it from hypercase.Own."
+                    "the package owns the perturbation upper, and the format {SCRIPT_TYPE} lists no perturbation of that name.\nList the perturbation in the format's Perturbations, or remove it from hypercase.Own."
                 ),
             ),
             (
                 "tr-own-no-type",
                 format!(
-                    "the package owns the perturbation looped, of the corpus type {SCRIPT_TYPE}, and registers no such corpus type.\nRegister the corpus type, which lists the perturbation in its Perturbations."
+                    "the package owns the perturbation looped, of the format {SCRIPT_TYPE}, and registers no such format.\nRegister the format, which lists the perturbation in its Perturbations."
                 ),
             ),
             (
                 "tr-own-differs",
                 format!(
-                    "the package owns a perturbation named looped that differs from the one the corpus type {SCRIPT_TYPE} lists.\nOwn the declaration the type lists: declare the perturbation once, and use that declaration in both places."
+                    "the package owns a perturbation named looped that differs from the one the format {SCRIPT_TYPE} lists.\nOwn the declaration the format lists: declare the perturbation once, and use that declaration in both places."
                 ),
             ),
             (
                 "tr-unregistered-gives",
                 format!(
-                    "the perturbation looped, of the corpus type {SCRIPT_TYPE}, gives circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from looped's Gives."
+                    "the perturbation looped, of the format {SCRIPT_TYPE}, gives circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from looped's Gives."
                 ),
             ),
             (
                 "tr-unregistered-keeps",
                 format!(
-                    "the perturbation upper, of the corpus type {SCRIPT_TYPE}, keeps circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from upper's Keeps."
+                    "the perturbation upper, of the format {SCRIPT_TYPE}, keeps circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from upper's Keeps."
                 ),
             ),
             (
                 "tr-other-description",
                 format!(
-                    "the perturbation upper, of the corpus type {SCRIPT_TYPE}, keeps a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in upper's Keeps."
+                    "the perturbation upper, of the format {SCRIPT_TYPE}, keeps a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in upper's Keeps."
                 ),
             ),
             (
                 "tr-other-gives",
                 format!(
-                    "the perturbation looped, of the corpus type {SCRIPT_TYPE}, gives a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in looped's Gives."
+                    "the perturbation looped, of the format {SCRIPT_TYPE}, gives a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in looped's Gives."
                 ),
             ),
         ] {
@@ -2548,7 +2548,7 @@ fn test_perturbation_relations() {
         let r = s.normal("tr-no-description", &[]);
         s.fails(
         &r,
-        &[&format!("the perturbation looped, of the corpus type {SCRIPT_TYPE}, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.")],
+        &[&format!("the perturbation looped, of the format {SCRIPT_TYPE}, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.")],
     );
         s.result(
             &r,

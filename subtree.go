@@ -227,7 +227,7 @@ func (w written) stale(m archive.Member) (entry, why string) {
 	case archive.Perturbation:
 		switch {
 		case !w.listed[in.Name()]:
-			return prefix, fmt.Sprintf("the corpus type of %s lists no perturbation %s", w.shown, in.Name())
+			return prefix, fmt.Sprintf("the format of %s lists no perturbation %s", w.shown, in.Name())
 		case m.Top() == archive.In && !w.perturbs[in.Name()]:
 			return prefix + archive.In + "/", fmt.Sprintf("the package doesn't own the perturbation %s, so its update writes none of its variants' inputs", in.Name())
 		case (m.Top() == archive.Delete || m.Top() == archive.Declined) && !w.perturbs[in.Name()]:
@@ -423,7 +423,7 @@ func (r *runner) staleFiles(t *testing.T, read map[*plan][]readArchive) {
 		case corpora[name] == nil && slices.ContainsFunc(r.plans, func(p *plan) bool { return p.root.dir == name }):
 			stale = append(stale, staleEntry{name + "/", fmt.Sprintf("none of the package's tests and hypotheses, and none of the perturbations it owns, reads %s/", r.root.Corpus(name)), ""})
 		case corpora[name] == nil:
-			stale = append(stale, staleEntry{name + "/", fmt.Sprintf("the package registers no corpus type of %s/", r.root.Corpus(name)), ""})
+			stale = append(stale, staleEntry{name + "/", fmt.Sprintf("the package registers no format of %s/", r.root.Corpus(name)), ""})
 		default:
 			s, u, m, tp, errs := r.staleArchives(dir, corpora[name], read[corpora[name]])
 			for _, err := range errs {

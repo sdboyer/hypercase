@@ -6,7 +6,7 @@
 //! refers to other cells: c/A1 with the text =B1*2 refers to B1. parse
 //! reads the cells, resolve refuses a sheet with a cycle or a reference to
 //! a missing cell, evaluate prints the cells of a sheet resolve accepts,
-//! and format prints the formulas. looped makes a variant whose first
+//! and print prints the formulas. looped makes a variant whose first
 //! formula refers to its own cell. Each break is a registration whose code
 //! differs, as a change to the code under test would.
 
@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
 use hypercase::decl::{
-    CorpusType, CorpusView, Inputs, Output, Perturbation, Project, Property, Type, UpdateVar,
+    Format, FormatType, FormatView, Inputs, Output, Perturbation, Project, Property, UpdateVar,
 };
 use hypercase::{
     Hypothesis, Item, Morphism, Polarity, Predicate, Prediction, RawSuite, Registration, Suite,
@@ -25,16 +25,16 @@ use hypercase::{
 use jenny::Files;
 use jenny::fs::Fs;
 
-use super::morphisms::grid_type;
+use super::morphisms::grid_format;
 use super::outcomes::steered_check;
 use super::{FIXTURE_UPDATE, Registered, with_name};
 use crate::{own, register};
 
-/// The corpus type of testdata/cells/. Go: Cells.
-pub struct Cells(CorpusView);
+/// The format of testdata/cells/. Go: Cells.
+pub struct Cells(FormatView);
 
-impl CorpusType for Cells {
-    fn from_view(view: CorpusView) -> Cells {
+impl FormatType for Cells {
+    fn from_view(view: FormatView) -> Cells {
         Cells(view)
     }
 
@@ -128,7 +128,7 @@ pub struct HypBreaks {
     /// parse reads a reference that a * follows as a number, so it refers
     /// to nothing.
     pub drop_products: bool,
-    /// format's probe says no to a sheet whose first formula refers only
+    /// print's probe says no to a sheet whose first formula refers only
     /// to its own cell.
     pub skip_self_ref: bool,
     /// The predicate fails on a sheet with a cycle.
@@ -304,10 +304,10 @@ fn hyp_formulas(p: &HypParsed) -> Vec<&str> {
         .collect()
 }
 
-/// Go: hypFormat.
-pub fn hyp_format(b: HypBreaks) -> Suite<HypParsed> {
+/// Go: hypPrint.
+pub fn hyp_print(b: HypBreaks) -> Suite<HypParsed> {
     Suite {
-        name: Name::new("format"),
+        name: Name::new("print"),
         description: "Prints each formula of the sheet.".to_owned(),
         probe: Some(Arc::new(move |p: &HypParsed| {
             let fs = hyp_formulas(p);
@@ -378,9 +378,9 @@ fn hyp_first_formula(base: &Cells) -> Option<String> {
     })
 }
 
-/// Go: cellsType.
-pub fn cells_type() -> Type<Cells> {
-    Type {
+/// Go: cellsFormat.
+pub fn cells_format() -> Format<Cells> {
+    Format {
         dir: Name::new("cells"),
         description: "A small sheet: one file per cell under in/c/, holding a number or a formula."
             .to_owned(),
@@ -424,13 +424,13 @@ fn prediction(test: &'static str, p: &str, anti_p: &str, same_outcome: bool) -> 
 
 /// What circular predicts: resolve refuses a sheet with a cycle with S201
 /// and accepts one without, evaluate is stopped at resolve on a sheet with
-/// a cycle, and format's outcome is the same over each pair. Go:
+/// a cycle, and print's outcome is the same over each pair. Go:
 /// hypPredictions.
 pub fn hyp_predictions() -> Vec<Prediction> {
     vec![
         prediction("resolve", "passed; codes S201", "passed", false),
         prediction("evaluate", "stopped resolve", "", false),
-        prediction("format", "", "", true),
+        prediction("print", "", "", true),
     ]
 }
 
@@ -438,7 +438,7 @@ pub fn hyp_predictions() -> Vec<Prediction> {
 pub fn hyp_circular_hypothesis(b: HypBreaks) -> Hypothesis {
     Hypothesis {
         name: Name::new("circular"),
-        description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.".to_owned(),
+        description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and print's outcome doesn't depend on whether a sheet has one.".to_owned(),
         property: hyp_circular(),
         predicate: Some(hyp_predicate(b).into()),
         predictions: hyp_predictions(),
@@ -550,7 +550,7 @@ fn owned(b: HypBreaks) -> hypercase::RegisterOption {
         hyp_parse(b),
         hyp_resolve(b),
         hyp_evaluate(),
-        hyp_format(b),
+        hyp_print(b),
         hyp_looped()
     ]
 }
@@ -567,16 +567,16 @@ fn hypotheses(b: HypBreaks, hs: Vec<Item>) -> Registration {
         hyp_project(),
         root_package(),
         hyp_circular(),
-        cells_type(),
+        cells_format(),
         owned(b)
     ];
     r.register(hs);
     r
 }
 
-/// The corpus type with looped's jenny failing on every base, and that
+/// The format with looped's jenny failing on every base, and that
 /// looped. Go: loopedFails.
-fn looped_fails() -> (Type<Cells>, Perturbation<Cells>) {
+fn looped_fails() -> (Format<Cells>, Perturbation<Cells>) {
     let failing = || Perturbation {
         jenny: jenny::r#for::<Cells>([])
             .new("looped", |_: &Cells| -> Result<Files, jenny::Error> {
@@ -584,7 +584,7 @@ fn looped_fails() -> (Type<Cells>, Perturbation<Cells>) {
             }),
         ..hyp_looped()
     };
-    let mut ty = cells_type();
+    let mut ty = cells_format();
     ty.perturbations = vec![failing()];
     (ty, failing())
 }
@@ -614,15 +614,15 @@ fn loops(predicate: Option<Predicate<HypParsed>>) -> Hypothesis {
     }
 }
 
-/// What ./b registers: the property, the corpus type, parse, used, and
-/// format, as show, owned, with the items given.
-fn below(property: Property, ty: Type<Cells>, more: Vec<Item>) -> Registration {
+/// What ./b registers: the property, the format, parse, used, and
+/// print, as show, owned, with the items given.
+fn below(property: Property, ty: Format<Cells>, more: Vec<Item>) -> Registration {
     let mut r = register![
         hyp_project(),
         property,
         ty,
         r#use([hyp_parse(HypBreaks::default()).into()]),
-        own![with_name(hyp_format(HypBreaks::default()), "show")]
+        own![with_name(hyp_print(HypBreaks::default()), "show")]
     ];
     r.register(more);
     r
@@ -680,7 +680,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         };
         hypotheses(HypBreaks::default(), vec![h.into()])
     }),
-    // A predicate over the corpus type follows no morphism.
+    // A predicate over the format follows no morphism.
     ("hyp-predicate-cells", || {
         let p = Predicate {
             description: "As circular's predicate, from the references in the cells' text."
@@ -735,7 +735,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
                 hyp_parse(b),
                 hyp_resolve(b),
                 hyp_evaluate(),
-                hyp_format(b),
+                hyp_print(b),
                 failing
             ],
             hyp_circular_hypothesis(b),
@@ -748,12 +748,12 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     // tests.
     ("hyp-unsettled", || unsettled_hypotheses(Vec::new())),
     // The same, and first-row-empty, which predicts show and classifies no
-    // input, since no input states first-row-empty, and the corpus type of
+    // input, since no input states first-row-empty, and the format of
     // testdata/grid/, which no test runs over, so that its archives are
     // inputs of no hypercase.
     ("hyp-unsettled-none", || {
         unsettled_hypotheses(vec![
-            grid_type().into(),
+            grid_format().into(),
             hyp_first_row_empty().into(),
             hypothesis(
                 "first-row-empty",
@@ -786,8 +786,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             vec![
                 with_predictions(vec![prediction(
                     "resolve",
-                    "stopped format",
-                    "stopped format",
+                    "stopped print",
+                    "stopped print",
                     false,
                 )])
                 .into(),
@@ -801,7 +801,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             vec![
                 with_predictions(vec![
                     prediction("calc", "passed", "", false),
-                    prediction("resolve", "stopped format", "", false),
+                    prediction("resolve", "stopped print", "", false),
                 ])
                 .into(),
             ],
@@ -833,13 +833,13 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             root_package(),
             hyp_circular(),
             hyp_first_row_empty(),
-            cells_type(),
+            cells_format(),
             owned(HypBreaks::default()),
             hypothesis(
                 "first-row-empty",
                 "Moving a sheet down changes no outcome.",
                 hyp_first_row_empty(),
-                vec![prediction("format", "", "", true)],
+                vec![prediction("print", "", "", true)],
             )
         ]
     }),
@@ -848,7 +848,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             hyp_project(),
             root_package(),
-            cells_type(),
+            cells_format(),
             owned(HypBreaks::default()),
             hyp_stated()
         ]
@@ -879,7 +879,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             hyp_project(),
             root_package(),
             bare,
-            cells_type(),
+            cells_format(),
             owned(HypBreaks::default()),
             h
         ]
@@ -960,7 +960,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             HypBreaks::default(),
             vec![
                 with_predictions(vec![prediction(
-                    "format",
+                    "print",
                     "passed",
                     "skipped no formulas",
                     true,
@@ -1002,7 +1002,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("hyp-b-predicate", || {
         below(
             hyp_circular(),
-            cells_type(),
+            cells_format(),
             vec![loops(Some(hyp_predicate(HypBreaks::default()))).into()],
         )
     }),
@@ -1026,17 +1026,17 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             property: other.clone(),
             ..loops(None)
         };
-        below(other, cells_type(), vec![h.into()])
+        below(other, cells_format(), vec![h.into()])
     }),
     // The same, with no predicate.
     ("hyp-b-stated", || {
-        below(hyp_circular(), cells_type(), vec![loops(None).into()])
+        below(hyp_circular(), cells_format(), vec![loops(None).into()])
     }),
     // The same, and count, over testdata/rows/.
     ("hyp-b-rows", || {
         below(
             hyp_circular(),
-            cells_type(),
+            cells_format(),
             vec![hyp_count().into(), loops(None).into()],
         )
     }),

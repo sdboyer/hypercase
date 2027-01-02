@@ -13,7 +13,7 @@ use super::{
 use crate::archive::TestId;
 use crate::internal::diff;
 use crate::internal::registry::{
-    self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type, TypeName, Update,
+    self, Format, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, TypeName, Update,
 };
 use crate::internal::root::top_dir;
 use crate::toolchain::LANG;
@@ -178,10 +178,10 @@ fn closing_at(name: &str, negative: &str) -> Snapshot {
             pattern: r"sheets#(\d+)".to_owned(),
             url: "https://example.com/sheets/issues/$1".to_owned(),
         }],
-        types: vec![Type {
+        formats: vec![Format {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
-            ..Type::default()
+            ..Format::default()
         }],
         suites: vec![Suite {
             name: "parse".to_owned(),
@@ -212,7 +212,7 @@ fn closing_at(name: &str, negative: &str) -> Snapshot {
     s
 }
 
-/// The corpus type of the sheet corpus, m.Sheet, as a Go registry records
+/// The format of the sheet corpus, m.Sheet, as a Go registry records
 /// it.
 fn m_sheet() -> TypeName {
     TypeName {
@@ -237,7 +237,7 @@ fn test_report_variant_gap() {
             pattern: r"sheets#(\d+)".to_owned(),
             url: "https://example.com/sheets/issues/$1".to_owned(),
         }],
-        types: vec![Type {
+        formats: vec![Format {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
             perturbations: vec![registry::Perturbation {
@@ -246,7 +246,7 @@ fn test_report_variant_gap() {
                 owned: true,
                 ..registry::Perturbation::default()
             }],
-            ..Type::default()
+            ..Format::default()
         }],
         ..Registry::default()
     };
@@ -399,11 +399,11 @@ fn test_describe_outputs_of_one_pattern() {
                     dir: top_dir(),
                     command: "M_UPDATE_GOLDEN=1 cargo test --workspace".to_owned(),
                 },
-                types: vec![Type {
+                formats: vec![Format {
                     dir: "sheet".to_owned(),
                     description: "A sheet.".to_owned(),
                     r#type: m_sheet(),
-                    ..Type::default()
+                    ..Format::default()
                 }],
                 suites: vec![Suite {
                     name: "parse".to_owned(),

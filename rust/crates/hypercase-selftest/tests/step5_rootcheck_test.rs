@@ -36,7 +36,7 @@ fn test_root_check_removed_suite_marked() {
         let r = s.run("b", "pkg-b-gone", false, &[]);
         s.fails(
             &r,
-            &["testdata/hypercase/rust/b/script/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it."],
+            &["testdata/hypercase/rust/b/script/ is left by an update, and no update of the package writes it any longer: the package registers no format of testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to delete it."],
         );
         let r = s.run("b", "pkg-b-gone", true, &[]);
         s.passes(&r);
@@ -134,7 +134,7 @@ fn test_root_check_flaw_entries() {
     });
 }
 
-/// Two registries whose entries of a corpus type or a flaw differ disagree,
+/// Two registries whose entries of a format or a flaw differ disagree,
 /// which fails a normal run, though the packages register one declaration,
 /// when one registry is stale, as after a hand edit. The fix says so, and
 /// names the update of each registry, which differ where one registry
@@ -164,11 +164,11 @@ fn test_root_check_stale_entries() {
         type Change = fn(&mut registry::Registry);
         let cases: [(&str, Change, String); 4] = [
             (
-                "the corpus type script's description",
-                |g| g.types[0].description = "Scripts.".to_owned(),
+                "the format script's description",
+                |g| g.formats[0].description = "Scripts.".to_owned(),
                 disagree(
                     &format!(
-                        "the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Scripts.\"\nAn archive's directory gives its type."
+                        "the corpus directory script has two different formats:\n  . in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Scripts.\"\nAn archive's directory gives its type."
                     ),
                     &format!(
                         "Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
@@ -293,7 +293,7 @@ fn test_root_check_archives() {
         );
         s.write(
             "testdata/script/loopy.txtar",
-            b"An input that states a flaw nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nformat/rust A1 prints as =6. Waits on sheets#8.\n",
+            b"An input that states a flaw nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nprint/rust A1 prints as =6. Waits on sheets#8.\n",
             "an input with a flaw and a gap nothing declares",
         );
         s.write(
@@ -329,9 +329,9 @@ fn test_root_check_archives() {
             &[
                 "testdata/script/nameless.txtar: the archive has no description",
                 "testdata/script/loopy.txtar: flaws states loopy, and no registry under the workspace-root corpus lists a flaw of that name.",
-                "testdata/script/loopy.txtar: gaps, line 1, names format/rust, and no rust registry has a test named format over the corpus script.",
+                "testdata/script/loopy.txtar: gaps, line 1, names print/rust, and no rust registry has a test named print over the corpus script.",
                 "testdata/script/typo.txtar has problems of form, so no test runs on it, and no update writes its files:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
-                "testdata/renamed/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.",
+                "testdata/renamed/ holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Format with that Dir, or move or delete the archives.",
                 "testdata/ holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.\nMove the archives into one, or delete them.",
             ],
         );
@@ -396,15 +396,15 @@ fn test_root_check_registries() {
         s.passes(&r);
         s.remove("b/tests/x.rs", "remove the excluded file");
         s.write_package_tests("b", "restore b's tests");
-        let later = registry::FORMAT + 1;
+        let later = registry::VERSION + 1;
         s.write(
             "testdata/hypercase/rust/b/registry.json",
-            format!("{{\n  \"format\": {later}\n}}\n").as_bytes(),
+            format!("{{\n  \"version\": {later}\n}}\n").as_bytes(),
             "a registry from a later hypercase",
         );
         let later_why = format!(
-            "it holds format {later}, and this hypercase reads format {}.\n",
-            registry::FORMAT
+            "it records version {later}, and this hypercase reads version {}.\n",
+            registry::VERSION
         );
         let other = format!(
             "testdata/hypercase/rust/b/registry.json can't be read: {later_why}Run the update of the rust package in b to write it."
@@ -412,10 +412,10 @@ fn test_root_check_registries() {
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[&other]);
         let own = "testdata/hypercase/rust/_top/registry.json";
-        let format = |n: i64| format!("\"format\": {n},");
+        let version = |n: i64| format!("\"version\": {n},");
         let data = String::from_utf8(s.read(own)).unwrap().replacen(
-            &format(registry::FORMAT),
-            &format(later),
+            &version(registry::VERSION),
+            &version(later),
             1,
         );
         s.write(
@@ -510,14 +510,14 @@ fn test_root_check_other_roots() {
 }
 
 /// A registry of another corpus root is in the repository's one directory
-/// of registries, which every reader reads whole, so one in a format this
+/// of registries, which every reader reads whole, so one in a version this
 /// hypercase doesn't read, an older one or a newer one, fails the normal
 /// run over the workspace-root corpus as one of its own would, and names the
 /// update that writes it, sib's.
 #[test]
-fn test_root_check_other_roots_format() {
-    run("TestRootCheckOtherRootsFormat", || {
-        let mut s = sandbox("TestRootCheckOtherRootsFormat", "shared");
+fn test_root_check_other_roots_version() {
+    run("TestRootCheckOtherRootsVersion", || {
+        let mut s = sandbox("TestRootCheckOtherRootsVersion", "shared");
         s.write_package_tests("sib", "a package over the corpus root sib");
         s.write(
             "sib/README",
@@ -525,31 +525,31 @@ fn test_root_check_other_roots_format() {
             "the corpus root sib",
         );
         let later = format!(
-            "{{\"format\": {}, \"corpusRoot\": \"sib\", \"a field of a later hypercase\": {{}}}}\n",
-            registry::FORMAT + 1
+            "{{\"version\": {}, \"corpusRoot\": \"sib\", \"a field of a later hypercase\": {{}}}}\n",
+            registry::VERSION + 1
         );
         let cases = [
             (
-                "its registry, in format 1",
+                "its registry, in version 1",
                 1,
                 concat!(
-                    r#"{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true, "flaws": [],"#,
+                    r#"{"version": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true, "flaws": [],"#,
                     r#" "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "judged": []}]}"#,
                     "\n"
                 )
                 .to_owned(),
             ),
-            ("its registry, from a later hypercase", registry::FORMAT + 1, later),
+            ("its registry, from a later hypercase", registry::VERSION + 1, later),
         ];
-        for (why, format, data) in cases {
+        for (why, version, data) in cases {
             s.write(
                 "testdata/hypercase/rust/sib/registry.json",
                 data.as_bytes(),
                 why,
             );
             let want = format!(
-                "testdata/hypercase/rust/sib/registry.json can't be read: it holds format {format}, and this hypercase reads format {}.\nRun the update of the rust package in sib to write it.",
-                registry::FORMAT
+                "testdata/hypercase/rust/sib/registry.json can't be read: it records version {version}, and this hypercase reads version {}.\nRun the update of the rust package in sib to write it.",
+                registry::VERSION
             );
             let r = s.normal("pkg-a", &[]);
             s.fails(&r, &[&want]);

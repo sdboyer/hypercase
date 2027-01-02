@@ -19,7 +19,7 @@ fn registration() -> Registration {
         step07::malformed().into(),
         step07::circular().into(),
         step07::dangling().into(),
-        step07::sheet_type().into(),
+        step07::sheet_format().into(),
         hypercase::own([
             step07::parse().into(),
             step07::resolve().into(),

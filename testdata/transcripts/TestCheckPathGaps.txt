@@ -1,17 +1,17 @@
 $ edit testdata/script/gapped-parse.txtar  # a script whose hypercases of parse a gap marks, and whose tests fail on it
 $ edit testdata/script/gapped-resolve.txtar  # a script whose hypercases of resolve a gap marks, and whose tests fail on it
 $ edit testdata/script/gapped-evaluate.txtar  # a script whose hypercases of evaluate a gap marks, and whose tests fail on it
-$ edit testdata/script/gapped-format.txtar  # a script whose hypercases of format a gap marks, and whose tests fail on it
+$ edit testdata/script/gapped-print.txtar  # a script whose hypercases of print a gap marks, and whose tests fail on it
 $ edit testdata/script/gapped-calc.txtar  # a script whose hypercases of calc a gap marks, and whose tests fail on it
 $ edit testdata/script/gapped-both.txtar  # a script whose hypercases of parse and resolve a gap marks, and whose tests fail on it
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-page
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on both
@@ -21,62 +21,62 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-page
         resolve ran on fine
         evaluate's probe ran
         evaluate ran on fine
-        format's probe ran
-        format ran on fine
+        print's probe ran
+        print ran on fine
         calc ran on gapped-both
         parse ran on gapped-both
         resolve ran on gapped-both
         evaluate's probe ran
         evaluate ran on gapped-both
-        format's probe ran
-        format ran on gapped-both
+        print's probe ran
+        print ran on gapped-both
         calc ran on gapped-calc
         parse ran on gapped-calc
         resolve ran on gapped-calc
         evaluate's probe ran
         evaluate ran on gapped-calc
-        format's probe ran
-        format ran on gapped-calc
+        print's probe ran
+        print ran on gapped-calc
         calc ran on gapped-evaluate
         parse ran on gapped-evaluate
         resolve ran on gapped-evaluate
         evaluate's probe ran
         evaluate ran on gapped-evaluate
-        format's probe ran
-        format ran on gapped-evaluate
-        calc ran on gapped-format
-        parse ran on gapped-format
-        resolve ran on gapped-format
-        evaluate's probe ran
-        evaluate ran on gapped-format
-        format's probe ran
-        format ran on gapped-format
+        print's probe ran
+        print ran on gapped-evaluate
         calc ran on gapped-parse
         parse ran on gapped-parse
         resolve ran on gapped-parse
         evaluate's probe ran
         evaluate ran on gapped-parse
-        format's probe ran
-        format ran on gapped-parse
+        print's probe ran
+        print ran on gapped-parse
+        calc ran on gapped-print
+        parse ran on gapped-print
+        resolve ran on gapped-print
+        evaluate's probe ran
+        evaluate ran on gapped-print
+        print's probe ran
+        print ran on gapped-print
         calc ran on gapped-resolve
         parse ran on gapped-resolve
         resolve ran on gapped-resolve
         evaluate's probe ran
         evaluate ran on gapped-resolve
-        format's probe ran
-        format ran on gapped-resolve
+        print's probe ran
+        print ran on gapped-resolve
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- PASS: TestCorpus
@@ -84,79 +84,79 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-page
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- PASS: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
-            --- PASS: TestCorpus/script/fine/format
             --- PASS: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/print
             --- PASS: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/gapped-both
             --- PASS: TestCorpus/script/gapped-both/calc
             --- PASS: TestCorpus/script/gapped-both/evaluate
-            --- PASS: TestCorpus/script/gapped-both/format
             --- PASS: TestCorpus/script/gapped-both/parse
+            --- PASS: TestCorpus/script/gapped-both/print
             --- PASS: TestCorpus/script/gapped-both/resolve
         --- PASS: TestCorpus/script/gapped-calc
             --- PASS: TestCorpus/script/gapped-calc/calc
             --- PASS: TestCorpus/script/gapped-calc/evaluate
-            --- PASS: TestCorpus/script/gapped-calc/format
             --- PASS: TestCorpus/script/gapped-calc/parse
+            --- PASS: TestCorpus/script/gapped-calc/print
             --- PASS: TestCorpus/script/gapped-calc/resolve
         --- PASS: TestCorpus/script/gapped-evaluate
             --- PASS: TestCorpus/script/gapped-evaluate/calc
             --- PASS: TestCorpus/script/gapped-evaluate/evaluate
-            --- PASS: TestCorpus/script/gapped-evaluate/format
             --- PASS: TestCorpus/script/gapped-evaluate/parse
+            --- PASS: TestCorpus/script/gapped-evaluate/print
             --- PASS: TestCorpus/script/gapped-evaluate/resolve
-        --- PASS: TestCorpus/script/gapped-format
-            --- PASS: TestCorpus/script/gapped-format/calc
-            --- PASS: TestCorpus/script/gapped-format/evaluate
-            --- PASS: TestCorpus/script/gapped-format/format
-            --- PASS: TestCorpus/script/gapped-format/parse
-            --- PASS: TestCorpus/script/gapped-format/resolve
         --- PASS: TestCorpus/script/gapped-parse
             --- PASS: TestCorpus/script/gapped-parse/calc
             --- PASS: TestCorpus/script/gapped-parse/evaluate
-            --- PASS: TestCorpus/script/gapped-parse/format
             --- PASS: TestCorpus/script/gapped-parse/parse
+            --- PASS: TestCorpus/script/gapped-parse/print
             --- PASS: TestCorpus/script/gapped-parse/resolve
+        --- PASS: TestCorpus/script/gapped-print
+            --- PASS: TestCorpus/script/gapped-print/calc
+            --- PASS: TestCorpus/script/gapped-print/evaluate
+            --- PASS: TestCorpus/script/gapped-print/parse
+            --- PASS: TestCorpus/script/gapped-print/print
+            --- PASS: TestCorpus/script/gapped-print/resolve
         --- PASS: TestCorpus/script/gapped-resolve
             --- PASS: TestCorpus/script/gapped-resolve/calc
             --- PASS: TestCorpus/script/gapped-resolve/evaluate
-            --- PASS: TestCorpus/script/gapped-resolve/format
             --- PASS: TestCorpus/script/gapped-resolve/parse
+            --- PASS: TestCorpus/script/gapped-resolve/print
             --- PASS: TestCorpus/script/gapped-resolve/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/page
 PASS
 $ go test  # ladder-page
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
@@ -166,62 +166,62 @@ $ go test  # ladder-page
         resolve ran on fine
         evaluate's probe ran
         evaluate ran on fine
-        format's probe ran
-        format ran on fine
+        print's probe ran
+        print ran on fine
         calc ran on gapped-both
         parse ran on gapped-both
         resolve ran on gapped-both
         evaluate's probe ran
         evaluate ran on gapped-both
-        format's probe ran
-        format ran on gapped-both
+        print's probe ran
+        print ran on gapped-both
         calc ran on gapped-calc
         parse ran on gapped-calc
         resolve ran on gapped-calc
         evaluate's probe ran
         evaluate ran on gapped-calc
-        format's probe ran
-        format ran on gapped-calc
+        print's probe ran
+        print ran on gapped-calc
         calc ran on gapped-evaluate
         parse ran on gapped-evaluate
         resolve ran on gapped-evaluate
         evaluate's probe ran
         evaluate ran on gapped-evaluate
-        format's probe ran
-        format ran on gapped-evaluate
-        calc ran on gapped-format
-        parse ran on gapped-format
-        resolve ran on gapped-format
-        evaluate's probe ran
-        evaluate ran on gapped-format
-        format's probe ran
-        format ran on gapped-format
+        print's probe ran
+        print ran on gapped-evaluate
         calc ran on gapped-parse
         parse ran on gapped-parse
         resolve ran on gapped-parse
         evaluate's probe ran
         evaluate ran on gapped-parse
-        format's probe ran
-        format ran on gapped-parse
+        print's probe ran
+        print ran on gapped-parse
+        calc ran on gapped-print
+        parse ran on gapped-print
+        resolve ran on gapped-print
+        evaluate's probe ran
+        evaluate ran on gapped-print
+        print's probe ran
+        print ran on gapped-print
         calc ran on gapped-resolve
         parse ran on gapped-resolve
         resolve ran on gapped-resolve
         evaluate's probe ran
         evaluate ran on gapped-resolve
-        format's probe ran
-        format ran on gapped-resolve
+        print's probe ran
+        print ran on gapped-resolve
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- PASS: TestCorpus
@@ -229,68 +229,68 @@ $ go test  # ladder-page
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- PASS: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
-            --- PASS: TestCorpus/script/fine/format
             --- PASS: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/print
             --- PASS: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/gapped-both
             --- PASS: TestCorpus/script/gapped-both/calc
             --- PASS: TestCorpus/script/gapped-both/evaluate
-            --- PASS: TestCorpus/script/gapped-both/format
             --- PASS: TestCorpus/script/gapped-both/parse
+            --- PASS: TestCorpus/script/gapped-both/print
             --- PASS: TestCorpus/script/gapped-both/resolve
         --- PASS: TestCorpus/script/gapped-calc
             --- PASS: TestCorpus/script/gapped-calc/calc
             --- PASS: TestCorpus/script/gapped-calc/evaluate
-            --- PASS: TestCorpus/script/gapped-calc/format
             --- PASS: TestCorpus/script/gapped-calc/parse
+            --- PASS: TestCorpus/script/gapped-calc/print
             --- PASS: TestCorpus/script/gapped-calc/resolve
         --- PASS: TestCorpus/script/gapped-evaluate
             --- PASS: TestCorpus/script/gapped-evaluate/calc
             --- PASS: TestCorpus/script/gapped-evaluate/evaluate
-            --- PASS: TestCorpus/script/gapped-evaluate/format
             --- PASS: TestCorpus/script/gapped-evaluate/parse
+            --- PASS: TestCorpus/script/gapped-evaluate/print
             --- PASS: TestCorpus/script/gapped-evaluate/resolve
-        --- PASS: TestCorpus/script/gapped-format
-            --- PASS: TestCorpus/script/gapped-format/calc
-            --- PASS: TestCorpus/script/gapped-format/evaluate
-            --- PASS: TestCorpus/script/gapped-format/format
-            --- PASS: TestCorpus/script/gapped-format/parse
-            --- PASS: TestCorpus/script/gapped-format/resolve
         --- PASS: TestCorpus/script/gapped-parse
             --- PASS: TestCorpus/script/gapped-parse/calc
             --- PASS: TestCorpus/script/gapped-parse/evaluate
-            --- PASS: TestCorpus/script/gapped-parse/format
             --- PASS: TestCorpus/script/gapped-parse/parse
+            --- PASS: TestCorpus/script/gapped-parse/print
             --- PASS: TestCorpus/script/gapped-parse/resolve
+        --- PASS: TestCorpus/script/gapped-print
+            --- PASS: TestCorpus/script/gapped-print/calc
+            --- PASS: TestCorpus/script/gapped-print/evaluate
+            --- PASS: TestCorpus/script/gapped-print/parse
+            --- PASS: TestCorpus/script/gapped-print/print
+            --- PASS: TestCorpus/script/gapped-print/resolve
         --- PASS: TestCorpus/script/gapped-resolve
             --- PASS: TestCorpus/script/gapped-resolve/calc
             --- PASS: TestCorpus/script/gapped-resolve/evaluate
-            --- PASS: TestCorpus/script/gapped-resolve/format
             --- PASS: TestCorpus/script/gapped-resolve/parse
+            --- PASS: TestCorpus/script/gapped-resolve/print
             --- PASS: TestCorpus/script/gapped-resolve/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/page
@@ -300,7 +300,7 @@ script/fine: shown
 script/gapped-both: left out, built through the known gaps of resolve/go, parse/go
 script/gapped-calc: shown
 script/gapped-evaluate: left out, a known gap
-script/gapped-format: shown
 script/gapped-parse: left out, built through the known gaps of parse/go
+script/gapped-print: shown
 script/gapped-resolve: left out, built through the known gaps of resolve/go
 script/noisy: shown

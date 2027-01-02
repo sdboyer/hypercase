@@ -160,7 +160,7 @@ func TestGitInit(t *testing.T) {
 		t.Fatalf("git %s: %v\n%s", strings.Join(gitInit, " "), err, out)
 	}
 	if got := git(t, repo, "rev-parse", "--show-object-format"); got != "sha1\n" {
-		t.Errorf("the repository's object format is %q, not sha1", strings.TrimSpace(got))
+		t.Errorf("the repository's object print is %q, not sha1", strings.TrimSpace(got))
 	}
 }
 
@@ -288,7 +288,7 @@ func TestNotes(t *testing.T) {
 	const out = "--- FAIL: TestCorpus (0.02s)\n" +
 		"    evaluate_test.go:66: the registry differs:\n" +
 		"          {\n" +
-		"        -   \"format\": 14,\n" +
+		"        -   \"version\": 14,\n" +
 		"        Run the update.\n" +
 		"    --- FAIL: TestCorpus/sheet (0.00s)\n" +
 		"        --- FAIL: TestCorpus/sheet/loop (0.00s)\n" +
@@ -305,7 +305,7 @@ func TestNotes(t *testing.T) {
 		"FAIL\n"
 	const want = "the registry differs:\n" +
 		"      {\n" +
-		"    -   \"format\": 14,\n" +
+		"    -   \"version\": 14,\n" +
 		"    Run the update.\n" +
 		"sheet/loop: A loop.\n" +
 		"    evaluate: Evaluates.\n" +

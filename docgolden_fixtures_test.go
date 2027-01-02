@@ -490,13 +490,13 @@ func TestDocUpdateMode(t *testing.T) {
 }
 
 // docRegistry is the registry of the package walkthrough/s, over its own
-// directory as corpus root, which declares the corpus type sheet with the
+// directory as corpus root, which declares the format sheet with the
 // perturbation looped, which it owns, the value morphism parse, and the
 // suite evaluate, which parse's product reaches.
-const docRegistry = `{"format": 24, "corpusRoot": "walkthrough/s", "testFiles": ["[^._]*_test.go"],
+const docRegistry = `{"version": 25, "corpusRoot": "walkthrough/s", "testFiles": ["[^._]*_test.go"],
   "update": {"dir": ".", "command": "UPDATE=1 go test ./..."},
   "rootPackage": true, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [],
-  "types": [{"dir": "sheet", "description": "A sheet.", "type": {"spelling": "s.Sheet", "path": "example.com/s.Sheet"},
+  "formats": [{"dir": "sheet", "description": "A sheet.", "type": {"spelling": "s.Sheet", "path": "example.com/s.Sheet"},
     "perturbations": [{"name": "looped", "description": "A1 refers to itself.", "gives": [], "keeps": [], "probe": false, "owned": true}]}],
   "morphisms": [{"name": "parse", "description": "Parses the sheet.", "input": {"spelling": "s.Sheet", "path": "example.com/s.Sheet"},
     "product": {"spelling": "s.Parsed", "path": "example.com/s.Parsed"}, "owned": true, "file": false,
@@ -542,9 +542,9 @@ func TestDocGoldenSections(t *testing.T) {
 	}
 	checkDoc(t, root, false)
 
-	doc = "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/format/go/ -->\n```\n```\n"
+	doc = "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/print/go/ -->\n```\n```\n"
 	root = docFixture(t, docCorpusRootFiles(map[string]string{"doc.md": doc, "walkthrough/s/testdata/sheet/x.txtar": archive}))
-	checkDoc(t, root, false, "doc.md:1: walkthrough/s/testdata/sheet/x.txtar has no section out/format/go/")
+	checkDoc(t, root, false, "doc.md:1: walkthrough/s/testdata/sheet/x.txtar has no section out/print/go/")
 
 	doc = "<!-- sections: walkthrough/s/testdata/sheet/x.txtar in/ -->\n```\n```\n"
 	root = docFixture(t, docCorpusRootFiles(map[string]string{"doc.md": doc, "walkthrough/s/testdata/sheet/x.txtar": archive + "-- out/parse/go/outcome --\npassed\n"}))

@@ -10,7 +10,7 @@ use reporttest::{Edit, Step};
 /// what step 11 adds to the report: input lines, ranges alone, and
 /// findings. Two updates write the corpus root, for the toy as copied and
 /// for the change, as the normal run after them shows: the hypothesis
-/// circular predicts format's outcomes, which step12-format writes after
+/// circular predicts print's outcomes, which step12-print writes after
 /// step12 runs, so where the copy has none, as after a strip, its findings
 /// take the second. Go: step.
 fn step() -> Step {
@@ -24,7 +24,7 @@ fn step() -> Step {
             ":(glob)step12/**/tests/*.rs",
             ":(glob)step12/testdata/*/*.txtar",
         ],
-        packages: &["step12", "step12-cli", "step12-format"],
+        packages: &["step12", "step12-cli", "step12-print"],
         test: "corpus_test",
         updates: 2,
         prepare: Some(stale),
@@ -58,7 +58,7 @@ fn step() -> Step {
                 ..Edit::default()
             },
             Edit {
-                path: "testdata/hypercase/rust/step12~format/sheet/blank.hypercase",
+                path: "testdata/hypercase/rust/step12~print/sheet/blank.hypercase",
                 delete: true,
                 ..Edit::default()
             },

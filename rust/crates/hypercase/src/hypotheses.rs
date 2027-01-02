@@ -90,7 +90,7 @@ impl fmt::Display for Polarity {
 }
 
 /// Classifies inputs for a hypothesis's property from their values of the
-/// type `In`: a corpus type, or a type a morphism reaches, such as a
+/// type `In`: a format's type, or a type a morphism reaches, such as a
 /// parsed sheet. Its answer follows what the morphisms on its path made of
 /// the input, so each polarity it gives names those morphisms. Where
 /// the input stops before `In`, the predicate classifies nothing.
@@ -531,7 +531,7 @@ impl Runner {
                     };
                     if !c.input.is_base() {
                         input.base =
-                            HypercaseId::new(&c.r#type, &c.archive, &InputId::BASE, &TestId::ZERO)
+                            HypercaseId::new(&c.corpus, &c.archive, &InputId::BASE, &TestId::ZERO)
                                 .to_string();
                     }
                     for st in &c.stated {
@@ -545,7 +545,7 @@ impl Runner {
                     }
                     if h.predicate.is_some() {
                         for p in paths {
-                            if p.corpus == c.r#type {
+                            if p.corpus == c.corpus {
                                 input.path = p.morphisms.clone();
                                 match own_classified.and_then(|m| m.get(&name)) {
                                     Some(got) => input.pred = Some(got.clone()),
@@ -880,7 +880,7 @@ impl Runner {
             if !seen.insert(name.clone()) {
                 continue;
             }
-            if !paths.iter().any(|p| p.corpus == c.r#type) {
+            if !paths.iter().any(|p| p.corpus == c.corpus) {
                 continue;
             }
             if !ran.contains(&name) {
@@ -959,8 +959,8 @@ fn stated_text(p: Polarity, property: &str) -> String {
 
 /// The morphisms a predicate's answer followed, nearest the predicate
 /// first as a registry records them, in the order the morphisms run: "
-/// through import, then parse". It is "" for a predicate over its corpus
-/// type. Go: through.
+/// through import, then parse". It is "" for a predicate over its format.
+/// Go: through.
 fn through(morphisms: &[String]) -> String {
     if morphisms.is_empty() {
         return String::new();

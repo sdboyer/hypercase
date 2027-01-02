@@ -1,25 +1,25 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Compile-fail checks that, outside this crate, the guarded types can be
-//! made only through their choke points: a value of a corpus type only from
-//! a [`CorpusView`](crate::decl::CorpusView) hypercase made, a
+//! made only through their choke points: a value of a format's type only from
+//! a [`FormatView`](crate::decl::FormatView) hypercase made, a
 //! [`CheckedArchive`](crate::archive::CheckedArchive) only by
 //! [`Archive::check`](crate::archive::Archive::check), and a hypercase's failure
 //! only by `report`, from the hypercase's notes. Each snippet fails for that one
 //! reason.
 //!
-//! A CorpusView has no public constructor:
+//! A FormatView has no public constructor:
 //!
 //! ```compile_fail,E0451
 //! use hypercase::archive::View;
-//! use hypercase::decl::CorpusView;
-//! let v = CorpusView { view: View::default() };
+//! use hypercase::decl::FormatView;
+//! let v = FormatView { view: View::default() };
 //! ```
 //!
 //! nor a Default:
 //!
 //! ```compile_fail,E0277
-//! let v: hypercase::decl::CorpusView = Default::default();
+//! let v: hypercase::decl::FormatView = Default::default();
 //! ```
 //!
 //! A CheckedArchive has none either:

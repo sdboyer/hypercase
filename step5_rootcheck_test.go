@@ -23,7 +23,7 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	s := newSandbox(t, "shared")
 	s.edit(twice, "a gap marks shout's hypercase", set("gaps", "shout/go Prints A1 as SIX. Waits on sheets#15.\n"))
 	s.note("b's code drops shout")
-	s.fails(s.run("b", "pkg-b-gone", false), "testdata/hypercase/go/b/script/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.")
+	s.fails(s.run("b", "pkg-b-gone", false), "testdata/hypercase/go/b/script/ is left by an update, and no update of the package writes it any longer: the package registers no format of testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.")
 	s.passes(s.run("b", "pkg-b-gone", true))
 	s.noneMatch("/go/b/script/", "b's update deletes the files of shout, which b no longer owns, though a gap marks its hypercase")
 	r := s.normal("pkg-a")
@@ -119,7 +119,7 @@ func refusedCheck(name string) string {
 	return "the corpus check " + name + " can't read its hypercases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings."
 }
 
-// TestRootCheckStaleEntries: two registries whose entries of a corpus type
+// TestRootCheckStaleEntries: two registries whose entries of a format
 // or a flaw differ disagree, which fails a normal run, though the packages
 // register one declaration, when one registry is stale, as after a hand
 // edit. The fix says so, and names the update of each registry, which
@@ -147,7 +147,7 @@ func TestRootCheckStaleEntries(t *testing.T) {
 		change func(g *registry.Registry)
 		want   string
 	}{
-		{"the corpus type script's description", func(g *registry.Registry) { g.Types[0].Description = "Scripts." }, disagree("the corpus directory script has two different corpus types:\n  . in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Scripts.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)},
+		{"the format script's description", func(g *registry.Registry) { g.Formats[0].Description = "Scripts." }, disagree("the corpus directory script has two different formats:\n  . in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Scripts.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)},
 		{"the flaw circular's description", func(g *registry.Registry) { g.Flaws[0].Description = "A loop." }, disagree("the flaw circular has two different entries:\n  . in go: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b in go: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry)},
 		// b's registry records another update, as a package of a module of
 		// its own in b would, which the fix names beside the root
@@ -206,7 +206,7 @@ func TestRootCheckArchives(t *testing.T) {
 	s := newSandbox(t, "shared")
 	data := string(s.read(twice))
 	s.write("testdata/script/nameless.txtar", []byte(data[strings.Index(data, "-- "):]), "an archive with no description")
-	s.write("testdata/script/loopy.txtar", []byte("An input that states a flaw nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nformat/go A1 prints as =6. Waits on sheets#8.\n"), "an input with a flaw and a gap nothing declares")
+	s.write("testdata/script/loopy.txtar", []byte("An input that states a flaw nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nprint/go A1 prints as =6. Waits on sheets#8.\n"), "an input with a flaw and a gap nothing declares")
 	s.write("testdata/script/typo.txtar", []byte("A section outside the closed set.\n-- ni/do/out/values.txt --\nA1 6\n"), "an archive with a problem of form")
 	s.write("testdata/renamed/x.txtar", []byte("An archive of a corpus whose directory was renamed in Go.\n"), "an archive in a directory no registry declares")
 	s.write("testdata/x.txtar", []byte("An archive directly in testdata/.\n"), "an archive directly in testdata/")
@@ -220,9 +220,9 @@ func TestRootCheckArchives(t *testing.T) {
 	s.fails(s.normal("pkg-a"),
 		"testdata/script/nameless.txtar: the archive has no description",
 		"testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.",
-		"testdata/script/loopy.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.",
+		"testdata/script/loopy.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.",
 		"testdata/script/typo.txtar has problems of form, so no test runs on it, and no update writes its files:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
-		"testdata/renamed/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.",
+		"testdata/renamed/ holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Format with that Dir, or move or delete the archives.",
 		"testdata/ holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.\nMove the archives into one, or delete them.",
 		"--- PASS: TestCorpus/script/nameless/echo",
 		"--- PASS: TestCorpus/script/loopy/echo")
@@ -268,13 +268,13 @@ func TestRootCheckRegistries(t *testing.T) {
 	s.passes(s.normal("pkg-a"))
 	s.remove("b/x_test.go", "remove the excluded file")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "restore b's tests")
-	s.write("testdata/hypercase/go/b/registry.json", fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry from a later hypercase")
-	later := fmt.Sprintf("it holds format %d, and this hypercase reads format %d.\n", registry.Format+1, registry.Format)
+	s.write("testdata/hypercase/go/b/registry.json", fmt.Appendf(nil, "{\n  \"version\": %d\n}\n", registry.Version+1), "a registry from a later hypercase")
+	later := fmt.Sprintf("it records version %d, and this hypercase reads version %d.\n", registry.Version+1, registry.Version)
 	other := "testdata/hypercase/go/b/registry.json can't be read: " + later + "Run the update of the go package in b to write it."
 	s.fails(s.normal("pkg-a"), other)
 	own := "testdata/hypercase/go/_top/registry.json"
-	format := func(n int) string { return fmt.Sprintf(`"format": %d,`, n) }
-	s.write(own, []byte(strings.Replace(string(s.read(own)), format(registry.Format), format(registry.Format+1), 1)), "the root package's own registry, from a later hypercase")
+	version := func(n int) string { return fmt.Sprintf(`"version": %d,`, n) }
+	s.write(own, []byte(strings.Replace(string(s.read(own)), version(registry.Version), version(registry.Version+1), 1)), "the root package's own registry, from a later hypercase")
 	s.fails(s.normal("pkg-a"), own+" can't be read: "+later+"Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.", other)
 	s.done()
 }
@@ -316,27 +316,27 @@ func TestRootCheckOtherRoots(t *testing.T) {
 	s.done()
 }
 
-// TestRootCheckOtherRootsFormat: a registry of another corpus root is in
+// TestRootCheckOtherRootsVersion: a registry of another corpus root is in
 // the repository's one directory of registries, which every reader reads
-// whole, so one in a format this hypercase doesn't read, an older one or a
+// whole, so one in a version this hypercase doesn't read, an older one or a
 // newer one, fails the normal run over the module-root corpus as one of
 // its own would, and names the update that writes it, sib's.
-func TestRootCheckOtherRootsFormat(t *testing.T) {
+func TestRootCheckOtherRootsVersion(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.write("sib/corpus_test.go", []byte(packageTestFile), "a package over the corpus root sib")
 	s.write("sib/README", []byte("The corpus root sib.\n"), "the corpus root sib")
 	for _, tt := range []struct {
-		why    string
-		format int
-		data   string
+		why     string
+		version int
+		data    string
 	}{
-		{"its registry, in format 1", 1, `{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true,` +
+		{"its registry, in version 1", 1, `{"version": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true,` +
 			` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"},
-		{"its registry, from a later hypercase", registry.Format + 1, fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", registry.Format+1)},
+		{"its registry, from a later hypercase", registry.Version + 1, fmt.Sprintf(`{"version": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", registry.Version+1)},
 	} {
 		s.write("testdata/hypercase/go/sib/registry.json", []byte(tt.data), tt.why)
-		want := fmt.Sprintf("testdata/hypercase/go/sib/registry.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun the update of the go package in sib to write it.", tt.format, registry.Format)
+		want := fmt.Sprintf("testdata/hypercase/go/sib/registry.json can't be read: it records version %d, and this hypercase reads version %d.\nRun the update of the go package in sib to write it.", tt.version, registry.Version)
 		s.fails(s.normal("pkg-a"), want)
 		s.fails(s.run("b", "pkg-b", false), want)
 	}

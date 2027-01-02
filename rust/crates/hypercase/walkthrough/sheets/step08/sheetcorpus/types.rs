@@ -7,17 +7,17 @@ use std::fmt;
 use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Perturbation, Type};
+use hypercase::decl::{FormatType, FormatView, Inputs, Output, Perturbation, Format};
 use hypercase::{Morphism, T};
 use jenny::Files;
 use jenny::fs::{Fs, Step, walk_dir};
 
 use crate::project::{circular, dangling, malformed};
 
-pub struct Sheet(CorpusView); // in/sheet/A1, in/sheet/B1, …
+pub struct Sheet(FormatView); // in/sheet/A1, in/sheet/B1, …
 
-impl CorpusType for Sheet {
-    fn from_view(view: CorpusView) -> Sheet {
+impl FormatType for Sheet {
+    fn from_view(view: FormatView) -> Sheet {
         Sheet(view)
     }
 
@@ -60,8 +60,8 @@ pub fn renamed() -> Perturbation<Sheet> {
     }
 }
 
-pub fn sheet_type() -> Type<Sheet> {
-    Type {
+pub fn sheet_format() -> Format<Sheet> {
+    Format {
         dir: Name::new("sheet"),
         description:
             "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula."

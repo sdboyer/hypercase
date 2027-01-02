@@ -2,7 +2,7 @@
 
 //! The sheets toy's declarations at step 11, which the step's three
 //! packages share: its project, with the codes of its errors and its issue
-//! links, its flaws, its corpus types, the sheet with its perturbations and
+//! links, its flaws, its formats, the sheet with its perturbations and
 //! the CSV export, the file morphism from an export to a sheet, the
 //! morphisms from a sheet, which write what they make of it, and the maps
 //! of a hypercase's outputs to the files they come from, each cell of an import

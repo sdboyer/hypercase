@@ -20,17 +20,17 @@ import (
 func TestPageStates(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	for _, name := range []string{"format", "parse", "resolve"} {
+	for _, name := range []string{"parse", "print", "resolve"} {
 		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Runs " + name + ".", Consumes: rawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)})
 	}
 	files := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n" +
-		"-- out/calc/go/outcome --\npassed div-zero\n-- out/evaluate/go/outcome --\nstopped resolve\n-- out/format/go/outcome --\nskipped no formulas\n" +
-		"-- out/parse/go/error.txt --\nruntime error: index out of range\n-- out/parse/go/outcome --\npanicked\n-- out/resolve/go/outcome --\nfailed\ncodes S201 S202\n"})
+		"-- out/calc/go/outcome --\npassed div-zero\n-- out/evaluate/go/outcome --\nstopped resolve\n" +
+		"-- out/parse/go/error.txt --\nruntime error: index out of range\n-- out/parse/go/outcome --\npanicked\n-- out/print/go/outcome --\nskipped no formulas\n-- out/resolve/go/outcome --\nfailed\ncodes S201 S202\n"})
 	files[regPath(".")] = regIn(".", reg)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	_, hypercases := matrixRow(t, ok(t, g, "", "report", c[0], c[1]), "sheet", "sheet/x")
-	for i, want := range []string{"passed div-zero", "stopped resolve", "skipped no formulas", "panicked", "failed; codes S201 S202"} {
+	for i, want := range []string{"passed div-zero", "stopped resolve", "panicked", "skipped no formulas", "failed; codes S201 S202"} {
 		state, _, _ := strings.Cut(want, " ")
 		state = strings.TrimSuffix(state, ";")
 		class, badge := "", ""
@@ -58,7 +58,7 @@ func rowNames(t *testing.T, page, corpus string) []string {
 func TestPageRows(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
+	reg.Formats = []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
 		{Name: "doubled", Description: "Doubles each number.", Owned: true},
 		{Name: "blanked", Description: "Empties each cell.", Owned: true},
 	}}}
@@ -94,7 +94,7 @@ func TestPageRows(t *testing.T) {
 	}
 }
 
-// TestTwoCorpora: two archives of one name in different corpus types are
+// TestTwoCorpora: two archives of one name in different formats are
 // two archives, each in its own corpus's matrix, and two changes.
 func TestTwoCorpora(t *testing.T) {
 	t.Parallel()
@@ -188,12 +188,12 @@ func TestCorpusMissing(t *testing.T) {
 // gap naming a test or a perturbation no registry has; a file of a harness
 // directory that no update writes, by the registries, such as a hypercase's of
 // a test no registry lists, a suite's under via/, or a variant's of a
-// perturbation no corpus type lists; a section it can't place; and a hypercase
+// perturbation no format lists; a section it can't place; and a hypercase
 // with files and no outcome.
 func TestProblems(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}}
+	reg.Formats = []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}}
 	reg = consuming(reg, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})
 	reg.Properties = []registry.Property{{Name: "circular", Description: "Some cell refers back to itself."}}
 	files := module(map[string]string{
@@ -223,7 +223,7 @@ func TestProblems(t *testing.T) {
 		x + ", flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>",
 		x + ", properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>",
-		x + ", gaps, line 2</code>: the line names perturbation/gone/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named gone.</li>",
+		x + ", gaps, line 2</code>: the line names perturbation/gone/go, and no format of testdata/sheet/ in a go registry lists a perturbation named gone.</li>",
 		x + ", delete</code>: the report can&#39;t place the section",
 		x + ", out/outcome</code>: the report can&#39;t place the section",
 		x + ", variant//out/calc/outcome</code>: the report can&#39;t place the section",
@@ -364,7 +364,7 @@ func TestPageEscapes(t *testing.T) {
 	holds(t, "x calc's change", change(t, page, "sheet/x", "calc"), `<span class="add">&#43; `+escaped+`</span>`)
 }
 
-// TestPageDescriptions: the page describes each corpus type, test,
+// TestPageDescriptions: the page describes each format, test,
 // output declaration, with its statement, classifier, perturbation and
 // flaw, from b, or from a for what b lacks, which it marks; and each
 // archive and hand-written variant only at a, from a.
@@ -373,7 +373,7 @@ func TestPageDescriptions(t *testing.T) {
 	reg := func(version string) registry.Registry {
 		r := moduleRegistry()
 		r.Flaws = append(r.Flaws, registry.Flaw{Name: "dangling", Description: "A reference to nothing, " + version + "."})
-		r.Types = []registry.Type{{Dir: "sheet", Description: "A sheet, " + version + ".", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
+		r.Formats = []registry.Format{{Dir: "sheet", Description: "A sheet, " + version + ".", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
 			{Name: "looped", Description: "Loops, " + version + ".", Gives: []string{"circular"}, Owned: true},
 		}}}
 		r.Suites[0].Description = "Runs calc, " + version + "."
@@ -391,10 +391,10 @@ func TestPageDescriptions(t *testing.T) {
 	rb.Suites[1].Classifier = nil
 	ra.Suites = append(ra.Suites, registry.Suite{Name: "old", Description: "A test only a has.", Consumes: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false),
 		Outputs: []registry.Output{{Pattern: "old.txt", Description: "What old wrote.", Inputs: registry.InputsAll}}})
-	ra.Types[0].Perturbations = append(ra.Types[0].Perturbations, registry.Perturbation{Name: "doubled", Description: "A perturbation only a has.", Keeps: []string{"dangling"}, Owned: true})
+	ra.Formats[0].Perturbations = append(ra.Formats[0].Perturbations, registry.Perturbation{Name: "doubled", Description: "A perturbation only a has.", Keeps: []string{"dangling"}, Owned: true})
 	ra.Flaws = append(ra.Flaws, registry.Flaw{Name: "retired", Description: "A flaw only a lists."})
-	rb.Types = append(rb.Types, registry.Type{Dir: "csv", Description: "A CSV, only at b.", Type: registry.TypeName{Spelling: "m.CSV", Path: "example.com/m.CSV"}})
-	ra.Types = append(ra.Types, registry.Type{Dir: "tsv", Description: "A TSV, only at a.", Type: registry.TypeName{Spelling: "m.TSV", Path: "example.com/m.TSV"}})
+	rb.Formats = append(rb.Formats, registry.Format{Dir: "csv", Description: "A CSV, only at b.", Type: registry.TypeName{Spelling: "m.CSV", Path: "example.com/m.CSV"}})
+	ra.Formats = append(ra.Formats, registry.Format{Dir: "tsv", Description: "A TSV, only at a.", Type: registry.TypeName{Spelling: "m.TSV", Path: "example.com/m.TSV"}})
 
 	const kept = "An input both have.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n" +
 		"-- variant/v/about --\nA variant both have, at %s.\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/out/calc/go/outcome --\npassed\n"

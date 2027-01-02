@@ -1235,7 +1235,7 @@ impl Sandbox {
                         .iter()
                         .any(|c| c.owned && c.name == m.test().name())
             } else {
-                g.types.iter().any(|ty| {
+                g.formats.iter().any(|ty| {
                     ty.dir == corpus
                         && ty
                             .perturbations

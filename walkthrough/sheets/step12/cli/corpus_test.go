@@ -15,7 +15,7 @@ func init() {
 		sheetcorpus.Project,
 		hypercase.Root("step12"),
 		sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling,
-		sheetcorpus.SheetType, sheetcorpus.CSVType,
+		sheetcorpus.SheetFormat, sheetcorpus.CSVFormat,
 		hypercase.Use(sheetcorpus.Import), // computed here; import's sections are left alone
 		hypercase.Own(calc),
 	)

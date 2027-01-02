@@ -204,8 +204,8 @@ func TestReadDeclared(t *testing.T) {
 	parsed := registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}
 	over := []string{"sheet"}
 	top := &registry.Registry{
-		Format: registry.Format,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{{Name: "looped", Description: "Loops.", Owned: true}}}},
+		Version: registry.Version,
+		Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{{Name: "looped", Description: "Loops.", Owned: true}}}},
 		Morphisms: []registry.Morphism{
 			{Name: "parse", Description: "Parses.", Input: sheet, Product: parsed, Owned: true, Corpora: over, Paths: []registry.Path{{Corpus: "sheet"}}},
 			{Name: "copy", Description: "Copies.", Input: sheet, Product: sheet, Owned: true, File: true, Corpora: over, Paths: []registry.Path{{Corpus: "sheet"}}},
@@ -213,9 +213,9 @@ func TestReadDeclared(t *testing.T) {
 		Suites: []registry.Suite{{Name: "evaluate", Description: "Evaluates.", Consumes: parsed, Corpora: over, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{"parse"}}}, Probe: new(false)}},
 	}
 	b := &registry.Registry{
-		Format: registry.Format,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{{Name: "looped", Description: "Loops."}}}},
-		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: sheet, Corpora: over, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+		Version: registry.Version,
+		Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{{Name: "looped", Description: "Loops."}}}},
+		Suites:  []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: sheet, Corpora: over, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
 	var regs []registry.Reg
 	for dir, g := range map[string]*registry.Registry{".": top, "b": b} {

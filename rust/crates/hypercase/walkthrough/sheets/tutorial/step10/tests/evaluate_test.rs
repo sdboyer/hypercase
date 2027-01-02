@@ -9,12 +9,12 @@ mod parse_test;
 use std::sync::Arc;
 
 use hypercase::archive::Name;
-use hypercase::decl::{CorpusType, Flaw, Inputs, Output};
+use hypercase::decl::{FormatType, Flaw, Inputs, Output};
 use hypercase::{CrossCheck, Registration, RunFn, Suite, T};
 use jenny::fs::Fs;
 
 use looped_test::looped;
-use parse_test::{Cells, cells_type, parse, sheet_type};
+use parse_test::{Cells, cells_format, parse, sheet_format};
 
 fn circular() -> Flaw {
     Flaw {
@@ -31,8 +31,8 @@ fn registration() -> Registration {
         hypercase::root("tutorial/step10").into(),
         hypercase::root_package().into(),
         circular().into(),
-        sheet_type().into(),
-        cells_type().into(),
+        sheet_format().into(),
+        cells_format().into(),
         hypercase::own([parse().into(), looped().into()]).into(),
         evaluate().into(),
         evaluate_iterative().into(),

@@ -27,8 +27,8 @@ type Model struct {
 	// Root is the corpus root, as a slash path from the top of the
 	// repository.
 	Root string `json:"root"`
-	// Format is the newest format of the revision's registries.
-	Format int `json:"format"`
+	// RegistryVersion is the newest version of the revision's registries.
+	RegistryVersion int `json:"registryVersion"`
 	// Problems are the problems with the corpus that the report's loader
 	// found, in its order.
 	Problems []Problem `json:"problems"`
@@ -100,8 +100,8 @@ type Package struct {
 	// each from the top of the repository.
 	Dir      string `json:"dir"`
 	Registry string `json:"registry"`
-	// Format is the registry's format.
-	Format int `json:"format"`
+	// RegistryVersion is the registry's version.
+	RegistryVersion int `json:"registryVersion"`
 	// RootPackage records that the package runs the root-package check,
 	// Codes that its project supplies Codes, and Positions that it
 	// supplies Positions.
@@ -217,8 +217,8 @@ type Flaw struct {
 	Packages    []string `json:"packages"`
 }
 
-// A Type is a node of the type graph: a corpus type, a stage some morphism
-// reaches or some test consumes, or the raw input view of a suite's
+// A Type is a node of the type graph: a format's type, a stage some
+// morphism reaches or some test consumes, or the raw input view of a suite's
 // corpus, with its type in each language that names the project gives
 // relate to it.
 type Type struct {
@@ -229,11 +229,11 @@ type Type struct {
 	ID string `json:"id"`
 	// Types are its type in each language, by language.
 	Types []LangType `json:"types"`
-	// Corpus is the corpus directory of a corpus type or a raw input view,
+	// Corpus is the corpus directory of a format or a raw input view,
 	// or "" for a stage.
 	Corpus string `json:"corpus"`
 	Raw    bool   `json:"raw"`
-	// Description is a corpus type's.
+	// Description is a format's.
 	Description Text `json:"description"`
 	// Depth is the most morphisms any chain of morphisms takes to reach
 	// the node from a node no morphism reaches, which orders tests by
@@ -242,7 +242,7 @@ type Type struct {
 	// registry can record, depths are those of a walk from each node in
 	// turn, by ID, and a morphism on the cycle can go to a lesser depth.
 	Depth int `json:"depth"`
-	// Packages are those that register a corpus type, by directory. No
+	// Packages are those that register a format, by directory. No
 	// package owns a type.
 	Packages []string `json:"packages"`
 }
@@ -399,7 +399,7 @@ type Corpus struct {
 	// Type is its type node's ID.
 	Type          string         `json:"type"`
 	Description   Text           `json:"description"`
-	Perturbations []Perturbation `json:"perturbations"` // its corpus type's, by name, then language
+	Perturbations []Perturbation `json:"perturbations"` // its format's, by name, then language
 	// VariantPairs are how the variants of each of its archives' bases,
 	// that a perturbation of one name makes in each language that lists it
 	// for the corpus's type, compare, by archive, then perturbation name.
@@ -448,7 +448,7 @@ type VariantPair struct {
 	Marked []string `json:"marked"`
 }
 
-// A Perturbation is one of a corpus type's perturbations, as the
+// A Perturbation is one of a format's perturbations, as the
 // registries of one language list it. Lang is that language, the
 // hypercase's that makes its variants, perturbation/<name>/<lang>/. The
 // page finds the perturbation of a variant by its Name and Lang.

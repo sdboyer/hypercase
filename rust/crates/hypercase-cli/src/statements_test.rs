@@ -18,7 +18,7 @@ use crate::main_test::{
     WORKSPACE_MANIFEST, consuming, m_sheet, m_update, module, module_registry, ok, reg_in,
     reg_path, revisions, type_name, with_tests,
 };
-use crate::page_test::{change, corpus_type, holds, lacks, section};
+use crate::page_test::{change, holds, lacks, registry_format, section};
 use crate::ranks_test::product_registry;
 
 /// What the page says of an output declaration's statement, as a reader is
@@ -76,13 +76,13 @@ fn sheet_suite(name: &str, description: &str, consumes: &TypeName, outputs: Vec<
 /// Positions supplied.
 #[test]
 fn test_page_statements() {
-    let csv = corpus_type(
+    let csv = registry_format(
         "csv",
         "A CSV export.",
         type_name("m.CSV", "example.com/m.CSV"),
         Vec::new(),
     );
-    let sheet = corpus_type("sheet", "A sheet.", m_sheet(), Vec::new());
+    let sheet = registry_format("sheet", "A sheet.", m_sheet(), Vec::new());
     struct Want {
         corpus: &'static str,
         test: String,
@@ -146,7 +146,7 @@ fn test_page_statements() {
             update: m_update(),
             root_package: supplied,
             positions: supplied,
-            types: vec![csv.clone(), sheet.clone()],
+            formats: vec![csv.clone(), sheet.clone()],
             morphisms: vec![morphism],
             suites: vec![suite],
             ..Registry::default()
@@ -162,7 +162,7 @@ fn test_page_statements() {
             &Registry {
                 update: m_update(),
                 positions,
-                types: vec![sheet.clone()],
+                formats: vec![sheet.clone()],
                 suites: vec![sheet_suite(
                     "moved",
                     "Runs a moved suite.",

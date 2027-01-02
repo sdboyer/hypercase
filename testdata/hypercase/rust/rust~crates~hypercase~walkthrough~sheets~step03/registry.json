@@ -1,5 +1,5 @@
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": "rust/crates/hypercase/walkthrough/sheets/step03",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -16,7 +16,7 @@
   "issueLinks": [],
   "flaws": [],
   "properties": [],
-  "types": [],
+  "formats": [],
   "morphisms": [],
   "suites": [
     {

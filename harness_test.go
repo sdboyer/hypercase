@@ -724,7 +724,7 @@ func (s *sandbox) ownerOf(corpus string, m archive.Member) sandboxHarness {
 				}
 			}
 		default:
-			for _, ty := range g.Types {
+			for _, ty := range g.Formats {
 				for _, tr := range ty.Perturbations {
 					if ty.Dir == corpus && tr.Owned && tr.Name == m.Input().Name() {
 						return h

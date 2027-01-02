@@ -204,7 +204,7 @@ pub(crate) fn evaluate_cross_check(
         if c.files.is_empty() {
             continue;
         }
-        let input = HypercaseId::new(&c.r#type, &c.archive, &c.input, &TestId::ZERO);
+        let input = HypercaseId::new(&c.corpus, &c.archive, &c.input, &TestId::ZERO);
         if !files.contains_key(&input) {
             inputs.push(input.clone());
         }

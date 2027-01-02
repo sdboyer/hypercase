@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The declarations a project makes to hypercase: its [`Project`], its
-//! [`Flaw`] and [`Property`] values, its corpus types ([`Type`]) and their
+//! [`Flaw`] and [`Property`] values, its formats ([`Format`]) and their
 //! [`Perturbation`]s. The morphisms between types are the crate root's,
 //! [`Morphism`](crate::Morphism) and
 //! [`FileMorphism`](crate::FileMorphism).
@@ -16,7 +16,7 @@ mod decl;
 mod erase;
 
 pub use decl::*;
-pub use erase::CorpusView;
+pub use erase::FormatView;
 // Snapshot's, once it is ported.
 #[allow(unused_imports)]
-pub(crate) use erase::new_corpus;
+pub(crate) use erase::new_format_value;

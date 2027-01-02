@@ -658,7 +658,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s: %s Write each variant's description, in prose, in its about section.", "a variant with no description, in the root-package check"},
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a flaw of that name. Declare the flaw, or correct the line.", "a flaws line naming no registered flaw, in the root-package check"},
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a property of that name. Declare the property, or correct the line.", "a properties line naming no registered property, in the root-package check"},
-		{"Errorf", "%s: %s, line %d, names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s. List the perturbation, or remove the line.", "a gap naming no perturbation, in the root-package check"},
+		{"Errorf", "%s: %s, line %d, names %s, and no format of testdata/%s/ in a %s registry lists a perturbation named %s. List the perturbation, or remove the line.", "a gap naming no perturbation, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no %s registry has a test named %s over the corpus %s. Register the test, or remove the line.", "a gap naming no test, in the root-package check"},
 		{"Errorf", "reading the files of %s in the harness directories: %v", "the files of an archive's hypercases in the harness directories of the corpus root's registries, which can't be read, in the root-package check"},
 	},
@@ -674,8 +674,8 @@ var messageSites = map[string][]messageSite{
 	"runner.checkDescriptions": {
 		{"Errorf", "the flaw %s has no description. Add one: it says what the fact about an input is, in prose.", "a flaw with no description"},
 		{"Errorf", "the property %s has no description. Add one: it says what the fact about an input is, in prose.", "a property with no description"},
-		{"Errorf", "the corpus type %s, of testdata/%s/, has no description. Add one: it says what the type's inputs are, in prose.", "a corpus type with no description"},
-		{"Errorf", "the perturbation %s, of the corpus type %s, has no description. Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", "a perturbation with no description"},
+		{"Errorf", "the format %s, of testdata/%s/, has no description. Add one: it says what the format's inputs are, in prose.", "a format with no description"},
+		{"Errorf", "the perturbation %s, of the format %s, has no description. Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", "a perturbation with no description"},
 		{"Errorf", "the morphism %s declares the product file %s with no description. Add one: it says what the files hold, in prose.", "a morphism's product file declared with no description"},
 		{"Errorf", "the suite %s's classifier %s has no description. Add one: it says what the classifier's details mean, in prose.", "a classifier with no description"},
 		{"Errorf", "the corpus check %s has no description. Add one: it says what the check asserts, in prose.", "a corpus check with no description"},
@@ -707,7 +707,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s differs from what the package registers (-committed +registered): %s Run %s to write it, and read the diff before committing.", "a registry that differs from what the package registers"},
 	},
 	"runner.checkRelations": {
-		{"Errorf", "the file morphism %s's product, %s, is a corpus type the package doesn't register. Register the corpus type, whose input view the morphism's product is.", "a file morphism's product, a corpus type the package doesn't register"},
+		{"Errorf", "the file morphism %s's product, %s, is the type of a format the package doesn't register. Register the format, whose input view the morphism's product is.", "a file morphism's product, a format the package doesn't register"},
 		{"Log", "No test runs until the registrations agree.", "that no test runs until the registrations agree"},
 	},
 	"runner.checkStatements": {
@@ -722,9 +722,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the hypothesis %s classifies inputs by a property named %s, which the package registers with another description. Keep one declaration of %s, with one description: register it, and give it to the hypothesis.", "a hypothesis whose property the package registers with another description, before any hypercase runs"},
 	},
 	"runner.checkPerturbationRelations": {
-		{"Errorf", "the package owns the perturbation %s, of the corpus type %s, and registers no such corpus type. Register the corpus type, which lists the perturbation in its Perturbations.", "an owned perturbation of a corpus type the package doesn't register"},
-		{"Errorf", "the package owns the perturbation %s, and the corpus type %s lists no perturbation of that name. List the perturbation in the type's Perturbations, or remove it from hypercase.Own.", "an owned perturbation its corpus type doesn't list"},
-		{"Errorf", "the package owns a perturbation named %s that differs from the one the corpus type %s lists. Own the declaration the type lists: declare the perturbation once, and use that declaration in both places.", "an owned perturbation that differs from the one its corpus type lists"},
+		{"Errorf", "the package owns the perturbation %s, of the format %s, and registers no such format. Register the format, which lists the perturbation in its Perturbations.", "an owned perturbation of a format the package doesn't register"},
+		{"Errorf", "the package owns the perturbation %s, and the format %s lists no perturbation of that name. List the perturbation in the format's Perturbations, or remove it from hypercase.Own.", "an owned perturbation its format doesn't list"},
+		{"Errorf", "the package owns a perturbation named %s that differs from the one the format %s lists. Own the declaration the format lists: declare the perturbation once, and use that declaration in both places.", "an owned perturbation that differs from the one its format lists"},
 	},
 	"runner.declined": {
 		{"Skipf", "%s: %s declines the base: %s", "a variant its perturbation declines, with no note, which it skips: it fails nothing"},
@@ -744,9 +744,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "reading %s: %v", "an archive that can't be read"},
 	},
 	"runner.planPaths": {
-		{"Errorf", "from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.", "a type reached by more than one path, before any hypercase runs"},
-		{"Errorf", "%s fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.", "a test that consumes fs.FS, before any hypercase runs"},
-		{"Errorf", "%s %s, which no registered corpus type reaches. Register the morphism that produces it, or the corpus type.", "a type no corpus type reaches, before any hypercase runs"},
+		{"Errorf", "from the format %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.", "a type reached by more than one path, before any hypercase runs"},
+		{"Errorf", "%s fs.FS, which no format is. A morphism consumes a format, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Format for the archives' directory, and consume it.", "a test that consumes fs.FS, before any hypercase runs"},
+		{"Errorf", "%s %s, which no registered format reaches. Register the morphism that produces it, or the format.", "a type no format reaches, before any hypercase runs"},
 		{"Log", "No test runs until each type a test consumes is reached by one path.", "that no test runs until each type has one path"},
 	},
 	"runner.refuseLinks": {
@@ -783,7 +783,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "reading %s: %v", "testdata/, which can't be read, in the root-package check"},
 		{"Errorf", "%s. Remove %s, or replace it with a copy of what it names, if it names anything.", "the symbolic links under testdata/, or testdata/ itself as one, as walk.LinkReason words them, in the root-package check"},
 		{"Errorf", "%s holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/. Move the archives into one, or delete them.", "archives directly under testdata/, in the root-package check"},
-		{"Errorf", "%s holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus. Declare a decl.Type with that Dir, or move or delete the archives.", "a directory of archives no registry declares, in the root-package check"},
+		{"Errorf", "%s holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus. Declare a decl.Format with that Dir, or move or delete the archives.", "a directory of archives no registry declares, in the root-package check"},
 	},
 	"runner.runHypercase": {
 		{"pass", "test.run", "the test's run, which may fail the hypercase's test through it: failedTest follows that with a note"},

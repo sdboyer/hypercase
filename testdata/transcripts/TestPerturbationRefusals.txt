@@ -1,9 +1,9 @@
 $ go test  # tr-bare
-panic: hypercase: Register was given the perturbation looped. List it in its corpus type's Perturbations, and pass it to hypercase.Own in the package that owns it.
+panic: hypercase: Register was given the perturbation looped. List it in its format's Perturbations, and pass it to hypercase.Own in the package that owns it.
 [stack]
 [exit 2]
 $ go test  # tr-use
-panic: hypercase: hypercase.Use was given the perturbation looped. It takes morphisms only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.
+panic: hypercase: hypercase.Use was given the perturbation looped. It takes morphisms only: every package that runs a format runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.
 [stack]
 [exit 2]
 $ go test  # tr-own-twice
@@ -11,15 +11,15 @@ panic: hypercase: the perturbation looped is given to hypercase.Own twice. Own i
 [stack]
 [exit 2]
 $ go test  # tr-bad-name
-panic: hypercase: the corpus type hypercase_test.Script lists a perturbation named "Looped", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the perturbation.
+panic: hypercase: the format hypercase_test.Script lists a perturbation named "Looped", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the perturbation.
 [stack]
 [exit 2]
 $ go test  # tr-two-names
-panic: hypercase: the corpus type hypercase_test.Script lists two perturbations named looped. Perturbation names are unique per corpus type; rename one.
+panic: hypercase: the format hypercase_test.Script lists two perturbations named looped. Perturbation names are unique per format; rename one.
 [stack]
 [exit 2]
 $ go test  # tr-no-jenny
-panic: hypercase: the perturbation looped, of the corpus type hypercase_test.Script, has no Jenny. Give it the jenny that makes its variant's input view from the base's.
+panic: hypercase: the perturbation looped, of the format hypercase_test.Script, has no Jenny. Give it the jenny that makes its variant's input view from the base's.
 [stack]
 [exit 2]
 $ go test  # tr-gives-keeps

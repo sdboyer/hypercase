@@ -14,7 +14,7 @@ import (
 )
 
 // TestImportInput: import finds its CSV by its tree, and errs on an input
-// that breaks the corpus type's rule (one file, in/csv/<name>.csv, with a
+// that breaks the format's rule (one file, in/csv/<name>.csv, with a
 // name holding a character that is neither white space nor a format
 // character). White space is Unicode's White_Space, and a format character
 // is one of its category Cf, such as a zero-width space. The error is its

@@ -50,7 +50,7 @@ func (s *sandbox) create(name string, trees map[string]fs.FS) string {
 // snapshot.Create, and notes it.
 func (s *sandbox) createAt(corpus root.Corpus, name string, trees map[string]fs.FS) string {
 	s.t.Helper()
-	path, err := snapshot.Create(corpus, project, scriptType, name, s.serialize(trees))
+	path, err := snapshot.Create(corpus, project, scriptFormat, name, s.serialize(trees))
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestSnapshotRewriteAfterUpdate(t *testing.T) {
 	s.edit(rel, "a person describes the input", func(a *archive.Archive) {
 		a.Comment = []byte("calc gives 6.\n")
 	})
-	if _, err := snapshot.Load(scriptType, s.path(rel)); err != nil {
+	if _, err := snapshot.Load(scriptFormat, s.path(rel)); err != nil {
 		t.Fatal(err)
 	}
 	s.note("snapshot.Load read %s", rel)
@@ -188,7 +188,7 @@ func TestSnapshotCorpusRoot(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := s.snapshot()
-			_, err = snapshot.Create(other, project, scriptType, "six", s.serialize(c.trees))
+			_, err = snapshot.Create(other, project, scriptFormat, "six", s.serialize(c.trees))
 			if err == nil {
 				t.Fatalf("Create wrote under %s, which no registry records", c.other)
 			}
@@ -238,7 +238,7 @@ func TestSnapshotFailedCreate(t *testing.T) {
 		t.Fatal(err)
 	}
 	hooks.AfterTemp = func(string) error { return errors.New("the disk is full") }
-	_, err = snapshot.Create(corpus, project, scriptType, "six", s.serialize(map[string]fs.FS{"do": fstest.MapFS{"out/values.txt": {Data: []byte("A1 6\n")}}}))
+	_, err = snapshot.Create(corpus, project, scriptFormat, "six", s.serialize(map[string]fs.FS{"do": fstest.MapFS{"out/values.txt": {Data: []byte("A1 6\n")}}}))
 	hooks.AfterTemp = nil
 	if err == nil {
 		t.Fatal("Create succeeded, and its write should fail")
@@ -256,7 +256,7 @@ func TestSnapshotFailedCreate(t *testing.T) {
 	s.done()
 }
 
-// TestSnapshotUntestedRegistry: a package, b, that registers a corpus type
+// TestSnapshotUntestedRegistry: a package, b, that registers a format
 // and a morphism over it, and no suite, passes its first update with no
 // input yet, and the update writes its registry, so Create then writes an
 // input into the type's directory, testdata/grid/. Once b holds no _test.go
@@ -274,7 +274,7 @@ func TestSnapshotUntestedRegistry(t *testing.T) {
 		t.Fatal("b's first update wrote no registry")
 	}
 	trees := map[string]fs.FS{"cells": fstest.MapFS{"A1": {Data: []byte("6\n")}}}
-	path, err := snapshot.Create(s.moduleCorpus(), project, gridType, "six", s.serialize(trees))
+	path, err := snapshot.Create(s.moduleCorpus(), project, gridFormat, "six", s.serialize(trees))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func TestSnapshotUntestedRegistry(t *testing.T) {
 	})
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	before := s.snapshot()
-	_, err = snapshot.Create(s.moduleCorpus(), project, gridType, "seven", s.serialize(trees))
+	_, err = snapshot.Create(s.moduleCorpus(), project, gridFormat, "seven", s.serialize(trees))
 	if err == nil {
 		t.Fatal("Create wrote, beside a registry in a package with no _test.go file")
 	}
@@ -336,7 +336,7 @@ func mustRel(t *testing.T, base, target string) string {
 func TestReadMergedRefusesAsTheRun(t *testing.T) {
 	t.Parallel()
 	registryOf := func(corpusRoot string) []byte {
-		return fmt.Appendf(nil, `{"format": %d, "corpusRoot": %q, "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Format, corpusRoot)
+		return fmt.Appendf(nil, `{"version": %d, "corpusRoot": %q, "testFiles": ["[^._]*_test.go"]}`+"\n", registry.Version, corpusRoot)
 	}
 	link := func(s *sandbox, target, name string) {
 		s.t.Helper()
@@ -383,14 +383,14 @@ func TestReadMergedRefusesAsTheRun(t *testing.T) {
 		}, "Delete it, or run the update that writes its registry.json."},
 		{"no registry's head", func(s *sandbox) {
 			s.write("b/corpus_test.go", []byte(packageTestFile), "a package with tests")
-			s.write("testdata/hypercase/go/b/registry.json", []byte("{}\n"), "a registry.json with no format version")
+			s.write("testdata/hypercase/go/b/registry.json", []byte("{}\n"), "a registry.json with no version")
 		}, "Fix the file, or delete its harness directory, testdata/hypercase/go/b/."},
 		{"no registry's file", func(s *sandbox) {
 			s.write("testdata/hypercase/go/README", []byte("x\n"), "a file among the registries")
 		}, "Fix the file, or delete it."},
-		{"later format", func(s *sandbox) {
+		{"later version", func(s *sandbox) {
 			s.write("b/corpus_test.go", []byte(packageTestFile), "a package with tests")
-			s.write("testdata/hypercase/go/b/registry.json", fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry from a later hypercase")
+			s.write("testdata/hypercase/go/b/registry.json", fmt.Appendf(nil, "{\n  \"version\": %d\n}\n", registry.Version+1), "a registry from a later hypercase")
 		}, "Run the update of the go package in b to write it."},
 		{"linked archive", func(s *sandbox) {
 			if err := os.Rename(s.path("testdata/script/twice.txtar"), s.path("twice.real")); err != nil {

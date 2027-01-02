@@ -12,15 +12,15 @@ import (
 	"github.com/sdboyer/hypercase/decl"
 )
 
-// The benchmark's declarations: benchTests suites over the corpus type
+// The benchmark's declarations: benchTests suites over the format
 // Bench, each writing the outputs its input's spec names, as
 // BenchmarkLarge's archives give them.
 
-// Bench is the corpus type of testdata/bench/, whose archives are specs
-// of the outputs the benchmark's suites write.
+// Bench is the type of the format of testdata/bench/, whose archives
+// are specs of the outputs the benchmark's suites write.
 type Bench struct{ fs.FS }
 
-var benchType = decl.Type[Bench]{Dir: "bench", Description: "Specs of the outputs the benchmark's suites write, in in/spec/sizes."}
+var benchFormat = decl.Format[Bench]{Dir: "bench", Description: "Specs of the outputs the benchmark's suites write, in in/spec/sizes."}
 
 // benchTests is how many suites the benchmark registers, as a large
 // corpus has about that many tests over each archive.
@@ -32,7 +32,7 @@ const benchSaltEnv = "HYPERCASE_BENCH_SALT"
 
 var benchRegistrations = map[string]func(){
 	"bench": func() {
-		decls := []any{project, rootPkg, benchType}
+		decls := []any{project, rootPkg, benchFormat}
 		for i := range benchTests {
 			decls = append(decls, own(benchSuite(fmt.Sprintf("t%d", i+1))))
 		}

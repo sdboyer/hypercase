@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use hypercase::archive::TestId;
 use hypercase::internal::brand::ICON_LINK;
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{Flaw, IssueLink, Perturbation, Registry, Type, TypeName};
+use hypercase::internal::registry::{Flaw, Format, IssueLink, Perturbation, Registry, TypeName};
 use hypercase::toolchain::LANG;
 use regex::Regex;
 
@@ -156,8 +156,8 @@ fn test_page_matrix() {
         "input",
         "calc/go",
         "evaluate/go",
-        "format/go",
         "parse/go",
+        "print/go",
         "resolve/go",
     ];
     assert_eq!(tests, want, "the matrix's header");
@@ -198,14 +198,14 @@ fn test_page_matrix() {
         ],
     );
     holds(
-        "div's format",
-        hypercases[2],
+        "div's print",
+        hypercases[3],
         &[r#"class="hypercase s-empty""#],
     );
     let (_, hypercases) = matrix_row(&page, "sheet", "sheet/ratio");
     holds(
         "ratio's parse",
-        hypercases[3],
+        hypercases[2],
         &[r#"class="hypercase s-passed appeared""#],
     );
     let (_, hypercases) = matrix_row(&page, "sheet", "sheet/twice");
@@ -283,9 +283,9 @@ fn test_page_flaws() {
 #[test]
 fn test_page_ids() {
     let mut r = module_registry();
-    r.types = vec![
-        corpus_type("sheet", "A sheet.", m_sheet(), Vec::new()),
-        corpus_type(
+    r.formats = vec![
+        registry_format("sheet", "A sheet.", m_sheet(), Vec::new()),
+        registry_format(
             "flaws",
             "Flaws, as a corpus.",
             type_name("m.Flaws", "example.com/m.Flaws"),
@@ -349,15 +349,15 @@ pub(crate) fn perturbation(
     }
 }
 
-/// A corpus type, by its directory, description and type, with its
+/// A format, by its directory, description and type, with its
 /// perturbations.
-pub(crate) fn corpus_type(
+pub(crate) fn registry_format(
     dir: &str,
     description: &str,
     r#type: TypeName,
     perturbations: Vec<Perturbation>,
-) -> Type {
-    Type {
+) -> Format {
+    Format {
         dir: dir.to_owned(),
         description: description.to_owned(),
         r#type,
@@ -407,7 +407,7 @@ fn test_page_perturbation_flaws() {
                 flaw("dangling", "A reference to nothing."),
                 flaw("orphan", "A cell nothing refers to."),
             ]);
-            reg.types = vec![corpus_type(
+            reg.formats = vec![registry_format(
                 "sheet",
                 "A sheet.",
                 m_sheet(),
@@ -447,7 +447,7 @@ fn test_page_perturbation_flaws() {
     // names.
     let mut reg = module_registry();
     reg.flaws.push(flaw("dangling", "A reference to nothing."));
-    reg.types = vec![corpus_type(
+    reg.formats = vec![registry_format(
         "sheet",
         "A sheet.",
         m_sheet(),
@@ -524,7 +524,7 @@ fn test_page_gaps() {
         ],
     );
     lacks("negative's calc", hypercases[0], &["known gap"]);
-    lacks("negative's format", hypercases[2], &["gap"]);
+    lacks("negative's print", hypercases[3], &["gap"]);
     let (_, hypercases) = matrix_row(&page, "sheet", "sheet/negative/variant/positive");
     holds(
         "negative/variant/positive's evaluate",
@@ -547,8 +547,8 @@ fn test_page_gaps() {
 
     let (_, hypercases) = matrix_row(&page, "sheet", "sheet/twice/perturbation/looped/go");
     holds(
-        "twice/perturbation/looped's format",
-        hypercases[2],
+        "twice/perturbation/looped's print",
+        hypercases[3],
         &[
             r#"class="hypercase s-passed fails""#,
             r#"<span class="badge fails">fails</span>"#,
@@ -556,16 +556,16 @@ fn test_page_gaps() {
         ],
     );
     lacks(
-        "twice/perturbation/looped's format",
-        hypercases[2],
+        "twice/perturbation/looped's print",
+        hypercases[3],
         &["known gap"],
     );
     let (_, hypercases) = matrix_row(&page, "sheet", "sheet/twice");
-    lacks("twice's format", hypercases[2], &["known gap", "gap"]);
+    lacks("twice's print", hypercases[3], &["known gap", "gap"]);
     let (_, hypercases) = matrix_row(&page, "sheet", "sheet/twice/variant/cycle");
     lacks(
-        "twice/variant/cycle's format",
-        hypercases[2],
+        "twice/variant/cycle's print",
+        hypercases[3],
         &["known gap", "gap"],
     );
 }

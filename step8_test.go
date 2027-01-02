@@ -700,12 +700,12 @@ func TestChecks(t *testing.T) {
 	s.same("testdata/hypercase/go/_top/checks/hypercases.txt", findings)
 	s.restoreMerged(twice, settled, "remove the section")
 
-	// The hypercases of a perturbation no corpus type lists are a stale entry
+	// The hypercases of a perturbation no format lists are a stale entry
 	// of the harness directory they are in: no check reads them, a normal
 	// run fails on the entry, and an update deletes it.
-	s.edit(twice, "leave the hypercases of a perturbation no corpus type lists", insert("perturbation/gone/go/out/echo/go/outcome", "passed\n", "perturbation/looped/go/"))
+	s.edit(twice, "leave the hypercases of a perturbation no format lists", insert("perturbation/gone/go/out/echo/go/outcome", "passed\n", "perturbation/looped/go/"))
 	r = s.normal("tr-checks")
-	s.fails(r, "testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation gone.")
+	s.fails(r, "testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the format of testdata/script/ lists no perturbation gone.")
 	s.lacks(r, "can't read its hypercases", "the corpus check hypercases's findings, differs")
 	s.passes(s.update("tr-checks"))
 	s.same("testdata/hypercase/go/_top/checks/hypercases.txt", findings)
@@ -900,21 +900,21 @@ func (s *sandbox) wantPaths(reg string, want map[string][]registry.Path) {
 }
 
 // TestCheckPaths: a hypercase carries the path of morphisms its test's input
-// passes through from the hypercase's corpus type, nearest the test first,
-// and none for a test that consumes its corpus type. The update records
+// passes through from the hypercase's format, nearest the test first,
+// and none for a test that consumes its format. The update records
 // a test's path from each of its corpora in its registry entry, which a
 // normal run compares like a golden, and a check reads the path there, as
-// the registry commits it. So a test over two corpus types has a path
-// from each, and each of its hypercases the one from the hypercase's corpus type. No
+// the registry commits it. So a test over two formats has a path
+// from each, and each of its hypercases the one from the hypercase's format. No
 // check sees a path another changed.
 func TestCheckPaths(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "two-types")
-	s.passes(s.update("two-types-paths"))
-	s.passes(s.normal("two-types-paths"))
+	s := newSandbox(t, "two-formats")
+	s.passes(s.update("two-formats-paths"))
+	s.passes(s.normal("two-formats-paths"))
 	const reg, findings = "testdata/hypercase/go/_top/registry.json", "testdata/hypercase/go/_top/checks/paths.txt"
 	s.cat(findings)
-	const want = "grid format/go: through grid-parse/go\ngrid grid-parse/go: through no morphism\nscript format/go: through parse/go\nscript parse/go: through no morphism\n"
+	const want = "grid grid-parse/go: through no morphism\ngrid print/go: through grid-parse/go\nscript parse/go: through no morphism\nscript print/go: through parse/go\n"
 	if got := string(s.read(findings)); got != want {
 		t.Errorf("the hypercases' paths are\n%s\nwant\n%s", got, want)
 	}
@@ -922,28 +922,28 @@ func TestCheckPaths(t *testing.T) {
 		t.Errorf("alters-paths found %q, want nothing", got)
 	}
 	s.wantPaths(reg, map[string][]registry.Path{
-		"suite format":        {{Corpus: "grid", Morphisms: []string{"grid-parse"}}, {Corpus: "script", Morphisms: []string{"parse"}}},
+		"suite print":         {{Corpus: "grid", Morphisms: []string{"grid-parse"}}, {Corpus: "script", Morphisms: []string{"parse"}}},
 		"morphism grid-parse": {{Corpus: "grid", Morphisms: []string{}}},
 		"morphism parse":      {{Corpus: "script", Morphisms: []string{}}},
 	})
 
 	// A path the registry records by hand fails a normal run, which
-	// compares the registry like a golden, and the check reads it: format's
+	// compares the registry like a golden, and the check reads it: print's
 	// hypercases of a script are built through grid-parse, which has none.
 	clean := s.read(reg)
 	g, err := registry.Parse(clean)
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.Suites[slices.IndexFunc(g.Suites, func(c registry.Suite) bool { return c.Name == "format" })].Paths[1].Morphisms = []string{"grid-parse"}
-	s.write(reg, g.Marshal(), "record format's path from script as grid-parse's, by hand")
-	s.fails(s.normal("two-types-paths"),
+	g.Suites[slices.IndexFunc(g.Suites, func(c registry.Suite) bool { return c.Name == "print" })].Paths[1].Morphisms = []string{"grid-parse"}
+	s.write(reg, g.Marshal(), "record print's path from script as grid-parse's, by hand")
+	s.fails(s.normal("two-formats-paths"),
 		"testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):",
 		"-             \"grid-parse\"\n+             \"parse\"",
 		"testdata/hypercase/go/_top/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
-		"- script format/go: through parse/go\n+ script format/go: grid-parse/go has no hypercase of script/a\n+ script format/go: through grid-parse/go")
+		"- script print/go: through parse/go\n+ script print/go: grid-parse/go has no hypercase of script/a\n+ script print/go: through grid-parse/go")
 	s.write(reg, clean, "restore it")
-	s.passes(s.normal("two-types-paths"))
+	s.passes(s.normal("two-formats-paths"))
 	s.done()
 }
 
@@ -965,7 +965,7 @@ func TestCheckPathGaps(t *testing.T) {
 		s.write("testdata/script/"+name+".txtar", []byte("A script whose hypercases of "+strings.Join(tests, " and ")+" a gap marks, and whose tests fail on it.\n"+fails.String()+"-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n"+gaps.String()),
 			"a script whose hypercases of "+strings.Join(tests, " and ")+" a gap marks, and whose tests fail on it")
 	}
-	for _, c := range []string{"parse", "resolve", "evaluate", "format", "calc"} {
+	for _, c := range []string{"parse", "resolve", "evaluate", "print", "calc"} {
 		gapped("gapped-"+c, c)
 	}
 	gapped("gapped-both", "parse", "resolve")
@@ -977,8 +977,8 @@ func TestCheckPathGaps(t *testing.T) {
 		"script/gapped-both: left out, built through the known gaps of resolve/go, parse/go\n" +
 		"script/gapped-calc: shown\n" +
 		"script/gapped-evaluate: left out, a known gap\n" +
-		"script/gapped-format: shown\n" +
 		"script/gapped-parse: left out, built through the known gaps of parse/go\n" +
+		"script/gapped-print: shown\n" +
 		"script/gapped-resolve: left out, built through the known gaps of resolve/go\n" +
 		"script/noisy: shown\n"
 	if got := string(s.read(findings)); got != want {

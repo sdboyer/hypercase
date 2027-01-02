@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
-    Check, FORMAT, Flaw, RAW_INPUT, Registry, Suite, Update, path_of,
+    Check, Flaw, RAW_INPUT, Registry, Suite, Update, VERSION, path_of,
 };
 use hypercase::internal::view::Problem;
 use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_COMMAND};
@@ -17,7 +17,7 @@ use crate::main_test::{
     module, module_registry, ok, reg_in, reg_path, revisions, stale_why, suite, type_name, under,
     with_tests, write,
 };
-use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
+use crate::page_test::{holds, lacks, perturbation, registry_format, section};
 use crate::view_test::model;
 
 /// A map of slash paths to file contents, from pairs.
@@ -46,11 +46,11 @@ fn test_object_store() {
                 &format!("{SHEET_DIR}new.txtar"),
                 "Uncommitted.\n-- out/calc/go/outcome --\npassed\n",
             ),
-            (&reg_path("step09"), r#"{"format": 99}"#),
+            (&reg_path("step09"), r#"{"version": 99}"#),
             (&reg_path("step09/cli"), "not json"),
         ]),
     );
-    g.remove(&[&format!("{SHEET_DIR}div.txtar"), "step09/format"]);
+    g.remove(&[&format!("{SHEET_DIR}div.txtar"), "step09/print"]);
     let got = ok(&g, "step09", &["report", "--format", "text", &a, &b]);
     assert!(
         got == want,
@@ -75,7 +75,7 @@ fn test_root() {
         ("step09", "."),
         ("step09/cli", ""),
         ("step09/testdata/sheet", ""),
-        ("step09/format", ".."),
+        ("step09/print", ".."),
     ] {
         let mut args = vec!["report", "--format", "text"];
         if !root.is_empty() {
@@ -313,8 +313,8 @@ fn test_linked_test_file() {
     }
 }
 
-/// Go: TestRecordedHarness. A registry of today's format that records its
-/// harness, as older formats did, is no registry, since its path gives its
+/// Go: TestRecordedHarness. A registry of today's version that records its
+/// harness, as older versions did, is no registry, since its path gives its
 /// package: the report and the view can't read it, and say why. Serde names
 /// the fields it expects after the unknown one, where Go's encoding/json
 /// doesn't.
@@ -354,7 +354,7 @@ fn test_recorded_harness() {
     );
 }
 
-/// Go: TestUnreadBase. Where a registry at <a> is of a format this
+/// Go: TestUnreadBase. Where a registry at <a> is of a version this
 /// hypercase doesn't read, older or newer, report reads nothing else at
 /// <a>, so an archive there that it can't read fails nothing. It says so in
 /// every format, shows no change, only the corpus at <b>, and exits 0. view
@@ -364,13 +364,13 @@ fn test_recorded_harness() {
 fn test_unread_base() {
     let today = reg_in(".", &module_registry());
     let older = today.replacen(
-        &format!(r#""format": {FORMAT}"#),
-        &format!(r#""format": {}"#, FORMAT - 1),
+        &format!(r#""version": {VERSION}"#),
+        &format!(r#""version": {}"#, VERSION - 1),
         1,
     );
     assert!(
         older != today,
-        "the registry gives no format {FORMAT} to replace:\n{today}"
+        "the registry gives no version {VERSION} to replace:\n{today}"
     );
     // An archive the base has that no hypercase reads, which a report that
     // read the base would fail on.
@@ -386,22 +386,22 @@ fn test_unread_base() {
         ),
     ];
     let newer = format!(
-        "{{\"format\": {}, \"corpusRoot\": \".\", \"a field of a later hypercase\": {{}}}}\n",
-        FORMAT + 1
+        "{{\"version\": {}, \"corpusRoot\": \".\", \"a field of a later hypercase\": {{}}}}\n",
+        VERSION + 1
     );
     let table = [
-        ("older", older.clone(), FORMAT - 1, reg_path(".")),
-        ("newer", newer, FORMAT + 1, reg_path(".")),
+        ("older", older.clone(), VERSION - 1, reg_path(".")),
+        ("newer", newer, VERSION + 1, reg_path(".")),
         // A base of the layout before harness directories, whose registry
         // is a file in its language's directory.
         (
             "older layout",
             older,
-            FORMAT - 1,
+            VERSION - 1,
             "testdata/hypercase/go/..json".to_owned(),
         ),
     ];
-    cases(table.into_iter().map(|(name, base, format, path)| {
+    cases(table.into_iter().map(|(name, base, version, path)| {
         let f: Box<dyn FnOnce()> = Box::new(move || {
             let g = Repo::new();
             let mut files = module(&broken);
@@ -420,7 +420,7 @@ fn test_unread_base() {
             let c = revisions(&g, &[files, head]);
             let says = |cmd: &str, head: &str| {
                 format!(
-                    "{path} at {} has registry format {format}, and this hypercase reads format {FORMAT}. The {cmd} shows no change since {}, only the corpus at {head}.",
+                    "{path} at {} has registry version {version}, and this hypercase reads version {VERSION}. The {cmd} shows no change since {}, only the corpus at {head}.",
                     c[0], c[0]
                 )
             };
@@ -1059,35 +1059,35 @@ fn test_untested_registry() {
 /// Go: TestUnreadBaseRefused. Any registry at <a> that the registry set
 /// refuses leaves the whole of <a> unread, so a hypercase whose outcome differs
 /// there shows no change, and the report says why of each, in path order:
-/// one of a format this hypercase doesn't read, older beside others, or
+/// one of a version this hypercase doesn't read, older beside others, or
 /// either recording no corpus root; one that is no registry; and one whose
 /// package has no tests.
 #[test]
 fn test_unread_base_refused() {
     let today = reg_in(".", &module_registry());
     let older = today.replacen(
-        &format!(r#""format": {FORMAT}"#),
-        &format!(r#""format": {}"#, FORMAT - 1),
+        &format!(r#""version": {VERSION}"#),
+        &format!(r#""version": {}"#, VERSION - 1),
         1,
     );
     assert!(
         older != today,
-        "the registry gives no format {FORMAT} to replace:\n{today}"
+        "the registry gives no version {VERSION} to replace:\n{today}"
     );
-    // A second registry of the corpus root, in package z, of a format this
+    // A second registry of the corpus root, in package z, of a version this
     // hypercase doesn't read.
     let mut z = module_registry();
     z.root_package = false;
     z.suites = Vec::new();
     let z_today = reg_in(".", &z);
     let z_older = z_today.replacen(
-        &format!(r#""format": {FORMAT}"#),
-        &format!(r#""format": {}"#, FORMAT - 1),
+        &format!(r#""version": {VERSION}"#),
+        &format!(r#""version": {}"#, VERSION - 1),
         1,
     );
     assert!(
         z_older != z_today,
-        "z's registry gives no format {FORMAT} to replace:\n{z_today}"
+        "z's registry gives no version {VERSION} to replace:\n{z_today}"
     );
     let arch = [(
         "x",
@@ -1106,14 +1106,14 @@ fn test_unread_base_refused() {
         files
     };
     let older1 = format!(
-        "has registry format {}, and this hypercase reads format {FORMAT}",
-        FORMAT - 1
+        "has registry version {}, and this hypercase reads version {VERSION}",
+        VERSION - 1
     );
     // The decoder's text is serde_json's, where Go's is encoding/json's
     // (invalid character 'o' in literal null (expecting 'u')).
     const NOT_JSON: &str = "it is not a registry: expected ident at line 1 column 2";
-    let older_rootless = format!("{{\"format\": {}, \"suites\": []}}\n", FORMAT - 1);
-    let newer_rootless = format!("{{\"format\": {}}}\n", FORMAT + 1);
+    let older_rootless = format!("{{\"version\": {}, \"suites\": []}}\n", VERSION - 1);
+    let newer_rootless = format!("{{\"version\": {}}}\n", VERSION + 1);
     let (root_reg, z_reg, sib_reg) = (reg_path("."), reg_path("z"), reg_path("sib"));
     // Each base's registries, whether z has tests, and what the report
     // says, with {a} for the base's commit.
@@ -1171,8 +1171,8 @@ fn test_unread_base_refused() {
             vec![(sib_reg.as_str(), newer_rootless.as_str())],
             false,
             format!(
-                "testdata/hypercase/go/sib/registry.json at {{a}} has registry format {}, and this hypercase reads format {FORMAT}. The",
-                FORMAT + 1
+                "testdata/hypercase/go/sib/registry.json at {{a}} has registry version {}, and this hypercase reads version {VERSION}. The",
+                VERSION + 1
             ),
         ),
         (
@@ -1211,24 +1211,24 @@ fn test_unread_base_refused() {
     }));
 }
 
-/// Go: TestFormats. The report reads [`FORMAT`] alone, and refuses another
-/// at <b>, giving the revision's format and the one this hypercase reads,
+/// Go: TestVersions. The report reads [`VERSION`] alone, and refuses another
+/// at <b>, giving the revision's version and the one this hypercase reads,
 /// and, for a newer one, saying to run the report from that revision's
 /// hypercase. It reads both revisions' registries before anything else, so
 /// an archive it can't read never hides the refusal. [`test_unread_base`]
 /// has such a registry at <a>. A registry of another corpus root is taken
 /// by that corpus root's readers alone, and checked as every registry of
-/// the repository is, so one of another format fails the report too. A
+/// the repository is, so one of another version fails the report too. A
 /// registry that is none, that records no corpus root, or that the update
 /// couldn't have written, is refused by name.
 #[test]
-fn test_formats() {
+fn test_versions() {
     let arch = [(
         "x",
         "An input about sheets#4.\n-- out/calc/go/outcome --\npassed\n",
     )];
     let v1 = concat!(
-        r#"{"format": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true,"#,
+        r#"{"version": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true,"#,
         r#" "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}"#,
         "\n"
     );
@@ -1236,18 +1236,18 @@ fn test_formats() {
         files.insert(reg_path("."), data.to_owned());
         files
     };
-    let later = FORMAT + 1;
-    // A registry as today's update writes it, at the format before the one
+    let later = VERSION + 1;
+    // A registry as today's update writes it, at the version before the one
     // the report reads.
     let today = reg_in(".", &module_registry());
     let before = today.replacen(
-        &format!(r#""format": {FORMAT}"#),
-        &format!(r#""format": {}"#, FORMAT - 1),
+        &format!(r#""version": {VERSION}"#),
+        &format!(r#""version": {}"#, VERSION - 1),
         1,
     );
     assert!(
         before != today,
-        "the registry gives no format {FORMAT} to replace:\n{today}"
+        "the registry gives no version {VERSION} to replace:\n{today}"
     );
 
     // Gives files the registry data of the package sib, whose corpus root
@@ -1285,7 +1285,7 @@ fn test_formats() {
             sibling(
                 module(&arch),
                 &format!(
-                    "{{\"format\": {later}, \"corpusRoot\": \"sib\", \"a field of a later hypercase\": {{}}}}\n"
+                    "{{\"version\": {later}, \"corpusRoot\": \"sib\", \"a field of a later hypercase\": {{}}}}\n"
                 ),
             ),
         ],
@@ -1296,37 +1296,37 @@ fn test_formats() {
         1,
         &["report", &c[0], &c[1]],
         &[&format!(
-            "hypercase report: testdata/hypercase/go/sib/registry.json at {} has registry format {later}, and this hypercase reads format {FORMAT}.\n",
+            "hypercase report: testdata/hypercase/go/sib/registry.json at {} has registry version {later}, and this hypercase reads version {VERSION}.\n",
             c[1]
         )],
     );
 
     // An archive the report can't read, which it never reaches.
     let broken = [("x", "An input.\n-- out/calc/go/outcome --\nfine\n")];
-    for (format, data) in [
+    for (version, data) in [
         (1, v1.to_owned()),
-        (FORMAT - 1, before),
+        (VERSION - 1, before),
         (
             later,
             format!(
-                "{{\"format\": {later}, \"issueLinks\": \"a field this hypercase doesn't know\"}}\n"
+                "{{\"version\": {later}, \"issueLinks\": \"a field this hypercase doesn't know\"}}\n"
             ),
         ),
         (
             later,
             format!(
-                "{{\"format\": {later}, \"corpusRoot\": \".\", \"issueLinks\": \"a field this hypercase doesn't know\"}}\n"
+                "{{\"version\": {later}, \"corpusRoot\": \".\", \"issueLinks\": \"a field this hypercase doesn't know\"}}\n"
             ),
         ),
     ] {
         let g = Repo::new();
         let c = revisions(&g, &[module(&broken), with_registry(module(&arch), &data)]);
-        // A newer format is read by the revision's own hypercase.
+        // A newer version is read by the revision's own hypercase.
         let mut want = format!(
-            "hypercase report: testdata/hypercase/go/_top/registry.json at {} has registry format {format}, and this hypercase reads format {FORMAT}.\n",
+            "hypercase report: testdata/hypercase/go/_top/registry.json at {} has registry version {version}, and this hypercase reads version {VERSION}.\n",
             c[1]
         );
-        if format > FORMAT {
+        if version > VERSION {
             want += &format!(
                 "Run the report from {}'s hypercase, which reads it: in a checkout of {}, run the same command as {}.\n",
                 c[1], c[1], RUN_HYPERCASE.rust
@@ -1409,7 +1409,7 @@ fn test_formats() {
 /// Go: TestDeclinedSection. A perturbation's declined file says the
 /// perturbation makes no variant of the base, so the report places it in
 /// no input, shows no row for the variant, and finds no problem, unless no
-/// corpus type lists the perturbation, when no update writes the file.
+/// format lists the perturbation, when no update writes the file.
 #[test]
 fn test_declined_section() {
     let mut reg = module_registry();
@@ -1420,7 +1420,7 @@ fn test_declined_section() {
         &[],
     );
     looped.probe = true;
-    reg.types = vec![corpus_type("sheet", "A sheet.", m_sheet(), vec![looped])];
+    reg.formats = vec![registry_format("sheet", "A sheet.", m_sheet(), vec![looped])];
     let reg = consuming(reg, &m_sheet());
     let at = |archives: &[(&str, &str)]| {
         let mut files = module(archives);
@@ -1459,6 +1459,6 @@ fn test_declined_section() {
     let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     assert!(
         got == want,
-        "with a declined section of a perturbation no corpus type lists, the report is:\n{got}\nwant:\n{want}"
+        "with a declined section of a perturbation no format lists, the report is:\n{got}\nwant:\n{want}"
     );
 }

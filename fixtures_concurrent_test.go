@@ -102,15 +102,15 @@ var concurrentRegistrations = map[string]func(){
 	// concurrent-meet's archives meet, so its hypercases pass only where its
 	// inputs run at once.
 	"concurrent-meet": func() {
-		hypercase.Register(project, rootPkg, scriptType, hypercase.ConcurrentInputs(), own(echo))
+		hypercase.Register(project, rootPkg, scriptFormat, hypercase.ConcurrentInputs(), own(echo))
 	},
 	// concurrent and one-at-a-time are one declaration set, which runs its
 	// inputs at once, and one at a time.
 	"concurrent": func() {
-		perturbations(hypercase.ConcurrentInputs(), perturbationType, own(echoJudged, shout, looped, upper), hypercasesCheck)
+		perturbations(hypercase.ConcurrentInputs(), perturbationFormat, own(echoJudged, shout, looped, upper), hypercasesCheck)
 	},
 	"one-at-a-time": func() {
-		perturbations(perturbationType, own(echoJudged, shout, looped, upper), hypercasesCheck)
+		perturbations(perturbationFormat, own(echoJudged, shout, looped, upper), hypercasesCheck)
 	},
 	"concurrent-twice": func() {
 		hypercase.Register(project, hypercase.ConcurrentInputs(), hypercase.ConcurrentInputs())
@@ -119,9 +119,9 @@ var concurrentRegistrations = map[string]func(){
 	// suites set the environment and the working directory, which runs
 	// its inputs at once, and one at a time.
 	"concurrent-env": func() {
-		hypercase.Register(project, rootPkg, scriptType, hypercase.ConcurrentInputs(), own(echo, setenv, chdir))
+		hypercase.Register(project, rootPkg, scriptFormat, hypercase.ConcurrentInputs(), own(echo, setenv, chdir))
 	},
 	"one-at-a-time-env": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(echo, setenv, chdir))
+		hypercase.Register(project, rootPkg, scriptFormat, own(echo, setenv, chdir))
 	},
 }

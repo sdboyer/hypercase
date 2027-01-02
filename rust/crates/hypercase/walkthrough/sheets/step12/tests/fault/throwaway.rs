@@ -25,8 +25,8 @@ fn registration() -> Registration {
         step12::unterminated().into(),
         step12::stray_quote().into(),
         step12::out_of_range().into(),
-        step12::sheet_type().into(),
-        step12::csv_type().into(),
+        step12::sheet_format().into(),
+        step12::csv_format().into(),
         hypercase::own([step12::import().into()]).into(),
         hypercase::own([step12::looped().into(), step12::renamed().into()]).into(),
     ]);

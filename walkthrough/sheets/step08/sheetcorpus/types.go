@@ -32,7 +32,7 @@ var Renamed = decl.Perturbation[Sheet]{
 	}),
 }
 
-var SheetType = decl.Type[Sheet]{
+var SheetFormat = decl.Format[Sheet]{
 	Dir:           "sheet",
 	Description:   "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 	Perturbations: []decl.Perturbation[Sheet]{Looped, Renamed},

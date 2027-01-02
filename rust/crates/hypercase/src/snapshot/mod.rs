@@ -4,7 +4,7 @@
 //! The primitives a project's own command uses to make an input from real
 //! files, and to work on an input's files: serialize trees of files as an
 //! archive's in/ sections, write a new archive, load its input back through
-//! its corpus type, extract an input view to a directory, rewrite an
+//! its format, extract an input view to a directory, rewrite an
 //! archive's in/ sections, and read an archive merged with what updates
 //! wrote for it, as the run reads it, with the hypercases its gaps mark. What it
 //! writes reads back as the runner reads it.

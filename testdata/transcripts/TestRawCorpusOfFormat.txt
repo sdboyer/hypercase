@@ -1,0 +1,49 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # raw-pkg-a
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the corpus directory script has two different formats:
+            . in go: the raw input view, raw, which a suite's Corpus names
+            ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+          An archive's directory gives its type.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the corpus directory script has two different formats:
+            . in go: the raw input view, raw, which a suite's Corpus names
+            ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+          An archive's directory gives its type.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/shout
+PASS
+$ go test  # raw-pkg-a
+    the registries of the module-root corpus disagree: the corpus directory script has two different formats:
+          . in go: the raw input view, raw, which a suite's Corpus names
+          ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+        An archive's directory gives its type.
+        A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the format and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]
+$ go test ./b  # pkg-b
+    the registries of the module-root corpus disagree: the corpus directory script has two different formats:
+          . in go: the raw input view, raw, which a suite's Corpus names
+          ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
+        An archive's directory gives its type.
+        A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the format and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/shout
+FAIL
+[exit 1]

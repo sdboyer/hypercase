@@ -408,7 +408,7 @@ func TestHarnessOf(t *testing.T) {
 	}{
 		{".", ".", ".", 0},
 		{".", "cmd/sheet", "cmd/sheet", 0},
-		{"step05", "step05/format", "format", 0},
+		{"step05", "step05/print", "print", 0},
 		{"step05", "step05", ".", 0},
 		{"step05", ".", "..", 1},
 		{"a/b", "a/go", "../go", 1},

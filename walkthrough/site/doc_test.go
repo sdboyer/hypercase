@@ -731,17 +731,17 @@ func TestHandleSpans(t *testing.T) {
 }
 
 // TestNamesToKeep: a registry's names to keep are its corpora, by the
-// directories of its corpus types and of its suites' raw inputs; its
+// directories of its formats and of its suites' raw inputs; its
 // tests, the morphisms and the suites; and its hypotheses and its cross-checks; each
 // with the word for its kind, as the doc names it. A corpus check, a flaw, a property
 // and a perturbation are none, and a step with no registry has none. A
-// morphism's corpora are corpus types', as every step's registry shows, so
+// morphism's corpora are formats', as every step's registry shows, so
 // the names to keep have them.
 func TestNamesToKeep(t *testing.T) {
 	r := &registry.Registry{
 		Flaws:      []registry.Flaw{{Name: "circular"}},
 		Properties: []registry.Property{{Name: "cyclic"}},
-		Types:      []registry.Type{{Dir: "csv", Perturbations: []registry.Perturbation{{Name: "looped"}}}},
+		Formats:    []registry.Format{{Dir: "csv", Perturbations: []registry.Perturbation{{Name: "looped"}}}},
 		Morphisms: []registry.Morphism{
 			{Name: "import", File: true, Corpora: []string{"csv"}},
 			{Name: "parse", Corpora: []string{"csv", "sheet"}},
@@ -777,13 +777,13 @@ func TestNamesToKeep(t *testing.T) {
 			continue
 		}
 		dirs := map[string]bool{}
-		for _, ty := range r.Types {
+		for _, ty := range r.Formats {
 			dirs[ty.Dir] = true
 		}
 		for _, l := range r.Morphisms {
 			for _, c := range l.Corpora {
 				if !dirs[c] {
-					t.Errorf("%s's morphism %s reaches the corpus %s, which is no corpus type's", stepDir(k), l.Name, c)
+					t.Errorf("%s's morphism %s reaches the corpus %s, which is no format's", stepDir(k), l.Name, c)
 				}
 			}
 		}

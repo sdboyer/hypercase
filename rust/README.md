@@ -5,8 +5,8 @@ commit `38d7609`, and caught up with the Go implementation in this
 repository: no test waits on code not yet ported. Every line of
 `pending.txt` and `unreplayed.txt` gives `form` as its reason, for a Go
 test that Rust's types make impossible to write, or that they write
-differently (see "Tests that can't pass"). Rust's registries are format
-24, as Go's are. Where the two read the same corpus, they are meant to
+differently (see "Tests that can't pass"). Rust's registries are version
+25, as Go's are. Where the two read the same corpus, they are meant to
 write the same bytes: the same registries, records, outputs, transcripts
 and reports.
 
@@ -38,7 +38,7 @@ they read from the Go tree, the repository's root:
   of them.
 - `snapshot/testdata/`: an archive of the snapshot package's tests.
 - `cmd/hypercase/testdata/`: the command's reports, view page and help.
-- `internal/registry/testdata/`: the key paths of today's registry format.
+- `internal/registry/testdata/`: the key paths of today's registry version.
 - `walkthrough/sheets/` and the toy's harness directories,
   `testdata/hypercase/go/walkthrough~sheets~*/`: the goldens of each
   step of the sheets toy.
@@ -63,7 +63,7 @@ as Go's root package's do. The suites `packages` and `corpus-roots` are
 Go's alone: they test how Go finds its modules and packages.
 
 A test of one name is one test in both languages, so `names` and `listing`
-describe themselves, their outputs and their corpus types as Go's do, and
+describe themselves, their outputs and their formats as Go's do, and
 on each variant their hypercases in both commit the same files. The root-package check
 of each language's normal run fails where they differ, but for a hypercase a
 gap marks in either language. Rust's update writes Rust's files, its

@@ -5,9 +5,9 @@ disappeared
   sheet/blank calc/rust: passed; codes S101; reads malformed
     error.txt removed
   sheet/blank evaluate/rust: stopped parse
-  sheet/blank format/rust: stopped parse
   sheet/blank parse/rust: passed; codes S101; reads malformed
     error.txt removed
+  sheet/blank print/rust: stopped parse
   sheet/blank resolve/rust: stopped parse
 bytes changed
   sheet/notes calc/rust: passed; codes S101; reads malformed
@@ -18,7 +18,7 @@ appeared
   sheet/empty calc/rust: passed; codes S101; reads malformed
     error.txt added
   sheet/empty evaluate/rust: stopped parse
-  sheet/empty format/rust: stopped parse
   sheet/empty parse/rust: passed; codes S101; reads malformed
     error.txt added
+  sheet/empty print/rust: stopped parse
   sheet/empty resolve/rust: stopped parse

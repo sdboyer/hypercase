@@ -6,7 +6,7 @@ use std::sync::Arc;
 use jenny::Jenny;
 use jenny::quote::quote;
 
-use super::CorpusView;
+use super::FormatView;
 use crate::archive::{Name, View};
 
 /// hypercase's error: what the code under test returns, which a test writes
@@ -297,15 +297,15 @@ impl IssueLink {
     }
 }
 
-/// A corpus type: the type a directory of archives gives an input view,
+/// The type bound to a format: the type a format gives an input view,
 /// everything under its archive's in/, with the trees as its top-level
 /// directories. A test that consumes the type receives the raw trees.
 ///
-/// Its value holds a [`CorpusView`], which only hypercase makes, from an
-/// archive, so every value of a corpus type wraps an archive's input view.
+/// Its value holds a [`FormatView`], which only hypercase makes, from an
+/// archive, so every value of a format's type wraps an archive's input view.
 /// Go: a struct type whose one field is an embedded fs.FS,
 /// `T ~struct{ fs.FS }`.
-pub trait CorpusType: 'static {
+pub trait FormatType: 'static {
     /// The value that wraps the input view hypercase read. Where it panics
     /// on the view of one of an archive's inputs, its base or a variant, as
     /// the run reads it, the input fails, with the panic, and nothing after
@@ -315,40 +315,40 @@ pub trait CorpusType: 'static {
     /// committed inputs differ from it, the hypercase that asked for the value
     /// fails, as a hypercase that panics does, and the run goes on with the
     /// input's next hypercase.
-    fn from_view(view: CorpusView) -> Self;
+    fn from_view(view: FormatView) -> Self;
 
     /// The input view the value wraps.
     fn view(&self) -> &View;
 }
 
-/// A corpus type's declaration: its directory of archives, and its
-/// perturbations.
-pub struct Type<T: CorpusType> {
-    /// The directory of the type's archives, `testdata/<dir>/` under the
-    /// corpus root. Nothing in an archive names its type.
+/// A format's declaration: its directory of archives, the type `T`
+/// bound to it, and its perturbations.
+pub struct Format<T: FormatType> {
+    /// The directory of the format's archives, `testdata/<dir>/` under the
+    /// corpus root. Nothing in an archive names its format.
     pub dir: Name,
-    /// What the type's inputs are. It is required.
+    /// What the format's inputs are. It is required.
     pub description: String,
-    /// The type's perturbations. Each makes a variant of every archive's base
-    /// it doesn't decline, so every package that runs the type runs them. In
-    /// each language, one package owns each, by giving it to
+    /// The format's perturbations. Each makes a variant of every archive's
+    /// base it doesn't decline, so every package that runs the format runs
+    /// them. In each language, one package owns each, by giving it to
     /// [`own`](crate::own), and writes and judges its variants' inputs.
     pub perturbations: Vec<Perturbation<T>>,
 }
 
 /// A perturbation makes a variant of an input from its base: one mechanical
 /// change, such as a cycle added, that makes a useful input from most bases of
-/// its corpus type. An update writes the variant's in/ files, under
+/// its format. An update writes the variant's in/ files, under
 /// `perturbation/<name>/<lang>/` in the base's archive, and every test runs on
 /// it. Where the perturbation declines the base, the update writes why instead,
 /// as `perturbation/<name>/<lang>/declined`.
 ///
 /// ```
 /// # use hypercase::archive::{Name, View};
-/// # use hypercase::decl::{CorpusType, CorpusView, Perturbation};
-/// # struct Sheet(CorpusView);
-/// # impl CorpusType for Sheet {
-/// #     fn from_view(v: CorpusView) -> Sheet { Sheet(v) }
+/// # use hypercase::decl::{FormatType, FormatView, Perturbation};
+/// # struct Sheet(FormatView);
+/// # impl FormatType for Sheet {
+/// #     fn from_view(v: FormatView) -> Sheet { Sheet(v) }
 /// #     fn view(&self) -> &View { self.0.view() }
 /// # }
 /// let looped: Perturbation<Sheet> = Perturbation {
@@ -363,15 +363,15 @@ pub struct Type<T: CorpusType> {
 /// ```
 ///
 /// A perturbation gives its jenny. Go's Register refuses one that has none,
-/// "the perturbation looped, of the corpus type …, has no Jenny"; here it
+/// "the perturbation looped, of the format …, has no Jenny"; here it
 /// doesn't compile:
 ///
 /// ```compile_fail,E0063
 /// # use hypercase::archive::{Name, View};
-/// # use hypercase::decl::{CorpusType, CorpusView, Perturbation};
-/// # struct Sheet(CorpusView);
-/// # impl CorpusType for Sheet {
-/// #     fn from_view(v: CorpusView) -> Sheet { Sheet(v) }
+/// # use hypercase::decl::{FormatType, FormatView, Perturbation};
+/// # struct Sheet(FormatView);
+/// # impl FormatType for Sheet {
+/// #     fn from_view(v: FormatView) -> Sheet { Sheet(v) }
 /// #     fn view(&self) -> &View { self.0.view() }
 /// # }
 /// let looped: Perturbation<Sheet> = Perturbation {
@@ -382,9 +382,9 @@ pub struct Type<T: CorpusType> {
 ///     probe: None,
 /// };
 /// ```
-pub struct Perturbation<T: CorpusType> {
+pub struct Perturbation<T: FormatType> {
     /// The perturbation's name, and that of its variant's sections,
-    /// `perturbation/<name>/<lang>/`. Names are unique per corpus type.
+    /// `perturbation/<name>/<lang>/`. Names are unique per format.
     pub name: Name,
     /// What the perturbation changes. It is required, and it is the
     /// description of each variant the perturbation makes.

@@ -34,7 +34,7 @@ var step = reporttest.Step{
 		{Path: "step10/testdata/sheet/blank.txtar", To: "step10/testdata/sheet/empty.txtar"},
 		{Path: "testdata/hypercase/go/step10/sheet/blank.hypercase", Delete: true},
 		{Path: "testdata/hypercase/go/step10~cli/sheet/blank.hypercase", Delete: true},
-		{Path: "testdata/hypercase/go/step10~format/sheet/blank.hypercase", Delete: true},
+		{Path: "testdata/hypercase/go/step10~print/sheet/blank.hypercase", Delete: true},
 		// A file that is not a cell is worded otherwise, under the same
 		// outcome: bytes changed.
 		{Path: "sheet/sheet.go", Old: `"%s: not a cell name"`, New: `"%s: not the name of a cell"`},

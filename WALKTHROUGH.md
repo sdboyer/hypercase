@@ -934,14 +934,14 @@ func TestCorpus(t *testing.T) { hypercase.Test(t) }
 skips a sheet with no formulas. A sheet that parses is formatted whatever
 its references do, so its test reads `malformed` alone:
 
-<!-- source: walkthrough/sheets/step05/format/corpus_test.go#format -->
+<!-- source: walkthrough/sheets/step05/print/corpus_test.go#format -->
 ```go
 func init() {
-	hypercase.Register(sheetcorpus.Project, hypercase.Root("step05"), sheetcorpus.Malformed, format)
+	hypercase.Register(sheetcorpus.Project, hypercase.Root("step05"), sheetcorpus.Malformed, print)
 }
 
-var format = hypercase.Suite[fs.FS]{
-	Name:        "format",
+var print = hypercase.Suite[fs.FS]{
+	Name:        "print",
 	Description: "Prints each formula back in canonical form.",
 	Corpus:      "sheet",
 	Probe: func(in fs.FS) (why string, ok bool) {
@@ -1390,7 +1390,7 @@ both lifts:
 ```go
 type Sheet struct{ fs.FS } // in/sheet/A1, in/sheet/B1, …
 
-var SheetType = decl.Type[Sheet]{
+var SheetFormat = decl.Format[Sheet]{
 	Dir:         "sheet", // testdata/sheet/*.txtar
 	Description: "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 }
@@ -1473,7 +1473,7 @@ func init() {
 		hypercase.Root("step06"),
 		hypercase.RootPackage(),
 		sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling,
-		sheetcorpus.SheetType,
+		sheetcorpus.SheetFormat,
 		hypercase.Own(sheetcorpus.Parse, sheetcorpus.Resolve, evaluate),
 	)
 }
@@ -1495,20 +1495,20 @@ func TestCorpus(t *testing.T) { hypercase.Test(t) }
 `walkthrough/sheets/step06/format/corpus_test.go` uses `parse` and owns
 `format`:
 
-<!-- source: walkthrough/sheets/step06/format/corpus_test.go#format -->
+<!-- source: walkthrough/sheets/step06/print/corpus_test.go#format -->
 ```go
 func init() {
 	hypercase.Register(
 		sheetcorpus.Project,
 		hypercase.Root("step06"),
-		sheetcorpus.SheetType,
+		sheetcorpus.SheetFormat,
 		hypercase.Use(sheetcorpus.Parse), // computed here; parse's sections are left alone
-		hypercase.Own(format),
+		hypercase.Own(print),
 	)
 }
 
-var format = hypercase.Suite[*sheet.Parsed]{
-	Name:        "format",
+var print = hypercase.Suite[*sheet.Parsed]{
+	Name:        "print",
 	Description: "Prints each formula back in canonical form.",
 	Probe: func(p *sheet.Parsed) (why string, ok bool) {
 		if len(p.Formulas()) == 0 {
@@ -1822,7 +1822,7 @@ var Renamed = decl.Perturbation[Sheet]{
 	}),
 }
 
-var SheetType = decl.Type[Sheet]{
+var SheetFormat = decl.Format[Sheet]{
 	Dir:           "sheet",
 	Description:   "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 	Perturbations: []decl.Perturbation[Sheet]{Looped, Renamed},
@@ -1861,7 +1861,7 @@ func init() {
 		hypercase.Root("step07"),
 		hypercase.RootPackage(),
 		sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling,
-		sheetcorpus.SheetType,
+		sheetcorpus.SheetFormat,
 		hypercase.Own(sheetcorpus.Parse, sheetcorpus.Resolve, evaluate),
 		hypercase.Own(sheetcorpus.Looped, sheetcorpus.Renamed),
 	)
@@ -1873,16 +1873,16 @@ perturbations give and keep. `walkthrough/sheets/step07/format/corpus_test.go`
 adds `circular` and `dangling`, which `cli/` registers already, since its
 test reads them:
 
-<!-- source: walkthrough/sheets/step07/format/corpus_test.go#register -->
+<!-- source: walkthrough/sheets/step07/print/corpus_test.go#register -->
 ```go
 func init() {
 	hypercase.Register(
 		sheetcorpus.Project,
 		hypercase.Root("step07"),
 		sheetcorpus.Circular, sheetcorpus.Dangling,
-		sheetcorpus.SheetType,
+		sheetcorpus.SheetFormat,
 		hypercase.Use(sheetcorpus.Parse), // computed here; parse's sections are left alone
-		hypercase.Own(format),
+		hypercase.Own(print),
 	)
 }
 ```
@@ -2159,15 +2159,15 @@ passed
 reads circular
 -- perturbation/looped/go/out/evaluate/go/outcome --
 stopped resolve
--- perturbation/looped/go/out/format/go/formulas.txt --
-A1 =A1
--- perturbation/looped/go/out/format/go/inputs --
-formulas.txt
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/go/out/format/go/outcome --
-passed
 -- perturbation/looped/go/out/parse/go/inputs --
 -- perturbation/looped/go/out/parse/go/outcome --
+passed
+-- perturbation/looped/go/out/print/go/formulas.txt --
+A1 =A1
+-- perturbation/looped/go/out/print/go/inputs --
+formulas.txt
+  perturbation/looped/in/sheet/A1
+-- perturbation/looped/go/out/print/go/outcome --
 passed
 -- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
@@ -2194,8 +2194,6 @@ error.txt
 failed
 -- perturbation/renamed/go/out/evaluate/go/outcome --
 stopped parse
--- perturbation/renamed/go/out/format/go/outcome --
-stopped parse
 -- perturbation/renamed/go/out/parse/go/error.txt --
 A2: unexpected "-"
   sheet/A2:1: -3
@@ -2206,6 +2204,8 @@ error.txt
   perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/go/out/parse/go/outcome --
 failed
+-- perturbation/renamed/go/out/print/go/outcome --
+stopped parse
 -- perturbation/renamed/go/out/resolve/go/outcome --
 stopped parse
 ```
@@ -2408,7 +2408,7 @@ func init() {
 		hypercase.Root("step08"),
 		hypercase.RootPackage(),
 		sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling,
-		sheetcorpus.SheetType,
+		sheetcorpus.SheetFormat,
 		hypercase.Own(sheetcorpus.Parse, sheetcorpus.Resolve, evaluate),
 		hypercase.Own(sheetcorpus.Looped, sheetcorpus.Renamed),
 		hypercase.Own(codes),
@@ -2932,9 +2932,9 @@ disappeared
   sheet/blank calc/go: passed; codes S101; reads malformed
     error.txt removed
   sheet/blank evaluate/go: stopped parse
-  sheet/blank format/go: stopped parse
   sheet/blank parse/go: passed; codes S101; reads malformed
     error.txt removed
+  sheet/blank print/go: stopped parse
   sheet/blank resolve/go: stopped parse
 bytes changed
   sheet/notes calc/go: passed; codes S101; reads malformed
@@ -2945,9 +2945,9 @@ appeared
   sheet/empty calc/go: passed; codes S101; reads malformed
     error.txt added
   sheet/empty evaluate/go: stopped parse
-  sheet/empty format/go: stopped parse
   sheet/empty parse/go: passed; codes S101; reads malformed
     error.txt added
+  sheet/empty print/go: stopped parse
   sheet/empty resolve/go: stopped parse
 ```
 
@@ -3020,7 +3020,7 @@ the three flaws `import` reads, the jenny and the lift:
 ```go
 type CSV struct{ fs.FS } // in/csv/<name>.csv
 
-var CSVType = decl.Type[CSV]{
+var CSVFormat = decl.Format[CSV]{
 	Dir:         "csv",
 	Description: "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.",
 }
@@ -3107,7 +3107,7 @@ func init() {
 		hypercase.RootPackage(),
 		sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling,
 		sheetcorpus.Unterminated, sheetcorpus.StrayQuote, sheetcorpus.OutOfRange,
-		sheetcorpus.SheetType, sheetcorpus.CSVType,
+		sheetcorpus.SheetFormat, sheetcorpus.CSVFormat,
 		hypercase.Own(sheetcorpus.Import, sheetcorpus.Parse, sheetcorpus.Resolve, evaluate),
 		hypercase.Own(sheetcorpus.Looped, sheetcorpus.Renamed),
 		hypercase.Own(codes),
@@ -3121,16 +3121,16 @@ the lift to its `Use`. `cli/` uses `sheetcorpus.Import`, for `calc`, and
 flaws: a package that uses a lift another owns needn't register the
 flaws the lift reads, which the owner's run checks:
 
-<!-- source: walkthrough/sheets/step10/format/corpus_test.go#register -->
+<!-- source: walkthrough/sheets/step10/print/corpus_test.go#register -->
 ```go
 func init() {
 	hypercase.Register(
 		sheetcorpus.Project,
 		hypercase.Root("step10"),
 		sheetcorpus.Circular, sheetcorpus.Dangling,
-		sheetcorpus.SheetType, sheetcorpus.CSVType,
+		sheetcorpus.SheetFormat, sheetcorpus.CSVFormat,
 		hypercase.Use(sheetcorpus.Import, sheetcorpus.Parse), // computed here; their sections are left alone
-		hypercase.Own(format),
+		hypercase.Own(print),
 	)
 }
 ```
@@ -3470,7 +3470,7 @@ var Cells = decl.InputsFunc(func(in fs.FS, _ string) ([]decl.Range, error) {
 })
 
 // Formulas maps an output file to the cells that hold a formula, whole:
-// the cells format prints.
+// the cells print prints.
 var Formulas = decl.InputsFunc(func(in fs.FS, _ string) ([]decl.Range, error) {
 	p, err := sheet.Parse(in)
 	if err != nil {
@@ -3675,9 +3675,9 @@ disappeared
   sheet/blank calc/go: passed; codes S101; reads malformed
     error.txt removed
   sheet/blank evaluate/go: stopped parse
-  sheet/blank format/go: stopped parse
   sheet/blank parse/go: passed; codes S101; reads malformed
     error.txt removed
+  sheet/blank print/go: stopped parse
   sheet/blank resolve/go: stopped parse
 bytes changed
   csv/wrapped calc/go: passed; codes S101; reads malformed
@@ -3708,12 +3708,12 @@ ranges changed
     error.txt ranges changed
       - in/sheet/A1:1-1
       + variant/cycle/in/sheet/A1:1-1
-  sheet/twice/variant/cycle format/go: passed
-    formulas.txt ranges changed
-      - in/sheet/A1
-      + variant/cycle/in/sheet/A1
   sheet/twice/variant/cycle parse/go: passed
     parsed.txt ranges changed
+      - in/sheet/A1
+      + variant/cycle/in/sheet/A1
+  sheet/twice/variant/cycle print/go: passed
+    formulas.txt ranges changed
       - in/sheet/A1
       + variant/cycle/in/sheet/A1
   sheet/twice/variant/cycle resolve/go: passed; codes S201; reads circular
@@ -3724,9 +3724,9 @@ appeared
   sheet/empty calc/go: passed; codes S101; reads malformed
     error.txt added
   sheet/empty evaluate/go: stopped parse
-  sheet/empty format/go: stopped parse
   sheet/empty parse/go: passed; codes S101; reads malformed
     error.txt added
+  sheet/empty print/go: stopped parse
   sheet/empty resolve/go: stopped parse
 ```
 
@@ -3914,13 +3914,13 @@ var cyclic = decl.Property{
 
 var circular = hypercase.Hypothesis{
 	Name:        "circular",
-	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.",
+	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and print's outcome doesn't depend on whether a sheet has one.",
 	Property:    cyclic,
 	Predicate:   hasCycle,
 	Predictions: []hypercase.Prediction{
 		{Test: "resolve", P: "passed; codes S201", AntiP: "passed"},
 		{Test: "evaluate", P: "stopped resolve"},
-		{Test: "format", SameOutcome: true},
+		{Test: "print", SameOutcome: true},
 	},
 }
 ```

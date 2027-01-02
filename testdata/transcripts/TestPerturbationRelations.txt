@@ -1,54 +1,54 @@
 $ go test  # tr-own-unlisted
-    the package owns the perturbation upper, and the corpus type hypercase_test.Script lists no perturbation of that name.
-        List the perturbation in the type's Perturbations, or remove it from hypercase.Own.
+    the package owns the perturbation upper, and the format hypercase_test.Script lists no perturbation of that name.
+        List the perturbation in the format's Perturbations, or remove it from hypercase.Own.
     No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-own-no-type
-    the package owns the perturbation looped, of the corpus type hypercase_test.Script, and registers no such corpus type.
-        Register the corpus type, which lists the perturbation in its Perturbations.
+    the package owns the perturbation looped, of the format hypercase_test.Script, and registers no such format.
+        Register the format, which lists the perturbation in its Perturbations.
     No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-own-differs
-    the package owns a perturbation named looped that differs from the one the corpus type hypercase_test.Script lists.
-        Own the declaration the type lists: declare the perturbation once, and use that declaration in both places.
+    the package owns a perturbation named looped that differs from the one the format hypercase_test.Script lists.
+        Own the declaration the format lists: declare the perturbation once, and use that declaration in both places.
     No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-unregistered-gives
-    the perturbation looped, of the corpus type hypercase_test.Script, gives circular, and the package registers no flaw of that name.
+    the perturbation looped, of the format hypercase_test.Script, gives circular, and the package registers no flaw of that name.
         Register the flaw, or remove it from looped's Gives.
     No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-unregistered-keeps
-    the perturbation upper, of the corpus type hypercase_test.Script, keeps circular, and the package registers no flaw of that name.
+    the perturbation upper, of the format hypercase_test.Script, keeps circular, and the package registers no flaw of that name.
         Register the flaw, or remove it from upper's Keeps.
     No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-other-description
-    the perturbation upper, of the corpus type hypercase_test.Script, keeps a flaw named circular, which the package registers with another description.
+    the perturbation upper, of the format hypercase_test.Script, keeps a flaw named circular, which the package registers with another description.
         Keep one declaration of circular, with one description: register it, and list it in upper's Keeps.
     No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-other-gives
-    the perturbation looped, of the corpus type hypercase_test.Script, gives a flaw named circular, which the package registers with another description.
+    the perturbation looped, of the format hypercase_test.Script, gives a flaw named circular, which the package registers with another description.
         Keep one declaration of circular, with one description: register it, and list it in looped's Gives.
     No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # tr-no-description
-    the perturbation looped, of the corpus type hypercase_test.Script, has no description.
+    the perturbation looped, of the format hypercase_test.Script, has no description.
         Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.
     testdata/hypercase/go/_top/registry.json differs from what the package registers (-committed +registered):
                 "perturbations": [

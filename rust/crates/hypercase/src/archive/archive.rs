@@ -214,7 +214,7 @@ pub const REGISTRIES_DIR: &str = "hypercase";
 
 /// Whether `s` is a name a corpus's directory may have: one the naming
 /// rule accepts, other than [`CHECKS_DIR`] and [`REGISTRIES_DIR`].
-/// Registration refuses any other directory of a corpus type or of a
+/// Registration refuses any other directory of a format or of a
 /// suite's corpus. Go: ValidCorpusDir.
 pub fn valid_corpus_dir(s: &str) -> bool {
     valid_name(s) && s != CHECKS_DIR && s != REGISTRIES_DIR

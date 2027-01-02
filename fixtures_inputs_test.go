@@ -148,53 +148,53 @@ var inputsRegistrations = map[string]func(){
 	// no Positions. echo states nothing, and declares e*, which matches
 	// error.txt.
 	"inputs-none-suite": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(withOutputs(echo, append(stating(nil, echo.Outputs),
+		hypercase.Register(project, rootPkg, scriptFormat, own(withOutputs(echo, append(stating(nil, echo.Outputs),
 			decl.Output{Pattern: "e*", Description: "A file whose name starts with e."})...)))
 	},
 	// . owns parseNone, and ./b uses it.
 	"inputs-none-morphism-a": func() { ladder(project, parseNone, resolve, evaluate) },
-	"inputs-none-morphism-b": func() { hypercase.Register(project, scriptType, hypercase.Use(parseNone), own(outline)) },
+	"inputs-none-morphism-b": func() { hypercase.Register(project, scriptFormat, hypercase.Use(parseNone), own(outline)) },
 	// . owns importNone, and ./b uses it.
-	"inputs-none-product-a": func() { chain(project, exportType, own(importNone, parse, resolve)) },
+	"inputs-none-product-a": func() { chain(project, exportFormat, own(importNone, parse, resolve)) },
 	"inputs-none-product-b": func() {
-		hypercase.Register(append([]any{project, scriptType, exportType, hypercase.Use(importNone, parse, resolve), own(evaluate, list, louder)}, chainFlaws...)...)
+		hypercase.Register(append([]any{project, scriptFormat, exportFormat, hypercase.Use(importNone, parse, resolve), own(evaluate, list, louder)}, chainFlaws...)...)
 	},
-	"inputs-no-positions": func() { ladder(projectNoPositions, parse, resolve, evaluate, format, calc) },
+	"inputs-no-positions": func() { ladder(projectNoPositions, parse, resolve, evaluate, print, calc) },
 	// One declaration, sharedStderr, of a morphism and of a suite.
 	"inputs-shared": func() { ladder(project, parseShared, chatty) },
 
 	// Refusals at registration: what an output declaration's Inputs
 	// states that no declaration may.
 	"inputs-positions-values": func() {
-		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "values.txt", Description: "The values.", Inputs: decl.FromPositions})))
+		hypercase.Register(project, scriptFormat, own(withOutputs(echo, decl.Output{Pattern: "values.txt", Description: "The values.", Inputs: decl.FromPositions})))
 	},
 	"inputs-func-error": func() {
-		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "error.txt", Description: "The error.", Inputs: mapsNothing})))
+		hypercase.Register(project, scriptFormat, own(withOutputs(echo, decl.Output{Pattern: "error.txt", Description: "The error.", Inputs: mapsNothing})))
 	},
 	"inputs-func-star": func() {
-		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "*.txt", Description: "Every file.", Inputs: mapsNothing})))
+		hypercase.Register(project, scriptFormat, own(withOutputs(echo, decl.Output{Pattern: "*.txt", Description: "Every file.", Inputs: mapsNothing})))
 	},
 	"inputs-other": func() {
-		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "values.txt", Description: "The values.", Inputs: decl.AllInputs + 2})))
+		hypercase.Register(project, scriptFormat, own(withOutputs(echo, decl.Output{Pattern: "values.txt", Description: "The values.", Inputs: decl.AllInputs + 2})))
 	},
 	"inputs-morphism-positions": func() {
 		l := parse
 		l.Outputs = []decl.Output{{Pattern: "stderr.txt", Description: "What it writes.", Inputs: decl.FromPositions}}
-		hypercase.Register(project, scriptType, own(l))
+		hypercase.Register(project, scriptFormat, own(l))
 	},
 	"inputs-morphism-func": func() {
 		l := parse
 		l.Outputs = []decl.Output{{Pattern: "*.txt", Description: "Its files.", Inputs: mapsNothing}}
-		hypercase.Register(project, scriptType, own(l))
+		hypercase.Register(project, scriptFormat, own(l))
 	},
 	"inputs-product-positions": func() {
 		l := importMorphism
 		l.Product = []decl.Output{{Pattern: "parse/*", Description: "What parse does.", Inputs: decl.FromPositions}}
-		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
+		hypercase.Register(project, scriptFormat, plainExportFormat, unterminated, own(l))
 	},
 	"inputs-product-other": func() {
 		l := importMorphism
 		l.Product = []decl.Output{{Pattern: "parse/*", Description: "What parse does.", Inputs: decl.FromPositions + 1}}
-		hypercase.Register(project, scriptType, plainExportType, unterminated, hypercase.Use(l))
+		hypercase.Register(project, scriptFormat, plainExportFormat, unterminated, hypercase.Use(l))
 	},
 }

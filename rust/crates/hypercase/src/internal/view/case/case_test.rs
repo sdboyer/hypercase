@@ -242,7 +242,7 @@ pub(crate) fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -
 
 /// A model of a small sheets project. Its morphisms go from CSV to Sheet
 /// (import), Sheet to Parsed (parse), Parsed to Graph (resolve), and Grid
-/// to Graph (gridparse); calc consumes Sheet, format Parsed, evaluate Graph,
+/// to Graph (gridparse); calc consumes Sheet, print Parsed, evaluate Graph,
 /// and count the raw input view of the grid corpus. The csv corpus runs
 /// import, calc and parse alone. The sheet corpus's type has three
 /// perturbations: looped, which gives circular and keeps nothing; renamed,
@@ -256,10 +256,10 @@ pub(crate) fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -
 /// sheets, owns the perturbations. Go: sheets.
 pub(crate) fn sheets() -> Model {
     Model {
-        format: 12,
+        registry_version: 12,
         packages: vec![Package {
             dir: "sheets".to_owned(),
-            format: 12,
+            registry_version: 12,
             ..Package::default()
         }],
         types: vec![
@@ -288,7 +288,7 @@ pub(crate) fn sheets() -> Model {
                 ],
             ),
             suite(
-                "format",
+                "print",
                 "Parsed",
                 &["sheet"],
                 vec![path("sheet", &["parse"])],
@@ -366,7 +366,7 @@ pub(crate) fn sheets() -> Model {
                 ..corpus(
                     "sheet",
                     "Sheet",
-                    &["parse", "resolve", "calc", "format", "evaluate"],
+                    &["parse", "resolve", "calc", "print", "evaluate"],
                     vec![
                         row(
                             "sheet/divide",
@@ -379,7 +379,7 @@ pub(crate) fn sheets() -> Model {
                                 hypercase("parse", "passed", ""),
                                 hypercase("resolve", "passed", ""),
                                 hypercase("calc", "passed", ""),
-                                hypercase("format", "skipped", "no formulas"),
+                                hypercase("print", "skipped", "no formulas"),
                                 hypercase("evaluate", "passed", ""),
                             ],
                         ),
@@ -394,7 +394,7 @@ pub(crate) fn sheets() -> Model {
                                 hypercase("parse", "passed", ""),
                                 hypercase("resolve", "stopped", "parse"),
                                 hypercase("calc", "passed", ""),
-                                hypercase("format", "stopped", "parse"),
+                                hypercase("print", "stopped", "parse"),
                                 hypercase("evaluate", "stopped", "parse"),
                             ],
                         ),
@@ -412,7 +412,7 @@ pub(crate) fn sheets() -> Model {
                                     "resolve misses the cycle (#9)",
                                 ),
                                 hypercase("calc", "passed", ""),
-                                with_files(hypercase("format", "passed", ""), &["formulas.txt"]),
+                                with_files(hypercase("print", "passed", ""), &["formulas.txt"]),
                                 hypercase("evaluate", "passed", ""),
                             ],
                         ),
@@ -427,7 +427,7 @@ pub(crate) fn sheets() -> Model {
                                 hypercase("parse", "passed", ""),
                                 hypercase("resolve", "passed", ""),
                                 fails(hypercase("calc", "failed", "")),
-                                fails(hypercase("format", "panicked", "")),
+                                fails(hypercase("print", "panicked", "")),
                                 hypercase("evaluate", "stopped", "resolve"),
                             ],
                         ),
@@ -442,7 +442,7 @@ pub(crate) fn sheets() -> Model {
                                 hypercase("parse", "passed", ""),
                                 hypercase("resolve", "stopped", "parse"),
                                 hypercase("calc", "passed", ""),
-                                hypercase("format", "stopped", "parse"),
+                                hypercase("print", "stopped", "parse"),
                                 hypercase("evaluate", "stopped", "parse"),
                             ],
                         ),
@@ -460,7 +460,7 @@ pub(crate) fn sheets() -> Model {
                     section("perturbation/looped/go/in/sheet/A1", "=A1\n"),
                     section("perturbation/looped/go/delete", "sheet/B1\n"),
                     section(
-                        "perturbation/looped/go/out/format/go/formulas.txt",
+                        "perturbation/looped/go/out/print/go/formulas.txt",
                         "A1 =A1\n",
                     ),
                     section(
@@ -550,7 +550,7 @@ fn section_of<'a>(a: &'a mut Archive, name: &str) -> &'a mut Section {
         .unwrap_or_else(|| panic!("no section {name} in {}", a.path))
 }
 
-/// Go: TestNewMatrixOrder. Rows grouped by corpus type and tests by the
+/// Go: TestNewMatrixOrder. Rows grouped by format and tests by the
 /// type each test consumes, both in morphism order, a staircase: depth
 /// first from each type no morphism reaches, by ID, so the chain CSV,
 /// Sheet, Parsed stays together, the grid corpus's raw input view comes
@@ -591,7 +591,7 @@ fn test_new_matrix_order() {
     let want = vec![
         strs(&["CSV", "import"]),
         strs(&["Sheet", "calc", "parse"]),
-        strs(&["Parsed", "format", "resolve"]),
+        strs(&["Parsed", "print", "resolve"]),
         strs(&["raw:grid", "count"]),
         strs(&["Grid", "gridparse"]),
         strs(&["Graph", "evaluate"]),
@@ -603,7 +603,7 @@ fn test_new_matrix_order() {
             "import/go",
             "calc/go",
             "parse/go",
-            "format/go",
+            "print/go",
             "resolve/go",
             "count/go",
             "gridparse/go",
@@ -879,7 +879,7 @@ fn test_new_matrix_raw_views() {
     let head = vec![
         strs(&["CSV", "import: go import/go"]),
         strs(&["Sheet", "calc: go calc/go", "parse: go parse/go"]),
-        strs(&["Parsed", "format: go format/go", "resolve: go resolve/go"]),
+        strs(&["Parsed", "print: go print/go", "resolve: go resolve/go"]),
     ];
     let tail = vec![
         strs(&["Grid", "gridparse: go gridparse/go"]),
@@ -916,18 +916,18 @@ fn test_new_matrix_raw_views() {
 /// by language; the matrix's tests are each language's, those of one test
 /// of the matrix next to each other, and each input has a hypercase of
 /// each. The paths of a test's languages through morphisms of the same
-/// names are one path, each morphism by its name, as Rust's format goes
+/// names are one path, each morphism by its name, as Rust's print goes
 /// from sheet through parse/rust and Go's through parse/go.
 /// A test no registry lists, whose type the model doesn't know, is the
 /// language of the test of its name a registry lists in another language,
-/// in that test's group, as Rust's format, which only archives have, is Go's
-/// format's in Rust. One whose name no registry lists in any language is in
+/// in that test's group, as Rust's print, which only archives have, is Go's
+/// print's in Rust. One whose name no registry lists in any language is in
 /// the last group, whose type is empty, as lint is. Go:
 /// TestNewMatrixUnlisted.
 #[test]
 fn test_new_matrix_unlisted() {
     let mut m = sheets();
-    in_rust(&mut m, &["format", "resolve"]);
+    in_rust(&mut m, &["print", "resolve"]);
     let resolve = TestId::new("resolve", LANG.rust);
     let lint = TestId::new("lint", LANG.rust);
     let rename = |name: &mut String, id: &mut TestId| {
@@ -981,7 +981,7 @@ fn test_new_matrix_unlisted() {
         strs(&["Sheet", "calc: go calc/go", "parse: go parse/go"]),
         strs(&[
             "Parsed",
-            "format: go format/go, rust format/rust",
+            "print: go print/go, rust print/rust",
             "resolve: go resolve/go",
         ]),
         strs(&["raw:grid", "count: go count/go"]),
@@ -996,8 +996,8 @@ fn test_new_matrix_unlisted() {
             "import/go",
             "calc/go",
             "parse/go",
-            "format/go",
-            "format/rust",
+            "print/go",
+            "print/rust",
             "resolve/go",
             "count/go",
             "gridparse/go",
@@ -1011,7 +1011,7 @@ fn test_new_matrix_unlisted() {
 #[test]
 fn test_new_matrix_languages() {
     let mut m = sheets();
-    in_rust(&mut m, &["format", "parse"]);
+    in_rust(&mut m, &["print", "parse"]);
     let mx = new_matrix(&m);
     let groups: Vec<Vec<String>> = mx
         .test_groups
@@ -1038,7 +1038,7 @@ fn test_new_matrix_languages() {
         ]),
         strs(&[
             "Parsed",
-            "format: go format/go, rust format/rust",
+            "print: go print/go, rust print/rust",
             "resolve: go resolve/go",
         ]),
         strs(&["raw:grid", "count: go count/go"]),
@@ -1053,8 +1053,8 @@ fn test_new_matrix_languages() {
             "calc/go",
             "parse/go",
             "parse/rust",
-            "format/go",
-            "format/rust",
+            "print/go",
+            "print/rust",
             "resolve/go",
             "count/go",
             "gridparse/go",
@@ -1062,10 +1062,10 @@ fn test_new_matrix_languages() {
         ]),
         "tests"
     );
-    let h = kase(&mx, DIVIDE_A, "format/rust");
+    let h = kase(&mx, DIVIDE_A, "print/rust");
     assert!(
         h.unreached.is_empty() && h.na == 1 && nth_member(&h, 1).standing == STAND_STOPPED,
-        "divide × format/rust: {h:?}, want reached, the base skipped and the hand-written variant stopped, as Go's"
+        "divide × print/rust: {h:?}, want reached, the base skipped and the hand-written variant stopped, as Go's"
     );
     let g = mx
         .rows
@@ -1090,9 +1090,9 @@ fn test_new_matrix_languages() {
 
 /// Go: TestNewMatrixOwnVariants. A test has no member on a variant another
 /// language's perturbation makes, or would make, as its language runs no
-/// hypercase of it: Rust's format has none on divide's looped, renamed and spill
+/// hypercase of it: Rust's print has none on divide's looped, renamed and spill
 /// variants, Go's. So its hypercase's standing, key and axes are of its own
-/// members alone: divide's under Rust's format, whose base and broken
+/// members alone: divide's under Rust's print, whose base and broken
 /// variant stopped at parse, stopped there, and empty's, of one member,
 /// expands nothing. The to-do lists list no Rust test with no outcome on a
 /// Go variant, and where Go's looped makes a variant it declined at the
@@ -1100,8 +1100,8 @@ fn test_new_matrix_languages() {
 #[test]
 fn test_new_matrix_own_variants() {
     let mut m = sheets();
-    m.corpora[2].rows[0].hypercases[3] = hypercase("format", "stopped", "parse");
-    in_rust(&mut m, &["format", "parse"]);
+    m.corpora[2].rows[0].hypercases[3] = hypercase("print", "stopped", "parse");
+    in_rust(&mut m, &["print", "parse"]);
     let mx = new_matrix(&m);
     let stopped = |archive: &str| {
         member(
@@ -1111,7 +1111,7 @@ fn test_new_matrix_own_variants() {
         )
     };
     let want = |archive: &str, expands: &[&str], members: Vec<Option<Member>>| Case {
-        test: "format/rust".to_owned(),
+        test: "print/rust".to_owned(),
         expands: strs(expands),
         paths: Some(vec![path("sheet", &["parse/rust"])]),
         members,
@@ -1135,17 +1135,17 @@ fn test_new_matrix_own_variants() {
         ),
     ] {
         assert_eq!(
-            kase(&mx, archive, "format/rust"),
+            kase(&mx, archive, "print/rust"),
             want,
-            "{archive} × format/rust"
+            "{archive} × print/rust"
         );
     }
     // The JSON writes no member as null, as Go's does.
-    let data = json::marshal(&kase(&mx, EMPTY_A, "format/rust")).expect("a Case encodes");
+    let data = json::marshal(&kase(&mx, EMPTY_A, "print/rust")).expect("a Case encodes");
     assert_eq!(
         String::from_utf8(data).expect("JSON is UTF-8"),
-        r#"{"test":"format/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"hypercases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}"#,
-        "empty × format/rust's JSON"
+        r#"{"test":"print/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"hypercases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}"#,
+        "empty × print/rust's JSON"
     );
     m.matrix = Some(mx);
     m.add_stages();
@@ -1166,8 +1166,8 @@ fn test_new_matrix_own_variants() {
         }
     }
     let (mut base, mut head) = (sheets(), sheets());
-    in_rust(&mut base, &["format", "parse"]);
-    in_rust(&mut head, &["format", "parse"]);
+    in_rust(&mut base, &["print", "parse"]);
+    in_rust(&mut head, &["print", "parse"]);
     base.corpora[2].rows.remove(2);
     base.archives[0].sections.push(section(
         "perturbation/looped/go/declined",
@@ -1179,7 +1179,7 @@ fn test_new_matrix_own_variants() {
         &ranked(
             KIND_APPEARED,
             "sheet/divide/perturbation/looped/go",
-            &["parse", "resolve", "calc", "format", "evaluate"],
+            &["parse", "resolve", "calc", "print", "evaluate"],
         ),
     );
     let mut changed: Vec<&str> = ch.cases.iter().map(|h| h.test.as_str()).collect();
@@ -1189,8 +1189,8 @@ fn test_new_matrix_own_variants() {
         [
             "calc/go",
             "evaluate/go",
-            "format/go",
             "parse/go",
+            "print/go",
             "resolve/go"
         ],
         "where Go's looped makes divide's variant, the hypercases that changed"
@@ -1203,15 +1203,15 @@ fn test_new_matrix_own_variants() {
 /// test_base_gaps_with_perturbations).
 #[test]
 #[should_panic(
-    expected = "view: sheet/divide/perturbation/looped/go has a hypercase of format/rust, a test of another language"
+    expected = "view: sheet/divide/perturbation/looped/go has a hypercase of print/rust, a test of another language"
 )]
 fn test_new_matrix_refuses_hypercase_of_another_language() {
     let mut m = sheets();
-    in_rust(&mut m, &["format", "parse"]);
+    in_rust(&mut m, &["print", "parse"]);
     m.corpora[2].rows[2].hypercases.push(Hypercase {
-        test: "format/rust".to_owned(),
-        test_id: TestId::new("format", "rust"),
-        ..hypercase("format", "passed", "")
+        test: "print/rust".to_owned(),
+        test_id: TestId::new("print", "rust"),
+        ..hypercase("print", "passed", "")
     });
     new_matrix(&m);
 }
@@ -1221,11 +1221,11 @@ fn test_new_matrix_refuses_hypercase_of_another_language() {
 /// (registry's test_parse).
 #[test]
 #[should_panic(
-    expected = "view: format/go's path from sheet names reparse/go, which is no test of the model"
+    expected = "view: print/go's path from sheet names reparse/go, which is no test of the model"
 )]
 fn test_new_matrix_refuses_path_through_no_test() {
     let mut m = sheets();
-    test_of(&mut m, "format").paths.as_mut().expect("its paths")[0].morphisms =
+    test_of(&mut m, "print").paths.as_mut().expect("its paths")[0].morphisms =
         strs(&["reparse/go"]);
     new_matrix(&m);
 }
@@ -1256,13 +1256,13 @@ fn test_new_matrix_refuses_two_types() {
     new_matrix(&m);
 }
 
-/// sheets, with a second corpus of Sheet, sheet2, whose path to format
+/// sheets, with a second corpus of Sheet, sheet2, whose path to print
 /// goes through reparse, a morphism from Sheet to Parsed over sheet2.
 fn two_paths() -> Model {
     let mut model = sheets();
     model
         .corpora
-        .push(corpus("sheet2", "Sheet", &["format"], vec![]));
+        .push(corpus("sheet2", "Sheet", &["print"], vec![]));
     model.tests.push(morphism(
         "reparse",
         "Sheet",
@@ -1270,10 +1270,10 @@ fn two_paths() -> Model {
         &["sheet2"],
         vec![path("sheet2", &[])],
     ));
-    test_of(&mut model, "format")
+    test_of(&mut model, "print")
         .paths
         .as_mut()
-        .expect("format's paths")
+        .expect("print's paths")
         .push(Path {
             corpus: "sheet2".to_owned(),
             morphisms: go_names(&["reparse"]),
@@ -1357,7 +1357,7 @@ fn test_new_matrix_expands() {
             vec![
                 ("", v),
                 ("calc", none),
-                ("format", none),
+                ("print", none),
                 ("prices", none),
                 ("prices × calc/go", none),
                 ("prices × import/go", none),
@@ -1365,10 +1365,10 @@ fn test_new_matrix_expands() {
                 ("wide × count/go", none),
                 ("divide", v),
                 ("divide × calc/go", v),
-                ("divide × format/go", v),
+                ("divide × print/go", v),
                 ("divide × import/go", v),
                 ("loop", v),
-                ("loop × format/go", v),
+                ("loop × print/go", v),
             ],
         ),
         (
@@ -1376,13 +1376,13 @@ fn test_new_matrix_expands() {
             new_matrix(&two_paths()),
             vec![
                 ("", vp),
-                ("format", none),
+                ("print", none),
                 ("prices", none),
-                ("prices × format/go", none),
+                ("prices × print/go", none),
                 ("prices × calc/go", none),
                 ("divide", vp),
                 ("divide × calc/go", v),
-                ("divide × format/go", vp),
+                ("divide × print/go", vp),
                 ("divide × resolve/go", vp),
                 ("divide × evaluate/go", v),
             ],
@@ -1404,13 +1404,13 @@ fn test_new_matrix_expands() {
             vec![
                 ("", &[AXIS_VARIANTS, AXIS_TEST_VARIANTS]),
                 ("calc", &[AXIS_TEST_VARIANTS]),
-                ("format", none),
+                ("print", none),
                 ("prices", none),
                 ("prices × calc/go", &[AXIS_TEST_VARIANTS]),
                 ("prices × parse/go", none),
                 ("divide", v),
                 ("divide × calc/go", &[AXIS_VARIANTS, AXIS_TEST_VARIANTS]),
-                ("divide × format/go", v),
+                ("divide × print/go", v),
             ],
         ),
     ];
@@ -1433,7 +1433,7 @@ fn test_new_matrix_no_paths() {
         c.paths = None;
     }
     let m = new_matrix(&model);
-    // A corpus type, a test group's type → a test of the group runs over a
+    // A format, a test group's type → a test of the group runs over a
     // corpus of the type.
     let mut over = BTreeSet::new();
     for c in &model.tests {
@@ -1738,7 +1738,7 @@ fn test_new_matrix_cases() {
     let cases = vec![
         (
             DIVIDE_A,
-            "format/go",
+            "print/go",
             Case {
                 paths: sheet_path(&["parse/go"]),
                 members: [
@@ -1757,7 +1757,7 @@ fn test_new_matrix_cases() {
                 hypercases: 1,
                 na: 1,
                 mark: MARK_PASSED.to_owned(),
-                ..h("format/go")
+                ..h("print/go")
             },
         ),
         (
@@ -1818,7 +1818,7 @@ fn test_new_matrix_cases() {
         ),
         (
             LOOP_A,
-            "format/go",
+            "print/go",
             Case {
                 paths: sheet_path(&["parse/go"]),
                 members: vec![
@@ -1834,7 +1834,7 @@ fn test_new_matrix_cases() {
                 hypercases: 1,
                 mark: MARK_FAILED.to_owned(),
                 failed: 1,
-                ..h("format/go")
+                ..h("print/go")
             },
         ),
         (
@@ -1868,14 +1868,14 @@ fn test_new_matrix_cases() {
         ),
         (
             PRICES_A,
-            "format/go",
+            "print/go",
             Case {
                 expands: vec![],
                 unreached: NOT_RUN.to_owned(),
                 paths: Some(vec![]),
                 members: unreached(NOT_RUN, "csv", 1),
                 key: merge_key(&[STAND_UNREACHED, NOT_RUN, "csv"]),
-                ..h("format/go")
+                ..h("print/go")
             },
         ),
         (
@@ -1972,7 +1972,7 @@ fn gone_test(name: &str, r#type: &str) -> GoneTest {
 #[test]
 fn test_compare() {
     let (mut base, mut head) = (sheets(), sheets());
-    let all = ["parse", "resolve", "calc", "format", "evaluate"];
+    let all = ["parse", "resolve", "calc", "print", "evaluate"];
     let sheet = &mut head.corpora[2];
     // A new hand-written variant of divide, in place of broken.
     sheet.rows[1] = row(
@@ -2159,10 +2159,10 @@ fn test_compare() {
             && kinds(m, &[KIND_APPEARED])),
         "looped under parse: {m:?}, want declined → passed with codes P1, appeared"
     );
-    let k = (LOOP_A.to_owned(), "format/go".to_owned());
+    let k = (LOOP_A.to_owned(), "print/go".to_owned());
     assert!(
         !g.contains_key(&k),
-        "loop × format is listed, though nothing in it changed: {:?}",
+        "loop × print is listed, though nothing in it changed: {:?}",
         g.get(&k)
     );
     assert!(
@@ -2186,7 +2186,7 @@ fn test_compare() {
     };
     let files = vec![FileChange {
         path: "formulas.txt".to_owned(),
-        section: "perturbation/looped/go/out/format/go/formulas.txt".to_owned(),
+        section: "perturbation/looped/go/out/print/go/formulas.txt".to_owned(),
         how: "changed".to_owned(),
         diff: vec![line(LINE_DEL, "- A1 =A1"), line(LINE_ADD, "+ A1 =A1 ")],
         added: 1,
@@ -2199,7 +2199,7 @@ fn test_compare() {
         &[
             HypercaseChange {
                 input: "sheet/divide/perturbation/looped/go".to_owned(),
-                test: go_name("format"),
+                test: go_name("print"),
                 rank: KIND_BYTES.to_owned(),
                 files: files.clone(),
                 ..HypercaseChange::default()
@@ -2216,13 +2216,13 @@ fn test_compare() {
     let m = member(
         &g,
         DIVIDE_A,
-        "format/go",
+        "print/go",
         "sheet/divide/perturbation/looped/go",
     );
     assert!(
         m.as_ref()
             .is_some_and(|m| m.files == files && kinds(m, &[KIND_BYTES])),
-        "looped under format: {m:?}, want its formulas.txt changed, bytes changed"
+        "looped under print: {m:?}, want its formulas.txt changed, bytes changed"
     );
     let m = member(
         &g,
@@ -2697,8 +2697,8 @@ fn test_new_matrix_declined_not_utf8() {
 }
 
 /// Go: TestNewMatrixOrderRaw. A corpus's raw input view comes just before
-/// its corpus type, even where a type no morphism reaches sorts after the
-/// view and reaches the corpus type through morphisms.
+/// its format, even where a type no morphism reaches sorts after the
+/// view and reaches the format through morphisms.
 #[test]
 fn test_new_matrix_order_raw() {
     let m = Model {
@@ -2733,7 +2733,7 @@ fn test_new_matrix_order_raw() {
         strs(&["x.CSV", "raw:sheet", "x.Sheet"]),
         "morphism order"
     );
-    // The view leaves its corpus type a root, which sorts by its own ID
+    // The view leaves its format's type a root, which sorts by its own ID
     // among the roots, before raw: and after it.
     let m = Model {
         types: vec![
@@ -3112,23 +3112,23 @@ fn test_new_matrix_stray_gap() {
 fn test_new_matrix_opens() {
     let mut model = sheets();
     let sheet = &mut model.corpora[2];
-    let c = hypercase_of(&mut sheet.rows[0], "format");
+    let c = hypercase_of(&mut sheet.rows[0], "print");
     (c.gap, c.known_gap) = (text("the probe should not skip divide (#9)"), true);
     hypercase_of(&mut sheet.rows[1], "evaluate").gap =
         text("evaluate should see the broken cell (#9)");
     hypercase_of(&mut sheet.rows[1], "resolve").files = strs(&["stray.txt"]);
-    hypercase_of(&mut sheet.rows[1], "format").product = strs(&["graph.txt"]);
+    hypercase_of(&mut sheet.rows[1], "print").product = strs(&["graph.txt"]);
     for r in [2, 3] {
-        let c = hypercase_of(&mut sheet.rows[r], "format");
+        let c = hypercase_of(&mut sheet.rows[r], "print");
         (c.state, c.detail) = ("skipped".to_owned(), "no formulas".to_owned());
     }
     hypercase_of(&mut sheet.rows[4], "evaluate").gap =
         text("evaluate should see the empty sheet (#9)");
     let mx = new_matrix(&model);
     for (test, i, want) in [
-        ("format/go", 0, true),
-        ("format/go", 1, true),
-        ("format/go", 2, true),
+        ("print/go", 0, true),
+        ("print/go", 1, true),
+        ("print/go", 2, true),
         ("evaluate/go", 1, true),
         ("resolve/go", 1, true),
         ("calc/go", 0, true),
@@ -3156,15 +3156,15 @@ fn test_new_matrix_opens() {
             && h.reason == "parse",
         "empty × evaluate, its base stopped at parse with a gap: {h:?}, want no key, and stopped at parse"
     );
-    let h = kase(&mx, LOOP_A, "format/go");
+    let h = kase(&mx, LOOP_A, "print/go");
     assert!(
         h.key.is_empty() && h.standing == STAND_NA && h.reason == "no formulas",
-        "loop × format, its one variant that exists skipped: {h:?}, want no key, and n/a for no formulas"
+        "loop × print, its one variant that exists skipped: {h:?}, want no key, and n/a for no formulas"
     );
-    let h = kase(&mx, DIVIDE_A, "format/go");
+    let h = kase(&mx, DIVIDE_A, "print/go");
     assert!(
         h.hypercases == 0 && h.key.is_empty() && h.standing.is_empty() && h.reason.is_empty(),
-        "divide × format, of two variants skipped and one stopped: {h:?}, want no hypercase, no key, and no standing"
+        "divide × print, of two variants skipped and one stopped: {h:?}, want no hypercase, no key, and no standing"
     );
 }
 

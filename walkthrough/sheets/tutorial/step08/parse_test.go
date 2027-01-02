@@ -14,7 +14,7 @@ type Sheet struct{ fs.FS }
 type Cells struct{ fs.FS }
 
 // doc:begin type
-var sheetType = decl.Type[Sheet]{
+var sheetFormat = decl.Format[Sheet]{
 	Dir:           "sheet",
 	Description:   "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
 	Perturbations: []decl.Perturbation[Sheet]{looped},
@@ -22,7 +22,7 @@ var sheetType = decl.Type[Sheet]{
 
 // doc:end type
 
-var cellsType = decl.Type[Cells]{
+var cellsFormat = decl.Format[Cells]{
 	Dir:         "cells",
 	Description: "Parsed spreadsheet cells, one file per cell under cells/.",
 }

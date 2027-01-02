@@ -12,12 +12,12 @@ use jenny::fs::Fs;
 use jenny::{Files, Jenny, r#for, new_file};
 
 use crate::archive::{Name, View};
-use crate::decl::{CorpusType, CorpusView, Flaw, Perturbation, Type};
+use crate::decl::{Flaw, Format, FormatType, FormatView, Perturbation};
 
-struct Sheet(CorpusView);
+struct Sheet(FormatView);
 
-impl CorpusType for Sheet {
-    fn from_view(view: CorpusView) -> Sheet {
+impl FormatType for Sheet {
+    fn from_view(view: FormatView) -> Sheet {
         Sheet(view)
     }
 
@@ -42,7 +42,7 @@ fn flaw(name: &'static str) -> Flaw {
     }
 }
 
-/// The perturbation the corpus type lists: it doubles sheet/A1, and its probe
+/// The perturbation the format lists: it doubles sheet/A1, and its probe
 /// declines a base without one.
 fn doubled() -> Perturbation<Sheet> {
     Perturbation {
@@ -63,11 +63,11 @@ fn doubled() -> Perturbation<Sheet> {
     }
 }
 
-/// A corpus type's erased form makes a value of the type from an input view,
+/// A format's erased form makes a value of the type from an input view,
 /// and erases its perturbations, whose probe and jenny receive that value.
 #[test]
-fn test_erased_type() {
-    let t = Type {
+fn test_erased_format() {
+    let t = Format {
         dir: Name::new("sheet"),
         description: "A sheet.".to_owned(),
         perturbations: vec![doubled()],
@@ -85,7 +85,7 @@ fn test_erased_type() {
 
     let [tr] = &t.perturbations[..] else {
         panic!(
-            "the type lists one perturbation, and erases {}",
+            "the format lists one perturbation, and erases {}",
             t.perturbations.len()
         );
     };

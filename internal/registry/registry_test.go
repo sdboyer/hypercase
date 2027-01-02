@@ -27,14 +27,14 @@ import (
 	"github.com/sdboyer/hypercase/internal/tempwrite"
 )
 
-// olderData is a registry of an older format, of which Peek reads only
-// the format.
-const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "rootPackage": true,
+// olderData is a registry of an older version, of which Peek reads only
+// the version.
+const olderData = `{"version": 1, "updateVar": "X", "corpusRoot": "step05", "rootPackage": true,
 	"suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet",
 		"outputs": [{"pattern": "stdout.txt", "description": "What it prints."}], "rejects": []}]}`
 
-// TestParse: a registry of this hypercase's format reads back as what was
-// marshaled; one of another format, older or newer, is a FormatError that
+// TestParse: a registry of this hypercase's version reads back as what was
+// marshaled; one of another version, older or newer, is a VersionError that
 // names it; and what is no registry is refused as none. Marshal sorts a
 // test's paths by corpus, and keeps each path's morphisms in their order,
 // the nearest to the test first, writing none as [], sorts the corpus
@@ -54,10 +54,10 @@ func TestParse(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got.Marshal(), now.Marshal()) {
-		t.Errorf("format %d read back as\n%s\nwant\n%s", Format, got.Marshal(), now.Marshal())
+		t.Errorf("version %d read back as\n%s\nwant\n%s", Version, got.Marshal(), now.Marshal())
 	}
 	// Marshal sorts the perturbations by name, and their flaws.
-	if trs := got.Types[0].Perturbations; trs[0].Name != "looped" || !slices.Equal(trs[1].Keeps, []string{"circular", "dangling"}) || trs[0].Keeps == nil {
+	if trs := got.Formats[0].Perturbations; trs[0].Name != "looped" || !slices.Equal(trs[1].Keeps, []string{"circular", "dangling"}) || trs[0].Keeps == nil {
 		t.Errorf("the perturbations are written as %+v", trs)
 	}
 	var names []string
@@ -216,32 +216,32 @@ func TestParse(t *testing.T) {
 		t.Errorf("a registry without checks: got %v", err)
 	}
 
-	for _, data := range []string{olderData, fmt.Sprintf(`{"format": %d}`, Format+1)} {
+	for _, data := range []string{olderData, fmt.Sprintf(`{"version": %d}`, Version+1)} {
 		_, err = Parse([]byte(data))
-		var fe *FormatError
+		var fe *VersionError
 		want := 1
 		if data != olderData {
-			want = Format + 1
+			want = Version + 1
 		}
-		if !errors.As(err, &fe) || fe.Format != want {
-			t.Errorf("format %d: got %v, want a FormatError", want, err)
+		if !errors.As(err, &fe) || fe.Version != want {
+			t.Errorf("version %d: got %v, want a VersionError", want, err)
 		}
 	}
 
 	for _, bad := range []string{
-		`{"format": 0}`,
+		`{"version": 0}`,
 		`{"updateVar": "X"}`,
-		`{"format": "3"}`,
+		`{"version": "3"}`,
 		`[]`,
 	} {
 		if _, err := Parse([]byte(bad)); err == nil || !strings.HasPrefix(err.Error(), "it is not a registry") {
 			t.Errorf("%s: got %v, want it refused as no registry", bad, err)
 		}
 	}
-	// A registry of today's format that has a key the format doesn't
+	// A registry of today's version that has a key the version doesn't
 	// is no registry: its path gives its language and its package, so one
-	// that records either, as older formats did, is refused, and so is one
-	// that records an update variable, as older formats did in place of the
+	// that records either, as older versions did, is refused, and so is one
+	// that records an update variable, as older versions did in place of the
 	// update.
 	for _, key := range []string{"lang", "harness", "updateVar", "a field this hypercase doesn't know"} {
 		var m map[string]any
@@ -257,11 +257,11 @@ func TestParse(t *testing.T) {
 			t.Errorf("a registry with the key %s: got %v, want it refused as no registry", key, err)
 		}
 	}
-	// A registry that gives no format version is no registry, and no
-	// FormatError, whatever else it records.
-	for _, bad := range []string{`{"format": 0, "corpusRoot": "."}`, `{"format": -1, "corpusRoot": "."}`, `{"corpusRoot": "."}`} {
-		if _, err := Parse([]byte(bad)); err == nil || err.Error() != "it is not a registry: it holds no format version" {
-			t.Errorf("%s: got %v, want it refused as no registry, for no format version", bad, err)
+	// A registry that gives no version is no registry, and no
+	// VersionError, whatever else it records.
+	for _, bad := range []string{`{"version": 0, "corpusRoot": "."}`, `{"version": -1, "corpusRoot": "."}`, `{"corpusRoot": "."}`} {
+		if _, err := Parse([]byte(bad)); err == nil || err.Error() != "it is not a registry: it records no version" {
+			t.Errorf("%s: got %v, want it refused as no registry, for no version", bad, err)
 		}
 	}
 }
@@ -269,7 +269,7 @@ func TestParse(t *testing.T) {
 // noCorpusRoot is why Peek refuses a registry that records no corpus root.
 const noCorpusRoot = "it is not a registry: it records no corpus root, where a registry records its package's corpus root, from the repository's top"
 
-// parseNow is a registry of today's format that the update could have written,
+// parseNow is a registry of today's version that the update could have written,
 // over the corpus root at the repository's top, with a test of each kind, and
 // paths and output declarations of each kind Parse checks.
 func parseNow() Registry {
@@ -277,7 +277,7 @@ func parseNow() Registry {
 		CorpusRoot: root.TopDir(), TestFiles: []string{"[^._]*_test.go"},
 		Update: Update{Dir: dirAt("m"), Command: "X=1 go test ./..."}, Positions: true,
 		IssueLinks: []IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/$1"}},
-		Types: []Type{{Dir: "sheet", Description: "A sheet.", Type: TypeName{"m.Sheet", "example.com/m.Sheet"}, Perturbations: []Perturbation{
+		Formats: []Format{{Dir: "sheet", Description: "A sheet.", Type: TypeName{"m.Sheet", "example.com/m.Sheet"}, Perturbations: []Perturbation{
 			{Name: "renamed", Description: "Moves.", Gives: []string{}, Keeps: []string{"dangling", "circular"}, Probe: true},
 			{Name: "looped", Description: "Loops.", Gives: []string{"circular"}, Owned: true},
 		}}},
@@ -333,9 +333,9 @@ var byHand = []struct {
 }{
 	{func(r *Registry) { r.Update.Command = "" }, "the registry records its update with no command, where a registry records the update that writes it: the directory to run it in, from the repository's top, and its command"},
 	{func(r *Registry) { r.Update.Command = "X=1 go test ./...\ngo vet ./..." }, `the registry records its update with the command "X=1 go test ./...\ngo vet ./...", of more than one line, where an update's command is one line`},
-	{func(r *Registry) { r.Types[0].Dir = "Sheet" }, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the repository's registries`},
-	{func(r *Registry) { r.Types[0].Dir = "checks" }, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "checks", where a corpus's directory has a name that follows the naming rule,`},
-	{func(r *Registry) { r.Types[0].Dir = "hypercase" }, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,`},
+	{func(r *Registry) { r.Formats[0].Dir = "Sheet" }, `the format m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings, and hypercase, that of the repository's registries`},
+	{func(r *Registry) { r.Formats[0].Dir = "checks" }, `the format m.Sheet (example.com/m.Sheet) declares the directory "checks", where a corpus's directory has a name that follows the naming rule,`},
+	{func(r *Registry) { r.Formats[0].Dir = "hypercase" }, `the format m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where a corpus's directory has a name that follows the naming rule,`},
 	{func(r *Registry) { r.Morphisms[1].Product.Path = "" }, `the registry records the product of the morphism parse with the spelling "*m.Parsed" and the path "", where a registry records each type by its spelling and its path`},
 	{func(r *Registry) { r.Morphisms[0].Input.Spelling = RawInput }, "the registry records the input of the morphism import as raw, where only a suite consumes the raw input view"},
 	{func(r *Registry) {
@@ -447,25 +447,25 @@ func TestUpdates(t *testing.T) {
 	}
 }
 
-// keysFile is the file that holds the key paths of today's format.
-var keysFile = filepath.Join("testdata", fmt.Sprintf("keys-%d.txt", Format))
+// keysFile is the file that holds the key paths of today's version.
+var keysFile = filepath.Join("testdata", fmt.Sprintf("keys-%d.txt", Version))
 
-// keysVar writes today's format's keys, as it writes the module's other
+// keysVar writes today's version's keys, as it writes the module's other
 // goldens.
 const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 
 // keysSum is the SHA-256 sum of keysFile. Today's keys change only with
-// it, by hand: once a commit of main holds today's format, a change to its
-// keys is a new format, which only the person changing them knows, so no
+// it, by hand: once a commit of main holds today's version, a change to its
+// keys is a new version, which only the person changing them knows, so no
 // update rewrites the sum.
-const keysSum = "22d3f1656df7fe3774f08a55dc210c9b1e008af5d447b0fe9add12e7646f3375"
+const keysSum = "2ba5956b5458574b2853816a256dc513ae3b8008a317fa0c89e4075918905151"
 
-// TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
-// of today's format, N, as encoding/json writes them, recorded by its sum
-// in keysSum, so a change to a registry's keys is a new format, and a
+// TestVersionKeys: testdata/keys-<N>.txt holds the key paths of a registry
+// of today's version, N, as encoding/json writes them, recorded by its sum
+// in keysSum, so a change to a registry's keys is a new version, and a
 // registry that holds every key reads. HYPERCASE_UPDATE_GOLDEN=1 writes
 // the keys.
-func TestFormatKeys(t *testing.T) {
+func TestVersionKeys(t *testing.T) {
 	now := []byte(strings.Join(registrytest.KeyPaths(t, reflect.TypeFor[Registry]()), "\n") + "\n")
 	if os.Getenv(keysVar) == "1" {
 		if err := os.WriteFile(keysFile, now, 0o644); err != nil {
@@ -474,13 +474,13 @@ func TestFormatKeys(t *testing.T) {
 	}
 	data, err := os.ReadFile(keysFile)
 	if err != nil {
-		t.Fatalf("%v\nRun %s=1 go test ./... to write format %d's keys.", err, keysVar, Format)
+		t.Fatalf("%v\nRun %s=1 go test ./... to write version %d's keys.", err, keysVar, Version)
 	}
 	if !bytes.Equal(data, now) {
-		t.Errorf("a registry's keys are not those of format %d (-%s +today):\n%s\nA change to them is a new format, unless no commit of main holds format %d: bump Format if one does, and run %s=1 go test ./... to write the keys.", Format, keysFile, diff.Lines(data, now), Format, keysVar)
+		t.Errorf("a registry's keys are not those of version %d (-%s +today):\n%s\nA change to them is a new version, unless no commit of main records version %d: bump Version if one does, and run %s=1 go test ./... to write the keys.", Version, keysFile, diff.Lines(data, now), Version, keysVar)
 	}
 	if sum := fmt.Sprintf("%x", sha256.Sum256(data)); sum != keysSum {
-		t.Errorf("%s changed: keysSum is %s, the sum of today's format's keys, where the file's is %s.\nIf a commit of main holds format %d, the change is a new format: restore the keys, bump Format, and run %s=1 go test ./... to write the new format's keys. If none does, make keysSum %q.", keysFile, keysSum, sum, Format, keysVar, sum)
+		t.Errorf("%s changed: keysSum is %s, the sum of today's version's keys, where the file's is %s.\nIf a commit of main records version %d, the change is a new version: restore the keys, bump Version, and run %s=1 go test ./... to write the new version's keys. If none does, make keysSum %q.", keysFile, keysSum, sum, Version, keysVar, sum)
 	}
 
 	// A registry that holds every key, and that the update could have
@@ -501,16 +501,16 @@ func TestFormatKeys(t *testing.T) {
 	g.Checks[0].CrossCheck = nil
 	g.Checks = append(g.Checks, Check{Name: "z", Description: "x", CrossCheck: &CrossCheck{Tests: []string{"x", "y"}, Files: []string{"x"}}})
 	if _, err := Parse(g.Marshal()); err != nil {
-		t.Errorf("a registry that holds every key of format %d: %v", Format, err)
+		t.Errorf("a registry that holds every key of version %d: %v", Version, err)
 	}
 }
 
 // TestPeek: a registry's head, its corpus root and the patterns of its
-// test files, is read once its format is today's, a corpus root with a ~
-// included. One that gives no format version is no registry, and one of
-// another format, older or newer, is a FormatError that names it,
-// whatever else it records, since its format may record its head
-// otherwise. Of today's format, one that records no corpus root, a corpus
+// test files, is read once its version is today's, a corpus root with a ~
+// included. One that gives no version is no registry, and one of
+// another version, older or newer, is a VersionError that names it,
+// whatever else it records, since another version may record its head
+// otherwise. Of today's version, one that records no corpus root, a corpus
 // root that isn't a clean slash path from the repository's top or that
 // starts with .., or test file patterns the update couldn't have written,
 // is refused as no registry, by Peek and Parse alike.
@@ -522,26 +522,26 @@ func TestPeek(t *testing.T) {
 	}
 
 	for _, tt := range []struct {
-		data   string
-		format int
+		data    string
+		version int
 	}{
 		{olderData, 1},
-		{fmt.Sprintf(`{"format": %d, "harness": "a", "testFiles": ["[^._]*_test.go"]}`, Format-1), Format - 1},
-		{fmt.Sprintf(`{"format": %d}`, Format+1), Format + 1},
-		{fmt.Sprintf(`{"format": %d, "corpusRoot": 7, "testFiles": "x"}`, Format+1), Format + 1},
-		{fmt.Sprintf(`{"format": %d, "corpusRoot": "../a", "a field of a later hypercase": {}}`, Format+1), Format + 1},
+		{fmt.Sprintf(`{"version": %d, "harness": "a", "testFiles": ["[^._]*_test.go"]}`, Version-1), Version - 1},
+		{fmt.Sprintf(`{"version": %d}`, Version+1), Version + 1},
+		{fmt.Sprintf(`{"version": %d, "corpusRoot": 7, "testFiles": "x"}`, Version+1), Version + 1},
+		{fmt.Sprintf(`{"version": %d, "corpusRoot": "../a", "a field of a later hypercase": {}}`, Version+1), Version + 1},
 	} {
-		var fe *FormatError
-		if _, err := Peek([]byte(tt.data)); !errors.As(err, &fe) || fe.Format != tt.format {
-			t.Errorf("Peek(%.50s…): got %v, want a FormatError of format %d", tt.data, err, tt.format)
+		var fe *VersionError
+		if _, err := Peek([]byte(tt.data)); !errors.As(err, &fe) || fe.Version != tt.version {
+			t.Errorf("Peek(%.50s…): got %v, want a VersionError of version %d", tt.data, err, tt.version)
 		}
 	}
-	for _, bad := range []string{`{"format": 0, "corpusRoot": "."}`, `{"format": -1}`, `{"corpusRoot": "."}`} {
-		if _, err := Peek([]byte(bad)); err == nil || err.Error() != "it is not a registry: it holds no format version" {
-			t.Errorf("Peek(%s): got %v, want it refused as no registry, for no format version", bad, err)
+	for _, bad := range []string{`{"version": 0, "corpusRoot": "."}`, `{"version": -1}`, `{"corpusRoot": "."}`} {
+		if _, err := Peek([]byte(bad)); err == nil || err.Error() != "it is not a registry: it records no version" {
+			t.Errorf("Peek(%s): got %v, want it refused as no registry, for no version", bad, err)
 		}
 	}
-	for _, bad := range []string{`not json`, `[]`, `{"format": "18"}`} {
+	for _, bad := range []string{`not json`, `[]`, `{"version": "18"}`} {
 		if _, err := Peek([]byte(bad)); err == nil || !strings.HasPrefix(err.Error(), "it is not a registry: ") {
 			t.Errorf("Peek(%s): got %v, want it refused as no registry", bad, err)
 		}
@@ -599,7 +599,7 @@ func TestPeek(t *testing.T) {
 
 // TestPeekHandEdited records how Peek reads three heads a person might
 // write by hand, which Go and Rust read differently, until hypercase#243
-// settles how both read them. Go reads "format": null as no format
+// settles how both read them. Go reads "version": null as no
 // version, a key that differs from a field's name only in case,
 // "CorpusRoot", as that field, and the last of two keys of one field.
 func TestPeekHandEdited(t *testing.T) {
@@ -612,9 +612,9 @@ func TestPeekHandEdited(t *testing.T) {
 		want       Head
 		err        string
 	}{
-		{"a null format", fmt.Sprintf(`{"format": null, "corpusRoot": "p", %s}`, files), Head{}, "it is not a registry: it holds no format version"},
-		{"a key in another case", fmt.Sprintf(`{"format": %d, "CorpusRoot": "p", %s}`, Format, files), head("p"), ""},
-		{"a key twice", fmt.Sprintf(`{"format": %d, "corpusRoot": "p", "corpusRoot": "q", %s}`, Format, files), head("q"), ""},
+		{"a null version", fmt.Sprintf(`{"version": null, "corpusRoot": "p", %s}`, files), Head{}, "it is not a registry: it records no version"},
+		{"a key in another case", fmt.Sprintf(`{"version": %d, "CorpusRoot": "p", %s}`, Version, files), head("p"), ""},
+		{"a key twice", fmt.Sprintf(`{"version": %d, "corpusRoot": "p", "corpusRoot": "q", %s}`, Version, files), head("q"), ""},
 	} {
 		got, err := Peek([]byte(tt.data))
 		var gotErr string
@@ -647,11 +647,11 @@ func TestParseHandEdited(t *testing.T) {
 }
 
 // TestDeclarations: a registry declares the corpora of each suite over the
-// raw input, in the suites' order, then each corpus type's Dir, with its
-// type. A suite over a corpus type declares nothing.
+// raw input, in the suites' order, then each format's Dir, with its
+// type. A suite over a format declares nothing.
 func TestDeclarations(t *testing.T) {
 	r := Registry{
-		Types: []Type{{Dir: "sheet"}, {Dir: "grid"}},
+		Formats: []Format{{Dir: "sheet"}, {Dir: "grid"}},
 		Suites: []Suite{
 			{Name: "count", Consumes: rawGo, Corpora: []string{"csv"}},
 			{Name: "evaluate", Consumes: TypeName{"m.Sheet", "example.com/m.Sheet"}, Corpora: []string{"sheet", "book"}},
@@ -660,15 +660,15 @@ func TestDeclarations(t *testing.T) {
 	}
 	var got []string
 	for _, d := range r.Declarations() {
-		if d.Type == nil {
+		if d.Format == nil {
 			got = append(got, d.Dir+" (raw)")
 			continue
 		}
-		i := slices.IndexFunc(r.Types, func(ct Type) bool { return ct.Dir == d.Dir })
+		i := slices.IndexFunc(r.Formats, func(ct Format) bool { return ct.Dir == d.Dir })
 		switch {
 		case i < 0:
-			t.Fatalf("the declaration of %s has a type, and no corpus type of the registry has that Dir", d.Dir)
-		case d.Type != &r.Types[i]:
+			t.Fatalf("the declaration of %s has a type, and no format of the registry has that Dir", d.Dir)
+		case d.Format != &r.Formats[i]:
 			t.Errorf("the declaration of %s points at another type than the registry's %s", d.Dir, d.Dir)
 		default:
 			got = append(got, d.Dir)
@@ -782,9 +782,9 @@ func TestReadSet(t *testing.T) {
 	if bytes.Equal(outside, at(".", goTests).Data) {
 		t.Fatal("the registry records no corpus root to edit")
 	}
-	old := bytes.Replace(at(".", goTests).Data, []byte(fmt.Sprintf(`"format": %d`, Format)), []byte(`"format": 22`), 1)
+	old := bytes.Replace(at(".", goTests).Data, []byte(fmt.Sprintf(`"version": %d`, Version)), []byte(`"version": 22`), 1)
 	if bytes.Equal(old, at(".", goTests).Data) {
-		t.Fatal("the registry records no format to edit")
+		t.Fatal("the registry records no version to edit")
 	}
 	s, err = ReadSet(fstest.MapFS{
 		"x_test.go": test,
@@ -802,7 +802,7 @@ func TestReadSet(t *testing.T) {
 		"testdata/hypercase/go/d/registry.json/x": test,
 		"testdata/hypercase/go/l/registry.json":   {Mode: fs.ModeSymlink, Data: []byte("..json")},
 		"testdata/hypercase/go/n/registry.json":   {Data: []byte("not json\n")},
-		"testdata/hypercase/go/f/registry.json":   {Data: []byte(`{"format": 1, "corpusRoot": "."}`)},
+		"testdata/hypercase/go/f/registry.json":   {Data: []byte(`{"version": 1, "corpusRoot": "."}`)},
 		"o/x_test.go":                             test,
 		"testdata/hypercase/go/o/registry.json":   {Data: outside},
 		"testdata/hypercase/go/s/registry.json":   at(".", goTests),
@@ -822,7 +822,7 @@ func TestReadSet(t *testing.T) {
 	if s != nil || !errors.As(err, &errs) {
 		t.Fatalf("ReadSet of a repository with registries it can't take gave the set %v and the error %v", s, err)
 	}
-	var fe *FormatError
+	var fe *VersionError
 	is := func(want string) func(error) bool {
 		return func(err error) bool { return err.Error() == want }
 	}
@@ -845,7 +845,7 @@ func TestReadSet(t *testing.T) {
 		{"testdata/hypercase/go/a~~b", notDir, true},
 		{"testdata/hypercase/go/d/registry.json", notFile, true},
 		{"testdata/hypercase/go/e/registry.json", func(err error) bool { return strings.Contains(err.Error(), byHand[0].want) }, false},
-		{"testdata/hypercase/go/f/registry.json", func(err error) bool { return errors.As(err, &fe) && fe.Format == 1 }, false},
+		{"testdata/hypercase/go/f/registry.json", func(err error) bool { return errors.As(err, &fe) && fe.Version == 1 }, false},
 		{"testdata/hypercase/go/g/registry.json", stale("x"), false},
 		{"testdata/hypercase/go/h", func(err error) bool {
 			return errors.As(err, new(*NoRegistryError)) && err.Error() == "it has no registry.json, the package's registry"
@@ -857,7 +857,7 @@ func TestReadSet(t *testing.T) {
 		{"testdata/hypercase/go/o/registry.json", is(`it is not a registry: the corpus root "../o" is no clean slash path from the repository's top, such as walkthrough/sheets or .`), true},
 		{"testdata/hypercase/go/old.json", func(err error) bool {
 			var flat *FlatError
-			return errors.As(err, &flat) && errors.As(err, &fe) && fe.Format == 22 && strings.HasPrefix(err.Error(), "it is a registry, of another format: ")
+			return errors.As(err, &flat) && errors.As(err, &fe) && fe.Version == 22 && strings.HasPrefix(err.Error(), "it is a registry, of another version: ")
 		}, true},
 		{"testdata/hypercase/go/s/registry.json", stale(goTests), false},
 		{"testdata/hypercase/go/t/registry.json", stale(goTests), false},

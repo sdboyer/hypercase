@@ -122,14 +122,14 @@ fn row(
 /// is a value morphism from Sheet to Parsed, which writes a rendering of
 /// its product, parsed.txt; layout a file morphism from Parsed to Grid,
 /// whose product is grid.txt; render a suite of Grid, through layout and
-/// parse, and format one of Parsed, through parse. divide has a
+/// parse, and print one of Parsed, through parse. divide has a
 /// hand-written variant, wide, which replaces B1 and adds D1. Go: layouts.
 pub(crate) fn layouts() -> Model {
     Model {
-        format: 12,
+        registry_version: 12,
         packages: vec![Package {
             dir: "sheets".to_owned(),
-            format: 12,
+            registry_version: 12,
             ..Package::default()
         }],
         types: vec![
@@ -152,7 +152,7 @@ pub(crate) fn layouts() -> Model {
         tests: vec![
             Test {
                 consumes: "Parsed".to_owned(),
-                ..sheet_test("format", SUITE, &["parse"])
+                ..sheet_test("print", SUITE, &["parse"])
             },
             Test {
                 from: "Parsed".to_owned(),
@@ -173,7 +173,7 @@ pub(crate) fn layouts() -> Model {
         corpora: vec![Corpus {
             name: "sheet".to_owned(),
             r#type: "Sheet".to_owned(),
-            tests: go_names(&["parse", "layout", "format", "render"]),
+            tests: go_names(&["parse", "layout", "print", "render"]),
             rows: vec![
                 row(
                     "sheet/divide",
@@ -205,7 +205,7 @@ pub(crate) fn layouts() -> Model {
                             )],
                         ),
                         passed(
-                            "format",
+                            "print",
                             &["formulas.txt"],
                             &[],
                             vec![map_of(
@@ -247,7 +247,7 @@ pub(crate) fn layouts() -> Model {
                             }],
                         ),
                         passed(
-                            "format",
+                            "print",
                             &["formulas.txt"],
                             &[],
                             vec![map_of(
@@ -271,12 +271,12 @@ pub(crate) fn layouts() -> Model {
                 section("in/sheet/C1", "2\n"),
                 section("out/parse/go/parsed.txt", "A1 = B1 / C1\nB1 = 4\nC1 = 2\n"),
                 section("via/layout/go/grid.txt", "A1\nB1\n"),
-                section("out/format/go/formulas.txt", "A1 =B1 / C1\n"),
+                section("out/print/go/formulas.txt", "A1 =B1 / C1\n"),
                 section("out/render/go/page.txt", "page\n"),
                 section("variant/wide/in/sheet/B1", "5\n"),
                 section("variant/wide/in/sheet/D1", "7\n"),
                 section("variant/wide/out/parse/go/error.txt", "D1: no formula\n"),
-                section("variant/wide/out/format/go/formulas.txt", "A1 =B1 / C1\n"),
+                section("variant/wide/out/print/go/formulas.txt", "A1 =B1 / C1\n"),
             ],
             ..Archive::default()
         }],
@@ -377,8 +377,8 @@ fn test_stage_paths() {
             vec![strs(&["in", "out/parse/go", "out/layout/go"])],
         ),
         (
-            "sheet/divide#format/go",
-            vec![strs(&["in", "out/parse/go", "out/format/go"])],
+            "sheet/divide#print/go",
+            vec![strs(&["in", "out/parse/go", "out/print/go"])],
         ),
         (
             "sheet/divide#render/go",
@@ -394,12 +394,12 @@ fn test_stage_paths() {
             vec![strs(&["in", "variant/wide", "out/parse/go"])],
         ),
         (
-            "sheet/divide/variant/wide#format/go",
+            "sheet/divide/variant/wide#print/go",
             vec![strs(&[
                 "in",
                 "variant/wide",
                 "out/parse/go",
-                "out/format/go",
+                "out/print/go",
             ])],
         ),
     ]
@@ -418,7 +418,7 @@ fn test_stage_paths() {
             "in input",
             "out/parse/go morphism",
             "out/layout/go morphism",
-            "out/format/go test",
+            "out/print/go test",
             "out/render/go test",
         ]),
         "divide's stages"
@@ -539,7 +539,7 @@ fn test_stage_sources() {
         ),
         (
             base,
-            "out/format/go",
+            "out/print/go",
             "formulas.txt",
             from(&[
                 ("in", vec![src(0, &one)]),
@@ -569,7 +569,7 @@ fn test_stage_sources() {
         ),
         (
             wide,
-            "out/format/go",
+            "out/print/go",
             "formulas.txt",
             from(&[
                 ("in", vec![src(0, &one), src(1, &[])]),
@@ -780,15 +780,15 @@ fn test_stage_sources_whole_after_lines() {
         vec![lines_of("in/sheet/A1", 1, 1), lines_of("in/sheet/A1", 0, 0)],
     )]);
     m.add_stages();
-    let format = stage_of(&m.corpora[0].rows[0], "out/format/go");
+    let print = stage_of(&m.corpora[0].rows[0], "out/print/go");
     let want = from(&[
         ("in", vec![src(0, &[])]),
         ("out/parse/go", vec![met(0, "in")]),
     ]);
     assert_eq!(
-        from_of(format, "formulas.txt"),
+        from_of(print, "formulas.txt"),
         Some(want),
-        "divide's out/format's formulas.txt: from"
+        "divide's out/print's formulas.txt: from"
     );
 }
 
@@ -976,13 +976,13 @@ fn test_stages_without_hypercases() {
 fn test_stage_since() {
     let (mut base, mut head) = (layouts(), layouts());
     let divide = &mut head.corpora[0].rows[0];
-    divide.hypercases[2].files = Vec::new(); // format's formulas.txt, gone
+    divide.hypercases[2].files = Vec::new(); // print's formulas.txt, gone
     divide.hypercases[3].files = strs(&["extra.txt", "page.txt"]); // render's extra.txt, added
     let mut secs = Vec::new();
     for mut sec in head.archives[0].sections.clone() {
         match sec.name.as_str() {
             "out/parse/go/parsed.txt" => sec.data = "A1 = B1 / C1\nB1 = 4\nC1 = 3\n".to_owned(),
-            "out/format/go/formulas.txt" | "variant/wide/in/sheet/B1" => continue,
+            "out/print/go/formulas.txt" | "variant/wide/in/sheet/B1" => continue,
             "out/render/go/page.txt" => (sec.data, sec.base64) = ("AAE=".to_owned(), true),
             _ => {}
         }
@@ -1020,7 +1020,7 @@ fn test_stage_since() {
         ),
         (
             0,
-            "out/format/go",
+            "out/print/go",
             since(vec![]),
             vec![file_diff(
                 "formulas.txt",
@@ -1052,7 +1052,7 @@ fn test_stage_since() {
                 line_diff(&[], vec![removed(1, 1, &["=B1/C1"])]),
             )],
         ),
-        (1, "out/format/go", since(vec![]), vec![]),
+        (1, "out/print/go", since(vec![]), vec![]),
     ];
     for (row, id, want_since, want_gone) in cases {
         let r = &head.corpora[0].rows[row];
@@ -1160,10 +1160,10 @@ pub(crate) fn grid() -> Model {
         ..sheet_test(name, SUITE, &[])
     };
     Model {
-        format: 12,
+        registry_version: 12,
         packages: vec![Package {
             dir: "sheets".to_owned(),
-            format: 12,
+            registry_version: 12,
             ..Package::default()
         }],
         types: vec![Type {
@@ -1621,7 +1621,7 @@ fn test_navigate_changed() {
         ranked(
             KIND_RANGES,
             "sheet/divide/perturbation/looped/go",
-            &["format"],
+            &["print"],
         ),
     ]
     .concat();
@@ -1814,7 +1814,7 @@ fn test_stage_descriptions() {
             // output declaration of the same pattern none of it.
             c.outputs = vec![output("grid.txt", "Not the product's.")];
             c.product_files = vec![output("grid.txt", "The grid, a name a line.")];
-        } else if c.id == go_id("format") {
+        } else if c.id == go_id("print") {
             // Two patterns match formulas.txt, so no declaration decides it.
             c.outputs = vec![
                 output("formulas.txt", "The formulas."),
@@ -1846,7 +1846,7 @@ fn test_stage_descriptions() {
             "sheet/divide out/layout/go grid.txt",
             "The grid, a name a line.",
         ),
-        ("sheet/divide out/format/go formulas.txt", ""),
+        ("sheet/divide out/print/go formulas.txt", ""),
         ("sheet/divide out/render/go page.txt", ""),
         ("sheet/divide/variant/wide in sheet/A1", ""),
         ("sheet/divide/variant/wide in sheet/B1", ""),
@@ -1859,7 +1859,7 @@ fn test_stage_descriptions() {
             "sheet/divide/variant/wide out/parse/go error.txt",
             "What doesn't parse.",
         ),
-        ("sheet/divide/variant/wide out/format/go formulas.txt", ""),
+        ("sheet/divide/variant/wide out/print/go formulas.txt", ""),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))

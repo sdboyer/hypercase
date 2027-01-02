@@ -8,7 +8,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Flaw, Inputs, Output, Perturbation, Type};
+use hypercase::decl::{FormatType, FormatView, Flaw, Inputs, Output, Perturbation, Format};
 use hypercase::{FileMorphism, Morphism, T};
 use jenny::fs::{Fs, Step, base, dir, walk_dir};
 use jenny::quote::quote;
@@ -17,10 +17,10 @@ use jenny::{Files, Jenny};
 use crate::inputs::export;
 use crate::project::{circular, dangling, malformed};
 
-pub struct Sheet(CorpusView); // in/sheet/A1, in/sheet/B1, …
+pub struct Sheet(FormatView); // in/sheet/A1, in/sheet/B1, …
 
-impl CorpusType for Sheet {
-    fn from_view(view: CorpusView) -> Sheet {
+impl FormatType for Sheet {
+    fn from_view(view: FormatView) -> Sheet {
         Sheet(view)
     }
 
@@ -63,8 +63,8 @@ pub fn renamed() -> Perturbation<Sheet> {
     }
 }
 
-pub fn sheet_type() -> Type<Sheet> {
-    Type {
+pub fn sheet_format() -> Format<Sheet> {
+    Format {
         dir: Name::new("sheet"),
         description:
             "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula."
@@ -169,10 +169,10 @@ pub fn resolve() -> Morphism<sheet::Parsed, sheet::Graph> {
 }
 
 // doc:begin import
-pub struct Csv(CorpusView); // in/csv/<name>.csv
+pub struct Csv(FormatView); // in/csv/<name>.csv
 
-impl CorpusType for Csv {
-    fn from_view(view: CorpusView) -> Csv {
+impl FormatType for Csv {
+    fn from_view(view: FormatView) -> Csv {
         Csv(view)
     }
 
@@ -181,8 +181,8 @@ impl CorpusType for Csv {
     }
 }
 
-pub fn csv_type() -> Type<Csv> {
-    Type {
+pub fn csv_format() -> Format<Csv> {
+    Format {
         dir: Name::new("csv"),
         description: "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.".to_owned(),
         perturbations: Vec::new(),

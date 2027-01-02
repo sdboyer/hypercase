@@ -3,7 +3,7 @@ A gaps section with each kind of bad line.
 A1 6
 -- gaps --
 echo/go
-format/go  Two spaces.
+print/go  Two spaces.
 
 echo/go Waits on sheets#3.
 echo/go Waits on sheets#4.

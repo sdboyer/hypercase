@@ -12,10 +12,10 @@ use std::sync::Arc;
 use crate::archive::{Name, View};
 use crate::decl::Flaw;
 
-/// A corpus type, erased. Go: Type, whose GoType is a reflect.Type; here
+/// A format, erased. Go: Format, whose GoType is a reflect.Type; here
 /// the type is its TypeId, and its name in messages
 /// [`std::any::type_name`]'s.
-pub(crate) struct Type {
+pub(crate) struct Format {
     pub(crate) dir: Name,
     pub(crate) description: String,
     pub(crate) type_id: TypeId,
@@ -31,7 +31,7 @@ pub(crate) struct Perturbation {
     pub(crate) description: String,
     pub(crate) gives: Vec<Flaw>,
     pub(crate) keeps: Vec<Flaw>,
-    /// The corpus type the perturbation is of.
+    /// The type of the format the perturbation is of.
     pub(crate) type_id: TypeId,
     pub(crate) type_name: &'static str,
     /// The probe, run on a value of the type made from the base's view.

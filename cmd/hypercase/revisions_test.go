@@ -25,10 +25,10 @@ func TestObjectStore(t *testing.T) {
 	write(t, g, map[string]string{
 		sheetDir + "loop.txtar": "Rewritten.\n-- out/calc/go/outcome --\npanicked\n",
 		sheetDir + "new.txtar":  "Uncommitted.\n-- out/calc/go/outcome --\npassed\n",
-		regPath("step09"):       `{"format": 99}`,
+		regPath("step09"):       `{"version": 99}`,
 		regPath("step09/cli"):   "not json",
 	})
-	g.Remove(sheetDir+"div.txtar", "step09/format")
+	g.Remove(sheetDir+"div.txtar", "step09/print")
 	if got := ok(t, g, "step09", "report", "--format", "text", a, b); got != want {
 		t.Errorf("with the working tree changed, the report is:\n%s\nwant:\n%s", got, want)
 	}
@@ -52,7 +52,7 @@ func TestRoot(t *testing.T) {
 		{"step09", "."},
 		{"step09/cli", ""},
 		{"step09/testdata/sheet", ""},
-		{"step09/format", ".."},
+		{"step09/print", ".."},
 	} {
 		args := []string{"report", "--format", "text"}
 		if tt.root != "" {
@@ -200,8 +200,8 @@ func TestLinkedTestFile(t *testing.T) {
 	}
 }
 
-// TestRecordedHarness: a registry of today's format that records its
-// harness, as older formats did, is no registry, since its path gives its
+// TestRecordedHarness: a registry of today's version that records its
+// harness, as older versions did, is no registry, since its path gives its
 // package: the report and the view can't read it, and say why.
 func TestRecordedHarness(t *testing.T) {
 	t.Parallel()
@@ -218,7 +218,7 @@ func TestRecordedHarness(t *testing.T) {
 	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+fmt.Sprintf(refused, "the working tree"))
 }
 
-// TestUnreadBase: where a registry at <a> is of a format this hypercase
+// TestUnreadBase: where a registry at <a> is of a version this hypercase
 // doesn't read, older or newer, report reads nothing else at <a>, so an
 // archive there that it can't read fails nothing. It says so in every
 // format, shows no change, only the corpus at <b>, and exits 0. view
@@ -227,9 +227,9 @@ func TestRecordedHarness(t *testing.T) {
 func TestUnreadBase(t *testing.T) {
 	t.Parallel()
 	today := regIn(".", moduleRegistry())
-	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
+	older := strings.Replace(today, fmt.Sprintf(`"version": %d`, registry.Version), fmt.Sprintf(`"version": %d`, registry.Version-1), 1)
 	if older == today {
-		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
+		t.Fatalf("the registry gives no version %d to replace:\n%s", registry.Version, today)
 	}
 	// An archive the base has that no hypercase reads, which a report that
 	// read the base would fail on.
@@ -240,14 +240,14 @@ func TestUnreadBase(t *testing.T) {
 	}
 	for _, base := range []struct {
 		name, registry string
-		format         int
+		version        int
 		path           string
 	}{
-		{"older", older, registry.Format - 1, regPath(".")},
-		{"newer", fmt.Sprintf(`{"format": %d, "corpusRoot": ".", "a field of a later hypercase": {}}`+"\n", registry.Format+1), registry.Format + 1, regPath(".")},
+		{"older", older, registry.Version - 1, regPath(".")},
+		{"newer", fmt.Sprintf(`{"version": %d, "corpusRoot": ".", "a field of a later hypercase": {}}`+"\n", registry.Version+1), registry.Version + 1, regPath(".")},
 		// A base of the layout before harness directories, whose registry
 		// is a file in its language's directory.
-		{"older layout", older, registry.Format - 1, "testdata/hypercase/go/..json"},
+		{"older layout", older, registry.Version - 1, "testdata/hypercase/go/..json"},
 	} {
 		t.Run(base.name, func(t *testing.T) {
 			t.Parallel()
@@ -263,7 +263,7 @@ func TestUnreadBase(t *testing.T) {
 			head[regPath(".")] = regIn(".", reg)
 			c := revisions(t, g, files, head)
 			says := func(cmd, head string) string {
-				return fmt.Sprintf("%s at %s has registry format %d, and this hypercase reads format %d. The %s shows no change since %s, only the corpus at %s.", base.path, c[0], base.format, registry.Format, cmd, c[0], head)
+				return fmt.Sprintf("%s at %s has registry version %d, and this hypercase reads version %d. The %s shows no change since %s, only the corpus at %s.", base.path, c[0], base.version, registry.Version, cmd, c[0], head)
 			}
 			missing := "testdata/hypercase/go/_top/registry.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here."
 			if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), says("report", c[1])+"\nproblems\n  at "+c[1]+"\n    testdata/hypercase/go/_top/checks/missing.txt: "+missing+"\n"; got != want {
@@ -537,24 +537,24 @@ func TestUntestedRegistry(t *testing.T) {
 // TestUnreadBaseRefused: any registry at <a> that the registry set
 // refuses leaves the whole of <a> unread, so a hypercase whose outcome differs
 // there shows no change, and the report says why of each, in path order:
-// one of a format this hypercase doesn't read, older beside others, or
+// one of a version this hypercase doesn't read, older beside others, or
 // either recording no corpus root; one that is no registry; and one whose
 // package has no _test.go file.
 func TestUnreadBaseRefused(t *testing.T) {
 	t.Parallel()
 	today := regIn(".", moduleRegistry())
-	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
+	older := strings.Replace(today, fmt.Sprintf(`"version": %d`, registry.Version), fmt.Sprintf(`"version": %d`, registry.Version-1), 1)
 	if older == today {
-		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
+		t.Fatalf("the registry gives no version %d to replace:\n%s", registry.Version, today)
 	}
-	// A second registry of the corpus root, in package z, of a format this
+	// A second registry of the corpus root, in package z, of a version this
 	// hypercase doesn't read.
 	z := moduleRegistry()
 	z.RootPackage, z.Suites = false, nil
 	zToday := regIn(".", z)
-	zOlder := strings.Replace(zToday, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
+	zOlder := strings.Replace(zToday, fmt.Sprintf(`"version": %d`, registry.Version), fmt.Sprintf(`"version": %d`, registry.Version-1), 1)
 	if zOlder == zToday {
-		t.Fatalf("z's registry gives no format %d to replace:\n%s", registry.Format, zToday)
+		t.Fatalf("z's registry gives no version %d to replace:\n%s", registry.Version, zToday)
 	}
 	const zTest = "package z\n"
 	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/go/outcome --\npassed\n"}
@@ -563,18 +563,18 @@ func TestUnreadBaseRefused(t *testing.T) {
 		maps.Copy(files, registries)
 		return files
 	}
-	older1 := fmt.Sprintf("has registry format %d, and this hypercase reads format %d", registry.Format-1, registry.Format)
+	older1 := fmt.Sprintf("has registry version %d, and this hypercase reads version %d", registry.Version-1, registry.Version)
 	for _, tt := range []struct {
 		name string
 		base map[string]string
 		want string // %[1]s is <a>
 	}{
 		{"one of several", map[string]string{"z/z_test.go": zTest, regPath("z"): zOlder, "testdata/sheet/x.txtar": "An input about sheets#4.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n"}, "testdata/hypercase/go/z/registry.json at %[1]s " + older1 + ". The"},
-		{"older, of no corpus root", map[string]string{regPath("."): fmt.Sprintf(`{"format": %d, "suites": []}`+"\n", registry.Format-1)}, "testdata/hypercase/go/_top/registry.json at %[1]s " + older1 + ". The"},
+		{"older, of no corpus root", map[string]string{regPath("."): fmt.Sprintf(`{"version": %d, "suites": []}`+"\n", registry.Version-1)}, "testdata/hypercase/go/_top/registry.json at %[1]s " + older1 + ". The"},
 		{"no registry", map[string]string{regPath("."): "not json\n"}, "testdata/hypercase/go/_top/registry.json at %[1]s can't be read: it is not a registry: invalid character 'o' in literal null (expecting 'u'). The"},
 		{"no registry after", map[string]string{regPath("."): older, "z/z_test.go": zTest, regPath("z"): "not json\n"}, "testdata/hypercase/go/_top/registry.json at %[1]s " + older1 + "; testdata/hypercase/go/z/registry.json at %[1]s can't be read: it is not a registry"},
 		{"no registry before", map[string]string{regPath("."): "not json\n", "z/z_test.go": zTest, regPath("z"): zOlder}, "testdata/hypercase/go/_top/registry.json at %[1]s can't be read: it is not a registry: invalid character 'o' in literal null (expecting 'u'); testdata/hypercase/go/z/registry.json at %[1]s " + older1 + ". The"},
-		{"newer, of no corpus root", map[string]string{regPath("sib"): fmt.Sprintf(`{"format": %d}`+"\n", registry.Format+1)}, fmt.Sprintf("testdata/hypercase/go/sib/registry.json at %%[1]s has registry format %d, and this hypercase reads format %d. The", registry.Format+1, registry.Format)},
+		{"newer, of no corpus root", map[string]string{regPath("sib"): fmt.Sprintf(`{"version": %d}`+"\n", registry.Version+1)}, fmt.Sprintf("testdata/hypercase/go/sib/registry.json at %%[1]s has registry version %d, and this hypercase reads version %d. The", registry.Version+1, registry.Version)},
 		{"untested", map[string]string{regPath("z"): zToday}, "testdata/hypercase/go/z/registry.json at %[1]s is a registry, and its test file patterns, [^._]*_test.go, match no regular file, or link to one, in its package's directory, so no test compares it with what the package registers. The"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -595,32 +595,32 @@ func TestUnreadBaseRefused(t *testing.T) {
 	}
 }
 
-// TestFormats: the report reads registry.Format alone, and refuses another
-// at <b>, giving the revision's format and the one this hypercase reads,
+// TestVersions: the report reads registry.Format alone, and refuses another
+// at <b>, giving the revision's version and the one this hypercase reads,
 // and, for a newer one, saying to run the report from that revision's
 // hypercase. It reads both revisions' registries before anything else, so
 // an archive it can't read never hides the refusal. TestUnreadBase has
 // such a registry at <a>. A registry of another corpus root is taken by
 // that corpus root's readers alone, and checked as every registry of the
-// repository is, so one of another format fails the report too. A
+// repository is, so one of another version fails the report too. A
 // registry that is none, that records no corpus root, or that the update
 // couldn't have written, is refused by name.
-func TestFormats(t *testing.T) {
+func TestVersions(t *testing.T) {
 	t.Parallel()
 	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/go/outcome --\npassed\n"}
-	v1 := `{"format": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true,` +
+	v1 := `{"version": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true,` +
 		` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"
 	withRegistry := func(files map[string]string, data string) map[string]string {
 		files[regPath(".")] = data
 		return files
 	}
-	later := registry.Format + 1
-	// A registry as today's update writes it, at the format before the one
+	later := registry.Version + 1
+	// A registry as today's update writes it, at the version before the one
 	// the report reads.
 	today := regIn(".", moduleRegistry())
-	before := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
+	before := strings.Replace(today, fmt.Sprintf(`"version": %d`, registry.Version), fmt.Sprintf(`"version": %d`, registry.Version-1), 1)
 	if before == today {
-		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
+		t.Fatalf("the registry gives no version %d to replace:\n%s", registry.Version, today)
 	}
 
 	// sibling gives files the registry data of the package sib, whose
@@ -637,25 +637,25 @@ func TestFormats(t *testing.T) {
 		t.Errorf("beside another corpus root's registry, the report is:\n%s\nwant:\n%s", got, want)
 	}
 	g = gittest.New(t)
-	c = revisions(t, g, sibling(module(nil), sib), sibling(module(arch), fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", later)))
-	fails(t, g, "", 1, []string{"report", c[0], c[1]}, fmt.Sprintf("hypercase report: testdata/hypercase/go/sib/registry.json at %s has registry format %d, and this hypercase reads format %d.\n", c[1], later, registry.Format))
+	c = revisions(t, g, sibling(module(nil), sib), sibling(module(arch), fmt.Sprintf(`{"version": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", later)))
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, fmt.Sprintf("hypercase report: testdata/hypercase/go/sib/registry.json at %s has registry version %d, and this hypercase reads version %d.\n", c[1], later, registry.Version))
 
 	// An archive the report can't read, which it never reaches.
 	broken := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\nfine\n"}
 	for _, other := range []struct {
-		format int
-		data   string
+		version int
+		data    string
 	}{
 		{1, v1},
-		{registry.Format - 1, before},
-		{later, fmt.Sprintf(`{"format": %d, "issueLinks": "a field this hypercase doesn't know"}`+"\n", later)},
-		{later, fmt.Sprintf(`{"format": %d, "corpusRoot": ".", "issueLinks": "a field this hypercase doesn't know"}`+"\n", later)},
+		{registry.Version - 1, before},
+		{later, fmt.Sprintf(`{"version": %d, "issueLinks": "a field this hypercase doesn't know"}`+"\n", later)},
+		{later, fmt.Sprintf(`{"version": %d, "corpusRoot": ".", "issueLinks": "a field this hypercase doesn't know"}`+"\n", later)},
 	} {
 		g = gittest.New(t)
 		c = revisions(t, g, module(broken), withRegistry(module(arch), other.data))
-		// A newer format is read by the revision's own hypercase.
-		want := fmt.Sprintf("hypercase report: testdata/hypercase/go/_top/registry.json at %s has registry format %d, and this hypercase reads format %d.\n", c[1], other.format, registry.Format)
-		if other.format > registry.Format {
+		// A newer version is read by the revision's own hypercase.
+		want := fmt.Sprintf("hypercase report: testdata/hypercase/go/_top/registry.json at %s has registry version %d, and this hypercase reads version %d.\n", c[1], other.version, registry.Version)
+		if other.version > registry.Version {
 			want += "Run the report from " + c[1] + "'s hypercase, which reads it: in a checkout of " + c[1] + ", run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n"
 		}
 		for _, args := range [][]string{{"report", c[0], c[1]}, {"report", "--format", "text", c[0], c[1]}} {
@@ -690,11 +690,11 @@ func TestFormats(t *testing.T) {
 // TestDeclinedSection: a perturbation's declined file says the
 // perturbation makes no variant of the base, so the report places it in no
 // input, shows no row for the variant, and finds no problem, unless no
-// corpus type lists the perturbation, when no update writes the file.
+// format lists the perturbation, when no update writes the file.
 func TestDeclinedSection(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
+	reg.Formats = []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{
 		{Name: "looped", Description: "Makes the first cell refer to itself.", Gives: []string{"circular"}, Probe: true, Owned: true},
 	}}}
 	reg = consuming(reg, registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"})
@@ -715,6 +715,6 @@ func TestDeclinedSection(t *testing.T) {
 	want := "problems\n  at " + c[1] + "\n" +
 		"    testdata/hypercase/go/_top/sheet/x.hypercase/perturbation/gone/declined: no update writes the member, by what the registries say, so the report leaves it out. Delete it, or run hypercase strip, which removes it.\n"
 	if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
-		t.Errorf("with a declined section of a perturbation no corpus type lists, the report is:\n%s\nwant:\n%s", got, want)
+		t.Errorf("with a declined section of a perturbation no format lists, the report is:\n%s\nwant:\n%s", got, want)
 	}
 }

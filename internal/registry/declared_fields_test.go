@@ -63,29 +63,29 @@ func TestMorphismFields(t *testing.T) {
 	}
 }
 
-// TestTypeEntry: Declare compares a corpus type's registry entry across
-// the registries that hold it as typeEntry shows
+// TestFormatEntry: Declare compares a format's registry entry across
+// the registries that hold it as formatEntry shows
 // it, which moves with each key under the entry but those that may differ
 // between them. Each key encoding/json writes for an entry with every
 // field set holds a leaf, which moves it.
-func TestTypeEntry(t *testing.T) {
+func TestFormatEntry(t *testing.T) {
 	// The entries are grouped by directory, and a package owns each
 	// perturbation or doesn't.
 	exempt := []string{"dir", "perturbations[].owned"}
 	var paths []string
-	typ := reflect.TypeFor[Type]()
+	typ := reflect.TypeFor[Format]()
 	ls := leaves(t, typ)
 	unleaved(t, typ, ls)
 	for _, l := range ls {
 		paths = append(paths, l.path)
-		base, set := l.base.Interface().(Type), l.set.Interface().(Type)
-		if moved, want := typeEntry(set) != typeEntry(base), !slices.Contains(exempt, l.path); moved != want {
-			t.Errorf("typeEntry moves with a corpus type's %s: %v, want %v.\nShow the key in typeEntry, or exempt it here, saying why its entries may differ.", l.path, moved, want)
+		base, set := l.base.Interface().(Format), l.set.Interface().(Format)
+		if moved, want := formatEntry(set) != formatEntry(base), !slices.Contains(exempt, l.path); moved != want {
+			t.Errorf("formatEntry moves with a format's %s: %v, want %v.\nShow the key in formatEntry, or exempt it here, saying why its entries may differ.", l.path, moved, want)
 		}
 	}
 	for _, p := range exempt {
 		if !slices.Contains(paths, p) {
-			t.Errorf("%s is exempt, and no key of a corpus type's registry entry", p)
+			t.Errorf("%s is exempt, and no key of a format's registry entry", p)
 		}
 	}
 }

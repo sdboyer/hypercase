@@ -1,0 +1,52 @@
+== out/print/formulas.txt 11 ==
+A1 =B1 * 2
+
+== out/print/inputs 27 ==
+formulas.txt
+  in/sheet/A1
+
+== out/print/outcome 7 ==
+passed
+
+== perturbation/looped/out/print/formulas.txt 7 ==
+A1 =A1
+
+== perturbation/looped/out/print/inputs 47 ==
+formulas.txt
+  perturbation/looped/in/sheet/A1
+
+== perturbation/looped/out/print/outcome 7 ==
+passed
+
+== perturbation/renamed/out/print/formulas.txt 11 ==
+A2 =B2 * 2
+
+== perturbation/renamed/out/print/inputs 48 ==
+formulas.txt
+  perturbation/renamed/in/sheet/A2
+
+== perturbation/renamed/out/print/outcome 7 ==
+passed
+
+== variant/cycle/out/print/formulas.txt 18 ==
+A1 =B1 * 2
+B1 =A1
+
+== variant/cycle/out/print/inputs 55 ==
+formulas.txt
+  in/sheet/A1
+  variant/cycle/in/sheet/B1
+
+== variant/cycle/out/print/outcome 7 ==
+passed
+
+== variant/missing/out/print/formulas.txt 11 ==
+A1 =B1 * 2
+
+== variant/missing/out/print/inputs 27 ==
+formulas.txt
+  in/sheet/A1
+
+== variant/missing/out/print/outcome 7 ==
+passed
+

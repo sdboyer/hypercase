@@ -139,7 +139,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
             "\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],".to_owned(),
             format!("\"hypothesis\": {{\n        \"property\": \"circular\",\n        \"predicate\": {{\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": {{\n            \"spelling\": \"{HYP_PARSED_SPELLING}\",\n            \"path\": \"{HYP_PARSED_TYPE}\"\n          }},\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {{\n              \"corpus\": \"cells\",\n              \"morphisms\": [\n                \"parse\"\n              ]\n            }}\n          ]\n        }},"),
             "{\n            \"test\": \"resolve\",\n            \"p\": \"passed; codes S201\",\n            \"antiP\": \"passed\",\n            \"sameOutcome\": false\n          }".to_owned(),
-            "{\n            \"test\": \"format\",\n            \"p\": \"\",\n            \"antiP\": \"\",\n            \"sameOutcome\": true\n          }".to_owned(),
+            "{\n            \"test\": \"print\",\n            \"p\": \"\",\n            \"antiP\": \"\",\n            \"sameOutcome\": true\n          }".to_owned(),
             "\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": null,".to_owned(),
         ] {
             if !reg.contains(&want) {
@@ -241,9 +241,9 @@ fn test_hypothesis_violation() {
     });
 }
 
-/// format's probe says no to a sheet whose first formula refers only to
+/// print's probe says no to a sheet whose first formula refers only to
 /// its own cell, which looped makes of each base with a formula. Over the
-/// pair of twice, anti-P, and its looped variant, P, format's outcome is
+/// pair of twice, anti-P, and its looped variant, P, print's outcome is
 /// no longer the same, which breaks circular's SameOutcome; over loop's,
 /// both P, it predicts nothing. The violation's line gives both
 /// polarities, where each came from, and both committed outcomes.
@@ -253,27 +253,27 @@ fn test_hypothesis_pair() {
         let mut s = sandbox("TestHypothesisPair", "hypotheses");
         let r = s.update("hyp", &[]);
         s.passes(&r);
-        s.commit("the corpus, with format running on every sheet with a formula");
+        s.commit("the corpus, with print running on every sheet with a formula");
         let r = s.update("hyp-format-skips", &[]);
         s.fails(
             &r,
-            &["perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself"],
+            &["perturbation/looped/out/print/formulas.txt is recorded, and print's probe says the input isn't for it: a cell refers to itself"],
         );
         for f in ["loop", "interest", "missing", "twice"] {
             s.edit(
                 &format!("testdata/cells/{f}.txtar"),
-                "delete what format no longer writes",
-                drop_sections("perturbation/looped/rust/out/format/rust/"),
+                "delete what print no longer writes",
+                drop_sections("perturbation/looped/rust/out/print/rust/"),
             );
         }
         let r = s.update("hyp-format-skips", &[]);
         s.passes(&r);
-        s.commit("format skips a sheet whose first formula refers to itself");
+        s.commit("print skips a sheet whose first formula refers to itself");
         let d = s.findings_diff();
         diff_has(
             &mut s,
             &d,
-            &["violation cells/twice/perturbation/looped/rust format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed \"passed\", and this input \"skipped a cell refers to itself\"".to_owned()],
+            &["violation cells/twice/perturbation/looped/rust print: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed \"passed\", and this input \"skipped a cell refers to itself\"".to_owned()],
             &[],
         );
         s.done();
@@ -282,7 +282,7 @@ fn test_hypothesis_pair() {
 
 /// A hypercase on a perturbation's variant that a gap marks is a known gap to a
 /// hypothesis, whose line names the variant. Here a gap marks twice's
-/// looped variant, and format's probe says no to it, as in
+/// looped variant, and print's probe says no to it, as in
 /// TestHypothesisPair, so the violation of circular's SameOutcome names the
 /// gap. Go: TestHypothesisVariantGap.
 #[test]
@@ -306,23 +306,23 @@ fn test_hypothesis_variant_gap() {
         let r = s.update("hyp-format-skips", &[]);
         s.fails(
             &r,
-            &["perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself"],
+            &["perturbation/looped/out/print/formulas.txt is recorded, and print's probe says the input isn't for it: a cell refers to itself"],
         );
         for f in ["loop", "interest", "missing", "twice"] {
             s.edit(
                 &format!("testdata/cells/{f}.txtar"),
-                "delete what format no longer writes",
-                drop_sections("perturbation/looped/rust/out/format/rust/"),
+                "delete what print no longer writes",
+                drop_sections("perturbation/looped/rust/out/print/rust/"),
             );
         }
         let r = s.update("hyp-format-skips", &[]);
         s.passes(&r);
-        s.commit("format skips a sheet whose first formula refers to itself");
+        s.commit("print skips a sheet whose first formula refers to itself");
         let d = s.findings_diff();
         diff_has(
             &mut s,
             &d,
-            &["violation cells/twice/perturbation/looped/rust format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed \"passed\", and this input \"skipped a cell refers to itself\" (known gap: cells/twice/perturbation/looped/rust)".to_owned()],
+            &["violation cells/twice/perturbation/looped/rust print: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed \"passed\", and this input \"skipped a cell refers to itself\" (known gap: cells/twice/perturbation/looped/rust)".to_owned()],
             &[],
         );
         s.done();
@@ -471,7 +471,7 @@ fn test_hypothesis_refusals() {
             ),
             (
                 "hyp-contradicts",
-                "hypercase: the hypothesis circular's prediction of format predicts \"passed\" of a P input's hypercase and \"skipped no formulas\" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.",
+                "hypercase: the hypothesis circular's prediction of print predicts \"passed\" of a P input's hypercase and \"skipped no formulas\" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.",
             ),
             (
                 "hyp-twice",
@@ -541,7 +541,7 @@ fn test_hypothesis_relations() {
 /// otherwise too. The findings of a hypothesis the package no longer
 /// registers are a stale entry, which a normal run fails on, and an update
 /// deletes. A predicate over a type nothing reaches fails the run before
-/// any hypercase runs. A predicate over the corpus type follows no
+/// any hypercase runs. A predicate over the format follows no
 /// morphism, and its polarities say so.
 ///
 /// Go's hyp-predicate-no-polarity gives a polarity that is none of the
@@ -581,7 +581,7 @@ fn test_hypothesis_failures() {
             // alike, and the message says it once.
             (
                 "hyp-stopped-off-path",
-                "the hypothesis circular fails: it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings.",
+                "the hypothesis circular fails: it predicts \"stopped print\" of resolve, and print is on none of resolve's paths.\nAn update writes no findings.",
             ),
             // Nor can it settle a test the package registers that no hypercase
             // is of, here over a corpus with no archive.
@@ -593,7 +593,7 @@ fn test_hypothesis_failures() {
             // can't.
             (
                 "hyp-mixed",
-                "the hypothesis circular fails: it predicts the outcomes of calc, and no rust hypercase under the corpus root is of a test of that name; it predicts \"stopped format\" of resolve, and format is on none of resolve's paths.\nAn update writes no findings.",
+                "the hypothesis circular fails: it predicts the outcomes of calc, and no rust hypercase under the corpus root is of a test of that name; it predicts \"stopped print\" of resolve, and print is on none of resolve's paths.\nAn update writes no findings.",
             ),
         ] {
             for update in [false, true] {
@@ -668,7 +668,7 @@ fn test_hypothesis_failures() {
         s.fails(
             &r,
             &[&format!(
-                "the predicate of the hypothesis circular consumes {}, which no registered corpus type reaches.",
+                "the predicate of the hypothesis circular consumes {}, which no registered format reaches.",
                 hypercase_selftest::fixtures::hypotheses::HYP_ERROR_TYPE
             )],
         );
@@ -680,7 +680,7 @@ fn test_hypothesis_failures() {
         for want in [
             "polarity cells/loop/perturbation/looped/rust: P, by the predicate\n",
             "polarity cells/twice: anti-P, stated and by the predicate\n",
-            // The predicate over the corpus type reads negative, where
+            // The predicate over the format reads negative, where
             // parse stops.
             "polarity cells/negative: anti-P, stated and by the predicate\n",
         ] {
@@ -823,8 +823,8 @@ fn test_hypothesis_unsettled() {
         );
         not_written(&mut s, &["shown", "shown-parsed", "rowed"]);
         // ./b's registry from before show ran through parse, and before
-        // count ran over testdata/rows/ rather than consuming the corpus
-        // type of testdata/cells/.
+        // count ran over testdata/rows/ rather than consuming the format
+        // of testdata/cells/.
         let mut stale = text(reg.clone());
         for (old, new, n) in [
             // show's path
@@ -1172,13 +1172,13 @@ fn test_hypothesis_unchecked_properties() {
 
 /// Gives r the other language's harness, its test file and its registry:
 /// the root package's registry, as the update wrote it, with r's test file
-/// patterns and its root-package check, listing the corpus types given and
+/// patterns and its root-package check, listing the formats given and
 /// running the suite given, and registering nothing else. The other
 /// language is Go here, where Go's tests give Rust's. Go:
 /// otherHypothesisHarness.
 fn other_hypothesis_harness(
     s: &mut Sandbox,
-    types: Vec<registry::Type>,
+    types: Vec<registry::Format>,
     suite: registry::Suite,
     why: &str,
 ) {
@@ -1187,7 +1187,7 @@ fn other_hypothesis_harness(
     g.test_files = TEST_FILES.go.iter().map(|p| p.to_string()).collect();
     g.root_package = true;
     g.properties = Vec::new();
-    g.types = types;
+    g.formats = types;
     g.morphisms = Vec::new();
     g.suites = vec![suite];
     g.checks = Some(Vec::new());
@@ -1215,7 +1215,7 @@ fn test_hypothesis_other_language_variants() {
         s.passes(&r);
         let findings = s.read(CIRCULAR_FINDINGS);
         let g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
-        let typ = g.types[0].clone();
+        let typ = g.formats[0].clone();
         let suite = registry::Suite {
             name: "list".to_owned(),
             description: "Lists the sheet's values.".to_owned(),
@@ -1414,7 +1414,7 @@ fn test_hypothesis_other_language_test() {
         s.passes(&r);
         let findings = s.read(CIRCULAR_FINDINGS);
         let g = registry::parse(&s.read(&rust_registry("."))).unwrap_or_else(|err| panic!("{err}"));
-        let mut typ = g.types[0].clone();
+        let mut typ = g.formats[0].clone();
         typ.perturbations = Vec::new();
         let suite = registry::Suite {
             name: "calc".to_owned(),

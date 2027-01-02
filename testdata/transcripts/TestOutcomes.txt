@@ -68,7 +68,7 @@ codes S1
 reads circular
 $ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -88,7 +88,7 @@ $ cat testdata/hypercase/go/_top/registry.json
     }
   ],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",

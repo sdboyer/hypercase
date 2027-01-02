@@ -1,6 +1,6 @@
 $ rm testdata/hypercase/go/_top/script/missed-loop.hypercase/out/echo/inputs  # drop the known gap's inputs, as before inputs files were written
 $ go test  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
     script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the input's do/ tree says.
@@ -53,7 +53,7 @@ PASS
 $ rm testdata/hypercase/go/_top/script/missed-loop.hypercase/out/echo/inputs  # drop the known gap's outcome and inputs, as before outcomes were written
 $ rm testdata/hypercase/go/_top/script/missed-loop.hypercase/out/echo/outcome  # drop the known gap's outcome and inputs, as before outcomes were written
 $ go test  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
     script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the input's do/ tree says.
@@ -95,7 +95,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
 PASS
 $ edit testdata/script/missed-loop.txtar  # the code now maps values.txt to its first line alone
 $ go test  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
     script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the input's do/ tree says.

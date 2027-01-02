@@ -33,7 +33,7 @@ type Matrix struct {
 	// Order is every type node in morphism order: a topological order of
 	// the morphism graph, depth first from each type no morphism reaches,
 	// by ID, so each chain of morphisms stays together. The raw input view
-	// of a corpus comes just before its corpus type. On a cycle of
+	// of a corpus comes just before its format. On a cycle of
 	// morphisms, which a run refuses but a registry can record, the types
 	// no walk from such a type reaches come last, in the reverse of a
 	// postorder walk from each in turn, last ID first.
@@ -47,7 +47,7 @@ type Matrix struct {
 	// the order of the groups' tests, then of each one's languages: every
 	// test some corpus reaches, each once.
 	Tests []string `json:"tests"`
-	// Rows are the row groups: one for each corpus type, in morphism
+	// Rows are the row groups: one for each format, in morphism
 	// order, then one whose Type is "" for the corpora with no type.
 	Rows []RowGroup `json:"rows"`
 	// Expands are the axes some Case expands, in the order
@@ -147,10 +147,10 @@ type Input struct {
 	Name    string `json:"name"`
 	Address string `json:"address"`
 	// Variants are the input's variant axis: the base, then its
-	// hand-written variants, in the corpus's row order, then the corpus
-	// type's perturbations, by name, each the variant it made, or the
+	// hand-written variants, in the corpus's row order, then the format's
+	// perturbations, by name, each the variant it made, or the
 	// perturbation's having declined the base, or its variant's missing. A
-	// perturbation's variant that no corpus type lists, which the loader
+	// perturbation's variant that no format lists, which the loader
 	// names a problem, is among them, by name. Each perturbation's variant
 	// is one language's; a page draws the variants of one perturbation
 	// name, every language's, in one row, as rowKey keys them.
@@ -339,7 +339,7 @@ type Case struct {
 	// Expands are the Case's axes that have more than one member, in
 	// the order AxisVariants, AxisPaths, AxisTestVariants: those a page
 	// can expand it along. An axis of one member, as each test's variants
-	// and a corpus type's one path to a test, or of none, as paths no
+	// and a format's one path to a test, or of none, as paths no
 	// registry records, expands into nothing a page doesn't show already.
 	Expands []string `json:"expands"`
 }
@@ -583,7 +583,7 @@ func newGraph(m *Model) graph {
 		typeOf[c.Name] = c.Type
 	}
 	// The order walks morphisms; no morphism goes to a raw input view, so
-	// each is a root, and moves after to just before its corpus type.
+	// each is a root, and moves after to just before its format.
 	next := map[string][]string{}
 	into := map[string]bool{}
 	for from, tos := range morphisms {
@@ -627,7 +627,7 @@ func newGraph(m *Model) graph {
 		}
 	}
 	order := append(from(roots), from(ids)...)
-	// A raw input view has no successor but its corpus type, so moving it
+	// A raw input view has no successor but its format, so moving it
 	// to just before the type keeps the order topological.
 	rawOf := map[string][]string{}
 	moved := map[string]bool{}

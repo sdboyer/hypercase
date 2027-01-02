@@ -1,0 +1,10 @@
+== out/print/formulas.txt 12 ==
+C1 =A1 + B1
+
+== out/print/inputs 27 ==
+formulas.txt
+  in/sheet/C1
+
+== out/print/outcome 7 ==
+passed
+

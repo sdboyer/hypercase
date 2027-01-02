@@ -6,9 +6,6 @@ passed
 == out/evaluate/outcome 14 ==
 stopped parse
 
-== out/format/outcome 14 ==
-stopped parse
-
 == out/parse/error.txt 63 ==
 parse: boom
 in github.com/sdboyer/hypercase_test.steerMorphism
@@ -18,6 +15,9 @@ error.txt
 
 == out/parse/outcome 9 ==
 panicked
+
+== out/print/outcome 14 ==
+stopped parse
 
 == out/resolve/outcome 14 ==
 stopped parse

@@ -308,20 +308,20 @@ type runner struct {
 	rootPackage bool
 	flaws       []decl.Flaw
 	properties  []decl.Property
-	types       []*corpusType
+	formats     []*format
 	morphisms   []*morphism // owned and used
 	// owners are the packages that own the file morphisms and the
 	// perturbations the package uses, as the corpus root's registries
 	// record them, whose harness directories a run reads those files from.
 	owners   owners
 	tests    []*aTest                   // sorted by name
-	plans    []*plan                    // one per corpus type and per suite's Corpus, by directory
+	plans    []*plan                    // one per format and per suite's Corpus, by directory
 	corpora  map[string][]string        // each morphism's and suite's corpus directories, sorted
 	paths    map[string][]registry.Path // each morphism's and suite's path from each of its corpora, in their order
 	stats    map[string]*testStats
-	owned    map[*perturbation]bool    // the types' perturbations the package owns
-	products map[*morphism]*corpusType // each file morphism's product's corpus type
-	checks   []Check                   // corpus checks, hypotheses and cross-checks, sorted by name
+	owned    map[*perturbation]bool // the types' perturbations the package owns
+	products map[*morphism]*format  // each file morphism's product's format
+	checks   []Check                // corpus checks, hypotheses and cross-checks, sorted by name
 	// predicateCorpora and predicatePaths are each hypothesis's
 	// predicate's corpus directories, sorted, and its path from each, by
 	// the hypothesis's name. classified is what each predicate said of each
@@ -351,7 +351,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 	t.Helper()
 	reg.mu.Lock()
 	project, flaws, properties, tests := reg.project, slices.Clone(reg.flaws), slices.Clone(reg.properties), slices.Clone(reg.tests)
-	types, morphisms := slices.Clone(reg.types), slices.Clone(reg.morphisms)
+	types, morphisms := slices.Clone(reg.formats), slices.Clone(reg.morphisms)
 	ownedPerturbations, checks := slices.Clone(reg.ownedPerturbations), slices.Clone(reg.checks)
 	corpusRoot, rootSet, rootPackage, concurrent := reg.root, reg.rootSet, reg.rootPackage, reg.concurrentInputs
 	reg.mu.Unlock()
@@ -369,7 +369,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 		rootPackage: rootPackage,
 		flaws:       flaws,
 		properties:  properties,
-		types:       types,
+		formats:     types,
 		morphisms:   morphisms,
 		tests:       tests,
 		checks:      checks,
@@ -459,24 +459,24 @@ func newRunner(t *testing.T) (*runner, bool) {
 
 // checkRelations checks what relates two registrations, once
 // initialization is over: each flaw a perturbation gives or keeps is
-// registered, each perturbation the package owns is one a corpus type it
-// registers lists, and each file morphism's product is a corpus type it
+// registered, each perturbation the package owns is one a format it
+// registers lists, and each file morphism's product is the type of a format it
 // registers.
 func (r *runner) checkRelations(t *testing.T, ownedPerturbations []*perturbation) bool {
 	t.Helper()
 	ok := r.checkPerturbationRelations(t, ownedPerturbations)
-	r.products = map[*morphism]*corpusType{}
+	r.products = map[*morphism]*format{}
 	for _, l := range r.morphisms {
 		if !l.file {
 			continue
 		}
-		i := slices.IndexFunc(r.types, func(ct *corpusType) bool { return ct.goType == l.out })
+		i := slices.IndexFunc(r.formats, func(ct *format) bool { return ct.goType == l.out })
 		if i < 0 {
-			t.Errorf("the file morphism %s's product, %s, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the morphism's product is.", l.name, l.out)
+			t.Errorf("the file morphism %s's product, %s, is the type of a format the package doesn't register.\nRegister the format, whose input view the morphism's product is.", l.name, l.out)
 			ok = false
 			continue
 		}
-		r.products[l] = r.types[i]
+		r.products[l] = r.formats[i]
 	}
 	if !ok {
 		t.Log("No test runs until the registrations agree.")
@@ -658,13 +658,13 @@ func (r *runner) checkDescriptions(t *testing.T) {
 			t.Errorf("the flaw %s has no description.\nAdd one: it says what the fact about an input is, in prose.", p.Name)
 		}
 	}
-	for _, ct := range r.types {
+	for _, ct := range r.formats {
 		if strings.TrimSpace(ct.description) == "" {
-			t.Errorf("the corpus type %s, of testdata/%s/, has no description.\nAdd one: it says what the type's inputs are, in prose.", ct.goType, ct.dir)
+			t.Errorf("the format %s, of testdata/%s/, has no description.\nAdd one: it says what the format's inputs are, in prose.", ct.goType, ct.dir)
 		}
 		for _, tr := range ct.perturbations {
 			if strings.TrimSpace(tr.description) == "" {
-				t.Errorf("the perturbation %s, of the corpus type %s, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", tr.name, ct.goType)
+				t.Errorf("the perturbation %s, of the format %s, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", tr.name, ct.goType)
 			}
 		}
 	}
@@ -762,8 +762,8 @@ func (pc plannedArchive) inputs() int {
 }
 
 // reads reports whether the package reads the plan's corpus: whether its
-// tests run over the corpus type, or its hypotheses' predicates classify
-// its inputs, or it owns one of the type's perturbations.
+// tests run over the format, or its hypotheses' predicates classify
+// its inputs, or it owns one of the format's perturbations.
 func (r *runner) reads(p *plan) bool {
 	return len(p.tests) > 0 || len(p.predicates) > 0 || slices.ContainsFunc(p.root.perturbations, func(tr *perturbation) bool { return r.owned[tr] })
 }

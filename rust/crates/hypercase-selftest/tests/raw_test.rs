@@ -2,8 +2,8 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The form of steps 3 to 5 keeps running: a suite over the raw input view
-//! names its corpus and runs over that directory's archives with no corpus
-//! type, and a suite given to the registration bare is the package's own.
+//! names its corpus and runs over that directory's archives with no format,
+//! and a suite given to the registration bare is the package's own.
 
 mod common;
 
@@ -50,8 +50,8 @@ struct Pair {
 /// step 6, each in a sandbox of its own: each run's records and exit
 /// status are the step 6 form's, and so is every file the runs leave, the
 /// registries aside, and the paths of the temp dirs the runs make. It runs
-/// three more pairs: a suite over the raw input view beside a corpus type,
-/// and suites over corpus types given to the registration bare. Each pair
+/// three more pairs: a suite over the raw input view beside a format,
+/// and suites over formats given to the registration bare. Each pair
 /// is Go's subtest `TestRawForm/<fixture>/<registration>`, which
 /// pending.txt may list.
 #[test]
@@ -239,27 +239,27 @@ fn test_raw_registry() {
         let r = s.normal("raw-echo", &[]);
         s.fails(
             &r,
-            &["testdata/stray/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus."],
+            &["testdata/stray/ holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus."],
         );
         s.done();
     });
 }
 
 /// A directory is the corpus of a suite over the raw input view, or a
-/// corpus type's, not both: registries that say both disagree, which fails
+/// format's, not both: registries that say both disagree, which fails
 /// the normal run of every package over the corpus root.
 #[test]
-fn test_raw_corpus_of_type() {
-    run("TestRawCorpusOfType", || {
-        let mut s = sandbox("TestRawCorpusOfType", "shared");
+fn test_raw_corpus_of_format() {
+    run("TestRawCorpusOfFormat", || {
+        let mut s = sandbox("TestRawCorpusOfFormat", "shared");
         let r = s.update("raw-pkg-a", &[]);
         s.passes(&r);
         let r = s.run("b", "pkg-b", true, &[]);
         s.passes(&r);
         let fact = format!(
-            "the registries of the workspace-root corpus disagree: the corpus directory script has two different corpus types:\n  . in rust: the raw input view, raw, which a suite's Corpus names\n  ./b in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): "
+            "the registries of the workspace-root corpus disagree: the corpus directory script has two different formats:\n  . in rust: the raw input view, raw, which a suite's Corpus names\n  ./b in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): "
         );
-        const FIX: &str = "\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.";
+        const FIX: &str = "\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the format and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.";
         let r = s.normal("raw-pkg-a", &[]);
         s.fails(&r, &[&fact, FIX]);
         let r = s.run("b", "pkg-b", false, &[]);
@@ -277,7 +277,7 @@ fn test_raw_refusals() {
         for (reg, want) in [
             (
                 "raw-no-corpus",
-                "hypercase: the suite echo consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a corpus type.",
+                "hypercase: the suite echo consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a format.",
             ),
             (
                 "raw-bad-corpus",
@@ -294,13 +294,13 @@ fn test_raw_refusals() {
             (
                 "raw-of-type",
                 &format!(
-                    "hypercase: the suite echo names the Corpus script, and the corpus type {SCRIPT_TYPE} declares that directory. An archive's directory gives its type: make the suite consume {SCRIPT_TYPE}, or a stage it reaches, and remove Corpus."
+                    "hypercase: the suite echo names the Corpus script, and the format {SCRIPT_TYPE} declares that directory. An archive's directory gives its format: make the suite consume {SCRIPT_TYPE}, or a stage it reaches, and remove Corpus."
                 ),
             ),
             (
                 "raw-of-type-calls",
                 &format!(
-                    "hypercase: the suite echo names the Corpus script, and the corpus type {SCRIPT_TYPE} declares that directory."
+                    "hypercase: the suite echo names the Corpus script, and the format {SCRIPT_TYPE} declares that directory."
                 ),
             ),
             (

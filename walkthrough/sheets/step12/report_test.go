@@ -12,7 +12,7 @@ import (
 // move what step 11 adds to the report: input lines, ranges alone, and
 // findings. Two updates write the corpus root, for the toy as copied and
 // for the change, as the normal run after them shows: the hypothesis
-// circular predicts format's outcomes, which step12/format writes, so its
+// circular predicts print's outcomes, which step12/print writes, so its
 // findings can take the second.
 var step = reporttest.Step{
 	Dir:       "step12",
@@ -36,7 +36,7 @@ var step = reporttest.Step{
 		{Path: "step12/testdata/sheet/blank.txtar", To: "step12/testdata/sheet/empty.txtar"},
 		{Path: "testdata/hypercase/go/step12/sheet/blank.hypercase", Delete: true},
 		{Path: "testdata/hypercase/go/step12~cli/sheet/blank.hypercase", Delete: true},
-		{Path: "testdata/hypercase/go/step12~format/sheet/blank.hypercase", Delete: true},
+		{Path: "testdata/hypercase/go/step12~print/sheet/blank.hypercase", Delete: true},
 		// A file that is not a cell is worded otherwise, under the same
 		// outcome: bytes changed.
 		{Path: "sheet/sheet.go", Old: `"%s: not a cell name"`, New: `"%s: not the name of a cell"`},

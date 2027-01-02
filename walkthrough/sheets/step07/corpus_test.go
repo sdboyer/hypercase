@@ -17,7 +17,7 @@ func init() {
 		hypercase.Root("step07"),
 		hypercase.RootPackage(),
 		sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling,
-		sheetcorpus.SheetType,
+		sheetcorpus.SheetFormat,
 		hypercase.Own(sheetcorpus.Parse, sheetcorpus.Resolve, evaluate),
 		hypercase.Own(sheetcorpus.Looped, sheetcorpus.Renamed),
 	)

@@ -18,7 +18,7 @@ import (
 // dir/: its entries, files and directories.
 type CorpusDir struct{ fs.FS }
 
-var corpusDirType = decl.Type[CorpusDir]{
+var corpusDirFormat = decl.Format[CorpusDir]{
 	Dir:         "listings",
 	Description: "A corpus's directory, under in/dir/: its entries, the archives and whatever else a person or a program leaves beside them, files and directories.",
 }

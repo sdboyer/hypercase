@@ -30,7 +30,7 @@ pub fn cells() -> Inputs {
 }
 
 /// Maps an output file to the cells that have a formula, whole: the cells
-/// format prints.
+/// print prints.
 pub fn formulas() -> Inputs {
     Inputs::Func(Arc::new(|input, _| {
         let p = sheet::parse(input)?;

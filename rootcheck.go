@@ -120,7 +120,7 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 			t.Errorf("%s holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.\nMove the archives into one, or delete them.", rel)
 			continue
 		}
-		t.Errorf("%s holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.", rel)
+		t.Errorf("%s holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Format with that Dir, or move or delete the archives.", rel)
 	}
 	for _, c := range d.Corpora {
 		// The tests packages own over the corpus and the variants of its
@@ -155,7 +155,7 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 // morphism from otherwise than its owner: each failure is one conflict,
 // whatever others share its cause. It states the conflict, and what must
 // become true to end it, either way, and not the registrations that make it
-// so: those depend on the morphisms and corpus types each package
+// so: those depend on the morphisms and formats each package
 // registers beside, and on the other packages that use them, and the
 // maintainers choose the way.
 func (r *runner) usedPaths(t *testing.T, d *registry.Declared) {
@@ -210,7 +210,7 @@ func reversed(s []string) []string {
 // checkArchive reports the problems of one archive as a whole, at p, of
 // the given name in the corpus c. tests are the tests packages own over
 // the corpus, each in the language of the registry that records it,
-// variants the variants of its corpus type's perturbations, one per
+// variants the variants of its format's perturbations, one per
 // perturbation in the language of each registry that lists it, and d the
 // corpus root's registries, whose flaws and properties the archive may
 // state.
@@ -251,7 +251,7 @@ func (r *runner) checkArchive(t *testing.T, p string, c *registry.Corpus, name s
 		for _, g := range gaps {
 			switch {
 			case !g.Perturbation.IsBase() && !variants[g.Perturbation]:
-				t.Errorf("%s: %s, line %d, names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s.\nList the perturbation, or remove the line.", rel, section, g.Line, g.Perturbation, corpus, g.Perturbation.Lang(), g.Perturbation.Name())
+				t.Errorf("%s: %s, line %d, names %s, and no format of testdata/%s/ in a %s registry lists a perturbation named %s.\nList the perturbation, or remove the line.", rel, section, g.Line, g.Perturbation, corpus, g.Perturbation.Lang(), g.Perturbation.Name())
 			case g.MarksVariant():
 			case !tests[g.Test]:
 				t.Errorf("%s: %s, line %d, names %s, and no %s registry has a test named %s over the corpus %s.\nRegister the test, or remove the line.", rel, section, g.Line, g.Test, g.Test.Lang(), g.Test.Name(), corpus)
@@ -340,7 +340,7 @@ func (r *runner) compareLangs(t *testing.T, rel string, a *archive.Archive, c *r
 	}
 }
 
-// pkgName names a package by its directory, as go test does: ., ./format,
+// pkgName names a package by its directory, as go test does: ., ./print,
 // and ../rust for one outside the module.
 func (r *runner) pkgName(dir string) string {
 	switch rel := r.rel(dir); {

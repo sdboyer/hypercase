@@ -23,8 +23,8 @@ fn registration() -> Registration {
         step11::unterminated().into(),
         step11::stray_quote().into(),
         step11::out_of_range().into(),
-        step11::sheet_type().into(),
-        step11::csv_type().into(),
+        step11::sheet_format().into(),
+        step11::csv_format().into(),
         hypercase::own([
             step11::import().into(),
             step11::parse().into(),

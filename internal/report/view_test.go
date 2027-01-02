@@ -325,23 +325,23 @@ func TestViewMisplacedGaps(t *testing.T) {
 		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Morphisms: morphisms}}, Probe: new(true)}
 	}
 	reg := &registry.Registry{
-		Format:    registry.Format,
-		Types:     []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Version:   registry.Version,
+		Formats:   []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
 		Morphisms: []registry.Morphism{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
-		Suites:    []registry.Suite{suite("calc", "parse"), suite("format", "parse"), suite("evaluate", "parse")},
+		Suites:    []registry.Suite{suite("calc", "parse"), suite("print", "parse"), suite("evaluate", "parse")},
 	}
 	regs := declare(t, map[string]*registry.Registry{".": reg})
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
-		"-- gaps --\ncalc/go calc should take a sheet with no formulas\nformat/go format should run where parse fails\nevaluate/go evaluate is wrong\n" +
+		"-- gaps --\ncalc/go calc should take a sheet with no formulas\nprint/go print should run where parse fails\nevaluate/go evaluate is wrong\n" +
 		"-- out/calc/go/outcome --\nskipped no formulas\n" +
 		"-- out/evaluate/go/failure --\nwrong\n-- out/evaluate/go/inputs --\n-- out/evaluate/go/outcome --\nfailed\n" +
-		"-- out/format/go/outcome --\nstopped parse\n"
+		"-- out/print/go/outcome --\nstopped parse\n"
 	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := newModel(s, s.linker())
-	want := map[string][2]bool{"calc/go": {true, false}, "format/go": {true, false}, "evaluate/go": {false, true}} // misplaced, known gap
+	want := map[string][2]bool{"calc/go": {true, false}, "print/go": {true, false}, "evaluate/go": {false, true}} // misplaced, known gap
 	for _, c := range m.Corpora[0].Rows[0].Hypercases {
 		if w := want[c.Test]; c.Misplaced != w[0] || c.KnownGap != w[1] {
 			t.Errorf("%s: misplaced %v, known gap %v; want %v, %v", c.Test, c.Misplaced, c.KnownGap, w[0], w[1])
@@ -349,7 +349,7 @@ func TestViewMisplacedGaps(t *testing.T) {
 	}
 	for _, p := range []view.Problem{
 		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc/go, and the test's probe skipped it: no formulas, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.", Hypercase: "sheet/x#calc/go"},
-		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format/go, and the input stopped at parse, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.", Hypercase: "sheet/x#format/go"},
+		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under print/go, and the input stopped at parse, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.", Hypercase: "sheet/x#print/go"},
 	} {
 		if !slices.Contains(m.Problems, p) {
 			t.Errorf("no problem %+v among %+v", p, m.Problems)
@@ -369,20 +369,20 @@ func TestViewMisplacedGaps(t *testing.T) {
 func TestMisplacedSharedGapsOrder(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := &registry.Registry{
-		Format:    registry.Format,
-		Types:     []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Version:   registry.Version,
+		Formats:   []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
 		Morphisms: []registry.Morphism{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
-		Suites:    []registry.Suite{{Name: "format", Description: "Formats.", Consumes: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{"parse"}}}, Probe: new(true)}},
+		Suites:    []registry.Suite{{Name: "print", Description: "Formats.", Consumes: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{"parse"}}}, Probe: new(true)}},
 	}
 	x := "A sheet.\n-- in/sheet/A1 --\n1\n" +
-		"-- gaps --\nformat/go format should take a sheet of one cell\nvariant/* format/go format should take a sheet of one cell\n" +
-		"-- out/format/go/failure --\nwrong\n-- out/format/go/inputs --\n-- out/format/go/outcome --\nfailed\n"
+		"-- gaps --\nprint/go print should take a sheet of one cell\nvariant/* print/go print should take a sheet of one cell\n" +
+		"-- out/print/go/failure --\nwrong\n-- out/print/go/inputs --\n-- out/print/go/outcome --\nfailed\n"
 	var want []string
 	for i := 20; i >= 1; i-- {
 		v := fmt.Sprintf("v%02d", i)
 		x += "-- variant/" + v + "/about --\nA1 is another number.\n-- variant/" + v + "/in/sheet/A1 --\n2\n" +
-			"-- variant/" + v + "/out/format/go/failure --\nwrong\n-- variant/" + v + "/out/format/go/outcome --\nstopped parse\n"
-		want = append(want, "sheet/x/variant/"+v+"#format/go")
+			"-- variant/" + v + "/out/print/go/failure --\nwrong\n-- variant/" + v + "/out/print/go/outcome --\nstopped parse\n"
+		want = append(want, "sheet/x/variant/"+v+"#print/go")
 	}
 	slices.Sort(want)
 	regs := declare(t, map[string]*registry.Registry{".": reg})
@@ -409,14 +409,14 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 func TestMisplacedGapsLineOrder(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := &registry.Registry{
-		Format:    registry.Format,
-		Types:     []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Version:   registry.Version,
+		Formats:   []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
 		Morphisms: []registry.Morphism{{Name: "parse", Description: "Parses.", Input: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Product: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 	}
 	x := "A sheet.\n-- in/sheet/A1 --\n1\n"
 	gaps, outs := "", ""
 	for i := 1; i <= 10; i++ {
-		name := fmt.Sprintf("format%d", i)
+		name := fmt.Sprintf("print%d", i)
 		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Formats.", Consumes: registry.TypeName{Spelling: "a.Parsed", Path: "a.Parsed"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{"parse"}}}, Probe: new(true)})
 		gaps += fmt.Sprintf("%s %s should run where parse fails\n", archive.NewTestID(name, lang.Go), name)
 		outs += fmt.Sprintf("-- %s --\nstopped parse\n", archive.InputID{}.Out(archive.NewTestID(name, lang.Go), archive.OutcomeFile))
@@ -456,9 +456,9 @@ func TestViewCrossChecks(t *testing.T) {
 		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
 	}
 	reg := &registry.Registry{
-		Format: registry.Format,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
-		Suites: []registry.Suite{suite("evaluate"), suite("evaluate-iterative"), suite("format"), suite("format-iterative")},
+		Version: registry.Version,
+		Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Suites:  []registry.Suite{suite("evaluate"), suite("evaluate-iterative"), suite("print"), suite("print-iterative")},
 		Checks: []registry.Check{
 			{Name: "same-values", Description: "The evaluators print the same values.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}}},
 			{Name: "same-files", Description: "The evaluators commit the same files.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}}},
@@ -484,9 +484,9 @@ func TestViewCrossChecks(t *testing.T) {
 			hc("", "evaluate", "passed", "A1 1") + hc("", "evaluate-iterative", "passed\ncodes S1", "A1 1"))},
 		// Only evaluate has a hypercase.
 		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc("", "evaluate", "passed", "A1 1"))},
-		// Only format and format-iterative have hypercases, which no cross-check
+		// Only print and print-iterative have hypercases, which no cross-check
 		// names, and twins pairs.
-		"testdata/sheet/d.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc("", "format", "passed", "A1 1") + hc("", "format-iterative", "passed", "A1 1"))},
+		"testdata/sheet/d.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc("", "print", "passed", "A1 1") + hc("", "print-iterative", "passed", "A1 1"))},
 	}
 	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
@@ -513,7 +513,7 @@ func TestViewCrossChecks(t *testing.T) {
 		}},
 		{Name: "twins", Description: view.Text{{Text: "Each iterative test commits its twin's files."}}, Package: ".", Tests: []string{"*-iterative", "*"}, Files: []string{}, Groups: []view.CrossCheckGroup{
 			{Tests: []string{"evaluate-iterative/go", "evaluate/go"}, Inputs: evaluators},
-			{Tests: []string{"format-iterative/go", "format/go"}, Inputs: []view.CrossCheckInput{
+			{Tests: []string{"print-iterative/go", "print/go"}, Inputs: []view.CrossCheckInput{
 				{Inputs: []string{"sheet/d", "sheet/d"}, Standing: "agrees", Detail: []string{}, Product: []string{}, Unwritten: []string{}, Marked: []string{}, ByVariant: []string{}},
 			}},
 		}},
@@ -538,7 +538,7 @@ func TestViewCrossChecks(t *testing.T) {
 	// A cross-check moves no test of the matrix: its tests stand where they
 	// would with no cross-check, by their names here, which is not the order
 	// the first cross-check names them in.
-	if got, want := m.Matrix.Tests, []string{"evaluate/go", "evaluate-iterative/go", "format/go", "format-iterative/go"}; !slices.Equal(got, want) {
+	if got, want := m.Matrix.Tests, []string{"evaluate/go", "evaluate-iterative/go", "print/go", "print-iterative/go"}; !slices.Equal(got, want) {
 		t.Errorf("the matrix's tests are %q, want %q", got, want)
 	}
 }
@@ -548,7 +548,7 @@ func TestViewCrossChecks(t *testing.T) {
 // group pairs the tests that have hypercases, a hypercase is read only for a test
 // a package owns over a corpus a registry declares, and each test with a
 // hypercase in a corpus is the corpus's, which the matrix has. Here the
-// cross-check twins pairs format-iterative with format, and
+// cross-check twins pairs print-iterative with print, and
 // evaluate-iterative with evaluate. A file of a test that no registry
 // lists, stray-iterative, or that the registry lists over no corpus,
 // lone-iterative, is no hypercase, so no group pairs its test.
@@ -561,9 +561,9 @@ func TestViewCrossCheckTestsInMatrix(t *testing.T) {
 		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Corpora: append([]string{}, corpora...), Paths: ps, Probe: new(false)}
 	}
 	reg := &registry.Registry{
-		Format: registry.Format,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
-		Suites: []registry.Suite{suite("evaluate", "sheet"), suite("evaluate-iterative", "sheet"), suite("format", "sheet"), suite("format-iterative", "sheet"), suite("lone-iterative")},
+		Version: registry.Version,
+		Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Suites:  []registry.Suite{suite("evaluate", "sheet"), suite("evaluate-iterative", "sheet"), suite("print", "sheet"), suite("print-iterative", "sheet"), suite("lone-iterative")},
 		Checks: []registry.Check{
 			{Name: "twins", Description: "Each iterative test commits its twin's files.", CrossCheck: &registry.CrossCheck{Tests: []string{"*-iterative", "*"}, Files: []string{}}},
 		},
@@ -573,7 +573,7 @@ func TestViewCrossCheckTestsInMatrix(t *testing.T) {
 		return fmt.Sprintf("-- %s --\npassed\n", archive.InputID{}.Out(archive.NewTestID(test, lang.Go), archive.OutcomeFile))
 	}
 	files := fstest.MapFS{
-		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc("evaluate") + hc("evaluate-iterative") + hc("format") + hc("format-iterative") + hc("lone-iterative") + hc("stray-iterative"))},
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + hc("evaluate") + hc("evaluate-iterative") + hc("print") + hc("print-iterative") + hc("lone-iterative") + hc("stray-iterative"))},
 	}
 	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
@@ -586,7 +586,7 @@ func TestViewCrossCheckTestsInMatrix(t *testing.T) {
 			groups = append(groups, g.Tests)
 		}
 	}
-	if want := [][]string{{"evaluate-iterative/go", "evaluate/go"}, {"format-iterative/go", "format/go"}}; !reflect.DeepEqual(groups, want) {
+	if want := [][]string{{"evaluate-iterative/go", "evaluate/go"}, {"print-iterative/go", "print/go"}}; !reflect.DeepEqual(groups, want) {
 		t.Fatalf("the cross-check's groups are %q, want %q", groups, want)
 	}
 	for _, g := range groups {
@@ -603,12 +603,12 @@ func TestViewCrossCheckTestsInMatrix(t *testing.T) {
 // languages list the same cross-checks over tests of the same names, each
 // pairs its own language's hypercases: here the Go hypercases agree, and the Rust
 // ones differ. A cross-check by pattern pairs the tests of its own
-// language alone: Rust's format and format-iterative, which only Rust
+// language alone: Rust's print and print-iterative, which only Rust
 // has, make a group of Rust's twins, and none of Go's. After them come the
 // cross-checks hypercase has built in, one for each test name both
 // languages run, of the two languages' hypercases: evaluate's agree, and
-// evaluate-iterative's differ. Only Rust runs format and
-// format-iterative, so neither has one.
+// evaluate-iterative's differ. Only Rust runs print and
+// print-iterative, so neither has one.
 func TestViewCrossChecksByLanguage(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := func(tests ...string) *registry.Registry {
@@ -617,9 +617,9 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 			suites = append(suites, registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)})
 		}
 		return &registry.Registry{
-			Format: registry.Format,
-			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
-			Suites: suites,
+			Version: registry.Version,
+			Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+			Suites:  suites,
 			Checks: []registry.Check{
 				{Name: "same-values", Description: "The evaluators print the same values.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}}},
 				{Name: "twins", Description: "Each iterative test commits its twin's files.", CrossCheck: &registry.CrossCheck{Tests: []string{"*-iterative", "*"}, Files: []string{}}},
@@ -629,7 +629,7 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 	const rust = "rust"
 	regs := declareRegs(t,
 		regAt(t, lang.Go, ".", reg("evaluate", "evaluate-iterative")),
-		regAt(t, rust, "sheets", reg("evaluate", "evaluate-iterative", "format", "format-iterative")),
+		regAt(t, rust, "sheets", reg("evaluate", "evaluate-iterative", "print", "print-iterative")),
 	)
 	hc := func(l, test, values string) string {
 		id := archive.NewTestID(test, l)
@@ -640,7 +640,7 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
 			hc(lang.Go, "evaluate", "A1 1") + hc(lang.Go, "evaluate-iterative", "A1 1") +
 			hc(rust, "evaluate", "A1 1") + hc(rust, "evaluate-iterative", "A1 2") +
-			hc(rust, "format", "A1 1") + hc(rust, "format-iterative", "A1 1"))},
+			hc(rust, "print", "A1 1") + hc(rust, "print-iterative", "A1 1"))},
 	}
 	s, err := loadHarnessed(t, viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
@@ -672,7 +672,7 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 		sameValues("sheets", group(rust, "differs", []string{"values.txt"}, "evaluate", "evaluate-iterative")),
 		twins("sheets",
 			group(rust, "differs", []string{"values.txt"}, "evaluate-iterative", "evaluate"),
-			group(rust, "agrees", []string{}, "format-iterative", "format")),
+			group(rust, "agrees", []string{}, "print-iterative", "print")),
 		builtIn("evaluate", "agrees", []string{}),
 		builtIn("evaluate-iterative", "differs", []string{"values.txt"}),
 	}
@@ -693,7 +693,7 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 // hypercase, so c is exempt, with Rust's test, whose gap exempts it, though the
 // hypercases differ. import, a file morphism, commits products that differ in
 // sheet/A1, which the input names as a product's file, apart from the
-// hypercase's files under out/. Only Go runs format, so it has none. The sheet
+// hypercase's files under out/. Only Go runs print, so it has none. The sheet
 // corpus has a variant pair for each archive whose variants of looped some
 // language's update wrote: a's agree; Go's looped made a variant of b,
 // where Rust's declined b, so b's differ in their declined sections and
@@ -707,8 +707,8 @@ func TestViewLangChecks(t *testing.T) {
 			return registry.Suite{Name: name, Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}
 		}
 		return &registry.Registry{
-			Format: registry.Format,
-			Types: []registry.Type{
+			Version: registry.Version,
+			Formats: []registry.Format{
 				{Dir: "csv", Description: "A CSV.", Type: csv, Perturbations: []registry.Perturbation{}},
 				{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
 					{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
@@ -721,7 +721,7 @@ func TestViewLangChecks(t *testing.T) {
 		}
 	}
 	goReg := reg(func(t string) registry.TypeName { return registry.TypeName{Spelling: "a." + t, Path: "a." + t} })
-	goReg.Suites = append(goReg.Suites, registry.Suite{Name: "format", Description: "Runs.", Consumes: goReg.Suites[0].Consumes, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}})
+	goReg.Suites = append(goReg.Suites, registry.Suite{Name: "print", Description: "Runs.", Consumes: goReg.Suites[0].Consumes, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}})
 	regs := declareRegs(t,
 		regAt(t, lang.Go, ".", goReg),
 		regAt(t, rust, "sheets", reg(func(t string) registry.TypeName { return registry.TypeName{Spelling: "a::" + t, Path: "a::" + t} })),
@@ -735,7 +735,7 @@ func TestViewLangChecks(t *testing.T) {
 	importGo, importRust := archive.NewTestID("import", lang.Go), archive.NewTestID("import", rust)
 	files := fstest.MapFS{
 		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
-			hc(base, lang.Go, "evaluate", "A1 1") + hc(base, rust, "evaluate", "A1 1") + hc(base, lang.Go, "format", "A1 1") +
+			hc(base, lang.Go, "evaluate", "A1 1") + hc(base, rust, "evaluate", "A1 1") + hc(base, lang.Go, "print", "A1 1") +
 			"-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n" +
 			hc(two, lang.Go, "evaluate", "A1 2") + hc(two, rust, "evaluate", "A1 3") +
 			fmt.Sprintf("-- %s --\n=A1\n", loopedGo.In("sheet/A1")) + hc(loopedGo, lang.Go, "evaluate", "A1 cycle") +
@@ -829,8 +829,8 @@ func TestViewLangChecksUnwritten(t *testing.T) {
 	reg := func(l string) *registry.Registry {
 		sheet := registry.TypeName{Spelling: l + ".Sheet", Path: l + ".Sheet"}
 		return &registry.Registry{
-			Format: registry.Format,
-			Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
+			Version: registry.Version,
+			Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
 				{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
 			}}},
 			Suites: []registry.Suite{{Name: "evaluate", Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}},
@@ -892,8 +892,8 @@ func TestViewLangChecksMarked(t *testing.T) {
 	reg := func(l string) *registry.Registry {
 		sheet := registry.TypeName{Spelling: l + ".Sheet", Path: l + ".Sheet"}
 		return &registry.Registry{
-			Format: registry.Format,
-			Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
+			Version: registry.Version,
+			Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
 				{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
 			}}},
 			Suites: []registry.Suite{{Name: "evaluate", Description: "Runs.", Consumes: sheet, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}},
@@ -963,8 +963,8 @@ func TestViewLangChecksMarked(t *testing.T) {
 func TestViewPerturbationsByLanguage(t *testing.T) {
 	reg := func(description string) *registry.Registry {
 		return &registry.Registry{
-			Format: registry.Format,
-			Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: []registry.Perturbation{
+			Version: registry.Version,
+			Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: []registry.Perturbation{
 				{Name: "looped", Description: description, Gives: []string{}, Keeps: []string{}, Owned: true},
 			}}},
 		}
@@ -1016,8 +1016,8 @@ func TestViewPerturbationsByLanguage(t *testing.T) {
 // that names a perturbation no registry lists is a problem.
 func TestViewVariantGap(t *testing.T) {
 	reg := &registry.Registry{
-		Format: registry.Format,
-		Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: []registry.Perturbation{
+		Version: registry.Version,
+		Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: []registry.Perturbation{
 			{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
 			{Name: "renamed", Description: "Renames A1.", Gives: []string{}, Keeps: []string{}, Owned: true},
 		}}},
@@ -1058,7 +1058,7 @@ func TestViewVariantGap(t *testing.T) {
 	for _, p := range m.Problems {
 		problems = append(problems, p.Where+": "+p.Msg)
 	}
-	if want := []string{"testdata/sheet/x.txtar, gaps, line 3: the line names perturbation/spill/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named spill."}; !slices.Equal(problems, want) {
+	if want := []string{"testdata/sheet/x.txtar, gaps, line 3: the line names perturbation/spill/go, and no format of testdata/sheet/ in a go registry lists a perturbation named spill."}; !slices.Equal(problems, want) {
 		t.Errorf("the problems are\n%s\nwant\n%s", strings.Join(problems, "\n"), strings.Join(want, "\n"))
 	}
 }
@@ -1083,8 +1083,8 @@ func TestViewVariantGapStates(t *testing.T) {
 			ps = append(ps, registry.Perturbation{Name: n, Description: "Changes A1.", Gives: []string{}, Keeps: []string{}, Owned: true})
 		}
 		return &registry.Registry{
-			Format: registry.Format,
-			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: ps}},
+			Version: registry.Version,
+			Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: ps}},
 		}
 	}
 	const rust = "rust"
@@ -1173,8 +1173,8 @@ func TestViewTypesByLanguage(t *testing.T) {
 	reg := func(sheet, parsed registry.TypeName) *registry.Registry {
 		sheets, paths := []string{"sheet"}, []registry.Path{{Corpus: "sheet", Morphisms: []string{}}}
 		return &registry.Registry{
-			Format: registry.Format,
-			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{}}},
+			Version: registry.Version,
+			Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{}}},
 			Morphisms: []registry.Morphism{{Name: "parse", Description: "Parses.", Input: sheet, Product: parsed, Owned: true,
 				Corpora: sheets, Paths: paths, Outputs: []registry.Output{}, ProductFiles: []registry.Output{}}},
 			Suites: []registry.Suite{{Name: "evaluate", Description: "Evaluates.", Consumes: parsed, Corpora: sheets,
@@ -1264,14 +1264,14 @@ func TestNoProbeAgrees(t *testing.T) {
 		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.TypeName{Spelling: "a.In", Path: "a.In"}, Corpora: sheet, Paths: paths, Probe: probe}
 	}
 	a := &registry.Registry{
-		Format:    registry.Format,
-		Types:     []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.In", Path: "a.In"}}},
+		Version:   registry.Version,
+		Formats:   []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.In", Path: "a.In"}}},
 		Morphisms: []registry.Morphism{morphism("owned", true), morphism("used", false), morphism("ownedused", true), morphism("usedtwice", false)},
 		Suites:    []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false))},
 	}
 	b := &registry.Registry{
-		Format:    registry.Format,
-		Types:     []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.In", Path: "a.In"}}},
+		Version:   registry.Version,
+		Formats:   []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.In", Path: "a.In"}}},
 		Morphisms: []registry.Morphism{morphism("ownedused", false), morphism("usedtwice", false)},
 	}
 	regs := declare(t, map[string]*registry.Registry{"a": a, "b": b})
@@ -1313,9 +1313,9 @@ func TestViewClosedGap(t *testing.T) {
 	lint := suite("lint")
 	lint.Probe = new(false)
 	reg := &registry.Registry{
-		Format: registry.Format,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
-		Suites: []registry.Suite{suite("calc"), suite("evaluate"), lint},
+		Version: registry.Version,
+		Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Suites:  []registry.Suite{suite("calc"), suite("evaluate"), lint},
 	}
 	regs := declare(t, map[string]*registry.Registry{".": reg})
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
@@ -1422,12 +1422,12 @@ func TestViewBaseLinks(t *testing.T) {
 	}
 }
 
-// TestUnreadableAdvice: a registry of a newer format than this hypercase
+// TestUnreadableAdvice: a registry of a newer version than this hypercase
 // reads, in the working tree, is read by the hypercase its module
 // requires; at a commit, by the commit's. go run gives either, run as the
 // command was, with no workspace's go.work to pick another.
 func TestUnreadableAdvice(t *testing.T) {
-	newer := &registry.FormatError{Format: registry.Format + 1}
+	newer := &registry.VersionError{Version: registry.Version + 1}
 	for _, tt := range []struct {
 		rev  Rev
 		want string
@@ -1527,8 +1527,8 @@ func TestViewUnreadableDir(t *testing.T) {
 // harness directory has no place for, though subtree.Read refuses it.
 func TestLoadCorpusFile(t *testing.T) {
 	reg := &registry.Registry{
-		Format: registry.Format,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
+		Version: registry.Version,
+		Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}}},
 	}
 	regs := declare(t, map[string]*registry.Registry{".": reg})
 	file := registry.DirOf(lang.Go, introot.TopDir()) + "/sheet"
@@ -1564,8 +1564,8 @@ func TestLoadCorpusFile(t *testing.T) {
 // declined member says in text why the perturbation declines the base.
 func TestLoadDeclinedNotUTF8(t *testing.T) {
 	reg := &registry.Registry{
-		Format: registry.Format,
-		Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: []registry.Perturbation{
+		Version: registry.Version,
+		Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "a.Sheet", Path: "a.Sheet"}, Perturbations: []registry.Perturbation{
 			{Name: "looped", Description: "Makes A1 refer to itself.", Owned: true},
 		}}},
 	}

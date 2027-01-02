@@ -7,28 +7,28 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/shared/  # ladder-input
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/shared
             --- PASS: TestCorpus/script/shared/calc
             --- PASS: TestCorpus/script/shared/evaluate
-            --- PASS: TestCorpus/script/shared/format
             --- PASS: TestCorpus/script/shared/parse
+            --- PASS: TestCorpus/script/shared/print
             --- PASS: TestCorpus/script/shared/resolve
             --- PASS: TestCorpus/script/shared/variant/doubled
                 --- PASS: TestCorpus/script/shared/variant/doubled/calc
                 --- PASS: TestCorpus/script/shared/variant/doubled/evaluate
-                --- PASS: TestCorpus/script/shared/variant/doubled/format
                 --- PASS: TestCorpus/script/shared/variant/doubled/parse
+                --- PASS: TestCorpus/script/shared/variant/doubled/print
                 --- PASS: TestCorpus/script/shared/variant/doubled/resolve
 PASS
 $ edit testdata/script/shared.txtar  # the base's input can't be judged now, and doubled errs as the base did
@@ -43,28 +43,28 @@ $ go test -run=TestCorpus/script/shared/  # ladder-input-fault
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/shared
             --- FAIL: TestCorpus/script/shared/calc
             --- PASS: TestCorpus/script/shared/evaluate
-            --- PASS: TestCorpus/script/shared/format
             --- PASS: TestCorpus/script/shared/parse
+            --- PASS: TestCorpus/script/shared/print
             --- PASS: TestCorpus/script/shared/resolve
             --- PASS: TestCorpus/script/shared/variant/doubled
                 --- PASS: TestCorpus/script/shared/variant/doubled/calc
                 --- PASS: TestCorpus/script/shared/variant/doubled/evaluate
-                --- PASS: TestCorpus/script/shared/variant/doubled/format
                 --- PASS: TestCorpus/script/shared/variant/doubled/parse
+                --- PASS: TestCorpus/script/shared/variant/doubled/print
                 --- PASS: TestCorpus/script/shared/variant/doubled/resolve
 FAIL
 [exit 1]
@@ -80,28 +80,28 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/shared/  # ladder-input
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/shared
             --- FAIL: TestCorpus/script/shared/calc
             --- PASS: TestCorpus/script/shared/evaluate
-            --- PASS: TestCorpus/script/shared/format
             --- PASS: TestCorpus/script/shared/parse
+            --- PASS: TestCorpus/script/shared/print
             --- PASS: TestCorpus/script/shared/resolve
             --- PASS: TestCorpus/script/shared/variant/doubled
                 --- PASS: TestCorpus/script/shared/variant/doubled/calc
                 --- PASS: TestCorpus/script/shared/variant/doubled/evaluate
-                --- PASS: TestCorpus/script/shared/variant/doubled/format
                 --- PASS: TestCorpus/script/shared/variant/doubled/parse
+                --- PASS: TestCorpus/script/shared/variant/doubled/print
                 --- PASS: TestCorpus/script/shared/variant/doubled/resolve
 FAIL
 [exit 1]
@@ -126,28 +126,28 @@ $ go test -run=TestCorpus/script/shared/  # ladder-input-fault
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/shared
             --- FAIL: TestCorpus/script/shared/calc
             --- PASS: TestCorpus/script/shared/evaluate
-            --- PASS: TestCorpus/script/shared/format
             --- PASS: TestCorpus/script/shared/parse
+            --- PASS: TestCorpus/script/shared/print
             --- PASS: TestCorpus/script/shared/resolve
             --- FAIL: TestCorpus/script/shared/variant/doubled
                 --- FAIL: TestCorpus/script/shared/variant/doubled/calc
                 --- PASS: TestCorpus/script/shared/variant/doubled/evaluate
-                --- PASS: TestCorpus/script/shared/variant/doubled/format
                 --- PASS: TestCorpus/script/shared/variant/doubled/parse
+                --- PASS: TestCorpus/script/shared/variant/doubled/print
                 --- PASS: TestCorpus/script/shared/variant/doubled/resolve
 FAIL
 [exit 1]
@@ -172,28 +172,28 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/shared/  # ladder-input
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
         calc ran on shared
         parse ran on shared
         resolve ran on shared
         evaluate's probe ran
         evaluate ran on shared
-        format's probe ran
-        format ran on shared
+        print's probe ran
+        print ran on shared
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/shared
             --- FAIL: TestCorpus/script/shared/calc
             --- PASS: TestCorpus/script/shared/evaluate
-            --- PASS: TestCorpus/script/shared/format
             --- PASS: TestCorpus/script/shared/parse
+            --- PASS: TestCorpus/script/shared/print
             --- PASS: TestCorpus/script/shared/resolve
             --- FAIL: TestCorpus/script/shared/variant/doubled
                 --- FAIL: TestCorpus/script/shared/variant/doubled/calc
                 --- PASS: TestCorpus/script/shared/variant/doubled/evaluate
-                --- PASS: TestCorpus/script/shared/variant/doubled/format
                 --- PASS: TestCorpus/script/shared/variant/doubled/parse
+                --- PASS: TestCorpus/script/shared/variant/doubled/print
                 --- PASS: TestCorpus/script/shared/variant/doubled/resolve
 FAIL
 [exit 1]

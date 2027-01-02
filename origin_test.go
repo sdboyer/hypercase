@@ -15,8 +15,8 @@ import (
 	"github.com/sdboyer/jenny"
 )
 
-// The types of TestOrigins' plan: a corpus type, and the products of two
-// file morphisms, a from the corpus type and b from a's product.
+// The types of TestOrigins' plan: a format, and the products of two
+// file morphisms, a from the format and b from a's product.
 type (
 	originIn struct{ fs.FS }
 	originA  struct{ fs.FS }
@@ -93,10 +93,10 @@ func TestOrigins(t *testing.T) {
 	lb := &morphism{name: "b", in: tA, out: tB, file: true, owned: true, product: product,
 		files: func(t *T, in any) (jenny.Files, error) { return jb.GenerateWith(t.Calls, in.(originA)) }}
 	p := &plan{
-		root:     &corpusType{goType: tIn, new: func(v fs.FS) any { return originIn{v} }},
+		root:     &format{goType: tIn, new: func(v fs.FS) any { return originIn{v} }},
 		producer: map[reflect.Type]*morphism{tA: la, tB: lb},
 	}
-	products := map[*morphism]*corpusType{
+	products := map[*morphism]*format{
 		la: {goType: tA, new: func(v fs.FS) any { return originA{v} }},
 		lb: {goType: tB, new: func(v fs.FS) any { return originB{v} }},
 	}
@@ -186,7 +186,7 @@ func TestOrigins(t *testing.T) {
 // it reaches. The archive holds the base and the variant's sections, and,
 // for a normal run, what an update writes for each file morphism: its
 // accepted outcome, and its product, which copies its input view.
-func stageOrigin(t *testing.T, name string, p *plan, products map[*morphism]*corpusType, typ reflect.Type, kind, prefix string, base, overlay map[string]string, gone []string, view map[string]string, update bool) *origin {
+func stageOrigin(t *testing.T, name string, p *plan, products map[*morphism]*format, typ reflect.Type, kind, prefix string, base, overlay map[string]string, gone []string, view map[string]string, update bool) *origin {
 	t.Helper()
 	var sections []archive.Section
 	for _, path := range slices.Sorted(maps.Keys(base)) {

@@ -10,7 +10,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 )
 
-// Step 6: corpus types and morphisms, over the ladder of
+// Step 6: formats and morphisms, over the ladder of
 // fixtures_morphisms_test.go.
 
 // hasSections checks an archive, merged with the files of its directory
@@ -58,12 +58,12 @@ func TestLadder(t *testing.T) {
 		"out/parse/go/outcome":    "passed\nreads malformed\n",
 		"out/calc/go/error.txt":   "D1: not a number or a formula: \"total\"\n",
 		"out/evaluate/go/outcome": "stopped parse\n",
-		"out/format/go/outcome":   "stopped parse\n",
+		"out/print/go/outcome":    "stopped parse\n",
 		"out/resolve/go/outcome":  "stopped parse\n",
-	}, "out/evaluate/go/", "out/format/go/", "out/resolve/go/")
+	}, "out/evaluate/go/", "out/print/go/", "out/resolve/go/")
 	s.hasSections("testdata/script/loop.txtar", map[string]string{
 		"out/resolve/go/error.txt": "A1 -> A1: cycle\n",
-		"out/format/go/trail.txt":  "parse\n",
+		"out/print/go/trail.txt":   "parse\n",
 		"out/evaluate/go/outcome":  "stopped resolve\n",
 		"out/parse/go/inputs":      "",
 		"out/parse/go/outcome":     "passed\n",
@@ -74,7 +74,7 @@ func TestLadder(t *testing.T) {
 	s.hasSections("testdata/script/fine.txtar", map[string]string{
 		"out/parse/go/stderr.txt":     "archive: fine\n",
 		"out/evaluate/go/archive.txt": "fine\n",
-		"out/format/go/trail.txt":     "parse\n",
+		"out/print/go/trail.txt":      "parse\n",
 	})
 
 	r := s.normal("ladder")
@@ -84,10 +84,10 @@ func TestLadder(t *testing.T) {
 		"--- PASS: TestCorpus/script/stray/parse",
 		"--- SKIP: TestCorpus/script/stray/evaluate",
 		"script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
-		"script/stray: the input stopped at parse, on format's path, where the morphism returned an error",
+		"script/stray: the input stopped at parse, on print's path, where the morphism returned an error",
 		"script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error",
 		"script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
-		"--- PASS: TestCorpus/script/loop/format",
+		"--- PASS: TestCorpus/script/loop/print",
 		"--- PASS: TestCorpus/script/loop/resolve",
 		// The input stopped before it, so resolve's hypercase isn't checked for
 		// the error both states.
@@ -105,8 +105,8 @@ func TestHypercaseOrder(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	s.passes(s.update("ladder"))
-	hypercases := "--- PASS: TestCorpus/script/fine/calc\n--- PASS: TestCorpus/script/fine/evaluate\n--- PASS: TestCorpus/script/fine/format\n--- PASS: TestCorpus/script/fine/parse\n--- PASS: TestCorpus/script/fine/resolve\n"
-	ran := "what ran, in order:\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\n"
+	hypercases := "--- PASS: TestCorpus/script/fine/calc\n--- PASS: TestCorpus/script/fine/evaluate\n--- PASS: TestCorpus/script/fine/parse\n--- PASS: TestCorpus/script/fine/print\n--- PASS: TestCorpus/script/fine/resolve\n"
+	ran := "what ran, in order:\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nprint's probe ran\nprint ran on fine\n"
 	for _, reg := range []string{"ladder", "ladder-shuffled"} {
 		r := s.normal(reg, "-test.run=TestCorpus/script/fine/")
 		s.passes(r)
@@ -115,8 +115,8 @@ func TestHypercaseOrder(t *testing.T) {
 	// The internal switch runs them in reverse.
 	r := s.runEnv("", "ladder", []string{reverseEnv + "=1"}, "-test.run=TestCorpus/script/fine/")
 	s.passes(r)
-	s.contains(r, "what ran, in order:\nparse ran on fine\nresolve ran on fine\nformat's probe ran\nformat ran on fine\nevaluate's probe ran\nevaluate ran on fine\ncalc ran on fine\n",
-		"--- PASS: TestCorpus/script/fine/resolve\n--- PASS: TestCorpus/script/fine/parse\n--- PASS: TestCorpus/script/fine/format\n--- PASS: TestCorpus/script/fine/evaluate\n--- PASS: TestCorpus/script/fine/calc\n")
+	s.contains(r, "what ran, in order:\nparse ran on fine\nresolve ran on fine\nprint's probe ran\nprint ran on fine\nevaluate's probe ran\nevaluate ran on fine\ncalc ran on fine\n",
+		"--- PASS: TestCorpus/script/fine/resolve\n--- PASS: TestCorpus/script/fine/print\n--- PASS: TestCorpus/script/fine/parse\n--- PASS: TestCorpus/script/fine/evaluate\n--- PASS: TestCorpus/script/fine/calc\n")
 	s.done()
 }
 
@@ -140,8 +140,8 @@ func TestTwoOrders(t *testing.T) {
 	if equalSnapshots(reverse.snapshot(), forward.snapshot()) {
 		t.Error("a suite that appends to the shared *Parsed should make the two orders differ")
 	}
-	if got := string(reverse.read("testdata/hypercase/go/_top/script/fine.hypercase/out/format/trail.txt")); got != "parse mutate\n" {
-		t.Errorf("in reverse, format should see mutate's change:\n%s", got)
+	if got := string(forward.read("testdata/hypercase/go/_top/script/fine.hypercase/out/print/trail.txt")); got != "parse mutate\n" {
+		t.Errorf("in test-name order, print should see mutate's change:\n%s", got)
 	}
 }
 
@@ -455,7 +455,7 @@ b1 is twice a1
 func TestPaths(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
-	twoPaths := "from the corpus type hypercase_test.Script, of testdata/script/, *hypercase_test.Graph, which the suite evaluate consumes, is reached by 2 paths:\n  hypercase_test.Script → direct → *hypercase_test.Graph\n  hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types."
+	twoPaths := "from the format hypercase_test.Script, of testdata/script/, *hypercase_test.Graph, which the suite evaluate consumes, is reached by 2 paths:\n  hypercase_test.Script → direct → *hypercase_test.Graph\n  hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types."
 	for _, reg := range []string{"two-paths", "split"} {
 		r := s.normal(reg)
 		s.fails(r, twoPaths, "No test runs until each type a test consumes is reached by one path.")
@@ -472,21 +472,21 @@ func TestPaths(t *testing.T) {
 	r := s.normal("cycle")
 	s.fails(r, "*hypercase_test.Graph, which the morphism back and the suite evaluate consume, is reached through the cycle resolve, back, so by more than one path:\n  hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph")
 	s.lacks(r, "--- PASS: TestCorpus/")
-	s.fails(s.normal("unreached"), "the suite evaluate consumes *hypercase_test.Graph, which no registered corpus type reaches.\nRegister the morphism that produces it, or the corpus type.")
-	s.fails(s.normal("fs-morphism"), "the morphism parse-raw consumes fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it.")
+	s.fails(s.normal("unreached"), "the suite evaluate consumes *hypercase_test.Graph, which no registered format reaches.\nRegister the morphism that produces it, or the format.")
+	s.fails(s.normal("fs-morphism"), "the morphism parse-raw consumes fs.FS, which no format is. A morphism consumes a format, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Format for the archives' directory, and consume it.")
 	s.done()
 }
 
-// TestTwoCorpusTypes: two corpus types may each reach one type by a path
+// TestTwoFormats: two formats may each reach one type by a path
 // of their own, and a suite over it runs over both directories.
-func TestTwoCorpusTypes(t *testing.T) {
+func TestTwoFormats(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "two-types")
-	s.passes(s.update("two-types"))
-	r := s.normal("two-types")
+	s := newSandbox(t, "two-formats")
+	s.passes(s.update("two-formats"))
+	r := s.normal("two-formats")
 	s.passes(r)
-	s.contains(r, "--- PASS: TestCorpus/grid/b/format", "--- PASS: TestCorpus/grid/b/grid-parse", "--- PASS: TestCorpus/script/a/format", "--- PASS: TestCorpus/script/a/parse")
-	s.hasSections("testdata/grid/b.txtar", map[string]string{"out/format/go/trail.txt": "grid-parse\n"})
+	s.contains(r, "--- PASS: TestCorpus/grid/b/print", "--- PASS: TestCorpus/grid/b/grid-parse", "--- PASS: TestCorpus/script/a/print", "--- PASS: TestCorpus/script/a/parse")
+	s.hasSections("testdata/grid/b.txtar", map[string]string{"out/print/go/trail.txt": "grid-parse\n"})
 	s.cat("testdata/hypercase/go/_top/registry.json")
 	s.done()
 }
@@ -509,13 +509,13 @@ func TestMorphismNoProduct(t *testing.T) {
 		"--- SKIP: TestCorpus/script/marked/walk",
 		"script/none: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.",
 		"script/none: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.",
-		"script/none: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.",
+		"script/none: the input stopped at pick, on print's path, where the morphism has no product for the input: it returned no product and no error.",
 		"--- FAIL: TestCorpus/script/none/pick",
 		"--- SKIP: TestCorpus/script/none/walk",
 		"--- SKIP: TestCorpus/script/none/unpick",
-		"--- SKIP: TestCorpus/script/none/format",
+		"--- SKIP: TestCorpus/script/none/print",
 		"--- PASS: TestCorpus/script/some/walk",
-		"--- PASS: TestCorpus/script/some/format",
+		"--- PASS: TestCorpus/script/some/print",
 	}
 	s.fails(s.normal("picked"), want...)
 	s.fails(s.update("picked"), want...)
@@ -557,7 +557,7 @@ func TestMorphismWriteFile(t *testing.T) {
 	s.edit(fine, "parse writes another rendering", set("in/parse/write/render/trail", "reparsed\n"))
 	r := s.normal("ladder-writes")
 	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "out/parse/render/trail differs (-golden +got):\n- parsed\n+ reparsed")
-	s.contains(r, "--- PASS: TestCorpus/script/fine/format", "--- PASS: TestCorpus/script/fine/evaluate")
+	s.contains(r, "--- PASS: TestCorpus/script/fine/print", "--- PASS: TestCorpus/script/fine/evaluate")
 	s.done()
 }
 
@@ -579,7 +579,7 @@ func TestMorphismFatal(t *testing.T) {
 	s.fails(s.update("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
 	s.hasSections(fine, map[string]string{
 		"out/parse/go/outcome":   "passed\n",
-		"out/format/go/outcome":  "stopped parse\n",
+		"out/print/go/outcome":   "stopped parse\n",
 		"out/resolve/go/outcome": "stopped parse\n",
 	})
 	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
@@ -623,8 +623,8 @@ func TestMorphismCleanup(t *testing.T) {
 	const fine = "testdata/script/fine.txtar"
 	s.edit(fine, "parse registers a cleanup", insert("in/parse/cleanup", "yes\n", "out/"))
 	r := s.update("ladder")
-	s.fails(r, "--- FAIL: TestCorpus/script/fine\n", "A cleanup of the morphism parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A morphism's cleanups run when its input's Go test ends, after the morphism's verdict, so they call nothing of T's that writes.", "--- PASS: TestCorpus/script/fine/format", "--- PASS: TestCorpus/script/noisy/parse")
-	s.contains(r, "calc ran on fine\nparse ran on fine\nparse's context in its run on fine: <nil>\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\nparse's cleanup ran on fine, its context: context canceled\ncalc ran on loop\n")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine\n", "A cleanup of the morphism parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A morphism's cleanups run when its input's Go test ends, after the morphism's verdict, so they call nothing of T's that writes.", "--- PASS: TestCorpus/script/fine/print", "--- PASS: TestCorpus/script/noisy/parse")
+	s.contains(r, "calc ran on fine\nparse ran on fine\nparse's context in its run on fine: <nil>\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nprint's probe ran\nprint ran on fine\nparse's cleanup ran on fine, its context: context canceled\ncalc ran on loop\n")
 	s.done()
 }
 
@@ -659,17 +659,17 @@ func TestMorphismRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	for _, tt := range []struct{ reg, want string }{
-		{"fs-product", "panic: hypercase: the morphism copy is a hypercase.Morphism, and its product, hypercase_test.Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
+		{"fs-product", "panic: hypercase: the morphism copy is a hypercase.Morphism, and its product, hypercase_test.Other, is shaped as a format's type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
 		{"morphism-no-run", "panic: hypercase: the morphism parse has no Run. Give it the function that makes its product."},
 		{"morphism-stdout", "panic: hypercase: the morphism parse declares the output stdout.txt, which a morphism never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration."},
 		{"morphism-via", `panic: hypercase: the morphism import declares an output with the pattern "via/import/parse/*", under via/, where an inputs file names a file morphism's product. Declare the output outside via/.`},
 		{"morphism-bad-name", `panic: hypercase: the morphism name "Parse" breaks the naming rule`},
-		{"checks-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory."},
-		{"hypercase-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory hypercase, a name reserved for the repository's registries. Name another directory."},
-		{"type-twice", "panic: hypercase: the corpus type hypercase_test.Script is registered twice. Register it once."},
-		{"type-two-dirs", "panic: hypercase: the corpus type hypercase_test.Script is declared twice, with the directories script and grid. A corpus type has one directory; register one declaration."},
-		{"dir-twice", "panic: hypercase: two corpus types declare the directory script: hypercase_test.Script and hypercase_test.Grid. An archive's directory gives its type; declare another directory for one of them."},
-		{"dir-twice-calls", "panic: hypercase: two corpus types declare the directory script: hypercase_test.Script and hypercase_test.Grid."},
+		{"checks-dir", "panic: hypercase: the format hypercase_test.Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory."},
+		{"hypercase-dir", "panic: hypercase: the format hypercase_test.Script declares the directory hypercase, a name reserved for the repository's registries. Name another directory."},
+		{"type-twice", "panic: hypercase: the format hypercase_test.Script is registered twice. Register it once."},
+		{"type-two-dirs", "panic: hypercase: the format hypercase_test.Script is declared twice, with the directories script and grid. A format has one directory; register one declaration."},
+		{"dir-twice", "panic: hypercase: two formats declare the directory script: hypercase_test.Script and hypercase_test.Grid. An archive's directory gives its format; declare another directory for one of them."},
+		{"dir-twice-calls", "panic: hypercase: two formats declare the directory script: hypercase_test.Script and hypercase_test.Grid."},
 		{"morphism-suite-name", "panic: hypercase: two tests are named parse: the morphism parse, from hypercase_test.Script to *hypercase_test.Parsed, and the suite parse, over hypercase_test.Script. Test names are unique; rename one."},
 		{"morphism-suite-name-calls", "panic: hypercase: two tests are named parse: the suite parse, over hypercase_test.Script, and the morphism parse, from hypercase_test.Script to *hypercase_test.Parsed. Test names are unique; rename one."},
 		{"two-morphisms-name", "panic: hypercase: two tests are named parse: the morphism parse, from hypercase_test.Script to *hypercase_test.Parsed, and the morphism parse, from hypercase_test.Grid to *hypercase_test.Parsed. Test names are unique; rename one."},
@@ -710,7 +710,7 @@ func TestMorphismDescriptions(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	want := []string{
-		"the corpus type hypercase_test.Script, of testdata/script/, has no description.\nAdd one: it says what the type's inputs are, in prose.",
+		"the format hypercase_test.Script, of testdata/script/, has no description.\nAdd one: it says what the format's inputs are, in prose.",
 		"the morphism parse has no description.\nAdd one: it says what the morphism does, in prose.",
 		"the morphism parse declares the output error.txt with no description.\nAdd one: it says what the files hold, in prose.",
 	}

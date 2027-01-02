@@ -87,7 +87,7 @@ func TestUpdateRereads(t *testing.T) {
 	s := newSandbox(t, "shared")
 	base := string(s.read(twice))
 	// A gap names a test, so the edit keeps the section well formed.
-	for _, edit := range []string{"in/note/text", "comment", "flaws", "gaps\nformat/go A1 prints as =6. Waits on sheets#8."} {
+	for _, edit := range []string{"in/note/text", "comment", "flaws", "gaps\nprint/go A1 prints as =6. Waits on sheets#8."} {
 		section, _, _ := strings.Cut(edit, "\n")
 		archive := base + "-- in/do/edit --\n" + edit + "\n"
 		archive = strings.Replace(archive, "-- in/do/out/", "-- in/note/text --\nA note.\n-- flaws --\ncircular\n-- gaps --\nshout/go A1 is SIX. Waits on sheets#14.\n-- in/do/out/", 1)

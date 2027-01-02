@@ -12,13 +12,12 @@ import (
 )
 
 // A Suite is a test of the matrix: it covers a class of outputs, or one
-// command. In is the type the suite consumes: a corpus type, for the raw
-// trees, or a stage, the product of a value morphism. The suite runs over
-// every archive whose corpus type reaches In through the registered
+// command. In is the type the suite consumes: a format's type, for the
+// raw trees, or a stage, the product of a value morphism. The suite runs over
+// every archive whose format reaches In through the registered
 // morphisms, and its files for an input are that hypercase's files, under
 // out/<Name>/<lang>/. A Suite[fs.FS] runs over the archives of the
-// directory its Corpus names, on their raw input views, with no corpus
-// type.
+// directory its Corpus names, on their raw input views, with no format.
 type Suite[In any] struct {
 	// Name is the test's name, and names its directory, out/<Name>/<lang>/.
 	// Test names are unique per language per corpus root, morphisms' and
@@ -27,7 +26,7 @@ type Suite[In any] struct {
 	// Description says what the suite does. It is required.
 	Description string
 	// Corpus names the directory of the archives a Suite[fs.FS] runs over,
-	// testdata/<Corpus>/ under the corpus root, which no corpus type
+	// testdata/<Corpus>/ under the corpus root, which no format
 	// declares. A suite that consumes any other type names none: the type
 	// says which archives it runs over.
 	Corpus string
@@ -144,8 +143,8 @@ func (s Suite[In]) test() *aTest {
 	return c
 }
 
-// A corpusType is a registered decl.Type.
-type corpusType struct {
+// A format is a registered decl.Format.
+type format struct {
 	dir           string
 	description   string
 	goType        reflect.Type

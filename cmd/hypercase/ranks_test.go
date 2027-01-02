@@ -40,14 +40,14 @@ type rankCase struct {
 }
 
 // rankModule returns a module as module does, whose registry gives
-// testdata/sheet/ a corpus type, with the perturbations doubled and t
+// testdata/sheet/ a format, with the perturbations doubled and t
 // that the rank cases' variants are of, owned, so the package's update
 // writes their variants' inputs.
 func rankModule(archives map[string]string) map[string]string {
 	files := module(archives)
 	sheet := registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
+	reg.Formats = []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: sheet, Perturbations: []registry.Perturbation{
 		{Name: "doubled", Description: "Doubles A1.", Owned: true},
 		{Name: "t", Description: "Changes A1.", Owned: true},
 	}}}
@@ -198,11 +198,11 @@ func productModule(archives map[string]string) map[string]string {
 // productRegistry declares the file morphism import, which makes a sheet
 // of a CSV, and the suite calc, which runs on sheets, the CSVs' among them.
 func productRegistry() registry.Registry {
-	csv := registry.Type{Dir: "csv", Description: "A CSV export.", Type: registry.TypeName{Spelling: "m.CSV", Path: "example.com/m.CSV"}}
-	sheet := registry.Type{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}
+	csv := registry.Format{Dir: "csv", Description: "A CSV export.", Type: registry.TypeName{Spelling: "m.CSV", Path: "example.com/m.CSV"}}
+	sheet := registry.Format{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}
 	return registry.Registry{
 		Update: mUpdate, RootPackage: true, Codes: true,
-		Types: []registry.Type{csv, sheet},
+		Formats: []registry.Format{csv, sheet},
 		Morphisms: []registry.Morphism{{
 			Name: "import", Description: "Imports the CSV as a sheet.", Input: csv.Type, Product: sheet.Type,
 			Owned: true, File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
@@ -351,10 +351,10 @@ func TestProducts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			g := gittest.New(t)
-			// csv's corpus type lists the perturbation t, owned, which a
+			// csv's format lists the perturbation t, owned, which a
 			// hypercase's variant is of.
 			reg := productRegistry()
-			reg.Types[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Changes the CSV.", Owned: true}}
+			reg.Formats[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Changes the CSV.", Owned: true}}
 			var revs [2]map[string]string
 			for i, x := range []string{tt.a, tt.b} {
 				revs[i] = productModule(map[string]string{"x": x})
@@ -382,7 +382,7 @@ func TestProducts(t *testing.T) {
 func TestProductsOwnerMoved(t *testing.T) {
 	t.Parallel()
 	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n"
-	// b registers csv's corpus type and owns no morphism: it owned import
+	// b registers csv's format and owns no morphism: it owned import
 	// before the root package took it.
 	other := productRegistry()
 	other.RootPackage, other.Morphisms, other.Suites = false, nil, nil

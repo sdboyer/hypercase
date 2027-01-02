@@ -12,7 +12,7 @@ import (
 // doc:begin types
 type Sheet struct{ fs.FS } // in/sheet/A1, in/sheet/B1, …
 
-var SheetType = decl.Type[Sheet]{
+var SheetFormat = decl.Format[Sheet]{
 	Dir:         "sheet", // testdata/sheet/*.txtar
 	Description: "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 }

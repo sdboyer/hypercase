@@ -8,19 +8,19 @@ use jenny::quote::quote;
 
 use crate::archive::{PARAMS_TREE, VIA, reserved_for, valid_corpus_dir, valid_test_name};
 use crate::checks::RegisteredCheck;
-use crate::decl::{CorpusType, Flaw, Output, Perturbation, Project, Property, Type};
+use crate::decl::{Flaw, Format, FormatType, Output, Perturbation, Project, Property};
 use crate::inputs::{check_inputs, check_product_inputs};
 use crate::internal::erase;
 use crate::internal::root::{CorpusRoot, parse_corpus_root};
 use crate::perturbations::{self, check_perturbations};
 use crate::run::STDOUT_FILE;
-use crate::suite::{RegisteredMorphism, RegisteredType, Test, Ty, fs_type, morphism_test};
+use crate::suite::{RegisteredFormat, RegisteredMorphism, Test, Ty, fs_type, morphism_test};
 use crate::toolchain::ROOT;
 use crate::{Check, CrossCheck, FileMorphism, Hypothesis, Morphism, RawSuite, Suite};
 
 /// What a package declares to hypercase, which its corpus test target
 /// builds in the function it passes to [`main`](crate::main): its project,
-/// its flaws, its properties, its corpus types, its suites, its corpus
+/// its flaws, its properties, its formats, its suites, its corpus
 /// checks, its hypotheses, its cross-checks and its options, among them the
 /// tests it owns and the morphisms it uses. A suite
 /// registered directly is one the package owns, as one given to [`own`] is.
@@ -28,7 +28,7 @@ use crate::{Check, CrossCheck, FileMorphism, Hypothesis, Morphism, RawSuite, Sui
 /// A refusal, such as two tests with one name, panics with the message
 /// the framework would otherwise print, so no test runs. A check that needs
 /// the whole set, such as a perturbation's gives naming a flaw, or the
-/// paths from the corpus types to the types the tests consume, waits until
+/// paths from the formats to the types the tests consume, waits until
 /// the registration is complete, and fails the run before any hypercase runs.
 ///
 /// Only what hypercase registers converts into an [`Item`], so registering
@@ -75,7 +75,7 @@ impl Registration {
                 ItemKind::Check(c) => self.reg.add_check(c),
                 ItemKind::Hypothesis(h) => self.reg.add_hypothesis(h),
                 ItemKind::CrossCheck(c) => self.reg.add_cross_check(c),
-                ItemKind::Type(e) => self.reg.add_type(e),
+                ItemKind::Format(e) => self.reg.add_format(e),
             }
         }
         self
@@ -88,7 +88,7 @@ impl Registration {
 }
 
 /// One thing a [`Registration`] takes: a [`Project`], a [`Flaw`], a
-/// [`Property`], a corpus [`Type`], a [`Suite`] or [`RawSuite`], a
+/// [`Property`], a corpus [`Format`], a [`Suite`] or [`RawSuite`], a
 /// [`Check`], a [`Hypothesis`], a [`CrossCheck`], or an option,
 /// [`RegisterOption`].
 pub struct Item(ItemKind);
@@ -97,7 +97,7 @@ enum ItemKind {
     Project(Project),
     Flaw(Flaw),
     Property(Property),
-    Type(erase::Type),
+    Format(erase::Format),
     Suite(Test),
     Check(Check),
     Hypothesis(Hypothesis),
@@ -123,9 +123,9 @@ impl From<Property> for Item {
     }
 }
 
-impl<T: CorpusType> From<Type<T>> for Item {
-    fn from(t: Type<T>) -> Item {
-        Item(ItemKind::Type(t.erase()))
+impl<T: FormatType> From<Format<T>> for Item {
+    fn from(t: Format<T>) -> Item {
+        Item(ItemKind::Format(t.erase()))
     }
 }
 
@@ -206,13 +206,13 @@ impl<In: 'static, Out: 'static> From<Morphism<In, Out>> for Owned {
     }
 }
 
-impl<In: 'static, Out: CorpusType> From<FileMorphism<In, Out>> for Owned {
+impl<In: 'static, Out: FormatType> From<FileMorphism<In, Out>> for Owned {
     fn from(l: FileMorphism<In, Out>) -> Owned {
         Owned(OwnedKind::Morphism(l.morphism()))
     }
 }
 
-impl<T: CorpusType> From<Perturbation<T>> for Owned {
+impl<T: FormatType> From<Perturbation<T>> for Owned {
     fn from(t: Perturbation<T>) -> Owned {
         Owned(OwnedKind::Perturbation(t.erase()))
     }
@@ -263,7 +263,7 @@ impl<In: 'static, Out: 'static> From<Morphism<In, Out>> for Used {
     }
 }
 
-impl<In: 'static, Out: CorpusType> From<FileMorphism<In, Out>> for Used {
+impl<In: 'static, Out: FormatType> From<FileMorphism<In, Out>> for Used {
     fn from(l: FileMorphism<In, Out>) -> Used {
         Used(l.morphism())
     }
@@ -287,7 +287,7 @@ impl<In: 'static, Out: CorpusType> From<FileMorphism<In, Out>> for Used {
 /// perturbation changed, the update of a package that doesn't own it, alone,
 /// leaves that package's normal run failing on each hypercase whose output on
 /// those inputs differs from what the update wrote, until the workspace's
-/// update rewrites them. A corpus type the package registers lists each,
+/// update rewrites them. A format the package registers lists each,
 /// and in each language one package owns each perturbation. Go: Own.
 pub fn own(tests: impl IntoIterator<Item = Owned>) -> RegisterOption {
     let tests: Vec<Owned> = tests.into_iter().collect();
@@ -469,7 +469,7 @@ pub(crate) struct Registrations {
     pub(crate) project: Option<Project>,
     pub(crate) flaws: Vec<Flaw>,
     pub(crate) properties: Vec<Property>,
-    pub(crate) types: Vec<Arc<RegisteredType>>,
+    pub(crate) formats: Vec<Arc<RegisteredFormat>>,
     /// The morphisms, owned and used.
     pub(crate) morphisms: Vec<Arc<RegisteredMorphism>>,
     /// The owned suites and morphisms.
@@ -491,7 +491,7 @@ impl Default for Registrations {
             project: None,
             flaws: Vec::new(),
             properties: Vec::new(),
-            types: Vec::new(),
+            formats: Vec::new(),
             morphisms: Vec::new(),
             tests: Vec::new(),
             owned_perturbations: Vec::new(),
@@ -536,7 +536,7 @@ impl Registrations {
     pub(crate) fn add_test(&mut self, c: Test) {
         if c.consumes == fs_type() && c.corpus.is_empty() {
             refuse(&format!(
-                "the suite {} consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a corpus type.",
+                "the suite {} consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a format.",
                 c.name
             ));
         }
@@ -550,9 +550,9 @@ impl Registrations {
                 reserved_for(&c.corpus)
             ));
         }
-        for t in &self.types {
+        for t in &self.formats {
             if !c.corpus.is_empty() && t.dir == c.corpus {
-                refuse_corpus_of_type(&c, t);
+                refuse_corpus_of_format(&c, t);
             }
         }
         check_patterns("suite", &c.name, &c.outputs);
@@ -564,7 +564,7 @@ impl Registrations {
     /// Go: addMorphism. A morphism's name is a Name, and its run a
     /// required field, so of Go's refusals of the two kinds only a file
     /// morphism's empty Product arises, and a value morphism's product
-    /// that is a corpus type, which only a registered corpus type tells.
+    /// that is a format, which only a registered format tells.
     pub(crate) fn add_morphism(&mut self, l: RegisteredMorphism) {
         if l.file {
             if l.product.is_empty() {
@@ -575,8 +575,8 @@ impl Registrations {
             }
             check_product_patterns(&l);
             check_product_inputs(&l);
-        } else if self.types.iter().any(|t| t.go_type == l.output) {
-            refuse_value_of_type(&l);
+        } else if self.formats.iter().any(|t| t.go_type == l.output) {
+            refuse_value_of_format(&l);
         }
         check_patterns("morphism", &l.name, &l.outputs);
         check_inputs("morphism", &l.name, &l.outputs);
@@ -643,10 +643,10 @@ impl Registrations {
         }
     }
 
-    /// Go: addType. A corpus type's directory and its perturbations' names are
+    /// Go: addFormat. A format's directory and its perturbations' names are
     /// Names, so Go's refusals of them don't arise.
-    pub(crate) fn add_type(&mut self, e: erase::Type) {
-        let t = RegisteredType {
+    pub(crate) fn add_format(&mut self, e: erase::Format) {
+        let t = RegisteredFormat {
             dir: e.dir.as_str().to_owned(),
             description: e.description,
             go_type: Ty {
@@ -660,60 +660,60 @@ impl Registrations {
                 .map(|tr| Arc::new(perturbations::Perturbation::new(tr)))
                 .collect(),
         };
-        // Go refuses a value morphism whose product is a corpus type as
+        // Go refuses a value morphism whose product is a format's type as
         // the morphism is registered, by the product's shape; here only
-        // the corpus type's registration tells, so a morphism registered
+        // the format's registration tells, so a morphism registered
         // before its product's type is refused here, with the morphism's
         // message.
         for l in &self.morphisms {
             if !l.file && l.output == t.go_type {
-                refuse_value_of_type(l);
+                refuse_value_of_format(l);
             }
         }
         // The directory follows the naming rule, as a Name does, so one
         // valid_corpus_dir refuses is a reserved one.
         if !valid_corpus_dir(&t.dir) {
             refuse(&format!(
-                "the corpus type {} declares the directory {}, a name reserved for {}. Name another directory.",
+                "the format {} declares the directory {}, a name reserved for {}. Name another directory.",
                 t.go_type,
                 t.dir,
                 reserved_for(&t.dir)
             ));
         }
-        for o in &self.types {
+        for o in &self.formats {
             if o.go_type == t.go_type && o.dir == t.dir {
                 refuse(&format!(
-                    "the corpus type {} is registered twice. Register it once.",
+                    "the format {} is registered twice. Register it once.",
                     t.go_type
                 ));
             } else if o.dir == t.dir {
                 refuse(&format!(
-                    "two corpus types declare the directory {}: {} and {}. An archive's directory gives its type; declare another directory for one of them.",
+                    "two formats declare the directory {}: {} and {}. An archive's directory gives its format; declare another directory for one of them.",
                     t.dir, o.go_type, t.go_type
                 ));
             } else if o.go_type == t.go_type {
                 refuse(&format!(
-                    "the corpus type {} is declared twice, with the directories {} and {}. A corpus type has one directory; register one declaration.",
+                    "the format {} is declared twice, with the directories {} and {}. A format has one directory; register one declaration.",
                     t.go_type, o.dir, t.dir
                 ));
             }
         }
         for c in &self.tests {
             if c.corpus == t.dir {
-                refuse_corpus_of_type(c, &t);
+                refuse_corpus_of_format(c, &t);
             }
         }
         check_perturbations(&t);
-        self.types.push(Arc::new(t));
+        self.formats.push(Arc::new(t));
     }
 }
 
-/// Refuses a value morphism whose product is a corpus type: Go's
+/// Refuses a value morphism whose product is a format's type: Go's
 /// addMorphism, for a hypercase.Morphism whose product is shaped as a
-/// corpus type.
-fn refuse_value_of_type(l: &RegisteredMorphism) -> ! {
+/// format.
+fn refuse_value_of_format(l: &RegisteredMorphism) -> ! {
     refuse(&format!(
-        "the morphism {} is a hypercase.Morphism, and its product, {}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
+        "the morphism {} is a hypercase.Morphism, and its product, {}, is shaped as a format's type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
         l.name, l.output
     ))
 }
@@ -849,9 +849,9 @@ fn valid_pattern(p: &str) -> bool {
     jenny::fs::r#match(p, "").is_ok() && valid_path(p) && p != "."
 }
 
-fn refuse_corpus_of_type(c: &Test, t: &RegisteredType) -> ! {
+fn refuse_corpus_of_format(c: &Test, t: &RegisteredFormat) -> ! {
     refuse(&format!(
-        "the suite {} names the Corpus {}, and the corpus type {} declares that directory. An archive's directory gives its type: make the suite consume {}, or a stage it reaches, and remove Corpus.",
+        "the suite {} names the Corpus {}, and the format {} declares that directory. An archive's directory gives its format: make the suite consume {}, or a stage it reaches, and remove Corpus.",
         c.name, t.dir, t.go_type, t.go_type
     ))
 }

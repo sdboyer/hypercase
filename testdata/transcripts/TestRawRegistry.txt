@@ -7,7 +7,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # raw-echo
 PASS
 $ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -22,7 +22,7 @@ $ cat testdata/hypercase/go/_top/registry.json
   "issueLinks": [],
   "flaws": [],
   "properties": [],
-  "types": [],
+  "formats": [],
   "morphisms": [],
   "suites": [
     {
@@ -92,8 +92,8 @@ $ go test  # raw-echo
 PASS
 $ edit testdata/stray/a.txtar  # add archives in a directory nothing declares
 $ go test  # raw-echo
-    testdata/stray/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
-        Declare a decl.Type with that Dir, or move or delete the archives.
+    testdata/stray/ holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus.
+        Declare a decl.Format with that Dir, or move or delete the archives.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

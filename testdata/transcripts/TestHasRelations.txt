@@ -19,7 +19,7 @@ $ go test  # has-unregistered
         -   ],
         +   "flaws": [],
             "properties": [],
-            "types": [
+            "formats": [
               {
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/loop: A1 and B1 refer to each other.
@@ -85,7 +85,7 @@ $ go test  # has-other-description
         +     }
         +   ],
             "properties": [],
-            "types": [
+            "formats": [
               {
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     testdata/script/loop.txtar: flaws states circular, and no registry under the module-root corpus lists a flaw of that name.
@@ -135,7 +135,7 @@ $ go test  # has-registered-later
         +     }
         +   ],
             "properties": [],
-            "types": [
+            "formats": [
               {
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     testdata/script/loop.txtar: flaws states circular, and no registry under the module-root corpus lists a flaw of that name.

@@ -16,9 +16,9 @@ use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{
-    CorpusType, CorpusView, Flaw, InputFault, Inputs, InputsFn, Output, Project, Range,
+    Flaw, FormatType, FormatView, InputFault, Inputs, InputsFn, Output, Project, Range,
 };
-use hypercase::decl::{Type, UpdateVar};
+use hypercase::decl::{Format, UpdateVar};
 use hypercase::internal::osfs;
 use hypercase::{Error, Registration, Suite, T, root, root_package};
 use jenny::fs::Fs;
@@ -83,18 +83,18 @@ pub fn project() -> Project {
 
 /// The archives of testdata/script/: trees of instructions, under in/,
 /// that the fixtures' tests follow. Go: Script.
-pub struct Script(CorpusView);
+pub struct Script(FormatView);
 
-/// A corpus type of another directory. Go: Other.
-pub struct Other(CorpusView);
+/// The type of a format of another directory. Go: Other.
+pub struct Other(FormatView);
 
-/// A corpus type of a directory with no archive yet. Go: Later.
-pub struct Later(CorpusView);
+/// The type of a format of a directory with no archive yet. Go: Later.
+pub struct Later(FormatView);
 
-macro_rules! corpus_types {
+macro_rules! format_types {
     ($($t:ident),*) => {$(
-        impl CorpusType for $t {
-            fn from_view(view: CorpusView) -> $t {
+        impl FormatType for $t {
+            fn from_view(view: FormatView) -> $t {
                 $t(view)
             }
 
@@ -105,7 +105,7 @@ macro_rules! corpus_types {
     )*};
 }
 
-corpus_types!(Script, Other, Later);
+format_types!(Script, Other, Later);
 
 /// What [`std::any::type_name`] names [`Script`], [`Other`] and [`Later`],
 /// as the Rust run's messages and registries' paths name them, where Go's
@@ -124,9 +124,9 @@ pub const LATER_TYPE: &str = "hypercase_selftest::fixtures::Later";
 pub const SCRIPT_SPELLING: &str = "fixtures::Script";
 pub const OTHER_SPELLING: &str = "fixtures::Other";
 
-/// The corpus type of testdata/script/. Go: scriptType.
-pub fn script_type() -> Type<Script> {
-    Type {
+/// The format of testdata/script/. Go: scriptFormat.
+pub fn script_format() -> Format<Script> {
+    Format {
         dir: Name::new("script"),
         description: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
             .to_owned(),
@@ -134,25 +134,25 @@ pub fn script_type() -> Type<Script> {
     }
 }
 
-/// The corpus type of testdata/other/. Go: otherType.
-pub fn other_type() -> Type<Other> {
-    Type {
+/// The format of testdata/other/. Go: otherFormat.
+pub fn other_format() -> Format<Other> {
+    Format {
         dir: Name::new("other"),
         description: "Trees of instructions, in another directory.".to_owned(),
         perturbations: Vec::new(),
     }
 }
 
-/// The corpus type of testdata/later/. Go: laterType.
-pub fn later_type() -> Type<Later> {
-    Type {
+/// The format of testdata/later/. Go: laterFormat.
+pub fn later_format() -> Format<Later> {
+    Format {
         dir: Name::new("later"),
         description: "Trees of instructions, in a directory with no archive yet.".to_owned(),
         perturbations: Vec::new(),
     }
 }
 
-/// A suite its inputs steer, over a corpus type. Each file under the input
+/// A suite its inputs steer, over a format. Each file under the input
 /// view's `<tree>/` is an instruction:
 ///
 /// ```text
@@ -204,7 +204,7 @@ pub fn later_type() -> Type<Later> {
 /// run in parallel, and writes no missing error, as its compile_fail
 /// doctests show. So none is an instruction here, and the run fails on
 /// each as on any file that isn't one. Go: steered.
-pub fn steered<In: CorpusType>(name: &'static str, tree: &'static str) -> Suite<In> {
+pub fn steered<In: FormatType>(name: &'static str, tree: &'static str) -> Suite<In> {
     Suite {
         name: Name::new(name),
         description: format!("Does what the input's {tree}/ tree says."),
@@ -870,25 +870,25 @@ pub type Registered = fn() -> Registration;
 /// them are rules of the rewrite table that drop them.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("echo", || {
-        register![project(), root_package(), script_type(), own![echo()]]
+        register![project(), root_package(), script_format(), own![echo()]]
     }),
     ("echo-nodesc", || {
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![with_description(echo(), " \n")],
         ]
     }),
     ("bad-name", || {
-        register![project(), script_type(), own![with_name(echo(), "Echo")]]
+        register![project(), script_format(), own![with_name(echo(), "Echo")]]
     }),
     ("two-names", || {
-        register![project(), script_type(), own![echo(), echo()]]
+        register![project(), script_format(), own![echo(), echo()]]
     }),
-    ("no-project", || register![script_type(), own![echo()]]),
+    ("no-project", || register![script_format(), own![echo()]]),
     ("two-projects", || {
-        let mut r = register![project(), script_type(), own![echo()]];
+        let mut r = register![project(), script_format(), own![echo()]];
         r.register([project().into()]);
         r
     }),
@@ -899,7 +899,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             circular(),
             dangling(),
             malformed(),
-            script_type(),
+            script_format(),
             own![with_judge(echo(), vec![circular(), dangling()])],
         ]
     }),
@@ -912,7 +912,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             circular(),
             dangling(),
             malformed(),
-            script_type(),
+            script_format(),
             own![with_judge(echo(), vec![circular()])],
         ]
     }),
@@ -920,7 +920,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![with_judge(echo(), vec![circular()])],
         ]
     }),
@@ -928,7 +928,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         let mut r = register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![with_judge(echo(), vec![circular(), dangling()])],
         ];
         r.register([circular().into(), dangling().into()]);
@@ -939,7 +939,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root_package(),
             loop_(),
-            script_type(),
+            script_format(),
             own![with_judge(echo(), vec![circular()])],
         ]
     }),
@@ -952,7 +952,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root_package(),
             p(),
-            script_type(),
+            script_format(),
             own![with_judge(echo(), vec![p()])],
         ]
     }),
@@ -964,7 +964,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo(), shout()]
         ]
     }),
@@ -973,7 +973,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo(), shout()],
             outcomes::steered_check("none", Vec::new(), None),
             outcomes::hypercases_check(),
@@ -983,8 +983,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
-            other_type(),
+            script_format(),
+            other_format(),
             own![echo(), steered::<Other>("shout", "shout")],
         ]
     }),
@@ -993,7 +993,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root_package(),
             circular(),
-            script_type(),
+            script_format(),
             own![with_judge(with_probe(echo()), vec![circular()])],
         ]
     }),
@@ -1002,7 +1002,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root_package(),
             circular(),
-            script_type(),
+            script_format(),
             own![with_judge(echo(), vec![circular()])],
         ]
     }),
@@ -1012,7 +1012,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![with_outputs(echo(), outputs)],
         ]
     }),
@@ -1025,7 +1025,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             morphisms::project_render(),
             root_package(),
-            script_type(),
+            script_format(),
             own![with_outputs(echo(), outputs)],
         ]
     }),
@@ -1033,7 +1033,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![with_outputs(echo(), narrow_outputs())],
         ]
     }),
@@ -1041,14 +1041,14 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![with_outputs(echo(), vec![do_output("values.txt", "\n")])],
         ]
     }),
     ("bad-pattern", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             own![with_outputs(
                 echo(),
                 vec![do_output("values[.txt", "The values.")]
@@ -1058,7 +1058,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("bad-pattern-path", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             own![with_outputs(
                 echo(),
                 vec![do_output("../values.txt", "The values.")]
@@ -1068,7 +1068,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("via-pattern", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             own![with_outputs(
                 echo(),
                 vec![do_output("via/echo/values.txt", "The values.")]
@@ -1078,7 +1078,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("via-class", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             own![with_outputs(
                 echo(),
                 vec![do_output("[v]ia/echo/*", "The values.")]
@@ -1088,7 +1088,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("bad-dir", || {
         register![
             project(),
-            Type::<Script> {
+            Format::<Script> {
                 dir: Name::new("Script"),
                 description: "A script.".to_owned(),
                 perturbations: Vec::new(),
@@ -1101,37 +1101,37 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![project(), root_package(), root_package()]
     }),
     ("no-root-check", || {
-        register![project(), script_type(), own![echo()]]
+        register![project(), script_format(), own![echo()]]
     }),
     // Packages over one shared corpus: a at the workspace root, b below it.
     ("pkg-a", || {
-        register![project(), root_package(), script_type(), own![echo()]]
+        register![project(), root_package(), script_format(), own![echo()]]
     }),
     ("pkg-a-noroot", || {
-        register![project(), script_type(), own![echo()]]
+        register![project(), script_format(), own![echo()]]
     }),
     ("pkg-a-circular", || {
         register![
             project(),
             root_package(),
             circular(),
-            script_type(),
+            script_format(),
             own![echo()]
         ]
     }),
     ("pkg-b", || {
-        register![project(), script_type(), own![shout()]]
+        register![project(), script_format(), own![shout()]]
     }),
     ("pkg-b-gone", || register![project()]),
     ("root-only", || register![project(), root_package()]),
     ("pkg-b-echo", || {
-        register![project(), script_type(), own![with_name(shout(), "echo")]]
+        register![project(), script_format(), own![with_name(shout(), "echo")]]
     }),
     ("pkg-b-circular", || {
         register![
             project(),
             circular(),
-            script_type(),
+            script_format(),
             own![with_judge(shout(), vec![circular()])],
         ]
     }),
@@ -1139,12 +1139,12 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             loop_(),
-            script_type(),
+            script_format(),
             own![with_judge(shout(), vec![loop_()])],
         ]
     }),
     ("pkg-b-root", || {
-        register![project(), root_package(), script_type(), own![shout()]]
+        register![project(), root_package(), script_format(), own![shout()]]
     }),
     // pkg-b-root-named names the workspace root as its corpus root.
     ("pkg-b-root-named", || {
@@ -1152,17 +1152,17 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root("."),
             root_package(),
-            script_type(),
+            script_format(),
             own![shout()]
         ]
     }),
     ("pkg-b-other", || {
-        register![project(), root("other"), script_type(), own![shout()]]
+        register![project(), root("other"), script_format(), own![shout()]]
     }),
     ("pkg-b-later", || {
         register![
             project(),
-            later_type(),
+            later_format(),
             own![steered::<Later>("shout", "shout")]
         ]
     }),
@@ -1171,7 +1171,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root("corp"),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo()]
         ]
     }),
@@ -1180,7 +1180,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root("corp"),
             root_package(),
-            script_type(),
+            script_format(),
             own![shout()]
         ]
     }),
@@ -1200,7 +1200,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
                 "https://example.com/recipes/issues/$1",
             ),
         ];
-        register![p, root_package(), script_type(), own![echo()]]
+        register![p, root_package(), script_format(), own![echo()]]
     }),
     ("bad-link-pattern", || {
         let mut p = project();
@@ -1208,12 +1208,12 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             r"sheets#(\d+",
             "https://example.com/sheets/issues/$1",
         )];
-        register![p, root_package(), script_type(), own![echo()]]
+        register![p, root_package(), script_format(), own![echo()]]
     }),
     ("link-no-url", || {
         let mut p = project();
         p.issue_links = vec![hypercase::decl::IssueLink::new(r"sheets#(\d+)", " ")];
-        register![p, root_package(), script_type(), own![echo()]]
+        register![p, root_package(), script_format(), own![echo()]]
     }),
 ];
 
@@ -1313,7 +1313,7 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
     ("render", &[pkg(".", "ladder-render")]),
     ("input-fault", &[pkg(".", "ladder-input-fault")]),
     ("params", &[pkg(".", "calc-only")]),
-    ("two-types", &[pkg(".", "two-types")]),
+    ("two-formats", &[pkg(".", "two-formats")]),
     (
         "shared-ladder",
         &[pkg(".", "ladder-a"), pkg("b", "ladder-b")],

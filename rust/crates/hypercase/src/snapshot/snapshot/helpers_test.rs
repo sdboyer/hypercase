@@ -14,7 +14,7 @@ use jenny::fs::{DirEntry, FileInfo, FileMode, Fs, Invalid, NotExist, PathError, 
 
 use super::serialize;
 use crate::archive::{Archive, Name, Section, View};
-use crate::decl::{CorpusType, CorpusView, Project, Type, UpdateVar};
+use crate::decl::{Format, FormatType, FormatView, Project, UpdateVar};
 use crate::internal::registry::{self, Registry};
 use crate::internal::root as introot;
 use crate::internal::testutil::TempDir;
@@ -38,9 +38,9 @@ pub(super) fn project() -> Project {
     }
 }
 
-/// The walkthrough's corpus type: a spreadsheet, one file per cell under
-/// in/sheet/.
-pub(super) struct Sheet(CorpusView);
+/// The type of the walkthrough's format, a spreadsheet, one file per
+/// cell under in/sheet/.
+pub(super) struct Sheet(FormatView);
 
 /// Sheet as a Rust registry records it. Go: sheetTypeName.
 pub(super) fn sheet_type_name() -> registry::TypeName {
@@ -51,8 +51,8 @@ pub(super) fn sheet_type_name() -> registry::TypeName {
     }
 }
 
-impl CorpusType for Sheet {
-    fn from_view(view: CorpusView) -> Sheet {
+impl FormatType for Sheet {
+    fn from_view(view: FormatView) -> Sheet {
         Sheet(view)
     }
 
@@ -61,9 +61,9 @@ impl CorpusType for Sheet {
     }
 }
 
-/// The corpus type of the directory `dir`, of [`Sheet`].
-pub(super) fn sheet_type_in(dir: Name) -> Type<Sheet> {
-    Type {
+/// The format of the directory `dir`, of [`Sheet`].
+pub(super) fn sheet_type_in(dir: Name) -> Format<Sheet> {
+    Format {
         dir,
         description:
             "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula."
@@ -72,8 +72,8 @@ pub(super) fn sheet_type_in(dir: Name) -> Type<Sheet> {
     }
 }
 
-/// [`Sheet`]'s declaration. Go: sheetType.
-pub(super) fn sheet_type() -> Type<Sheet> {
+/// [`Sheet`]'s declaration. Go: sheetFormat.
+pub(super) fn sheet_format() -> Format<Sheet> {
     sheet_type_in(Name::new("sheet"))
 }
 
@@ -104,7 +104,7 @@ impl Temps {
 }
 
 /// Makes a workspace whose root package's registry, over the corpus root
-/// corp, declares the corpus type sheet, and returns the workspace root.
+/// corp, declares the format sheet, and returns the workspace root.
 /// Go: newModule.
 pub(super) fn new_module(t: &Temps) -> String {
     let module = new_bare_module(t);
@@ -139,7 +139,7 @@ pub(super) fn write_test_file(pkg: &str) {
 
 /// Writes the registry of the package directory `pkg` over the corpus root
 /// `rel`, a slash path from the package's workspace root, which declares
-/// the corpus type sheet and records the root-package check, and gives the
+/// the format sheet and records the root-package check, and gives the
 /// package its tests. Go: writeRegistry.
 pub(super) fn write_registry(pkg: &str, rel: &str) {
     write_registry_of(
@@ -147,10 +147,10 @@ pub(super) fn write_registry(pkg: &str, rel: &str) {
         rel,
         &Registry {
             root_package: true,
-            types: vec![registry::Type {
+            formats: vec![registry::Format {
                 dir: "sheet".to_owned(),
                 r#type: sheet_type_name(),
-                ..registry::Type::default()
+                ..registry::Format::default()
             }],
             ..Registry::default()
         },
@@ -195,14 +195,14 @@ pub(super) fn corpus_in(module: &str, rel: &str) -> Corpus {
 
 /// Makes a workspace with the corpus root corp, and no input in it, and
 /// returns that root. Go: newCorpus.
-pub(super) fn new_corpus(t: &Temps) -> Corpus {
+pub(super) fn new_format_value(t: &Temps) -> Corpus {
     corpus_in(&new_module(t), "corp")
 }
 
 /// Makes a corpus root holding twice, and returns the root and the
 /// archive's path. Go: corpus.
 pub(super) fn corpus(t: &Temps) -> (Corpus, String) {
-    let c = new_corpus(t);
+    let c = new_format_value(t);
     let path = join(&c.dir(), "testdata/sheet/twice.txtar");
     write_file(&path, &twice());
     (c, path)

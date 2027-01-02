@@ -16,22 +16,22 @@ use crate::FileMorphism;
 use crate::archive::{
     Archive, Gap, InputId, Name, OUTCOME_FILE, Outcome, Section, VariantInput, View,
 };
-use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
+use crate::decl::{FormatType, FormatView, Output, Range, new_format_value};
 use crate::internal::revmap;
 use crate::perturbations::{PlannedVariant, VariantRun};
 use crate::run::{AnInput, Runner, call};
 use crate::stages::{CorpusPlan, MorphismKey, key};
-use crate::suite::{RegisteredMorphism, RegisteredType, Ty, test_id};
+use crate::suite::{RegisteredFormat, RegisteredMorphism, Ty, test_id};
 use crate::toolchain::LANG;
 
-// The types of TestOrigins' plan: a corpus type, and the products of two
-// file morphisms, a from the corpus type and b from a's product.
-struct OriginIn(CorpusView);
-struct OriginA(CorpusView);
-struct OriginB(CorpusView);
+// The types of TestOrigins' plan: a format, and the products of two
+// file morphisms, a from the format and b from a's product.
+struct OriginIn(FormatView);
+struct OriginA(FormatView);
+struct OriginB(FormatView);
 
-impl CorpusType for OriginIn {
-    fn from_view(view: CorpusView) -> OriginIn {
+impl FormatType for OriginIn {
+    fn from_view(view: FormatView) -> OriginIn {
         OriginIn(view)
     }
 
@@ -40,8 +40,8 @@ impl CorpusType for OriginIn {
     }
 }
 
-impl CorpusType for OriginA {
-    fn from_view(view: CorpusView) -> OriginA {
+impl FormatType for OriginA {
+    fn from_view(view: FormatView) -> OriginA {
         OriginA(view)
     }
 
@@ -50,8 +50,8 @@ impl CorpusType for OriginA {
     }
 }
 
-impl CorpusType for OriginB {
-    fn from_view(view: CorpusView) -> OriginB {
+impl FormatType for OriginB {
+    fn from_view(view: FormatView) -> OriginB {
         OriginB(view)
     }
 
@@ -110,7 +110,7 @@ fn copies(view: &View) -> Result<Files, jenny::Error> {
 }
 
 /// A file morphism from In to Out whose product copies its input view.
-fn copy_morphism<In: CorpusType, Out: CorpusType>(name: &'static str) -> Arc<RegisteredMorphism> {
+fn copy_morphism<In: FormatType, Out: FormatType>(name: &'static str) -> Arc<RegisteredMorphism> {
     let j = r#for::<In>([]).new(name, |input: &In| copies(input.view()));
     let l: FileMorphism<In, Out> = FileMorphism {
         name: Name::new(name),
@@ -131,13 +131,13 @@ fn copy_morphism<In: CorpusType, Out: CorpusType>(name: &'static str) -> Arc<Reg
     Arc::new(l)
 }
 
-/// A registered corpus type T, of no directory.
-fn corpus_type<T: CorpusType>() -> Arc<RegisteredType> {
-    Arc::new(RegisteredType {
+/// A registered format of no directory, with the type T.
+fn registered_format<T: FormatType>() -> Arc<RegisteredFormat> {
+    Arc::new(RegisteredFormat {
         dir: String::new(),
         description: String::new(),
         go_type: Ty::of::<T>(),
-        new: Arc::new(|v| Rc::new(new_corpus::<T>(v)) as Rc<dyn Any>),
+        new: Arc::new(|v| Rc::new(new_format_value::<T>(v)) as Rc<dyn Any>),
         perturbations: Vec::new(),
     })
 }
@@ -162,14 +162,14 @@ fn test_origins() {
     let la = copy_morphism::<OriginIn, OriginA>("a");
     let lb = copy_morphism::<OriginA, OriginB>("b");
     let p = Arc::new(CorpusPlan {
-        root: corpus_type::<OriginIn>(),
+        root: registered_format::<OriginIn>(),
         producer: HashMap::from([(t_a, la.clone()), (t_b, lb.clone())]),
         tests: Vec::new(),
         predicates: Vec::new(),
     });
     let products = HashMap::from([
-        (key(&la), corpus_type::<OriginA>()),
-        (key(&lb), corpus_type::<OriginB>()),
+        (key(&la), registered_format::<OriginA>()),
+        (key(&lb), registered_format::<OriginB>()),
     ]);
     let consumes = [t_in, t_a, t_b];
     let last_morphism = ["", "a", "b"];
@@ -310,7 +310,7 @@ impl Staged<'_> {
     fn origin(
         &self,
         p: &Arc<CorpusPlan>,
-        products: &HashMap<MorphismKey, Arc<RegisteredType>>,
+        products: &HashMap<MorphismKey, Arc<RegisteredFormat>>,
         typ: Ty,
     ) -> Option<Rc<Origin>> {
         let (name, kind, prefix) = (self.name, self.kind, self.prefix);

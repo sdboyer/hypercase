@@ -74,9 +74,9 @@ func (c Check) what() string {
 // what the archives and the registries under the corpus root commit, read
 // from disk.
 type Hypercase struct {
-	// Type names the input's corpus by its directory, testdata/<Type>/
+	// Corpus names the input's corpus by its directory, testdata/<Corpus>/
 	// under the corpus root.
-	Type string
+	Corpus string
 	// Archive is the archive's name, less .txtar.
 	Archive string
 	// Input names the input within the archive: its base, or one of its
@@ -92,7 +92,7 @@ type Hypercase struct {
 	// Entry is the hypercase's test, as its package's registry records it.
 	Entry Entry
 	// Path names the morphisms the test's input passes through from the
-	// input's corpus type, nearest the test first, as the registry of the
+	// input's format, nearest the test first, as the registry of the
 	// test's package records them: resolve, then parse, for evaluate's hypercase
 	// of a sheet, and past a file morphism, resolve, parse, then import,
 	// for its hypercase of a CSV that import makes a sheet of. Each is a
@@ -100,7 +100,7 @@ type Hypercase struct {
 	// morphism's hypercase of the input is the one the hypercase is built through: a
 	// package that uses a morphism reaches it from each corpus by the path
 	// the morphism's owner records. Path is empty for a test that consumes
-	// its corpus type, and for a suite that runs over its Corpus's raw
+	// its format, and for a suite that runs over its Corpus's raw
 	// input views.
 	Path []archive.TestID
 	// Flaws are what the input states: the base's flaws, a
@@ -139,13 +139,13 @@ type Hypercase struct {
 // ID is the hypercase's address, as a page's link names it:
 // <Type>/<Archive>, then /<Input> for a variant, then #<test>/<lang>.
 func (c Hypercase) ID() archive.HypercaseID {
-	return archive.NewHypercaseID(c.Type, c.Archive, c.Input, c.Test)
+	return archive.NewHypercaseID(c.Corpus, c.Archive, c.Input, c.Test)
 }
 
 // inputName names the hypercase's input, as its subtest does:
 // <Type>/<Archive>, then /<Input> for a variant.
 func (c Hypercase) inputName() string {
-	return archive.NewHypercaseID(c.Type, c.Archive, c.Input, archive.TestID{}).String()
+	return archive.NewHypercaseID(c.Corpus, c.Archive, c.Input, archive.TestID{}).String()
 }
 
 // An Entry is a test as its package's registry records it.
@@ -155,7 +155,7 @@ type Entry struct {
 	Name        string
 	Description string
 	// Package is the package that owns the test, by its directory
-	// relative to the module root, as go test names it: ., ./format.
+	// relative to the module root, as go test names it: ., ./print.
 	Package string
 	// Classifier names a suite's classifier, or is "" for none.
 	Classifier string
@@ -374,7 +374,7 @@ type uncoveredInput struct{ dir, name string }
 func (r *runner) uncoveredCorpora(hypercases []Hypercase, property string) (dirs []string, stating []uncoveredInput, err error) {
 	covered := map[string]bool{}
 	for _, c := range hypercases {
-		covered[c.Type] = true
+		covered[c.Corpus] = true
 	}
 	td := r.abs(r.root.Testdata())
 	found := map[string]bool{}
@@ -422,7 +422,7 @@ func (r *runner) uncoveredCorpora(hypercases []Hypercase, property string) (dirs
 // input, the base first, then its hand-written variants in the order
 // written, then its perturbations' by name, then test. An archive that
 // can't be read, or a hypercase's outcome, is an error, and so is a
-// perturbation's variant whose flaws can't be known: one no corpus type
+// perturbation's variant whose flaws can't be known: one no format
 // lists, or one its perturbation declines by the flaws the base states,
 // unless the archive records the decline, with the variant's declined
 // section and none of its inputs, or a gap marks the variant, whose
@@ -502,7 +502,7 @@ func (r *runner) readHypercases(d *registry.Declared) ([]Hypercase, error) {
 				c := checkedInput{id: v.ID, flaws: v.Flaws, properties: v.Properties}
 				if name := v.ID.Name(); v.ID.Kind() == archive.Perturbation {
 					// ReadDeclared reads the variants of the perturbations
-					// the corpus type lists alone.
+					// the format lists alone.
 					tr := perturbations[corpus][v.ID]
 					_, declined := a.Section(v.ID.Section(archive.Declined).String())
 					if declined && !v.Inputs {
@@ -535,7 +535,7 @@ func (r *runner) readHypercases(d *registry.Declared) ([]Hypercase, error) {
 						continue
 					}
 					e := test.entry
-					hc := Hypercase{Type: corpus, Archive: name, Input: c.id, Test: test.id, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[hcmarks.Hypercase{Input: c.id, Test: test.id}].Text, VariantGap: c.variantGap, stated: c.properties}
+					hc := Hypercase{Corpus: corpus, Archive: name, Input: c.id, Test: test.id, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[hcmarks.Hypercase{Input: c.id, Test: test.id}].Text, VariantGap: c.variantGap, stated: c.properties}
 					hc.Files = hcmarks.Committed(a, c.id.OutDir(test.id))
 					if l := d.Test(test.id); l.Morphism != nil && l.Morphism.File {
 						hc.Product = hcmarks.Committed(a, c.id.ViaDir(test.id))

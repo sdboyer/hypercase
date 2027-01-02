@@ -1,5 +1,5 @@
 $ go test  # fs-product
-panic: hypercase: the morphism copy is a hypercase.Morphism, and its product, hypercase_test.Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.
+panic: hypercase: the morphism copy is a hypercase.Morphism, and its product, hypercase_test.Other, is shaped as a format's type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.
 [stack]
 [exit 2]
 $ go test  # morphism-no-run
@@ -19,27 +19,27 @@ panic: hypercase: the morphism name "Parse" breaks the naming rule: lowercase AS
 [stack]
 [exit 2]
 $ go test  # checks-dir
-panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory.
+panic: hypercase: the format hypercase_test.Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory.
 [stack]
 [exit 2]
 $ go test  # hypercase-dir
-panic: hypercase: the corpus type hypercase_test.Script declares the directory hypercase, a name reserved for the repository's registries. Name another directory.
+panic: hypercase: the format hypercase_test.Script declares the directory hypercase, a name reserved for the repository's registries. Name another directory.
 [stack]
 [exit 2]
 $ go test  # type-twice
-panic: hypercase: the corpus type hypercase_test.Script is registered twice. Register it once.
+panic: hypercase: the format hypercase_test.Script is registered twice. Register it once.
 [stack]
 [exit 2]
 $ go test  # type-two-dirs
-panic: hypercase: the corpus type hypercase_test.Script is declared twice, with the directories script and grid. A corpus type has one directory; register one declaration.
+panic: hypercase: the format hypercase_test.Script is declared twice, with the directories script and grid. A format has one directory; register one declaration.
 [stack]
 [exit 2]
 $ go test  # dir-twice
-panic: hypercase: two corpus types declare the directory script: hypercase_test.Script and hypercase_test.Grid. An archive's directory gives its type; declare another directory for one of them.
+panic: hypercase: two formats declare the directory script: hypercase_test.Script and hypercase_test.Grid. An archive's directory gives its format; declare another directory for one of them.
 [stack]
 [exit 2]
 $ go test  # dir-twice-calls
-panic: hypercase: two corpus types declare the directory script: hypercase_test.Script and hypercase_test.Grid. An archive's directory gives its type; declare another directory for one of them.
+panic: hypercase: two formats declare the directory script: hypercase_test.Script and hypercase_test.Grid. An archive's directory gives its format; declare another directory for one of them.
 [stack]
 [exit 2]
 $ go test  # morphism-suite-name
@@ -100,7 +100,7 @@ $ go test  # morphism-txt
         -   ],
         +   "flaws": [],
             "properties": [],
-            "types": [
+            "formats": [
               {
           ...
                 ],
@@ -271,8 +271,8 @@ $ go test  # morphism-txt
         -       "classifier": null
         -     },
         -     {
-        -       "name": "format",
-        -       "description": "Does what the input's format/ tree says, from the stage it consumes.",
+        -       "name": "print",
+        -       "description": "Does what the input's print/ tree says, from the stage it consumes.",
         -       "consumes": {
         -         "spelling": "*hypercase_test.Parsed",
         -         "path": "*github.com/sdboyer/hypercase_test.Parsed"
@@ -282,7 +282,7 @@ $ go test  # morphism-txt
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     testdata/hypercase/go/_top/script/both.hypercase/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/_top/script/both.hypercase/out/format/ is left by an update, and no update of the package writes it any longer: the package owns no test format over testdata/script/.
+    testdata/hypercase/go/_top/script/both.hypercase/out/print/ is left by an update, and no update of the package writes it any longer: the package owns no test print over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/both.hypercase/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
@@ -300,7 +300,7 @@ $ go test  # morphism-txt
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/stray.hypercase/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/_top/script/stray.hypercase/out/format/ is left by an update, and no update of the package writes it any longer: the package owns no test format over testdata/script/.
+    testdata/hypercase/go/_top/script/stray.hypercase/out/print/ is left by an update, and no update of the package writes it any longer: the package owns no test print over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/stray.hypercase/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
@@ -319,7 +319,7 @@ $ go test  # morphism-txt
         Change the patterns so that one declaration matches each file. An update writes nothing for this hypercase.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
         Register the flaw, or fix the test. An update writes nothing for this hypercase.
-    script/loop: resolve errs on the script, which states circular. format reads the parsed script, and runs.
+    script/loop: resolve errs on the script, which states circular. print reads the parsed script, and runs.
         parse: Parses the script, as its parse/ tree says.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
         Register the flaw, or fix the test. An update writes nothing for this hypercase.

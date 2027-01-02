@@ -64,7 +64,7 @@ fn registration() -> Registration {
                 .iter()
                 .map(|c| {
                     let state = c.outcome.as_ref().map_or("none", |o| o.state());
-                    format!("{}/{} {}: {state}", c.r#type, c.archive, c.test)
+                    format!("{}/{} {}: {state}", c.corpus, c.archive, c.test)
                 })
                 .collect())
         }),

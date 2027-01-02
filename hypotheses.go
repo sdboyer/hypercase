@@ -78,7 +78,7 @@ func (p Polarity) String() string {
 }
 
 // A Predicate classifies inputs for a hypothesis's property from their
-// values of the type In: a corpus type, or a type a morphism reaches, such
+// values of the type In: a format's type, or a type a morphism reaches, such
 // as a parsed sheet. Its answer follows what the morphisms on its path
 // made of the input, so each polarity it gives names those morphisms.
 // Where the input stops before In, the predicate classifies nothing.
@@ -348,9 +348,9 @@ func (r *runner) evaluateHypothesis(h *hypothesis, hypercases []Hypercase, uncov
 		name := c.inputName()
 		in := byName[name]
 		if in == nil {
-			in = &hypothesisInput{name: name, typ: c.Type, hypercases: map[archive.TestID]Hypercase{}}
+			in = &hypothesisInput{name: name, typ: c.Corpus, hypercases: map[archive.TestID]Hypercase{}}
 			if !c.Input.IsBase() {
-				in.base = archive.NewHypercaseID(c.Type, c.Archive, archive.InputID{}, archive.TestID{}).String()
+				in.base = archive.NewHypercaseID(c.Corpus, c.Archive, archive.InputID{}, archive.TestID{}).String()
 			}
 			for _, st := range c.stated {
 				if st.Property == h.property.Name {
@@ -362,7 +362,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, hypercases []Hypercase, uncov
 			}
 			if h.predicate != nil {
 				for _, p := range r.predicatePaths[h.name] {
-					if p.Corpus == c.Type {
+					if p.Corpus == c.Corpus {
 						in.path = p.Morphisms
 						if got, ok := r.classified[h.name][name]; ok {
 							in.pred = &got
@@ -583,7 +583,7 @@ func statedText(p Polarity, property string) string {
 // through names the morphisms a predicate's answer followed, nearest the
 // predicate first as a registry records them, in the order the morphisms
 // run: " through import, then parse". It is "" for a predicate over its
-// corpus type.
+// format.
 func through(morphisms []string) string {
 	if len(morphisms) == 0 {
 		return ""
@@ -667,7 +667,7 @@ func (r *runner) unrunInputs(h *hypothesis, hypercases []Hypercase) []string {
 			continue
 		}
 		seen[name] = true
-		if !slices.ContainsFunc(r.predicatePaths[h.name], func(p registry.Path) bool { return p.Corpus == c.Type }) {
+		if !slices.ContainsFunc(r.predicatePaths[h.name], func(p registry.Path) bool { return p.Corpus == c.Corpus }) {
 			continue
 		}
 		if !r.ran[name] {

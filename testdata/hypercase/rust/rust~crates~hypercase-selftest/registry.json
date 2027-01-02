@@ -1,5 +1,5 @@
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "tests/[^.]*.rs",
@@ -17,7 +17,7 @@
   "issueLinks": [],
   "flaws": [],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "listings",
       "description": "A corpus's directory, under in/dir/: its entries, the archives and whatever else a person or a program leaves beside them, files and directories.",

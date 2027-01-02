@@ -24,7 +24,7 @@ fn step() -> Step {
             ":(glob)step11/**/tests/*.rs",
             ":(glob)step11/testdata/*/*.txtar",
         ],
-        packages: &["step11", "step11-cli", "step11-format"],
+        packages: &["step11", "step11-cli", "step11-print"],
         test: "corpus_test",
         updates: 2,
         prepare: Some(stale),
@@ -58,7 +58,7 @@ fn step() -> Step {
                 ..Edit::default()
             },
             Edit {
-                path: "testdata/hypercase/rust/step11~format/sheet/blank.hypercase",
+                path: "testdata/hypercase/rust/step11~print/sheet/blank.hypercase",
                 delete: true,
                 ..Edit::default()
             },

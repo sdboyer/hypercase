@@ -17,7 +17,7 @@ import (
 )
 
 // Register registers what a package declares to hypercase: its project,
-// its flaws, its properties, its corpus types, its suites, its corpus
+// its flaws, its properties, its formats, its suites, its corpus
 // checks, hypotheses and cross-checks, and its options, among them the tests it owns
 // and the morphisms it uses. A suite given to
 // Register is one the package owns, as one given to [Own] is. It is called
@@ -28,7 +28,7 @@ import (
 // A refusal, such as two tests with one name, panics with the message
 // the framework would otherwise print, so no test in the package runs. A
 // check that needs the whole set, such as a perturbation's Gives naming a
-// flaw, or the paths from the corpus types to the types the tests
+// flaw, or the paths from the formats to the types the tests
 // consume, waits until initialization is over, and fails the run before
 // any hypercase runs.
 func Register(items ...any) {
@@ -60,12 +60,12 @@ func Register(items ...any) {
 		default:
 			e, _ := erase.Of(item)
 			switch e := e.(type) {
-			case *erase.Type:
-				reg.addType(e)
+			case *erase.Format:
+				reg.addFormat(e)
 			case *erase.Perturbation:
-				refuse(fmt.Sprintf("Register was given the perturbation %s. List it in its corpus type's Perturbations, and pass it to hypercase.Own in the package that owns it.", e.Name))
+				refuse(fmt.Sprintf("Register was given the perturbation %s. List it in its format's Perturbations, and pass it to hypercase.Own in the package that owns it.", e.Name))
 			default:
-				refuse(fmt.Sprintf("Register was given a %T, which is nothing hypercase registers. Pass a decl.Project, a decl.Flaw, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check, a hypercase.Hypothesis, a hypercase.CrossCheck or an option, such as hypercase.Own or hypercase.Root.", item))
+				refuse(fmt.Sprintf("Register was given a %T, which is nothing hypercase registers. Pass a decl.Project, a decl.Flaw, a decl.Property, a decl.Format, a hypercase.Suite, a hypercase.Check, a hypercase.Hypothesis, a hypercase.CrossCheck or an option, such as hypercase.Own or hypercase.Root.", item))
 			}
 		}
 	}
@@ -99,7 +99,7 @@ type Option struct {
 // package that doesn't own it, alone, leaves that package's normal run
 // failing on each hypercase whose output on those inputs differs from what the
 // update wrote,
-// until the module's update rewrites them. A corpus type the package
+// until the module's update rewrites them. A format the package
 // registers lists each, and in each language one package owns each
 // perturbation.
 func Own(tests ...any) Option {
@@ -154,7 +154,7 @@ func Use(morphisms ...any) Option {
 			}
 			if e, _ := erase.Of(item); e != nil {
 				if e, ok := e.(*erase.Perturbation); ok {
-					refuse(fmt.Sprintf("hypercase.Use was given the perturbation %s. It takes morphisms only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.", e.Name))
+					refuse(fmt.Sprintf("hypercase.Use was given the perturbation %s. It takes morphisms only: every package that runs a format runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.", e.Name))
 				}
 			}
 			if c, ok := item.(testDecl); ok {
@@ -264,7 +264,7 @@ type registrations struct {
 	flaws   []decl.Flaw
 	// properties are what the package's hypotheses classify inputs by.
 	properties []decl.Property
-	types      []*corpusType
+	formats    []*format
 	morphisms  []*morphism // owned and used
 	tests      []*aTest    // the owned suites and morphisms
 	// ownedPerturbations are the perturbations given to Own.
@@ -317,7 +317,7 @@ func (r *registrations) addTest(c *aTest) {
 	case c.corpus != "" && c.consumes != fsType:
 		refuse(fmt.Sprintf("the suite %s consumes %s and names the Corpus %q. Only a suite over the raw input view, fs.FS, names a Corpus: the type a suite consumes says which archives it runs over. Remove Corpus.", c.name, c.consumes, c.corpus))
 	case c.consumes == fsType && c.corpus == "":
-		refuse(fmt.Sprintf("the suite %s consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a corpus type.", c.name))
+		refuse(fmt.Sprintf("the suite %s consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a format.", c.name))
 	case c.corpus != "" && !validName(c.corpus):
 		refuse(fmt.Sprintf("the suite %s names the corpus %q, which breaks the naming rule: %s. Rename the corpus's directory.", c.name, c.corpus, nameRule))
 	// The corpus follows the naming rule, as the case before checked, so
@@ -325,9 +325,9 @@ func (r *registrations) addTest(c *aTest) {
 	case c.corpus != "" && !archive.ValidCorpusDir(c.corpus):
 		refuse(fmt.Sprintf("the suite %s names the corpus %s, a name reserved for %s. Name another directory.", c.name, c.corpus, archive.ReservedFor(c.corpus)))
 	}
-	for _, t := range r.types {
+	for _, t := range r.formats {
 		if c.corpus != "" && t.dir == c.corpus {
-			refuseCorpusOfType(c, t)
+			refuseCorpusOfFormat(c, t)
 		}
 	}
 	if cl := c.classifier; cl != nil {
@@ -359,8 +359,8 @@ func (r *registrations) addMorphism(l *morphism) {
 		checkProductInputs(l)
 	} else {
 		switch {
-		case isCorpusShape(l.out):
-			refuse(fmt.Sprintf("the morphism %s is a hypercase.Morphism, and its product, %s, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.", l.name, l.out))
+		case isFormatTypeShape(l.out):
+			refuse(fmt.Sprintf("the morphism %s is a hypercase.Morphism, and its product, %s, is shaped as a format's type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.", l.name, l.out))
 		case l.run == nil:
 			refuse(fmt.Sprintf("the morphism %s has no Run. Give it the function that makes its product.", l.name))
 		}
@@ -542,42 +542,42 @@ func validPattern(p string) bool {
 	return err == nil && fs.ValidPath(p) && p != "."
 }
 
-func (r *registrations) addType(e *erase.Type) {
-	t := &corpusType{dir: e.Dir, description: e.Description, goType: e.GoType, new: e.New}
+func (r *registrations) addFormat(e *erase.Format) {
+	t := &format{dir: e.Dir, description: e.Description, goType: e.GoType, new: e.New}
 	for _, tr := range e.Perturbations {
 		t.perturbations = append(t.perturbations, newPerturbation(tr))
 	}
 	switch {
 	case !validName(t.dir):
-		refuse(fmt.Sprintf("the corpus type %s declares the directory %q, which breaks the naming rule: %s. Rename the directory.", t.goType, t.dir, nameRule))
+		refuse(fmt.Sprintf("the format %s declares the directory %q, which breaks the naming rule: %s. Rename the directory.", t.goType, t.dir, nameRule))
 	// The directory follows the naming rule, as the case before checked,
 	// so one archive.ValidCorpusDir refuses is a reserved one.
 	case !archive.ValidCorpusDir(t.dir):
-		refuse(fmt.Sprintf("the corpus type %s declares the directory %s, a name reserved for %s. Name another directory.", t.goType, t.dir, archive.ReservedFor(t.dir)))
+		refuse(fmt.Sprintf("the format %s declares the directory %s, a name reserved for %s. Name another directory.", t.goType, t.dir, archive.ReservedFor(t.dir)))
 	}
-	for _, o := range r.types {
+	for _, o := range r.formats {
 		switch {
 		case o.goType == t.goType && o.dir == t.dir:
-			refuse(fmt.Sprintf("the corpus type %s is registered twice. Register it once.", t.goType))
+			refuse(fmt.Sprintf("the format %s is registered twice. Register it once.", t.goType))
 		case o.dir == t.dir:
-			refuse(fmt.Sprintf("two corpus types declare the directory %s: %s and %s. An archive's directory gives its type; declare another directory for one of them.", t.dir, o.goType, t.goType))
+			refuse(fmt.Sprintf("two formats declare the directory %s: %s and %s. An archive's directory gives its format; declare another directory for one of them.", t.dir, o.goType, t.goType))
 		case o.goType == t.goType:
-			refuse(fmt.Sprintf("the corpus type %s is declared twice, with the directories %s and %s. A corpus type has one directory; register one declaration.", t.goType, o.dir, t.dir))
+			refuse(fmt.Sprintf("the format %s is declared twice, with the directories %s and %s. A format has one directory; register one declaration.", t.goType, o.dir, t.dir))
 		}
 	}
 	for _, c := range r.tests {
 		if c.corpus == t.dir {
-			refuseCorpusOfType(c, t)
+			refuseCorpusOfFormat(c, t)
 		}
 	}
 	checkPerturbations(t)
-	r.types = append(r.types, t)
+	r.formats = append(r.formats, t)
 }
 
-// refuseCorpusOfType refuses a suite's Corpus that a corpus type declares:
-// the suite would run over the type's archives on their raw input views.
-func refuseCorpusOfType(c *aTest, t *corpusType) {
-	refuse(fmt.Sprintf("the suite %s names the Corpus %s, and the corpus type %s declares that directory. An archive's directory gives its type: make the suite consume %s, or a stage it reaches, and remove Corpus.", c.name, t.dir, t.goType, t.goType))
+// refuseCorpusOfFormat refuses a suite's Corpus that a format declares:
+// the suite would run over the format's archives on their raw input views.
+func refuseCorpusOfFormat(c *aTest, t *format) {
+	refuse(fmt.Sprintf("the suite %s names the Corpus %s, and the format %s declares that directory. An archive's directory gives its format: make the suite consume %s, or a stage it reaches, and remove Corpus.", c.name, t.dir, t.goType, t.goType))
 }
 
 // flaw returns the registered flaw of a name.

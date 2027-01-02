@@ -56,7 +56,7 @@ $ go test  # merge-alt
                   "spelling": "hypercase_test.Script",
                   "path": "github.com/sdboyer/hypercase_test.Script"
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/_top/registry.json has git's conflict markers at byte 656. An update writes every file under testdata/hypercase/, and no one merges them by hand: take the main branch's side of every file under testdata/hypercase/, run each language's update until it changes nothing, then run the tests normally.
+    testdata/hypercase/go/_top/registry.json has git's conflict markers at byte 659. An update writes every file under testdata/hypercase/, and no one merges them by hand: take the main branch's side of every file under testdata/hypercase/, run each language's update until it changes nothing, then run the tests normally.
     reading testdata/hypercase/go/_top/script: testdata/hypercase/go/_top/script/twice.hypercase has git's conflict markers at byte 0. An update writes every file under testdata/hypercase/, and no one merges them by hand: take the main branch's side of every file under testdata/hypercase/, run each language's update until it changes nothing, then run the tests normally.
     reading the files of testdata/script/twice.txtar: testdata/hypercase/go/_top/script/twice.hypercase has git's conflict markers at byte 0. An update writes every file under testdata/hypercase/, and no one merges them by hand: take the main branch's side of every file under testdata/hypercase/, run each language's update until it changes nothing, then run the tests normally.
     the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose hypercases run.

@@ -13,8 +13,8 @@ use serde_json::Value;
 
 use crate::internal::json;
 use crate::internal::registry::{
-    Check, Classifier, CrossCheck, Flaw, Hypothesis, IssueLink, Morphism, Output, Path,
-    Perturbation, Predicate, Prediction, Property, Registry, Suite, Type, TypeName, Update,
+    Check, Classifier, CrossCheck, Flaw, Format, Hypothesis, IssueLink, Morphism, Output, Path,
+    Perturbation, Predicate, Prediction, Property, Registry, Suite, TypeName, Update,
 };
 use crate::internal::root::parse_repo_dir;
 
@@ -70,7 +70,7 @@ pub fn key_paths<T: Populated>() -> Vec<String> {
 impl Populated for Registry {
     fn populated() -> Registry {
         Registry {
-            format: 1,
+            version: 1,
             corpus_root: parse_repo_dir("x").expect("x is a directory of a repository"),
             test_files: vec!["x".to_owned()],
             target: "x".to_owned(),
@@ -81,7 +81,7 @@ impl Populated for Registry {
             issue_links: vec![IssueLink::populated()],
             flaws: vec![Flaw::populated()],
             properties: vec![Property::populated()],
-            types: vec![Type::populated()],
+            formats: vec![Format::populated()],
             morphisms: vec![Morphism::populated()],
             suites: vec![Suite::populated()],
             checks: Some(vec![Check::populated()]),
@@ -125,9 +125,9 @@ impl Populated for Property {
     }
 }
 
-impl Populated for Type {
-    fn populated() -> Type {
-        Type {
+impl Populated for Format {
+    fn populated() -> Format {
+        Format {
             dir: "x".to_owned(),
             description: "x".to_owned(),
             r#type: TypeName::populated(),

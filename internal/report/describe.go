@@ -19,11 +19,11 @@ type Described struct {
 }
 
 // A Corpus describes one corpus, and what the registries declare over it.
-// Its Name is its directory, and its Description its corpus type's.
+// Its Name is its directory, and its Description its format's.
 type Corpus struct {
 	Described
 	Tests         []TestDescribed         // by name, then language
-	Perturbations []PerturbationDescribed // its corpus type's, by name, then language
+	Perturbations []PerturbationDescribed // its format's, by name, then language
 	// Inputs are the archives and hand-written variants only at A, by input,
 	// which no row of the matrix at B describes.
 	Inputs []Described
@@ -70,9 +70,9 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 	var corpora []Corpus
 	inB := b.corpora()
 	for _, dir := range union(a.corpora(), inB, strings.Compare) {
-		desc, ok := b.types[dir]
+		desc, ok := b.formats[dir]
 		if !ok {
-			desc = a.types[dir]
+			desc = a.formats[dir]
 		}
 		c := Corpus{Described: Described{Name: dir, Description: links.text(desc), OnlyAtA: !inB[dir]}}
 

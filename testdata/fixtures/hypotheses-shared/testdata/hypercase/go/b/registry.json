@@ -1,5 +1,5 @@
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -19,7 +19,7 @@
       "description": "Some cell refers back to itself, directly or through other cells."
     }
   ],
-  "types": [
+  "formats": [
     {
       "dir": "cells",
       "description": "A small sheet: one file per cell under in/c/, holding a number or a formula.",
@@ -105,7 +105,7 @@
   "checks": [
     {
       "name": "loops",
-      "description": "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.",
+      "description": "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and print's outcome doesn't depend on whether a sheet has one.",
       "hypothesis": {
         "property": "circular",
         "predicate": null,
@@ -117,7 +117,7 @@
             "sameOutcome": false
           },
           {
-            "test": "format",
+            "test": "print",
             "p": "",
             "antiP": "",
             "sameOutcome": true

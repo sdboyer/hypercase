@@ -31,7 +31,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 		{Name: "dangling", Description: "Some formula refers to a cell the sheet doesn't have."},
 		{Name: "malformed", Description: "Some cell holds neither a number nor a formula."},
 	}
-	sheet := registry.Type{Dir: "sheet", Description: "A sheet: one file per cell, under sheet/, named for the cell.", Type: registry.TypeName{Spelling: "sheetcorpus.Sheet", Path: "example.com/sheets/sheetcorpus.Sheet"}}
+	sheet := registry.Format{Dir: "sheet", Description: "A sheet: one file per cell, under sheet/, named for the cell.", Type: registry.TypeName{Spelling: "sheetcorpus.Sheet", Path: "example.com/sheets/sheetcorpus.Sheet"}}
 	looped := registry.Perturbation{Name: "looped", Description: "Makes A1 refer to itself, so the sheet has a cycle.", Gives: []string{"circular"}}
 	sheet.Perturbations = []registry.Perturbation{looped}
 	owner := sheet
@@ -56,31 +56,31 @@ func sheetsRegistries(link, codes string) map[string]string {
 	evaluate := suite("evaluate", "Evaluates every cell of the sheet.", graph, path("resolve", "parse"),
 		registry.Output{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: registry.InputsFunc})
 	evaluate.Classifier = &registry.Classifier{Name: "div-zero", Description: "Adds div-zero when some cell divides by zero."}
-	// format has a probe, as the walkthrough's does, which skips the
+	// print has a probe, as the walkthrough's does, which skips the
 	// fixture's sheets with no formulas.
-	format := suite("format", "Prints each formula back in canonical form.", parsed, path("parse"),
+	print := suite("print", "Prints each formula back in canonical form.", parsed, path("parse"),
 		registry.Output{Pattern: "formulas.txt", Description: "Each formula, in canonical form, one per line.", Inputs: registry.InputsFunc})
-	format.Probe = new(true)
+	print.Probe = new(true)
 	return map[string]string{
-		"go.mod":                  "module example.com/sheets\n\ngo 1.27\n",
-		"step09/x_test.go":        "package step09\n",
-		"step09/format/x_test.go": "package format\n",
-		"step09/cli/x_test.go":    "package cli\n",
+		"go.mod":                 "module example.com/sheets\n\ngo 1.27\n",
+		"step09/x_test.go":       "package step09\n",
+		"step09/print/x_test.go": "package print\n",
+		"step09/cli/x_test.go":   "package cli\n",
 		regPath("step09"): regIn("step09", registry.Registry{
 			Update: sheetsUpdate, RootPackage: true, Codes: true, Positions: true,
-			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},
+			IssueLinks: links, Flaws: flaws, Formats: []registry.Format{owner},
 			Morphisms: []registry.Morphism{parse, resolve},
 			Suites:    []registry.Suite{evaluate},
 			Checks:    []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some hypercase's error."}},
 		}),
 		"testdata/hypercase/go/step09/checks/codes.txt": codes,
-		regPath("step09/format"): regIn("step09", registry.Registry{
-			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
+		regPath("step09/print"): regIn("step09", registry.Registry{
+			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Formats: []registry.Format{sheet},
 			Morphisms: []registry.Morphism{used},
-			Suites:    []registry.Suite{format},
+			Suites:    []registry.Suite{print},
 		}),
 		regPath("step09/cli"): regIn("step09", registry.Registry{
-			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
+			Update: sheetsUpdate, Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Formats: []registry.Format{sheet},
 			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.Type, path(),
 				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll})},
 		}),
@@ -137,10 +137,10 @@ passed
 codes S201
 -- out/evaluate/go/outcome --
 stopped resolve
--- out/format/go/formulas.txt --
+-- out/print/go/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/go/outcome --
+-- out/print/go/outcome --
 passed
 -- out/parse/go/outcome --
 passed
@@ -169,10 +169,10 @@ passed
 codes S201
 -- out/evaluate/go/outcome --
 stopped resolve
--- out/format/go/formulas.txt --
+-- out/print/go/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/go/outcome --
+-- out/print/go/outcome --
 passed
 -- out/parse/go/outcome --
 passed
@@ -191,7 +191,7 @@ const twiceHead = `A1 is twice B1.
 -- in/sheet/B1 --
 3
 -- gaps --
-perturbation/looped/go format/go Prints the reference to itself as =A1. Waits on sheets#7.
+perturbation/looped/go print/go Prints the reference to itself as =A1. Waits on sheets#7.
 -- out/calc/go/outcome --
 passed
 -- out/calc/go/stdout.txt --
@@ -201,9 +201,9 @@ passed
 -- out/evaluate/go/values.txt --
 A1 6
 B1 3
--- out/format/go/formulas.txt --
+-- out/print/go/formulas.txt --
 A1 =B1 * 2
--- out/format/go/outcome --
+-- out/print/go/outcome --
 passed
 -- out/parse/go/outcome --
 passed
@@ -219,18 +219,18 @@ circular
 
 const twiceTail = `-- variant/cycle/out/evaluate/go/outcome --
 stopped resolve
--- variant/cycle/out/format/go/formulas.txt --
+-- variant/cycle/out/print/go/formulas.txt --
 A1 =B1 * 2
 B1 =A1
--- variant/cycle/out/format/go/outcome --
+-- variant/cycle/out/print/go/outcome --
 passed
 -- variant/cycle/out/parse/go/outcome --
 passed
 -- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/go/out/format/go/formulas.txt --
+-- perturbation/looped/go/out/print/go/formulas.txt --
 A1 = A1
--- perturbation/looped/go/out/format/go/outcome --
+-- perturbation/looped/go/out/print/go/outcome --
 passed
 -- perturbation/looped/go/out/resolve/go/outcome --
 passed
@@ -297,7 +297,7 @@ panicked
 passed
 -- variant/positive/out/evaluate/go/values.txt --
 A1 3
--- variant/positive/out/format/go/outcome --
+-- variant/positive/out/print/go/outcome --
 skipped no formulas
 `
 
@@ -342,7 +342,7 @@ C1 #DIV/0!
 
 const blank = `A1 is empty.
 -- in/sheet/A1 --
--- out/format/go/outcome --
+-- out/print/go/outcome --
 skipped no formulas
 -- out/parse/go/outcome --
 passed
@@ -365,9 +365,9 @@ passed
 A1 0.25
 B1 1
 C1 4
--- out/format/go/formulas.txt --
+-- out/print/go/formulas.txt --
 A1 =B1 / C1
--- out/format/go/outcome --
+-- out/print/go/outcome --
 passed
 -- out/parse/go/outcome --
 passed

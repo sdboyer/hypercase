@@ -1638,10 +1638,10 @@ func (g *gen) registry(dir string) (*registry.Registry, error) {
 
 // nameKinds returns, by name, the kinds of each name to keep that the
 // registry r declares, or none where r is nil, each as the doc names a name
-// of its kind: "corpus", for the directory of a corpus type's archives or a
+// of its kind: "corpus", for the directory of a format's archives or a
 // suite's raw input under testdata/; "test", for a suite; "value morphism"
 // or "file morphism", for a morphism; "hypothesis"; and "cross-check". A
-// morphism's corpora are corpus types', since only a suite runs on raw
+// morphism's corpora are formats', since only a suite runs on raw
 // input. A corpus check, a flaw, a property and a perturbation are none.
 func nameKinds(r *registry.Registry) map[string][]string {
 	kinds := map[string][]string{}
@@ -1653,7 +1653,7 @@ func nameKinds(r *registry.Registry) map[string][]string {
 			kinds[name] = append(kinds[name], kind)
 		}
 	}
-	for _, t := range r.Types {
+	for _, t := range r.Formats {
 		add(t.Dir, "corpus")
 	}
 	for _, l := range r.Morphisms {

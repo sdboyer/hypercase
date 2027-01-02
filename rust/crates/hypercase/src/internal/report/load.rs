@@ -17,8 +17,8 @@ use crate::internal::crosscheck::langs;
 use crate::internal::gitfs::{Tree, WorkTree, trim_space};
 use crate::internal::hypercases::{self, Hypercase};
 use crate::internal::registry::{
-    self, DeclaredFailure, Disagreement, FormatError, IssueLink, Refusal, RootCheckError, SetError,
-    SetFailure,
+    self, DeclaredFailure, Disagreement, IssueLink, Refusal, RootCheckError, SetError, SetFailure,
+    VersionError,
 };
 use crate::internal::revmap;
 use crate::internal::root as introot;
@@ -49,8 +49,8 @@ pub(super) struct Snapshot {
     pub(super) links: Vec<IssueLink>,
     /// The registries that give each link pattern, by path.
     pub(super) link_regs: BTreeMap<String, Vec<String>>,
-    /// The description of each corpus type, by its directory.
-    pub(super) types: BTreeMap<String, String>,
+    /// The description of each format, by its directory.
+    pub(super) formats: BTreeMap<String, String>,
     /// The corpus directories the registries declare.
     pub(super) dirs: BTreeSet<String>,
     /// The tests packages own, by name and language, which is unique per
@@ -771,12 +771,12 @@ pub(super) fn unread_base(e: &UnreadSet, head: &Rev) -> String {
 /// Why the registry at `p`, at `rev`, can't be read, for `why`, the
 /// reason [`registry::read_set`] or [`registry::peek`] gives. Go: refusal.
 fn refusal(p: &str, rev: &Rev, why: &Refusal) -> String {
-    if let Some(fe) = why.format_error() {
+    if let Some(fe) = why.version_error() {
         return format!(
-            "{p} at {} has registry format {}, and this hypercase reads format {}",
+            "{p} at {} has registry version {}, and this hypercase reads version {}",
             rev.name,
-            fe.format,
-            registry::FORMAT
+            fe.version,
+            registry::VERSION
         );
     }
     match why {
@@ -826,7 +826,7 @@ pub(super) fn path_join(elem: &[&str]) -> String {
 }
 
 /// The error of a registry that can't be read, as [`refusal`] says. One of
-/// a newer format than [`registry::FORMAT`] says which hypercase `cmd`, the
+/// a newer version than [`registry::VERSION`] says which hypercase `cmd`, the
 /// command, reads it: a commit's, or, in the working tree, which has no
 /// commit, the one its workspace requires, each run as the command was,
 /// where it was. Go: unreadable.
@@ -835,8 +835,8 @@ pub(super) fn unreadable(cmd: &str, p: &str, rev: &Rev, why: &Refusal) -> jenny:
         Refusal::Stale(_) => return jenny::Error::new(format!("{}.", refusal(p, rev, why))),
         Refusal::Unowned(err) | Refusal::Parse(err) => err,
     };
-    match err.find::<FormatError>() {
-        Some(fe) if fe.format > registry::FORMAT => {
+    match err.find::<VersionError>() {
+        Some(fe) if fe.version > registry::VERSION => {
             let advice = if rev.commit.is_empty() {
                 format!(
                     "Run the {cmd} with the hypercase its {} requires, which reads it: run the same command as {}.",
@@ -882,7 +882,7 @@ pub(super) fn load(
         declared: registry::Declared::default(),
         links: Vec::new(),
         link_regs: BTreeMap::new(),
-        types: BTreeMap::new(),
+        formats: BTreeMap::new(),
         dirs: BTreeSet::new(),
         tests: BTreeMap::new(),
         flaws: BTreeMap::new(),
@@ -924,7 +924,7 @@ pub(super) fn load(
     for c in &d.corpora {
         s.dirs.insert(c.dir.clone());
         if !c.types.is_empty() {
-            s.types.insert(c.dir.clone(), c.description.clone());
+            s.formats.insert(c.dir.clone(), c.description.clone());
         }
         s.perturbations.insert(
             c.dir.clone(),
@@ -1353,7 +1353,7 @@ impl Snapshot {
                             .is_some_and(|t| t.contains_key(&g.perturbation))
                         {
                             let msg = format!(
-                                "the line names {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}.",
+                                "the line names {}, and no format of testdata/{corpus}/ in a {} registry lists a perturbation named {}.",
                                 vk.input,
                                 g.perturbation.lang(),
                                 g.perturbation.name()
@@ -1382,7 +1382,7 @@ impl Snapshot {
                             .is_some_and(|t| t.contains_key(&g.perturbation))
                         {
                             let msg = format!(
-                                "the line names {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}.",
+                                "the line names {}, and no format of testdata/{corpus}/ in a {} registry lists a perturbation named {}.",
                                 ck.c.input,
                                 g.perturbation.lang(),
                                 g.perturbation.name()
@@ -1604,7 +1604,7 @@ impl Snapshot {
     /// [`revmap::product`] names them. Each problem names a file and a
     /// section as the inputs file names them, with no language in the name,
     /// and a file of the hypercase it doesn't map as [`revmap::product`] names a
-    /// product's; one an inputs file names as it did before registry format
+    /// product's; one an inputs file names as it did before registry version
     /// 22, with a language in the name, which resolves to no file or
     /// section, has a problem that says how to name it, as a hypercase a gap
     /// marks keeps such a file, which no update rewrites. `p` is the
@@ -1683,7 +1683,7 @@ impl Snapshot {
         }];
         let own = product_prefix(&ck.test);
         // old holds the files the inputs file maps by their names before
-        // format 22.
+        // version 22.
         let mut old: BTreeSet<Vec<u8>> = BTreeSet::new();
         let mut msgs = Vec::new();
         for (f, m) in maps {
@@ -1694,7 +1694,7 @@ impl Snapshot {
             } else if let Some(p) = was.filter(|_| w.path != *f && files.contains_key(&w.path)) {
                 old.insert(w.path.clone());
                 msgs.push(format!(
-                    "the inputs file maps {}, which names the hypercase's file as inputs files did before registry format 22, with a language in the name, so the {} shows no ranges for it. {KEPT_INPUTS}, name the file {}.",
+                    "the inputs file maps {}, which names the hypercase's file as inputs files did before registry version 22, with a language in the name, so the {} shows no ranges for it. {KEPT_INPUTS}, name the file {}.",
                     String::from_utf8_lossy(&w.path),
                     self.cmd,
                     revmap::product(&InputId::BASE, ck.test.name(), &String::from_utf8_lossy(p))
@@ -1721,7 +1721,7 @@ impl Snapshot {
                     .and_then(|s| archive::parse_member(s).ok());
                 match renamed {
                     Some(m) => msgs.push(format!(
-                        "the inputs file maps {name} to {wr}, which names its section as inputs files did before registry format 22, with a language in the name, so the {} shows no lines of the range. {KEPT_INPUTS}, name the section {}.",
+                        "the inputs file maps {name} to {wr}, which names its section as inputs files did before registry version 22, with a language in the name, so the {} shows no lines of the range. {KEPT_INPUTS}, name the section {}.",
                         self.cmd,
                         revmap::written(&m)
                     )),
@@ -1910,7 +1910,7 @@ fn via_dir(ck: &HypercaseKey) -> String {
 }
 
 /// How the fix of a problem of a name an inputs file writes as it did
-/// before registry format 22 starts. Go: keptInputs.
+/// before registry version 22 starts. Go: keptInputs.
 const KEPT_INPUTS: &str =
     "An update doesn't rewrite the inputs file of a hypercase a gap marks: in the inputs file";
 

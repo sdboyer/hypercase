@@ -141,7 +141,7 @@ fn md_report() -> Report {
             Change {
                 rank: Rank::Disappeared,
                 input: "sheet/blank".to_owned(),
-                test: "format".to_owned(),
+                test: "print".to_owned(),
                 before: b"skipped no formulas".to_vec(),
                 gap: plain("Waits on sheets#5."),
                 gap_misplaced: true,
@@ -201,7 +201,7 @@ fn md_report() -> Report {
             Change {
                 rank: Rank::Appeared,
                 input: "sheet/twice/perturbation/looped/go".to_owned(),
-                test: "format".to_owned(),
+                test: "print".to_owned(),
                 after: b"passed".to_vec(),
                 inputs: "added".to_owned(),
                 gap: issue.clone(),
@@ -242,7 +242,7 @@ fn md_report() -> Report {
                         gap: issue.clone(),
                         fails: true,
                         closed: true,
-                        ..hypercase("format", "passed")
+                        ..hypercase("print", "passed")
                     }],
                     ..Row::default()
                 },
@@ -253,7 +253,7 @@ fn md_report() -> Report {
                     hypercases: vec![Hypercase {
                         gap: issue,
                         fails: true,
-                        ..hypercase("format", "skipped no formulas")
+                        ..hypercase("print", "skipped no formulas")
                     }],
                     ..Row::default()
                 },
@@ -282,8 +282,8 @@ fn test_write_markdown() {
         "From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n\n",
         "<details><summary>3 hypercases fail at <code>fedcba987654</code></summary>\n\n",
         "- `sheet/div` `evaluate`: `panicked`\n",
-        "- `sheet/twice/perturbation/looped/go` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
-        "- `sheet/twice/variant/skipped` `format`: `skipped no formulas`, known gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
+        "- `sheet/twice/perturbation/looped/go` `print`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
+        "- `sheet/twice/variant/skipped` `print`: `skipped no formulas`, known gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
         "\n</details>\n\n",
         "<details><summary>1 known gap closed</summary>\n\n",
         "- `sheet/negative` `parse`: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
@@ -306,7 +306,7 @@ fn test_write_markdown() {
         "  - `error.txt` removed, +0 -1\n",
         "  - Its inputs file changed\n",
         "\n**disappeared: 1**\n\n",
-        "- `sheet/blank` `format`: `skipped no formulas`\n",
+        "- `sheet/blank` `print`: `skipped no formulas`\n",
         "  - Misplaced gap: Waits on sheets\\#5\\.\n",
         "\n**bytes changed: 1**\n\n",
         "- `sheet/loop` `calc`: `passed; codes S201`\n",
@@ -319,7 +319,7 @@ fn test_write_markdown() {
         "  - Its inputs file changed\n",
         "\n</details>\n\n",
         "<details><summary>1 hypercase appeared</summary>\n\n",
-        "- `sheet/twice/perturbation/looped/go` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
+        "- `sheet/twice/perturbation/looped/go` `print`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
         "\n</details>\n",
     );
     assert!(
@@ -346,7 +346,7 @@ fn test_write_markdown_view() {
     unread.changes = Vec::new();
     unread.findings = Vec::new();
     unread.problems.truncate(2);
-    unread.unread = "testdata/hypercase.json at main has registry format 1, so the report shows no change since main.".to_owned();
+    unread.unread = "testdata/hypercase.json at main has registry version 1, so the report shows no change since main.".to_owned();
     let cases = [
         (
             md_report(),
@@ -363,7 +363,7 @@ fn test_write_markdown_view() {
             [
                 "### hypercase report\n\n",
                 "**3 hypercases fail** · no change shown · 2 problems\n\n",
-                "testdata\\/hypercase\\.json at main has registry format 1\\, so the report shows no change since main\\.\n\n",
+                "testdata\\/hypercase\\.json at main has registry version 1\\, so the report shows no change since main\\.\n\n",
                 LINK,
                 REVS,
             ]
@@ -644,7 +644,7 @@ fn test_write_markdown_appeared_crowds_nothing_out() {
         "passed; reads {}",
         "circular dangling malformed ".repeat(10)
     );
-    let tests = ["calc", "evaluate", "format", "parse", "resolve"];
+    let tests = ["calc", "evaluate", "parse", "print", "resolve"];
     let mut r = Report {
         a: rev("main", "main"),
         b: rev("HEAD", "HEAD"),
@@ -696,7 +696,7 @@ fn test_write_markdown_appeared_crowds_nothing_out() {
     ];
     for i in 0..80 {
         wants.push(format!(
-            "- `sheet/new{i:02}`: `calc`, `evaluate`, `format`, `parse`, `resolve`\n"
+            "- `sheet/new{i:02}`: `calc`, `evaluate`, `parse`, `print`, `resolve`\n"
         ));
     }
     let missing: Vec<&String> = wants.iter().filter(|w| !got.contains(*w)).collect();
@@ -822,7 +822,7 @@ fn test_write_markdown_appeared_states() {
             "passed; codes S101; reads circular dangling malformed",
         ),
         ("evaluate", "stopped parse"),
-        ("format", "skipped no formulas"),
+        ("print", "skipped no formulas"),
         ("parse", "passed; codes S101; reads malformed"),
         ("resolve", "failed"),
     ] {
@@ -835,7 +835,7 @@ fn test_write_markdown_appeared_states() {
         });
     }
     let got = markdown(&r, &opts());
-    const WANT: &str = "- `sheet/empty`: `calc`, `evaluate` (stopped), `format` (skipped), `parse`, `resolve` (failed)\n";
+    const WANT: &str = "- `sheet/empty`: `calc`, `evaluate` (stopped), `print` (skipped), `parse`, `resolve` (failed)\n";
     assert!(
         got.contains(WANT),
         "the report lacks\n{WANT}\nIt is:\n{got}"

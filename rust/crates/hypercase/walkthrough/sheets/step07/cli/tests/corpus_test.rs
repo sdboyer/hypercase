@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use hypercase::archive::Name;
-use hypercase::decl::{CorpusType, Inputs, Output};
+use hypercase::decl::{FormatType, Inputs, Output};
 use hypercase::{Registration, Suite, T};
 use step07::Sheet;
 
@@ -18,7 +18,7 @@ fn registration() -> Registration {
         step07::malformed().into(),
         step07::circular().into(),
         step07::dangling().into(),
-        step07::sheet_type().into(),
+        step07::sheet_format().into(),
         hypercase::own([calc().into()]).into(),
     ]);
     r

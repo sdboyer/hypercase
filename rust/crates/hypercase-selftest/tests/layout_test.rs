@@ -400,8 +400,8 @@ fn test_run_other_repository() {
         s.write(
             "testdata/hypercase/rust/_top/registry.json",
             format!(
-                "{{\"format\": {}, \"corpusRoot\": \"sub\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
-                registry::FORMAT
+                "{{\"version\": {}, \"corpusRoot\": \"sub\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+                registry::VERSION
             )
             .as_bytes(),
             "a registry of the package, as another hypercase may have written it",
@@ -450,8 +450,8 @@ fn test_run_nested_repository() {
         s.write(
             nested,
             format!(
-                "{{\"format\": {}, \"corpusRoot\": \".\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
-                registry::FORMAT
+                "{{\"version\": {}, \"corpusRoot\": \".\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+                registry::VERSION
             )
             .as_bytes(),
             "a registry of the package, as another hypercase may have written it",
@@ -703,8 +703,8 @@ fn test_run_linked_package() {
         s.write(
             "testdata/hypercase/rust/link/registry.json",
             format!(
-                "{{\"format\": {}, \"corpusRoot\": \".\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
-                registry::FORMAT
+                "{{\"version\": {}, \"corpusRoot\": \".\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+                registry::VERSION
             )
             .as_bytes(),
             "a registry named by the link's path",
@@ -759,8 +759,8 @@ fn test_run_linked_corpus_root() {
         s.write(
             "testdata/hypercase/rust/p/registry.json",
             format!(
-                "{{\"format\": {}, \"corpusRoot\": \"other\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
-                registry::FORMAT
+                "{{\"version\": {}, \"corpusRoot\": \"other\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+                registry::VERSION
             )
             .as_bytes(),
             "a registry that names the link's path, as another hypercase may have written it",

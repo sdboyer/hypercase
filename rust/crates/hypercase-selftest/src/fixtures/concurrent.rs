@@ -9,16 +9,16 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 use hypercase::archive::{self, Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Perturbation, Type};
+use hypercase::decl::{Format, FormatType, FormatView, Inputs, Output, Perturbation};
 use hypercase::{FileMorphism, T, concurrent_inputs, root_package};
 use jenny::fs::Fs;
 use jenny::quote::quote;
 use jenny::{Files, r#for, new_file};
 
-use super::chain::{Export, import_outputs, imported_from, plain_export_type};
+use super::chain::{Export, import_outputs, imported_from, plain_export_format};
 use super::outcomes::hypercases_check;
-use super::perturbations::{echo_judged, looped, perturbation_type, perturbations, upper};
-use super::{Registered, echo, project, script_type, shout, steered};
+use super::perturbations::{echo_judged, looped, perturbation_format, perturbations, upper};
+use super::{Registered, echo, project, script_format, shout, steered};
 use crate::{own, register};
 
 /// A meeting is where the hypercases a meet instruction names wait for one
@@ -77,14 +77,14 @@ pub fn meet(t: &T, instruction: &str) {
     }
 }
 
-/// The archives of testdata/script/, as a corpus type whose from_view
+/// The archives of testdata/script/, as a format whose from_view
 /// panics on an input whose view has the file view/panics, with the file's
-/// text. Go has none: hypercase makes a Go corpus type's value itself, and
+/// text. Go has none: hypercase makes the value of a Go format's type itself, and
 /// nothing of the package's runs as it does.
-pub struct ViewPanics(CorpusView);
+pub struct ViewPanics(FormatView);
 
-impl CorpusType for ViewPanics {
-    fn from_view(view: CorpusView) -> ViewPanics {
+impl FormatType for ViewPanics {
+    fn from_view(view: FormatView) -> ViewPanics {
         if let Ok(text) = view.view().read_file("view/panics") {
             panic!("{}", String::from_utf8_lossy(&text).trim_end());
         }
@@ -97,8 +97,8 @@ impl CorpusType for ViewPanics {
 }
 
 /// [`ViewPanics`]'s declaration, of testdata/script/.
-fn view_panics_type() -> Type<ViewPanics> {
-    Type {
+fn view_panics_format() -> Format<ViewPanics> {
+    Format {
         dir: Name::new("script"),
         description: "Trees of instructions, under in/<tree>/, whose view panics where in/view/panics says so.".to_owned(),
         perturbations: Vec::new(),
@@ -150,7 +150,7 @@ fn import_view_panics() -> FileMorphism<Export, ViewPanics> {
 /// A perturbation over [`ViewPanics`] that adds tr/made to the base's input
 /// view, and, where the base has tr/panics, view/panics with its text: so
 /// the variant's from_view panics where its base has tr/panics. Go has
-/// none: hypercase makes a Go corpus type's value itself.
+/// none: hypercase makes the value of a Go format's type itself.
 fn panicky() -> Perturbation<ViewPanics> {
     Perturbation {
         name: Name::new("panicky"),
@@ -183,11 +183,11 @@ fn panicky() -> Perturbation<ViewPanics> {
     }
 }
 
-/// [`view_panics_type`], with the perturbation [`panicky`].
-fn panicky_type() -> Type<ViewPanics> {
-    Type {
+/// [`view_panics_format`], with the perturbation [`panicky`].
+fn panicky_format() -> Format<ViewPanics> {
+    Format {
         perturbations: vec![panicky()],
-        ..view_panics_type()
+        ..view_panics_format()
     }
 }
 
@@ -208,7 +208,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             concurrent_inputs(),
             own![echo()]
         ]
@@ -216,14 +216,14 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("concurrent", || {
         perturbations([
             concurrent_inputs().into(),
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![echo_judged(), shout(), looped(), upper()].into(),
             hypercases_check().into(),
         ])
     }),
     ("one-at-a-time", || {
         perturbations([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![echo_judged(), shout(), looped(), upper()].into(),
             hypercases_check().into(),
         ])
@@ -234,14 +234,14 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("view-panics", || {
         register![
             project(),
-            view_panics_type(),
+            view_panics_format(),
             own![steered::<ViewPanics>("echo", "do")]
         ]
     }),
     ("view-panics-at-once", || {
         register![
             project(),
-            view_panics_type(),
+            view_panics_format(),
             concurrent_inputs(),
             own![steered::<ViewPanics>("echo", "do")]
         ]
@@ -249,8 +249,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("product-panics", || {
         register![
             project(),
-            view_panics_type(),
-            plain_export_type(),
+            view_panics_format(),
+            plain_export_format(),
             own![
                 import_view_panics(),
                 steered::<ViewPanics>("echo", "do"),
@@ -261,8 +261,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("product-panics-at-once", || {
         register![
             project(),
-            view_panics_type(),
-            plain_export_type(),
+            view_panics_format(),
+            plain_export_format(),
             concurrent_inputs(),
             own![
                 import_view_panics(),
@@ -274,14 +274,14 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("panicky", || {
         register![
             project(),
-            panicky_type(),
+            panicky_format(),
             own![steered::<ViewPanics>("echo", "do"), panicky()]
         ]
     }),
     ("panicky-at-once", || {
         register![
             project(),
-            panicky_type(),
+            panicky_format(),
             concurrent_inputs(),
             own![steered::<ViewPanics>("echo", "do"), panicky()]
         ]

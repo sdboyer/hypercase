@@ -8,16 +8,16 @@
 use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
+use hypercase::decl::{Format, FormatType, FormatView, Inputs, Output};
 use hypercase::internal::walk::{EntryError, inputs};
 use hypercase::{Suite, T};
 
 /// A corpus's directory, under the input view's one tree, dir/: its
 /// entries, files and directories. Go: CorpusDir.
-pub struct CorpusDir(CorpusView);
+pub struct CorpusDir(FormatView);
 
-impl CorpusType for CorpusDir {
-    fn from_view(view: CorpusView) -> CorpusDir {
+impl FormatType for CorpusDir {
+    fn from_view(view: FormatView) -> CorpusDir {
         CorpusDir(view)
     }
 
@@ -26,9 +26,9 @@ impl CorpusType for CorpusDir {
     }
 }
 
-/// The corpus type of listings. Go: corpusDirType.
-pub fn corpus_dir_type() -> Type<CorpusDir> {
-    Type {
+/// The format of listings. Go: corpusDirFormat.
+pub fn corpus_dir_format() -> Format<CorpusDir> {
+    Format {
         dir: Name::new("listings"),
         description: "A corpus's directory, under in/dir/: its entries, the archives and whatever else a person or a program leaves beside them, files and directories.".to_owned(),
         perturbations: Vec::new(),

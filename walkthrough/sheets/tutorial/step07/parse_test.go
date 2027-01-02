@@ -14,12 +14,12 @@ import (
 type Sheet struct{ fs.FS }
 type Cells struct{ fs.FS }
 
-var sheetType = decl.Type[Sheet]{
+var sheetFormat = decl.Format[Sheet]{
 	Dir:         "sheet",
 	Description: "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
 }
 
-var cellsType = decl.Type[Cells]{
+var cellsFormat = decl.Format[Cells]{
 	Dir:         "cells",
 	Description: "Parsed spreadsheet cells, one file per cell under cells/.",
 }

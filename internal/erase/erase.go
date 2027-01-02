@@ -16,8 +16,8 @@ type Flaw struct {
 	Description string
 }
 
-// A Type is a decl.Type with its type argument erased.
-type Type struct {
+// A Format is a decl.Format with its type argument erased.
+type Format struct {
 	Dir         string
 	Description string
 	GoType      reflect.Type
@@ -32,7 +32,7 @@ type Perturbation struct {
 	Description string
 	Gives       []Flaw
 	Keeps       []Flaw
-	// GoType is the corpus type the perturbation is of.
+	// GoType is the type of the format the perturbation is of.
 	GoType reflect.Type
 	// Probe calls the perturbation's Probe on a base's input view, or is nil
 	// when it has none.
@@ -42,7 +42,7 @@ type Perturbation struct {
 	Generate func(view fs.FS) (*jenny.FS, error)
 }
 
-// Of returns the erased form of a decl declaration, a *Type or a
+// Of returns the erased form of a decl declaration, a *Format or a
 // *Perturbation, and false for anything else. decl sets it when it is
 // initialized.
 var Of func(v any) (any, bool)

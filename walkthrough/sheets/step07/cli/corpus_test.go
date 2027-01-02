@@ -15,7 +15,7 @@ func init() {
 		sheetcorpus.Project,
 		hypercase.Root("step07"),
 		sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling,
-		sheetcorpus.SheetType,
+		sheetcorpus.SheetFormat,
 		hypercase.Own(calc),
 	)
 }
