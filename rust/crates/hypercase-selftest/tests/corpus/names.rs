@@ -12,7 +12,7 @@ use hypercase::archive::{
     InputId, InputKind, Name, NameError, TestId, View, parse_hypercase_id, parse_input,
     parse_member, parse_test_id,
 };
-use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
+use hypercase::decl::{Format, FormatType, FormatView, Inputs, Output};
 use hypercase::{Suite, T};
 use jenny::fs::Fs as _;
 use jenny::quote::{quote, quote_bytes, unquote};
@@ -22,10 +22,10 @@ use jenny::quote::{quote, quote_bytes, unquote};
 /// inputs; tests, the tests a hypercase names; and addresses, the addresses of
 /// hypercases. Each line of a list is one name, as a Go string literal. Go:
 /// NameLists.
-pub struct NameLists(CorpusView);
+pub struct NameLists(FormatView);
 
-impl CorpusType for NameLists {
-    fn from_view(view: CorpusView) -> NameLists {
+impl FormatType for NameLists {
+    fn from_view(view: FormatView) -> NameLists {
         NameLists(view)
     }
 
@@ -34,9 +34,9 @@ impl CorpusType for NameLists {
     }
 }
 
-/// The corpus type of names. Go: nameListsType.
-pub fn name_lists_type() -> Type<NameLists> {
-    Type {
+/// The format of names. Go: nameListsFormat.
+pub fn name_lists_format() -> Format<NameLists> {
+    Format {
         dir: Name::new("names"),
         description: "Lists of the names an archive's parts have, under in/names/, one name a line, each a Go string literal: sections, the names of sections; inputs, the names of inputs within an archive; tests, the tests a hypercase names, each a test's name and a language; and addresses, the addresses of hypercases.".to_owned(),
         perturbations: Vec::new(),

@@ -21,13 +21,13 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::chain::{
-    Export, chain, chain_b_using, export_type, import_morphism, plain_export_type, unterminated,
+    Export, chain, chain_b_using, export_format, import_morphism, plain_export_format, unterminated,
 };
 use super::morphisms::{
-    Parsed, calc, evaluate, format, ladder, morphism_outputs, outline, parse, resolve,
+    Parsed, calc, evaluate, ladder, morphism_outputs, outline, parse, print, resolve,
 };
 use super::{
-    FIXTURE_UPDATE, Registered, Script, echo, project, script_type, steered, with_outputs,
+    FIXTURE_UPDATE, Registered, Script, echo, project, script_format, steered, with_outputs,
 };
 use crate::{own, register};
 
@@ -257,7 +257,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![with_outputs(echo(), outputs)]
         ]
     }),
@@ -268,7 +268,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("inputs-none-morphism-b", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             r#use([parse_none().into()]),
             own![outline()]
         ]
@@ -278,7 +278,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![import_none(), parse(), resolve()].into(),
             ],
         )
@@ -289,7 +289,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("inputs-no-positions", || {
         ladder(
             project_no_positions(),
-            own![parse(), resolve(), evaluate(), format(), calc()],
+            own![parse(), resolve(), evaluate(), print(), calc()],
         )
     }),
     // One declaration, shared_stderr, of a morphism and of a suite.
@@ -302,7 +302,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         let o = output("values.txt", "The values.", Some(Inputs::FromPositions));
         register![
             project(),
-            script_type(),
+            script_format(),
             own![with_outputs(echo(), vec![o])]
         ]
     }),
@@ -314,7 +314,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         );
         register![
             project(),
-            script_type(),
+            script_format(),
             own![with_outputs(echo(), vec![o])]
         ]
     }),
@@ -322,7 +322,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         let o = output("*.txt", "Every file.", Some(Inputs::Func(maps_nothing())));
         register![
             project(),
-            script_type(),
+            script_format(),
             own![with_outputs(echo(), vec![o])]
         ]
     }),
@@ -335,7 +335,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             )],
             ..parse()
         };
-        register![project(), script_type(), own![l]]
+        register![project(), script_format(), own![l]]
     }),
     ("inputs-morphism-func", || {
         let l = Morphism {
@@ -346,7 +346,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             )],
             ..parse()
         };
-        register![project(), script_type(), own![l]]
+        register![project(), script_format(), own![l]]
     }),
     ("inputs-product-positions", || {
         let l = FileMorphism {
@@ -359,8 +359,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         };
         register![
             project(),
-            script_type(),
-            plain_export_type(),
+            script_format(),
+            plain_export_format(),
             unterminated(),
             own![l]
         ]

@@ -34,20 +34,20 @@ import (
 // hand-written variant more.
 
 var stripRegistrations = map[string]func(){
-	"strip-a": func() { chain(project, exportType, own(importMorphism, parse, resolve, hypercasesCheck)) },
-	"strip-b": func() { stripB(exportType, own(evaluate, list, louder, exportCheck)) },
+	"strip-a": func() { chain(project, exportFormat, own(importMorphism, parse, resolve, hypercasesCheck)) },
+	"strip-b": func() { stripB(exportFormat, own(evaluate, list, louder, exportCheck)) },
 	// louder dropped from the export type, as both packages register it.
-	"strip-a-plain": func() { chain(project, plainExportType, own(importMorphism, parse, resolve, hypercasesCheck)) },
-	"strip-b-plain": func() { stripB(plainExportType, own(evaluate, list, exportCheck)) },
+	"strip-a-plain": func() { chain(project, plainExportFormat, own(importMorphism, parse, resolve, hypercasesCheck)) },
+	"strip-b-plain": func() { stripB(plainExportFormat, own(evaluate, list, exportCheck)) },
 	// A corpus root inside the module-root corpus's testdata/, with its own
 	// root-package check.
 	"strip-inner": func() {
-		hypercase.Register(project, hypercase.Root("testdata/inner"), rootPkg, scriptType, own(echo))
+		hypercase.Register(project, hypercase.Root("testdata/inner"), rootPkg, scriptFormat, own(echo))
 	},
 }
 
-func stripB(export decl.Type[Export], owned hypercase.Option) {
-	hypercase.Register(append([]any{project, scriptType, export, hypercase.Use(importMorphism, parse, resolve), owned}, chainFlaws...)...)
+func stripB(export decl.Format[Export], owned hypercase.Option) {
+	hypercase.Register(append([]any{project, scriptFormat, export, hypercase.Use(importMorphism, parse, resolve), owned}, chainFlaws...)...)
 }
 
 // stripModule is the update over the whole fixture strip, as go test ./...

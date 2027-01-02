@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use jenny::fs::FileMode;
 
 use super::super::load::{
-    HypercaseAt, HypercaseKey, InputKey, OwnedTest, Snapshot, declare, declare_regs, load_harnessed, reg_at,
-    unreadable,
+    HypercaseAt, HypercaseKey, InputKey, OwnedTest, Snapshot, declare, declare_regs,
+    load_harnessed, reg_at, unreadable,
 };
 use super::super::matrix::matrices;
 use super::super::report::{COMMAND, Located, Rev};
@@ -21,28 +21,28 @@ use crate::archive::{
 };
 use crate::internal::gittest;
 use crate::internal::registry::{
-    self, Check, CrossCheck, FormatError, IssueLink, Morphism, Path, RAW_INPUT, Refusal, Registry,
-    Suite, Type, TypeName, Update,
+    self, Check, CrossCheck, Format, IssueLink, Morphism, Path, RAW_INPUT, Refusal, Registry,
+    Suite, TypeName, Update, VersionError,
 };
 use crate::internal::root::top_dir;
 use crate::internal::view::{
-    self, Hypercase, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff, MARK_FAILED,
+    self, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, Hypercase, LineDiff, MARK_FAILED,
     MARK_GAP, MORPHISM, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
     UNPREDICTED, VariantPair,
 };
 use crate::internal::{json, osfs, subtree};
 use crate::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
 
-/// The registry both misplaced-gaps tests load: a corpus type, sheet, and a
+/// The registry both misplaced-gaps tests load: a format, sheet, and a
 /// morphism, parse, that the package owns, from it.
 fn sheet_registry(suites: Vec<Suite>) -> Registry {
     Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             dir: "sheet".to_owned(),
             description: "A sheet.".to_owned(),
             r#type: named("a.Sheet"),
-            ..Type::default()
+            ..Format::default()
         }],
         morphisms: vec![Morphism {
             name: "parse".to_owned(),
@@ -131,11 +131,11 @@ fn raw_input() -> TypeName {
 }
 
 /// The type of the sheet corpus, with no type.
-fn sheet_type() -> Type {
-    Type {
+fn sheet_format() -> Format {
+    Format {
         dir: "sheet".to_owned(),
         description: "A sheet.".to_owned(),
-        ..Type::default()
+        ..Format::default()
     }
 }
 
@@ -422,20 +422,20 @@ fn test_end_states_generated() {
 #[test]
 fn test_view_misplaced_gaps() {
     let suite = |name: &str| runs(name, "a.Parsed", &["parse"], Some(true));
-    let reg = sheet_registry(vec![suite("calc"), suite("format"), suite("evaluate")]);
+    let reg = sheet_registry(vec![suite("calc"), suite("print"), suite("evaluate")]);
     let d = declare(vec![(".", reg)]);
     let x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + "-- gaps --\ncalc/go calc should take a sheet with no formulas\nformat/go format should run where parse fails\nevaluate/go evaluate is wrong\n"
+        + "-- gaps --\ncalc/go calc should take a sheet with no formulas\nprint/go print should run where parse fails\nevaluate/go evaluate is wrong\n"
         + "-- out/calc/go/outcome --\nskipped no formulas\n"
         + "-- out/evaluate/go/failure --\nwrong\n-- out/evaluate/go/inputs --\n-- out/evaluate/go/outcome --\nfailed\n"
-        + "-- out/format/go/outcome --\nstopped parse\n";
+        + "-- out/print/go/outcome --\nstopped parse\n";
     let mut s = load_at(VIEW_COMMAND, false, &d, &[("testdata/sheet/x.txtar", &x)]);
     let links = s.linker();
     let m = new_model(&s, &links);
     // misplaced, known gap
     let want = BTreeMap::from([
         ("calc/go", (true, false)),
-        ("format/go", (true, false)),
+        ("print/go", (true, false)),
         ("evaluate/go", (false, true)),
     ]);
     for c in &m.corpora[0].rows[0].hypercases {
@@ -455,8 +455,8 @@ fn test_view_misplaced_gaps() {
         },
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 2".to_owned(),
-            msg: "the line marks sheet/x under format/go, and the input stopped at parse, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.".to_owned(),
-            hypercase: "sheet/x#format/go".to_owned(),
+            msg: "the line marks sheet/x under print/go, and the input stopped at parse, so the test ran nothing on it. A gap marks a hypercase whose test fails, so the run refuses this one.".to_owned(),
+            hypercase: "sheet/x#print/go".to_owned(),
         },
     ] {
         assert!(
@@ -497,16 +497,16 @@ fn test_view_cross_checks() {
         ..Check::default()
     };
     let reg = Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
-            ..sheet_type()
+            ..sheet_format()
         }],
         suites: vec![
             suite("evaluate"),
             suite("evaluate-iterative"),
-            suite("format"),
-            suite("format-iterative"),
+            suite("print"),
+            suite("print-iterative"),
         ],
         checks: Some(vec![
             check(
@@ -553,11 +553,11 @@ fn test_view_cross_checks() {
         + &hc("", "evaluate-iterative", "passed\ncodes S1", "A1 1");
     // Only evaluate has a hypercase.
     let c = head.to_owned() + &hc("", "evaluate", "passed", "A1 1");
-    // Only format and format-iterative have hypercases, which no cross-check
+    // Only print and print-iterative have hypercases, which no cross-check
     // names, and twins pairs.
     let d = head.to_owned()
-        + &hc("", "format", "passed", "A1 1")
-        + &hc("", "format-iterative", "passed", "A1 1");
+        + &hc("", "print", "passed", "A1 1")
+        + &hc("", "print-iterative", "passed", "A1 1");
     let mut s = load_at(
         VIEW_COMMAND,
         false,
@@ -636,7 +636,7 @@ fn test_view_cross_checks() {
             groups: vec![
                 group(&["evaluate-iterative/go", "evaluate/go"], evaluators),
                 group(
-                    &["format-iterative/go", "format/go"],
+                    &["print-iterative/go", "print/go"],
                     vec![input("sheet/d", "agrees", &[])],
                 ),
             ],
@@ -666,8 +666,8 @@ fn test_view_cross_checks() {
         [
             "evaluate/go",
             "evaluate-iterative/go",
-            "format/go",
-            "format-iterative/go"
+            "print/go",
+            "print-iterative/go"
         ],
         "the matrix's tests"
     );
@@ -678,7 +678,7 @@ fn test_view_cross_checks() {
 /// the matrix: a group pairs the tests that have hypercases, a hypercase is read only
 /// for a test a package owns over a corpus a registry declares, and each
 /// test with a hypercase in a corpus is the corpus's, which the matrix has. Here
-/// the cross-check twins pairs format-iterative with format, and
+/// the cross-check twins pairs print-iterative with print, and
 /// evaluate-iterative with evaluate. A file of a test that no registry
 /// lists, stray-iterative, or that the registry lists over no corpus,
 /// lone-iterative, is no hypercase, so no group pairs its test.
@@ -690,16 +690,16 @@ fn test_view_cross_check_tests_in_matrix() {
         ..runs("lone-iterative", "a.Sheet", &[], Some(false))
     };
     let reg = Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
-            ..sheet_type()
+            ..sheet_format()
         }],
         suites: vec![
             runs("evaluate", "a.Sheet", &[], Some(false)),
             runs("evaluate-iterative", "a.Sheet", &[], Some(false)),
-            runs("format", "a.Sheet", &[], Some(false)),
-            runs("format-iterative", "a.Sheet", &[], Some(false)),
+            runs("print", "a.Sheet", &[], Some(false)),
+            runs("print-iterative", "a.Sheet", &[], Some(false)),
             over_none,
         ],
         checks: Some(vec![Check {
@@ -723,8 +723,8 @@ fn test_view_cross_check_tests_in_matrix() {
     let a = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
         + &hc("evaluate")
         + &hc("evaluate-iterative")
-        + &hc("format")
-        + &hc("format-iterative")
+        + &hc("print")
+        + &hc("print-iterative")
         + &hc("lone-iterative")
         + &hc("stray-iterative");
     let mut s = load_at(
@@ -744,7 +744,7 @@ fn test_view_cross_check_tests_in_matrix() {
         groups,
         vec![
             strs(&["evaluate-iterative/go", "evaluate/go"]),
-            strs(&["format-iterative/go", "format/go"])
+            strs(&["print-iterative/go", "print/go"])
         ],
         "the cross-check's groups"
     );
@@ -762,19 +762,19 @@ fn test_view_cross_check_tests_in_matrix() {
 /// languages list the same cross-checks over tests of the same names, each
 /// pairs its own language's hypercases: here the Go hypercases agree, and the Rust
 /// ones differ. A cross-check by pattern pairs the tests of its own
-/// language alone: Rust's format and format-iterative, which only Rust
+/// language alone: Rust's print and print-iterative, which only Rust
 /// has, make a group of Rust's twins, and none of Go's. After them come the
 /// cross-checks hypercase has built in, one for each test name both
 /// languages run, of the two languages' hypercases: evaluate's agree, and
-/// evaluate-iterative's differ. Only Rust runs format and
-/// format-iterative, so neither has one.
+/// evaluate-iterative's differ. Only Rust runs print and
+/// print-iterative, so neither has one.
 #[test]
 fn test_view_cross_checks_by_language() {
     let reg = |tests: &[&str]| Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
-            ..sheet_type()
+            ..sheet_format()
         }],
         suites: tests
             .iter()
@@ -810,8 +810,8 @@ fn test_view_cross_checks_by_language() {
             reg(&[
                 "evaluate",
                 "evaluate-iterative",
-                "format",
-                "format-iterative",
+                "print",
+                "print-iterative",
             ]),
         ),
     ]);
@@ -828,8 +828,8 @@ fn test_view_cross_checks_by_language() {
         + &hc(LANG.go, "evaluate-iterative", "A1 1")
         + &hc(LANG.rust, "evaluate", "A1 1")
         + &hc(LANG.rust, "evaluate-iterative", "A1 2")
-        + &hc(LANG.rust, "format", "A1 1")
-        + &hc(LANG.rust, "format-iterative", "A1 1");
+        + &hc(LANG.rust, "print", "A1 1")
+        + &hc(LANG.rust, "print-iterative", "A1 1");
     let mut s = load_at(VIEW_COMMAND, false, &d, &[("testdata/sheet/a.txtar", &a)]);
     let links = s.linker();
     let m = new_model(&s, &links);
@@ -928,7 +928,7 @@ fn test_view_cross_checks_by_language() {
                     &["values.txt"],
                     &["evaluate-iterative", "evaluate"],
                 ),
-                group(LANG.rust, "agrees", &[], &["format-iterative", "format"]),
+                group(LANG.rust, "agrees", &[], &["print-iterative", "print"]),
             ],
         ),
         built_in("evaluate", "agrees", &[]),
@@ -949,7 +949,7 @@ fn test_view_cross_checks_by_language() {
 /// Rust's hypercase, so c is exempt, with Rust's test, whose gap exempts it,
 /// though the hypercases differ. import, a file morphism, commits products that
 /// differ in sheet/A1, which the input names as a product's file, apart
-/// from the hypercase's files under out/. Only Go runs format, so it has none.
+/// from the hypercase's files under out/. Only Go runs print, so it has none.
 /// The sheet corpus has a variant pair for each archive whose variants of
 /// looped some language's update wrote: a's agree; Go's looped made a
 /// variant of b, where Rust's declined b, so b's differ in their declined
@@ -964,15 +964,15 @@ fn test_view_lang_checks() {
             ..Path::default()
         };
         Registry {
-            format: registry::FORMAT,
-            types: vec![
-                Type {
+            version: registry::VERSION,
+            formats: vec![
+                Format {
                     dir: "csv".to_owned(),
                     description: "A CSV.".to_owned(),
                     r#type: csv.clone(),
-                    ..Type::default()
+                    ..Format::default()
                 },
-                Type {
+                Format {
                     r#type: sheet.clone(),
                     perturbations: vec![registry::Perturbation {
                         name: "looped".to_owned(),
@@ -980,7 +980,7 @@ fn test_view_lang_checks() {
                         owned: true,
                         ..registry::Perturbation::default()
                     }],
-                    ..sheet_type()
+                    ..sheet_format()
                 },
             ],
             morphisms: vec![Morphism {
@@ -1019,7 +1019,7 @@ fn test_view_lang_checks() {
         reg_at(
             LANG.go,
             ".",
-            reg(&|t| named(&format!("a.{t}")), &["evaluate", "format"]),
+            reg(&|t| named(&format!("a.{t}")), &["evaluate", "print"]),
         ),
         reg_at(
             LANG.rust,
@@ -1047,7 +1047,7 @@ fn test_view_lang_checks() {
     let a = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
         + &hc(&base, LANG.go, "evaluate", "A1 1")
         + &hc(&base, LANG.rust, "evaluate", "A1 1")
-        + &hc(&base, LANG.go, "format", "A1 1")
+        + &hc(&base, LANG.go, "print", "A1 1")
         + "-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n"
         + &hc(&two, LANG.go, "evaluate", "A1 2")
         + &hc(&two, LANG.rust, "evaluate", "A1 3")
@@ -1218,8 +1218,8 @@ fn test_view_lang_checks_unwritten() {
     let reg = |l: &str| {
         let sheet = named(&format!("{l}.Sheet"));
         Registry {
-            format: registry::FORMAT,
-            types: vec![Type {
+            version: registry::VERSION,
+            formats: vec![Format {
                 r#type: sheet.clone(),
                 perturbations: vec![registry::Perturbation {
                     name: "looped".to_owned(),
@@ -1227,7 +1227,7 @@ fn test_view_lang_checks_unwritten() {
                     owned: true,
                     ..registry::Perturbation::default()
                 }],
-                ..sheet_type()
+                ..sheet_format()
             }],
             suites: vec![Suite {
                 name: "evaluate".to_owned(),
@@ -1360,8 +1360,8 @@ fn test_view_lang_checks_marked() {
     let reg = |l: &str| {
         let sheet = named(&format!("{l}.Sheet"));
         Registry {
-            format: registry::FORMAT,
-            types: vec![Type {
+            version: registry::VERSION,
+            formats: vec![Format {
                 r#type: sheet.clone(),
                 perturbations: vec![registry::Perturbation {
                     name: "looped".to_owned(),
@@ -1369,7 +1369,7 @@ fn test_view_lang_checks_marked() {
                     owned: true,
                     ..registry::Perturbation::default()
                 }],
-                ..sheet_type()
+                ..sheet_format()
             }],
             suites: vec![Suite {
                 name: "evaluate".to_owned(),
@@ -1543,8 +1543,8 @@ fn test_view_lang_checks_marked() {
 #[test]
 fn test_view_perturbations_by_language() {
     let reg = |description: &str| Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
             perturbations: vec![registry::Perturbation {
                 name: "looped".to_owned(),
@@ -1552,7 +1552,7 @@ fn test_view_perturbations_by_language() {
                 owned: true,
                 ..registry::Perturbation::default()
             }],
-            ..sheet_type()
+            ..sheet_format()
         }],
         ..Registry::default()
     };
@@ -1629,14 +1629,14 @@ fn test_view_variant_gap() {
         ..registry::Perturbation::default()
     };
     let reg = Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
             perturbations: vec![
                 perturbation("looped", "Puts A1 on a cycle."),
                 perturbation("renamed", "Renames A1."),
             ],
-            ..sheet_type()
+            ..sheet_format()
         }],
         ..Registry::default()
     };
@@ -1682,7 +1682,7 @@ fn test_view_variant_gap() {
     assert_eq!(
         problems,
         [
-            "testdata/sheet/x.txtar, gaps, line 3: the line names perturbation/spill/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named spill."
+            "testdata/sheet/x.txtar, gaps, line 3: the line names perturbation/spill/go, and no format of testdata/sheet/ in a go registry lists a perturbation named spill."
         ],
         "the problems"
     );
@@ -1708,8 +1708,8 @@ fn test_view_variant_gap_states() {
         "both", "dropped", "lone", "looped", "renamed", "spare", "upper",
     ];
     let reg = || Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
             perturbations: NAMES
                 .iter()
@@ -1720,7 +1720,7 @@ fn test_view_variant_gap_states() {
                     ..registry::Perturbation::default()
                 })
                 .collect(),
-            ..sheet_type()
+            ..sheet_format()
         }],
         ..Registry::default()
     };
@@ -1854,10 +1854,10 @@ fn test_view_variant_gap_states() {
 #[test]
 fn test_view_types_by_language() {
     let reg = |sheet: TypeName, parsed: TypeName| Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: sheet.clone(),
-            ..sheet_type()
+            ..sheet_format()
         }],
         morphisms: vec![Morphism {
             name: "parse".to_owned(),
@@ -2013,13 +2013,13 @@ fn test_snapshot_no_probe() {
 #[test]
 fn test_no_probe_agrees() {
     let suite = |name: &str, probe: bool| runs(name, "a.In", &[], Some(probe));
-    let ty = Type {
+    let ty = Format {
         r#type: named("a.In"),
-        ..sheet_type()
+        ..sheet_format()
     };
     let a = Registry {
-        format: registry::FORMAT,
-        types: vec![ty.clone()],
+        version: registry::VERSION,
+        formats: vec![ty.clone()],
         morphisms: vec![
             morphism("owned", true),
             morphism("used", false),
@@ -2030,8 +2030,8 @@ fn test_no_probe_agrees() {
         ..Registry::default()
     };
     let b = Registry {
-        format: registry::FORMAT,
-        types: vec![ty],
+        version: registry::VERSION,
+        formats: vec![ty],
         morphisms: vec![morphism("ownedused", false), morphism("usedtwice", false)],
         ..Registry::default()
     };
@@ -2083,10 +2083,10 @@ fn test_no_probe_agrees() {
 fn test_view_closed_gap() {
     let suite = |name: &str, probe: bool| runs(name, "a.Sheet", &[], Some(probe));
     let reg = Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
-            ..sheet_type()
+            ..sheet_format()
         }],
         suites: vec![
             suite("calc", true),
@@ -2435,7 +2435,7 @@ fn test_view_todo() {
     );
 }
 
-/// Go: TestUnreadableAdvice. A registry of a newer format than this
+/// Go: TestUnreadableAdvice. A registry of a newer version than this
 /// hypercase reads, in the working tree, is read by the hypercase its
 /// workspace requires; at a commit, by the commit's. Go's advice runs go
 /// run with GOWORK=off; the port's runs cargo, as RUN_HYPERCASE says.
@@ -2463,8 +2463,8 @@ fn test_unreadable_advice() {
             ),
         ),
     ] {
-        let newer = jenny::Error::from(FormatError {
-            format: registry::FORMAT + 1,
+        let newer = jenny::Error::from(VersionError {
+            version: registry::VERSION + 1,
         });
         let err = unreadable(
             VIEW_COMMAND,
@@ -2701,10 +2701,10 @@ fn test_view_unreadable_dir() {
 #[test]
 fn test_view_harness_dirs() {
     let reg = Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
-            ..sheet_type()
+            ..sheet_format()
         }],
         suites: vec![runs("calc", "a.Sheet", &[], Some(false))],
         ..Registry::default()
@@ -2770,10 +2770,10 @@ fn test_view_harness_dirs() {
 #[test]
 fn test_view_archives() {
     let reg = Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
-            ..sheet_type()
+            ..sheet_format()
         }],
         suites: vec![
             runs("calc", "a.Sheet", &[], Some(false)),
@@ -2870,15 +2870,15 @@ fn test_view_archives() {
     );
 }
 
-/// The model of a registry whose corpus type, a::Sheet, a morphism, parse,
+/// The model of a registry whose format, a::Sheet, a morphism, parse,
 /// takes to raw::Sheet, a type of a crate or module named raw, which a
 /// suite, calc, consumes over `corpora`.
 fn raw_path_model(corpora: &[&str]) -> view::Model {
     let reg = Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a::Sheet"),
-            ..sheet_type()
+            ..sheet_format()
         }],
         morphisms: vec![Morphism {
             name: "parse".to_owned(),
@@ -2933,7 +2933,7 @@ fn type_nodes(m: &view::Model) -> Vec<(&str, String, &str, bool)> {
 
 /// A suite over a corpus that consumes a type whose path starts `raw::`
 /// consumes that type, not the corpus's raw input view: its type node is
-/// the type, which comes after the corpus type the morphism goes from.
+/// the type, which comes after the format the morphism goes from.
 #[test]
 fn test_view_raw_path_type() {
     let m = raw_path_model(&["sheet"]);
@@ -2999,17 +2999,17 @@ fn test_view_raw_path_type_no_corpus() {
 /// the hypercase's address, whatever order the archive has the variants in.
 #[test]
 fn test_misplaced_shared_gaps_order() {
-    let reg = sheet_registry(vec![format_suite("format")]);
+    let reg = sheet_registry(vec![format_suite("print")]);
     let mut x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + "-- gaps --\nformat/go format should take a sheet of one cell\nvariant/* format/go format should take a sheet of one cell\n"
-        + "-- out/format/go/failure --\nwrong\n-- out/format/go/inputs --\n-- out/format/go/outcome --\nfailed\n";
+        + "-- gaps --\nprint/go print should take a sheet of one cell\nvariant/* print/go print should take a sheet of one cell\n"
+        + "-- out/print/go/failure --\nwrong\n-- out/print/go/inputs --\n-- out/print/go/outcome --\nfailed\n";
     let mut want = Vec::new();
     for i in (1..=20).rev() {
         let v = format!("v{i:02}");
         x += &format!(
-            "-- variant/{v}/about --\nA1 is another number.\n-- variant/{v}/in/sheet/A1 --\n2\n-- variant/{v}/out/format/go/failure --\nwrong\n-- variant/{v}/out/format/go/outcome --\nstopped parse\n"
+            "-- variant/{v}/about --\nA1 is another number.\n-- variant/{v}/in/sheet/A1 --\n2\n-- variant/{v}/out/print/go/failure --\nwrong\n-- variant/{v}/out/print/go/outcome --\nstopped parse\n"
         );
-        want.push(format!("sheet/x/variant/{v}#format/go"));
+        want.push(format!("sheet/x/variant/{v}#print/go"));
     }
     want.sort();
     let s = load_x(reg, &x);
@@ -3037,7 +3037,7 @@ fn test_misplaced_gaps_line_order() {
     let mut gaps = String::new();
     let mut outs = String::new();
     for i in 1..=10 {
-        let name = format!("format{i}");
+        let name = format!("print{i}");
         suites.push(format_suite(&name));
         let id = TestId::new(&name, LANG.go);
         gaps += &format!("{id} {name} should run where parse fails\n");
@@ -3064,10 +3064,10 @@ fn test_misplaced_gaps_line_order() {
 #[test]
 fn test_load_corpus_file() {
     let reg = Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
-            ..sheet_type()
+            ..sheet_format()
         }],
         ..Registry::default()
     };
@@ -3113,8 +3113,8 @@ fn test_load_corpus_file() {
 #[test]
 fn test_load_declined_not_utf8() {
     let reg = Registry {
-        format: registry::FORMAT,
-        types: vec![Type {
+        version: registry::VERSION,
+        formats: vec![Format {
             r#type: named("a.Sheet"),
             perturbations: vec![registry::Perturbation {
                 name: "looped".to_owned(),
@@ -3122,7 +3122,7 @@ fn test_load_declined_not_utf8() {
                 owned: true,
                 ..registry::Perturbation::default()
             }],
-            ..sheet_type()
+            ..sheet_format()
         }],
         ..Registry::default()
     };

@@ -102,7 +102,7 @@ fn test_highlight() {
     );
     // Go highlights these by chroma's lexers for their languages.
     for (name, data) in [
-        ("out/format/go/sheet.go", "package sheet\n"),
+        ("out/print/go/sheet.go", "package sheet\n"),
         ("in/sheet/schema.cue", "package sheet\n\nA1: 1\n"),
         ("out/calc/go/values.json", "{\"A1\": 1}\n"),
         ("in/sheet/style.yaml", "A1: bold\n"),
@@ -155,7 +155,7 @@ fn test_highlight() {
 fn test_lines() {
     for (name, data) in [
         (
-            "out/format/go/sheet.go",
+            "out/print/go/sheet.go",
             "package sheet\n\n/* a\nb */\nvar s = `x\ny`\n",
         ),
         ("in/sheet/schema.cue", "package sheet\n\nA1: 1\n"),
@@ -164,7 +164,7 @@ fn test_lines() {
         ("in/csv/sheet.csv", "4,6,=A1+B1\n\"tea, green\",2\n"),
         ("in/csv/quoted.csv", "\"a\r\nb\",<c>\r\n\"d\ne\""),
         ("in/csv/nul.csv", "a\x00,b\n\"c\rd\"\n"),
-        ("out/format/go/nul.go", "package x\x00\n// a\rb\n"),
+        ("out/print/go/nul.go", "package x\x00\n// a\rb\n"),
         ("in/sheet/A1", "a <b> & c\n\n"),
         ("in/sheet/B1", "\n"),
     ] {

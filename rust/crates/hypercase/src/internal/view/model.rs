@@ -18,8 +18,8 @@ pub struct Model {
     pub rev: Rev,
     /// The corpus root, as a slash path from the top of the repository.
     pub root: String,
-    /// The newest format of the revision's registries.
-    pub format: i64,
+    /// The newest version of the revision's registries.
+    pub registry_version: i64,
     /// The problems with the corpus that the report's loader found, in its
     /// order.
     pub problems: Vec<Problem>,
@@ -139,8 +139,8 @@ pub struct Package {
     pub dir: String,
     /// The package's registry's path, from the top of the repository.
     pub registry: String,
-    /// The registry's format.
-    pub format: i64,
+    /// The registry's version.
+    pub registry_version: i64,
     /// The package runs the root-package check.
     pub root_package: bool,
     /// Its project supplies Codes.
@@ -268,8 +268,8 @@ pub struct Flaw {
     pub packages: Vec<String>,
 }
 
-/// A node of the type graph: a corpus type, a stage some morphism reaches
-/// or some test consumes, or the raw input view of a suite's corpus, with
+/// A node of the type graph: a format's type, a stage some morphism
+/// reaches or some test consumes, or the raw input view of a suite's corpus, with
 /// its type in each language that names the project gives relate to it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -281,11 +281,11 @@ pub struct Type {
     pub id: String,
     /// Its type in each language, by language.
     pub types: Vec<LangType>,
-    /// The corpus directory of a corpus type or a raw input view, or empty
+    /// The corpus directory of a format or a raw input view, or empty
     /// for a stage.
     pub corpus: String,
     pub raw: bool,
-    /// A corpus type's description.
+    /// A format's description.
     pub description: Text,
     /// The most morphisms any chain of morphisms takes to reach the node
     /// from a node no morphism reaches, which orders tests by where they
@@ -294,7 +294,7 @@ pub struct Type {
     /// registry can record, depths are those of a walk from each node in
     /// turn, by ID, and a morphism on the cycle can go to a lesser depth.
     pub depth: usize,
-    /// The packages that register a corpus type, by directory. No package
+    /// The packages that register a format, by directory. No package
     /// owns a type.
     pub packages: Vec<String>,
 }
@@ -472,7 +472,7 @@ pub struct Corpus {
     /// Its type node's ID.
     pub r#type: String,
     pub description: Text,
-    /// Its corpus type's, by name, then language.
+    /// Its format's, by name, then language.
     pub perturbations: Vec<Perturbation>,
     /// How the variants of each of its archives' bases, that a perturbation
     /// of one name makes in each language that lists it for the corpus's
@@ -525,7 +525,7 @@ pub struct VariantPair {
     pub marked: Vec<String>,
 }
 
-/// One of a corpus type's perturbations, as the registries of one language
+/// One of a format's perturbations, as the registries of one language
 /// list it. `lang` is that language, the hypercase's that makes its
 /// variants, `perturbation/<name>/<lang>/`. The page finds the
 /// perturbation of a variant by its name and language.

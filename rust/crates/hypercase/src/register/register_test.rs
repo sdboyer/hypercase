@@ -15,16 +15,16 @@ use jenny::{Files, Jenny, r#for};
 
 use crate::archive::{Name, View};
 use crate::decl::{
-    CorpusType, CorpusView, Flaw, Inputs, Output, Perturbation, Project, Type, UpdateVar,
+    Flaw, Format, FormatType, FormatView, Inputs, Output, Perturbation, Project, UpdateVar,
 };
 use crate::{
     Check, FileMorphism, Item, Morphism, Registration, Suite, own, root, root_package, r#use,
 };
 
-pub(crate) struct Sheet(CorpusView);
+pub(crate) struct Sheet(FormatView);
 
-impl CorpusType for Sheet {
-    fn from_view(view: CorpusView) -> Sheet {
+impl FormatType for Sheet {
+    fn from_view(view: FormatView) -> Sheet {
         Sheet(view)
     }
 
@@ -33,10 +33,10 @@ impl CorpusType for Sheet {
     }
 }
 
-pub(crate) struct Grid(CorpusView);
+pub(crate) struct Grid(FormatView);
 
-impl CorpusType for Grid {
-    fn from_view(view: CorpusView) -> Grid {
+impl FormatType for Grid {
+    fn from_view(view: FormatView) -> Grid {
         Grid(view)
     }
 
@@ -81,8 +81,8 @@ fn suite<T: 'static>(name: &'static str) -> Suite<T> {
     }
 }
 
-fn sheet_type() -> Type<Sheet> {
-    Type {
+fn sheet_format() -> Format<Sheet> {
+    Format {
         dir: Name::new("sheet"),
         description: "A sheet.".to_owned(),
         perturbations: Vec::new(),
@@ -167,7 +167,7 @@ fn a_registration_holds_what_it_registers_in_order() {
     reg.register([
         project().into(),
         flaw("circular").into(),
-        sheet_type().into(),
+        sheet_format().into(),
         suite::<Sheet>("b").into(),
         own([stage("parse").into(), suite::<String>("a").into()]).into(),
         r#use([file_morphism("layout").into()]).into(),
@@ -178,7 +178,7 @@ fn a_registration_holds_what_it_registers_in_order() {
     let r = reg.into_registrations();
     assert!(r.project.is_some());
     assert_eq!(r.flaws.len(), 1);
-    assert_eq!(r.types.len(), 1);
+    assert_eq!(r.formats.len(), 1);
     let tests: Vec<&str> = r.tests.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(tests, ["b", "parse", "a"]);
     let morphisms: Vec<(&str, bool)> = r
@@ -215,7 +215,7 @@ fn project_and_flaws() {
 #[test]
 fn suites() {
     refused(
-        "the suite raw consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a corpus type.",
+        "the suite raw consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a format.",
         || vec![suite::<View>("raw").into()],
     );
     refused(
@@ -226,19 +226,19 @@ fn suites() {
         "the suite raw names the corpus hypercase, a name reserved for the repository's registries. Name another directory.",
         || vec![suite::<View>("raw").raw(Name::new("hypercase")).into()],
     );
-    let corpus_of_type = format!(
-        "the suite raw names the Corpus sheet, and the corpus type {SHEET} declares that directory. An archive's directory gives its type: make the suite consume {SHEET}, or a stage it reaches, and remove Corpus."
+    let corpus_of_format = format!(
+        "the suite raw names the Corpus sheet, and the format {SHEET} declares that directory. An archive's directory gives its format: make the suite consume {SHEET}, or a stage it reaches, and remove Corpus."
     );
-    refused(&corpus_of_type, || {
+    refused(&corpus_of_format, || {
         vec![
-            sheet_type().into(),
+            sheet_format().into(),
             suite::<View>("raw").raw(Name::new("sheet")).into(),
         ]
     });
-    refused(&corpus_of_type, || {
+    refused(&corpus_of_format, || {
         vec![
             suite::<View>("raw").raw(Name::new("sheet")).into(),
-            sheet_type().into(),
+            sheet_format().into(),
         ]
     });
     for bad in ["[", "/abs", ".", "a//b"] {
@@ -527,13 +527,13 @@ fn morphisms() {
     );
 }
 
-/// A value morphism whose product is a registered corpus type is refused
-/// with Go's message for a hypercase.Morphism whose product is shaped as a
-/// corpus type, whichever is registered first: Rust can't tell a type's
-/// shape, so a type the package registers as a corpus type is the one it
-/// refuses.
+/// A value morphism whose product is a registered format's type is
+/// refused with Go's message for a hypercase.Morphism whose product is
+/// shaped as a format's type, whichever is registered first: Rust can't
+/// tell a type's shape, so the type of a format the package registers is
+/// the one it refuses.
 #[test]
-fn a_value_morphism_to_a_corpus_type() {
+fn a_value_morphism_to_a_format() {
     let to_sheet = || Morphism::<String, Sheet> {
         name: Name::new("parse"),
         description: "Reads it.".to_owned(),
@@ -541,27 +541,27 @@ fn a_value_morphism_to_a_corpus_type() {
         run: Arc::new(|_, _| panic!("never run")),
     };
     let want = format!(
-        "the morphism parse is a hypercase.Morphism, and its product, {SHEET}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."
+        "the morphism parse is a hypercase.Morphism, and its product, {SHEET}, is shaped as a format's type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."
     );
     refused(&want, || {
-        vec![sheet_type().into(), own([to_sheet().into()]).into()]
+        vec![sheet_format().into(), own([to_sheet().into()]).into()]
     });
     refused(&want, || {
-        vec![r#use([to_sheet().into()]).into(), sheet_type().into()]
+        vec![r#use([to_sheet().into()]).into(), sheet_format().into()]
     });
 }
 
 #[test]
-fn corpus_types() {
+fn formats() {
     refused(
         &format!(
-            "the corpus type {SHEET} declares the directory checks, a name reserved for corpus checks' findings. Name another directory."
+            "the format {SHEET} declares the directory checks, a name reserved for corpus checks' findings. Name another directory."
         ),
         || {
             vec![
-                Type::<Sheet> {
+                Format::<Sheet> {
                     dir: Name::new("checks"),
-                    ..sheet_type()
+                    ..sheet_format()
                 }
                 .into(),
             ]
@@ -569,30 +569,30 @@ fn corpus_types() {
     );
     refused(
         &format!(
-            "the corpus type {SHEET} declares the directory hypercase, a name reserved for the repository's registries. Name another directory."
+            "the format {SHEET} declares the directory hypercase, a name reserved for the repository's registries. Name another directory."
         ),
         || {
             vec![
-                Type::<Sheet> {
+                Format::<Sheet> {
                     dir: Name::new("hypercase"),
-                    ..sheet_type()
+                    ..sheet_format()
                 }
                 .into(),
             ]
         },
     );
     refused(
-        &format!("the corpus type {SHEET} is registered twice. Register it once."),
-        || vec![sheet_type().into(), sheet_type().into()],
+        &format!("the format {SHEET} is registered twice. Register it once."),
+        || vec![sheet_format().into(), sheet_format().into()],
     );
     refused(
         &format!(
-            "two corpus types declare the directory sheet: {SHEET} and {GRID}. An archive's directory gives its type; declare another directory for one of them."
+            "two formats declare the directory sheet: {SHEET} and {GRID}. An archive's directory gives its format; declare another directory for one of them."
         ),
         || {
             vec![
-                sheet_type().into(),
-                Type::<Grid> {
+                sheet_format().into(),
+                Format::<Grid> {
                     dir: Name::new("sheet"),
                     description: "A grid.".to_owned(),
                     perturbations: Vec::new(),
@@ -603,14 +603,14 @@ fn corpus_types() {
     );
     refused(
         &format!(
-            "the corpus type {SHEET} is declared twice, with the directories sheet and other. A corpus type has one directory; register one declaration."
+            "the format {SHEET} is declared twice, with the directories sheet and other. A format has one directory; register one declaration."
         ),
         || {
             vec![
-                sheet_type().into(),
-                Type::<Sheet> {
+                sheet_format().into(),
+                Format::<Sheet> {
                     dir: Name::new("other"),
-                    ..sheet_type()
+                    ..sheet_format()
                 }
                 .into(),
             ]
@@ -622,22 +622,22 @@ fn corpus_types() {
 fn perturbations() {
     let with = |trs: Vec<Perturbation<Sheet>>| -> Vec<Item> {
         vec![
-            Type {
+            Format {
                 perturbations: trs,
-                ..sheet_type()
+                ..sheet_format()
             }
             .into(),
         ]
     };
     refused(
         &format!(
-            "the corpus type {SHEET} lists two perturbations named t. Perturbation names are unique per corpus type; rename one."
+            "the format {SHEET} lists two perturbations named t. Perturbation names are unique per format; rename one."
         ),
         || with(vec![perturbation("t"), perturbation("t")]),
     );
     refused(
         &format!(
-            "the perturbation t, of the corpus type {SHEET}, has no Jenny. Give it the jenny that makes its variant's input view from the base's."
+            "the perturbation t, of the format {SHEET}, has no Jenny. Give it the jenny that makes its variant's input view from the base's."
         ),
         || {
             with(vec![Perturbation {

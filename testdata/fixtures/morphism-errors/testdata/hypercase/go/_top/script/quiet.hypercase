@@ -13,19 +13,19 @@ reads malformed
 == out/evaluate/outcome 7 ==
 passed
 
-== out/format/inputs 10 ==
-trail.txt
-
-== out/format/outcome 7 ==
-passed
-
-== out/format/trail.txt 6 ==
-parse
-
 == out/parse/inputs 0 ==
 
 == out/parse/outcome 7 ==
 passed
+
+== out/print/inputs 10 ==
+trail.txt
+
+== out/print/outcome 7 ==
+passed
+
+== out/print/trail.txt 6 ==
+parse
 
 == out/resolve/inputs 0 ==
 

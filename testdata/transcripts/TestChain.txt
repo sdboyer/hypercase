@@ -332,7 +332,7 @@ $ cat testdata/hypercase/go/_top/export/empty.hypercase/perturbation/louder/decl
 the export makes no output of evaluate
 $ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -364,7 +364,7 @@ $ cat testdata/hypercase/go/_top/registry.json
     }
   ],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "export",
       "description": "Exports, whose import/ tree says what the importer makes of them.",

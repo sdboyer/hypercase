@@ -1,0 +1,22 @@
+== out/print/outcome 14 ==
+stopped parse
+
+== perturbation/looped/out/print/formulas.txt 7 ==
+A1 =A1
+
+== perturbation/looped/out/print/inputs 47 ==
+formulas.txt
+  perturbation/looped/in/sheet/A1
+
+== perturbation/looped/out/print/outcome 7 ==
+passed
+
+== perturbation/renamed/out/print/outcome 14 ==
+stopped parse
+
+== variant/doubled/out/print/outcome 14 ==
+stopped parse
+
+== variant/summed/out/print/outcome 14 ==
+stopped parse
+

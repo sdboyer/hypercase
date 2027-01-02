@@ -19,14 +19,14 @@ pub struct Described {
 }
 
 /// One corpus, described, and what the registries declare over it. Its
-/// name is its directory, and its description its corpus type's.
+/// name is its directory, and its description its format's.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Corpus {
     /// Go: the embedded Described.
     pub described: Described,
     /// By name, then language.
     pub tests: Vec<TestDescribed>,
-    /// Its corpus type's, by name, then language.
+    /// Its format's, by name, then language.
     pub perturbations: Vec<PerturbationDescribed>,
     /// The archives and hand-written variants only at A, by input, which no
     /// row of the matrix at B describes.
@@ -84,9 +84,9 @@ pub(super) fn describe(
     let in_b = b.corpora();
     for dir in union(a.corpora(), in_b) {
         let desc = b
-            .types
+            .formats
             .get(&dir)
-            .or_else(|| a.types.get(&dir))
+            .or_else(|| a.formats.get(&dir))
             .map_or("", String::as_str);
         let mut c = Corpus {
             described: Described {

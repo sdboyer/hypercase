@@ -1,7 +1,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The sheets toy's declarations at step 7, which the step's three packages
-//! share: its project, its flaws, its corpus type with its perturbations,
+//! share: its project, its flaws, its format with its perturbations,
 //! the morphisms from it, and the maps of a sheet's outputs to the cells
 //! they come from. Go: the package step07/sheetcorpus.
 

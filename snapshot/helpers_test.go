@@ -24,11 +24,11 @@ const updateVar = "SNAPSHOT_TEST_UPDATE_GOLDEN"
 // project is the tests' project, whose update variable is updateVar.
 var project = decl.Project{UpdateVar: updateVar}
 
-// Sheet is the walkthrough's corpus type: a spreadsheet, one file per cell
-// under in/sheet/.
+// Sheet is the type of the walkthrough's format, a spreadsheet, one file
+// per cell under in/sheet/.
 type Sheet struct{ fs.FS }
 
-var sheetType = decl.Type[Sheet]{
+var sheetFormat = decl.Format[Sheet]{
 	Dir:         "sheet",
 	Description: "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 }
@@ -49,7 +49,7 @@ func twice(t *testing.T) []byte {
 }
 
 // newModule makes a module whose root package's registry, over the corpus
-// root corp, declares the corpus type sheet, and returns the module root.
+// root corp, declares the format sheet, and returns the module root.
 func newModule(t *testing.T) string {
 	t.Helper()
 	mod := newBareModule(t)
@@ -75,11 +75,11 @@ const testFile = "corpus_test.go"
 
 // writeRegistry writes the registry of the package directory pkg over
 // the corpus root rel, a slash path from the package's module root, which
-// declares the corpus type sheet and records the root-package check, and
+// declares the format sheet and records the root-package check, and
 // the package's _test.go file.
 func writeRegistry(t *testing.T, pkg, rel string) {
 	t.Helper()
-	writeRegistryOf(t, pkg, rel, registry.Registry{RootPackage: true, Types: []registry.Type{{Dir: sheetType.Dir, Type: sheetTypeName}}}, true)
+	writeRegistryOf(t, pkg, rel, registry.Registry{RootPackage: true, Formats: []registry.Format{{Dir: sheetFormat.Dir, Type: sheetTypeName}}}, true)
 }
 
 // writeRegistryOf writes g as the Go registry of the package directory

@@ -123,7 +123,7 @@ func TestInputsRequired(t *testing.T) {
 	t.Run("no-positions", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "ladder")
-		want := "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the suite format's error.txt, the morphism parse's error.txt and the morphism resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions."
+		want := "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the morphism parse's error.txt, the suite print's error.txt and the morphism resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions."
 		const fine, both = "testdata/script/fine.txtar", "testdata/script/both.txtar"
 		s.fails(s.update("inputs-no-positions"), want)
 		s.hasSections(fine, map[string]string{"out/calc/go/values.txt": "calc 1\n", "out/calc/go/inputs": "values.txt\n"})

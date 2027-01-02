@@ -71,7 +71,7 @@ type Report struct {
 	Root string
 	// Unread, where it isn't "", says that the report read nothing at A,
 	// and so shows no change, only the corpus at B: a registry of the
-	// corpus root there is of a format this hypercase doesn't read, or a
+	// corpus root there is of a version this hypercase doesn't read, or a
 	// corpus's directory there has an entry that is no input. The report
 	// then has no findings or changes, and no problem at A.
 	Unread string
@@ -290,9 +290,9 @@ type Flaw struct {
 
 // Build reads both revisions and compares them. It reads every registry
 // of the corpus root at both before it reads anything else. It refuses
-// one of a format it doesn't read at B. At A, it reads nothing else, and
+// one of a version it doesn't read at B. At A, it reads nothing else, and
 // the report says so (Report.Unread): a change that moves the hypercase a
-// project requires to one that no longer reads the base's format is
+// project requires to one that no longer reads the base's version is
 // reported on, not refused. So is a corpus's directory with an entry that
 // is no input, as walk.Inputs refuses it: it fails the report at B, and
 // at A, which can't be changed, the report reads nothing more there and

@@ -25,7 +25,7 @@ var Cells = decl.InputsFunc(func(in fs.FS, _ string) ([]decl.Range, error) {
 })
 
 // Formulas maps an output file to the cells that hold a formula, whole:
-// the cells format prints.
+// the cells print prints.
 var Formulas = decl.InputsFunc(func(in fs.FS, _ string) ([]decl.Range, error) {
 	p, err := sheet.Parse(in)
 	if err != nil {

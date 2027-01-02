@@ -13,11 +13,11 @@ import (
 	"github.com/sdboyer/hypercase/decl"
 )
 
-// Step 6's fixtures: a ladder of morphisms over the corpus type Script,
+// Step 6's fixtures: a ladder of morphisms over Script, a format's type,
 //
 //	Script → parse → *Parsed → resolve → *Graph
 //
-// and suites over each rung: calc over Script, format over *Parsed, and
+// and suites over each rung: calc over Script, print over *Parsed, and
 // evaluate over *Graph. Each morphism follows the instructions under the
 // input view's <morphism>/:
 //
@@ -43,12 +43,12 @@ type (
 		view  fs.FS
 		trail []string
 	}
-	// Grid is a second corpus type, of testdata/grid/, with its own
+	// Grid is a second format, of testdata/grid/, with its own
 	// morphism to *Parsed.
 	Grid struct{ fs.FS }
 )
 
-var gridType = decl.Type[Grid]{Dir: "grid", Description: "Trees of instructions, in a grid."}
+var gridFormat = decl.Format[Grid]{Dir: "grid", Description: "Trees of instructions, in a grid."}
 
 // runLog records what the fixtures' functions ran, in order: morphisms,
 // and suites' probes and runs. The child prints it after hypercase.Test.
@@ -269,10 +269,10 @@ var (
 )
 
 var (
-	evaluate = staged("evaluate", "evaluate", graphView)
-	format   = withTrail(staged("format", "format", parsedView))
-	calc     = withJudge(logged(steered[Script]("calc", "calc")), malformed)
-	outline  = staged("outline", "outline", parsedView)
+	evaluate   = staged("evaluate", "evaluate", graphView)
+	printSuite = withTrail(staged("print", "print", parsedView))
+	calc       = withJudge(logged(steered[Script]("calc", "calc")), malformed)
+	outline    = staged("outline", "outline", parsedView)
 	// mutate appends to the shared *Parsed, which its readers must not do.
 	mutate = hypercase.Suite[*Parsed]{
 		Name:        "mutate",
@@ -364,7 +364,7 @@ func parse2() hypercase.Morphism[Script, *Parsed] {
 }
 
 func ladder(p decl.Project, tests ...any) {
-	hypercase.Register(append([]any{p, rootPkg, scriptType, own(tests...)}, ladderFlaws...)...)
+	hypercase.Register(append([]any{p, rootPkg, scriptFormat, own(tests...)}, ladderFlaws...)...)
 }
 
 // writeSteered writes, with WriteFile, each file of the input view's
@@ -399,44 +399,44 @@ func writing[In, Out any](l hypercase.Morphism[In, Out]) hypercase.Morphism[In, 
 
 // morphismRegistrations are step 6's declaration sets, by name.
 var morphismRegistrations = map[string]func(){
-	"ladder":             func() { ladder(project, parse, resolve, evaluate, format, calc) },
-	"ladder-shuffled":    func() { ladder(project, format, calc, resolve, evaluate, parse) },
-	"ladder-mutate":      func() { ladder(project, parse, resolve, evaluate, format, calc, mutate) },
-	"ladder-render":      func() { ladder(projectRender, parse, resolve, evaluate, format, calc) },
-	"ladder-input-fault": func() { ladder(projectInputFault, parse, resolve, evaluate, format, calc) },
-	"ladder-writes":      func() { ladder(project, writing(parse), resolve, evaluate, format, calc) },
+	"ladder":             func() { ladder(project, parse, resolve, evaluate, printSuite, calc) },
+	"ladder-shuffled":    func() { ladder(project, printSuite, calc, resolve, evaluate, parse) },
+	"ladder-mutate":      func() { ladder(project, parse, resolve, evaluate, printSuite, calc, mutate) },
+	"ladder-render":      func() { ladder(projectRender, parse, resolve, evaluate, printSuite, calc) },
+	"ladder-input-fault": func() { ladder(projectInputFault, parse, resolve, evaluate, printSuite, calc) },
+	"ladder-writes":      func() { ladder(project, writing(parse), resolve, evaluate, printSuite, calc) },
 
 	// Packages over one shared ladder: a owns the morphisms, b uses parse.
 	"ladder-a": func() { ladder(project, parse, resolve, evaluate) },
 	"ladder-a-useonly": func() {
-		hypercase.Register(project, rootPkg, malformed, circular, dangling, scriptType, hypercase.Use(parse), own(resolve, evaluate))
+		hypercase.Register(project, rootPkg, malformed, circular, dangling, scriptFormat, hypercase.Use(parse), own(resolve, evaluate))
 	},
-	"ladder-b":      func() { hypercase.Register(project, scriptType, hypercase.Use(parse), own(outline)) },
-	"ladder-b-owns": func() { hypercase.Register(project, malformed, scriptType, own(parse, outline)) },
+	"ladder-b":      func() { hypercase.Register(project, scriptFormat, hypercase.Use(parse), own(outline)) },
+	"ladder-b-owns": func() { hypercase.Register(project, malformed, scriptFormat, own(parse, outline)) },
 	// ladder-b-producer uses resolve, and reaches it through parse2, a
 	// copy of parse it owns, where ., as ladder-a-paths, owns parse and
 	// resolve.
 	"ladder-b-producer": func() {
-		hypercase.Register(append([]any{project, scriptType, own(parse2(), evaluate), hypercase.Use(resolve)}, ladderFlaws...)...)
+		hypercase.Register(append([]any{project, scriptFormat, own(parse2(), evaluate), hypercase.Use(resolve)}, ladderFlaws...)...)
 	},
 	// ladder-a-uses-producer reaches resolve as ladder-b-producer does, by
 	// using parse2, in place of owning parse.
 	"ladder-a-uses-producer": func() {
-		hypercase.Register(append([]any{project, rootPkg, scriptType, own(resolve, pathsCheck), hypercase.Use(parse2())}, ladderFlaws...)...)
+		hypercase.Register(append([]any{project, rootPkg, scriptFormat, own(resolve, pathsCheck), hypercase.Use(parse2())}, ladderFlaws...)...)
 	},
 	// ladder-b-shared-producer reaches resolve as . does, by using parse.
 	"ladder-b-shared-producer": func() {
-		hypercase.Register(append([]any{project, scriptType, own(evaluate), hypercase.Use(parse, resolve)}, ladderFlaws...)...)
+		hypercase.Register(append([]any{project, scriptFormat, own(evaluate), hypercase.Use(parse, resolve)}, ladderFlaws...)...)
 	},
 	"ladder-a-paths": func() { ladder(project, parse, resolve, pathsCheck) },
 	// ladder-b-suite owns a suite named parse, which follows the outline/
 	// tree.
-	"ladder-b-suite": func() { hypercase.Register(project, scriptType, own(steered[Script]("parse", "outline"))) },
+	"ladder-b-suite": func() { hypercase.Register(project, scriptFormat, own(steered[Script]("parse", "outline"))) },
 	"ladder-b-grid": func() {
-		hypercase.Register(project, decl.Type[Grid]{Dir: "script", Description: "A grid, in the script directory."}, own(steered[Grid]("outline", "outline")))
+		hypercase.Register(project, decl.Format[Grid]{Dir: "script", Description: "A grid, in the script directory."}, own(steered[Grid]("outline", "outline")))
 	},
 	"ladder-b-grid-other": func() {
-		hypercase.Register(project, hypercase.Root("other"), rootPkg, decl.Type[Grid]{Dir: "script", Description: "A grid, in the script directory."}, own(steered[Grid]("outline", "outline")))
+		hypercase.Register(project, hypercase.Root("other"), rootPkg, decl.Format[Grid]{Dir: "script", Description: "A grid, in the script directory."}, own(steered[Grid]("outline", "outline")))
 	},
 
 	// Paths.
@@ -448,98 +448,98 @@ var morphismRegistrations = map[string]func(){
 	"split-second": func() { ladder(project, direct, evaluate) },
 	"cycle":        func() { ladder(project, parse, resolve, back, evaluate) },
 	"unreached":    func() { ladder(project, evaluate) },
-	"picked":       func() { ladder(project, pick, walk, unpick, format) },
+	"picked":       func() { ladder(project, pick, walk, unpick, printSuite) },
 	"fs-morphism": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(hypercase.Morphism[fs.FS, *Parsed]{
+		hypercase.Register(project, rootPkg, scriptFormat, own(hypercase.Morphism[fs.FS, *Parsed]{
 			Name: "parse-raw", Description: "Parses the raw view.",
 			Run: func(_ *hypercase.T, in fs.FS) (*Parsed, error) { return &Parsed{view: in}, nil },
 		}))
 	},
-	"two-types": func() {
-		hypercase.Register(project, rootPkg, malformed, scriptType, gridType, own(parse, gridParse, format))
+	"two-formats": func() {
+		hypercase.Register(project, rootPkg, malformed, scriptFormat, gridFormat, own(parse, gridParse, printSuite))
 	},
 
 	// Refusals.
 	"fs-product": func() {
-		hypercase.Register(project, scriptType, own(hypercase.Morphism[Script, Other]{
+		hypercase.Register(project, scriptFormat, own(hypercase.Morphism[Script, Other]{
 			Name: "copy", Description: "Copies the script.",
 			Run: func(_ *hypercase.T, in Script) (Other, error) { return Other{in.FS}, nil },
 		}))
 	},
 	"morphism-no-run": func() {
-		hypercase.Register(project, scriptType, own(hypercase.Morphism[Script, *Parsed]{Name: "parse", Description: "Parses nothing."}))
+		hypercase.Register(project, scriptFormat, own(hypercase.Morphism[Script, *Parsed]{Name: "parse", Description: "Parses nothing."}))
 	},
 	"morphism-stdout": func() {
 		l := parse
 		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "stdout.txt", Description: "What it prints.", Inputs: decl.AllInputs})
-		hypercase.Register(project, scriptType, own(l))
+		hypercase.Register(project, scriptFormat, own(l))
 	},
 	// morphism-via declares an output under via/import/, where an inputs
 	// file names import's product files.
 	"morphism-via": func() {
 		l := importMorphism
 		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "via/import/parse/*", Description: "What parse does, again.", Inputs: decl.AllInputs})
-		hypercase.Register(project, scriptType, exportType, own(l))
+		hypercase.Register(project, scriptFormat, exportFormat, own(l))
 	},
 	"morphism-txt": func() {
 		l := parse
 		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "*.txt", Description: "Its renderings.", Inputs: decl.AllInputs})
-		hypercase.Register(project, scriptType, own(l))
+		hypercase.Register(project, scriptFormat, own(l))
 	},
 	"morphism-bad-name": func() {
 		l := parse
 		l.Name = "Parse"
-		hypercase.Register(project, scriptType, own(l))
+		hypercase.Register(project, scriptFormat, own(l))
 	},
-	"checks-dir": func() { hypercase.Register(project, decl.Type[Script]{Dir: "checks", Description: "A script."}) },
+	"checks-dir": func() { hypercase.Register(project, decl.Format[Script]{Dir: "checks", Description: "A script."}) },
 	"hypercase-dir": func() {
-		hypercase.Register(project, decl.Type[Script]{Dir: "hypercase", Description: "A script."})
+		hypercase.Register(project, decl.Format[Script]{Dir: "hypercase", Description: "A script."})
 	},
-	"type-twice": func() { hypercase.Register(project, scriptType, scriptType) },
+	"type-twice": func() { hypercase.Register(project, scriptFormat, scriptFormat) },
 	"type-two-dirs": func() {
-		hypercase.Register(project, scriptType, decl.Type[Script]{Dir: "grid", Description: "A script, in a grid."})
+		hypercase.Register(project, scriptFormat, decl.Format[Script]{Dir: "grid", Description: "A script, in a grid."})
 	},
 	"dir-twice": func() {
-		hypercase.Register(project, scriptType, decl.Type[Grid]{Dir: "script", Description: "A grid."})
+		hypercase.Register(project, scriptFormat, decl.Format[Grid]{Dir: "script", Description: "A grid."})
 	},
 	"dir-twice-calls": func() {
-		hypercase.Register(project, scriptType)
-		hypercase.Register(decl.Type[Grid]{Dir: "script", Description: "A grid."})
+		hypercase.Register(project, scriptFormat)
+		hypercase.Register(decl.Format[Grid]{Dir: "script", Description: "A grid."})
 	},
-	"morphism-suite-name": func() { hypercase.Register(project, scriptType, own(parse, withName(calc, "parse"))) },
+	"morphism-suite-name": func() { hypercase.Register(project, scriptFormat, own(parse, withName(calc, "parse"))) },
 	"morphism-suite-name-calls": func() {
-		hypercase.Register(project, scriptType, own(withName(calc, "parse")))
+		hypercase.Register(project, scriptFormat, own(withName(calc, "parse")))
 		hypercase.Register(own(parse))
 	},
 	"two-morphisms-name": func() {
 		g := gridParse
 		g.Name = "parse"
-		hypercase.Register(project, scriptType, gridType, own(parse, g))
+		hypercase.Register(project, scriptFormat, gridFormat, own(parse, g))
 	},
-	"own-and-use": func() { hypercase.Register(project, scriptType, own(parse), hypercase.Use(parse)) },
+	"own-and-use": func() { hypercase.Register(project, scriptFormat, own(parse), hypercase.Use(parse)) },
 	"own-and-use-calls": func() {
-		hypercase.Register(project, scriptType, hypercase.Use(parse))
+		hypercase.Register(project, scriptFormat, hypercase.Use(parse))
 		hypercase.Register(own(parse))
 	},
-	"bare-morphism": func() { hypercase.Register(project, scriptType, parse) },
-	"use-suite":     func() { hypercase.Register(project, scriptType, hypercase.Use(calc)) },
-	"own-other":     func() { hypercase.Register(project, scriptType, own(malformed)) },
+	"bare-morphism": func() { hypercase.Register(project, scriptFormat, parse) },
+	"use-suite":     func() { hypercase.Register(project, scriptFormat, hypercase.Use(calc)) },
+	"own-other":     func() { hypercase.Register(project, scriptFormat, own(malformed)) },
 
 	// Relations and descriptions.
-	"morphism-reads-unregistered": func() { hypercase.Register(project, rootPkg, scriptType, own(parse)) },
+	"morphism-reads-unregistered": func() { hypercase.Register(project, rootPkg, scriptFormat, own(parse)) },
 	"morphism-reads-later": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(parse))
+		hypercase.Register(project, rootPkg, scriptFormat, own(parse))
 		hypercase.Register(malformed)
 	},
-	"morphism-only": func() { hypercase.Register(project, rootPkg, malformed, scriptType, own(parse)) },
-	"calc-only":     func() { hypercase.Register(project, rootPkg, malformed, scriptType, own(calc)) },
-	// grid-morphism registers a corpus type and a morphism over it, and
+	"morphism-only": func() { hypercase.Register(project, rootPkg, malformed, scriptFormat, own(parse)) },
+	"calc-only":     func() { hypercase.Register(project, rootPkg, malformed, scriptFormat, own(calc)) },
+	// grid-morphism registers a format and a morphism over it, and
 	// no suite.
-	"grid-morphism": func() { hypercase.Register(project, gridType, own(gridParse)) },
+	"grid-morphism": func() { hypercase.Register(project, gridFormat, own(gridParse)) },
 	"morphism-nodesc": func() {
 		l := parse
 		l.Description = ""
 		l.Outputs = []decl.Output{{Pattern: "error.txt", Description: " ", Inputs: decl.FromPositions}, {Pattern: "stderr.txt", Description: "What it writes.", Inputs: decl.AllInputs}}
-		hypercase.Register(project, rootPkg, malformed, decl.Type[Script]{Dir: "script"}, own(l, calc))
+		hypercase.Register(project, rootPkg, malformed, decl.Format[Script]{Dir: "script"}, own(l, calc))
 	},
 }

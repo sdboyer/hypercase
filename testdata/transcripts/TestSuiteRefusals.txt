@@ -19,7 +19,7 @@ panic: hypercase: the suite echo consumes hypercase_test.Script and names the Co
 [stack]
 [exit 2]
 $ go test  # bad-dir
-panic: hypercase: the corpus type hypercase_test.Script declares the directory "Script", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the directory.
+panic: hypercase: the format hypercase_test.Script declares the directory "Script", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the directory.
 [stack]
 [exit 2]
 $ go test  # two-roots

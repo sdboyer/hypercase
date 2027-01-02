@@ -51,14 +51,14 @@ seams:
 
   own-corpus:
     kind: shared-kernel
-    purpose: "The suites of hypercase's own corpus that both languages run, names and listing, and their corpus types. A test of one name is one test in every language, so each states the same descriptions, of its corpus types, its suites and their outputs, byte for byte, and on each variant their hypercases in both languages commit the same files, which each language's root-package check compares."
+    purpose: "The suites of hypercase's own corpus that both languages run, names and listing, and their formats. A test of one name is one test in every language, so each states the same descriptions, of its formats, its suites and their outputs, byte for byte, and on each variant their hypercases in both languages commit the same files, which each language's root-package check compares."
     paths:
       - corpus_test.go
       - names_test.go
       - listings_test.go
       - "rust/crates/hypercase-selftest/tests/corpus/*.rs"
     consult:
-      - "the other language's registration of the suite, which must describe it, its outputs and its corpus type alike"
+      - "the other language's registration of the suite, which must describe it, its outputs and its format alike"
       - "the archives of testdata/names/ and testdata/listings/, which people write, and the files each language's update writes for their hypercases, under names/ and listings/ in testdata/hypercase/go/~/ and testdata/hypercase/rust/rust~crates~hypercase-selftest/"
 
   langs-comparison:

@@ -6,16 +6,16 @@
 use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
+use hypercase::decl::{FormatType, FormatView, Inputs, Output, Format};
 use hypercase::{Morphism, T};
 
 use crate::project::{circular, dangling, malformed};
 
 // doc:begin types
-pub struct Sheet(CorpusView); // in/sheet/A1, in/sheet/B1, …
+pub struct Sheet(FormatView); // in/sheet/A1, in/sheet/B1, …
 
-impl CorpusType for Sheet {
-    fn from_view(view: CorpusView) -> Sheet {
+impl FormatType for Sheet {
+    fn from_view(view: FormatView) -> Sheet {
         Sheet(view)
     }
 
@@ -24,8 +24,8 @@ impl CorpusType for Sheet {
     }
 }
 
-pub fn sheet_type() -> Type<Sheet> {
-    Type {
+pub fn sheet_format() -> Format<Sheet> {
+    Format {
         dir: Name::new("sheet"), // testdata/sheet/*.txtar
         description:
             "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula."

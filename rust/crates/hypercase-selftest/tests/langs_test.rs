@@ -18,7 +18,7 @@ mod common;
 use common::*;
 use hypercase::archive::{IN, InputId, InputKind, Member, OUT, Section, TestId, VIA, parse_member};
 use hypercase::internal::gittest;
-use hypercase::internal::registry::{self, Path, Registry, Type, TypeName, Update};
+use hypercase::internal::registry::{self, Format, Path, Registry, TypeName, Update};
 use hypercase::internal::report::{ViewOptions, build_view};
 use hypercase::internal::root::{RepoDir, parse_package};
 use hypercase::toolchain::{LANG, TEST_COMMAND, TEST_FILES};
@@ -326,16 +326,16 @@ fn test_langs_one_directory() {
         s.passes(&r);
         s.write(
             &registry_of(OTHER_LANG, "r"),
-            format!("{{\n  \"format\": {}\n}}\n", registry::FORMAT + 1).as_bytes(),
+            format!("{{\n  \"version\": {}\n}}\n", registry::VERSION + 1).as_bytes(),
             "a registry of the other language's harness in r, from a later hypercase",
         );
         let r = s.run("r", "raw-pkg-b", false, &[]);
         s.fails(
             &r,
             &[&format!(
-                "testdata/hypercase/go/r/registry.json can't be read: it holds format {}, and this hypercase reads format {}.\nRun the update of the go package in r to write it.",
-                registry::FORMAT + 1,
-                registry::FORMAT
+                "testdata/hypercase/go/r/registry.json can't be read: it records version {}, and this hypercase reads version {}.\nRun the update of the go package in r to write it.",
+                registry::VERSION + 1,
+                registry::VERSION
             )],
         );
         s.write(
@@ -346,14 +346,14 @@ fn test_langs_one_directory() {
         let r = s.run("r", "raw-pkg-b", false, &[]);
         s.fails(
             &r,
-            &["testdata/hypercase/go/r/registry.json can't be read: it is not a registry: it holds no format version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete its harness directory, testdata/hypercase/go/r/."],
+            &["testdata/hypercase/go/r/registry.json can't be read: it is not a registry: it records no version, so the run can't tell what corpus root it names, or the update that writes it.\nFix the file, or delete its harness directory, testdata/hypercase/go/r/."],
         );
         s.remove(&rust_registry("r"), "remove r's registry");
         let r = s.run("r", "raw-pkg-b", true, &[]);
         s.contains(
             &r,
             &[&update_refusal(&[
-                "  testdata/hypercase/go/r/registry.json: it is not a registry: it holds no format version",
+                "  testdata/hypercase/go/r/registry.json: it is not a registry: it records no version",
             ])],
         );
         assert!(
@@ -522,7 +522,7 @@ fn test_langs_apart() {
             spelling: "hypercase_test.Script".to_owned(),
             path: "github.com/sdboyer/hypercase_test.Script".to_owned(),
         };
-        g.types = vec![Type {
+        g.formats = vec![Format {
             dir: "script".to_owned(),
             description: "Scripts.".to_owned(),
             r#type: script.clone(),
@@ -532,7 +532,7 @@ fn test_langs_apart() {
         s.write(
             &registry_of(OTHER_LANG, "go"),
             &g.marshal(),
-            "the other language's registry, whose suite consumes the corpus type of script, where Rust's suite reads its raw input views",
+            "the other language's registry, whose suite consumes the format of script, where Rust's suite reads its raw input views",
         );
         let r = s.run("rust", "apart-rust", false, &[]);
         s.fails(

@@ -26,17 +26,17 @@ use crate::run::{
 };
 use crate::stages::CorpusPlan;
 use crate::subtree::{shown, shown_problems};
-use crate::suite::{RegisteredType, Ty, own_gaps, test_id};
+use crate::suite::{RegisteredFormat, Ty, own_gaps, test_id};
 use crate::toolchain::LANG;
 
-/// One of a registered corpus type's perturbations, or one given to
+/// One of a registered format's perturbations, or one given to
 /// [`own`](crate::own). Go: perturbation.
 pub(crate) struct Perturbation {
     pub(crate) name: String,
     pub(crate) description: String,
     pub(crate) gives: Vec<Flaw>,
     pub(crate) keeps: Vec<Flaw>,
-    /// The corpus type it is of.
+    /// The format it is of.
     pub(crate) go_type: Ty,
     pub(crate) probe: Option<erase::ProbeFn>,
     pub(crate) generate: Option<erase::GenerateFn>,
@@ -72,22 +72,22 @@ impl Perturbation {
     }
 }
 
-/// Refuses a corpus type's perturbations that break a rule of their own, as
+/// Refuses a format's perturbations that break a rule of their own, as
 /// the type is registered. A perturbation's name is a Name, so Go's refusal of
 /// it doesn't arise; a perturbation with the zero Jenny has no Jenny.
-pub(crate) fn check_perturbations(t: &RegisteredType) {
+pub(crate) fn check_perturbations(t: &RegisteredFormat) {
     for (i, tr) in t.perturbations.iter().enumerate() {
         for o in &t.perturbations[..i] {
             if o.name == tr.name {
                 refuse(&format!(
-                    "the corpus type {} lists two perturbations named {}. Perturbation names are unique per corpus type; rename one.",
+                    "the format {} lists two perturbations named {}. Perturbation names are unique per format; rename one.",
                     t.go_type, tr.name
                 ));
             }
         }
         if tr.generate.is_none() {
             refuse(&format!(
-                "the perturbation {}, of the corpus type {}, has no Jenny. Give it the jenny that makes its variant's input view from the base's.",
+                "the perturbation {}, of the format {}, has no Jenny. Give it the jenny that makes its variant's input view from the base's.",
                 tr.name, t.go_type
             ));
         }
@@ -107,7 +107,7 @@ pub(crate) fn check_perturbations(t: &RegisteredType) {
 }
 
 impl Registrations {
-    /// Registers a perturbation the package owns. Whether a corpus type the
+    /// Registers a perturbation the package owns. Whether a format the
     /// package registers lists it waits until the registration is complete.
     pub(crate) fn own_perturbation(&mut self, tr: Arc<Perturbation>) {
         for o in &self.owned_perturbations {
@@ -124,8 +124,8 @@ impl Registrations {
 
 impl Runner {
     /// Checks what relates a perturbation to the rest of the registration,
-    /// once it is complete: each perturbation the package owns is one a corpus
-    /// type it registers lists, and each flaw a perturbation gives or
+    /// once it is complete: each perturbation the package owns is one a format
+    /// it registers lists, and each flaw a perturbation gives or
     /// keeps is registered. It records which of the types' perturbations the
     /// package owns. Go: checkPerturbationRelations.
     pub(crate) fn check_perturbation_relations(
@@ -136,9 +136,9 @@ impl Runner {
         let mut ok = true;
         self.owned.clear();
         for o in owned {
-            let Some(ct) = self.types.iter().rev().find(|c| c.go_type == o.go_type) else {
+            let Some(ct) = self.formats.iter().rev().find(|c| c.go_type == o.go_type) else {
                 t.error(format_args!(
-                    "the package owns the perturbation {}, of the corpus type {}, and registers no such corpus type.\nRegister the corpus type, which lists the perturbation in its Perturbations.",
+                    "the package owns the perturbation {}, of the format {}, and registers no such format.\nRegister the format, which lists the perturbation in its Perturbations.",
                     o.name, o.go_type
                 ));
                 ok = false;
@@ -147,14 +147,14 @@ impl Runner {
             match ct.perturbations.iter().find(|tr| tr.name == o.name) {
                 None => {
                     t.error(format_args!(
-                        "the package owns the perturbation {}, and the corpus type {} lists no perturbation of that name.\nList the perturbation in the type's Perturbations, or remove it from hypercase.Own.",
+                        "the package owns the perturbation {}, and the format {} lists no perturbation of that name.\nList the perturbation in the format's Perturbations, or remove it from hypercase.Own.",
                         o.name, ct.go_type
                     ));
                     ok = false;
                 }
                 Some(tr) if !tr.same_declaration(o) => {
                     t.error(format_args!(
-                        "the package owns a perturbation named {} that differs from the one the corpus type {} lists.\nOwn the declaration the type lists: declare the perturbation once, and use that declaration in both places.",
+                        "the package owns a perturbation named {} that differs from the one the format {} lists.\nOwn the declaration the format lists: declare the perturbation once, and use that declaration in both places.",
                         o.name, ct.go_type
                     ));
                     ok = false;
@@ -164,10 +164,10 @@ impl Runner {
                 }
             }
         }
-        for ct in &self.types {
+        for ct in &self.formats {
             for tr in &ct.perturbations {
                 let what = format!(
-                    "the perturbation {}, of the corpus type {},",
+                    "the perturbation {}, of the format {},",
                     tr.name, ct.go_type
                 );
                 ok = check_registered(
@@ -302,7 +302,7 @@ impl Perturbation {
 
 impl Runner {
     /// Plans an archive's variants: its hand-written ones, in the order
-    /// written, then one per perturbation of its corpus type, by name. Each
+    /// written, then one per perturbation of its format, by name. Each
     /// perturbation runs here, on the base's input view, since whether its
     /// variant has hypercases sets the count of each suite's hypercases, which
     /// doesn't depend on the harness's filter. Go: planVariants, and the

@@ -7,17 +7,17 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use hypercase::archive::{Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Type};
+use hypercase::decl::{FormatType, FormatView, Inputs, Output, Format};
 use hypercase::{FileMorphism, T};
 use jenny::Files;
 
 // Wrapping the input view in distinct types lets hypercase wire morphisms
 // to tests.
-pub struct Sheet(CorpusView);
-pub struct Cells(CorpusView);
+pub struct Sheet(FormatView);
+pub struct Cells(FormatView);
 
-impl CorpusType for Sheet {
-    fn from_view(view: CorpusView) -> Sheet {
+impl FormatType for Sheet {
+    fn from_view(view: FormatView) -> Sheet {
         Sheet(view)
     }
 
@@ -26,8 +26,8 @@ impl CorpusType for Sheet {
     }
 }
 
-impl CorpusType for Cells {
-    fn from_view(view: CorpusView) -> Cells {
+impl FormatType for Cells {
+    fn from_view(view: FormatView) -> Cells {
         Cells(view)
     }
 
@@ -36,16 +36,16 @@ impl CorpusType for Cells {
     }
 }
 
-pub fn sheet_type() -> Type<Sheet> {
-    Type {
+pub fn sheet_format() -> Format<Sheet> {
+    Format {
         dir: Name::new("sheet"),
         description: "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.".to_owned(),
         perturbations: Vec::new(),
     }
 }
 
-pub fn cells_type() -> Type<Cells> {
-    Type {
+pub fn cells_format() -> Format<Cells> {
+    Format {
         dir: Name::new("cells"),
         description: "Parsed spreadsheet cells, one file per cell under cells/.".to_owned(),
         perturbations: Vec::new(),

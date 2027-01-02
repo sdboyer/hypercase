@@ -272,7 +272,7 @@ fn test_root_check_morphism_used_untested() {
             "remove the outcomes of the root package's morphisms, which it owns no longer",
             drop_sections("out/"),
         );
-        // The root package registers no corpus type, and b uses parse, which
+        // The root package registers no format, and b uses parse, which
         // no package owns.
         let r = s.update("root-only", &[]);
         s.passes(&r);
@@ -493,23 +493,23 @@ fn test_root_check_morphism_suite_name_many() {
 /// Go: staleRegistry, step5_rootcheck_test.go's.
 const STALE_REGISTRY: &str = " If they register one declaration already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace at the repository's top.";
 
-/// Two corpus types of one directory under one corpus root are registries
+/// Two formats of one directory under one corpus root are registries
 /// that disagree, which fails the run. Once the package of one loses its
 /// tests, the run refuses its registry, and says nothing of the types.
 /// Under two roots, neither refuses: once b runs over the corpus root
 /// other, its update rewrites its one registry to name other, and leaves
 /// none that names the workspace-root corpus, so the disagreement ends.
 #[test]
-fn test_root_check_corpus_types() {
-    run("TestRootCheckCorpusTypes", || {
-        let mut s = sandbox("TestRootCheckCorpusTypes", "shared-ladder");
+fn test_root_check_formats() {
+    run("TestRootCheckFormats", || {
+        let mut s = sandbox("TestRootCheckFormats", "shared-ladder");
         let r = s.update("ladder-a", &[]);
         s.passes(&r);
         let r = s.run("b", "ladder-b-grid", true, &[]);
         s.passes(&r);
         let two_types = disagree(
             &format!(
-                "the corpus directory script has two different corpus types:\n  . in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in rust: {GRID_SPELLING} ({GRID_TYPE}): \"A grid, in the script directory.\"\nAn archive's directory gives its type."
+                "the corpus directory script has two different formats:\n  . in rust: {SCRIPT_SPELLING} ({SCRIPT_TYPE}): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in rust: {GRID_SPELLING} ({GRID_TYPE}): \"A grid, in the script directory.\"\nAn archive's directory gives its type."
             ),
             &format!(
                 "Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
@@ -523,7 +523,7 @@ fn test_root_check_corpus_types() {
             &r,
             &[&untested_refusal("testdata/hypercase/rust/b/registry.json")],
         );
-        s.lacks(&r, &["two different corpus types"]);
+        s.lacks(&r, &["two different formats"]);
         s.write_package_tests("b", "restore b's tests");
         std::fs::create_dir(s.path("other"))
             .unwrap_or_else(|e| panic!("making the directory other: {e}"));
@@ -532,7 +532,7 @@ fn test_root_check_corpus_types() {
         s.names_root("testdata/hypercase/rust/b/registry.json", "other");
         s.none_match("/rust/b/script/x.hypercase/", "b runs over no archive x now");
         let r = s.normal("ladder-a", &[]);
-        s.lacks(&r, &["two different corpus types"]);
+        s.lacks(&r, &["two different formats"]);
         s.done();
     });
 }

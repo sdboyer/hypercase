@@ -372,7 +372,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "step05-format"
+name = "step05-print"
 version = "0.0.0"
 dependencies = [
  "hypercase",
@@ -399,7 +399,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "step06-format"
+name = "step06-print"
 version = "0.0.0"
 dependencies = [
  "hypercase",
@@ -426,7 +426,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "step07-format"
+name = "step07-print"
 version = "0.0.0"
 dependencies = [
  "hypercase",
@@ -453,7 +453,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "step08-format"
+name = "step08-print"
 version = "0.0.0"
 dependencies = [
  "hypercase",
@@ -481,7 +481,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "step09-format"
+name = "step09-print"
 version = "0.0.0"
 dependencies = [
  "hypercase",
@@ -509,7 +509,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "step10-format"
+name = "step10-print"
 version = "0.0.0"
 dependencies = [
  "hypercase",
@@ -537,7 +537,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "step11-format"
+name = "step11-print"
 version = "0.0.0"
 dependencies = [
  "hypercase",
@@ -565,7 +565,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "step12-format"
+name = "step12-print"
 version = "0.0.0"
 dependencies = [
  "hypercase",

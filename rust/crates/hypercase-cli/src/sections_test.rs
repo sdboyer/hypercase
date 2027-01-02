@@ -12,7 +12,7 @@ use hypercase::archive::{self, Section};
 use hypercase::internal::conflict;
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{
-    self, Flaw, INPUTS_NONE, Output as Declared, Path, Perturbation, Registry, Suite, Type,
+    self, Flaw, Format, INPUTS_NONE, Output as Declared, Path, Perturbation, Registry, Suite,
     TypeName, Update,
 };
 use hypercase::internal::root::top_dir;
@@ -90,7 +90,7 @@ fn sections_files() -> BTreeMap<String, String> {
             name: "circular".to_owned(),
             description: "A loop.".to_owned(),
         }],
-        types: vec![Type {
+        formats: vec![Format {
             dir: "sheet".to_owned(),
             description: SHEET_DESC.to_owned(),
             r#type: m_sheet(),
@@ -119,11 +119,11 @@ fn sections_files() -> BTreeMap<String, String> {
             command: format!("M_UPDATE_GOLDEN=1 {}", TEST_COMMAND.rust),
         },
         root_package: true,
-        types: vec![Type {
+        formats: vec![Format {
             dir: "sheet".to_owned(),
             description: SHEET_DESC.to_owned(),
             r#type: rust_type.clone(),
-            ..Type::default()
+            ..Format::default()
         }],
         suites: vec![evaluate(rust_type)],
         ..Registry::default()
@@ -407,21 +407,21 @@ fn test_sections_refuses() {
         Case {
             files: vec![("testdata/notes/loop.txtar".to_owned(), SECTIONS_ARCHIVE.to_owned())],
             code: 1,
-            want: "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
+            want: "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
             ..usage("a corpus no registry declares", &["sections", "testdata/notes/loop.txtar"], "")
         },
         Case {
             files: vec![("testdata/notes/loop.txtar".to_owned(), SECTIONS_ARCHIVE.to_owned())],
             dir: "testdata/sheet",
             code: 1,
-            want: "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of ../notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
+            want: "hypercase sections: no registry of the corpus root . declares the directory testdata/notes/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of ../notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.\n".to_owned(),
             ..usage("a corpus no registry declares, read from below the corpus root", &["sections", "../notes/loop.txtar"], "")
         },
         Case {
-            files: vec![(format!("{}/sheet/loop.hypercase/out/format/outcome", registry::dir_of(LANG.go, &dir_at("."))), "passed\n".to_owned())],
+            files: vec![(format!("{}/sheet/loop.hypercase/out/print/outcome", registry::dir_of(LANG.go, &dir_at("."))), "passed\n".to_owned())],
             dir: "testdata/sheet",
             code: 1,
-            want: "hypercase sections: ../hypercase/go/_top/sheet/loop.hypercase/out/format/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n".to_owned(),
+            want: "hypercase sections: ../hypercase/go/_top/sheet/loop.hypercase/out/print/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.\n".to_owned(),
             ..usage("a member no update writes", &["sections", "loop.txtar"], "")
         },
         Case {
@@ -488,11 +488,11 @@ fn paths_files(corpus: &str) -> BTreeMap<String, String> {
     let reg = Registry {
         update: m_update(),
         root_package: true,
-        types: vec![Type {
+        formats: vec![Format {
             dir: "sheet".to_owned(),
             description: "A spreadsheet.".to_owned(),
             r#type: m_sheet(),
-            ..Type::default()
+            ..Format::default()
         }],
         ..Registry::default()
     };
@@ -749,7 +749,7 @@ fn test_readers_on_paths() {
                     let (mut want, mut not_exist) = (c.want.clone(), c.not_exist);
                     let lock = declared && !c.before;
                     if !declared && !c.before {
-                        want = "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.".to_owned();
+                        want = "no registry of the corpus root corp declares the directory testdata/notes/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.".to_owned();
                         not_exist = false;
                     }
                     let want = want.replace("$C", corpus).replace("$P", &p);

@@ -1,11 +1,11 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on both
@@ -15,20 +15,20 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         resolve ran on fine
         evaluate's probe ran
         evaluate ran on fine
-        format's probe ran
-        format ran on fine
+        print's probe ran
+        print ran on fine
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- PASS: TestCorpus
@@ -36,32 +36,32 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- PASS: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
-            --- PASS: TestCorpus/script/fine/format
             --- PASS: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/print
             --- PASS: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 PASS
 $ cat testdata/script/fine.txtar
@@ -72,10 +72,10 @@ calc 1
 yes
 -- in/evaluate/out/values.txt --
 evaluate 1
--- in/format/out/values.txt --
-format 1
 -- in/parse/archive --
 yes
+-- in/print/out/values.txt --
+print 1
 $ cat testdata/hypercase/go/_top/script/fine.hypercase/out/calc/inputs
 values.txt
   in/calc/out/values.txt
@@ -94,16 +94,6 @@ $ cat testdata/hypercase/go/_top/script/fine.hypercase/out/evaluate/outcome
 passed
 $ cat testdata/hypercase/go/_top/script/fine.hypercase/out/evaluate/values.txt
 evaluate 1
-$ cat testdata/hypercase/go/_top/script/fine.hypercase/out/format/inputs
-trail.txt
-values.txt
-  in/format/out/values.txt
-$ cat testdata/hypercase/go/_top/script/fine.hypercase/out/format/outcome
-passed
-$ cat testdata/hypercase/go/_top/script/fine.hypercase/out/format/trail.txt
-parse
-$ cat testdata/hypercase/go/_top/script/fine.hypercase/out/format/values.txt
-format 1
 $ cat testdata/hypercase/go/_top/script/fine.hypercase/out/parse/inputs
 stderr.txt
   all inputs
@@ -111,6 +101,16 @@ $ cat testdata/hypercase/go/_top/script/fine.hypercase/out/parse/outcome
 passed
 $ cat testdata/hypercase/go/_top/script/fine.hypercase/out/parse/stderr.txt
 archive: fine
+$ cat testdata/hypercase/go/_top/script/fine.hypercase/out/print/inputs
+trail.txt
+values.txt
+  in/print/out/values.txt
+$ cat testdata/hypercase/go/_top/script/fine.hypercase/out/print/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/fine.hypercase/out/print/trail.txt
+parse
+$ cat testdata/hypercase/go/_top/script/fine.hypercase/out/print/values.txt
+print 1
 $ cat testdata/hypercase/go/_top/script/fine.hypercase/out/resolve/inputs
 $ cat testdata/hypercase/go/_top/script/fine.hypercase/out/resolve/outcome
 passed
@@ -133,8 +133,6 @@ passed
 reads malformed
 $ cat testdata/hypercase/go/_top/script/stray.hypercase/out/evaluate/outcome
 stopped parse
-$ cat testdata/hypercase/go/_top/script/stray.hypercase/out/format/outcome
-stopped parse
 $ cat testdata/hypercase/go/_top/script/stray.hypercase/out/parse/error.txt
 D1: not a number or a formula: "total"
 $ cat testdata/hypercase/go/_top/script/stray.hypercase/out/parse/inputs
@@ -142,14 +140,16 @@ error.txt
 $ cat testdata/hypercase/go/_top/script/stray.hypercase/out/parse/outcome
 passed
 reads malformed
+$ cat testdata/hypercase/go/_top/script/stray.hypercase/out/print/outcome
+stopped parse
 $ cat testdata/hypercase/go/_top/script/stray.hypercase/out/resolve/outcome
 stopped parse
 $ cat testdata/script/loop.txtar
-resolve errs on the script, which states circular. format reads the parsed script, and runs.
+resolve errs on the script, which states circular. print reads the parsed script, and runs.
 -- in/resolve/error --
 A1 -> A1: cycle
--- in/format/out/values.txt --
-format 2
+-- in/print/out/values.txt --
+print 2
 -- flaws --
 circular
 $ cat testdata/hypercase/go/_top/script/loop.hypercase/out/calc/inputs
@@ -157,19 +157,19 @@ $ cat testdata/hypercase/go/_top/script/loop.hypercase/out/calc/outcome
 passed
 $ cat testdata/hypercase/go/_top/script/loop.hypercase/out/evaluate/outcome
 stopped resolve
-$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/format/inputs
-trail.txt
-values.txt
-  in/format/out/values.txt
-$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/format/outcome
-passed
-$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/format/trail.txt
-parse
-$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/format/values.txt
-format 2
 $ cat testdata/hypercase/go/_top/script/loop.hypercase/out/parse/inputs
 $ cat testdata/hypercase/go/_top/script/loop.hypercase/out/parse/outcome
 passed
+$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/print/inputs
+trail.txt
+values.txt
+  in/print/out/values.txt
+$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/print/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/print/trail.txt
+parse
+$ cat testdata/hypercase/go/_top/script/loop.hypercase/out/print/values.txt
+print 2
 $ cat testdata/hypercase/go/_top/script/loop.hypercase/out/resolve/error.txt
 A1 -> A1: cycle
 $ cat testdata/hypercase/go/_top/script/loop.hypercase/out/resolve/inputs
@@ -197,8 +197,6 @@ passed
 reads malformed
 $ cat testdata/hypercase/go/_top/script/both.hypercase/out/evaluate/outcome
 stopped parse
-$ cat testdata/hypercase/go/_top/script/both.hypercase/out/format/outcome
-stopped parse
 $ cat testdata/hypercase/go/_top/script/both.hypercase/out/parse/error.txt
 D1: not a number
 $ cat testdata/hypercase/go/_top/script/both.hypercase/out/parse/inputs
@@ -206,6 +204,8 @@ error.txt
 $ cat testdata/hypercase/go/_top/script/both.hypercase/out/parse/outcome
 passed
 reads malformed
+$ cat testdata/hypercase/go/_top/script/both.hypercase/out/print/outcome
+stopped parse
 $ cat testdata/hypercase/go/_top/script/both.hypercase/out/resolve/outcome
 stopped parse
 $ cat testdata/script/noisy.txtar
@@ -218,12 +218,6 @@ passed
 $ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/evaluate/inputs
 $ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/evaluate/outcome
 passed
-$ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/format/inputs
-trail.txt
-$ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/format/outcome
-passed
-$ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/format/trail.txt
-parse
 $ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/parse/inputs
 stderr.txt
   all inputs
@@ -231,16 +225,22 @@ $ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/parse/outcome
 passed
 $ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/parse/stderr.txt
 parse: a warning
+$ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/print/inputs
+trail.txt
+$ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/print/outcome
+passed
+$ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/print/trail.txt
+parse
 $ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/resolve/inputs
 $ cat testdata/hypercase/go/_top/script/noisy.hypercase/out/resolve/outcome
 passed
 $ go test  # ladder
     script/both: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
     script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: the input stopped at parse, on format's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: the input stopped at parse, on print's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
@@ -250,20 +250,20 @@ $ go test  # ladder
         resolve ran on fine
         evaluate's probe ran
         evaluate ran on fine
-        format's probe ran
-        format ran on fine
+        print's probe ran
+        print ran on fine
         calc ran on loop
         parse ran on loop
         resolve ran on loop
-        format's probe ran
-        format ran on loop
+        print's probe ran
+        print ran on loop
         calc ran on noisy
         parse ran on noisy
         resolve ran on noisy
         evaluate's probe ran
         evaluate ran on noisy
-        format's probe ran
-        format ran on noisy
+        print's probe ran
+        print ran on noisy
         calc ran on stray
         parse ran on stray
 --- PASS: TestCorpus
@@ -271,31 +271,31 @@ $ go test  # ladder
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
-            --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/print
             --- SKIP: TestCorpus/script/both/resolve
         --- PASS: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
-            --- PASS: TestCorpus/script/fine/format
             --- PASS: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/print
             --- PASS: TestCorpus/script/fine/resolve
         --- PASS: TestCorpus/script/loop
             --- PASS: TestCorpus/script/loop/calc
             --- SKIP: TestCorpus/script/loop/evaluate
-            --- PASS: TestCorpus/script/loop/format
             --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/print
             --- PASS: TestCorpus/script/loop/resolve
         --- PASS: TestCorpus/script/noisy
             --- PASS: TestCorpus/script/noisy/calc
             --- PASS: TestCorpus/script/noisy/evaluate
-            --- PASS: TestCorpus/script/noisy/format
             --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/print
             --- PASS: TestCorpus/script/noisy/resolve
         --- PASS: TestCorpus/script/stray
             --- PASS: TestCorpus/script/stray/calc
             --- SKIP: TestCorpus/script/stray/evaluate
-            --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/print
             --- SKIP: TestCorpus/script/stray/resolve
 PASS

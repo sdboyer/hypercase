@@ -9,36 +9,36 @@
 //! hand-written variant doubled, which import makes a script of, and a
 //! script, plain, with the hand-written variant more.
 
-use hypercase::decl::Type;
+use hypercase::decl::Format;
 use hypercase::{Item, Owned, RegisterOption, Registration, Used, root, root_package, r#use};
 
 use super::chain::{
-    Export, chain, chain_flaws, export_check, export_type, import_morphism, list, louder,
-    plain_export_type,
+    Export, chain, chain_flaws, export_check, export_format, import_morphism, list, louder,
+    plain_export_format,
 };
 use super::morphisms::{evaluate, parse, resolve};
 use super::outcomes::hypercases_check;
-use super::{Registered, echo, project, script_type};
+use super::{Registered, echo, project, script_format};
 
 /// The strip self-tests' declaration sets, by name. Go:
 /// stripRegistrations.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("strip-a", || {
-        chain(project(), [export_type().into(), owned_a().into()])
+        chain(project(), [export_format().into(), owned_a().into()])
     }),
     ("strip-b", || {
         strip_b(
-            export_type(),
+            export_format(),
             crate::own![evaluate(), list(), louder(), export_check()],
         )
     }),
     // louder dropped from the export type, as both packages register it.
     ("strip-a-plain", || {
-        chain(project(), [plain_export_type().into(), owned_a().into()])
+        chain(project(), [plain_export_format().into(), owned_a().into()])
     }),
     ("strip-b-plain", || {
         strip_b(
-            plain_export_type(),
+            plain_export_format(),
             crate::own![evaluate(), list(), export_check()],
         )
     }),
@@ -49,7 +49,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root("testdata/inner"),
             root_package(),
-            script_type(),
+            script_format(),
             crate::own![echo()],
         ]
     }),
@@ -68,12 +68,12 @@ fn owned_a() -> RegisterOption {
 
 /// Registers ./b of the fixture strip, with the export type `export` and
 /// the tests it owns. Go: stripB.
-pub(super) fn strip_b(export: Type<Export>, owned: RegisterOption) -> Registration {
+pub(super) fn strip_b(export: Format<Export>, owned: RegisterOption) -> Registration {
     let mut r = Registration::new();
     r.register(
         [
             Item::from(project()),
-            script_type().into(),
+            script_format().into(),
             export.into(),
             r#use([
                 Used::from(import_morphism()),

@@ -114,7 +114,7 @@ func TestChain(t *testing.T) {
 	s.hasSections("testdata/hypercase/go/_top/registry.json", map[string]string{})
 	reg := string(s.read("testdata/hypercase/go/_top/registry.json"))
 	for _, want := range []string{
-		fmt.Sprintf(`"format": %d,`, registry.Format),
+		fmt.Sprintf(`"version": %d,`, registry.Version),
 		"\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": {\n        \"spelling\": \"hypercase_test.Export\",\n        \"path\": \"github.com/sdboyer/hypercase_test.Export\"\n      },\n      \"product\": {\n        \"spelling\": \"hypercase_test.Script\",\n        \"path\": \"github.com/sdboyer/hypercase_test.Script\"\n      },\n      \"owned\": true,\n      \"file\": true,",
 		"\"productFiles\": [\n        {\n          \"pattern\": \"evaluate/*\",",
 		"\"name\": \"parse\",\n      \"description\": \"Parses the script, as its parse/ tree says.\",\n      \"input\": {\n        \"spelling\": \"hypercase_test.Script\",\n        \"path\": \"github.com/sdboyer/hypercase_test.Script\"\n      },\n      \"product\": {\n        \"spelling\": \"*hypercase_test.Parsed\",\n        \"path\": \"*github.com/sdboyer/hypercase_test.Parsed\"\n      },\n      \"owned\": true,\n      \"file\": false,",
@@ -1110,14 +1110,14 @@ func TestChainKnownGapUnwritable(t *testing.T) {
 	s.done()
 }
 
-// TestChainTwoPaths: from a corpus type, a path through a file morphism
+// TestChainTwoPaths: from a format, a path through a file morphism
 // counts, so a second path to a type a test consumes fails the run
 // before any hypercase runs.
 func TestChainTwoPaths(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	r := s.normal("chain-two-paths")
-	s.fails(r, "from the corpus type hypercase_test.Export, of testdata/export/, *hypercase_test.Parsed, which the suite format consumes, is reached by 2 paths:\n  hypercase_test.Export → import → hypercase_test.Script → parse → *hypercase_test.Parsed\n  hypercase_test.Export → import-parse → *hypercase_test.Parsed",
+	s.fails(r, "from the format hypercase_test.Export, of testdata/export/, *hypercase_test.Parsed, which the suite print consumes, is reached by 2 paths:\n  hypercase_test.Export → import → hypercase_test.Script → parse → *hypercase_test.Parsed\n  hypercase_test.Export → import-parse → *hypercase_test.Parsed",
 		"No test runs until each type a test consumes is reached by one path.")
 	s.lacks(r, "--- PASS: TestCorpus/", "--- FAIL: TestCorpus/export/")
 	s.done()
@@ -1286,7 +1286,8 @@ func TestChainCheck(t *testing.T) {
 }
 
 // TestChainCheckPaths: a hypercase's path runs through a file morphism whose
-// product is another corpus type, on to the hypercase's own corpus type: an
+// product is another format's type, on to the type of the hypercase's own
+// format: an
 // export's hypercase of evaluate is built through resolve, parse and import, and
 // a script's, of the type import makes, through resolve and parse. Past two
 // file morphisms, the path runs through both. The registry records each
@@ -1465,7 +1466,7 @@ func TestChainSharedCheckPaths(t *testing.T) {
 // through, as the paths check finds, and the root-package check fails once
 // for each morphism. Applying the first way each failure states, . running
 // the morphism over export by ./b's path, makes every run pass: .
-// registers export's corpus type and uses import. A registry edited by hand
+// registers export's format and uses import. A registry edited by hand
 // back to the conflict brings the failures back, and the update, which they
 // name where a registry is stale, ends them.
 func TestChainRootCheckUsedPath(t *testing.T) {
@@ -2041,12 +2042,12 @@ func TestFileMorphismUncalled(t *testing.T) {
 
 // TestFileMorphismRefusals: a file morphism has a Run, and declares its
 // product's files, each in a tree other than params. A value morphism's
-// product isn't shaped as a corpus type.
+// product isn't shaped as a format's type.
 func TestFileMorphismRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	for _, tt := range []struct{ reg, want string }{
-		{"file-value-morphism", "panic: hypercase: the morphism import is a hypercase.Morphism, and its product, hypercase_test.Script, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
+		{"file-value-morphism", "panic: hypercase: the morphism import is a hypercase.Morphism, and its product, hypercase_test.Script, is shaped as a format's type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
 		{"file-no-run", "panic: hypercase: the file morphism import has no Run. Give it the function that makes its product's files."},
 		{"file-no-product", "panic: hypercase: the file morphism import declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs."},
 		{"file-product-flat", `panic: hypercase: the morphism import declares a product file with the pattern "*", which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.`},
@@ -2057,7 +2058,7 @@ func TestFileMorphismRefusals(t *testing.T) {
 		s.fails(r, tt.want)
 		s.lacks(r, "--- ")
 	}
-	s.fails(s.normal("file-unregistered"), "the file morphism import's product, hypercase_test.Script, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the morphism's product is.")
+	s.fails(s.normal("file-unregistered"), "the file morphism import's product, hypercase_test.Script, is the type of a format the package doesn't register.\nRegister the format, whose input view the morphism's product is.")
 	s.fails(s.normal("file-product-nodesc"), "the morphism import declares the product file parse/* with no description.\nAdd one: it says what the files hold, in prose.")
 	s.done()
 }

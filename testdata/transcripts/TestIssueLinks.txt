@@ -7,7 +7,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-links
 PASS
 $ cat testdata/hypercase/go/_top/registry.json
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -31,7 +31,7 @@ $ cat testdata/hypercase/go/_top/registry.json
   ],
   "flaws": [],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
@@ -127,7 +127,7 @@ $ go test  # echo
         +   "issueLinks": [],
             "flaws": [],
             "properties": [],
-            "types": [
+            "formats": [
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

@@ -11,16 +11,16 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # corp-a
 PASS
 $ rm corp/testdata/script/again.txtar  # delete the second archive
 $ edit testdata/hypercase/go/_top/script/twice.hypercase/out/gone/outcome  # a dropped test's outcome
-$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/out/echo/outcome  # the outcome of a perturbation no corpus type lists
+$ edit testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/out/echo/outcome  # the outcome of a perturbation no format lists
 $ edit testdata/hypercase/go/_top/grid/x.hypercase/out/echo/outcome  # the outcome of a corpus no type is of
 $ go test  # corp-a
-    testdata/hypercase/go/_top/grid/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of corp/testdata/grid/.
+    testdata/hypercase/go/_top/grid/ is left by an update, and no update of the package writes it any longer: the package registers no format of corp/testdata/grid/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/again.hypercase is left by an update, and no update of the package writes it any longer: corp/testdata/script/again.txtar is gone.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/twice.hypercase/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over corp/testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of corp/testdata/script/ lists no perturbation gone.
+    testdata/hypercase/go/_top/script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the format of corp/testdata/script/ lists no perturbation gone.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

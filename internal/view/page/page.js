@@ -417,7 +417,7 @@
   const noVariantN = (declined, missing, unrecorded) => [declined && `${declined} declined`, missing && `${missing} missing`, unrecorded && `${unrecorded} without a variant`].filter(Boolean).join(', ');
   // pathExtent is the extent of a row group's path axis: the most paths
   // any test group has from it, the number of path rows under each
-  // variant; 0 where no registry records paths, before format 7.
+  // variant; 0 where no registry records paths, before registry version 7.
   const pathExtent = g => Math.max(0, ...X.rows[g].reach.map(r => (r.paths || []).length));
   const sameMorphisms = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   const reached = (g, ci) => X.rows[g].reach[ci];
@@ -1839,7 +1839,7 @@
         declared && ['probe', probe],
         c.classifier && ['classifier', `${nm(c.classifier.name)} ${prose(text(c.classifier.description))}`],
         consumers.length && ['input for', consumers.map(nm).join(', ')],
-        ['variants', `1 ${fw('base', '', 'the test itself: no format records a mutant')}`],
+        ['variants', `1 ${fw('base', '', 'the test itself: no registry version records a mutant')}`],
       ]) +
       (declared ? `<h4>${fw('outputs')}</h4>${outs(c.outputs, '')}` : '') +
       (c.file ? `<h4>${fw('product')}</h4>${outs(c.productFiles, c.productDir)}` : '');

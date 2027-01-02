@@ -31,23 +31,23 @@ var rootPkg = hypercase.RootPackage()
 
 var own = hypercase.Own
 
-// The fixtures' corpus types.
+// The fixtures' formats.
 type (
 	// Script holds the archives of testdata/script/, trees of instructions
 	// that the fixtures' tests follow.
 	Script struct{ fs.FS }
-	// Other and Later are corpus types of other directories.
+	// Other and Later are the types of formats of other directories.
 	Other struct{ fs.FS }
 	Later struct{ fs.FS }
 )
 
 var (
-	scriptType = decl.Type[Script]{Dir: "script", Description: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."}
-	otherType  = decl.Type[Other]{Dir: "other", Description: "Trees of instructions, in another directory."}
-	laterType  = decl.Type[Later]{Dir: "later", Description: "Trees of instructions, in a directory with no archive yet."}
+	scriptFormat = decl.Format[Script]{Dir: "script", Description: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."}
+	otherFormat  = decl.Format[Other]{Dir: "other", Description: "Trees of instructions, in another directory."}
+	laterFormat  = decl.Format[Later]{Dir: "later", Description: "Trees of instructions, in a directory with no archive yet."}
 )
 
-// steered returns a suite its inputs steer, over a corpus type. Each file
+// steered returns a suite its inputs steer, over a format. Each file
 // under the input view's <tree>/ is an instruction:
 //
 //	<tree>/out/<path>      returned as the output <path>
@@ -619,115 +619,115 @@ var (
 
 // registrations are the fixtures' declaration sets, by name.
 var registrations = map[string]func(){
-	"echo":        func() { hypercase.Register(project, rootPkg, scriptType, own(echo)) },
-	"echo-nodesc": func() { hypercase.Register(project, rootPkg, scriptType, own(withDescription(echo, " \n"))) },
-	"bad-name":    func() { hypercase.Register(project, scriptType, own(withName(echo, "Echo"))) },
-	"two-names":   func() { hypercase.Register(project, scriptType, own(echo, echo)) },
-	"no-project":  func() { hypercase.Register(scriptType, own(echo)) },
+	"echo":        func() { hypercase.Register(project, rootPkg, scriptFormat, own(echo)) },
+	"echo-nodesc": func() { hypercase.Register(project, rootPkg, scriptFormat, own(withDescription(echo, " \n"))) },
+	"bad-name":    func() { hypercase.Register(project, scriptFormat, own(withName(echo, "Echo"))) },
+	"two-names":   func() { hypercase.Register(project, scriptFormat, own(echo, echo)) },
+	"no-project":  func() { hypercase.Register(scriptFormat, own(echo)) },
 	"no-run": func() {
-		hypercase.Register(project, scriptType, own(hypercase.Suite[Script]{Name: "echo", Description: "Runs nothing."}))
+		hypercase.Register(project, scriptFormat, own(hypercase.Suite[Script]{Name: "echo", Description: "Runs nothing."}))
 	},
 	"two-projects": func() {
-		hypercase.Register(project, scriptType, own(echo))
+		hypercase.Register(project, scriptFormat, own(echo))
 		hypercase.Register(project)
 	},
-	"late":    func() { hypercase.Register(project, rootPkg, scriptType, own(echo)) },
+	"late":    func() { hypercase.Register(project, rootPkg, scriptFormat, own(echo)) },
 	"unknown": func() { hypercase.Register(project, 42) },
 
 	"judged": func() {
-		hypercase.Register(project, rootPkg, circular, dangling, malformed, scriptType, own(withJudge(echo, circular, dangling)))
+		hypercase.Register(project, rootPkg, circular, dangling, malformed, scriptFormat, own(withJudge(echo, circular, dangling)))
 	},
 	// judged-circular is judged's echo before it reads dangling, with the
 	// same registry.
 	"judged-circular": func() {
-		hypercase.Register(project, rootPkg, circular, dangling, malformed, scriptType, own(withJudge(echo, circular)))
+		hypercase.Register(project, rootPkg, circular, dangling, malformed, scriptFormat, own(withJudge(echo, circular)))
 	},
-	"has-unregistered": func() { hypercase.Register(project, rootPkg, scriptType, own(withJudge(echo, circular))) },
+	"has-unregistered": func() { hypercase.Register(project, rootPkg, scriptFormat, own(withJudge(echo, circular))) },
 	"has-registered-later": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(withJudge(echo, circular, dangling)))
+		hypercase.Register(project, rootPkg, scriptFormat, own(withJudge(echo, circular, dangling)))
 		hypercase.Register(circular, dangling)
 	},
 	"has-other-description": func() {
-		hypercase.Register(project, rootPkg, loop, scriptType, own(withJudge(echo, circular)))
+		hypercase.Register(project, rootPkg, loop, scriptFormat, own(withJudge(echo, circular)))
 	},
 	"flaw-nodesc": func() {
 		p := decl.Flaw{Name: "circular"}
-		hypercase.Register(project, rootPkg, p, scriptType, own(withJudge(echo, p)))
+		hypercase.Register(project, rootPkg, p, scriptFormat, own(withJudge(echo, p)))
 	},
 	"two-flaws":     func() { hypercase.Register(project, circular, circular) },
 	"bad-flaw-name": func() { hypercase.Register(project, decl.Flaw{Name: "Circular", Description: "A loop."}) },
 
-	"echo-shout": func() { hypercase.Register(project, rootPkg, scriptType, own(echo, shout)) },
+	"echo-shout": func() { hypercase.Register(project, rootPkg, scriptFormat, own(echo, shout)) },
 	// echo-shout, with two corpus checks, registered out of name order.
 	"echo-shout-checks": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(echo, shout), steeredCheck("none", nil, nil), hypercasesCheck)
+		hypercase.Register(project, rootPkg, scriptFormat, own(echo, shout), steeredCheck("none", nil, nil), hypercasesCheck)
 	},
 	"two-corpora": func() {
-		hypercase.Register(project, rootPkg, scriptType, otherType, own(echo, steered[Other]("shout", "shout")))
+		hypercase.Register(project, rootPkg, scriptFormat, otherFormat, own(echo, steered[Other]("shout", "shout")))
 	},
 	"probe": func() {
-		hypercase.Register(project, rootPkg, circular, scriptType, own(withJudge(withProbe(echo), circular)))
+		hypercase.Register(project, rootPkg, circular, scriptFormat, own(withJudge(withProbe(echo), circular)))
 	},
 	"probe-none": func() {
-		hypercase.Register(project, rootPkg, circular, scriptType, own(withJudge(echo, circular)))
+		hypercase.Register(project, rootPkg, circular, scriptFormat, own(withJudge(echo, circular)))
 	},
 	"nested": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(withOutputs(echo, append(steeredOutputs("do"),
+		hypercase.Register(project, rootPkg, scriptFormat, own(withOutputs(echo, append(steeredOutputs("do"),
 			decl.Output{Pattern: "*/*", Description: "A file one directory down.", Inputs: steeredInputs("do")})...)))
 	},
 	// unwritable can make each of outputs()'s problems: a.txt matches two
 	// declarations, and its RenderError is steered.
 	"unwritable": func() {
-		hypercase.Register(projectRender, rootPkg, scriptType, own(withOutputs(echo, append(steeredOutputs("do"),
+		hypercase.Register(projectRender, rootPkg, scriptFormat, own(withOutputs(echo, append(steeredOutputs("do"),
 			decl.Output{Pattern: "a.txt", Description: "The file a, which ?.txt matches too.", Inputs: steeredInputs("do")},
 			decl.Output{Pattern: "*/*", Description: "A file one directory down.", Inputs: steeredInputs("do")})...)))
 	},
 	"narrow": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(withOutputs(echo,
+		hypercase.Register(project, rootPkg, scriptFormat, own(withOutputs(echo,
 			decl.Output{Pattern: "values.txt", Description: "The values.", Inputs: steeredInputs("do")},
 			decl.Output{Pattern: "?.txt", Description: "A file named with one letter.", Inputs: steeredInputs("do")},
 			decl.Output{Pattern: "a.txt", Description: "The file a.", Inputs: steeredInputs("do")},
 		)))
 	},
 	"output-nodesc": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(withOutputs(echo, decl.Output{Pattern: "values.txt", Description: "\n", Inputs: steeredInputs("do")})))
+		hypercase.Register(project, rootPkg, scriptFormat, own(withOutputs(echo, decl.Output{Pattern: "values.txt", Description: "\n", Inputs: steeredInputs("do")})))
 	},
 	"bad-pattern": func() {
-		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "values[.txt", Description: "The values.", Inputs: steeredInputs("do")})))
+		hypercase.Register(project, scriptFormat, own(withOutputs(echo, decl.Output{Pattern: "values[.txt", Description: "The values.", Inputs: steeredInputs("do")})))
 	},
 	"bad-pattern-path": func() {
-		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "../values.txt", Description: "The values.", Inputs: steeredInputs("do")})))
+		hypercase.Register(project, scriptFormat, own(withOutputs(echo, decl.Output{Pattern: "../values.txt", Description: "The values.", Inputs: steeredInputs("do")})))
 	},
 	"via-pattern": func() {
-		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "via/echo/values.txt", Description: "The values.", Inputs: steeredInputs("do")})))
+		hypercase.Register(project, scriptFormat, own(withOutputs(echo, decl.Output{Pattern: "via/echo/values.txt", Description: "The values.", Inputs: steeredInputs("do")})))
 	},
 	"via-class": func() {
-		hypercase.Register(project, scriptType, own(withOutputs(echo, decl.Output{Pattern: "[v]ia/echo/*", Description: "The values.", Inputs: steeredInputs("do")})))
+		hypercase.Register(project, scriptFormat, own(withOutputs(echo, decl.Output{Pattern: "[v]ia/echo/*", Description: "The values.", Inputs: steeredInputs("do")})))
 	},
-	"corpus-set":        func() { hypercase.Register(project, scriptType, own(withCorpus(echo, "script"))) },
-	"bad-dir":           func() { hypercase.Register(project, decl.Type[Script]{Dir: "Script", Description: "A script."}) },
+	"corpus-set":        func() { hypercase.Register(project, scriptFormat, own(withCorpus(echo, "script"))) },
+	"bad-dir":           func() { hypercase.Register(project, decl.Format[Script]{Dir: "Script", Description: "A script."}) },
 	"two-roots":         func() { hypercase.Register(project, hypercase.Root("a"), hypercase.Root("b")) },
 	"bad-root":          func() { hypercase.Register(project, hypercase.Root("/abs")) },
 	"two-root-packages": func() { hypercase.Register(project, rootPkg, rootPkg) },
-	"no-root-check":     func() { hypercase.Register(project, scriptType, own(echo)) },
+	"no-root-check":     func() { hypercase.Register(project, scriptFormat, own(echo)) },
 
 	// Packages over one shared corpus: a at the module root, b below it.
-	"pkg-a":          func() { hypercase.Register(project, rootPkg, scriptType, own(echo)) },
-	"pkg-a-noroot":   func() { hypercase.Register(project, scriptType, own(echo)) },
-	"pkg-a-circular": func() { hypercase.Register(project, rootPkg, circular, scriptType, own(echo)) },
-	"pkg-b":          func() { hypercase.Register(project, scriptType, own(shout)) },
+	"pkg-a":          func() { hypercase.Register(project, rootPkg, scriptFormat, own(echo)) },
+	"pkg-a-noroot":   func() { hypercase.Register(project, scriptFormat, own(echo)) },
+	"pkg-a-circular": func() { hypercase.Register(project, rootPkg, circular, scriptFormat, own(echo)) },
+	"pkg-b":          func() { hypercase.Register(project, scriptFormat, own(shout)) },
 	"pkg-b-gone":     func() { hypercase.Register(project) },
 	"root-only":      func() { hypercase.Register(project, rootPkg) },
-	"pkg-b-echo":     func() { hypercase.Register(project, scriptType, own(withName(shout, "echo"))) },
-	"pkg-b-circular": func() { hypercase.Register(project, circular, scriptType, own(withJudge(shout, circular))) },
-	"pkg-b-loop":     func() { hypercase.Register(project, loop, scriptType, own(withJudge(shout, loop))) },
-	"pkg-b-root":     func() { hypercase.Register(project, rootPkg, scriptType, own(shout)) },
+	"pkg-b-echo":     func() { hypercase.Register(project, scriptFormat, own(withName(shout, "echo"))) },
+	"pkg-b-circular": func() { hypercase.Register(project, circular, scriptFormat, own(withJudge(shout, circular))) },
+	"pkg-b-loop":     func() { hypercase.Register(project, loop, scriptFormat, own(withJudge(shout, loop))) },
+	"pkg-b-root":     func() { hypercase.Register(project, rootPkg, scriptFormat, own(shout)) },
 	// pkg-b-root-named names the module root as its corpus root.
-	"pkg-b-root-named": func() { hypercase.Register(project, hypercase.Root("."), rootPkg, scriptType, own(shout)) },
-	"pkg-b-other":      func() { hypercase.Register(project, hypercase.Root("other"), scriptType, own(shout)) },
-	"pkg-b-later":      func() { hypercase.Register(project, laterType, own(steered[Later]("shout", "shout"))) },
-	"corp-a":           func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg, scriptType, own(echo)) },
-	"corp-b":           func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg, scriptType, own(shout)) },
+	"pkg-b-root-named": func() { hypercase.Register(project, hypercase.Root("."), rootPkg, scriptFormat, own(shout)) },
+	"pkg-b-other":      func() { hypercase.Register(project, hypercase.Root("other"), scriptFormat, own(shout)) },
+	"pkg-b-later":      func() { hypercase.Register(project, laterFormat, own(steered[Later]("shout", "shout"))) },
+	"corp-a":           func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg, scriptFormat, own(echo)) },
+	"corp-b":           func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg, scriptFormat, own(shout)) },
 	"corp-root-only":   func() { hypercase.Register(project, hypercase.Root("corp"), rootPkg) },
 
 	// Issue links, given out of order.
@@ -737,17 +737,17 @@ var registrations = map[string]func(){
 			{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"},
 			{Pattern: `recipes#(\d+)`, URL: "https://example.com/recipes/issues/$1"},
 		}
-		hypercase.Register(p, rootPkg, scriptType, own(echo))
+		hypercase.Register(p, rootPkg, scriptFormat, own(echo))
 	},
 	"bad-link-pattern": func() {
 		p := project
 		p.IssueLinks = []decl.IssueLink{{Pattern: `sheets#(\d+`, URL: "https://example.com/sheets/issues/$1"}}
-		hypercase.Register(p, rootPkg, scriptType, own(echo))
+		hypercase.Register(p, rootPkg, scriptFormat, own(echo))
 	},
 	"link-no-url": func() {
 		p := project
 		p.IssueLinks = []decl.IssueLink{{Pattern: `sheets#(\d+)`, URL: " "}}
-		hypercase.Register(p, rootPkg, scriptType, own(echo))
+		hypercase.Register(p, rootPkg, scriptFormat, own(echo))
 	},
 }
 
@@ -805,7 +805,7 @@ var fixturePackages = map[string][]fixturePkg{
 	"render":          {{".", "ladder-render"}},
 	"input-fault":     {{".", "ladder-input-fault"}},
 	"params":          {{".", "calc-only"}},
-	"two-types":       {{".", "two-types"}},
+	"two-formats":     {{".", "two-formats"}},
 	"shared-ladder":   {{".", "ladder-a"}, {"b", "ladder-b"}},
 	"no-archive":      {{".", "morphism-only"}},
 	"no-product":      {{".", "picked"}},

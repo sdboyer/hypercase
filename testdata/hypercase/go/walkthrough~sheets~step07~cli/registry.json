@@ -1,5 +1,5 @@
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": "walkthrough/sheets/step07",
   "testFiles": [
     "[^._]*_test.go"
@@ -27,7 +27,7 @@
     }
   ],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",

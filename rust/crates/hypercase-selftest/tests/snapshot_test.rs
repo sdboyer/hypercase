@@ -24,8 +24,8 @@ use hypercase::internal::{hooks, osfs, registry, tempwrite};
 use hypercase::root::{self, Corpus};
 use hypercase::snapshot;
 use hypercase::toolchain::LANG;
-use hypercase_selftest::fixtures::morphisms::grid_type;
-use hypercase_selftest::fixtures::{FIXTURE_UPDATE, project, script_type};
+use hypercase_selftest::fixtures::morphisms::grid_format;
+use hypercase_selftest::fixtures::{FIXTURE_UPDATE, project, script_format};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, insert, rust_harness, rust_registry};
 use jenny::fs::Fs;
 
@@ -76,7 +76,7 @@ fn rel_to(s: &Sandbox, path: &str) -> String {
 /// Writes an input under a corpus root of the sandbox with snapshot::create,
 /// and notes it. Go: createAt.
 fn create_at(s: &mut Sandbox, corpus: &Corpus, name: &str, trees: &[(&str, &View)]) -> String {
-    let path = snapshot::create(corpus, &project(), &script_type(), name, &serialize(trees))
+    let path = snapshot::create(corpus, &project(), &script_format(), name, &serialize(trees))
         .unwrap_or_else(|e| panic!("{e}"));
     let rel = rel_to(s, &path);
     s.note(&format!("snapshot.Create wrote {rel}"));
@@ -203,7 +203,7 @@ fn test_snapshot_rewrite_after_update() {
             a.comment = b"calc gives 6.\n".to_vec();
         });
         let path = s.path(&rel).to_str().expect("a UTF-8 path").to_owned();
-        if let Err(e) = snapshot::load(&script_type(), &path) {
+        if let Err(e) = snapshot::load(&script_format(), &path) {
             panic!("{e}");
         }
         s.note(&format!("snapshot.Load read {rel}"));
@@ -272,7 +272,7 @@ fn snapshot_corpus_root(c: CorpusRootCase) {
     match snapshot::create(
         &other,
         &project(),
-        &script_type(),
+        &script_format(),
         "six",
         &serialize(&trees),
     ) {
@@ -361,7 +361,7 @@ fn test_snapshot_failed_create() {
         let got = snapshot::create(
             &corpus,
             &project(),
-            &script_type(),
+            &script_format(),
             "six",
             &serialize(&[("do", &t)]),
         );
@@ -391,7 +391,7 @@ fn test_snapshot_failed_create() {
     });
 }
 
-/// A package, b, that registers a corpus type and a morphism over it, and
+/// A package, b, that registers a format and a morphism over it, and
 /// no suite, passes its first update with no input yet, and the update
 /// writes its registry, so create then writes an input into the type's
 /// directory, testdata/grid/. Once b holds no tests/*.rs file, create
@@ -415,7 +415,7 @@ fn test_snapshot_untested_registry() {
         let path = snapshot::create(
             &module_corpus(&s),
             &project(),
-            &grid_type(),
+            &grid_format(),
             "six",
             &serialize(&trees),
         )
@@ -433,7 +433,7 @@ fn test_snapshot_untested_registry() {
         match snapshot::create(
             &module_corpus(&s),
             &project(),
-            &grid_type(),
+            &grid_format(),
             "seven",
             &serialize(&trees),
         ) {
@@ -476,8 +476,8 @@ fn must_rel(base: &std::path::Path, target: &std::path::Path) -> String {
 /// `corpus_root` and recording Rust's test file patterns.
 fn head_of(corpus_root: &str) -> Vec<u8> {
     format!(
-        "{{\"format\": {}, \"corpusRoot\": \"{corpus_root}\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
-        registry::FORMAT
+        "{{\"version\": {}, \"corpusRoot\": \"{corpus_root}\", \"testFiles\": [\"tests/[^.]*.rs\"]}}\n",
+        registry::VERSION
     )
     .into_bytes()
 }
@@ -613,7 +613,7 @@ fn test_read_merged_refuses_as_the_run() {
                     s.write(
                         "testdata/hypercase/rust/b/registry.json",
                         b"{}\n",
-                        "a registry.json with no format version",
+                        "a registry.json with no version",
                     );
                 },
                 "Fix the file, or delete its harness directory, testdata/hypercase/rust/b/.",
@@ -630,10 +630,10 @@ fn test_read_merged_refuses_as_the_run() {
                 "Fix the file, or delete it.",
             ),
             (
-                "later format",
+                "later version",
                 |s| {
                     s.write_package_tests("b", "a package with tests");
-                    let data = format!("{{\n  \"format\": {}\n}}\n", registry::FORMAT + 1);
+                    let data = format!("{{\n  \"version\": {}\n}}\n", registry::VERSION + 1);
                     s.write(
                         "testdata/hypercase/rust/b/registry.json",
                         data.as_bytes(),

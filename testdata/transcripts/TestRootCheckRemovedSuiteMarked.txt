@@ -5,7 +5,7 @@ $ go test ./b  # pkg-b-gone
             "issueLinks": [],
             "flaws": [],
             "properties": [],
-        -   "types": [
+        -   "formats": [
         -     {
         -       "dir": "script",
         -       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
@@ -16,7 +16,7 @@ $ go test ./b  # pkg-b-gone
         -       "perturbations": []
         -     }
         -   ],
-        +   "types": [],
+        +   "formats": [],
             "morphisms": [],
         -   "suites": [
         -     {
@@ -80,7 +80,7 @@ $ go test ./b  # pkg-b-gone
             "checks": []
           }
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/b/script/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of testdata/script/.
+    testdata/hypercase/go/b/script/ is left by an update, and no update of the package writes it any longer: the package registers no format of testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
 --- FAIL: TestCorpus
 FAIL

@@ -203,7 +203,7 @@ jobs:
           for dir in $(jq -r .corpusRoot $regs | sort -u); do
             name=$(echo "$dir" | tr / -)
             page="$RUNNER_TEMP/reports/$name.html"
-            # A merge base of a registry format the report doesn't read
+            # A merge base of a registry version the report doesn't read
             # gets a page that says so; a head it can't read fails.
             (cd "$dir" && "$RUNNER_TEMP/hypercase" report "$base" "$head") > "$page"
             echo "$dir: $page"

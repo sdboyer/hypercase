@@ -113,8 +113,8 @@ const RegistriesDir = "hypercase"
 
 // ValidCorpusDir reports whether s is a name a corpus's directory may
 // have: one the naming rule accepts, other than ChecksDir and
-// RegistriesDir. Registration refuses any other directory of a corpus
-// type or of a suite's Corpus.
+// RegistriesDir. Registration refuses any other directory of a format
+// or of a suite's Corpus.
 func ValidCorpusDir(s string) bool {
 	return ValidName(s) && s != ChecksDir && s != RegistriesDir
 }

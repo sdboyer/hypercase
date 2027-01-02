@@ -18,12 +18,12 @@ import (
 // are the files of its c/ tree, each a number or a formula that refers to
 // other cells: c/A1 holding =B1*2 refers to B1. parse reads the cells,
 // resolve refuses a sheet with a cycle or a reference to a missing cell,
-// evaluate prints the cells of a sheet resolve accepts, and format prints
+// evaluate prints the cells of a sheet resolve accepts, and print prints
 // the formulas. looped makes a variant whose first formula refers to its own
 // cell. Each break is a registration whose code differs, as a change to the
 // code under test would.
 
-// Cells is the corpus type of testdata/cells/.
+// Cells is the type of the format of testdata/cells/.
 type Cells struct{ fs.FS }
 
 // A hypParsed is a parsed sheet: each cell's text, and the cells each
@@ -55,7 +55,7 @@ var hypCircular = decl.Property{Name: "circular", Description: "Some cell refers
 type hypBreaks struct {
 	acceptCycles  bool // resolve accepts a sheet with a cycle
 	dropProducts  bool // parse reads a reference that a * follows as a number, so it refers to nothing
-	skipSelfRef   bool // format's probe says no to a sheet whose first formula refers only to its own cell
+	skipSelfRef   bool // print's probe says no to a sheet whose first formula refers only to its own cell
 	predicateErrs bool // the predicate fails on a sheet with a cycle
 }
 
@@ -173,9 +173,9 @@ func hypFormulas(p *hypParsed) []string {
 	return fs
 }
 
-func hypFormat(b hypBreaks) hypercase.Suite[*hypParsed] {
+func hypPrint(b hypBreaks) hypercase.Suite[*hypParsed] {
 	return hypercase.Suite[*hypParsed]{
-		Name:        "format",
+		Name:        "print",
 		Description: "Prints each formula of the sheet.",
 		Outputs:     []decl.Output{{Pattern: "formulas.txt", Description: "Each formula cell and its formula, one per line.", Inputs: decl.AllInputs}},
 		Probe: func(p *hypParsed) (string, bool) {
@@ -244,7 +244,7 @@ func hypFirstFormula(base Cells) string {
 	return ""
 }
 
-var cellsType = decl.Type[Cells]{
+var cellsFormat = decl.Format[Cells]{
 	Dir:           "cells",
 	Description:   "A small sheet: one file per cell under in/c/, holding a number or a formula.",
 	Perturbations: []decl.Perturbation[Cells]{hypLooped},
@@ -277,18 +277,18 @@ func hypPredicate(b hypBreaks) hypercase.Predicate[*hypParsed] {
 
 // hypPredictions are what circular predicts: resolve refuses a sheet
 // with a cycle with S201 and accepts one without, evaluate is stopped at
-// resolve on a sheet with a cycle, and format's outcome is the same over
+// resolve on a sheet with a cycle, and print's outcome is the same over
 // each pair.
 var hypPredictions = []hypercase.Prediction{
 	{Test: "resolve", P: "passed; codes S201", AntiP: "passed"},
 	{Test: "evaluate", P: "stopped resolve"},
-	{Test: "format", SameOutcome: true},
+	{Test: "print", SameOutcome: true},
 }
 
 func hypCircularHypothesis(b hypBreaks) hypercase.Hypothesis {
 	return hypercase.Hypothesis{
 		Name:        "circular",
-		Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.",
+		Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and print's outcome doesn't depend on whether a sheet has one.",
 		Property:    hypCircular,
 		Predicate:   hypPredicate(b),
 		Predictions: hypPredictions,
@@ -353,15 +353,15 @@ func hypotheses(b hypBreaks, hs ...any) {
 	if len(hs) == 0 {
 		hs = []any{hypCircularHypothesis(b), hypStated}
 	}
-	hypercase.Register(append([]any{hypProject, rootPkg, hypCircular, cellsType, own(hypParse(b), hypResolve(b), hypEvaluate, hypFormat(b), hypLooped)}, hs...)...)
+	hypercase.Register(append([]any{hypProject, rootPkg, hypCircular, cellsFormat, own(hypParse(b), hypResolve(b), hypEvaluate, hypPrint(b), hypLooped)}, hs...)...)
 }
 
-// loopedFails returns the corpus type with looped's jenny failing on every
+// loopedFails returns the format with looped's jenny failing on every
 // base, and that looped.
-func loopedFails() (decl.Type[Cells], decl.Perturbation[Cells]) {
+func loopedFails() (decl.Format[Cells], decl.Perturbation[Cells]) {
 	failing := hypLooped
 	failing.Jenny = jenny.For[Cells]().New("looped", func(Cells) (jenny.Files, error) { return nil, errors.New("can't loop") })
-	ty := cellsType
+	ty := cellsFormat
 	ty.Perturbations = []decl.Perturbation[Cells]{failing}
 	return ty, failing
 }
@@ -390,7 +390,7 @@ var hypothesisRegistrations = map[string]func(){
 		h.Predicate = hypercase.Predicate[*hypParsed]{Description: "Gives none.", Classify: func(*hypParsed) (hypercase.Polarity, error) { return 0, nil }}
 		hypotheses(hypBreaks{}, h)
 	},
-	// A predicate over the corpus type follows no morphism.
+	// A predicate over the format follows no morphism.
 	"hyp-predicate-cells": func() {
 		h := hypCircularHypothesis(hypBreaks{})
 		h.Predicate = hypercase.Predicate[Cells]{Description: "As circular's predicate, from the references in the cells' text.", Classify: func(in Cells) (hypercase.Polarity, error) {
@@ -425,7 +425,7 @@ var hypothesisRegistrations = map[string]func(){
 	// variants' subtests ends before the predicate runs.
 	"hyp-looped-fails": func() {
 		ty, failing := loopedFails()
-		hypercase.Register(hypProject, rootPkg, hypCircular, ty, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), failing), hypCircularHypothesis(hypBreaks{}), hypStated)
+		hypercase.Register(hypProject, rootPkg, hypCircular, ty, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypPrint(hypBreaks{}), failing), hypCircularHypothesis(hypBreaks{}), hypStated)
 	},
 	// circular and circular-stated, and three hypotheses whose faults
 	// can rest on ./b's tests: shown and shown-parsed predict ./b's show,
@@ -433,11 +433,11 @@ var hypothesisRegistrations = map[string]func(){
 	// count tests.
 	"hyp-unsettled": func() { unsettledHypotheses() },
 	// The same, and first-row-empty, which predicts show and classifies
-	// no input, since no input states first-row-empty, and the corpus
-	// type of testdata/grid/, which no test runs over, so that its
+	// no input, since no input states first-row-empty, and the format
+	// of testdata/grid/, which no test runs over, so that its
 	// archives are inputs of no hypercase.
 	"hyp-unsettled-none": func() {
-		unsettledHypotheses(gridType, hypFirstRowEmpty, hypercase.Hypothesis{
+		unsettledHypotheses(gridFormat, hypFirstRowEmpty, hypercase.Hypothesis{
 			Name:        "first-row-empty",
 			Description: "Moving a sheet down doesn't change show's outcome.",
 			Property:    hypFirstRowEmpty,
@@ -454,11 +454,11 @@ var hypothesisRegistrations = map[string]func(){
 	// What evaluation refuses.
 	"hyp-unknown-test": func() { hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "calc", P: "passed"})) },
 	"hyp-stopped-off-path": func() {
-		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "resolve", P: "stopped format", AntiP: "stopped format"}))
+		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "resolve", P: "stopped print", AntiP: "stopped print"}))
 	},
 	// A fault no other package can settle beside one another can.
 	"hyp-mixed": func() {
-		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "calc", P: "passed"}, hypercase.Prediction{Test: "resolve", P: "stopped format"}))
+		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "calc", P: "passed"}, hypercase.Prediction{Test: "resolve", P: "stopped print"}))
 	},
 	// A test the package registers over a corpus with no archive, so no
 	// hypercase is of it.
@@ -471,12 +471,12 @@ var hypothesisRegistrations = map[string]func(){
 		}, withPredictions(hypercase.Prediction{Test: "tally", P: "passed"}))
 	},
 	"hyp-classifies-none": func() {
-		hypercase.Register(hypProject, rootPkg, hypCircular, hypFirstRowEmpty, cellsType, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), hypLooped),
-			hypercase.Hypothesis{Name: "first-row-empty", Description: "Moving a sheet down changes no outcome.", Property: hypFirstRowEmpty, Predictions: []hypercase.Prediction{{Test: "format", SameOutcome: true}}})
+		hypercase.Register(hypProject, rootPkg, hypCircular, hypFirstRowEmpty, cellsFormat, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypPrint(hypBreaks{}), hypLooped),
+			hypercase.Hypothesis{Name: "first-row-empty", Description: "Moving a sheet down changes no outcome.", Property: hypFirstRowEmpty, Predictions: []hypercase.Prediction{{Test: "print", SameOutcome: true}}})
 	},
 	// What the run refuses once registration is over.
 	"hyp-unregistered-property": func() {
-		hypercase.Register(hypProject, rootPkg, cellsType, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), hypLooped), hypStated)
+		hypercase.Register(hypProject, rootPkg, cellsFormat, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypPrint(hypBreaks{}), hypLooped), hypStated)
 	},
 	"hyp-other-description": func() {
 		h := hypStated
@@ -489,7 +489,7 @@ var hypothesisRegistrations = map[string]func(){
 		h.Predicate = hypercase.Predicate[*hypParsed]{Classify: hypPredicate(hypBreaks{}).Classify}
 		bare := decl.Property{Name: "circular"}
 		h.Property = bare
-		hypercase.Register(hypProject, rootPkg, bare, cellsType, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), hypLooped), h)
+		hypercase.Register(hypProject, rootPkg, bare, cellsFormat, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypPrint(hypBreaks{}), hypLooped), h)
 	},
 	// What registration refuses.
 	"hyp-property-bad-name": func() {
@@ -520,7 +520,7 @@ var hypothesisRegistrations = map[string]func(){
 		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "resolve", AntiP: "passed; reads circular"}))
 	},
 	"hyp-contradicts": func() {
-		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "format", P: "passed", AntiP: "skipped no formulas", SameOutcome: true}))
+		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "print", P: "passed", AntiP: "skipped no formulas", SameOutcome: true}))
 	},
 	"hyp-twice": func() { hypotheses(hypBreaks{}, hypStated, hypStated) },
 	"hyp-check-and-hypothesis": func() {
@@ -536,7 +536,7 @@ var hypothesisRegistrations = map[string]func(){
 	"hyp-b-predicate": func() {
 		h := hypCircularHypothesis(hypBreaks{})
 		h.Name = "loops"
-		hypercase.Register(hypProject, hypCircular, cellsType, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypFormat(hypBreaks{}), "show")), h)
+		hypercase.Register(hypProject, hypCircular, cellsFormat, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypPrint(hypBreaks{}), "show")), h)
 	},
 	// hyp-b-predicate, where looped, which the root package owns, fails on
 	// every base, so this package skips its variants.
@@ -544,27 +544,27 @@ var hypothesisRegistrations = map[string]func(){
 		h := hypCircularHypothesis(hypBreaks{})
 		h.Name = "loops"
 		ty, _ := loopedFails()
-		hypercase.Register(hypProject, hypCircular, ty, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypFormat(hypBreaks{}), "show")), h)
+		hypercase.Register(hypProject, hypCircular, ty, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypPrint(hypBreaks{}), "show")), h)
 	},
 	// The same, with no predicate, and circular described otherwise.
 	"hyp-b-other-description": func() {
 		other := decl.Property{Name: "circular", Description: "A loop."}
 		h := hypCircularHypothesis(hypBreaks{})
 		h.Name, h.Predicate, h.Property = "loops", nil, other
-		hypercase.Register(hypProject, other, cellsType, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypFormat(hypBreaks{}), "show")), h)
+		hypercase.Register(hypProject, other, cellsFormat, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypPrint(hypBreaks{}), "show")), h)
 	},
 	// The same, with no predicate.
 	"hyp-b-stated": func() {
 		h := hypCircularHypothesis(hypBreaks{})
 		h.Name = "loops"
 		h.Predicate = nil
-		hypercase.Register(hypProject, hypCircular, cellsType, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypFormat(hypBreaks{}), "show")), h)
+		hypercase.Register(hypProject, hypCircular, cellsFormat, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypPrint(hypBreaks{}), "show")), h)
 	},
 	// The same, and count, over testdata/rows/.
 	"hyp-b-rows": func() {
 		h := hypCircularHypothesis(hypBreaks{})
 		h.Name = "loops"
 		h.Predicate = nil
-		hypercase.Register(hypProject, hypCircular, cellsType, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypFormat(hypBreaks{}), "show")), hypCount, h)
+		hypercase.Register(hypProject, hypCircular, cellsFormat, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypPrint(hypBreaks{}), "show")), hypCount, h)
 	},
 }

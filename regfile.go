@@ -39,8 +39,8 @@ func (r *runner) ownRegistry() registry.Registry {
 	for _, p := range r.properties {
 		g.Properties = append(g.Properties, registry.Property{Name: p.Name, Description: p.Description})
 	}
-	for _, ct := range r.types {
-		rt := registry.Type{Dir: ct.dir, Description: ct.description, Type: typeName(ct.goType)}
+	for _, ct := range r.formats {
+		rt := registry.Format{Dir: ct.dir, Description: ct.description, Type: typeName(ct.goType)}
 		for _, tr := range ct.perturbations {
 			rt.Perturbations = append(rt.Perturbations, registry.Perturbation{
 				Name:        tr.name,
@@ -51,7 +51,7 @@ func (r *runner) ownRegistry() registry.Registry {
 				Owned:       r.owned[tr],
 			})
 		}
-		g.Types = append(g.Types, rt)
+		g.Formats = append(g.Formats, rt)
 	}
 	for _, l := range r.morphisms {
 		g.Morphisms = append(g.Morphisms, registry.Morphism{

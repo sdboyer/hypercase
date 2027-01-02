@@ -8,7 +8,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
 PASS
 $ edit testdata/script/ghost.txtar  # mark the hypercase with a line alone
 $ go test -run=TestCorpus/script/ghost/  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
@@ -22,7 +22,7 @@ FAIL
 [exit 1]
 $ edit testdata/script/ghost.txtar  # state a flaw echo's test doesn't read
 $ go test -run=TestCorpus/script/ghost/  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
@@ -36,7 +36,7 @@ FAIL
 [exit 1]
 $ edit testdata/script/ghost.txtar  # state the flaw the decision would most likely need
 $ go test -run=TestCorpus/script/ghost/  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
@@ -81,7 +81,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
             --- PASS: TestCorpus/script/ghost/echo
 PASS
 $ go test -run=TestCorpus/script/ghost/  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -91,7 +91,7 @@ FAIL
 [exit 1]
 $ edit testdata/script/ghost.txtar  # withdraw the flaw
 $ go test -run=TestCorpus/script/ghost/  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
@@ -112,7 +112,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
             --- PASS: TestCorpus/script/ghost/echo
 PASS
 $ go test -run=TestCorpus/script/ghost/  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.
         Register the test, or remove the line.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

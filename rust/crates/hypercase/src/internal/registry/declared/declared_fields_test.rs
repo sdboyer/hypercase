@@ -18,9 +18,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{MORPHISM_FIELDS, type_entry};
+use super::{MORPHISM_FIELDS, format_entry};
 use crate::internal::json;
-use crate::internal::registry::{Morphism, Output, Path, Perturbation, Type, TypeName};
+use crate::internal::registry::{Format, Morphism, Output, Path, Perturbation, TypeName};
 use crate::internal::registrytest::{self, Populated};
 
 /// TestMorphismFields: declare compares each key of a morphism's
@@ -84,26 +84,26 @@ fn test_morphism_fields() {
     assert!(errs.is_empty(), "{}", errs.join("\n"));
 }
 
-/// TestTypeEntry: declare compares a corpus type's registry entry across
-/// the registries that hold it as type_entry shows it, which moves with
+/// TestFormatEntry: declare compares a format's registry entry across
+/// the registries that hold it as format_entry shows it, which moves with
 /// each key under the entry but those that may differ between them. Each
 /// key encoding/json writes for an entry with every field set holds a leaf,
 /// which moves it.
 #[test]
-fn test_type_entry() {
+fn test_format_entry() {
     // The entries are grouped by directory, and a package owns each
     // perturbation or doesn't.
     let exempt = ["dir", "perturbations[].owned"];
-    let (ls, mut errs) = leaves::<Type>();
-    errs.extend(unleaved::<Type>(&ls));
+    let (ls, mut errs) = leaves::<Format>();
+    errs.extend(unleaved::<Format>(&ls));
     let mut paths = Vec::new();
     for l in &ls {
         paths.push(l.path.as_str());
-        let moved = type_entry(&l.set) != type_entry(&l.base);
+        let moved = format_entry(&l.set) != format_entry(&l.base);
         let want = !exempt.contains(&l.path.as_str());
         if moved != want {
             errs.push(format!(
-                "type_entry moves with a corpus type's {}: {moved}, want {want}.\nShow the key in type_entry, or exempt it here, saying why its entries may differ.",
+                "format_entry moves with a format's {}: {moved}, want {want}.\nShow the key in format_entry, or exempt it here, saying why its entries may differ.",
                 l.path
             ));
         }
@@ -111,7 +111,7 @@ fn test_type_entry() {
     for p in exempt {
         if !paths.contains(&p) {
             errs.push(format!(
-                "{p} is exempt, and no key of a corpus type's registry entry"
+                "{p} is exempt, and no key of a format's registry entry"
             ));
         }
     }
@@ -418,7 +418,7 @@ leaves!(Morphism {
     product_files,
 });
 
-leaves!(Type {
+leaves!(Format {
     dir,
     description,
     r#type,

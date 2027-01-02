@@ -33,7 +33,7 @@ use crate::main_test::{
     m_update, mapped, module, module_registry, ok, read_member, reg_in, reg_path, remove_member,
     revisions, temp_dir, type_name, with_tests, write,
 };
-use crate::page_test::{corpus_type, holds, lacks};
+use crate::page_test::{holds, lacks, registry_format};
 use crate::revisions_test::files;
 use crate::strip_test::{filtered, go_module, go_test};
 use crate::usage_test::usage_of;
@@ -539,7 +539,7 @@ fn test_view_output_under_via() {
 fn test_view_root() {
     let g = toy();
     let want = ok(&g, "step11", &["view", "--json"]);
-    for (dir, root) in [("", "step11"), ("step11/cli", ""), ("step11/format", "..")] {
+    for (dir, root) in [("", "step11"), ("step11/cli", ""), ("step11/print", "..")] {
         let mut args = vec!["view", "--json"];
         if !root.is_empty() {
             args.extend(["--root", root]);
@@ -562,9 +562,9 @@ fn test_view_root() {
 
 /// Go: TestViewUsage. A command line view doesn't take exits 2, and a
 /// revision that names no commit, a directory outside a repository, a
-/// registry of a newer format, one of an older format, and an archive
+/// registry of a newer version, one of an older version, and an archive
 /// whose outcome file has no outcome each exit 1, saying why. Go's advice
-/// for the newer format runs go run with GOWORK=off; the port's runs
+/// for the newer version runs go run with GOWORK=off; the port's runs
 /// cargo, as RUN_HYPERCASE says.
 #[test]
 fn test_view_usage() {
@@ -646,8 +646,8 @@ fn test_view_usage() {
         &files(&[(
             &reg_path("step11"),
             &format!(
-                "{{\"format\": {}, \"corpusRoot\": \"step11\"}}\n",
-                registry::FORMAT + 1
+                "{{\"version\": {}, \"corpusRoot\": \"step11\"}}\n",
+                registry::VERSION + 1
             ),
         )]),
     );
@@ -657,9 +657,9 @@ fn test_view_usage() {
         1,
         &["view"],
         &[&format!(
-            "hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry format {}, and this hypercase reads format {}.\nRun the view with the hypercase its {} requires, which reads it: run the same command as {}.\n",
-            registry::FORMAT + 1,
-            registry::FORMAT,
+            "hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry version {}, and this hypercase reads version {}.\nRun the view with the hypercase its {} requires, which reads it: run the same command as {}.\n",
+            registry::VERSION + 1,
+            registry::VERSION,
             WORKSPACE.rust,
             RUN_HYPERCASE.rust
         )],
@@ -668,8 +668,8 @@ fn test_view_usage() {
     older.write(&files(&[(
         &reg_path("step11"),
         &format!(
-            "{{\"format\": {}, \"harness\": \".\"}}\n",
-            registry::FORMAT - 1
+            "{{\"version\": {}, \"harness\": \".\"}}\n",
+            registry::VERSION - 1
         ),
     )]));
     fails(
@@ -678,9 +678,9 @@ fn test_view_usage() {
         1,
         &["view"],
         &[&format!(
-            "hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry format {}, and this hypercase reads format {}.\n",
-            registry::FORMAT - 1,
-            registry::FORMAT
+            "hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry version {}, and this hypercase reads version {}.\n",
+            registry::VERSION - 1,
+            registry::VERSION
         )],
     );
     let bad = Repo::new();
@@ -713,7 +713,7 @@ fn test_view_usage() {
 }
 
 /// Go: TestViewCorpusDirRefused. A registry that names a corpus's directory
-/// registration refuses, as a suite's corpus or a corpus type's directory,
+/// registration refuses, as a suite's corpus or a format's directory,
 /// can't be read, and the view says so, though an archive is there for it
 /// to show. The names checks and hypercase are reserved.
 #[test]
@@ -733,18 +733,18 @@ fn test_view_corpus_dir_refused() {
         ),
         (
             "Sheet",
-            |r, dir| r.types = vec![corpus_type(dir, "A sheet.", m_sheet(), Vec::new())],
-            r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule"#,
+            |r, dir| r.formats = vec![registry_format(dir, "A sheet.", m_sheet(), Vec::new())],
+            r#"the format m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule"#,
         ),
         (
             "checks",
-            |r, dir| r.types = vec![corpus_type(dir, "A sheet.", m_sheet(), Vec::new())],
-            r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "checks", where"#,
+            |r, dir| r.formats = vec![registry_format(dir, "A sheet.", m_sheet(), Vec::new())],
+            r#"the format m.Sheet (example.com/m.Sheet) declares the directory "checks", where"#,
         ),
         (
             "hypercase",
-            |r, dir| r.types = vec![corpus_type(dir, "A sheet.", m_sheet(), Vec::new())],
-            r#"the corpus type m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where"#,
+            |r, dir| r.formats = vec![registry_format(dir, "A sheet.", m_sheet(), Vec::new())],
+            r#"the format m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where"#,
         ),
     ];
     for (dir, edit, want) in table {
@@ -875,7 +875,7 @@ fn test_view_deterministic() {
     }
 }
 
-/// The types of the odd module: its corpus type, and the two stages a
+/// The types of the odd module: its format's, and the two stages a
 /// cycle of morphisms goes between. Go: oddSheet, oddA and oddB, Go types.
 fn odd_sheet() -> TypeName {
     type_name("m.Sheet", "sheets.example.com/m.Sheet")
@@ -916,7 +916,7 @@ fn write_bytes(g: &Repo, p: &str, data: &[u8]) {
 /// probes, so a hypercase whose outcome says skipped ran nothing. Go: oddModule.
 fn odd_module() -> Repo {
     let mut reg = module_registry();
-    reg.types = vec![corpus_type("sheet", "A sheet.", odd_sheet(), Vec::new())];
+    reg.formats = vec![registry_format("sheet", "A sheet.", odd_sheet(), Vec::new())];
     reg = consuming(reg, &odd_sheet());
     reg.suites[0].probe = Some(true);
     reg.suites[1].probe = Some(true);
@@ -1020,7 +1020,7 @@ fn problem_lines(m: &Model) -> Vec<String> {
 }
 
 /// Go: TestViewOdd. The odd module's model has what its registries and
-/// archives have, as they have it. The corpus's type is its corpus type,
+/// archives have, as they have it. The corpus's type is its format's,
 /// not the raw input view calc consumes. On the cycle of morphisms, a
 /// type's depth is what the walk from each type in turn, by ID, gives it.
 /// The run fails a hypercase whose test's verdict says failed, but where a gap
@@ -1133,7 +1133,7 @@ fn test_view_odd() {
 }
 
 /// Go: TestViewOneTypeTwoCorpora. Two packages' registries that give one
-/// type as the corpus type of two corpora, which no package's own
+/// type as the type of two corpora's formats, which no package's own
 /// registration can, give one type node, of the corpus first by directory,
 /// here sheet, and the other corpus no type. Today's behavior: such
 /// registries should be refused (hypercase#59), and until then the view
@@ -1141,11 +1141,11 @@ fn test_view_odd() {
 #[test]
 fn test_view_one_type_two_corpora() {
     let mut reg = module_registry();
-    reg.types = vec![corpus_type("sheet", "A sheet.", odd_sheet(), Vec::new())];
+    reg.formats = vec![registry_format("sheet", "A sheet.", odd_sheet(), Vec::new())];
     reg = consuming(reg, &odd_sheet());
     let mut other = module_registry();
     other.root_package = false;
-    other.types = vec![corpus_type(
+    other.formats = vec![registry_format(
         "sheet2",
         "Another sheet.",
         odd_sheet(),
@@ -1760,12 +1760,12 @@ fn test_view_used_morphism() {
         ..Morphism::default()
     };
     let mut reg = module_registry();
-    reg.types = vec![corpus_type("sheet", "A sheet.", odd_sheet(), Vec::new())];
+    reg.formats = vec![registry_format("sheet", "A sheet.", odd_sheet(), Vec::new())];
     reg.morphisms = vec![used("sheet", &[])];
     reg = consuming(reg, &odd_sheet());
     let mut other = module_registry();
     other.root_package = false;
-    other.types = vec![corpus_type(
+    other.formats = vec![registry_format(
         "sheet2",
         "Another sheet.",
         sheet2.clone(),
@@ -1944,7 +1944,7 @@ fn test_view_unowned_morphism_no_corpus() {
     for p in [
         reg_path("step11"),
         reg_path("step11/cli"),
-        reg_path("step11/format"),
+        reg_path("step11/print"),
     ] {
         let data = std::fs::read_to_string(jenny::fs::join(&[g.dir.as_str(), &p]))
             .unwrap_or_else(|err| panic!("{p}: {err}"));

@@ -16,14 +16,14 @@ import (
 
 // The form of steps 3 to 5 keeps running: a suite over the raw input view,
 // fs.FS, names its Corpus and runs over that directory's archives with no
-// corpus type, and a suite given to Register bare is the package's own.
+// format, and a suite given to Register bare is the package's own.
 
 // TestRawForm runs every fixture of steps 3 to 5 in that form, and in the
 // form of step 6, each in a sandbox of its own: each run's output and exit
 // code are the step 6 form's, and so is every file the runs leave, the
 // registries aside, and the paths of the temp dirs the runs make. It runs
-// three more pairs: a suite over the raw input view beside a corpus type,
-// and suites over corpus types given to Register bare.
+// three more pairs: a suite over the raw input view beside a format,
+// and suites over formats given to Register bare.
 func TestRawForm(t *testing.T) {
 	t.Parallel()
 	tempDirs := regexp.MustCompile(regexp.QuoteMeta(filepath.Clean(os.TempDir())) + `/TestCorpus\S*`)
@@ -118,21 +118,21 @@ func TestRawRegistry(t *testing.T) {
 	s.cat("testdata/hypercase/go/_top/registry.json")
 	s.passes(s.normal("raw-echo"))
 	s.write("testdata/stray/a.txtar", []byte("A stray.\n-- in/do/out/values.txt --\nA1 1\n"), "add archives in a directory nothing declares")
-	s.fails(s.normal("raw-echo"), "testdata/stray/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.")
+	s.fails(s.normal("raw-echo"), "testdata/stray/ holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus.")
 	s.done()
 }
 
-// TestRawCorpusOfType: a directory is the Corpus of a suite over the raw
-// input view, or a corpus type's, not both: registries that say both
+// TestRawCorpusOfFormat: a directory is the Corpus of a suite over the raw
+// input view, or a format's, not both: registries that say both
 // disagree, which fails the normal run of every package over the corpus
 // root.
-func TestRawCorpusOfType(t *testing.T) {
+func TestRawCorpusOfFormat(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.passes(s.update("raw-pkg-a"))
 	s.passes(s.run("b", "pkg-b", true))
-	const fix = "\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top."
-	const fact = "the registries of the module-root corpus disagree: the corpus directory script has two different corpus types:\n  . in go: the raw input view, raw, which a suite's Corpus names\n  ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): "
+	const fix = "\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the format and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. Each registry's update rewrites it: run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the repository's top."
+	const fact = "the registries of the module-root corpus disagree: the corpus directory script has two different formats:\n  . in go: the raw input view, raw, which a suite's Corpus names\n  ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): "
 	s.fails(s.normal("raw-pkg-a"), fact, fix)
 	s.fails(s.run("b", "pkg-b", false), fact, fix)
 	s.done()
@@ -142,12 +142,12 @@ func TestRawRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	for _, tt := range []struct{ reg, want string }{
-		{"raw-no-corpus", "panic: hypercase: the suite echo consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a corpus type."},
+		{"raw-no-corpus", "panic: hypercase: the suite echo consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a format."},
 		{"raw-bad-corpus", `panic: hypercase: the suite echo names the corpus "Script", which breaks the naming rule`},
 		{"raw-checks", "panic: hypercase: the suite echo names the corpus checks, a name reserved for corpus checks' findings. Name another directory."},
 		{"raw-hypercase", "panic: hypercase: the suite echo names the corpus hypercase, a name reserved for the repository's registries. Name another directory."},
-		{"raw-of-type", "panic: hypercase: the suite echo names the Corpus script, and the corpus type hypercase_test.Script declares that directory. An archive's directory gives its type: make the suite consume hypercase_test.Script, or a stage it reaches, and remove Corpus."},
-		{"raw-of-type-calls", "panic: hypercase: the suite echo names the Corpus script, and the corpus type hypercase_test.Script declares that directory."},
+		{"raw-of-type", "panic: hypercase: the suite echo names the Corpus script, and the format hypercase_test.Script declares that directory. An archive's directory gives its format: make the suite consume hypercase_test.Script, or a stage it reaches, and remove Corpus."},
+		{"raw-of-type-calls", "panic: hypercase: the suite echo names the Corpus script, and the format hypercase_test.Script declares that directory."},
 		{"raw-two-names", "panic: hypercase: two tests are named echo: the suite echo, over the raw input views of testdata/script/, and the suite echo, over the raw input views of testdata/script/. Test names are unique; rename one."},
 	} {
 		r := s.normal(tt.reg)

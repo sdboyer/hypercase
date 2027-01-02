@@ -9,41 +9,41 @@ use std::any::{Any, TypeId, type_name};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use super::{CorpusType, Perturbation, Type};
+use super::{Format, FormatType, Perturbation};
 use crate::archive::View;
 use crate::internal::erase;
 
-pub use choke::CorpusView;
-pub(crate) use choke::new_corpus;
+pub use choke::FormatView;
+pub(crate) use choke::new_format_value;
 
-/// The one place a value of a corpus type is made, from an input view
-/// hypercase read: the module holds the [`CorpusView`] a corpus type's
+/// The one place a value of a format's type is made, from an input view
+/// hypercase read: the module holds the [`FormatView`] a format's
 /// value must hold, and the one function that makes one.
 mod choke {
     use crate::archive::View;
 
-    use super::CorpusType;
+    use super::FormatType;
 
-    /// An input view, as a value of a corpus type holds it. Only hypercase
-    /// makes one, from an archive it read, so a value of a corpus type
+    /// An input view, as a value of a format's type holds it. Only hypercase
+    /// makes one, from an archive it read, so a value of a format's type
     /// always wraps an archive's input view. Go has no counterpart: any
     /// package can build a `struct{ fs.FS }`.
     #[derive(Clone, Debug)]
-    pub struct CorpusView {
+    pub struct FormatView {
         view: View,
     }
 
-    impl CorpusView {
+    impl FormatView {
         /// The input view.
         pub fn view(&self) -> &View {
             &self.view
         }
     }
 
-    /// The value of corpus type `T` whose input view is `view`. Go: the New
-    /// of an erased Type, `func(view fs.FS) any { return T{view} }`.
-    pub(crate) fn new_corpus<T: CorpusType>(view: View) -> T {
-        T::from_view(CorpusView { view })
+    /// The value of format `T` whose input view is `view`. Go: the New
+    /// of an erased Format, `func(view fs.FS) any { return T{view} }`.
+    pub(crate) fn new_format_value<T: FormatType>(view: View) -> T {
+        T::from_view(FormatView { view })
     }
 }
 
@@ -52,29 +52,30 @@ mod choke {
 // the registration's conversions call these methods on the types they
 // take.
 
-impl<T: CorpusType> Type<T> {
+impl<T: FormatType> Format<T> {
     /// The type's erased declaration.
-    pub(crate) fn erase(&self) -> erase::Type {
-        erase::Type {
+    pub(crate) fn erase(&self) -> erase::Format {
+        erase::Format {
             dir: self.dir.clone(),
             description: self.description.clone(),
             type_id: TypeId::of::<T>(),
             type_name: type_name::<T>(),
-            new: Arc::new(|view: View| Rc::new(new_corpus::<T>(view)) as Rc<dyn Any>),
+            new: Arc::new(|view: View| Rc::new(new_format_value::<T>(view)) as Rc<dyn Any>),
             perturbations: self.perturbations.iter().map(Perturbation::erase).collect(),
         }
     }
 }
 
-impl<T: CorpusType> Perturbation<T> {
+impl<T: FormatType> Perturbation<T> {
     /// The perturbation's erased declaration.
     pub(crate) fn erase(&self) -> erase::Perturbation {
         let probe = self.probe.clone().map(|probe| {
-            Arc::new(move |view: &View| probe(&new_corpus::<T>(view.clone()))) as erase::ProbeFn
+            Arc::new(move |view: &View| probe(&new_format_value::<T>(view.clone())))
+                as erase::ProbeFn
         });
         let generate = (!self.jenny.is_zero()).then(|| {
             let j = self.jenny.clone();
-            Arc::new(move |view: &View| j.generate_fs(&[new_corpus::<T>(view.clone())]))
+            Arc::new(move |view: &View| j.generate_fs(&[new_format_value::<T>(view.clone())]))
                 as erase::GenerateFn
         });
         erase::Perturbation {

@@ -16,7 +16,7 @@ use crate::main_test::{
     reg_in, reg_path, revisions, suite, type_name, with_tests,
 };
 use crate::page_test::{
-    change, corpus_type, flaw, groups, holds, lacks, matrix_row, perturbation, section,
+    change, flaw, groups, holds, lacks, matrix_row, perturbation, registry_format, section,
 };
 use crate::ranks_test::{product_module, product_registry};
 
@@ -27,7 +27,7 @@ use crate::ranks_test::{product_module, product_registry};
 #[test]
 fn test_page_states() {
     let mut reg = module_registry();
-    for name in ["format", "parse", "resolve"] {
+    for name in ["parse", "print", "resolve"] {
         reg.suites
             .push(suite(name, &format!("Runs {name}."), "sheet"));
     }
@@ -35,8 +35,8 @@ fn test_page_states() {
         "x",
         concat!(
             "An input.\n-- in/sheet/A1 --\n1\n",
-            "-- out/calc/go/outcome --\npassed div-zero\n-- out/evaluate/go/outcome --\nstopped resolve\n-- out/format/go/outcome --\nskipped no formulas\n",
-            "-- out/parse/go/error.txt --\nruntime error: index out of range\n-- out/parse/go/outcome --\npanicked\n-- out/resolve/go/outcome --\nfailed\ncodes S201 S202\n",
+            "-- out/calc/go/outcome --\npassed div-zero\n-- out/evaluate/go/outcome --\nstopped resolve\n",
+            "-- out/parse/go/error.txt --\nruntime error: index out of range\n-- out/parse/go/outcome --\npanicked\n-- out/print/go/outcome --\nskipped no formulas\n-- out/resolve/go/outcome --\nfailed\ncodes S201 S202\n",
         ),
     )]);
     files.insert(reg_path("."), reg_in(".", &reg));
@@ -47,8 +47,8 @@ fn test_page_states() {
     for (i, want) in [
         "passed div-zero",
         "stopped resolve",
-        "skipped no formulas",
         "panicked",
+        "skipped no formulas",
         "failed; codes S201 S202",
     ]
     .iter()
@@ -88,7 +88,7 @@ fn row_names<'p>(page: &'p str, corpus: &str) -> Vec<&'p str> {
 #[test]
 fn test_page_rows() {
     let mut reg = module_registry();
-    reg.types = vec![corpus_type(
+    reg.formats = vec![registry_format(
         "sheet",
         "A sheet.",
         m_sheet(),
@@ -141,7 +141,7 @@ fn test_page_rows() {
     assert_eq!(listed, want, "the ranked changes list");
 }
 
-/// Go: TestTwoCorpora. Two archives of one name in different corpus types
+/// Go: TestTwoCorpora. Two archives of one name in different formats
 /// are two archives, each in its own corpus's matrix, and two changes.
 #[test]
 fn test_two_corpora() {
@@ -326,12 +326,12 @@ fn test_corpus_missing() {
 /// lists; a gap naming a test or a perturbation no registry has; a file
 /// of a harness directory that no update writes, by the registries, such
 /// as a hypercase's of a test no registry lists, a suite's under via/, or a
-/// variant's of a perturbation no corpus type lists; a section it can't
+/// variant's of a perturbation no format lists; a section it can't
 /// place; and a hypercase with files and no outcome.
 #[test]
 fn test_problems() {
     let mut reg = module_registry();
-    reg.types = vec![corpus_type("sheet", "A sheet.", m_sheet(), Vec::new())];
+    reg.formats = vec![registry_format("sheet", "A sheet.", m_sheet(), Vec::new())];
     let mut reg = consuming(reg, &m_sheet());
     reg.properties = vec![Property {
         name: "circular".to_owned(),
@@ -377,7 +377,7 @@ fn test_problems() {
             "{X}, gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>"
         ),
         format!(
-            "{X}, gaps, line 2</code>: the line names perturbation/gone/go, and no corpus type of testdata/sheet/ in a go registry lists a perturbation named gone.</li>"
+            "{X}, gaps, line 2</code>: the line names perturbation/gone/go, and no format of testdata/sheet/ in a go registry lists a perturbation named gone.</li>"
         ),
         format!("{X}, delete</code>: the report can&#39;t place the section"),
         format!("{X}, out/outcome</code>: the report can&#39;t place the section"),
@@ -586,8 +586,8 @@ fn test_page_large_diff() {
 /// commits, which the page shows whole and in short, and the Markdown in
 /// short.
 pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "606a5322e065faeac1bd4d745b3f6f4974b068e1";
-    const GO_B: &str = "f4caf91606573ba6801a2a270824997ecf37efae";
+    const GO_A: &str = "365602baf82167900e535bcb94e6b607ea615494";
+    const GO_B: &str = "45453137e3c024fcc09c326969dfc381aa2e1f70";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])
@@ -663,7 +663,7 @@ fn classifier(name: &str, description: &str) -> Option<Classifier> {
     })
 }
 
-/// Go: TestPageDescriptions. The page describes each corpus type, test,
+/// Go: TestPageDescriptions. The page describes each format, test,
 /// output declaration, with its statement, classifier, perturbation and
 /// flaw, from b, or from a for what b lacks, which it marks; and each
 /// archive and hand-written variant only at a, from a.
@@ -675,7 +675,7 @@ fn test_page_descriptions() {
             "dangling",
             &format!("A reference to nothing, {version}."),
         ));
-        r.types = vec![corpus_type(
+        r.formats = vec![registry_format(
             "sheet",
             &format!("A sheet, {version}."),
             m_sheet(),
@@ -710,20 +710,20 @@ fn test_page_descriptions() {
         outputs: vec![output("old.txt", "What old wrote.", INPUTS_ALL)],
         ..suite("old", "A test only a has.", "sheet")
     });
-    ra.types[0].perturbations.push(perturbation(
+    ra.formats[0].perturbations.push(perturbation(
         "doubled",
         "A perturbation only a has.",
         &[],
         &["dangling"],
     ));
     ra.flaws.push(flaw("retired", "A flaw only a lists."));
-    rb.types.push(corpus_type(
+    rb.formats.push(registry_format(
         "csv",
         "A CSV, only at b.",
         type_name("m.CSV", "example.com/m.CSV"),
         Vec::new(),
     ));
-    ra.types.push(corpus_type(
+    ra.formats.push(registry_format(
         "tsv",
         "A TSV, only at a.",
         type_name("m.TSV", "example.com/m.TSV"),

@@ -1,5 +1,5 @@
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": "walkthrough/sheets/tutorial/step09",
   "testFiles": [
     "[^._]*_test.go"
@@ -19,7 +19,7 @@
     }
   ],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "cells",
       "description": "Parsed spreadsheet cells, one file per cell under cells/.",

@@ -7,15 +7,15 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
-use hypercase::decl::{CorpusType, Flaw, Perturbation, Type};
+use hypercase::decl::{Flaw, Format, FormatType, Perturbation};
 use hypercase::{Item, Morphism, Registration, Suite, root_package};
 use jenny::Files;
 use jenny::fs::Fs;
 
 use super::morphisms::{evaluate, parse, resolve};
 use super::{
-    Other, Registered, Script, circular, dangling, do_output, echo, loop_, malformed, other_type,
-    project, script_type, shout, steered, steered_outputs, steered_probe, upper_str, with_judge,
+    Other, Registered, Script, circular, dangling, do_output, echo, loop_, malformed, other_format,
+    project, script_format, shout, steered, steered_outputs, steered_probe, upper_str, with_judge,
     with_name, with_outputs, with_probe,
 };
 use crate::{own, register};
@@ -229,14 +229,14 @@ pub fn trim() -> Perturbation<Script> {
     tr
 }
 
-/// The script type with upper and looped. Go: perturbationType.
-pub fn perturbation_type() -> Type<Script> {
-    type_with(vec![upper(), looped()])
+/// The script type with upper and looped. Go: perturbationFormat.
+pub fn perturbation_format() -> Format<Script> {
+    format_with(vec![upper(), looped()])
 }
 
-/// The script type with poke. Go: pokeType.
-pub fn poke_type() -> Type<Script> {
-    type_with(vec![poke()])
+/// The script type with poke. Go: pokeFormat.
+pub fn poke_format() -> Format<Script> {
+    format_with(vec![poke()])
 }
 
 /// The perturbation, renamed. Go: withPerturbationName.
@@ -248,11 +248,11 @@ pub fn with_perturbation_name(
     tr
 }
 
-/// The script type with the given perturbations. Go: typeWith.
-pub fn type_with(trs: Vec<Perturbation<Script>>) -> Type<Script> {
-    Type {
+/// The script type with the given perturbations. Go: formatWith.
+pub fn format_with(trs: Vec<Perturbation<Script>>) -> Format<Script> {
+    Format {
         perturbations: trs,
-        ..script_type()
+        ..script_format()
     }
 }
 
@@ -318,14 +318,14 @@ fn upper_with(gives: Vec<Flaw>, keeps: Vec<Flaw>) -> Perturbation<Script> {
 /// them.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("variants", || {
-        perturbations([script_type().into(), own![echo_judged()].into()])
+        perturbations([script_format().into(), own![echo_judged()].into()])
     }),
     ("variants-b", || {
-        below([script_type().into(), own![shout()].into()])
+        below([script_format().into(), own![shout()].into()])
     }),
     ("perturbations", || {
         perturbations([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![echo_judged(), looped(), upper()].into(),
         ])
     }),
@@ -334,13 +334,13 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         let mut outputs = steered_outputs("do");
         outputs.push(do_output("*/*", "A file one directory down."));
         perturbations([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![with_outputs(echo_judged(), outputs), looped(), upper()].into(),
         ])
     }),
     ("tr-ladder", || {
         perturbations([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![parse(), resolve(), looped(), upper()].into(),
         ])
     }),
@@ -348,39 +348,39 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     // errs on it.
     ("tr-ladder-eval", || {
         perturbations([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![parse(), resolve(), evaluate(), looped(), upper()].into(),
         ])
     }),
     ("tr-unowned", || {
-        perturbations([perturbation_type().into(), own![echo_judged()].into()])
+        perturbations([perturbation_format().into(), own![echo_judged()].into()])
     }),
     // tr-owns-looped leaves upper to another package.
     ("tr-owns-looped", || {
         perturbations([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![echo_judged(), looped()].into(),
         ])
     }),
     // tr-unowned-noroot is tr-unowned without the root-package check.
     ("tr-unowned-noroot", || {
-        below([perturbation_type().into(), own![echo_judged()].into()])
+        below([perturbation_format().into(), own![echo_judged()].into()])
     }),
     ("tr-b", || {
         below([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![with_name(echo_judged(), "copy")].into(),
         ])
     }),
     ("tr-b-probe", || {
         below([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![with_name(with_probe(echo_judged()), "copy")].into(),
         ])
     }),
     ("tr-b-keep", || {
         below([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![
                 with_name(with_probe(echo_judged()), "copy"),
                 with_name(echo_judged(), "keep")
@@ -390,13 +390,13 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     }),
     ("tr-b-owns", || {
         below([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![with_name(echo_judged(), "copy"), upper()].into(),
         ])
     }),
     ("tr-b-differs", || {
         below([
-            type_with(vec![looped()]).into(),
+            format_with(vec![looped()]).into(),
             own![with_name(echo_judged(), "copy")].into(),
         ])
     }),
@@ -406,96 +406,96 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         let lp = || looped_with(Vec::new(), Vec::new());
         let up = || upper_with(vec![circular()], vec![dangling()]);
         perturbations([
-            type_with(vec![up(), lp()]).into(),
+            format_with(vec![up(), lp()]).into(),
             own![echo_judged(), lp(), up()].into(),
         ])
     }),
     ("tr-jenny", || {
         perturbations([
-            type_with(vec![upper_twice(), looped()]).into(),
+            format_with(vec![upper_twice(), looped()]).into(),
             own![echo_judged(), looped(), upper_twice()].into(),
         ])
     }),
     ("tr-b-jenny", || {
         below([
-            type_with(vec![upper_twice(), looped()]).into(),
+            format_with(vec![upper_twice(), looped()]).into(),
             own![with_name(echo_judged(), "copy")].into(),
         ])
     }),
     ("poke", || {
-        perturbations([poke_type().into(), own![echo_judged(), poke()].into()])
+        perturbations([poke_format().into(), own![echo_judged(), poke()].into()])
     }),
     ("trim", || {
         perturbations([
-            type_with(vec![trim()]).into(),
+            format_with(vec![trim()]).into(),
             own![echo_judged(), trim()].into(),
         ])
     }),
     ("poke-b", || {
         below([
-            poke_type().into(),
+            poke_format().into(),
             own![with_name(echo_judged(), "copy")].into(),
         ])
     }),
     // Refusals at registration.
     ("tr-own-twice", || {
-        perturbations([perturbation_type().into(), own![looped(), looped()].into()])
+        perturbations([perturbation_format().into(), own![looped(), looped()].into()])
     }),
     ("tr-bad-name", || {
-        perturbations([type_with(vec![with_perturbation_name(looped(), "Looped")]).into()])
+        perturbations([format_with(vec![with_perturbation_name(looped(), "Looped")]).into()])
     }),
     ("tr-two-names", || {
-        perturbations([type_with(vec![looped(), with_perturbation_name(upper(), "looped")]).into()])
+        perturbations([format_with(vec![looped(), with_perturbation_name(upper(), "looped")]).into()])
     }),
     ("tr-no-jenny", || {
         let mut tr = looped();
         tr.jenny = jenny::Jenny::default();
-        perturbations([type_with(vec![tr]).into()])
+        perturbations([format_with(vec![tr]).into()])
     }),
     ("tr-gives-keeps", || {
-        perturbations([type_with(vec![looped_with(vec![circular()], vec![circular()])]).into()])
+        perturbations([format_with(vec![looped_with(vec![circular()], vec![circular()])]).into()])
     }),
     ("tr-gives-twice", || {
         perturbations([
-            type_with(vec![looped_with(vec![circular(), circular()], Vec::new())]).into(),
+            format_with(vec![looped_with(vec![circular(), circular()], Vec::new())]).into(),
         ])
     }),
     ("tr-keeps-twice", || {
         perturbations([
-            type_with(vec![upper_with(Vec::new(), vec![dangling(), dangling()])]).into(),
+            format_with(vec![upper_with(Vec::new(), vec![dangling(), dangling()])]).into(),
         ])
     }),
     ("suite-variant", || {
         perturbations([
-            script_type().into(),
+            script_format().into(),
             own![with_name(echo(), "variant")].into(),
         ])
     }),
     ("suite-perturbation", || {
         perturbations([
-            script_type().into(),
+            script_format().into(),
             own![with_name(echo(), "perturbation")].into(),
         ])
     }),
     ("morphism-variant", || {
-        perturbations([script_type().into(), own![parse_named("variant")].into()])
+        perturbations([script_format().into(), own![parse_named("variant")].into()])
     }),
     ("morphism-perturbation", || {
         perturbations([
-            script_type().into(),
+            script_format().into(),
             own![parse_named("perturbation")].into(),
         ])
     }),
     // Refusals once initialization is over.
     ("tr-own-unlisted", || {
         perturbations([
-            type_with(vec![looped()]).into(),
+            format_with(vec![looped()]).into(),
             own![echo_judged(), looped(), upper()].into(),
         ])
     }),
     ("tr-own-no-type", || {
         perturbations([
-            other_type().into(),
+            other_format().into(),
             own![steered::<Other>("echo", "do"), looped()].into(),
         ])
     }),
@@ -503,7 +503,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         let mut tr = looped();
         tr.description = "Another description.".to_owned();
         perturbations([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![echo_judged(), tr, upper()].into(),
         ])
     }),
@@ -512,7 +512,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root_package(),
             dangling(),
-            type_with(vec![looped()]),
+            format_with(vec![looped()]),
             own![with_judge(echo(), vec![dangling()]), looped()],
         ]
     }),
@@ -521,7 +521,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root_package(),
             dangling(),
-            type_with(vec![upper()]),
+            format_with(vec![upper()]),
             own![with_judge(echo(), vec![dangling()]), upper()],
         ]
     }),
@@ -531,7 +531,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             root_package(),
             loop_(),
             dangling(),
-            type_with(vec![upper()]),
+            format_with(vec![upper()]),
             own![with_judge(echo(), vec![loop_()]), upper()],
         ]
     }),
@@ -541,7 +541,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             root_package(),
             loop_(),
             dangling(),
-            type_with(vec![looped()]),
+            format_with(vec![looped()]),
             own![with_judge(echo(), vec![loop_()]), looped()],
         ]
     }),
@@ -552,7 +552,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             tr
         };
         perturbations([
-            type_with(vec![tr()]).into(),
+            format_with(vec![tr()]).into(),
             own![echo_judged(), tr()].into(),
         ])
     }),

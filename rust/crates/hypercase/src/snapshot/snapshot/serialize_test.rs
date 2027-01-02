@@ -5,12 +5,12 @@ use jenny::fs::{FileMode, Fs};
 use jenny::quote::quote;
 
 use super::helpers_test::{
-    FailFs, ModeFs, Sheet, Temps, fails, format, names, new_corpus, project, read_file, serialized,
-    sheet_type, tree, trees, write_file,
+    FailFs, ModeFs, Sheet, Temps, fails, format, names, new_format_value, project, read_file,
+    serialized, sheet_format, tree, trees, write_file,
 };
 use super::{create, load, serialize};
 use crate::archive::{self, Section, tree_sections};
-use crate::decl::CorpusType;
+use crate::decl::FormatType;
 use crate::internal::osfs;
 
 /// Trees serialize to in/a/…, in/a-b/… and in/b/…, sorted by name: not in
@@ -105,9 +105,9 @@ fn test_serialize_final_newline() {
                 continue;
             }
         };
-        let path = create(&new_corpus(&t), &project(), &sheet_type(), "nonl", &ss)
+        let path = create(&new_format_value(&t), &project(), &sheet_format(), "nonl", &ss)
             .unwrap_or_else(|err| panic!("{err}"));
-        let s: Sheet = load(&sheet_type(), &path).unwrap_or_else(|err| panic!("{err}"));
+        let s: Sheet = load(&sheet_format(), &path).unwrap_or_else(|err| panic!("{err}"));
         let got = s.view().read_file("sheet/A1");
         assert!(
             got.as_ref().is_ok_and(|g| g == data.as_bytes()),
@@ -207,7 +207,7 @@ fn test_serialize_large() {
     let data = b"0123456789abcde\n".repeat(1 << 16);
     let tr = tree(&[("A1", &data)]);
     let ss = serialized(&[("sheet", &tr)]);
-    let path = create(&new_corpus(&t), &project(), &sheet_type(), "large", &ss)
+    let path = create(&new_format_value(&t), &project(), &sheet_format(), "large", &ss)
         .unwrap_or_else(|err| panic!("{err}"));
     let got = archive::parse(&read_file(&path));
     assert!(

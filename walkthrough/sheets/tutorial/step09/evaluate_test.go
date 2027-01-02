@@ -20,8 +20,8 @@ func init() {
 		hypercase.Root("tutorial/step09"),
 		hypercase.RootPackage(),
 		circular,
-		sheetType,
-		cellsType,
+		sheetFormat,
+		cellsFormat,
 		hypercase.Own(parse, looped),
 		evaluate,
 	)

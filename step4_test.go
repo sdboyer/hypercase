@@ -140,7 +140,7 @@ func TestKnownGaps(t *testing.T) {
 	// input states circular, and one whose test finds its output wrong.
 	s.contains(r, "--- PASS: TestCorpus/script/negative/echo", "--- PASS: TestCorpus/script/missed-loop/echo", "--- PASS: TestCorpus/script/div-zero/echo")
 	s.fails(r,
-		"testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.\nRegister the test, or remove the line.",
+		"testdata/script/other-test.txtar: gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.\nRegister the test, or remove the line.",
 		"out/echo/values.txt has no golden.") // unwritten: a marked hypercase with no files is written like any other
 	negative, divZero := s.read("testdata/script/negative.txtar"), s.read("testdata/script/div-zero.txtar")
 	known := filesOf(s, harnessDir(".")+"script/out-of-place.hypercase")

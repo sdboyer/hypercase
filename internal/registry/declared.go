@@ -65,11 +65,11 @@ type Listed[T any] struct {
 // root's testdata/.
 type Corpus struct {
 	Dir string
-	// Description is the description of the directory's corpus type, which
+	// Description is the description of the directory's format, which
 	// every registry that declares it gives alike, or "" for the corpus of
 	// suites over the raw input view.
 	Description string
-	// Types are the directory's corpus type in each language whose
+	// Types are the directory's format in each language whose
 	// registries declare it, by language, as every registry of the
 	// language records it, or none for the corpus of suites over the raw
 	// input view.
@@ -77,13 +77,13 @@ type Corpus struct {
 	// Packages are the packages whose registries declare the directory,
 	// each by its registry, which gives its language and its harness.
 	Packages []Reg
-	// Perturbations are the corpus type's perturbations, each by its
+	// Perturbations are the format's perturbations, each by its
 	// variant in the language of the registries that list it: one for each
 	// language of a registry that declares the type.
 	Perturbations []CorpusPerturbation
 }
 
-// A CorpusPerturbation is a corpus type's perturbation, in one language.
+// A CorpusPerturbation is a format's perturbation, in one language.
 type CorpusPerturbation struct {
 	// ID is its variant, perturbation/<name>/<lang>.
 	ID archive.InputID
@@ -197,9 +197,10 @@ func (d *Declared) ProductType(t *Test) *TypeNode {
 	return &d.Types[d.types[typeKey{lang: t.ID.Lang(), path: t.Morphism.Product.Path}]]
 }
 
-// CorpusType returns the node of a corpus directory's type, or nil for the
-// corpus of suites over the raw input view, whose node is RawID's.
-func (d *Declared) CorpusType(c *Corpus) *TypeNode {
+// FormatType returns the node of the type of a corpus directory's format, or
+// nil for the corpus of suites over the raw input view, whose node is
+// RawID's.
+func (d *Declared) FormatType(c *Corpus) *TypeNode {
 	if len(c.Types) == 0 {
 		return nil
 	}
@@ -429,10 +430,10 @@ func ReadDeclared(fsys fs.FS, c root.RepoDir, inFlight bool) (*Declared, error) 
 //   - that each test, by its name and language, belongs to one package:
 //     as a suite or a morphism it owns, or, to every package that uses
 //     it together, as a morphism no package owns;
-//   - that each corpus directory has one corpus type in each language, or
+//   - that each corpus directory has one format in each language, or
 //     is the corpus of suites over the raw input view in every language,
 //     and that its type has one description in every language;
-//   - that each perturbation of a corpus type, in the language of each
+//   - that each perturbation of a format, in the language of each
 //     registry that lists it, is owned by one package of that language;
 //   - that each flaw, and each property, has one entry;
 //   - that every registry that owns or uses a morphism lists it alike,
@@ -682,7 +683,7 @@ func pkgsAs(pkgs []string, kind string) string {
 	return andList(pkgs) + ", each as a " + kind
 }
 
-// declareCorpora lists the corpus directories, each with its corpus type
+// declareCorpora lists the corpus directories, each with its format
 // in each language and its perturbations, and refuses each directory whose
 // registries of one language give it two different types, each that is
 // the corpus of suites over the raw input view in some languages and not
@@ -695,10 +696,10 @@ func (d *Declared) declareCorpora() Disagreements {
 	// for the raw input view, and the registries that declare it so, each a
 	// package's, by its language and its harness.
 	type entry struct {
-		lang  string
-		words string
-		typ   *Type
-		pkgs  []Reg
+		lang   string
+		words  string
+		format *Format
+		pkgs   []Reg
 	}
 	byDir := map[string][]*entry{}  // each in the order the packages first declare it
 	declarers := map[string][]Reg{} // the registries that declare each directory, in their order
@@ -714,12 +715,12 @@ func (d *Declared) declareCorpora() Disagreements {
 	for _, g := range d.Regs {
 		for _, dc := range g.Registry.Declarations() {
 			words := rawEntry
-			if dc.Type != nil {
-				words = typeEntry(*dc.Type)
+			if dc.Format != nil {
+				words = formatEntry(*dc.Format)
 			}
 			i := slices.IndexFunc(byDir[dc.Dir], func(e *entry) bool { return e.lang == g.Lang && e.words == words })
 			if i < 0 {
-				byDir[dc.Dir] = append(byDir[dc.Dir], &entry{lang: g.Lang, words: words, typ: dc.Type})
+				byDir[dc.Dir] = append(byDir[dc.Dir], &entry{lang: g.Lang, words: words, format: dc.Format})
 				i = len(byDir[dc.Dir]) - 1
 			}
 			e := byDir[dc.Dir][i]
@@ -730,7 +731,7 @@ func (d *Declared) declareCorpora() Disagreements {
 				declarers[dc.Dir] = append(ds, g)
 			}
 		}
-		for _, ct := range g.Registry.Types {
+		for _, ct := range g.Registry.Formats {
 			for _, tr := range ct.Perturbations {
 				k := trKey{ct.Dir, archive.PerturbationID(tr.Name, g.Lang)}
 				if _, ok := owners[k]; !ok {
@@ -742,21 +743,21 @@ func (d *Declared) declareCorpora() Disagreements {
 			}
 		}
 	}
-	// twoTypes is the disagreement of a directory's entries that differ.
-	twoTypes := func(dir string, entries []*entry) *Disagreement {
+	// twoFormats is the disagreement of a directory's entries that differ.
+	twoFormats := func(dir string, entries []*entry) *Disagreement {
 		var lines []string
 		var regs []Reg
 		raw := false
 		for _, e := range entries {
 			lines = append(lines, fmt.Sprintf("  %s: %s", regNames(e.pkgs), e.words))
 			regs = append(regs, e.pkgs...)
-			raw = raw || e.typ == nil
+			raw = raw || e.format == nil
 		}
 		fix := "Declare the type once, in a package the others import, and register that declaration. " + stale(regs)
 		if raw {
-			fix = "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. " + Rewrite(regs)
+			fix = "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the format and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. " + Rewrite(regs)
 		}
-		return &Disagreement{Fact: fmt.Sprintf("the corpus directory %s has two different corpus types:\n%s\nAn archive's directory gives its type.", dir, strings.Join(lines, "\n")), Fix: fix}
+		return &Disagreement{Fact: fmt.Sprintf("the corpus directory %s has two different formats:\n%s\nAn archive's directory gives its type.", dir, strings.Join(lines, "\n")), Fix: fix}
 	}
 	var es Disagreements
 dirs:
@@ -770,36 +771,36 @@ dirs:
 		}
 		for _, l := range langs {
 			if of := slices.DeleteFunc(slices.Clone(entries), func(e *entry) bool { return e.lang != l }); len(of) > 1 {
-				es = append(es, twoTypes(dir, of))
+				es = append(es, twoFormats(dir, of))
 				continue dirs
 			}
 		}
 		// One entry for each language, in the order the languages first
 		// declare the directory.
-		raw := slices.IndexFunc(entries, func(e *entry) bool { return e.typ == nil }) >= 0
-		typed := slices.IndexFunc(entries, func(e *entry) bool { return e.typ != nil }) >= 0
+		raw := slices.IndexFunc(entries, func(e *entry) bool { return e.format == nil }) >= 0
+		typed := slices.IndexFunc(entries, func(e *entry) bool { return e.format != nil }) >= 0
 		switch {
 		case raw && typed:
-			es = append(es, twoTypes(dir, entries))
+			es = append(es, twoFormats(dir, entries))
 			continue
-		case typed && slices.ContainsFunc(entries, func(e *entry) bool { return e.typ.Description != entries[0].typ.Description }):
+		case typed && slices.ContainsFunc(entries, func(e *entry) bool { return e.format.Description != entries[0].format.Description }):
 			var lines []string
 			var regs []Reg
 			for _, e := range entries {
-				lines = append(lines, fmt.Sprintf("  %s, as %s: %q", regNames(e.pkgs), e.typ.Type, e.typ.Description))
+				lines = append(lines, fmt.Sprintf("  %s, as %s: %q", regNames(e.pkgs), e.format.Type, e.format.Description))
 				regs = append(regs, e.pkgs...)
 			}
 			es = append(es, &Disagreement{
-				Fact: fmt.Sprintf("the corpus type of testdata/%s/ has different descriptions in different languages:\n%s\nEvery language reads the same archives, so the type has one description.", dir, strings.Join(lines, "\n")),
+				Fact: fmt.Sprintf("the format of testdata/%s/ has different descriptions in different languages:\n%s\nEvery language reads the same archives, so the type has one description.", dir, strings.Join(lines, "\n")),
 				Fix:  "Describe the type alike in every language. If the code describes it alike already, a registry is stale. " + Rewrite(regs),
 			})
 			continue
 		}
 		c := Corpus{Dir: dir, Packages: declarers[dir]}
 		if typed {
-			c.Description = entries[0].typ.Description
+			c.Description = entries[0].format.Description
 			for _, e := range entries {
-				c.Types = append(c.Types, LangType{e.lang, e.typ.Type})
+				c.Types = append(c.Types, LangType{e.lang, e.format.Type})
 			}
 			slices.SortFunc(c.Types, func(a, b LangType) int { return cmp.Compare(a.Lang, b.Lang) })
 		}
@@ -811,7 +812,7 @@ dirs:
 		case len(os) == 0:
 			es = append(es, &Disagreement{
 				Fact: fmt.Sprintf("the perturbation %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.", k.id.NameAndLang(), k.dir),
-				Fix:  "Give it to hypercase.Own in one package that registers its corpus type.",
+				Fix:  "Give it to hypercase.Own in one package that registers its format.",
 			})
 		case len(os) > 1:
 			var pkgs []root.Harness
@@ -835,10 +836,10 @@ dirs:
 // that names a Corpus consumes, as a directory's type.
 const rawEntry = "the raw input view, " + RawInput + ", which a suite's Corpus names"
 
-// typeEntry is how a disagreement names a corpus type in one language: its
+// formatEntry is how a disagreement names a format in one language: its
 // type and description, and its perturbations, which every package of the
-// language that registers the type lists alike.
-func typeEntry(ct Type) string {
+// language that registers the format lists alike.
+func formatEntry(ct Format) string {
 	e := fmt.Sprintf("%s: %q", ct.Type, ct.Description)
 	for _, tr := range ct.Perturbations {
 		e += fmt.Sprintf("; the perturbation %s: %q, gives [%s], keeps [%s]", tr.Name, tr.Description, strings.Join(tr.Gives, " "), strings.Join(tr.Keeps, " "))
@@ -1134,7 +1135,7 @@ var testFields = []struct {
 // testDeclarations refuses each test of one name in more than one language
 // that the languages declare otherwise, in one of testFields: a test of one
 // name is one test, which each language runs, so it has one description, as
-// a corpus type does, and one declaration of each output, as a morphism has
+// a format does, and one declaration of each output, as a morphism has
 // in every package that owns or uses it. A test that is a suite in some
 // languages and a morphism in others, which testKinds refuses, isn't
 // compared. A disagreement lists the languages in the order of the
@@ -1219,7 +1220,7 @@ func (d *Declared) rawCorpora() Disagreements {
 	return es
 }
 
-// PerturbationLangs returns the corpus type's perturbations of c by name,
+// PerturbationLangs returns the format's perturbations of c by name,
 // each in its language, in the order of their owners' registries: a
 // perturbation of one name over one corpus directory is one perturbation,
 // which each language runs.
@@ -1502,7 +1503,7 @@ func (d *Declared) relateTypes() Disagreements {
 }
 
 // pkgName names a harness by its path from the corpus root, as go test
-// names a package: ., ./format, and .. and ../go for those outside it.
+// names a package: ., ./print, and .. and ../go for those outside it.
 func pkgName(p root.Harness) string {
 	if p.Dir() == "." || p.Up() > 0 {
 		return p.Dir()

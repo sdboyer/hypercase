@@ -169,7 +169,7 @@ fn test_chain() {
         s.has_sections("testdata/hypercase/rust/_top/registry.json", &[], &[]);
         let reg = String::from_utf8_lossy(&s.read("testdata/hypercase/rust/_top/registry.json")).into_owned();
         for want in [
-            format!("\"format\": {},", registry::FORMAT),
+            format!("\"version\": {},", registry::VERSION),
             format!(
                 "\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": {{\n        \"spelling\": \"{EXPORT_SPELLING}\",\n        \"path\": \"{EXPORT_TYPE}\"\n      }},\n      \"product\": {{\n        \"spelling\": \"{SCRIPT_SPELLING}\",\n        \"path\": \"{SCRIPT_TYPE}\"\n      }},\n      \"owned\": true,\n      \"file\": true,"
             ),
@@ -2184,7 +2184,7 @@ fn test_chain_known_gap_unwritable() {
     });
 }
 
-/// From a corpus type, a path through a file morphism counts, so a second
+/// From a format, a path through a file morphism counts, so a second
 /// path to a type a test consumes fails the run before any hypercase runs.
 #[test]
 fn test_chain_two_paths() {
@@ -2194,7 +2194,7 @@ fn test_chain_two_paths() {
         s.fails(
             &r,
             &[
-                &format!("from the corpus type {EXPORT_TYPE}, of testdata/export/, {PARSED_TYPE}, which the suite format consumes, is reached by 2 paths:\n  {EXPORT_TYPE} → import → {SCRIPT_TYPE} → parse → {PARSED_TYPE}\n  {EXPORT_TYPE} → import-parse → {PARSED_TYPE}"),
+                &format!("from the format {EXPORT_TYPE}, of testdata/export/, {PARSED_TYPE}, which the suite print consumes, is reached by 2 paths:\n  {EXPORT_TYPE} → import → {SCRIPT_TYPE} → parse → {PARSED_TYPE}\n  {EXPORT_TYPE} → import-parse → {PARSED_TYPE}"),
                 "No test runs until each type a test consumes is reached by one path.",
             ],
         );
@@ -2506,7 +2506,7 @@ fn path(corpus: &str, morphisms: &[&str]) -> registry::Path {
 }
 
 /// A hypercase's path runs through a file morphism whose product is another
-/// corpus type, on to the hypercase's own corpus type: an export's hypercase of
+/// format's type, on to the type of the hypercase's own format: an export's hypercase of
 /// evaluate is built through resolve, parse and import, and a script's, of
 /// the type import makes, through resolve and parse. Past two file
 /// morphisms, the path runs through both. The registry records each path,
@@ -2895,7 +2895,7 @@ fn test_chain_shared_check_paths() {
 /// that ./b's hypercases of export are built through, as the paths check finds,
 /// and the root-package check fails once for each morphism. Applying the
 /// first way each failure states, . running the morphism over export by
-/// ./b's path, makes every run pass: . registers export's corpus type and
+/// ./b's path, makes every run pass: . registers export's format and
 /// uses import. A registry edited by hand back to the conflict brings the
 /// failures back, and the update, which they name where a registry is
 /// stale, ends them.
@@ -3922,7 +3922,7 @@ fn test_file_morphism_uncalled() {
 
 /// A file morphism has a Run, and declares its product's files, each in a
 /// tree other than params. A value morphism's product isn't shaped as a
-/// corpus type.
+/// format.
 ///
 /// Go's file-no-run is a refusal of a misuse that doesn't compile here, as
 /// hypercase's compile_fail doctest of FileMorphism shows, and a rule of
@@ -3934,7 +3934,7 @@ fn test_file_morphism_refusals() {
         for (reg, want) in [
             (
                 "file-value-morphism",
-                format!("hypercase: the morphism import is a hypercase.Morphism, and its product, {SCRIPT_TYPE}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."),
+                format!("hypercase: the morphism import is a hypercase.Morphism, and its product, {SCRIPT_TYPE}, is shaped as a format's type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."),
             ),
             (
                 "file-no-product",
@@ -3960,7 +3960,7 @@ fn test_file_morphism_refusals() {
         let r = s.normal("file-unregistered", &[]);
         s.fails(
             &r,
-            &[&format!("the file morphism import's product, {SCRIPT_TYPE}, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the morphism's product is.")],
+            &[&format!("the file morphism import's product, {SCRIPT_TYPE}, is the type of a format the package doesn't register.\nRegister the format, whose input view the morphism's product is.")],
         );
         let r = s.normal("file-product-nodesc", &[]);
         s.fails(

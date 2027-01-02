@@ -585,7 +585,7 @@ pub fn read_archive(
         }
         if d.corpus(corpus).is_none() {
             return Err(jenny::Error::new(format!(
-                "no registry of {root_name} declares the directory {}/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of {shown_file}.\nName an archive of a corpus that a package of the corpus root registers.",
+                "no registry of {root_name} declares the directory {}/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of {shown_file}.\nName an archive of a corpus that a package of the corpus root registers.",
                 introot::corpus(corpus)
             )));
         }

@@ -8,10 +8,10 @@ mod parse_test;
 use std::sync::Arc;
 
 use hypercase::archive::Name;
-use hypercase::decl::{CorpusType, Flaw, Inputs, Output};
+use hypercase::decl::{FormatType, Flaw, Inputs, Output};
 use hypercase::{Registration, Suite, T};
 
-use parse_test::{Cells, cells_type, parse, sheet_type};
+use parse_test::{Cells, cells_format, parse, sheet_format};
 
 fn circular() -> Flaw {
     Flaw {
@@ -28,8 +28,8 @@ fn registration() -> Registration {
         hypercase::root("tutorial/step06").into(),
         hypercase::root_package().into(),
         circular().into(),
-        sheet_type().into(),
-        cells_type().into(),
+        sheet_format().into(),
+        cells_format().into(),
         // Own registers parse so this package runs and records its hypercases.
         hypercase::own([parse().into()]).into(),
         evaluate().into(),

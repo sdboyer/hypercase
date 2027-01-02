@@ -490,7 +490,7 @@ func ReadArchive(dir, corpus, name, rootName, base string) (*archive.Archive, er
 			return nil, errors.New(strings.Join(msgs, "\n"))
 		}
 		if d.Corpus(corpus) == nil {
-			return nil, fmt.Errorf("no registry of %s declares the directory %s/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of %s.\nName an archive of a corpus that a package of the corpus root registers.", rootName, root.Corpus(corpus), shownFile)
+			return nil, fmt.Errorf("no registry of %s declares the directory %s/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of %s.\nName an archive of a corpus that a package of the corpus root registers.", rootName, root.Corpus(corpus), shownFile)
 		}
 		return d, nil
 	}

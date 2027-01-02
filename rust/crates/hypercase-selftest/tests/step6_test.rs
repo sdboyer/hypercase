@@ -1,7 +1,7 @@
 // Ported from github.com/sdboyer/hypercase/step6_test.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! Step 6: corpus types and morphisms, over the ladder of the fixtures'
+//! Step 6: formats and morphisms, over the ladder of the fixtures'
 //! morphisms.
 
 mod common;
@@ -37,12 +37,12 @@ fn test_ladder() {
                     "D1: not a number or a formula: \"total\"\n",
                 ),
                 ("out/evaluate/rust/outcome", "stopped parse\n"),
-                ("out/format/rust/outcome", "stopped parse\n"),
+                ("out/print/rust/outcome", "stopped parse\n"),
                 ("out/resolve/rust/outcome", "stopped parse\n"),
             ],
             &[
                 "out/evaluate/rust/",
-                "out/format/rust/",
+                "out/print/rust/",
                 "out/resolve/rust/",
             ],
         );
@@ -50,7 +50,7 @@ fn test_ladder() {
             "testdata/script/loop.txtar",
             &[
                 ("out/resolve/rust/error.txt", "A1 -> A1: cycle\n"),
-                ("out/format/rust/trail.txt", "parse\n"),
+                ("out/print/rust/trail.txt", "parse\n"),
                 ("out/evaluate/rust/outcome", "stopped resolve\n"),
                 ("out/parse/rust/inputs", ""),
                 ("out/parse/rust/outcome", "passed\n"),
@@ -76,7 +76,7 @@ fn test_ladder() {
             &[
                 ("out/parse/rust/stderr.txt", "archive: fine\n"),
                 ("out/evaluate/rust/archive.txt", "fine\n"),
-                ("out/format/rust/trail.txt", "parse\n"),
+                ("out/print/rust/trail.txt", "parse\n"),
             ],
             &[],
         );
@@ -90,7 +90,7 @@ fn test_ladder() {
             &r,
             &[
                 "script/stray: the input stopped at parse, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
-                "script/stray: the input stopped at parse, on format's path, where the morphism returned an error",
+                "script/stray: the input stopped at parse, on print's path, where the morphism returned an error",
                 "script/stray: the input stopped at parse, on resolve's path, where the morphism returned an error",
                 "script/loop: the input stopped at resolve, on evaluate's path, where the morphism returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
                 // The input stopped before it, so resolve's hypercase isn't
@@ -98,7 +98,7 @@ fn test_ladder() {
                 "script/both: the input stopped at parse, on resolve's path, where the morphism returned an error",
             ],
         );
-        s.result(&r, "script/loop/format", Status::Pass);
+        s.result(&r, "script/loop/print", Status::Pass);
         s.result(&r, "script/loop/resolve", Status::Pass);
         // The probe of a suite before which the input stopped isn't
         // called.
@@ -142,8 +142,8 @@ fn test_hypercase_order() {
         let mut s = sandbox("TestHypercaseOrder", "ladder");
         let r = s.update("ladder", &[]);
         s.passes(&r);
-        let hypercases = ["calc", "evaluate", "format", "parse", "resolve"];
-        let ran = "what ran, in order:\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine";
+        let hypercases = ["calc", "evaluate", "parse", "print", "resolve"];
+        let ran = "what ran, in order:\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nprint's probe ran\nprint ran on fine";
         for reg in ["ladder", "ladder-shuffled"] {
             let r = s.normal(reg, &["script/fine/"]);
             s.passes(&r);
@@ -156,12 +156,12 @@ fn test_hypercase_order() {
         s.passes(&r);
         s.contains(
             &r,
-            &["what ran, in order:\nparse ran on fine\nresolve ran on fine\nformat's probe ran\nformat ran on fine\nevaluate's probe ran\nevaluate ran on fine\ncalc ran on fine"],
+            &["what ran, in order:\nparse ran on fine\nresolve ran on fine\nprint's probe ran\nprint ran on fine\nevaluate's probe ran\nevaluate ran on fine\ncalc ran on fine"],
         );
         ran_in_order(
             &mut s,
             &r,
-            &["resolve", "parse", "format", "evaluate", "calc"],
+            &["resolve", "print", "parse", "evaluate", "calc"],
         );
         s.done();
     });
@@ -214,12 +214,12 @@ fn test_two_orders() {
             );
         }
         let got = String::from_utf8_lossy(
-            &reverse.read("testdata/hypercase/rust/_top/script/fine.hypercase/out/format/trail.txt"),
+            &forward.read("testdata/hypercase/rust/_top/script/fine.hypercase/out/print/trail.txt"),
         )
         .into_owned();
         if got != "parse mutate\n" {
             errors.push(format!(
-                "in reverse, format should see mutate's change:\n{got}"
+                "in test-name order, print should see mutate's change:\n{got}"
             ));
         }
         forward.finish();
@@ -732,7 +732,7 @@ b1 is twice a1
 fn test_paths() {
     run("TestPaths", || {
         let mut s = sandbox("TestPaths", "ladder");
-        let two_paths = "from the corpus type hypercase_selftest::fixtures::Script, of testdata/script/, hypercase_selftest::fixtures::morphisms::Graph, which the suite evaluate consumes, is reached by 2 paths:\n  hypercase_selftest::fixtures::Script → direct → hypercase_selftest::fixtures::morphisms::Graph\n  hypercase_selftest::fixtures::Script → parse → hypercase_selftest::fixtures::morphisms::Parsed → resolve → hypercase_selftest::fixtures::morphisms::Graph\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.";
+        let two_paths = "from the format hypercase_selftest::fixtures::Script, of testdata/script/, hypercase_selftest::fixtures::morphisms::Graph, which the suite evaluate consumes, is reached by 2 paths:\n  hypercase_selftest::fixtures::Script → direct → hypercase_selftest::fixtures::morphisms::Graph\n  hypercase_selftest::fixtures::Script → parse → hypercase_selftest::fixtures::morphisms::Parsed → resolve → hypercase_selftest::fixtures::morphisms::Graph\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.";
         for reg in ["two-paths", "split"] {
             let r = s.normal(reg, &[]);
             s.fails(
@@ -767,38 +767,38 @@ fn test_paths() {
         let r = s.normal("unreached", &[]);
         s.fails(
             &r,
-            &["the suite evaluate consumes hypercase_selftest::fixtures::morphisms::Graph, which no registered corpus type reaches.\nRegister the morphism that produces it, or the corpus type."],
+            &["the suite evaluate consumes hypercase_selftest::fixtures::morphisms::Graph, which no registered format reaches.\nRegister the morphism that produces it, or the format."],
         );
         let r = s.normal("fs-morphism", &[]);
         s.fails(
             &r,
-            &["the morphism parse-raw consumes fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it."],
+            &["the morphism parse-raw consumes fs.FS, which no format is. A morphism consumes a format, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Format for the archives' directory, and consume it."],
         );
         s.done();
     });
 }
 
-/// Two corpus types may each reach one type by a path of their own, and a
+/// Two formats may each reach one type by a path of their own, and a
 /// suite over it runs over both directories.
 #[test]
-fn test_two_corpus_types() {
-    run("TestTwoCorpusTypes", || {
-        let mut s = sandbox("TestTwoCorpusTypes", "two-types");
-        let r = s.update("two-types", &[]);
+fn test_two_formats() {
+    run("TestTwoFormats", || {
+        let mut s = sandbox("TestTwoFormats", "two-formats");
+        let r = s.update("two-formats", &[]);
         s.passes(&r);
-        let r = s.normal("two-types", &[]);
+        let r = s.normal("two-formats", &[]);
         s.passes(&r);
         for hc in [
-            "grid/b/format",
+            "grid/b/print",
             "grid/b/grid-parse",
-            "script/a/format",
+            "script/a/print",
             "script/a/parse",
         ] {
             s.result(&r, hc, Status::Pass);
         }
         s.has_sections(
             "testdata/grid/b.txtar",
-            &[("out/format/rust/trail.txt", "grid-parse\n")],
+            &[("out/print/rust/trail.txt", "grid-parse\n")],
             &[],
         );
         s.cat("testdata/hypercase/rust/_top/registry.json");
@@ -831,7 +831,7 @@ fn test_morphism_no_product() {
             marked_msg.as_str(),
             "script/none: the input stopped at pick, on walk's path, where the morphism has no product for the input: it returned no product and no error.",
             "script/none: the input stopped at pick, on unpick's path, where the morphism has no product for the input: it returned no product and no error.",
-            "script/none: the input stopped at pick, on format's path, where the morphism has no product for the input: it returned no product and no error.",
+            "script/none: the input stopped at pick, on print's path, where the morphism has no product for the input: it returned no product and no error.",
         ];
         let hypercases = |s: &mut Sandbox, r: &Run| {
             s.result(r, "script/marked/pick", Status::Fail);
@@ -839,9 +839,9 @@ fn test_morphism_no_product() {
             s.result(r, "script/none/pick", Status::Fail);
             s.result(r, "script/none/walk", Status::Skip);
             s.result(r, "script/none/unpick", Status::Skip);
-            s.result(r, "script/none/format", Status::Skip);
+            s.result(r, "script/none/print", Status::Skip);
             s.result(r, "script/some/walk", Status::Pass);
-            s.result(r, "script/some/format", Status::Pass);
+            s.result(r, "script/some/print", Status::Pass);
         };
         let r = s.normal("picked", &[]);
         s.fails(&r, &want);
@@ -917,7 +917,7 @@ fn test_morphism_write_file() {
             &["out/parse/render/trail differs (-golden +got):\n- parsed\n+ reparsed"],
         );
         s.result(&r, "script/fine/parse", Status::Fail);
-        s.result(&r, "script/fine/format", Status::Pass);
+        s.result(&r, "script/fine/print", Status::Pass);
         s.result(&r, "script/fine/evaluate", Status::Pass);
         s.done();
     });
@@ -952,7 +952,7 @@ fn test_morphism_fatal() {
             fine,
             &[
                 ("out/parse/rust/outcome", "passed\n"),
-                ("out/format/rust/outcome", "stopped parse\n"),
+                ("out/print/rust/outcome", "stopped parse\n"),
                 ("out/resolve/rust/outcome", "stopped parse\n"),
             ],
             &[],
@@ -1008,11 +1008,11 @@ fn test_morphism_cleanup() {
             &["A cleanup of the morphism parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A morphism's cleanups run when its input's run ends, after the morphism's verdict, so they call nothing of T's that writes."],
         );
         s.result(&r, "script/fine", Status::Fail);
-        s.result(&r, "script/fine/format", Status::Pass);
+        s.result(&r, "script/fine/print", Status::Pass);
         s.result(&r, "script/noisy/parse", Status::Pass);
         s.contains(
             &r,
-            &["calc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\nparse's cleanup ran on fine\ncalc ran on loop\n"],
+            &["calc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nprint's probe ran\nprint ran on fine\nparse's cleanup ran on fine\ncalc ran on loop\n"],
         );
         s.done();
     });
@@ -1044,10 +1044,10 @@ fn test_morphism_cleanup_after_variants() {
         &["A cleanup of the morphism parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned."],
     );
     s.result(&r, "script/fine", Status::Fail);
-    s.result(&r, "script/fine/variant/plain/format", Status::Pass);
+    s.result(&r, "script/fine/variant/plain/print", Status::Pass);
     s.contains(
         &r,
-        &["format ran on fine\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\nparse's cleanup ran on fine\ncalc ran on loop\n"],
+        &["print ran on fine\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nprint's probe ran\nprint ran on fine\nparse's cleanup ran on fine\ncalc ran on loop\n"],
     );
     s.finish();
 }
@@ -1115,7 +1115,7 @@ fn test_morphism_refusals() {
         for (reg, want) in [
             (
                 "fs-product",
-                "hypercase: the morphism copy is a hypercase.Morphism, and its product, hypercase_selftest::fixtures::Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
+                "hypercase: the morphism copy is a hypercase.Morphism, and its product, hypercase_selftest::fixtures::Other, is shaped as a format's type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
             ),
             (
                 "morphism-stdout",
@@ -1131,27 +1131,27 @@ fn test_morphism_refusals() {
             ),
             (
                 "checks-dir",
-                "hypercase: the corpus type hypercase_selftest::fixtures::Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory.",
+                "hypercase: the format hypercase_selftest::fixtures::Script declares the directory checks, a name reserved for corpus checks' findings. Name another directory.",
             ),
             (
                 "hypercase-dir",
-                "hypercase: the corpus type hypercase_selftest::fixtures::Script declares the directory hypercase, a name reserved for the repository's registries. Name another directory.",
+                "hypercase: the format hypercase_selftest::fixtures::Script declares the directory hypercase, a name reserved for the repository's registries. Name another directory.",
             ),
             (
                 "type-twice",
-                "hypercase: the corpus type hypercase_selftest::fixtures::Script is registered twice. Register it once.",
+                "hypercase: the format hypercase_selftest::fixtures::Script is registered twice. Register it once.",
             ),
             (
                 "type-two-dirs",
-                "hypercase: the corpus type hypercase_selftest::fixtures::Script is declared twice, with the directories script and grid. A corpus type has one directory; register one declaration.",
+                "hypercase: the format hypercase_selftest::fixtures::Script is declared twice, with the directories script and grid. A format has one directory; register one declaration.",
             ),
             (
                 "dir-twice",
-                "hypercase: two corpus types declare the directory script: hypercase_selftest::fixtures::Script and hypercase_selftest::fixtures::morphisms::Grid. An archive's directory gives its type; declare another directory for one of them.",
+                "hypercase: two formats declare the directory script: hypercase_selftest::fixtures::Script and hypercase_selftest::fixtures::morphisms::Grid. An archive's directory gives its format; declare another directory for one of them.",
             ),
             (
                 "dir-twice-calls",
-                "hypercase: two corpus types declare the directory script: hypercase_selftest::fixtures::Script and hypercase_selftest::fixtures::morphisms::Grid.",
+                "hypercase: two formats declare the directory script: hypercase_selftest::fixtures::Script and hypercase_selftest::fixtures::morphisms::Grid.",
             ),
             (
                 "morphism-suite-name",
@@ -1230,7 +1230,7 @@ fn test_morphism_descriptions() {
     run("TestMorphismDescriptions", || {
         let mut s = sandbox("TestMorphismDescriptions", "ladder");
         let want = [
-            "the corpus type hypercase_selftest::fixtures::Script, of testdata/script/, has no description.\nAdd one: it says what the type's inputs are, in prose.",
+            "the format hypercase_selftest::fixtures::Script, of testdata/script/, has no description.\nAdd one: it says what the format's inputs are, in prose.",
             "the morphism parse has no description.\nAdd one: it says what the morphism does, in prose.",
             "the morphism parse declares the output error.txt with no description.\nAdd one: it says what the files hold, in prose.",
         ];

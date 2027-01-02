@@ -5,13 +5,13 @@
     "subject": ""
   },
   "root": "step11",
-  "format": 24,
+  "registryVersion": 25,
   "problems": [],
   "packages": [
     {
       "dir": "step11",
       "registry": "testdata/hypercase/go/step11/registry.json",
-      "format": 24,
+      "registryVersion": 25,
       "rootPackage": true,
       "codes": true,
       "positions": true,
@@ -38,16 +38,16 @@
     {
       "dir": "step11/cli",
       "registry": "testdata/hypercase/go/step11~cli/registry.json",
-      "format": 24,
+      "registryVersion": 25,
       "rootPackage": false,
       "codes": true,
       "positions": true,
       "checks": []
     },
     {
-      "dir": "step11/format",
-      "registry": "testdata/hypercase/go/step11~format/registry.json",
-      "format": 24,
+      "dir": "step11/print",
+      "registry": "testdata/hypercase/go/step11~print/registry.json",
+      "registryVersion": 25,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -66,7 +66,7 @@
       "packages": [
         "step11",
         "step11/cli",
-        "step11/format"
+        "step11/print"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "packages": [
         "step11",
         "step11/cli",
-        "step11/format"
+        "step11/print"
       ]
     },
     {
@@ -149,7 +149,7 @@
       "packages": [
         "step11",
         "step11/cli",
-        "step11/format"
+        "step11/print"
       ]
     },
     {
@@ -172,7 +172,7 @@
       "packages": [
         "step11",
         "step11/cli",
-        "step11/format"
+        "step11/print"
       ]
     },
     {
@@ -422,90 +422,6 @@
       ]
     },
     {
-      "name": "format/go",
-      "lang": "go",
-      "kind": "suite",
-      "description": [
-        {
-          "text": "Prints each formula back in canonical form."
-        }
-      ],
-      "owner": "step11/format",
-      "users": [],
-      "registries": [
-        "testdata/hypercase/go/step11~format/registry.json"
-      ],
-      "consumes": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
-      "file": false,
-      "corpora": [
-        "csv",
-        "sheet"
-      ],
-      "paths": [
-        {
-          "corpus": "csv",
-          "morphisms": [
-            "parse/go",
-            "import/go"
-          ]
-        },
-        {
-          "corpus": "sheet",
-          "morphisms": [
-            "parse/go"
-          ]
-        }
-      ],
-      "probe": true,
-      "outputs": [
-        {
-          "pattern": "formulas.txt",
-          "description": [
-            {
-              "text": "Each formula cell and its formula, in cell order."
-            }
-          ],
-          "inputs": "func"
-        }
-      ],
-      "productFiles": [],
-      "classifier": null,
-      "endStates": [
-        {
-          "state": "passed",
-          "basis": "possible",
-          "hypercases": 21
-        },
-        {
-          "state": "failed",
-          "basis": "possible",
-          "hypercases": 0
-        },
-        {
-          "state": "panicked",
-          "basis": "possible",
-          "hypercases": 0
-        },
-        {
-          "state": "stopped",
-          "morphism": "import/go",
-          "basis": "possible",
-          "hypercases": 3
-        },
-        {
-          "state": "stopped",
-          "morphism": "parse/go",
-          "basis": "possible",
-          "hypercases": 10
-        },
-        {
-          "state": "skipped",
-          "basis": "possible",
-          "hypercases": 0
-        }
-      ]
-    },
-    {
       "name": "import/go",
       "lang": "go",
       "kind": "morphism",
@@ -517,7 +433,7 @@
       "owner": "step11",
       "users": [
         "step11/cli",
-        "step11/format"
+        "step11/print"
       ],
       "registries": [
         "testdata/hypercase/go/step11/registry.json"
@@ -612,7 +528,7 @@
       ],
       "owner": "step11",
       "users": [
-        "step11/format"
+        "step11/print"
       ],
       "registries": [
         "testdata/hypercase/go/step11/registry.json"
@@ -696,6 +612,90 @@
           "morphism": "import/go",
           "basis": "possible",
           "hypercases": 3
+        }
+      ]
+    },
+    {
+      "name": "print/go",
+      "lang": "go",
+      "kind": "suite",
+      "description": [
+        {
+          "text": "Prints each formula back in canonical form."
+        }
+      ],
+      "owner": "step11/print",
+      "users": [],
+      "registries": [
+        "testdata/hypercase/go/step11~print/registry.json"
+      ],
+      "consumes": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "file": false,
+      "corpora": [
+        "csv",
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "csv",
+          "morphisms": [
+            "parse/go",
+            "import/go"
+          ]
+        },
+        {
+          "corpus": "sheet",
+          "morphisms": [
+            "parse/go"
+          ]
+        }
+      ],
+      "probe": true,
+      "outputs": [
+        {
+          "pattern": "formulas.txt",
+          "description": [
+            {
+              "text": "Each formula cell and its formula, in cell order."
+            }
+          ],
+          "inputs": "func"
+        }
+      ],
+      "productFiles": [],
+      "classifier": null,
+      "endStates": [
+        {
+          "state": "passed",
+          "basis": "possible",
+          "hypercases": 21
+        },
+        {
+          "state": "failed",
+          "basis": "possible",
+          "hypercases": 0
+        },
+        {
+          "state": "panicked",
+          "basis": "possible",
+          "hypercases": 0
+        },
+        {
+          "state": "stopped",
+          "morphism": "import/go",
+          "basis": "possible",
+          "hypercases": 3
+        },
+        {
+          "state": "stopped",
+          "morphism": "parse/go",
+          "basis": "possible",
+          "hypercases": 10
+        },
+        {
+          "state": "skipped",
+          "basis": "possible",
+          "hypercases": 0
         }
       ]
     },
@@ -821,7 +821,7 @@
         "parse/go",
         "resolve/go",
         "calc/go",
-        "format/go",
+        "print/go",
         "evaluate/go"
       ],
       "rows": [
@@ -940,7 +940,7 @@
                 "",
                 "csv/prices#parse/go",
                 "csv/loop#calc/go",
-                "csv/loop#format/go"
+                "csv/loop#print/go"
               ]
             },
             {
@@ -992,7 +992,7 @@
               "neighbours": [
                 "",
                 "csv/prices#resolve/go",
-                "csv/loop#format/go",
+                "csv/loop#print/go",
                 ""
               ]
             },
@@ -1049,7 +1049,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -1081,18 +1081,18 @@
                   ]
                 }
               ],
-              "address": "csv/loop#format/go",
+              "address": "csv/loop#print/go",
               "paths": [
                 [
                   "in",
                   "out/import/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
                 "",
-                "csv/prices#format/go",
+                "csv/prices#print/go",
                 "csv/loop#parse/go",
                 "csv/loop#resolve/go"
               ]
@@ -1348,14 +1348,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "out/format/go/formulas.txt",
+                  "section": "out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -1540,7 +1540,7 @@
               "neighbours": null
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1553,13 +1553,13 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "csv/open-quote#format/go",
+              "address": "csv/open-quote#print/go",
               "paths": [
                 [
                   "in",
                   "out/import/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -1668,10 +1668,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -1823,7 +1823,7 @@
               "neighbours": null
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1836,13 +1836,13 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "csv/past-xfd#format/go",
+              "address": "csv/past-xfd#print/go",
               "paths": [
                 [
                   "in",
                   "out/import/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -1951,10 +1951,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -2098,7 +2098,7 @@
                 "csv/loop#parse/go",
                 "csv/wrapped#parse/go",
                 "csv/prices#calc/go",
-                "csv/prices#format/go"
+                "csv/prices#print/go"
               ]
             },
             {
@@ -2151,7 +2151,7 @@
               "neighbours": [
                 "csv/loop#resolve/go",
                 "sheet/divide#resolve/go",
-                "csv/prices#format/go",
+                "csv/prices#print/go",
                 "csv/prices#evaluate/go"
               ]
             },
@@ -2193,7 +2193,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -2220,18 +2220,18 @@
                   ]
                 }
               ],
-              "address": "csv/prices#format/go",
+              "address": "csv/prices#print/go",
               "paths": [
                 [
                   "in",
                   "out/import/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "csv/loop#format/go",
-                "sheet/divide#format/go",
+                "csv/loop#print/go",
+                "sheet/divide#print/go",
                 "csv/prices#parse/go",
                 "csv/prices#resolve/go"
               ]
@@ -2521,14 +2521,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "out/format/go/formulas.txt",
+                  "section": "out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -2756,7 +2756,7 @@
               "neighbours": null
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -2769,13 +2769,13 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "csv/stray-quote#format/go",
+              "address": "csv/stray-quote#print/go",
               "paths": [
                 [
                   "in",
                   "out/import/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -2884,10 +2884,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -3093,7 +3093,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3106,13 +3106,13 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "csv/wrapped#format/go",
+              "address": "csv/wrapped#print/go",
               "paths": [
                 [
                   "in",
                   "out/import/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -3314,10 +3314,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -3381,7 +3381,7 @@
         "parse/go",
         "resolve/go",
         "calc/go",
-        "format/go",
+        "print/go",
         "evaluate/go"
       ],
       "rows": [
@@ -3518,7 +3518,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3531,12 +3531,12 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "sheet/blank#format/go",
+              "address": "sheet/blank#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -3652,10 +3652,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -3814,7 +3814,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3827,12 +3827,12 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "sheet/directory#format/go",
+              "address": "sheet/directory#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -3959,10 +3959,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -4039,7 +4039,7 @@
                 "sheet/directory#parse/go",
                 "sheet/divide/perturbation/looped/go#parse/go",
                 "sheet/divide#calc/go",
-                "sheet/divide#format/go"
+                "sheet/divide#print/go"
               ]
             },
             {
@@ -4091,7 +4091,7 @@
               "neighbours": [
                 "csv/prices#resolve/go",
                 "sheet/divide/perturbation/looped/go#resolve/go",
-                "sheet/divide#format/go",
+                "sheet/divide#print/go",
                 "sheet/divide#evaluate/go"
               ]
             },
@@ -4138,7 +4138,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -4165,17 +4165,17 @@
                   ]
                 }
               ],
-              "address": "sheet/divide#format/go",
+              "address": "sheet/divide#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "csv/prices#format/go",
-                "sheet/divide/perturbation/looped/go#format/go",
+                "csv/prices#print/go",
+                "sheet/divide/perturbation/looped/go#print/go",
                 "sheet/divide#parse/go",
                 "sheet/divide#resolve/go"
               ]
@@ -4384,14 +4384,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "out/format/go/formulas.txt",
+                  "section": "out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -4525,7 +4525,7 @@
                 "sheet/divide#parse/go",
                 "sheet/divide/perturbation/renamed/go#parse/go",
                 "sheet/divide/perturbation/looped/go#calc/go",
-                "sheet/divide/perturbation/looped/go#format/go"
+                "sheet/divide/perturbation/looped/go#print/go"
               ]
             },
             {
@@ -4572,7 +4572,7 @@
               "neighbours": [
                 "sheet/divide#resolve/go",
                 "sheet/divide/perturbation/renamed/go#resolve/go",
-                "sheet/divide/perturbation/looped/go#format/go",
+                "sheet/divide/perturbation/looped/go#print/go",
                 ""
               ]
             },
@@ -4624,7 +4624,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -4651,18 +4651,18 @@
                   ]
                 }
               ],
-              "address": "sheet/divide/perturbation/looped/go#format/go",
+              "address": "sheet/divide/perturbation/looped/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/looped/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/divide#format/go",
-                "sheet/divide/perturbation/renamed/go#format/go",
+                "sheet/divide#print/go",
+                "sheet/divide/perturbation/renamed/go#print/go",
                 "sheet/divide/perturbation/looped/go#parse/go",
                 "sheet/divide/perturbation/looped/go#resolve/go"
               ]
@@ -4914,14 +4914,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "perturbation/looped/go/out/format/go/formulas.txt",
+                  "section": "perturbation/looped/go/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -5020,7 +5020,7 @@
                 "sheet/divide/perturbation/looped/go#parse/go",
                 "sheet/last-row#parse/go",
                 "sheet/divide/perturbation/renamed/go#calc/go",
-                "sheet/divide/perturbation/renamed/go#format/go"
+                "sheet/divide/perturbation/renamed/go#print/go"
               ]
             },
             {
@@ -5073,7 +5073,7 @@
               "neighbours": [
                 "sheet/divide/perturbation/looped/go#resolve/go",
                 "sheet/last-row#resolve/go",
-                "sheet/divide/perturbation/renamed/go#format/go",
+                "sheet/divide/perturbation/renamed/go#print/go",
                 "sheet/divide/perturbation/renamed/go#evaluate/go"
               ]
             },
@@ -5121,7 +5121,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -5148,18 +5148,18 @@
                   ]
                 }
               ],
-              "address": "sheet/divide/perturbation/renamed/go#format/go",
+              "address": "sheet/divide/perturbation/renamed/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/renamed/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/divide/perturbation/looped/go#format/go",
-                "sheet/last-row#format/go",
+                "sheet/divide/perturbation/looped/go#print/go",
+                "sheet/last-row#print/go",
                 "sheet/divide/perturbation/renamed/go#parse/go",
                 "sheet/divide/perturbation/renamed/go#resolve/go"
               ]
@@ -5486,14 +5486,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "perturbation/renamed/go/out/format/go/formulas.txt",
+                  "section": "perturbation/renamed/go/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -5618,7 +5618,7 @@
                 "sheet/divide/perturbation/renamed/go#parse/go",
                 "sheet/last-row-ref#parse/go",
                 "sheet/last-row#calc/go",
-                "sheet/last-row#format/go"
+                "sheet/last-row#print/go"
               ]
             },
             {
@@ -5664,7 +5664,7 @@
               "neighbours": [
                 "sheet/divide/perturbation/renamed/go#resolve/go",
                 "sheet/last-row-ref#resolve/go",
-                "sheet/last-row#format/go",
+                "sheet/last-row#print/go",
                 ""
               ]
             },
@@ -5715,7 +5715,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -5742,17 +5742,17 @@
                   ]
                 }
               ],
-              "address": "sheet/last-row#format/go",
+              "address": "sheet/last-row#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/divide/perturbation/renamed/go#format/go",
-                "sheet/last-row-ref#format/go",
+                "sheet/divide/perturbation/renamed/go#print/go",
+                "sheet/last-row-ref#print/go",
                 "sheet/last-row#parse/go",
                 "sheet/last-row#resolve/go"
               ]
@@ -5897,14 +5897,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "out/format/go/formulas.txt",
+                  "section": "out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -5994,7 +5994,7 @@
                 "sheet/last-row#parse/go",
                 "sheet/loop#parse/go",
                 "sheet/last-row-ref#calc/go",
-                "sheet/last-row-ref#format/go"
+                "sheet/last-row-ref#print/go"
               ]
             },
             {
@@ -6040,7 +6040,7 @@
               "neighbours": [
                 "sheet/last-row#resolve/go",
                 "sheet/loop#resolve/go",
-                "sheet/last-row-ref#format/go",
+                "sheet/last-row-ref#print/go",
                 ""
               ]
             },
@@ -6091,7 +6091,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -6118,17 +6118,17 @@
                   ]
                 }
               ],
-              "address": "sheet/last-row-ref#format/go",
+              "address": "sheet/last-row-ref#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/last-row#format/go",
-                "sheet/loop#format/go",
+                "sheet/last-row#print/go",
+                "sheet/loop#print/go",
                 "sheet/last-row-ref#parse/go",
                 "sheet/last-row-ref#resolve/go"
               ]
@@ -6273,14 +6273,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "out/format/go/formulas.txt",
+                  "section": "out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -6375,7 +6375,7 @@
                 "sheet/last-row-ref#parse/go",
                 "sheet/loop/perturbation/looped/go#parse/go",
                 "sheet/loop#calc/go",
-                "sheet/loop#format/go"
+                "sheet/loop#print/go"
               ]
             },
             {
@@ -6426,7 +6426,7 @@
               "neighbours": [
                 "sheet/last-row-ref#resolve/go",
                 "sheet/loop/perturbation/looped/go#resolve/go",
-                "sheet/loop#format/go",
+                "sheet/loop#print/go",
                 ""
               ]
             },
@@ -6482,7 +6482,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -6514,17 +6514,17 @@
                   ]
                 }
               ],
-              "address": "sheet/loop#format/go",
+              "address": "sheet/loop#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/last-row-ref#format/go",
-                "sheet/loop/perturbation/looped/go#format/go",
+                "sheet/last-row-ref#print/go",
+                "sheet/loop/perturbation/looped/go#print/go",
                 "sheet/loop#parse/go",
                 "sheet/loop#resolve/go"
               ]
@@ -6695,14 +6695,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "out/format/go/formulas.txt",
+                  "section": "out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -6799,7 +6799,7 @@
                 "sheet/loop#parse/go",
                 "sheet/loop/perturbation/renamed/go#parse/go",
                 "sheet/loop/perturbation/looped/go#calc/go",
-                "sheet/loop/perturbation/looped/go#format/go"
+                "sheet/loop/perturbation/looped/go#print/go"
               ]
             },
             {
@@ -6846,7 +6846,7 @@
               "neighbours": [
                 "sheet/loop#resolve/go",
                 "sheet/loop/perturbation/renamed/go#resolve/go",
-                "sheet/loop/perturbation/looped/go#format/go",
+                "sheet/loop/perturbation/looped/go#print/go",
                 ""
               ]
             },
@@ -6898,7 +6898,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -6930,18 +6930,18 @@
                   ]
                 }
               ],
-              "address": "sheet/loop/perturbation/looped/go#format/go",
+              "address": "sheet/loop/perturbation/looped/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/looped/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/loop#format/go",
-                "sheet/loop/perturbation/renamed/go#format/go",
+                "sheet/loop#print/go",
+                "sheet/loop/perturbation/renamed/go#print/go",
                 "sheet/loop/perturbation/looped/go#parse/go",
                 "sheet/loop/perturbation/looped/go#resolve/go"
               ]
@@ -7171,14 +7171,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "perturbation/looped/go/out/format/go/formulas.txt",
+                  "section": "perturbation/looped/go/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -7283,7 +7283,7 @@
                 "sheet/loop/perturbation/looped/go#parse/go",
                 "sheet/missing#parse/go",
                 "sheet/loop/perturbation/renamed/go#calc/go",
-                "sheet/loop/perturbation/renamed/go#format/go"
+                "sheet/loop/perturbation/renamed/go#print/go"
               ]
             },
             {
@@ -7335,7 +7335,7 @@
               "neighbours": [
                 "sheet/loop/perturbation/looped/go#resolve/go",
                 "sheet/missing#resolve/go",
-                "sheet/loop/perturbation/renamed/go#format/go",
+                "sheet/loop/perturbation/renamed/go#print/go",
                 ""
               ]
             },
@@ -7392,7 +7392,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -7424,18 +7424,18 @@
                   ]
                 }
               ],
-              "address": "sheet/loop/perturbation/renamed/go#format/go",
+              "address": "sheet/loop/perturbation/renamed/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/renamed/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/loop/perturbation/looped/go#format/go",
-                "sheet/missing#format/go",
+                "sheet/loop/perturbation/looped/go#print/go",
+                "sheet/missing#print/go",
                 "sheet/loop/perturbation/renamed/go#parse/go",
                 "sheet/loop/perturbation/renamed/go#resolve/go"
               ]
@@ -7690,14 +7690,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "perturbation/renamed/go/out/format/go/formulas.txt",
+                  "section": "perturbation/renamed/go/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -7790,7 +7790,7 @@
                 "sheet/loop/perturbation/renamed/go#parse/go",
                 "sheet/missing/perturbation/renamed/go#parse/go",
                 "sheet/missing#calc/go",
-                "sheet/missing#format/go"
+                "sheet/missing#print/go"
               ]
             },
             {
@@ -7836,7 +7836,7 @@
               "neighbours": [
                 "sheet/loop/perturbation/renamed/go#resolve/go",
                 "sheet/missing/perturbation/renamed/go#resolve/go",
-                "sheet/missing#format/go",
+                "sheet/missing#print/go",
                 ""
               ]
             },
@@ -7887,7 +7887,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -7914,17 +7914,17 @@
                   ]
                 }
               ],
-              "address": "sheet/missing#format/go",
+              "address": "sheet/missing#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/loop/perturbation/renamed/go#format/go",
-                "sheet/missing/perturbation/renamed/go#format/go",
+                "sheet/loop/perturbation/renamed/go#print/go",
+                "sheet/missing/perturbation/renamed/go#print/go",
                 "sheet/missing#parse/go",
                 "sheet/missing#resolve/go"
               ]
@@ -8069,14 +8069,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "out/format/go/formulas.txt",
+                  "section": "out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -8165,7 +8165,7 @@
                 "sheet/missing#parse/go",
                 "sheet/negative#parse/go",
                 "sheet/missing/perturbation/renamed/go#calc/go",
-                "sheet/missing/perturbation/renamed/go#format/go"
+                "sheet/missing/perturbation/renamed/go#print/go"
               ]
             },
             {
@@ -8212,7 +8212,7 @@
               "neighbours": [
                 "sheet/missing#resolve/go",
                 "sheet/negative/perturbation/looped/go#resolve/go",
-                "sheet/missing/perturbation/renamed/go#format/go",
+                "sheet/missing/perturbation/renamed/go#print/go",
                 ""
               ]
             },
@@ -8264,7 +8264,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -8291,18 +8291,18 @@
                   ]
                 }
               ],
-              "address": "sheet/missing/perturbation/renamed/go#format/go",
+              "address": "sheet/missing/perturbation/renamed/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/renamed/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/missing#format/go",
-                "sheet/negative/perturbation/looped/go#format/go",
+                "sheet/missing#print/go",
+                "sheet/negative/perturbation/looped/go#print/go",
                 "sheet/missing/perturbation/renamed/go#parse/go",
                 "sheet/missing/perturbation/renamed/go#resolve/go"
               ]
@@ -8497,14 +8497,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "perturbation/renamed/go/out/format/go/formulas.txt",
+                  "section": "perturbation/renamed/go/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -8688,7 +8688,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -8701,12 +8701,12 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "sheet/negative#format/go",
+              "address": "sheet/negative#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -8839,10 +8839,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -9013,7 +9013,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -9026,13 +9026,13 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "sheet/negative/variant/doubled#format/go",
+              "address": "sheet/negative/variant/doubled#print/go",
               "paths": [
                 [
                   "in",
                   "variant/doubled",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -9232,10 +9232,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -9406,7 +9406,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -9419,13 +9419,13 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "sheet/negative/variant/summed#format/go",
+              "address": "sheet/negative/variant/summed#print/go",
               "paths": [
                 [
                   "in",
                   "variant/summed",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -9643,10 +9643,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -9716,7 +9716,7 @@
                 "sheet/negative/variant/summed#parse/go",
                 "sheet/negative/perturbation/renamed/go#parse/go",
                 "sheet/negative/perturbation/looped/go#calc/go",
-                "sheet/negative/perturbation/looped/go#format/go"
+                "sheet/negative/perturbation/looped/go#print/go"
               ]
             },
             {
@@ -9763,7 +9763,7 @@
               "neighbours": [
                 "sheet/missing/perturbation/renamed/go#resolve/go",
                 "sheet/prices#resolve/go",
-                "sheet/negative/perturbation/looped/go#format/go",
+                "sheet/negative/perturbation/looped/go#print/go",
                 ""
               ]
             },
@@ -9815,7 +9815,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -9842,18 +9842,18 @@
                   ]
                 }
               ],
-              "address": "sheet/negative/perturbation/looped/go#format/go",
+              "address": "sheet/negative/perturbation/looped/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/looped/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/missing/perturbation/renamed/go#format/go",
-                "sheet/prices#format/go",
+                "sheet/missing/perturbation/renamed/go#print/go",
+                "sheet/prices#print/go",
                 "sheet/negative/perturbation/looped/go#parse/go",
                 "sheet/negative/perturbation/looped/go#resolve/go"
               ]
@@ -10061,14 +10061,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "perturbation/looped/go/out/format/go/formulas.txt",
+                  "section": "perturbation/looped/go/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -10257,7 +10257,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -10270,13 +10270,13 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "sheet/negative/perturbation/renamed/go#format/go",
+              "address": "sheet/negative/perturbation/renamed/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/renamed/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -10459,10 +10459,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -10611,7 +10611,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -10624,12 +10624,12 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "sheet/notes#format/go",
+              "address": "sheet/notes#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -10745,10 +10745,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -10897,7 +10897,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -10910,12 +10910,12 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "sheet/notes-directory#format/go",
+              "address": "sheet/notes-directory#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -11031,10 +11031,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -11111,7 +11111,7 @@
                 "sheet/notes-directory#parse/go",
                 "sheet/prices/perturbation/looped/go#parse/go",
                 "sheet/prices#calc/go",
-                "sheet/prices#format/go"
+                "sheet/prices#print/go"
               ]
             },
             {
@@ -11163,7 +11163,7 @@
               "neighbours": [
                 "sheet/negative/perturbation/looped/go#resolve/go",
                 "sheet/prices/perturbation/looped/go#resolve/go",
-                "sheet/prices#format/go",
+                "sheet/prices#print/go",
                 "sheet/prices#evaluate/go"
               ]
             },
@@ -11204,7 +11204,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -11231,17 +11231,17 @@
                   ]
                 }
               ],
-              "address": "sheet/prices#format/go",
+              "address": "sheet/prices#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/negative/perturbation/looped/go#format/go",
-                "sheet/prices/perturbation/looped/go#format/go",
+                "sheet/negative/perturbation/looped/go#print/go",
+                "sheet/prices/perturbation/looped/go#print/go",
                 "sheet/prices#parse/go",
                 "sheet/prices#resolve/go"
               ]
@@ -11428,14 +11428,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "out/format/go/formulas.txt",
+                  "section": "out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -11569,7 +11569,7 @@
                 "sheet/prices#parse/go",
                 "sheet/prices/perturbation/renamed/go#parse/go",
                 "sheet/prices/perturbation/looped/go#calc/go",
-                "sheet/prices/perturbation/looped/go#format/go"
+                "sheet/prices/perturbation/looped/go#print/go"
               ]
             },
             {
@@ -11616,7 +11616,7 @@
               "neighbours": [
                 "sheet/prices#resolve/go",
                 "sheet/prices/perturbation/renamed/go#resolve/go",
-                "sheet/prices/perturbation/looped/go#format/go",
+                "sheet/prices/perturbation/looped/go#print/go",
                 ""
               ]
             },
@@ -11668,7 +11668,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -11700,18 +11700,18 @@
                   ]
                 }
               ],
-              "address": "sheet/prices/perturbation/looped/go#format/go",
+              "address": "sheet/prices/perturbation/looped/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/looped/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/prices#format/go",
-                "sheet/prices/perturbation/renamed/go#format/go",
+                "sheet/prices#print/go",
+                "sheet/prices/perturbation/renamed/go#print/go",
                 "sheet/prices/perturbation/looped/go#parse/go",
                 "sheet/prices/perturbation/looped/go#resolve/go"
               ]
@@ -11963,14 +11963,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "perturbation/looped/go/out/format/go/formulas.txt",
+                  "section": "perturbation/looped/go/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -12075,7 +12075,7 @@
                 "sheet/prices/perturbation/looped/go#parse/go",
                 "sheet/stray#parse/go",
                 "sheet/prices/perturbation/renamed/go#calc/go",
-                "sheet/prices/perturbation/renamed/go#format/go"
+                "sheet/prices/perturbation/renamed/go#print/go"
               ]
             },
             {
@@ -12128,7 +12128,7 @@
               "neighbours": [
                 "sheet/prices/perturbation/looped/go#resolve/go",
                 "sheet/twice#resolve/go",
-                "sheet/prices/perturbation/renamed/go#format/go",
+                "sheet/prices/perturbation/renamed/go#print/go",
                 "sheet/prices/perturbation/renamed/go#evaluate/go"
               ]
             },
@@ -12170,7 +12170,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -12197,18 +12197,18 @@
                   ]
                 }
               ],
-              "address": "sheet/prices/perturbation/renamed/go#format/go",
+              "address": "sheet/prices/perturbation/renamed/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/renamed/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/prices/perturbation/looped/go#format/go",
-                "sheet/twice#format/go",
+                "sheet/prices/perturbation/looped/go#print/go",
+                "sheet/twice#print/go",
                 "sheet/prices/perturbation/renamed/go#parse/go",
                 "sheet/prices/perturbation/renamed/go#resolve/go"
               ]
@@ -12513,14 +12513,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "perturbation/renamed/go/out/format/go/formulas.txt",
+                  "section": "perturbation/renamed/go/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -12723,7 +12723,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -12736,12 +12736,12 @@
               "files": [],
               "product": [],
               "inputs": null,
-              "address": "sheet/stray#format/go",
+              "address": "sheet/stray#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": null
@@ -12879,10 +12879,10 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [],
               "layout": "files:",
               "same": []
@@ -12954,7 +12954,7 @@
                 "sheet/stray#parse/go",
                 "sheet/twice/variant/cycle#parse/go",
                 "sheet/twice#calc/go",
-                "sheet/twice#format/go"
+                "sheet/twice#print/go"
               ]
             },
             {
@@ -13001,7 +13001,7 @@
               "neighbours": [
                 "sheet/prices/perturbation/renamed/go#resolve/go",
                 "sheet/twice/variant/cycle#resolve/go",
-                "sheet/twice#format/go",
+                "sheet/twice#print/go",
                 "sheet/twice#evaluate/go"
               ]
             },
@@ -13042,7 +13042,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -13069,17 +13069,17 @@
                   ]
                 }
               ],
-              "address": "sheet/twice#format/go",
+              "address": "sheet/twice#print/go",
               "paths": [
                 [
                   "in",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/prices/perturbation/renamed/go#format/go",
-                "sheet/twice/variant/cycle#format/go",
+                "sheet/prices/perturbation/renamed/go#print/go",
+                "sheet/twice/variant/cycle#print/go",
                 "sheet/twice#parse/go",
                 "sheet/twice#resolve/go"
               ]
@@ -13247,14 +13247,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "out/format/go/formulas.txt",
+                  "section": "out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -13383,7 +13383,7 @@
                 "sheet/twice#parse/go",
                 "sheet/twice/variant/missing#parse/go",
                 "sheet/twice/variant/cycle#calc/go",
-                "sheet/twice/variant/cycle#format/go"
+                "sheet/twice/variant/cycle#print/go"
               ]
             },
             {
@@ -13435,7 +13435,7 @@
               "neighbours": [
                 "sheet/twice#resolve/go",
                 "sheet/twice/variant/missing#resolve/go",
-                "sheet/twice/variant/cycle#format/go",
+                "sheet/twice/variant/cycle#print/go",
                 ""
               ]
             },
@@ -13492,7 +13492,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -13524,18 +13524,18 @@
                   ]
                 }
               ],
-              "address": "sheet/twice/variant/cycle#format/go",
+              "address": "sheet/twice/variant/cycle#print/go",
               "paths": [
                 [
                   "in",
                   "variant/cycle",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/twice#format/go",
-                "sheet/twice/variant/missing#format/go",
+                "sheet/twice#print/go",
+                "sheet/twice/variant/missing#print/go",
                 "sheet/twice/variant/cycle#parse/go",
                 "sheet/twice/variant/cycle#resolve/go"
               ]
@@ -13801,14 +13801,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "variant/cycle/out/format/go/formulas.txt",
+                  "section": "variant/cycle/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -13911,7 +13911,7 @@
                 "sheet/twice/variant/cycle#parse/go",
                 "sheet/twice/perturbation/looped/go#parse/go",
                 "sheet/twice/variant/missing#calc/go",
-                "sheet/twice/variant/missing#format/go"
+                "sheet/twice/variant/missing#print/go"
               ]
             },
             {
@@ -13958,7 +13958,7 @@
               "neighbours": [
                 "sheet/twice/variant/cycle#resolve/go",
                 "sheet/twice/perturbation/looped/go#resolve/go",
-                "sheet/twice/variant/missing#format/go",
+                "sheet/twice/variant/missing#print/go",
                 ""
               ]
             },
@@ -14010,7 +14010,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -14037,18 +14037,18 @@
                   ]
                 }
               ],
-              "address": "sheet/twice/variant/missing#format/go",
+              "address": "sheet/twice/variant/missing#print/go",
               "paths": [
                 [
                   "in",
                   "variant/missing",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/twice/variant/cycle#format/go",
-                "sheet/twice/perturbation/looped/go#format/go",
+                "sheet/twice/variant/cycle#print/go",
+                "sheet/twice/perturbation/looped/go#print/go",
                 "sheet/twice/variant/missing#parse/go",
                 "sheet/twice/variant/missing#resolve/go"
               ]
@@ -14268,14 +14268,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "variant/missing/out/format/go/formulas.txt",
+                  "section": "variant/missing/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -14374,7 +14374,7 @@
                 "sheet/twice/variant/missing#parse/go",
                 "sheet/twice/perturbation/renamed/go#parse/go",
                 "sheet/twice/perturbation/looped/go#calc/go",
-                "sheet/twice/perturbation/looped/go#format/go"
+                "sheet/twice/perturbation/looped/go#print/go"
               ]
             },
             {
@@ -14421,7 +14421,7 @@
               "neighbours": [
                 "sheet/twice/variant/missing#resolve/go",
                 "sheet/twice/perturbation/renamed/go#resolve/go",
-                "sheet/twice/perturbation/looped/go#format/go",
+                "sheet/twice/perturbation/looped/go#print/go",
                 ""
               ]
             },
@@ -14473,7 +14473,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -14500,18 +14500,18 @@
                   ]
                 }
               ],
-              "address": "sheet/twice/perturbation/looped/go#format/go",
+              "address": "sheet/twice/perturbation/looped/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/looped/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/twice/variant/missing#format/go",
-                "sheet/twice/perturbation/renamed/go#format/go",
+                "sheet/twice/variant/missing#print/go",
+                "sheet/twice/perturbation/renamed/go#print/go",
                 "sheet/twice/perturbation/looped/go#parse/go",
                 "sheet/twice/perturbation/looped/go#resolve/go"
               ]
@@ -14741,14 +14741,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "perturbation/looped/go/out/format/go/formulas.txt",
+                  "section": "perturbation/looped/go/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -14842,7 +14842,7 @@
                 "sheet/twice/perturbation/looped/go#parse/go",
                 "",
                 "sheet/twice/perturbation/renamed/go#calc/go",
-                "sheet/twice/perturbation/renamed/go#format/go"
+                "sheet/twice/perturbation/renamed/go#print/go"
               ]
             },
             {
@@ -14890,7 +14890,7 @@
               "neighbours": [
                 "sheet/twice/perturbation/looped/go#resolve/go",
                 "",
-                "sheet/twice/perturbation/renamed/go#format/go",
+                "sheet/twice/perturbation/renamed/go#print/go",
                 "sheet/twice/perturbation/renamed/go#evaluate/go"
               ]
             },
@@ -14932,7 +14932,7 @@
               ]
             },
             {
-              "test": "format/go",
+              "test": "print/go",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -14959,17 +14959,17 @@
                   ]
                 }
               ],
-              "address": "sheet/twice/perturbation/renamed/go#format/go",
+              "address": "sheet/twice/perturbation/renamed/go#print/go",
               "paths": [
                 [
                   "in",
                   "perturbation/renamed/go",
                   "out/parse/go",
-                  "out/format/go"
+                  "out/print/go"
                 ]
               ],
               "neighbours": [
-                "sheet/twice/perturbation/looped/go#format/go",
+                "sheet/twice/perturbation/looped/go#print/go",
                 "",
                 "sheet/twice/perturbation/renamed/go#parse/go",
                 "sheet/twice/perturbation/renamed/go#resolve/go"
@@ -15222,14 +15222,14 @@
               "same": []
             },
             {
-              "id": "out/format/go",
+              "id": "out/print/go",
               "kind": "test",
-              "name": "format/go",
-              "test": "format/go",
+              "name": "print/go",
+              "test": "print/go",
               "files": [
                 {
                   "path": "formulas.txt",
-                  "section": "perturbation/renamed/go/out/format/go/formulas.txt",
+                  "section": "perturbation/renamed/go/out/print/go/formulas.txt",
                   "description": [
                     {
                       "text": "Each formula cell and its formula, in cell order."
@@ -15338,18 +15338,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "out/format/go/formulas.txt",
-          "data": "A1 =B1\nB1 =A1\n"
-        },
-        {
-          "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  via/import/sheet/A1\n  via/import/sheet/B1\n"
-        },
-        {
-          "name": "out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "out/import/go/inputs",
           "data": "via/import/sheet/A1\n  in/csv/loop.csv:1-1\nvia/import/sheet/B1\n  in/csv/loop.csv:1-1\n"
         },
@@ -15368,6 +15356,18 @@
         {
           "name": "out/parse/go/parsed.txt",
           "data": "A1 =B1\nB1 =A1\n"
+        },
+        {
+          "name": "out/print/go/formulas.txt",
+          "data": "A1 =B1\nB1 =A1\n"
+        },
+        {
+          "name": "out/print/go/inputs",
+          "data": "formulas.txt\n  via/import/sheet/A1\n  via/import/sheet/B1\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "out/resolve/go/error.txt",
@@ -15405,10 +15405,6 @@
           "data": "stopped import\n"
         },
         {
-          "name": "out/format/go/outcome",
-          "data": "stopped import\n"
-        },
-        {
           "name": "out/import/go/error.txt",
           "data": "import: line 1: quote never closes\n  csv/open-quote.csv:1: 4,\"six,=A1+B1\n"
         },
@@ -15422,6 +15418,10 @@
         },
         {
           "name": "out/parse/go/outcome",
+          "data": "stopped import\n"
+        },
+        {
+          "name": "out/print/go/outcome",
           "data": "stopped import\n"
         },
         {
@@ -15452,10 +15452,6 @@
           "data": "stopped import\n"
         },
         {
-          "name": "out/format/go/outcome",
-          "data": "stopped import\n"
-        },
-        {
           "name": "out/import/go/error.txt",
           "data": "import: line 1: past the last column, XFD\n  csv/past-xfd.csv:1: ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,1\n"
         },
@@ -15469,6 +15465,10 @@
         },
         {
           "name": "out/parse/go/outcome",
+          "data": "stopped import\n"
+        },
+        {
+          "name": "out/print/go/outcome",
           "data": "stopped import\n"
         },
         {
@@ -15523,18 +15523,6 @@
           "data": "A1 4\nB1 6\nC1 10\n"
         },
         {
-          "name": "out/format/go/formulas.txt",
-          "data": "C1 =A1 + B1\n"
-        },
-        {
-          "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  via/import/sheet/C1\n"
-        },
-        {
-          "name": "out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "out/import/go/inputs",
           "data": "via/import/sheet/A1\n  in/csv/prices.csv:1-1\nvia/import/sheet/B1\n  in/csv/prices.csv:1-1\nvia/import/sheet/C1\n  in/csv/prices.csv:1-1\n"
         },
@@ -15553,6 +15541,18 @@
         {
           "name": "out/parse/go/parsed.txt",
           "data": "A1 4\nB1 6\nC1 =A1 + B1\n"
+        },
+        {
+          "name": "out/print/go/formulas.txt",
+          "data": "C1 =A1 + B1\n"
+        },
+        {
+          "name": "out/print/go/inputs",
+          "data": "formulas.txt\n  via/import/sheet/C1\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "out/resolve/go/inputs",
@@ -15590,10 +15590,6 @@
           "data": "stopped import\n"
         },
         {
-          "name": "out/format/go/outcome",
-          "data": "stopped import\n"
-        },
-        {
           "name": "out/import/go/error.txt",
           "data": "import: line 1: quote inside an unquoted field\n  csv/stray-quote.csv:1: 4,6\",=A1+B1\n"
         },
@@ -15607,6 +15603,10 @@
         },
         {
           "name": "out/parse/go/outcome",
+          "data": "stopped import\n"
+        },
+        {
+          "name": "out/print/go/outcome",
           "data": "stopped import\n"
         },
         {
@@ -15653,10 +15653,6 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "out/format/go/outcome",
-          "data": "stopped parse\n"
-        },
-        {
           "name": "out/import/go/inputs",
           "data": "via/import/sheet/A1\n  in/csv/wrapped.csv:1-1\nvia/import/sheet/B1\n  in/csv/wrapped.csv:1-2\n"
         },
@@ -15675,6 +15671,10 @@
         {
           "name": "out/parse/go/outcome",
           "data": "passed\ncodes S101\nreads malformed\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "stopped parse\n"
         },
         {
           "name": "out/resolve/go/outcome",
@@ -15716,10 +15716,6 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "out/format/go/outcome",
-          "data": "stopped parse\n"
-        },
-        {
           "name": "out/parse/go/error.txt",
           "data": "A1: not a number or a formula: \"\"\n  sheet/A1\n"
         },
@@ -15730,6 +15726,10 @@
         {
           "name": "out/parse/go/outcome",
           "data": "passed\ncodes S101\nreads malformed\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "stopped parse\n"
         },
         {
           "name": "out/resolve/go/outcome",
@@ -15783,10 +15783,6 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "out/format/go/outcome",
-          "data": "stopped parse\n"
-        },
-        {
           "name": "out/parse/go/error.txt",
           "data": "A1: a directory, not a cell\n  sheet/A1/note\n  sheet/A1/value\n"
         },
@@ -15797,6 +15793,10 @@
         {
           "name": "out/parse/go/outcome",
           "data": "passed\ncodes S101\nreads malformed\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "stopped parse\n"
         },
         {
           "name": "out/resolve/go/outcome",
@@ -15858,18 +15858,6 @@
           "data": "A1 #DIV/0!\nB1 1\nC1 0\n"
         },
         {
-          "name": "out/format/go/formulas.txt",
-          "data": "A1 =B1 / C1\n"
-        },
-        {
-          "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/A1\n"
-        },
-        {
-          "name": "out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/A1\n  in/sheet/B1\n  in/sheet/C1\n"
         },
@@ -15880,6 +15868,18 @@
         {
           "name": "out/parse/go/parsed.txt",
           "data": "A1 =B1 / C1\nB1 1\nC1 0\n"
+        },
+        {
+          "name": "out/print/go/formulas.txt",
+          "data": "A1 =B1 / C1\n"
+        },
+        {
+          "name": "out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/A1\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "out/resolve/go/inputs",
@@ -15914,18 +15914,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "perturbation/looped/go/out/format/go/formulas.txt",
-          "data": "A1 =A1\n"
-        },
-        {
-          "name": "perturbation/looped/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
-        },
-        {
-          "name": "perturbation/looped/go/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "perturbation/looped/go/out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/B1\n  in/sheet/C1\n  perturbation/looped/in/sheet/A1\n"
         },
@@ -15936,6 +15924,18 @@
         {
           "name": "perturbation/looped/go/out/parse/go/parsed.txt",
           "data": "A1 =A1\nB1 1\nC1 0\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/formulas.txt",
+          "data": "A1 =A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/inputs",
+          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/error.txt",
@@ -15994,18 +15994,6 @@
           "data": "A2 #DIV/0!\nB2 1\nC2 0\n"
         },
         {
-          "name": "perturbation/renamed/go/out/format/go/formulas.txt",
-          "data": "A2 =B2 / C2\n"
-        },
-        {
-          "name": "perturbation/renamed/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
-        },
-        {
-          "name": "perturbation/renamed/go/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
           "data": "parsed.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n  perturbation/renamed/in/sheet/C2\n"
         },
@@ -16016,6 +16004,18 @@
         {
           "name": "perturbation/renamed/go/out/parse/go/parsed.txt",
           "data": "A2 =B2 / C2\nB2 1\nC2 0\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/formulas.txt",
+          "data": "A2 =B2 / C2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/inputs",
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/inputs",
@@ -16061,18 +16061,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "out/format/go/formulas.txt",
-          "data": "A1 =B1048576\n"
-        },
-        {
-          "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/A1\n"
-        },
-        {
-          "name": "out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/A1\n"
         },
@@ -16083,6 +16071,18 @@
         {
           "name": "out/parse/go/parsed.txt",
           "data": "A1 =B1048576\n"
+        },
+        {
+          "name": "out/print/go/formulas.txt",
+          "data": "A1 =B1048576\n"
+        },
+        {
+          "name": "out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/A1\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "out/resolve/go/error.txt",
@@ -16136,18 +16136,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "out/format/go/formulas.txt",
-          "data": "A1048576 =A1048576\n"
-        },
-        {
-          "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/A1048576\n"
-        },
-        {
-          "name": "out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/A1048576\n"
         },
@@ -16158,6 +16146,18 @@
         {
           "name": "out/parse/go/parsed.txt",
           "data": "A1048576 =A1048576\n"
+        },
+        {
+          "name": "out/print/go/formulas.txt",
+          "data": "A1048576 =A1048576\n"
+        },
+        {
+          "name": "out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/A1048576\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "out/resolve/go/error.txt",
@@ -16215,18 +16215,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "out/format/go/formulas.txt",
-          "data": "A1 =B1\nB1 =A1\n"
-        },
-        {
-          "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/A1\n  in/sheet/B1\n"
-        },
-        {
-          "name": "out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/A1\n  in/sheet/B1\n"
         },
@@ -16237,6 +16225,18 @@
         {
           "name": "out/parse/go/parsed.txt",
           "data": "A1 =B1\nB1 =A1\n"
+        },
+        {
+          "name": "out/print/go/formulas.txt",
+          "data": "A1 =B1\nB1 =A1\n"
+        },
+        {
+          "name": "out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/A1\n  in/sheet/B1\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "out/resolve/go/error.txt",
@@ -16271,18 +16271,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "perturbation/looped/go/out/format/go/formulas.txt",
-          "data": "A1 =A1\nB1 =A1\n"
-        },
-        {
-          "name": "perturbation/looped/go/out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/B1\n  perturbation/looped/in/sheet/A1\n"
-        },
-        {
-          "name": "perturbation/looped/go/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "perturbation/looped/go/out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/B1\n  perturbation/looped/in/sheet/A1\n"
         },
@@ -16293,6 +16281,18 @@
         {
           "name": "perturbation/looped/go/out/parse/go/parsed.txt",
           "data": "A1 =A1\nB1 =A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/formulas.txt",
+          "data": "A1 =A1\nB1 =A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/B1\n  perturbation/looped/in/sheet/A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/error.txt",
@@ -16335,18 +16335,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "perturbation/renamed/go/out/format/go/formulas.txt",
-          "data": "A2 =B2\nB2 =A2\n"
-        },
-        {
-          "name": "perturbation/renamed/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
-        },
-        {
-          "name": "perturbation/renamed/go/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
           "data": "parsed.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
         },
@@ -16357,6 +16345,18 @@
         {
           "name": "perturbation/renamed/go/out/parse/go/parsed.txt",
           "data": "A2 =B2\nB2 =A2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/formulas.txt",
+          "data": "A2 =B2\nB2 =A2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/inputs",
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/error.txt",
@@ -16402,18 +16402,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "out/format/go/formulas.txt",
-          "data": "A1 =B1 + 1\n"
-        },
-        {
-          "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/A1\n"
-        },
-        {
-          "name": "out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/A1\n"
         },
@@ -16424,6 +16412,18 @@
         {
           "name": "out/parse/go/parsed.txt",
           "data": "A1 =B1 + 1\n"
+        },
+        {
+          "name": "out/print/go/formulas.txt",
+          "data": "A1 =B1 + 1\n"
+        },
+        {
+          "name": "out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/A1\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "out/resolve/go/error.txt",
@@ -16466,18 +16466,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "perturbation/renamed/go/out/format/go/formulas.txt",
-          "data": "A2 =B2 + 1\n"
-        },
-        {
-          "name": "perturbation/renamed/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
-        },
-        {
-          "name": "perturbation/renamed/go/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
           "data": "parsed.txt\n  perturbation/renamed/in/sheet/A2\n"
         },
@@ -16488,6 +16476,18 @@
         {
           "name": "perturbation/renamed/go/out/parse/go/parsed.txt",
           "data": "A2 =B2 + 1\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/formulas.txt",
+          "data": "A2 =B2 + 1\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/inputs",
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/error.txt",
@@ -16537,10 +16537,6 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "out/format/go/outcome",
-          "data": "stopped parse\n"
-        },
-        {
           "name": "out/parse/go/error.txt",
           "data": "A1: unexpected \"-\"\n  sheet/A1:1: -3\n"
         },
@@ -16555,6 +16551,10 @@
         {
           "name": "out/parse/go/outcome",
           "data": "failed\ncodes S101\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "stopped parse\n"
         },
         {
           "name": "out/resolve/go/outcome",
@@ -16589,10 +16589,6 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "variant/doubled/out/format/go/outcome",
-          "data": "stopped parse\n"
-        },
-        {
           "name": "variant/doubled/out/parse/go/error.txt",
           "data": "A1: unexpected \"-\"\n  sheet/A1:1: -3\n"
         },
@@ -16607,6 +16603,10 @@
         {
           "name": "variant/doubled/out/parse/go/outcome",
           "data": "failed\ncodes S101\n"
+        },
+        {
+          "name": "variant/doubled/out/print/go/outcome",
+          "data": "stopped parse\n"
         },
         {
           "name": "variant/doubled/out/resolve/go/outcome",
@@ -16645,10 +16645,6 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "variant/summed/out/format/go/outcome",
-          "data": "stopped parse\n"
-        },
-        {
           "name": "variant/summed/out/parse/go/error.txt",
           "data": "A1: unexpected \"-\"\n  sheet/A1:1: -3\n"
         },
@@ -16663,6 +16659,10 @@
         {
           "name": "variant/summed/out/parse/go/outcome",
           "data": "failed\ncodes S101\n"
+        },
+        {
+          "name": "variant/summed/out/print/go/outcome",
+          "data": "stopped parse\n"
         },
         {
           "name": "variant/summed/out/resolve/go/outcome",
@@ -16689,18 +16689,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "perturbation/looped/go/out/format/go/formulas.txt",
-          "data": "A1 =A1\n"
-        },
-        {
-          "name": "perturbation/looped/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
-        },
-        {
-          "name": "perturbation/looped/go/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "perturbation/looped/go/out/parse/go/inputs",
           "data": "parsed.txt\n  perturbation/looped/in/sheet/A1\n"
         },
@@ -16711,6 +16699,18 @@
         {
           "name": "perturbation/looped/go/out/parse/go/parsed.txt",
           "data": "A1 =A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/formulas.txt",
+          "data": "A1 =A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/inputs",
+          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/error.txt",
@@ -16753,10 +16753,6 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "perturbation/renamed/go/out/format/go/outcome",
-          "data": "stopped parse\n"
-        },
-        {
           "name": "perturbation/renamed/go/out/parse/go/error.txt",
           "data": "A2: unexpected \"-\"\n  sheet/A2:1: -3\n"
         },
@@ -16771,6 +16767,10 @@
         {
           "name": "perturbation/renamed/go/out/parse/go/outcome",
           "data": "failed\ncodes S101\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/outcome",
+          "data": "stopped parse\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/outcome",
@@ -16812,10 +16812,6 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "out/format/go/outcome",
-          "data": "stopped parse\n"
-        },
-        {
           "name": "out/parse/go/error.txt",
           "data": "notes: not a cell name\n  sheet/notes/milk\n"
         },
@@ -16826,6 +16822,10 @@
         {
           "name": "out/parse/go/outcome",
           "data": "passed\ncodes S101\nreads malformed\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "stopped parse\n"
         },
         {
           "name": "out/resolve/go/outcome",
@@ -16875,10 +16875,6 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "out/format/go/outcome",
-          "data": "stopped parse\n"
-        },
-        {
           "name": "out/parse/go/error.txt",
           "data": "notes: not a cell name\n  sheet/notes\n"
         },
@@ -16889,6 +16885,10 @@
         {
           "name": "out/parse/go/outcome",
           "data": "passed\ncodes S101\nreads malformed\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "stopped parse\n"
         },
         {
           "name": "out/resolve/go/outcome",
@@ -16946,18 +16946,6 @@
           "data": "A1 4\nB1 6\nC1 10\n"
         },
         {
-          "name": "out/format/go/formulas.txt",
-          "data": "C1 =A1 + B1\n"
-        },
-        {
-          "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/C1\n"
-        },
-        {
-          "name": "out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/A1\n  in/sheet/B1\n  in/sheet/C1\n"
         },
@@ -16968,6 +16956,18 @@
         {
           "name": "out/parse/go/parsed.txt",
           "data": "A1 4\nB1 6\nC1 =A1 + B1\n"
+        },
+        {
+          "name": "out/print/go/formulas.txt",
+          "data": "C1 =A1 + B1\n"
+        },
+        {
+          "name": "out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/C1\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "out/resolve/go/inputs",
@@ -17002,18 +17002,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "perturbation/looped/go/out/format/go/formulas.txt",
-          "data": "A1 =A1\nC1 =A1 + B1\n"
-        },
-        {
-          "name": "perturbation/looped/go/out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/C1\n  perturbation/looped/in/sheet/A1\n"
-        },
-        {
-          "name": "perturbation/looped/go/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "perturbation/looped/go/out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/B1\n  in/sheet/C1\n  perturbation/looped/in/sheet/A1\n"
         },
@@ -17024,6 +17012,18 @@
         {
           "name": "perturbation/looped/go/out/parse/go/parsed.txt",
           "data": "A1 =A1\nB1 6\nC1 =A1 + B1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/formulas.txt",
+          "data": "A1 =A1\nC1 =A1 + B1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/C1\n  perturbation/looped/in/sheet/A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/error.txt",
@@ -17078,18 +17078,6 @@
           "data": "A2 4\nB2 6\nC2 10\n"
         },
         {
-          "name": "perturbation/renamed/go/out/format/go/formulas.txt",
-          "data": "C2 =A2 + B2\n"
-        },
-        {
-          "name": "perturbation/renamed/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/renamed/in/sheet/C2\n"
-        },
-        {
-          "name": "perturbation/renamed/go/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
           "data": "parsed.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n  perturbation/renamed/in/sheet/C2\n"
         },
@@ -17100,6 +17088,18 @@
         {
           "name": "perturbation/renamed/go/out/parse/go/parsed.txt",
           "data": "A2 4\nB2 6\nC2 =A2 + B2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/formulas.txt",
+          "data": "C2 =A2 + B2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/inputs",
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/C2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/inputs",
@@ -17157,10 +17157,6 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "out/format/go/outcome",
-          "data": "stopped parse\n"
-        },
-        {
           "name": "out/parse/go/error.txt",
           "data": "D1: not a number or a formula: \"total\"\n  sheet/D1:1: total\n"
         },
@@ -17171,6 +17167,10 @@
         {
           "name": "out/parse/go/outcome",
           "data": "passed\ncodes S101\nreads malformed\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "stopped parse\n"
         },
         {
           "name": "out/resolve/go/outcome",
@@ -17224,18 +17224,6 @@
           "data": "A1 6\nB1 3\n"
         },
         {
-          "name": "out/format/go/formulas.txt",
-          "data": "A1 =B1 * 2\n"
-        },
-        {
-          "name": "out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/A1\n"
-        },
-        {
-          "name": "out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/A1\n  in/sheet/B1\n"
         },
@@ -17246,6 +17234,18 @@
         {
           "name": "out/parse/go/parsed.txt",
           "data": "A1 =B1 * 2\nB1 3\n"
+        },
+        {
+          "name": "out/print/go/formulas.txt",
+          "data": "A1 =B1 * 2\n"
+        },
+        {
+          "name": "out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/A1\n"
+        },
+        {
+          "name": "out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "out/resolve/go/inputs",
@@ -17288,18 +17288,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "variant/cycle/out/format/go/formulas.txt",
-          "data": "A1 =B1 * 2\nB1 =A1\n"
-        },
-        {
-          "name": "variant/cycle/out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/A1\n  variant/cycle/in/sheet/B1\n"
-        },
-        {
-          "name": "variant/cycle/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "variant/cycle/out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/A1\n  variant/cycle/in/sheet/B1\n"
         },
@@ -17310,6 +17298,18 @@
         {
           "name": "variant/cycle/out/parse/go/parsed.txt",
           "data": "A1 =B1 * 2\nB1 =A1\n"
+        },
+        {
+          "name": "variant/cycle/out/print/go/formulas.txt",
+          "data": "A1 =B1 * 2\nB1 =A1\n"
+        },
+        {
+          "name": "variant/cycle/out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/A1\n  variant/cycle/in/sheet/B1\n"
+        },
+        {
+          "name": "variant/cycle/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "variant/cycle/out/resolve/go/error.txt",
@@ -17352,18 +17352,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "variant/missing/out/format/go/formulas.txt",
-          "data": "A1 =B1 * 2\n"
-        },
-        {
-          "name": "variant/missing/out/format/go/inputs",
-          "data": "formulas.txt\n  in/sheet/A1\n"
-        },
-        {
-          "name": "variant/missing/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "variant/missing/out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/A1\n"
         },
@@ -17374,6 +17362,18 @@
         {
           "name": "variant/missing/out/parse/go/parsed.txt",
           "data": "A1 =B1 * 2\n"
+        },
+        {
+          "name": "variant/missing/out/print/go/formulas.txt",
+          "data": "A1 =B1 * 2\n"
+        },
+        {
+          "name": "variant/missing/out/print/go/inputs",
+          "data": "formulas.txt\n  in/sheet/A1\n"
+        },
+        {
+          "name": "variant/missing/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "variant/missing/out/resolve/go/error.txt",
@@ -17408,18 +17408,6 @@
           "data": "stopped resolve\n"
         },
         {
-          "name": "perturbation/looped/go/out/format/go/formulas.txt",
-          "data": "A1 =A1\n"
-        },
-        {
-          "name": "perturbation/looped/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
-        },
-        {
-          "name": "perturbation/looped/go/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "perturbation/looped/go/out/parse/go/inputs",
           "data": "parsed.txt\n  in/sheet/B1\n  perturbation/looped/in/sheet/A1\n"
         },
@@ -17430,6 +17418,18 @@
         {
           "name": "perturbation/looped/go/out/parse/go/parsed.txt",
           "data": "A1 =A1\nB1 3\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/formulas.txt",
+          "data": "A1 =A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/inputs",
+          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
+        },
+        {
+          "name": "perturbation/looped/go/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/go/out/resolve/go/error.txt",
@@ -17480,18 +17480,6 @@
           "data": "A2 6\nB2 3\n"
         },
         {
-          "name": "perturbation/renamed/go/out/format/go/formulas.txt",
-          "data": "A2 =B2 * 2\n"
-        },
-        {
-          "name": "perturbation/renamed/go/out/format/go/inputs",
-          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
-        },
-        {
-          "name": "perturbation/renamed/go/out/format/go/outcome",
-          "data": "passed\n"
-        },
-        {
           "name": "perturbation/renamed/go/out/parse/go/inputs",
           "data": "parsed.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
         },
@@ -17502,6 +17490,18 @@
         {
           "name": "perturbation/renamed/go/out/parse/go/parsed.txt",
           "data": "A2 =B2 * 2\nB2 3\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/formulas.txt",
+          "data": "A2 =B2 * 2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/inputs",
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
+        },
+        {
+          "name": "perturbation/renamed/go/out/print/go/outcome",
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/go/out/resolve/go/inputs",
@@ -17579,15 +17579,15 @@
         "type": "go:*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
         "tests": [
           {
-            "name": "format",
+            "name": "print",
             "langs": [
               {
                 "lang": "go",
-                "test": "format/go"
+                "test": "print/go"
               }
             ],
             "variants": [
-              "format"
+              "print"
             ],
             "expands": []
           },
@@ -17629,7 +17629,7 @@
       "import/go",
       "calc/go",
       "parse/go",
-      "format/go",
+      "print/go",
       "resolve/go",
       "evaluate/go"
     ],
@@ -17762,7 +17762,7 @@
                 "expands": []
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "csv",
@@ -17936,7 +17936,7 @@
                 "expands": []
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "csv",
@@ -18118,7 +18118,7 @@
                 "expands": []
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "csv",
@@ -18292,7 +18292,7 @@
                 "expands": []
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "csv",
@@ -18462,7 +18462,7 @@
                 "expands": []
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "csv",
@@ -18636,7 +18636,7 @@
                 "expands": []
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "csv",
@@ -18902,7 +18902,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -19170,7 +19170,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -19458,7 +19458,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -19701,7 +19701,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -19953,7 +19953,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -20220,7 +20220,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -20470,7 +20470,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -20784,7 +20784,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -21067,7 +21067,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -21331,7 +21331,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -21619,7 +21619,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -21874,7 +21874,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",
@@ -22205,7 +22205,7 @@
                 ]
               },
               {
-                "test": "format/go",
+                "test": "print/go",
                 "paths": [
                   {
                     "corpus": "sheet",

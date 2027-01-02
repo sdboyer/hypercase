@@ -189,11 +189,11 @@ fn go_sheet() -> registry::TypeName {
 
 /// The sheet's type in the root package's registry, with the perturbations
 /// emptied and looped, which the root package owns.
-fn sheet_type(
+fn sheet_format(
     typ: registry::TypeName,
     perturbations: Vec<registry::Perturbation>,
-) -> registry::Type {
-    registry::Type {
+) -> registry::Format {
+    registry::Format {
         dir: "sheet".to_owned(),
         description: SHEET_DESC.to_owned(),
         r#type: typ,
@@ -259,7 +259,7 @@ fn merged_corpus(t: &Temps) -> (Corpus, String) {
         &Registry {
             root_package: true,
             flaws: vec![loop_flaw()],
-            types: vec![sheet_type(sheet_type_name(), perturbations())],
+            formats: vec![sheet_format(sheet_type_name(), perturbations())],
             suites: vec![evaluate(sheet_type_name())],
             ..Registry::default()
         },
@@ -294,7 +294,7 @@ fn go_registry() -> Registry {
             command: "M_UPDATE_GOLDEN=1 go test ./...".to_owned(),
         },
         root_package: true,
-        types: vec![sheet_type(go_sheet(), Vec::new())],
+        formats: vec![sheet_format(go_sheet(), Vec::new())],
         suites: vec![evaluate(go_sheet())],
         ..Registry::default()
     }
@@ -664,7 +664,7 @@ fn test_read_merged_through_link() {
     is(&read_merged(&c, &through), &own_err);
     let notes = join(&c.dir(), "testdata/notes/loop.txtar");
     write_file(&notes, loop_archive().as_bytes());
-    const UNDECLARED: &str = "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.";
+    const UNDECLARED: &str = "no registry of the corpus root corp declares the directory testdata/notes/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.";
     let own_err = match read_merged(&c, &notes) {
         Err(err) if err.to_string().starts_with(UNDECLARED) => err.to_string(),
         got => panic!(
@@ -781,7 +781,7 @@ fn test_read_merged_registries_lock() {
             &join(c.workspace(), "gone"),
             "corp",
             &Registry {
-                types: vec![sheet_type(sheet_type_name(), Vec::new())],
+                formats: vec![sheet_format(sheet_type_name(), Vec::new())],
                 ..Registry::default()
             },
             false,
@@ -871,7 +871,7 @@ fn test_read_merged_refuses() {
                     &pkg,
                     "corp",
                     &Registry {
-                        types: vec![sheet_type(sheet_type_name(), Vec::new())],
+                        formats: vec![sheet_format(sheet_type_name(), Vec::new())],
                         ..Registry::default()
                     },
                     false,
@@ -901,7 +901,7 @@ fn test_read_merged_refuses() {
                             name: "circular".to_owned(),
                             description: "Another.".to_owned(),
                         }],
-                        types: vec![sheet_type(sheet_type_name(), Vec::new())],
+                        formats: vec![sheet_format(sheet_type_name(), Vec::new())],
                         ..Registry::default()
                     },
                     true,
@@ -974,10 +974,10 @@ fn test_read_merged_refuses() {
             "a member no update writes",
             |c, path| {
                 let dir = registry::dir_of(LANG.rust, &introot::top_dir());
-                write_packed(c.workspace(), &dir, &with(LOOP_OWN, "out/format/outcome", b"passed\n"));
+                write_packed(c.workspace(), &dir, &with(LOOP_OWN, "out/print/outcome", b"passed\n"));
                 path.to_owned()
             },
-            format!("{}/sheet/loop.hypercase/out/format/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.", own_dir()),
+            format!("{}/sheet/loop.hypercase/out/print/outcome is a member no update writes, by what the registries say.\nDelete it, or run hypercase strip, which removes it.", own_dir()),
         ),
         (
             "a declined member that isn't UTF-8",
@@ -1013,7 +1013,7 @@ fn test_read_merged_refuses() {
                 write_file(&p, loop_archive().as_bytes());
                 p
             },
-            "no registry of the corpus root corp declares the directory testdata/notes/, as a corpus type's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.".to_owned(),
+            "no registry of the corpus root corp declares the directory testdata/notes/, as a format's directory or the corpus of a suite over the raw input, so no update writes the files of corp/testdata/notes/loop.txtar.\nName an archive of a corpus that a package of the corpus root registers.".to_owned(),
         ),
         (
             "an archive with problems of form",

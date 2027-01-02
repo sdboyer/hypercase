@@ -8,8 +8,8 @@ use jenny::fs::Fs;
 use jenny::quote::quote;
 
 use super::{
-    Flaw, Morphism, Output, Path, Perturbation, Property, RAW_INPUT, Reg, Registry, Set,
-    SetFailure, Suite, Type, TypeName, Update, read_set,
+    Flaw, Format, Morphism, Output, Path, Perturbation, Property, RAW_INPUT, Reg, Registry, Set,
+    SetFailure, Suite, TypeName, Update, read_set,
 };
 use crate::archive::{InputId, TestId};
 use crate::internal::root::{Harness, RepoDir, top_dir};
@@ -73,24 +73,24 @@ pub struct Listed<T> {
 #[derive(Clone, Debug)]
 pub struct Corpus {
     pub dir: String,
-    /// The description of the directory's corpus type, which every
+    /// The description of the directory's format, which every
     /// registry that declares it gives alike, or "" for the corpus of
     /// suites over the raw input view.
     pub description: String,
-    /// The directory's corpus type in each language whose registries
+    /// The directory's format in each language whose registries
     /// declare it, by language, as every registry of the language records
     /// it, or none for the corpus of suites over the raw input view.
     pub types: Vec<LangType>,
     /// The packages whose registries declare the directory, each by its
     /// registry, which gives its language and its harness.
     pub packages: Vec<Reg>,
-    /// The corpus type's perturbations, each by its variant in the
+    /// The format's perturbations, each by its variant in the
     /// language of the registries that list it: one for each language of a
     /// registry that declares the type.
     pub perturbations: Vec<CorpusPerturbation>,
 }
 
-/// A corpus type's perturbation, in one language. Go: CorpusPerturbation.
+/// A format's perturbation, in one language. Go: CorpusPerturbation.
 #[derive(Clone, Debug)]
 pub struct CorpusPerturbation {
     /// Its variant, `perturbation/<name>/<lang>`.
@@ -346,10 +346,10 @@ impl Declared {
         product_key(t).map(|(k, _)| &self.types[self.type_index[&k]])
     }
 
-    /// The node of a corpus directory's type, or `None` for the corpus of
-    /// suites over the raw input view, whose node is [`raw_id`]'s. Go:
-    /// Declared.CorpusType.
-    pub fn corpus_type(&self, c: &Corpus) -> Option<&TypeNode> {
+    /// The node of the type of a corpus directory's format, or `None` for
+    /// the corpus of suites over the raw input view, whose node is
+    /// [`raw_id`]'s. Go: Declared.FormatType.
+    pub fn format_type(&self, c: &Corpus) -> Option<&TypeNode> {
         let lt = c.types.first()?;
         Some(&self.types[self.type_index[&TypeKey::typed(&lt.lang, &lt.r#type.path)]])
     }
@@ -534,10 +534,10 @@ pub fn read_declared(
 ///   - that each test, by its name and language, belongs to one package:
 ///     as a suite or a morphism it owns, or, to every package that uses it
 ///     together, as a morphism no package owns;
-///   - that each corpus directory has one corpus type in each language, or
+///   - that each corpus directory has one format in each language, or
 ///     is the corpus of suites over the raw input view in every language,
 ///     and that its type has one description in every language;
-///   - that each perturbation of a corpus type, in the language of each
+///   - that each perturbation of a format, in the language of each
 ///     registry that lists it, is owned by one package of that language;
 ///   - that each flaw, and each property, has one entry;
 ///   - that every registry that owns or uses a morphism lists it alike,
@@ -850,7 +850,7 @@ fn pkgs_as(pkgs: &[String], kind: &str) -> String {
 }
 
 impl Declared {
-    /// Lists the corpus directories, each with its corpus type in each
+    /// Lists the corpus directories, each with its format in each
     /// language and its perturbations, and refuses each directory whose
     /// registries of one language give it two different types, each that is
     /// the corpus of suites over the raw input view in some languages and
@@ -866,7 +866,7 @@ impl Declared {
         struct DirEntry {
             lang: String,
             words: String,
-            r#type: Option<Type>,
+            format: Option<Format>,
             pkgs: Vec<Reg>,
         }
         // directory → its entries, each in the order the packages first
@@ -880,8 +880,8 @@ impl Declared {
         let mut owners: BTreeMap<(String, InputId), Vec<(Reg, Perturbation)>> = BTreeMap::new();
         for g in &self.regs {
             for dc in g.registry.declarations() {
-                let words = match dc.r#type {
-                    Some(ct) => type_entry(ct),
+                let words = match dc.format {
+                    Some(ct) => format_entry(ct),
                     None => raw_entry(),
                 };
                 let ds = declarers.entry(dc.dir.clone()).or_default();
@@ -898,7 +898,7 @@ impl Declared {
                         entries.push(DirEntry {
                             lang: g.lang.clone(),
                             words,
-                            r#type: dc.r#type.cloned(),
+                            format: dc.format.cloned(),
                             pkgs: Vec::new(),
                         });
                         entries.len() - 1
@@ -909,7 +909,7 @@ impl Declared {
                     e.pkgs.push(g.clone());
                 }
             }
-            for ct in &g.registry.types {
+            for ct in &g.registry.formats {
                 for tr in &ct.perturbations {
                     let k = (ct.dir.clone(), InputId::perturbation(&tr.name, &g.lang));
                     let os = owners.entry(k).or_default();
@@ -920,18 +920,18 @@ impl Declared {
             }
         }
         // The disagreement of a directory's entries that differ.
-        let two_types = |dir: &str, entries: &[&DirEntry]| {
+        let two_formats = |dir: &str, entries: &[&DirEntry]| {
             let mut lines = Vec::new();
             let mut regs = Vec::new();
             let mut raw = false;
             for e in entries {
                 lines.push(format!("  {}: {}", reg_names(&e.pkgs), e.words));
                 regs.extend(e.pkgs.iter().cloned());
-                raw = raw || e.r#type.is_none();
+                raw = raw || e.format.is_none();
             }
             let fix = if raw {
                 format!(
-                    "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. {}",
+                    "A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the format and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale. {}",
                     rewrite(&regs)
                 )
             } else {
@@ -942,7 +942,7 @@ impl Declared {
             };
             Disagreement {
                 fact: format!(
-                    "the corpus directory {dir} has two different corpus types:\n{}\nAn archive's directory gives its type.",
+                    "the corpus directory {dir} has two different formats:\n{}\nAn archive's directory gives its type.",
                     lines.join("\n")
                 ),
                 fix,
@@ -959,18 +959,18 @@ impl Declared {
             for l in langs {
                 let of: Vec<&DirEntry> = entries.iter().filter(|e| e.lang == l).collect();
                 if of.len() > 1 {
-                    es.push(two_types(&dir, &of));
+                    es.push(two_formats(&dir, &of));
                     continue 'dirs;
                 }
             }
             // One entry for each language, in the order the languages first
             // declare the directory.
-            let typed: Vec<(&DirEntry, &Type)> = entries
+            let typed: Vec<(&DirEntry, &Format)> = entries
                 .iter()
-                .filter_map(|e| e.r#type.as_ref().map(|t| (e, t)))
+                .filter_map(|e| e.format.as_ref().map(|t| (e, t)))
                 .collect();
             if !typed.is_empty() && typed.len() < entries.len() {
-                es.push(two_types(&dir, &entries.iter().collect::<Vec<_>>()));
+                es.push(two_formats(&dir, &entries.iter().collect::<Vec<_>>()));
                 continue;
             }
             if typed
@@ -990,7 +990,7 @@ impl Declared {
                     .collect();
                 es.push(Disagreement {
                     fact: format!(
-                        "the corpus type of testdata/{dir}/ has different descriptions in different languages:\n{}\nEvery language reads the same archives, so the type has one description.",
+                        "the format of testdata/{dir}/ has different descriptions in different languages:\n{}\nEvery language reads the same archives, so the type has one description.",
                         lines.join("\n")
                     ),
                     fix: format!(
@@ -1033,7 +1033,7 @@ impl Declared {
                         "the perturbation {}, of testdata/{dir}/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.",
                         id.name_and_lang()
                     ),
-                    fix: "Give it to hypercase.Own in one package that registers its corpus type."
+                    fix: "Give it to hypercase.Own in one package that registers its format."
                         .to_owned(),
                 }),
                 1 => {
@@ -1067,10 +1067,10 @@ fn raw_entry() -> String {
     format!("the raw input view, {RAW_INPUT}, which a suite's Corpus names")
 }
 
-/// How a disagreement names a corpus type in one language: its type and
+/// How a disagreement names a format in one language: its type and
 /// description, and its perturbations, which every package of the language
-/// that registers the type lists alike. Go: typeEntry.
-fn type_entry(ct: &Type) -> String {
+/// that registers the format lists alike. Go: formatEntry.
+fn format_entry(ct: &Format) -> String {
     let mut e = format!("{}: {}", ct.r#type, quote(&ct.description));
     for tr in &ct.perturbations {
         e += &format!(
@@ -1497,7 +1497,7 @@ impl Declared {
     /// Refuses each test of one name in more than one language that the
     /// languages declare otherwise, in one of [`TEST_FIELDS`]: a test of one
     /// name is one test, which each language runs, so it has one
-    /// description, as a corpus type does, and one declaration of each
+    /// description, as a format does, and one declaration of each
     /// output, as a morphism has in every package that owns or uses it. A
     /// test that is a suite in some languages and a morphism in others,
     /// which [`Declared::test_kinds`] refuses, isn't compared. A disagreement
@@ -1604,7 +1604,7 @@ impl Declared {
         es
     }
 
-    /// The corpus type's perturbations of `c` by name, each in its
+    /// The format's perturbations of `c` by name, each in its
     /// language, in the order of their owners' registries: a perturbation of
     /// one name over one corpus directory is one perturbation, which each
     /// language runs. Go: Declared.PerturbationLangs.

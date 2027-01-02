@@ -16,27 +16,29 @@ use crate::internal::registry;
 use crate::run::{
     AnInput, ERROR_FILE, Hooks, MorphismVerdict, Runner, and_list, call, indent, run_t,
 };
-use crate::suite::{RegisteredMorphism, RegisteredType, Test, Ty, fs_type, morphism_test, test_id};
+use crate::suite::{
+    RegisteredFormat, RegisteredMorphism, Test, Ty, fs_type, morphism_test, test_id,
+};
 
-/// The plan of a corpus: its corpus type, the morphism that produces each
+/// The plan of a corpus: its format, the morphism that produces each
 /// type its tests reach, and those tests. Go: plan.
 pub(crate) struct CorpusPlan {
-    pub(crate) root: Arc<RegisteredType>,
+    pub(crate) root: Arc<RegisteredFormat>,
     pub(crate) producer: HashMap<Ty, Arc<RegisteredMorphism>>,
-    /// The tests over the corpus type, by name.
+    /// The tests over the format, by name.
     pub(crate) tests: Vec<Arc<Test>>,
-    /// The hypotheses whose predicates the corpus type reaches, by name.
+    /// The hypotheses whose predicates the format reaches, by name.
     pub(crate) predicates: Vec<Arc<RegisteredHypothesis>>,
 }
 
 impl Runner {
-    /// Plans each corpus type's tests: the one path of morphisms from the
+    /// Plans each format's tests: the one path of morphisms from the
     /// type to each type a test consumes. It fails the run where a type
     /// is reached by more than one path, or by none, and records each
     /// morphism's and suite's corpora and paths. Go: planPaths.
     pub(crate) fn plan_paths(&mut self, t: &mut NodeRun<'_>) -> bool {
         let mut ok = true;
-        let mut types = self.types.clone();
+        let mut types = self.formats.clone();
         types.sort_by(|a, b| a.dir.cmp(&b.dir));
         let mut morphisms = self.morphisms.clone();
         morphisms.sort_by(|a, b| a.name.cmp(&b.name));
@@ -106,7 +108,7 @@ impl Runner {
                         how = format!("through the cycle {cycle}, so by more than one path");
                     }
                     t.error(format_args!(
-                        "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}:\n{}\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.",
+                        "from the format {}, of testdata/{}/, {}, which {}, is reached {how}:\n{}\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.",
                         ct.go_type,
                         ct.dir,
                         typ,
@@ -176,13 +178,13 @@ impl Runner {
             ok = false;
             if *typ == fs_type() {
                 t.error(format_args!(
-                    "{} fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it.",
+                    "{} fs.FS, which no format is. A morphism consumes a format, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Format for the archives' directory, and consume it.",
                     consume(typ)
                 ));
                 continue;
             }
             t.error(format_args!(
-                "{} {}, which no registered corpus type reaches.\nRegister the morphism that produces it, or the corpus type.",
+                "{} {}, which no registered format reaches.\nRegister the morphism that produces it, or the format.",
                 consume(typ),
                 typ
             ));
@@ -207,7 +209,7 @@ impl Runner {
             }
             let i = *raw.entry(c.corpus.clone()).or_insert_with(|| {
                 plans.push(CorpusPlan {
-                    root: Arc::new(RegisteredType {
+                    root: Arc::new(RegisteredFormat {
                         dir: c.corpus.clone(),
                         description: String::new(),
                         go_type: fs_type(),
@@ -314,8 +316,8 @@ fn walk_paths(
     (w.paths, cyclic)
 }
 
-/// A path of morphisms from a corpus type, in a message.
-fn path_string(ct: &RegisteredType, path: &[Arc<RegisteredMorphism>]) -> String {
+/// A path of morphisms from a format, in a message.
+fn path_string(ct: &RegisteredFormat, path: &[Arc<RegisteredMorphism>]) -> String {
     let mut s = ct.go_type.to_string();
     for l in path {
         s += &format!(" → {} → {}", l.name, l.output);
@@ -334,7 +336,7 @@ pub(crate) fn key(l: &Arc<RegisteredMorphism>) -> MorphismKey {
 /// The runs of the morphisms on an input's paths, by morphism.
 pub(crate) type MorphismRuns = Rc<RefCell<HashMap<MorphismKey, Rc<RefCell<MorphismRun>>>>>;
 
-/// What an input's hypercases read: its view, as the corpus type's value,
+/// What an input's hypercases read: its view, as the format's value,
 /// and the products of the morphisms on their paths, each made once. Go:
 /// inputState, whose r and c are the arguments of its methods here.
 pub(crate) struct InputState {

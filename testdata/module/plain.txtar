@@ -1,6 +1,6 @@
-A module with a root package and two packages below it, format and
-format/csv. The root package and format run over the module-root corpus,
-and format/csv over the corpus root format. Each one's registry is in
+A module with a root package and two packages below it, print and
+print/csv. The root package and print run over the module-root corpus,
+and print/csv over the corpus root print. Each one's registry is in
 the module's testdata/hypercase/, at the top of the repository, in the
 harness directory named by its path from there, and records its corpus
 root.
@@ -9,12 +9,12 @@ module example.com/sheets
 -- in/module/sheets_test.go --
 package sheets_test
 -- in/module/testdata/hypercase/go/~/registry.json --
-{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
--- in/module/testdata/hypercase/go/format/registry.json --
-{"format": 24, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
--- in/module/testdata/hypercase/go/format~csv/registry.json --
-{"format": 24, "corpusRoot": "format", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
--- in/module/format/format_test.go --
-package format_test
--- in/module/format/csv/csv_test.go --
+{"version": 25, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "formats": [], "morphisms": [], "suites": [], "checks": []}
+-- in/module/testdata/hypercase/go/print/registry.json --
+{"version": 25, "corpusRoot": ".", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "formats": [], "morphisms": [], "suites": [], "checks": []}
+-- in/module/testdata/hypercase/go/print~csv/registry.json --
+{"version": 25, "corpusRoot": "print", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "formats": [], "morphisms": [], "suites": [], "checks": []}
+-- in/module/print/print_test.go --
+package print_test
+-- in/module/print/csv/csv_test.go --
 package csv_test

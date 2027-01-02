@@ -1,6 +1,6 @@
 $ go test  # morphism-nodesc
-    the corpus type hypercase_test.Script, of testdata/script/, has no description.
-        Add one: it says what the type's inputs are, in prose.
+    the format hypercase_test.Script, of testdata/script/, has no description.
+        Add one: it says what the format's inputs are, in prose.
     the morphism parse has no description.
         Add one: it says what the morphism does, in prose.
     the morphism parse declares the output error.txt with no description.
@@ -21,7 +21,7 @@ $ go test  # morphism-nodesc
                 "description": "Some cell holds neither a number nor a formula."
               }
           ...
-            "types": [
+            "formats": [
               {
                 "dir": "script",
         -       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
@@ -169,8 +169,8 @@ $ go test  # morphism-nodesc
         -       "classifier": null
         -     },
         -     {
-        -       "name": "format",
-        -       "description": "Does what the input's format/ tree says, from the stage it consumes.",
+        -       "name": "print",
+        -       "description": "Does what the input's print/ tree says, from the stage it consumes.",
         -       "consumes": {
         -         "spelling": "*hypercase_test.Parsed",
         -         "path": "*github.com/sdboyer/hypercase_test.Parsed"
@@ -214,7 +214,7 @@ $ go test  # morphism-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     testdata/hypercase/go/_top/script/both.hypercase/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/_top/script/both.hypercase/out/format/ is left by an update, and no update of the package writes it any longer: the package owns no test format over testdata/script/.
+    testdata/hypercase/go/_top/script/both.hypercase/out/print/ is left by an update, and no update of the package writes it any longer: the package owns no test print over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/both.hypercase/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
@@ -228,7 +228,7 @@ $ go test  # morphism-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/stray.hypercase/out/evaluate/ is left by an update, and no update of the package writes it any longer: the package owns no test evaluate over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/_top/script/stray.hypercase/out/format/ is left by an update, and no update of the package writes it any longer: the package owns no test format over testdata/script/.
+    testdata/hypercase/go/_top/script/stray.hypercase/out/print/ is left by an update, and no update of the package writes it any longer: the package owns no test print over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/_top/script/stray.hypercase/out/resolve/ is left by an update, and no update of the package writes it any longer: the package owns no test resolve over testdata/script/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
@@ -319,8 +319,8 @@ $ go test  # morphism-nodesc
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # morphism-nodesc
-    the corpus type hypercase_test.Script, of testdata/script/, has no description.
-        Add one: it says what the type's inputs are, in prose.
+    the format hypercase_test.Script, of testdata/script/, has no description.
+        Add one: it says what the format's inputs are, in prose.
     the morphism parse has no description.
         Add one: it says what the morphism does, in prose.
     the morphism parse declares the output error.txt with no description.

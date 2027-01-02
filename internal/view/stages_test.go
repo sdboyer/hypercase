@@ -17,7 +17,7 @@ const layoutA = "testdata/sheet/divide.txtar"
 // stage. parse is a value morphism from Sheet to Parsed, which writes a
 // rendering of its product, parsed.txt; layout a file morphism from Parsed
 // to Grid, whose product is grid.txt; render a suite of Grid, through
-// layout and parse, and format one of Parsed, through parse. divide has a
+// layout and parse, and print one of Parsed, through parse. divide has a
 // hand-written variant, wide, which replaces B1 and adds D1.
 func layouts() *Model {
 	hc := func(test string, files []string, product []string, maps ...Map) Hypercase {
@@ -28,28 +28,28 @@ func layouts() *Model {
 		return []Path{{Corpus: "sheet", Morphisms: append([]string{}, morphisms...)}}
 	}
 	return &Model{
-		Format:   12,
-		Packages: []Package{{Dir: "sheets", Format: 12}},
-		Types:    []Type{{ID: "Sheet", Corpus: "sheet"}, {ID: "Parsed", Depth: 1}, {ID: "Grid", Depth: 2}},
+		RegistryVersion: 12,
+		Packages:        []Package{{Dir: "sheets", RegistryVersion: 12}},
+		Types:           []Type{{ID: "Sheet", Corpus: "sheet"}, {ID: "Parsed", Depth: 1}, {ID: "Grid", Depth: 2}},
 		Tests: []Test{
-			goTest(Test{Name: "format", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: path("parse")}),
+			goTest(Test{Name: "print", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: path("parse")}),
 			goTest(Test{Name: "layout", Kind: Morphism, From: "Parsed", To: "Grid", File: true, Corpora: []string{"sheet"}, Paths: path("parse")}),
 			goTest(Test{Name: "parse", Kind: Morphism, From: "Sheet", To: "Parsed", Corpora: []string{"sheet"}, Paths: path()}),
 			goTest(Test{Name: "render", Kind: Suite, Consumes: "Grid", Corpora: []string{"sheet"}, Paths: path("layout", "parse")}),
 		},
 		Corpora: []Corpus{{
 			Name: "sheet", Type: "Sheet", Perturbations: []Perturbation{},
-			Tests: goNames("parse", "layout", "format", "render"),
+			Tests: goNames("parse", "layout", "print", "render"),
 			Rows: []Row{
 				{Input: "sheet/divide", ID: address("sheet/divide"), Archive: layoutA, Kind: Base, Flaws: []Stated{}, Hypercases: []Hypercase{
 					hc("parse", []string{"parsed.txt"}, []string{}, Map{Path: "parsed.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 1, 1), in("in/sheet/C1", 1, 1)}}),
 					hc("layout", []string{}, []string{"grid.txt"}, Map{Path: "via/layout/grid.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 0, 0)}}),
-					hc("format", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), {Section: "in/sheet/A1", Start: 4, End: 4, Bad: "the section has 1 line"}}}),
+					hc("print", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), {Section: "in/sheet/A1", Start: 4, End: 4, Bad: "the section has 1 line"}}}),
 					hc("render", []string{"page.txt"}, []string{}, Map{Path: "page.txt", Ranges: []Range{in("via/layout/go/grid.txt", 2, 2)}}),
 				}},
 				{Input: "sheet/divide/variant/wide", ID: address("sheet/divide/variant/wide"), Archive: layoutA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Hypercases: []Hypercase{
 					hc("parse", []string{"error.txt"}, []string{}, Map{Path: "error.txt", All: true}),
-					hc("format", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("variant/wide/in/sheet/B1", 1, 1)}}),
+					hc("print", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("variant/wide/in/sheet/B1", 1, 1)}}),
 				}},
 			},
 		}},
@@ -59,12 +59,12 @@ func layouts() *Model {
 			{Name: "in/sheet/C1", Data: "2\n"},
 			{Name: "out/parse/go/parsed.txt", Data: "A1 = B1 / C1\nB1 = 4\nC1 = 2\n"},
 			{Name: "via/layout/go/grid.txt", Data: "A1\nB1\n"},
-			{Name: "out/format/go/formulas.txt", Data: "A1 =B1 / C1\n"},
+			{Name: "out/print/go/formulas.txt", Data: "A1 =B1 / C1\n"},
 			{Name: "out/render/go/page.txt", Data: "page\n"},
 			{Name: "variant/wide/in/sheet/B1", Data: "5\n"},
 			{Name: "variant/wide/in/sheet/D1", Data: "7\n"},
 			{Name: "variant/wide/out/parse/go/error.txt", Data: "D1: no formula\n"},
-			{Name: "variant/wide/out/format/go/formulas.txt", Data: "A1 =B1 / C1\n"},
+			{Name: "variant/wide/out/print/go/formulas.txt", Data: "A1 =B1 / C1\n"},
 		}}},
 	}
 }
@@ -109,12 +109,12 @@ func TestStagePaths(t *testing.T) {
 		}
 	}
 	want := map[string][][]string{
-		"sheet/divide#parse/go":               {{"in", "out/parse/go"}},
-		"sheet/divide#layout/go":              {{"in", "out/parse/go", "out/layout/go"}},
-		"sheet/divide#format/go":              {{"in", "out/parse/go", "out/format/go"}},
-		"sheet/divide#render/go":              {{"in", "out/parse/go", "out/layout/go", "out/render/go"}},
-		"sheet/divide/variant/wide#parse/go":  {{"in", "variant/wide", "out/parse/go"}},
-		"sheet/divide/variant/wide#format/go": {{"in", "variant/wide", "out/parse/go", "out/format/go"}},
+		"sheet/divide#parse/go":              {{"in", "out/parse/go"}},
+		"sheet/divide#layout/go":             {{"in", "out/parse/go", "out/layout/go"}},
+		"sheet/divide#print/go":              {{"in", "out/parse/go", "out/print/go"}},
+		"sheet/divide#render/go":             {{"in", "out/parse/go", "out/layout/go", "out/render/go"}},
+		"sheet/divide/variant/wide#parse/go": {{"in", "variant/wide", "out/parse/go"}},
+		"sheet/divide/variant/wide#print/go": {{"in", "variant/wide", "out/parse/go", "out/print/go"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the hypercases' paths\n got %v\nwant %v", got, want)
@@ -123,7 +123,7 @@ func TestStagePaths(t *testing.T) {
 	for _, s := range rows[0].Stages {
 		kinds = append(kinds, s.ID+" "+s.Kind)
 	}
-	if want := []string{"in input", "out/parse/go morphism", "out/layout/go morphism", "out/format/go test", "out/render/go test"}; !slices.Equal(kinds, want) {
+	if want := []string{"in input", "out/parse/go morphism", "out/layout/go morphism", "out/print/go test", "out/render/go test"}; !slices.Equal(kinds, want) {
 		t.Errorf("divide's stages %v, want %v", kinds, want)
 	}
 	// A value morphism's stage whose hypercase wrote nothing of its own is
@@ -195,7 +195,7 @@ func TestStageSources(t *testing.T) {
 			"out/parse/go":  {{File: 0, At: "in"}},
 			"out/layout/go": {{File: 0, Lines: [][2]int{{2, 2}}}},
 		}},
-		{base, "out/format/go", "formulas.txt", map[string][]Source{
+		{base, "out/print/go", "formulas.txt", map[string][]Source{
 			"in":           {{File: 0, Lines: [][2]int{{1, 1}}}},
 			"out/parse/go": {{File: 0, At: "in"}},
 		}},
@@ -207,7 +207,7 @@ func TestStageSources(t *testing.T) {
 			"in":           {{File: 0}, {File: 1}, {File: 2}},
 			"variant/wide": {{File: 0}, {File: 1}, {File: 2}, {File: 3}},
 		}},
-		{wide, "out/format/go", "formulas.txt", map[string][]Source{
+		{wide, "out/print/go", "formulas.txt", map[string][]Source{
 			"in":           {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1}},
 			"variant/wide": {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1, Lines: [][2]int{{1, 1}}}},
 			"out/parse/go": {{File: 0, At: "variant/wide"}},
@@ -468,14 +468,14 @@ func TestStageSince(t *testing.T) {
 	t.Parallel()
 	base, head := layouts(), layouts()
 	divide := &head.Corpora[0].Rows[0]
-	divide.Hypercases[2].Files = []string{}                        // format's formulas.txt, gone
+	divide.Hypercases[2].Files = []string{}                        // print's formulas.txt, gone
 	divide.Hypercases[3].Files = []string{"extra.txt", "page.txt"} // render's extra.txt, added
 	secs := []Section{}
 	for _, sec := range head.Archives[0].Sections {
 		switch sec.Name {
 		case "out/parse/go/parsed.txt":
 			sec.Data = "A1 = B1 / C1\nB1 = 4\nC1 = 3\n"
-		case "out/format/go/formulas.txt", "variant/wide/in/sheet/B1":
+		case "out/print/go/formulas.txt", "variant/wide/in/sheet/B1":
 			continue
 		case "out/render/go/page.txt":
 			sec.Data, sec.Base64 = "AAE=", true
@@ -503,7 +503,7 @@ func TestStageSince(t *testing.T) {
 	}{
 		{0, "in", nil, nil},
 		{0, "out/parse/go", map[string]FileDiff{"parsed.txt": {Path: "parsed.txt", How: "changed", Diff: LineDiff{Added: [][2]int{{3, 3}}, Removed: []Removed{{At: 3, From: 3, Lines: []string{"C1 = 2"}}}}}}, nil},
-		{0, "out/format/go", nil, []FileDiff{{Path: "formulas.txt", How: "removed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"A1 =B1 / C1"}}}}}}},
+		{0, "out/print/go", nil, []FileDiff{{Path: "formulas.txt", How: "removed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"A1 =B1 / C1"}}}}}}},
 		{0, "out/render/go", map[string]FileDiff{
 			"extra.txt": {Path: "extra.txt", How: "added", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{}}},
 			"page.txt":  {Path: "page.txt", How: "changed", Diff: none},
@@ -512,7 +512,7 @@ func TestStageSince(t *testing.T) {
 		{1, "variant/wide", map[string]FileDiff{
 			"sheet/B1": {Path: "sheet/B1", How: "changed", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"5"}}}}},
 		}, []FileDiff{{Path: "sheet/A1", How: "removed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"=B1/C1"}}}}}}},
-		{1, "out/format/go", nil, nil},
+		{1, "out/print/go", nil, nil},
 	} {
 		s := stageOf(t, head.Corpora[0].Rows[tt.row], tt.id)
 		got := map[string]FileDiff{}
@@ -572,7 +572,7 @@ func grid() *Model {
 		return goTest(Test{Name: name, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Morphisms: []string{}}}})
 	}
 	return &Model{
-		Format: 12, Packages: []Package{{Dir: "sheets", Format: 12}},
+		RegistryVersion: 12, Packages: []Package{{Dir: "sheets", RegistryVersion: 12}},
 		Types: []Type{{ID: "Sheet", Corpus: "sheet"}},
 		Tests: []Test{suite("a"), suite("b"), suite("c")},
 		Corpora: []Corpus{{
@@ -792,7 +792,7 @@ func TestNavigateChanged(t *testing.T) {
 		ranked(KindBytes, "csv/prices", "calc"),
 		ranked(KindOutcome, "sheet/loop", "calc"),
 		ranked(KindAppeared, "sheet/divide", "parse"),
-		ranked(KindRanges, "sheet/divide/perturbation/looped/go", "format"),
+		ranked(KindRanges, "sheet/divide/perturbation/looped/go", "print"),
 	))
 	head.Matrix = NewMatrix(head)
 	head.AddStages()
@@ -846,7 +846,7 @@ func TestStageDescriptions(t *testing.T) {
 			// output declaration of the same pattern none of it.
 			c.Outputs = []Output{{Pattern: "grid.txt", Description: text("Not the product's.")}}
 			c.ProductFiles = []Output{{Pattern: "grid.txt", Description: text("The grid, a name a line.")}}
-		case goID("format"):
+		case goID("print"):
 			// Two patterns match formulas.txt, so no declaration decides it.
 			c.Outputs = []Output{{Pattern: "formulas.txt", Description: text("The formulas.")}, {Pattern: "*.txt", Description: text("Any text.")}}
 		}
@@ -861,22 +861,22 @@ func TestStageDescriptions(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"sheet/divide in sheet/A1":                             "",
-		"sheet/divide in sheet/B1":                             "",
-		"sheet/divide in sheet/C1":                             "",
-		"sheet/divide out/parse/go parsed.txt":                 "Each formula, parsed.",
-		"sheet/divide out/layout/go grid.txt":                  "The grid, a name a line.",
-		"sheet/divide out/format/go formulas.txt":              "",
-		"sheet/divide out/render/go page.txt":                  "",
-		"sheet/divide/variant/wide in sheet/A1":                "",
-		"sheet/divide/variant/wide in sheet/B1":                "",
-		"sheet/divide/variant/wide in sheet/C1":                "",
-		"sheet/divide/variant/wide variant/wide sheet/A1":      "",
-		"sheet/divide/variant/wide variant/wide sheet/B1":      "",
-		"sheet/divide/variant/wide variant/wide sheet/C1":      "",
-		"sheet/divide/variant/wide variant/wide sheet/D1":      "",
-		"sheet/divide/variant/wide out/parse/go error.txt":     "What doesn't parse.",
-		"sheet/divide/variant/wide out/format/go formulas.txt": "",
+		"sheet/divide in sheet/A1":                            "",
+		"sheet/divide in sheet/B1":                            "",
+		"sheet/divide in sheet/C1":                            "",
+		"sheet/divide out/parse/go parsed.txt":                "Each formula, parsed.",
+		"sheet/divide out/layout/go grid.txt":                 "The grid, a name a line.",
+		"sheet/divide out/print/go formulas.txt":              "",
+		"sheet/divide out/render/go page.txt":                 "",
+		"sheet/divide/variant/wide in sheet/A1":               "",
+		"sheet/divide/variant/wide in sheet/B1":               "",
+		"sheet/divide/variant/wide in sheet/C1":               "",
+		"sheet/divide/variant/wide variant/wide sheet/A1":     "",
+		"sheet/divide/variant/wide variant/wide sheet/B1":     "",
+		"sheet/divide/variant/wide variant/wide sheet/C1":     "",
+		"sheet/divide/variant/wide variant/wide sheet/D1":     "",
+		"sheet/divide/variant/wide out/parse/go error.txt":    "What doesn't parse.",
+		"sheet/divide/variant/wide out/print/go formulas.txt": "",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the stages' files' descriptions\n got %v\nwant %v", got, want)

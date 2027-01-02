@@ -8,7 +8,7 @@ use hypercase::archive::Name;
 use hypercase::{CrossCheck, Registration, Suite, root_package};
 
 use super::outcomes::steered_check;
-use super::{Registered, Script, echo, project, script_type, shout, steered};
+use super::{Registered, Script, echo, project, script_format, shout, steered};
 use crate::{own, register};
 
 fn strings(s: &[&str]) -> Vec<String> {
@@ -49,7 +49,7 @@ fn cross_checked(c: CrossCheck) -> Registration {
     register![
         project(),
         root_package(),
-        script_type(),
+        script_format(),
         own![echo(), shout(), again(), same_files()],
         c
     ]
@@ -116,13 +116,13 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo()],
             same_values()
         ]
     }),
     ("cross-checks-b", || {
-        register![project(), script_type(), own![shout()]]
+        register![project(), script_format(), own![shout()]]
     }),
     // twins, over echo-again and echo, and shout-again and shout; again
     // is no test *-again matches.
@@ -130,7 +130,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo(), shout(), again(), echo_again(), shout_again()],
             twins()
         ]
@@ -140,7 +140,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo(), shout(), echo_again(), shout_again_do()],
             twins()
         ]
@@ -150,7 +150,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo(), echo_again(), lone_again()],
             twins()
         ]
@@ -164,7 +164,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo(), shout()],
             c
         ]
@@ -208,7 +208,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo(), shout()],
             steered_check("same-values", Vec::new(), None),
             same_values()
@@ -218,7 +218,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo(), shout()],
             same_values(),
             steered_check("same-values", Vec::new(), None)

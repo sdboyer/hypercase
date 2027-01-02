@@ -7,12 +7,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::archive::Name;
-use crate::decl::{CorpusType, Error, Output};
+use crate::decl::{Error, FormatType, Output};
 use crate::suite::{FileRunFn, RegisteredMorphism, Ty, ValueRunFn, typed};
 use crate::t::T;
 
 /// A value morphism: a test that makes, from each input of the type it
-/// consumes, a corpus type or the product of another morphism, a value of the
+/// consumes, a format's type or the product of another morphism, a value of the
 /// type it reaches, which the tests past it consume. It runs once per input,
 /// for whichever hypercase first needs its product, and its own hypercase is tested once,
 /// as every test's is. Its hypercase's files go under `out/<name>/<lang>/`:
@@ -70,7 +70,7 @@ pub struct Morphism<In: 'static, Out: 'static> {
 pub type MorphismRunFn<In, Out> = Arc<dyn Fn(&T, &In) -> Result<Out, Error> + Send + Sync>;
 
 /// A file morphism: a morphism whose product is files, the input view of the
-/// corpus type `Out`. Its product is committed in the input's archive under
+/// format `Out`. Its product is committed in the input's archive under
 /// `via/<name>/<lang>/`, laid out as the type's in/ would be:
 /// `via/<name>/<lang>/sheet/A1` is sheet/A1 in the view its readers get. A
 /// normal run gives the tests past it the committed product, and an update the
@@ -82,11 +82,11 @@ pub type MorphismRunFn<In, Out> = Arc<dyn Fn(&T, &In) -> Result<Out, Error> + Se
 /// # use std::marker::PhantomData;
 /// # use std::sync::Arc;
 /// # use hypercase::archive::{Name, View};
-/// # use hypercase::decl::{CorpusType, CorpusView};
+/// # use hypercase::decl::{FormatType, FormatView};
 /// # use hypercase::FileMorphism;
-/// # struct Grid(CorpusView);
-/// # impl CorpusType for Grid {
-/// #     fn from_view(v: CorpusView) -> Grid { Grid(v) }
+/// # struct Grid(FormatView);
+/// # impl FormatType for Grid {
+/// #     fn from_view(v: FormatView) -> Grid { Grid(v) }
 /// #     fn view(&self) -> &View { self.0.view() }
 /// # }
 /// let grid = jenny::r#for::<String>([])
@@ -103,19 +103,19 @@ pub type MorphismRunFn<In, Out> = Arc<dyn Fn(&T, &In) -> Result<Out, Error> + Se
 /// };
 /// ```
 ///
-/// A file morphism has its run, and its product is a corpus type. Go's
+/// A file morphism has its run, and its product is a format's type. Go's
 /// Register refuses one with no Run, "the file morphism import has no
-/// Run", and a value morphism whose product is shaped as a corpus type is
+/// Run", and a value morphism whose product is shaped as a format's type is
 /// no file morphism; here neither compiles:
 ///
 /// ```compile_fail,E0063
 /// # use std::marker::PhantomData;
 /// # use hypercase::archive::{Name, View};
-/// # use hypercase::decl::{CorpusType, CorpusView};
+/// # use hypercase::decl::{FormatType, FormatView};
 /// # use hypercase::FileMorphism;
-/// # struct Grid(CorpusView);
-/// # impl CorpusType for Grid {
-/// #     fn from_view(v: CorpusView) -> Grid { Grid(v) }
+/// # struct Grid(FormatView);
+/// # impl FormatType for Grid {
+/// #     fn from_view(v: FormatView) -> Grid { Grid(v) }
 /// #     fn view(&self) -> &View { self.0.view() }
 /// # }
 /// let import: FileMorphism<String, Grid> = FileMorphism {
@@ -141,7 +141,7 @@ pub type MorphismRunFn<In, Out> = Arc<dyn Fn(&T, &In) -> Result<Out, Error> + Se
 ///     product_type: PhantomData,
 /// };
 /// ```
-pub struct FileMorphism<In: 'static, Out: CorpusType> {
+pub struct FileMorphism<In: 'static, Out: FormatType> {
     /// The test's name, and that of its directory, `out/<name>/<lang>/`, and of
     /// its product's, `via/<name>/<lang>/`. Morphisms and suites share one
     /// name space.
@@ -167,7 +167,7 @@ pub struct FileMorphism<In: 'static, Out: CorpusType> {
     /// refuses fails the hypercase. An error the run returns means only that the
     /// input has no product, as a value morphism's does.
     pub run: FileMorphismRunFn<In>,
-    /// The corpus type the product is.
+    /// The format the product is.
     pub product_type: PhantomData<fn() -> Out>,
 }
 
@@ -197,7 +197,7 @@ impl<In: 'static, Out: 'static> Morphism<In, Out> {
     }
 }
 
-impl<In: 'static, Out: CorpusType> FileMorphism<In, Out> {
+impl<In: 'static, Out: FormatType> FileMorphism<In, Out> {
     /// The morphism's registered form, which its registration owns or only
     /// uses. Go: FileMorphism.morphism.
     pub(crate) fn morphism(self) -> RegisteredMorphism {

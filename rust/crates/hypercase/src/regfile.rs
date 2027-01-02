@@ -43,8 +43,8 @@ impl Runner {
                 description: p.description.clone(),
             });
         }
-        for ct in &self.types {
-            let mut rt = registry::Type {
+        for ct in &self.formats {
+            let mut rt = registry::Format {
                 dir: ct.dir.clone(),
                 description: ct.description.clone(),
                 r#type: type_name(ct.go_type),
@@ -60,7 +60,7 @@ impl Runner {
                     owned: self.owns(tr),
                 });
             }
-            g.types.push(rt);
+            g.formats.push(rt);
         }
         for l in &self.morphisms {
             g.morphisms.push(registry::Morphism {

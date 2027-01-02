@@ -11,7 +11,7 @@ import (
 // A Matrix is one corpus at B: its inputs by its tests.
 type Matrix struct {
 	Corpus      string
-	Description Text   // its corpus type's, or nil
+	Description Text   // its format's, or nil
 	Tests       []Test // by name
 	Rows        []Row  // by input
 }
@@ -105,7 +105,7 @@ func matrices(b *snapshot, changes []Change, flaws map[string]string, links *lin
 	}
 	var out []Matrix
 	for _, corpus := range slices.Sorted(maps.Keys(b.corpora())) {
-		m := Matrix{Corpus: corpus, Description: links.text(b.types[corpus])}
+		m := Matrix{Corpus: corpus, Description: links.text(b.formats[corpus])}
 		tests := b.testsOver(corpus)
 		for k := range b.hypercases {
 			if k.c.corpus == corpus {

@@ -9,13 +9,13 @@ use jenny::fs::{FileMode, Fs};
 
 use super::helpers_test::{
     Sheet, Temps, absent, cells, corpus, corpus_in, fails, is_child, is_root, join,
-    new_bare_module, new_corpus, project, read_file, rerun, serialized, sheet_type, sheet_type_in,
-    sheet_type_name, twice, write_file, write_registry_of,
+    new_bare_module, new_format_value, project, read_file, rerun, serialized, sheet_format,
+    sheet_type_in, sheet_type_name, twice, write_file, write_registry_of,
 };
 use super::rewrite_test::section;
 use super::{create, extract, load, rewrite_inputs};
 use crate::archive::{self, Name};
-use crate::decl::{CorpusType, Type};
+use crate::decl::{Format, FormatType};
 use crate::internal::registry::{self, Registry};
 use crate::internal::{hooks, osfs};
 
@@ -57,14 +57,14 @@ fn contains(data: &[u8], s: &[u8]) -> bool {
 fn test_load() {
     let t = Temps::default();
     let path = create(
-        &new_corpus(&t),
+        &new_format_value(&t),
         &project(),
-        &sheet_type(),
+        &sheet_format(),
         "twice",
         &serialized(&[("sheet", &cells())]),
     )
     .unwrap_or_else(|err| panic!("{err}"));
-    let s = load(&sheet_type(), &path).unwrap_or_else(|err| panic!("{err}"));
+    let s = load(&sheet_format(), &path).unwrap_or_else(|err| panic!("{err}"));
     same_files(
         "the loaded input",
         &files(s.view()),
@@ -80,7 +80,7 @@ fn test_load_any_directory() {
     let t = Temps::default();
     let path = join(&t.dir(), "testdata/sheet/twice.txtar");
     write_file(&path, &twice());
-    if let Err(err) = load(&sheet_type(), &path) {
+    if let Err(err) = load(&sheet_format(), &path) {
         panic!("load of an archive under no corpus root: {err}");
     }
 }
@@ -101,7 +101,7 @@ fn test_relative_path() {
     std::env::set_current_dir(jenny::fs::dir(&path)).expect("change the working directory");
     let mut problems = Vec::new();
     for rel in ["twice.txtar", "./twice.txtar", "../sheet/twice.txtar"] {
-        if let Err(err) = load(&sheet_type(), rel) {
+        if let Err(err) = load(&sheet_format(), rel) {
             problems.push(format!("load({rel:?}): {err}"));
         }
         if let Err(err) = extract(rel, "", &join(&t.dir(), "x")) {
@@ -140,10 +140,10 @@ fn test_testdata_corpus() {
         &module,
         "corp",
         &Registry {
-            types: vec![registry::Type {
+            formats: vec![registry::Format {
                 dir: typ.dir.as_str().to_owned(),
                 r#type: sheet_type_name(),
-                ..registry::Type::default()
+                ..registry::Format::default()
             }],
             ..Registry::default()
         },
@@ -219,7 +219,7 @@ fn test_load_refuses() {
                 "testdata/csv/prices.txtar",
                 "A CSV.\n-- in/csv/prices.csv --\n4,6\n",
             ),
-            vec!["is in testdata/csv/, and the corpus type's directory is sheet"],
+            vec!["is in testdata/csv/, and the format's directory is sheet"],
         ),
         (
             at("testdata/sheet/Twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"),
@@ -261,9 +261,9 @@ fn test_load_refuses() {
     for (path, want) in &cases {
         let mut wants = vec![path.as_str()];
         wants.extend(want.iter().copied());
-        fails(load(&sheet_type(), path), &wants);
+        fails(load(&sheet_format(), path), &wants);
     }
-    let checks: Type<Sheet> = Type {
+    let checks: Format<Sheet> = Format {
         dir: Name::new("checks"),
         description: String::new(),
         perturbations: Vec::new(),
@@ -273,10 +273,10 @@ fn test_load_refuses() {
             &checks,
             &at("testdata/checks/x.txtar", "X.\n-- in/sheet/A1 --\n1\n"),
         ),
-        &["the corpus type's directory, checks, is reserved"],
+        &["the format's directory, checks, is reserved"],
     );
     fails(
-        load(&sheet_type(), ""),
+        load(&sheet_format(), ""),
         &["the archive's path is empty.\nPass the path of the input's archive."],
     );
 }
@@ -287,7 +287,7 @@ fn test_load_refuses() {
 fn test_extract_base() {
     let t = Temps::default();
     let (_, path) = corpus(&t);
-    let s = load(&sheet_type(), &path).unwrap_or_else(|err| panic!("{err}"));
+    let s = load(&sheet_format(), &path).unwrap_or_else(|err| panic!("{err}"));
     let dir = join(&t.dir(), "twice");
     extract(&path, "", &dir).unwrap_or_else(|err| panic!("{err}"));
     let w = files(s.view());
@@ -409,9 +409,9 @@ fn test_extract_refuses() {
 fn test_extract_no_variants() {
     let t = Temps::default();
     let path = create(
-        &new_corpus(&t),
+        &new_format_value(&t),
         &project(),
-        &sheet_type(),
+        &sheet_format(),
         "twice",
         &serialized(&[("sheet", &cells())]),
     )

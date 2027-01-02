@@ -128,7 +128,7 @@ fn test_update_rereads() {
             "in/note/text",
             "comment",
             "flaws",
-            "gaps\nformat/rust A1 prints as =6. Waits on sheets#8.",
+            "gaps\nprint/rust A1 prints as =6. Waits on sheets#8.",
         ] {
             let section = edit.split_once('\n').map_or(edit, |(a, _)| a);
             let archive = format!("{base}-- in/do/edit --\n{edit}\n").replacen(

@@ -17,30 +17,30 @@ import (
 )
 
 // A plan is how the package's tests reach the types they consume from one
-// corpus type: along one path each, so each type reached on the way has one
+// format: along one path each, so each type reached on the way has one
 // morphism that produces it. The plan of a directory a suite's Corpus
 // names has fs.FS as its root's type, and no morphism.
 type plan struct {
-	root     *corpusType
+	root     *format
 	producer map[reflect.Type]*morphism
-	tests    []*aTest // the tests over the corpus type, by name
-	// predicates are the hypotheses whose predicates the corpus type
+	tests    []*aTest // the tests over the format, by name
+	// predicates are the hypotheses whose predicates the format
 	// reaches, by name.
 	predicates []*hypothesis
-	// inputs are the inputs of the corpus type's directory, as
+	// inputs are the inputs of the format's directory, as
 	// walk.Inputs lists them, where the package reads it.
 	inputs []walk.Input
 }
 
-// planPaths finds, from each corpus type, the one path to each type a test
+// planPaths finds, from each format, the one path to each type a test
 // or a morphism consumes. It fails the run, before any hypercase runs, on a
 // type reached by more than one path, a cycle counting as more, and on a
 // type nothing reaches.
 func (r *runner) planPaths(t *testing.T) bool {
 	t.Helper()
 	ok := true
-	types := slices.Clone(r.types)
-	slices.SortFunc(types, func(a, b *corpusType) int { return strings.Compare(a.dir, b.dir) })
+	types := slices.Clone(r.formats)
+	slices.SortFunc(types, func(a, b *format) int { return strings.Compare(a.dir, b.dir) })
 	morphisms := slices.Clone(r.morphisms)
 	slices.SortFunc(morphisms, func(a, b *morphism) int { return strings.Compare(a.name, b.name) })
 
@@ -98,7 +98,7 @@ func (r *runner) planPaths(t *testing.T) bool {
 				if c := cyclic[typ]; c != "" {
 					how = fmt.Sprintf("through the cycle %s, so by more than one path", c)
 				}
-				t.Errorf("from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s:\n%s\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.", ct.goType, ct.dir, typ, consume(typ), how, strings.Join(lines, "\n"))
+				t.Errorf("from the format %s, of testdata/%s/, %s, which %s, is reached %s:\n%s\nThere must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.", ct.goType, ct.dir, typ, consume(typ), how, strings.Join(lines, "\n"))
 				continue
 			}
 			for _, l := range ps[0] {
@@ -138,10 +138,10 @@ func (r *runner) planPaths(t *testing.T) bool {
 		}
 		ok = false
 		if typ == fsType {
-			t.Errorf("%s fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it.", consume(typ))
+			t.Errorf("%s fs.FS, which no format is. A morphism consumes a format, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Format for the archives' directory, and consume it.", consume(typ))
 			continue
 		}
-		t.Errorf("%s %s, which no registered corpus type reaches.\nRegister the morphism that produces it, or the corpus type.", consume(typ), typ)
+		t.Errorf("%s %s, which no registered format reaches.\nRegister the morphism that produces it, or the format.", consume(typ), typ)
 	}
 	if !ok {
 		t.Log("No test runs until each type a test consumes is reached by one path.")
@@ -150,9 +150,9 @@ func (r *runner) planPaths(t *testing.T) bool {
 }
 
 // planRaw adds a plan for each directory a suite's Corpus names: its
-// archives' raw input views are fs.FS values, with no corpus type and no
+// archives' raw input views are fs.FS values, with no format and no
 // morphism, and the suites that name it run over them. The plans join the
-// corpus types', in the order of their directories.
+// formats', in the order of their directories.
 func (r *runner) planRaw() {
 	raw := map[string]*plan{}
 	for _, c := range r.tests {
@@ -162,7 +162,7 @@ func (r *runner) planRaw() {
 		p := raw[c.corpus]
 		if p == nil {
 			p = &plan{
-				root:     &corpusType{dir: c.corpus, goType: fsType, new: func(view fs.FS) any { return view }},
+				root:     &format{dir: c.corpus, goType: fsType, new: func(view fs.FS) any { return view }},
 				producer: map[reflect.Type]*morphism{},
 			}
 			raw[c.corpus] = p
@@ -175,9 +175,9 @@ func (r *runner) planRaw() {
 	slices.SortFunc(r.plans, func(a, b *plan) int { return strings.Compare(a.root.dir, b.root.dir) })
 }
 
-// pathFrom is a test's path from the corpus type of the directory dir, as
+// pathFrom is a test's path from the format of the directory dir, as
 // its registry entry records it: the morphisms of path, which runs from
-// the corpus type, nearest the test first.
+// the format, nearest the test first.
 func pathFrom(dir string, path []*morphism) registry.Path {
 	p := registry.Path{Corpus: dir, Morphisms: []string{}}
 	for _, l := range slices.Backward(path) {
@@ -244,7 +244,7 @@ func walkPaths(root reflect.Type, morphisms []*morphism) (paths map[reflect.Type
 	return paths, cyclic
 }
 
-func pathString(ct *corpusType, path []*morphism) string {
+func pathString(ct *format, path []*morphism) string {
 	s := ct.goType.String()
 	for _, l := range path {
 		s += " → " + l.name + " → " + l.out.String()
@@ -252,7 +252,7 @@ func pathString(ct *corpusType, path []*morphism) string {
 	return s
 }
 
-// An inputState holds an input's values: its corpus type's, and each
+// An inputState holds an input's values: its format's, and each
 // stage's, memoized, so a morphism runs at most once per input however
 // many hypercases read its product, but for a normal run's asUpdate. Past a file
 // morphism, a normal run reads the product and the outcome that the

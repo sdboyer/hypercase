@@ -37,7 +37,7 @@ var Renamed = decl.Perturbation[Sheet]{
 	}),
 }
 
-var SheetType = decl.Type[Sheet]{
+var SheetFormat = decl.Format[Sheet]{
 	Dir:           "sheet",
 	Description:   "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 	Perturbations: []decl.Perturbation[Sheet]{Looped, Renamed},
@@ -115,7 +115,7 @@ var Resolve = hypercase.Morphism[*sheet.Parsed, *sheet.Graph]{
 // doc:begin import
 type CSV struct{ fs.FS } // in/csv/<name>.csv
 
-var CSVType = decl.Type[CSV]{
+var CSVFormat = decl.Format[CSV]{
 	Dir:         "csv",
 	Description: "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.",
 }

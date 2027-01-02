@@ -1,0 +1,41 @@
+// walkthrough/sheets/step09/print/corpus_test.go
+package print
+
+import (
+	"testing"
+
+	"github.com/sdboyer/hypercase"
+	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
+	"github.com/sdboyer/hypercase/walkthrough/sheets/step09/sheetcorpus"
+)
+
+func init() {
+	hypercase.Register(
+		sheetcorpus.Project,
+		hypercase.Root("step09"),
+		sheetcorpus.Circular, sheetcorpus.Dangling,
+		sheetcorpus.SheetFormat,
+		hypercase.Use(sheetcorpus.Parse), // computed here; parse's sections are left alone
+		hypercase.Own(printSuite),
+	)
+}
+
+var printSuite = hypercase.Suite[*sheet.Parsed]{
+	Name:        "print",
+	Description: "Prints each formula back in canonical form.",
+	Probe: func(p *sheet.Parsed) (why string, ok bool) {
+		if len(p.Formulas()) == 0 {
+			return "no formulas", false
+		}
+		return "", true
+	},
+	Outputs: []decl.Output{
+		{Pattern: "formulas.txt", Description: "Each formula cell and its formula, in cell order.", Inputs: sheetcorpus.Formulas},
+	},
+	Run: func(t *hypercase.T, p *sheet.Parsed) {
+		t.WriteFile("formulas.txt", sheet.Format(p))
+	},
+}
+
+func TestCorpus(t *testing.T) { hypercase.Test(t) }

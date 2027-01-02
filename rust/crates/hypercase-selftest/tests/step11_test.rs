@@ -246,7 +246,7 @@ fn test_inputs_required_product() {
 fn test_inputs_required_no_positions() {
     run("TestInputsRequired/no-positions", || {
         let mut s = sandbox("TestInputsRequired/no-positions", "ladder");
-        let want = "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the suite format's error.txt, the morphism parse's error.txt and the morphism resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions.";
+        let want = "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the morphism parse's error.txt, the suite print's error.txt and the morphism resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions.";
         let (fine, both) = ("testdata/script/fine.txtar", "testdata/script/both.txtar");
         let r = s.update("inputs-no-positions", &[]);
         s.fails(&r, &[want]);

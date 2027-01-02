@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use hypercase::archive::Name;
-use hypercase::decl::{CorpusType, Inputs, Output};
+use hypercase::decl::{FormatType, Inputs, Output};
 use hypercase::{Registration, Suite, T};
 use step11::Sheet;
 
@@ -18,8 +18,8 @@ fn registration() -> Registration {
         step11::malformed().into(),
         step11::circular().into(),
         step11::dangling().into(),
-        step11::sheet_type().into(),
-        step11::csv_type().into(),
+        step11::sheet_format().into(),
+        step11::csv_format().into(),
         hypercase::r#use([step11::import().into()]).into(), // computed here; import's sections are left alone
         hypercase::own([calc().into()]).into(),
     ]);

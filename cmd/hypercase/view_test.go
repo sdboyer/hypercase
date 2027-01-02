@@ -403,7 +403,7 @@ func TestViewRoot(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	want := ok(t, g, "step11", "view", "--json")
-	for _, tt := range []struct{ dir, root string }{{"", "step11"}, {"step11/cli", ""}, {"step11/format", ".."}} {
+	for _, tt := range []struct{ dir, root string }{{"", "step11"}, {"step11/cli", ""}, {"step11/print", ".."}} {
 		args := []string{"view", "--json"}
 		if tt.root != "" {
 			args = append(args, "--root", tt.root)
@@ -417,7 +417,7 @@ func TestViewRoot(t *testing.T) {
 
 // TestViewUsage: a command line view doesn't take exits 2, and a revision
 // that names no commit, a directory outside a repository, a registry of a
-// newer format, one of an older format, and
+// newer version, one of an older version, and
 // an archive whose outcome file holds no outcome each exit 1, saying why.
 func TestViewUsage(t *testing.T) {
 	t.Parallel()
@@ -435,11 +435,11 @@ func TestViewUsage(t *testing.T) {
 	}
 	outside := &gittest.Repo{Dir: t.TempDir()}
 	fails(t, outside, "", 1, []string{"view"}, "hypercase view: git rev-parse: fatal: not a git repository")
-	write(t, g, map[string]string{regPath("step11"): fmt.Sprintf(`{"format": %d, "corpusRoot": "step11"}`+"\n", registry.Format+1)})
-	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry format %d, and this hypercase reads format %d.\nRun the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n", registry.Format+1, registry.Format))
+	write(t, g, map[string]string{regPath("step11"): fmt.Sprintf(`{"version": %d, "corpusRoot": "step11"}`+"\n", registry.Version+1)})
+	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry version %d, and this hypercase reads version %d.\nRun the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n", registry.Version+1, registry.Version))
 	older := toy(t)
-	older.Write(map[string]string{regPath("step11"): fmt.Sprintf(`{"format": %d, "harness": "."}`+"\n", registry.Format-1)})
-	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry format %d, and this hypercase reads format %d.\n", registry.Format-1, registry.Format))
+	older.Write(map[string]string{regPath("step11"): fmt.Sprintf(`{"version": %d, "harness": "."}`+"\n", registry.Version-1)})
+	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: testdata/hypercase/go/step11/registry.json at the working tree has registry version %d, and this hypercase reads version %d.\n", registry.Version-1, registry.Version))
 	bad := gittest.New(t)
 	write(t, bad, module(map[string]string{"bad": "An input whose hypercase's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nbogus\n"}))
 	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/go/outcome: an outcome starts with its state")
@@ -448,7 +448,7 @@ func TestViewUsage(t *testing.T) {
 }
 
 // TestViewCorpusDirRefused: a registry that names a corpus's directory
-// registration refuses, as a suite's corpus or a corpus type's directory,
+// registration refuses, as a suite's corpus or a format's directory,
 // can't be read, and the view says so, though an archive is there for it
 // to show. The names checks and hypercase are reserved.
 func TestViewCorpusDirRefused(t *testing.T) {
@@ -462,14 +462,14 @@ func TestViewCorpusDirRefused(t *testing.T) {
 			r.Suites[0].Corpora, r.Suites[0].Paths = []string{dir}, []registry.Path{{Corpus: dir}}
 		}, `the suite calc runs over the corpus "Sheet", where a corpus's directory has a name that follows the naming rule`},
 		{"Sheet", func(r *registry.Registry, dir string) {
-			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{}}}
-		}, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule`},
+			r.Formats = []registry.Format{{Dir: dir, Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{}}}
+		}, `the format m.Sheet (example.com/m.Sheet) declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule`},
 		{"checks", func(r *registry.Registry, dir string) {
-			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{}}}
-		}, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "checks", where`},
+			r.Formats = []registry.Format{{Dir: dir, Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{}}}
+		}, `the format m.Sheet (example.com/m.Sheet) declares the directory "checks", where`},
 		{"hypercase", func(r *registry.Registry, dir string) {
-			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{}}}
-		}, `the corpus type m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where`},
+			r.Formats = []registry.Format{{Dir: dir, Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Perturbations: []registry.Perturbation{}}}
+		}, `the format m.Sheet (example.com/m.Sheet) declares the directory "hypercase", where`},
 	} {
 		reg := moduleRegistry()
 		tt.edit(&reg, tt.dir)
@@ -562,7 +562,7 @@ func TestViewDeterministic(t *testing.T) {
 	}
 }
 
-// Go types of the odd module: its corpus type, and the two stages a cycle
+// Go types of the odd module: its format's, and the two stages a cycle
 // of morphisms goes between.
 var (
 	oddSheet = registry.TypeName{Spelling: "m.Sheet", Path: "sheets.example.com/m.Sheet"}
@@ -587,7 +587,7 @@ func goNode(t registry.TypeName) string { return "go:" + t.Path }
 func oddModule(t *testing.T) *gittest.Repo {
 	t.Helper()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
+	reg.Formats = []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg = consuming(reg, oddSheet)
 	reg.Suites[0].Probe, reg.Suites[1].Probe = new(true), new(true)
 	morphism := func(name string, from, to registry.TypeName, before ...string) registry.Morphism {
@@ -698,7 +698,7 @@ func TestViewOdd(t *testing.T) {
 }
 
 // TestViewOneTypeTwoCorpora: two packages' registries that give one Go
-// type as the corpus type of two corpora, which no package's own
+// type as the type of two corpora's formats, which no package's own
 // registration can, give one type node, of the corpus first by directory,
 // here sheet, and the other corpus no type. Today's behavior: such
 // registries should be refused (#59), and until then the view can't show
@@ -706,11 +706,11 @@ func TestViewOdd(t *testing.T) {
 func TestViewOneTypeTwoCorpora(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
+	reg.Formats = []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg = consuming(reg, oddSheet)
 	other := moduleRegistry()
 	other.RootPackage = false
-	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
+	other.Formats = []registry.Format{{Dir: "sheet2", Description: "Another sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
 	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Morphisms: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
 	files[regPath(".")] = regIn(".", reg)
@@ -1065,12 +1065,12 @@ func TestViewUsedMorphism(t *testing.T) {
 		}
 	}
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
+	reg.Formats = []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg.Morphisms = []registry.Morphism{used("sheet")}
 	reg = consuming(reg, oddSheet)
 	other := moduleRegistry()
 	other.RootPackage = false
-	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", Type: sheet2, Perturbations: []registry.Perturbation{}}}
+	other.Formats = []registry.Format{{Dir: "sheet2", Description: "Another sheet.", Type: sheet2, Perturbations: []registry.Perturbation{}}}
 	other.Suites = []registry.Suite{}
 	other.Morphisms = []registry.Morphism{
 		{
@@ -1169,7 +1169,7 @@ func TestViewUnownedMorphismNoCorpus(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	edits := map[string]string{}
-	for _, p := range []string{regPath("step11"), regPath("step11/cli"), regPath("step11/format")} {
+	for _, p := range []string{regPath("step11"), regPath("step11/cli"), regPath("step11/print")} {
 		data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
 		if err != nil {
 			t.Fatal(err)

@@ -1,5 +1,5 @@
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -31,7 +31,7 @@
     }
   ],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "export",
       "description": "Exports, whose import/ tree says what the importer makes of them.",

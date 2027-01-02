@@ -30,10 +30,10 @@ import (
 	"github.com/sdboyer/hypercase/internal/root"
 )
 
-// Format is the version of what a registry records and of what an update
+// Version is the version of what a registry records and of what an update
 // writes, in its harness directory, and where. It changes on any change to
 // either.
-const Format = 24
+const Version = 25
 
 // DirOf returns the harness directory of the package in pkg, of the
 // language lang, where its update writes everything it writes, a slash
@@ -63,7 +63,7 @@ func FindingsOf(lang string, pkg root.RepoDir) string {
 // it, and its package, the code that registers with hypercase, so it
 // records neither.
 type Registry struct {
-	Format int `json:"format"`
+	Version int `json:"version"`
 	// CorpusRoot is the package's corpus root, the directory its tests
 	// read their inputs under, a slash path from the repository's top.
 	// The readers of that corpus root take the registry, and no others.
@@ -101,7 +101,7 @@ type Registry struct {
 	// Properties are the properties the package registers, which its
 	// hypotheses classify inputs by.
 	Properties []Property `json:"properties"`
-	Types      []Type     `json:"types"`
+	Formats    []Format   `json:"formats"`
 	Morphisms  []Morphism `json:"morphisms"`
 	Suites     []Suite    `json:"suites"`
 	// Checks are the corpus checks, hypotheses and cross-checks the package
@@ -151,19 +151,19 @@ type Property struct {
 	Description string `json:"description"`
 }
 
-// A Type is a registered corpus type.
-type Type struct {
-	// Dir is the directory of the type's archives, under the corpus root's
+// A Format is a registered format.
+type Format struct {
+	// Dir is the directory of the format's archives, under the corpus root's
 	// testdata/.
 	Dir         string `json:"dir"`
 	Description string `json:"description"`
-	// Type is the corpus type, as its language writes it, and by its full
-	// path.
+	// Type is the format's type, as its language writes it, and by its
+	// full path.
 	Type          TypeName       `json:"type"`
 	Perturbations []Perturbation `json:"perturbations"`
 }
 
-// A Perturbation is one of a corpus type's perturbations.
+// A Perturbation is one of a format's perturbations.
 type Perturbation struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -211,11 +211,11 @@ type Morphism struct {
 	Product TypeName `json:"product"`
 	// Owned records that the package owns the morphism's test.
 	Owned bool `json:"owned"`
-	// File records a file morphism: its product is a corpus type's input
+	// File records a file morphism: its product is a format's input
 	// view, which each hypercase commits under via/<Name>/<lang>/, beside the
 	// morphism's hypercase's files under out/<Name>/<lang>/.
 	File bool `json:"file"`
-	// Corpora are the directories of the corpus types that reach the
+	// Corpora are the directories of the formats that reach the
 	// morphism's input, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
 	// Paths are the paths of morphisms the morphism's input passes
@@ -235,7 +235,7 @@ type Suite struct {
 	// suite over the raw input view, whose one corpus is the directory its
 	// Corpus names.
 	Consumes TypeName `json:"consumes"`
-	// Corpora are the directories of the corpus types that reach the type
+	// Corpora are the directories of the formats that reach the type
 	// the suite consumes, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
 	// Paths are the paths of morphisms the suite's input passes through,
@@ -251,15 +251,15 @@ type Suite struct {
 }
 
 // A Path is the path of morphisms a test's input passes through from one
-// corpus type, the one path the package plans from it, or from a suite's
+// format, the one path the package plans from it, or from a suite's
 // Corpus.
 type Path struct {
-	// Corpus is the corpus type's directory, or the suite's Corpus, under
+	// Corpus is the format's directory, or the suite's Corpus, under
 	// the corpus root's testdata/.
 	Corpus string `json:"corpus"`
 	// Morphisms names the path's morphisms, the nearest to the test
 	// first: from a sheet to a *sheet.Graph, resolve, then parse. It is
-	// empty for a test that consumes the corpus type, and for a suite over
+	// empty for a test that consumes the format, and for a suite over
 	// its Corpus's raw input views.
 	Morphisms []string `json:"morphisms"`
 }
@@ -308,7 +308,7 @@ type Predicate struct {
 	Description string `json:"description"`
 	// Consumes is the type the predicate consumes.
 	Consumes TypeName `json:"consumes"`
-	// Corpora are the directories of the corpus types that reach the type
+	// Corpora are the directories of the formats that reach the type
 	// it consumes, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
 	// Paths are the paths of morphisms the predicate's input passes
@@ -358,16 +358,16 @@ const (
 
 // Marshal returns the registry's bytes: indented JSON, ending with a
 // newline, with every list sorted, so the bytes depend only on what was
-// registered. It writes today's format, which records whether each suite
+// registered. It writes today's version, which records whether each suite
 // has a probe: a suite whose Probe is nil is written with a null probe,
 // which Parse refuses.
 func (r Registry) Marshal() []byte {
-	r.Format = Format
+	r.Version = Version
 	r.TestFiles = sorted(r.TestFiles, func(p string) string { return p })
 	r.IssueLinks = sorted(r.IssueLinks, func(l IssueLink) string { return l.Pattern + "\x00" + l.URL })
 	r.Flaws = sorted(r.Flaws, func(p Flaw) string { return p.Name })
 	r.Properties = sorted(r.Properties, func(p Property) string { return p.Name })
-	types := sorted(r.Types, func(t Type) string { return t.Dir })
+	types := sorted(r.Formats, func(t Format) string { return t.Dir })
 	for i, t := range types {
 		trs := sorted(t.Perturbations, func(tr Perturbation) string { return tr.Name })
 		for j, tr := range trs {
@@ -378,7 +378,7 @@ func (r Registry) Marshal() []byte {
 		t.Perturbations = trs
 		types[i] = t
 	}
-	r.Types = types
+	r.Formats = types
 	morphisms := sorted(r.Morphisms, func(l Morphism) string { return l.Name })
 	for i, l := range morphisms {
 		l.Corpora = sorted(l.Corpora, func(n string) string { return n })
@@ -445,15 +445,15 @@ func sortedPaths(ps []Path) []Path {
 	return out
 }
 
-// A FormatError is a registry of a format version this package doesn't
+// A VersionError is a registry of a version this package doesn't
 // read.
-type FormatError struct{ Format int }
+type VersionError struct{ Version int }
 
-func (e *FormatError) Error() string {
-	return fmt.Sprintf("it holds format %d, and this hypercase reads format %d", e.Format, Format)
+func (e *VersionError) Error() string {
+	return fmt.Sprintf("it records version %d, and this hypercase reads version %d", e.Version, Version)
 }
 
-// Parse parses a registry. One of another format version is a [*FormatError].
+// Parse parses a registry. One of another version is a [*VersionError].
 // So that every reader of today's registries reads the tests and paths the
 // update writes, Parse refuses one the update couldn't have written: it
 // records its corpus root and the patterns of its test files, as [Peek] reads
@@ -633,12 +633,12 @@ type namedType struct {
 }
 
 // namedTypes returns each type the registry names, as often as it names
-// it: each corpus type, each suite's input, each morphism's input and
+// it: each format, each suite's input, each morphism's input and
 // product, and each predicate's input, in that order.
 func (r *Registry) namedTypes() []namedType {
 	var out []namedType
-	for _, t := range r.Types {
-		out = append(out, namedType{"the corpus type of testdata/" + t.Dir + "/", t.Type, false})
+	for _, t := range r.Formats {
+		out = append(out, namedType{"the format of testdata/" + t.Dir + "/", t.Type, false})
 	}
 	for _, s := range r.Suites {
 		out = append(out, namedType{"the input of the suite " + s.Name, s.Consumes, true})
@@ -699,7 +699,7 @@ func (r *Registry) checkNames() error {
 }
 
 // checkCorpusDirs reports the first corpus's directory the registry
-// names, as a corpus type's or among the corpora of a test or a
+// names, as a format's or among the corpora of a test or a
 // predicate, that registration refuses, by archive.ValidCorpusDir. A
 // tool takes each as the start of an input's address, which no other
 // name can be.
@@ -707,9 +707,9 @@ func (r *Registry) checkCorpusDirs() error {
 	refused := func(what, dir string) error {
 		return fmt.Errorf("%s %q, where a corpus's directory has a name that follows the naming rule, %s, other than %s, the directory of corpus checks' findings, and %s, that of the repository's registries", what, dir, archive.NameRule, archive.ChecksDir, archive.RegistriesDir)
 	}
-	for _, t := range r.Types {
+	for _, t := range r.Formats {
 		if !archive.ValidCorpusDir(t.Dir) {
-			return refused(fmt.Sprintf("the corpus type %s declares the directory", t.Type), t.Dir)
+			return refused(fmt.Sprintf("the format %s declares the directory", t.Type), t.Dir)
 		}
 	}
 	check := func(kind, name string, corpora []string) error {
@@ -987,7 +987,7 @@ func (r *Registry) checkCrossChecks() error {
 
 // RawInput is the spelling of the raw input view, the type a suite over
 // it consumes, as [Suite.Consumes] records it in every language: the
-// archives of the one directory in its Corpora, with no corpus type. Its
+// archives of the one directory in its Corpora, with no format. Its
 // path is the type of an input view in the suite's language. No type a
 // language writes is spelled so.
 const RawInput = "raw"
@@ -1013,14 +1013,14 @@ func (s Suite) Raw() bool { return s.Consumes.Spelling == RawInput }
 // corpus root's testdata/.
 type Declaration struct {
 	Dir string
-	// Type is the corpus type whose Dir it is, or nil for the corpus of a
+	// Format is the format whose Dir it is, or nil for the corpus of a
 	// suite over the raw input.
-	Type *Type
+	Format *Format
 }
 
 // Declarations returns the corpus directories r declares: the corpora of
-// each suite over the raw input, in the suites' order, then each corpus
-// type's Dir, in the types' order. It is the one rule of what a registry
+// each suite over the raw input, in the suites' order, then each format's
+// Dir, in the types' order. It is the one rule of what a registry
 // declares, which Declare merges.
 func (r *Registry) Declarations() []Declaration {
 	var ds []Declaration
@@ -1031,8 +1031,8 @@ func (r *Registry) Declarations() []Declaration {
 			}
 		}
 	}
-	for i := range r.Types {
-		ds = append(ds, Declaration{Dir: r.Types[i].Dir, Type: &r.Types[i]})
+	for i := range r.Formats {
+		ds = append(ds, Declaration{Dir: r.Formats[i].Dir, Format: &r.Formats[i]})
 	}
 	return ds
 }
@@ -1049,10 +1049,10 @@ type Head struct {
 
 // Peek reads a registry's head, so a reader can tell whose registry it is,
 // and whether it is stale, before it reads the rest. It is the one reader
-// of a registry's head: Parse reads it so too. It reads the format first:
-// one with none is no registry, and one of another format than Format is
-// a [*FormatError], since its format may record its head otherwise. Of
-// today's format, it refuses as no registry one that records no corpus
+// of a registry's head: Parse reads it so too. It reads the version first:
+// one with none is no registry, and one of another version than Version is
+// a [*VersionError], since another version may record its head otherwise. Of
+// today's version, it refuses as no registry one that records no corpus
 // root, or a corpus root root.ParseRepoDir refuses, or test file patterns
 // the update couldn't have written: a pattern that isn't a slash path
 // relative to the package's directory, fs.ValidPath's, other than ., one
@@ -1062,7 +1062,7 @@ type Head struct {
 // says how to end the conflict.
 func Peek(data []byte) (Head, error) {
 	var f struct {
-		Format int `json:"format"`
+		Version int `json:"version"`
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
 		if off, ok := conflict.Find(data); ok {
@@ -1071,10 +1071,10 @@ func Peek(data []byte) (Head, error) {
 		return Head{}, fmt.Errorf("it is not a registry: %w", err)
 	}
 	switch {
-	case f.Format < 1:
-		return Head{}, errors.New("it is not a registry: it holds no format version")
-	case f.Format != Format:
-		return Head{}, &FormatError{Format: f.Format}
+	case f.Version < 1:
+		return Head{}, errors.New("it is not a registry: it records no version")
+	case f.Version != Version:
+		return Head{}, &VersionError{Version: f.Version}
 	}
 	var h struct {
 		CorpusRoot *string   `json:"corpusRoot"`
@@ -1139,13 +1139,13 @@ func (e *NoRegistryError) Error() string {
 
 // A FlatError is why a [Set] refuses a regular file in a language's
 // directory under testdata/hypercase/, where each package's registry is
-// the registry.json of its harness directory. Err is the [*FormatError] of
-// a registry of another format, or nil for a file that is no registry.
+// the registry.json of its harness directory. Err is the [*VersionError] of
+// a registry of another version, or nil for a file that is no registry.
 type FlatError struct{ Err error }
 
 func (e *FlatError) Error() string {
 	if e.Err != nil {
-		return fmt.Sprintf("it is a registry, of another format: %v, and a language's directory has only a harness directory for each package, with the package's registry, %s, in it", e.Err, root.RegistryFile)
+		return fmt.Sprintf("it is a registry, of another version: %v, and a language's directory has only a harness directory for each package, with the package's registry, %s, in it", e.Err, root.RegistryFile)
 	}
 	return fmt.Sprintf("it is no registry's file: a language's directory has only a harness directory for each package, with the package's registry, %s, in it", root.RegistryFile)
 }
@@ -1153,10 +1153,10 @@ func (e *FlatError) Error() string {
 func (e *FlatError) Unwrap() error { return e.Err }
 
 // flat returns why a regular file in a language's directory, of the given
-// bytes, is no registry, as a [*FlatError]: of another format, as Peek
+// bytes, is no registry, as a [*FlatError]: of another version, as Peek
 // finds it, or no registry at all.
 func flat(data []byte) error {
-	var fe *FormatError
+	var fe *VersionError
 	if _, err := Peek(data); errors.As(err, &fe) {
 		return &FlatError{Err: fe}
 	}
@@ -1223,7 +1223,7 @@ func (e *RootError) Error() string {
 // A SetError is a file [ReadSet] can't take into a corpus root's set.
 type SetError struct {
 	Path string // the file, by its slash path from the repository's top
-	// Err is why: a [*StaleError], a [*FormatError], a [*TempError], a
+	// Err is why: a [*StaleError], a [*VersionError], a [*TempError], a
 	// [*LinkError], an [*OutsideError], a [*RootError], a
 	// [*conflict.Error], with the file's path, why the file is no
 	// registry's, or why Peek or Parse refuses the registry.
@@ -1396,7 +1396,7 @@ func readHeads(fsys fs.FS, inFlight bool) (heads []head, errs SetErrors, err err
 			case errors.As(err, &ce):
 				ce.Path = rp
 				fallthrough
-			case errors.As(err, new(*FormatError)):
+			case errors.As(err, new(*VersionError)):
 				errs = append(errs, &SetError{Path: rp, Err: err, Lang: l.Name(), Package: pkg})
 				continue
 			case err != nil:
@@ -1465,7 +1465,7 @@ func rootsOf(heads []head) []root.RepoDir {
 // CheckRoot refuses, is marked Unowned, since no update writes it. One none
 // of whose patterns matches is a *StaleError, which it tells, as it tells a
 // link, before it checks the corpus root and parses the rest. One Parse
-// refuses, a *FormatError among them, is the error Parse gives. A directory or
+// refuses, a *VersionError among them, is the error Parse gives. A directory or
 // a file fsys can't read fails it at once with another error, which names it
 // by its path from the repository's top, since then what is wrong is the
 // tree's reading, not a registry.

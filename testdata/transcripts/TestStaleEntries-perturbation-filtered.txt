@@ -109,7 +109,7 @@ $ go test  # strip-a-plain
               {
                 "dir": "script",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/export/ lists no perturbation louder.
+    testdata/hypercase/go/_top/export/prices.hypercase/perturbation/louder/ is left by an update, and no update of the package writes it any longer: the format of testdata/export/ lists no perturbation louder.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         import ran
@@ -165,7 +165,7 @@ $ go test ./b  # strip-b-plain
               {
                 "dir": "script",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/export/ lists no perturbation louder.
+    testdata/hypercase/go/b/export/prices.hypercase/perturbation/louder/ is left by an update, and no update of the package writes it any longer: the format of testdata/export/ lists no perturbation louder.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         parse ran on prices
@@ -206,7 +206,7 @@ FAIL
 # an update filtered to no input
 $ FIXTURE_UPDATE_GOLDEN=1 go test -run=^TestCorpus$/^none$  # strip-a-plain
     The update fails on none of the disagreements of the registries of the module-root corpus:
-          the corpus directory export has two different corpus types:
+          the corpus directory export has two different formats:
             . in go: hypercase_test.Export (github.com/sdboyer/hypercase_test.Export): "Exports, whose import/ tree says what the importer makes of them."
             ./b in go: hypercase_test.Export (github.com/sdboyer/hypercase_test.Export): "Exports, whose import/ tree says what the importer makes of them."; the perturbation louder: "Uppercases every file under import/out/evaluate/out/.", gives [], keeps [unterminated], with a probe
           An archive's directory gives its type.

@@ -15,11 +15,11 @@ use crate::t::T;
 use crate::toolchain::LANG;
 
 /// A test of the matrix: it covers a class of outputs, or one command. `In`
-/// is the type the suite consumes: a corpus type, for the raw trees, or a
+/// is the type the suite consumes: a format's type, for the raw trees, or a
 /// stage, the product of a value morphism. The suite runs over every archive
-/// whose corpus type reaches `In` through the registered morphisms, and its
+/// whose format reaches `In` through the registered morphisms, and its
 /// files for an input are that hypercase's files, under `out/<name>/<lang>/`. A
-/// suite over the raw input views of a directory with no corpus type is a
+/// suite over the raw input views of a directory with no format is a
 /// [`RawSuite`].
 ///
 /// A suite has its function. Go's Register refuses a suite with no Run,
@@ -73,7 +73,7 @@ pub struct Suite<In: 'static> {
 pub type RunFn<In> = Arc<dyn Fn(&T, &In) + Send + Sync>;
 
 /// A suite over the raw input views of the archives of one directory,
-/// `testdata/<corpus>/` under the corpus root, which no corpus type declares.
+/// `testdata/<corpus>/` under the corpus root, which no format declares.
 /// Go: a Suite[fs.FS] whose Corpus names the directory.
 ///
 /// Only a suite over the raw input view names a corpus. Go's Register
@@ -284,8 +284,8 @@ pub(crate) fn typed<T: 'static>(input: &dyn Any) -> &T {
     }
 }
 
-/// A registered corpus type. Go: corpusType.
-pub(crate) struct RegisteredType {
+/// A registered format. Go: format.
+pub(crate) struct RegisteredFormat {
     pub(crate) dir: String,
     pub(crate) description: String,
     pub(crate) go_type: Ty,
@@ -312,7 +312,7 @@ pub(crate) struct RegisteredMorphism {
     pub(crate) owned: bool,
     /// A value morphism's function.
     pub(crate) run: Option<ValueRunFn>,
-    /// A file morphism's: its product is a corpus type, whose input view
+    /// A file morphism's: its product is a format's type, whose input view
     /// `files` makes, and whose files `product` declares.
     pub(crate) file: bool,
     pub(crate) files: Option<FileRunFn>,
@@ -356,7 +356,7 @@ pub(crate) fn morphism_test(l: &Arc<RegisteredMorphism>) -> Test {
     }
 }
 
-// Go's isCorpusShape, which tells a value morphism whose product is shaped
-// as a corpus type, has no counterpart: a file morphism's product is a
-// CorpusType, and registration refuses a value morphism whose product is a
-// registered corpus type.
+// Go's isFormatTypeShape, which tells a value morphism whose product is
+// shaped as a format's type, has no counterpart: a file morphism's product
+// is a FormatType, and registration refuses a value morphism whose product
+// is the type of a registered format.

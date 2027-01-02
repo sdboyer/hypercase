@@ -618,7 +618,7 @@ func (g closingGrid) owners(t *testing.T, s *sandbox) map[string]bool {
 		if err != nil {
 			t.Fatalf("reading %s's registry: %v", c.registration, err)
 		}
-		for _, typ := range reg.Types {
+		for _, typ := range reg.Formats {
 			for _, tr := range typ.Perturbations {
 				if tr.Owned {
 					out[tr.Name] = true

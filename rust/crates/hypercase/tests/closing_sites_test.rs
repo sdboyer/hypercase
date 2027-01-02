@@ -2282,9 +2282,9 @@ const STARTS: &[(&str, &[&str])] = &[
 /// panic past a Goexit through that embedded testing.TB: a T here holds no
 /// handle, so none of these is a site. And Go's runner.stopped skips a hypercase
 /// past a morphism that returned no product and no error, which a Rust
-/// morphism can't: its run returns one or the other. The rows of a corpus
-/// type's from_view that panics, and of the archive it stops, have no row
-/// in Go, whose corpus type's constructor is hypercase's own and can't
+/// morphism can't: its run returns one or the other. The rows of a format's
+/// from_view that panics, and of the archive it stops, have no row
+/// in Go, whose format's constructor is hypercase's own and can't
 /// panic.
 const MESSAGE_SITES: &[(&str, &[Row])] = &[
     (
@@ -2292,8 +2292,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "The corpus type {}'s from_view panicked on {}: {}",
-                "a corpus type's from_view's panic, on the input whose view it was given, which stops the archive",
+                "The format {}'s from_view panicked on {}: {}",
+                "a format's from_view's panic, on the input whose view it was given, which stops the archive",
             ),
             ("log", "stack of the panic: {}", "the stack of that panic"),
         ],
@@ -2303,7 +2303,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[(
             "skip",
             "{}: {}'s hypercase doesn't run, since {why}.",
-            "a hypercase of an archive that stopped before it, as a corpus type's from_view panicked: it fails nothing",
+            "a hypercase of an archive that stopped before it, as a format's from_view panicked: it fails nothing",
         )],
     ),
     (
@@ -2367,7 +2367,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: {section}, line {}, names {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}. List the perturbation, or remove the line.",
+                "{rel}: {section}, line {}, names {}, and no format of testdata/{corpus}/ in a {} registry lists a perturbation named {}. List the perturbation, or remove the line.",
                 "a gap naming no perturbation, in the root-package check",
             ),
             (
@@ -2397,12 +2397,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the corpus type {}, of testdata/{}/, has no description. Add one: it says what the type's inputs are, in prose.",
-                "a corpus type with no description",
+                "the format {}, of testdata/{}/, has no description. Add one: it says what the format's inputs are, in prose.",
+                "a format with no description",
             ),
             (
                 "error",
-                "the perturbation {}, of the corpus type {}, has no description. Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.",
+                "the perturbation {}, of the format {}, has no description. Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.",
                 "a perturbation with no description",
             ),
             (
@@ -2548,8 +2548,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the file morphism {}'s product, {}, is a corpus type the package doesn't register. Register the corpus type, whose input view the morphism's product is.",
-                "a file morphism's product, a corpus type the package doesn't register",
+                "the file morphism {}'s product, {}, is the type of a format the package doesn't register. Register the format, whose input view the morphism's product is.",
+                "a file morphism's product, a format the package doesn't register",
             ),
             (
                 "log",
@@ -2608,18 +2608,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the package owns the perturbation {}, of the corpus type {}, and registers no such corpus type. Register the corpus type, which lists the perturbation in its Perturbations.",
-                "an owned perturbation of a corpus type the package doesn't register",
+                "the package owns the perturbation {}, of the format {}, and registers no such format. Register the format, which lists the perturbation in its Perturbations.",
+                "an owned perturbation of a format the package doesn't register",
             ),
             (
                 "error",
-                "the package owns the perturbation {}, and the corpus type {} lists no perturbation of that name. List the perturbation in the type's Perturbations, or remove it from hypercase.Own.",
-                "an owned perturbation its corpus type doesn't list",
+                "the package owns the perturbation {}, and the format {} lists no perturbation of that name. List the perturbation in the format's Perturbations, or remove it from hypercase.Own.",
+                "an owned perturbation its format doesn't list",
             ),
             (
                 "error",
-                "the package owns a perturbation named {} that differs from the one the corpus type {} lists. Own the declaration the type lists: declare the perturbation once, and use that declaration in both places.",
-                "an owned perturbation that differs from the one its corpus type lists",
+                "the package owns a perturbation named {} that differs from the one the format {} lists. Own the declaration the format lists: declare the perturbation once, and use that declaration in both places.",
+                "an owned perturbation that differs from the one its format lists",
             ),
         ],
     ),
@@ -2705,18 +2705,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}: {} There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.",
+                "from the format {}, of testdata/{}/, {}, which {}, is reached {how}: {} There must be exactly one path to each type a test consumes. Remove a morphism, or give the paths distinct product types.",
                 "a type reached by more than one path, before any hypercase runs",
             ),
             (
                 "error",
-                "{} fs.FS, which no corpus type is. A morphism consumes a corpus type, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.",
+                "{} fs.FS, which no format is. A morphism consumes a format, for the raw trees, or a stage another morphism reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Format for the archives' directory, and consume it.",
                 "a test that consumes fs.FS, before any hypercase runs",
             ),
             (
                 "error",
-                "{} {}, which no registered corpus type reaches. Register the morphism that produces it, or the corpus type.",
-                "a type no corpus type reaches, before any hypercase runs",
+                "{} {}, which no registered format reaches. Register the morphism that produces it, or the format.",
+                "a type no format reaches, before any hypercase runs",
             ),
             (
                 "log",
@@ -2878,7 +2878,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel} holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus. Declare a decl.Type with that Dir, or move or delete the archives.",
+                "{rel} holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus. Declare a decl.Format with that Dir, or move or delete the archives.",
                 "a directory of archives no registry declares, in the root-package check",
             ),
         ],
@@ -3335,7 +3335,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "skip",
                 "{} doesn't run, since {why}.",
-                "a variant of an archive that stopped before it, as a corpus type's from_view panicked: it fails nothing",
+                "a variant of an archive that stopped before it, as a format's from_view panicked: it fails nothing",
             ),
         ],
     ),

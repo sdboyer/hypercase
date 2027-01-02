@@ -306,7 +306,7 @@ impl ClosingGrid {
         for c in &self.pkgs {
             let reg = registry::parse(&s.read(&rust_registry(&c.pkg)))
                 .unwrap_or_else(|e| panic!("reading {}'s registry: {e}", c.registration));
-            for typ in &reg.types {
+            for typ in &reg.formats {
                 for tr in &typ.perturbations {
                     if tr.owned {
                         out.insert(tr.name.clone());

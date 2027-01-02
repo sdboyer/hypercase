@@ -17,9 +17,9 @@ $ go test  # pkg-a-circular
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ edit testdata/hypercase/go/b/registry.json  # b's registry records another the corpus type script's description, which b's code doesn't
+$ edit testdata/hypercase/go/b/registry.json  # b's registry records another the format script's description, which b's code doesn't
 $ go test  # pkg-a-circular
-    the registries of the module-root corpus disagree: the corpus directory script has two different corpus types:
+    the registries of the module-root corpus disagree: the corpus directory script has two different formats:
           . in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
           ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): "Scripts."
         An archive's directory gives its type.

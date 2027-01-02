@@ -19,12 +19,12 @@ use jenny::fs::Step;
 use super::create;
 use super::helpers_test::{
     Sheet, TEST_FILE, Temps, UPDATE_VAR, absent, cells, corpus, corpus_in, fails, format, is,
-    is_child, is_root, join, new_bare_module, new_corpus, new_module, project, read_file, rerun,
-    same, serialized, sheet_type, sheet_type_in, sheet_type_name, write_file, write_registry,
-    write_registry_of, write_test_file,
+    is_child, is_root, join, new_bare_module, new_format_value, new_module, project, read_file,
+    rerun, same, serialized, sheet_format, sheet_type_in, sheet_type_name, write_file,
+    write_registry, write_registry_of, write_test_file,
 };
 use crate::archive::{self, LOCK_FILE, Name, Section, View, is_temp};
-use crate::decl::{CorpusType, CorpusView, Type};
+use crate::decl::{Format, FormatType, FormatView};
 use crate::internal::registry::{self, Registry};
 use crate::internal::root as introot;
 use crate::internal::{hooks, osfs};
@@ -69,8 +69,8 @@ fn no_temps(dir: &str) {
 #[test]
 fn test_create() {
     let t = Temps::default();
-    let corp = new_corpus(&t);
-    let path = create(&corp, &project(), &sheet_type(), "twice", &cells_sections())
+    let corp = new_format_value(&t);
+    let path = create(&corp, &project(), &sheet_format(), "twice", &cells_sections())
         .unwrap_or_else(|err| panic!("{err}"));
     assert_eq!(path, join(&corp.dir(), "testdata/sheet/twice.txtar"));
     let got = read_file(&path);
@@ -89,7 +89,7 @@ fn test_create_existing() {
     let (corp, path) = corpus(&t);
     let before = read_file(&path);
     fails(
-        create(&corp, &project(), &sheet_type(), "twice", &cells_sections()),
+        create(&corp, &project(), &sheet_format(), "twice", &cells_sections()),
         &[&format!(
             "{path} exists, and Create never replaces an input."
         )],
@@ -104,11 +104,11 @@ fn test_create_existing() {
 #[test]
 fn test_create_concurrent() {
     let t = Temps::default();
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     let ss = cells_sections();
     let errs: Vec<Option<jenny::Error>> = std::thread::scope(|s| {
         let handles: Vec<_> = (0..8)
-            .map(|_| s.spawn(|| create(&corp, &project(), &sheet_type(), "twice", &ss).err()))
+            .map(|_| s.spawn(|| create(&corp, &project(), &sheet_format(), "twice", &ss).err()))
             .collect();
         handles
             .into_iter()
@@ -143,9 +143,9 @@ fn test_create_concurrent() {
 /// A name that is a path, or that the naming rule rejects; a section
 /// outside in/; no sections, or sections with a problem of form; a corpus
 /// root that isn't a directory, one that isn't there, one whose parent is a
-/// file, and no corpus root; and a corpus type's directory no type can
+/// file, and no corpus root; and a format's directory no type can
 /// declare: each fails, naming it, and nothing is written. Go:
-/// TestCreateRefuses, whose corpus type's directory "../sheet" no Name
+/// TestCreateRefuses, whose format's directory "../sheet" no Name
 /// holds.
 #[test]
 fn test_create_refuses() {
@@ -157,58 +157,58 @@ fn test_create_refuses() {
     };
     let with = |s: Section| vec![ss[0].clone(), s];
     let checks = || sheet_type_in(Name::new("checks"));
-    let cases: Vec<(&str, Type<Sheet>, Vec<Section>, &str)> = vec![
+    let cases: Vec<(&str, Format<Sheet>, Vec<Section>, &str)> = vec![
         (
             "a/b",
-            sheet_type(),
+            sheet_format(),
             ss.clone(),
             r#"the input's name, "a/b", breaks the naming rule"#,
         ),
         (
             "..",
-            sheet_type(),
+            sheet_format(),
             ss.clone(),
             r#"the input's name, "..", breaks the naming rule"#,
         ),
         (
             "Open_Quote",
-            sheet_type(),
+            sheet_format(),
             ss.clone(),
             r#"the input's name, "Open_Quote", breaks the naming rule"#,
         ),
         (
             "twice",
-            sheet_type(),
+            sheet_format(),
             with(section("out/evaluate/go/values.txt", "A1 6\n")),
             "the section out/evaluate/go/values.txt isn't under in/",
         ),
         (
             "twice",
-            sheet_type(),
+            sheet_format(),
             with(section("flaws", "circular\n")),
             "the section flaws isn't under in/",
         ),
         (
             "twice",
-            sheet_type(),
+            sheet_format(),
             Vec::new(),
             "there are no sections for the input twice",
         ),
         (
             "twice",
-            sheet_type(),
+            sheet_format(),
             vec![section("in/params/x", "1\n")],
             "in/params/x: the tree name params is reserved",
         ),
         (
             "twice",
-            sheet_type(),
+            sheet_format(),
             with(ss[0].clone()),
             "in/sheet/A1: the section appears twice",
         ),
         (
             "twice",
-            sheet_type(),
+            sheet_format(),
             vec![section("in/sheet/A1", "3")],
             "section in/sheet/A1 can't be held: it has no final newline",
         ),
@@ -216,17 +216,17 @@ fn test_create_refuses() {
             "twice",
             checks(),
             ss.clone(),
-            "the corpus type's directory, checks, is reserved for corpus checks' findings",
+            "the format's directory, checks, is reserved for corpus checks' findings",
         ),
         (
             "twice",
             sheet_type_in(Name::new("hypercase")),
             ss.clone(),
-            "the corpus type's directory, hypercase, is reserved for the repository's registries",
+            "the format's directory, hypercase, is reserved for the repository's registries",
         ),
     ];
     for (name, typ, sections, want) in &cases {
-        let corp = new_corpus(&t);
+        let corp = new_format_value(&t);
         let before = dirs(&corp.dir());
         fails(create(&corp, &project(), typ, name, sections), &[want]);
         assert_eq!(
@@ -242,7 +242,7 @@ fn test_create_refuses() {
         create(
             &corpus_in(&module, "corp"),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &ss,
         ),
@@ -254,7 +254,7 @@ fn test_create_refuses() {
         create(
             &corpus_in(&module, "corp"),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &ss,
         ),
@@ -271,7 +271,7 @@ fn test_create_refuses() {
         create(
             &corpus_in(&module, "a/corp"),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &ss,
         ),
@@ -281,7 +281,7 @@ fn test_create_refuses() {
     );
     same(&parent, b"");
     fails(
-        create(&Corpus::default(), &project(), &sheet_type(), "twice", &ss),
+        create(&Corpus::default(), &project(), &sheet_format(), "twice", &ss),
         &["Create was given no corpus root.\nFind it with root.Find"],
     );
 }
@@ -308,7 +308,7 @@ fn test_create_unrecorded_root() {
         create(
             &corpus_in(&module, "."),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &ss,
         ),
@@ -323,7 +323,7 @@ fn test_create_unrecorded_root() {
         create(
             &corpus_in(&module, "other"),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &ss,
         ),
@@ -338,7 +338,7 @@ fn test_create_unrecorded_root() {
         create(
             &corpus_in(&bare, "."),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &ss,
         ),
@@ -370,7 +370,7 @@ fn test_create_unrecorded_root() {
     if let Err(err) = create(
         &corpus_in(&module, "."),
         &project(),
-        &sheet_type(),
+        &sheet_format(),
         "twice",
         &ss,
     ) {
@@ -380,7 +380,7 @@ fn test_create_unrecorded_root() {
     let r = create(
         &corpus_in(&module, "."),
         &project(),
-        &sheet_type(),
+        &sheet_format(),
         "once",
         &ss,
     );
@@ -409,7 +409,7 @@ fn test_create_no_repository() {
         &create(
             &corpus_in(&module, "corp"),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &cells_sections(),
         ),
@@ -439,21 +439,21 @@ fn test_create_stale_registry() {
     let ss = cells_sections();
     let corp = corpus_in(&module, "corp");
     is(
-        &create(&corp, &project(), &sheet_type(), "twice", &ss),
+        &create(&corp, &project(), &sheet_format(), "twice", &ss),
         &format!("testdata/hypercase/rust/_top/registry.json{STALE_WHY}.\n{refused}"),
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
     let old = write_registry_of(&join(&module, "old"), "corp", &Registry::default(), false);
     write_registry(&join(&module, "pkg"), "corp");
     is(
-        &create(&corp, &project(), &sheet_type(), "twice", &ss),
+        &create(&corp, &project(), &sheet_format(), "twice", &ss),
         &format!(
             "testdata/hypercase/rust/_top/registry.json{STALE_WHY}.\ntestdata/hypercase/rust/old/registry.json{STALE_WHY}.\n{refused}"
         ),
     );
     write_test_file(&module);
     std::fs::remove_dir_all(jenny::fs::dir(&old)).expect("remove old's harness directory");
-    if let Err(err) = create(&corp, &project(), &sheet_type(), "twice", &ss) {
+    if let Err(err) = create(&corp, &project(), &sheet_format(), "twice", &ss) {
         panic!("create refused a root whose registries' packages all have tests: {err}");
     }
 }
@@ -473,10 +473,10 @@ fn test_create_linked_registry() {
         return;
     }
     let sheet = Registry {
-        types: vec![registry::Type {
+        formats: vec![registry::Format {
             dir: "sheet".to_owned(),
             r#type: sheet_type_name(),
-            ..registry::Type::default()
+            ..registry::Format::default()
         }],
         ..Registry::default()
     };
@@ -486,7 +486,7 @@ fn test_create_linked_registry() {
         &create(
             &corpus_in(&module, "corp"),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &cells_sections(),
         ),
@@ -519,7 +519,7 @@ fn test_create_registries_disagree() {
         &create(
             &corpus_in(&module, "corp"),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &cells_sections(),
         ),
@@ -565,7 +565,7 @@ fn test_create_root_unchecked() {
         &create(
             &corpus_in(&module, "corp"),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &cells_sections(),
         ),
@@ -578,7 +578,7 @@ fn test_create_root_unchecked() {
         &create(
             &corpus_in(&module, "corp"),
             &project(),
-            &sheet_type(),
+            &sheet_format(),
             "twice",
             &cells_sections(),
         ),
@@ -592,7 +592,7 @@ fn test_create_root_unchecked() {
     if let Err(err) = create(
         &corpus_in(&module, "corp"),
         &project(),
-        &sheet_type(),
+        &sheet_format(),
         "twice",
         &cells_sections(),
     ) {
@@ -605,28 +605,28 @@ fn test_create_root_unchecked() {
 /// A file of the repository's registries that create can't take fails it,
 /// naming the file by its path from the workspace root, and why, and
 /// nothing is written, whatever corpus root the file names. One of another
-/// format is refused for its format, whatever else it records, with or
+/// version is refused for its version, whatever else it records, with or
 /// without tests, and so is one registry::parse refuses, such as one that
-/// records a harness, as older formats did: the update of the package the
+/// records a harness, as older versions did: the update of the package the
 /// file's path names writes both again, and the refusal names it. One whose
 /// test file patterns match no file is refused as stale, whatever the rest
 /// of its body and whatever corpus root it names. Create can't tell what
 /// corpus root a file names where it can't read its head, or the corpus
 /// root it records is no path from the repository's top, or it is a file
-/// beside the harness directories, a registry of an older format among
+/// beside the harness directories, a registry of an older version among
 /// them, so it names no update for one of those. Go:
 /// TestCreateUnreadableRegistry.
 #[test]
 fn test_create_unreadable_registry() {
     let t = Temps::default();
     let old = format!(
-        r#"{{"format": {}, "lang": "rust", "harness": "pkg", "corpusRoot": "corp"}}"#,
-        registry::FORMAT - 1
+        r#"{{"version": {}, "lang": "rust", "harness": "pkg", "corpusRoot": "corp"}}"#,
+        registry::VERSION - 1
     );
     let old_why = format!(
-        " can't be read: it holds format {}, and this hypercase reads format {}",
-        registry::FORMAT - 1,
-        registry::FORMAT
+        " can't be read: it records version {}, and this hypercase reads version {}",
+        registry::VERSION - 1,
+        registry::VERSION
     );
     let refused = ".\nCreate writes nothing until each is fixed. Each path is from the workspace root, $MODULE.\n";
     // Says which package's update writes pkg/registry.json, as its path
@@ -661,8 +661,8 @@ fn test_create_unreadable_registry() {
         (
             "pkg/registry.json",
             format!(
-                r#"{{"format": {}, "corpusRoot": "corp", "testFiles": ["tests/[^.]*.rs"], "types": 7}}"#,
-                registry::FORMAT
+                r#"{{"version": {}, "corpusRoot": "corp", "testFiles": ["tests/[^.]*.rs"], "formats": 7}}"#,
+                registry::VERSION
             ),
             false,
             vec![stale.clone()],
@@ -670,8 +670,8 @@ fn test_create_unreadable_registry() {
         (
             "pkg/registry.json",
             format!(
-                r#"{{"format": {}, "corpusRoot": "other", "testFiles": ["tests/[^.]*.rs"]}}"#,
-                registry::FORMAT
+                r#"{{"version": {}, "corpusRoot": "other", "testFiles": ["tests/[^.]*.rs"]}}"#,
+                registry::VERSION
             ),
             false,
             vec![stale.clone()],
@@ -679,12 +679,12 @@ fn test_create_unreadable_registry() {
         (
             "pkg/registry.json",
             format!(
-                r#"{{"format": {}, "corpusRoot": "corp", "testFiles": ["tests/[^.]*.rs"], "harness": "pkg"}}"#,
-                registry::FORMAT
+                r#"{{"version": {}, "corpusRoot": "corp", "testFiles": ["tests/[^.]*.rs"], "harness": "pkg"}}"#,
+                registry::VERSION
             ),
             true,
             vec![
-                " can't be read: it is not a registry: unknown field `harness`, expected one of `format`, `corpusRoot`, ".to_owned(),
+                " can't be read: it is not a registry: unknown field `harness`, expected one of `version`, `corpusRoot`, ".to_owned(),
                 format!("{owned}{refused}{update}"),
             ],
         ),
@@ -699,8 +699,8 @@ fn test_create_unreadable_registry() {
         (
             "pkg/registry.json",
             format!(
-                r#"{{"format": {}, "corpusRoot": "../corp", "testFiles": ["tests/[^.]*.rs"]}}"#,
-                registry::FORMAT
+                r#"{{"version": {}, "corpusRoot": "../corp", "testFiles": ["tests/[^.]*.rs"]}}"#,
+                registry::VERSION
             ),
             true,
             vec![format!(
@@ -712,7 +712,7 @@ fn test_create_unreadable_registry() {
             old.clone(),
             true,
             vec![format!(
-                " can't be read: it is a registry, of another format: {}, and a language's directory has only a harness directory for each package, with the package's registry, registry.json, in it{unowned}",
+                " can't be read: it is a registry, of another version: {}, and a language's directory has only a harness directory for each package, with the package's registry, registry.json, in it{unowned}",
                 old_why.trim_start_matches(" can't be read: ")
             )],
         ),
@@ -726,7 +726,7 @@ fn test_create_unreadable_registry() {
         ),
     ];
     for (name, data, tested, want) in &cases {
-        let corp = new_corpus(&t);
+        let corp = new_format_value(&t);
         let pkg = join(corp.workspace(), "pkg");
         write_file(
             &join(corp.workspace(), &format!("testdata/hypercase/rust/{name}")),
@@ -736,7 +736,7 @@ fn test_create_unreadable_registry() {
             write_test_file(&pkg);
         }
         let before = dirs(corp.workspace());
-        let r = create(&corp, &project(), &sheet_type(), "twice", &cells_sections());
+        let r = create(&corp, &project(), &sheet_format(), "twice", &cells_sections());
         let want: Vec<String> = want
             .iter()
             .map(|w| w.replace("$MODULE", corp.workspace()))
@@ -779,7 +779,7 @@ fn test_create_unreadable_registry() {
 #[test]
 fn test_create_nested_corpus_root() {
     let t = Temps::default();
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     write_file(
         &join(corp.workspace(), "sub/.git"),
         b"gitdir: ../.git/modules/sub\n",
@@ -791,13 +791,13 @@ fn test_create_nested_corpus_root() {
             "testdata/hypercase/rust/pkg/registry.json",
         ),
         format!(
-            r#"{{"format": {}, "corpusRoot": "sub", "testFiles": ["tests/[^.]*.rs"]}}"#,
-            registry::FORMAT
+            r#"{{"version": {}, "corpusRoot": "sub", "testFiles": ["tests/[^.]*.rs"]}}"#,
+            registry::VERSION
         )
         .as_bytes(),
     );
     let before = dirs(corp.workspace());
-    let r = create(&corp, &project(), &sheet_type(), "twice", &cells_sections());
+    let r = create(&corp, &project(), &sheet_format(), "twice", &cells_sections());
     is(
         &r,
         &format!(
@@ -820,11 +820,11 @@ fn test_create_registry_read_fails() {
         eprintln!("skipped: root reads a file of mode 0");
         return;
     }
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     let reg = join(corp.workspace(), "testdata/hypercase/rust/_top/registry.json");
     std::fs::set_permissions(&reg, std::fs::Permissions::from_mode(0o000)).expect("chmod");
     let before = dirs(corp.workspace());
-    let r = create(&corp, &project(), &sheet_type(), "twice", &cells_sections());
+    let r = create(&corp, &project(), &sheet_format(), "twice", &cells_sections());
     std::fs::set_permissions(&reg, std::fs::Permissions::from_mode(0o644)).expect("chmod");
     is(
         &r,
@@ -851,31 +851,31 @@ fn raw_suite(name: &str, dir: &str) -> registry::Suite {
     }
 }
 
-/// A registry that declares the corpus types of the directories `dirs`.
+/// A registry that declares the formats of the directories `dirs`.
 fn types_registry(dirs: &[&str]) -> Registry {
     Registry {
-        types: dirs
+        formats: dirs
             .iter()
-            .map(|d| registry::Type {
+            .map(|d| registry::Format {
                 dir: (*d).to_owned(),
                 r#type: sheet_type_name(),
-                ..registry::Type::default()
+                ..registry::Format::default()
             })
             .collect(),
         ..Registry::default()
     }
 }
 
-/// A corpus type's directory that no registry of the corpus root declares
+/// A format's directory that no registry of the corpus root declares
 /// is refused, naming the directories they declare by their paths from the
 /// workspace root, and saying so, and nothing is written. A suite over the
-/// raw input declares its corpus, as a corpus type declares its directory.
+/// raw input declares its corpus, as a format declares its directory.
 /// A registry of another corpus root declares nothing. Go:
 /// TestCreateUndeclaredDir.
 #[test]
 fn test_create_undeclared_dir() {
     let t = Temps::default();
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     let module = corp.workspace().to_owned();
     let ss = cells_sections();
     let from_module = format!(" Each path is from the workspace root, {module}.\n");
@@ -884,7 +884,7 @@ fn test_create_undeclared_dir() {
     is(
         &create(&corp, &project(), &of("undeclared"), "twice", &ss),
         &format!(
-            r#"no registry of the corpus root "corp" declares the directory corp/testdata/undeclared/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare corp/testdata/sheet/.{from_module}Pass the corpus type a package of the corpus root registers."#
+            r#"no registry of the corpus root "corp" declares the directory corp/testdata/undeclared/, as a format's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare corp/testdata/sheet/.{from_module}Pass the format a package of the corpus root registers."#
         ),
     );
     assert_eq!(dirs(&corp.dir()), before, "what a refused create left");
@@ -911,7 +911,7 @@ fn test_create_undeclared_dir() {
     is(
         &create(&corp, &project(), &of("away"), "twice", &ss),
         &format!(
-            r#"no registry of the corpus root "corp" declares the directory corp/testdata/away/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare corp/testdata/sheet/, corp/testdata/undeclared/.{from_module}Pass the corpus type a package of the corpus root registers."#
+            r#"no registry of the corpus root "corp" declares the directory corp/testdata/away/, as a format's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare corp/testdata/sheet/, corp/testdata/undeclared/.{from_module}Pass the format a package of the corpus root registers."#
         ),
     );
     absent(&join(&corp.dir(), "testdata/away"));
@@ -939,19 +939,19 @@ fn test_create_none_declared() {
     let from_module = format!(" Each path is from the workspace root, {module}.\n");
     let ss = cells_sections();
     is(
-        &create(&corp, &project(), &sheet_type(), "twice", &ss),
+        &create(&corp, &project(), &sheet_format(), "twice", &ss),
         &format!(
-            r#"no registry of the corpus root "corp" declares the directory corp/testdata/sheet/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare none.{from_module}Pass the corpus type a package of the corpus root registers."#
+            r#"no registry of the corpus root "corp" declares the directory corp/testdata/sheet/, as a format's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare none.{from_module}Pass the format a package of the corpus root registers."#
         ),
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
 }
 
-/// Another corpus type than the tests' Sheet.
-struct Grid(CorpusView);
+/// The type of another format than the tests' Sheet's.
+struct Grid(FormatView);
 
-impl CorpusType for Grid {
-    fn from_view(view: CorpusView) -> Grid {
+impl FormatType for Grid {
+    fn from_view(view: FormatView) -> Grid {
         Grid(view)
     }
 
@@ -960,8 +960,8 @@ impl CorpusType for Grid {
     }
 }
 
-/// Of the corpus type, create checks the directory, not the Rust type. A
-/// type of another Rust type, with the directory a registry's corpus type
+/// Of the format, create checks the directory, not the Rust type. A
+/// type of another Rust type, with the directory a registry's format
 /// declares, passes, and the input is written there. Go:
 /// TestCreateChecksTheDirectoryAlone, whose types are Go's.
 #[test]
@@ -973,20 +973,20 @@ fn test_create_checks_the_directory_alone() {
         "corp",
         &Registry {
             root_package: true,
-            types: vec![registry::Type {
+            formats: vec![registry::Format {
                 dir: "sheet".to_owned(),
                 r#type: registry::TypeName {
                     spelling: "m.Sheet".to_owned(),
                     path: "example.com/m.Sheet".to_owned(),
                 },
-                ..registry::Type::default()
+                ..registry::Format::default()
             }],
             ..Registry::default()
         },
         true,
     );
     let ss = cells_sections();
-    let grid: Type<Grid> = Type {
+    let grid: Format<Grid> = Format {
         dir: Name::new("sheet"),
         description: String::new(),
         perturbations: Vec::new(),
@@ -1004,12 +1004,12 @@ fn test_create_checks_the_directory_alone() {
 #[test]
 fn test_create_mkdir_fails() {
     let t = Temps::default();
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     write_file(&join(&corp.dir(), "testdata/sheet"), b"");
     let before = dirs(&corp.dir());
     let dir = corp.dir();
     fails(
-        create(&corp, &project(), &sheet_type(), "twice", &cells_sections()),
+        create(&corp, &project(), &sheet_format(), "twice", &cells_sections()),
         &[&format!(
             "creating {dir}/testdata/sheet: mkdir {dir}/testdata/sheet: not a directory.\nFix what stopped it, and create the input again."
         )],
@@ -1036,10 +1036,10 @@ fn test_create_during_update() {
         return;
     }
     let t = Temps::default();
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     let before = dirs(&corp.dir());
     fails(
-        create(&corp, &project(), &sheet_type(), "twice", &cells_sections()),
+        create(&corp, &project(), &sheet_format(), "twice", &cells_sections()),
         &[&format!(
             "{UPDATE_VAR} is set, so this may be an update, and no update creates an input.\nCreate the input from the project's command, or from a test run without {UPDATE_VAR}."
         )],
@@ -1055,7 +1055,7 @@ fn test_create_during_update() {
 #[test]
 fn test_create_no_partial_file() {
     let t = Temps::default();
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     let ss = cells_sections();
     let path = join(&corp.dir(), "testdata/sheet/twice.txtar");
     let temp = Rc::new(RefCell::new(String::new()));
@@ -1081,7 +1081,7 @@ fn test_create_no_partial_file() {
         }
         Ok(())
     })));
-    let r = create(&corp, &project(), &sheet_type(), "twice", &ss);
+    let r = create(&corp, &project(), &sheet_format(), "twice", &ss);
     hooks::AFTER_TEMP.set(None);
     r.unwrap_or_else(|err| panic!("{err}"));
     let problems = problems.borrow();
@@ -1092,7 +1092,7 @@ fn test_create_no_partial_file() {
     absent(&temp);
 }
 
-/// The paths under a corpus root of [`new_corpus`]'s, with its lock file,
+/// The paths under a corpus root of [`new_format_value`]'s, with its lock file,
 /// and testdata/sheet/: the lock file and the directory. The corpus root's
 /// registries are at the top of its repository, outside it. Go: withLock.
 fn with_lock() -> Vec<String> {
@@ -1113,7 +1113,7 @@ fn test_create_fails_part_way() {
     let t = Temps::default();
     let want = with_lock();
     for pre in ["", "testdata/sheet"] {
-        let corp = new_corpus(&t);
+        let corp = new_format_value(&t);
         if !pre.is_empty() {
             std::fs::create_dir_all(join(&corp.dir(), pre)).expect("make the directories");
         }
@@ -1123,7 +1123,7 @@ fn test_create_fails_part_way() {
             *tp.borrow_mut() = tmp.to_owned();
             Err(jenny::Error::new("the disk is full"))
         })));
-        let r = create(&corp, &project(), &sheet_type(), "twice", &cells_sections());
+        let r = create(&corp, &project(), &sheet_format(), "twice", &cells_sections());
         hooks::AFTER_TEMP.set(None);
         let path = join(&corp.dir(), "testdata/sheet/twice.txtar");
         fails(
@@ -1138,7 +1138,7 @@ fn test_create_fails_part_way() {
             want,
             "with {pre:?} there, what a failed create left"
         );
-        if let Err(err) = create(&corp, &project(), &sheet_type(), "twice", &cells_sections()) {
+        if let Err(err) = create(&corp, &project(), &sheet_format(), "twice", &cells_sections()) {
             panic!("the next create failed: {err}");
         }
     }
@@ -1152,7 +1152,7 @@ fn test_create_fails_part_way() {
 #[test]
 fn test_create_open_fails() {
     let t = Temps::default();
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     if std::fs::File::create(join(&corp.dir(), &"a".repeat(300))).is_ok() {
         eprintln!(
             "skipped: the filesystem holds a name of 300 bytes, so the temp file's open doesn't fail"
@@ -1161,7 +1161,7 @@ fn test_create_open_fails() {
     }
     let name = "a".repeat(240);
     fails(
-        create(&corp, &project(), &sheet_type(), &name, &cells_sections()),
+        create(&corp, &project(), &sheet_format(), &name, &cells_sections()),
         &[
             &format!(
                 "creating {}: open ",
@@ -1195,7 +1195,7 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 #[test]
 fn test_create_fails_beside_another() {
     let t = Temps::default();
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     let ss = cells_sections();
     // A's hook has started B.
     let started = Rc::new(Cell::new(false));
@@ -1215,7 +1215,7 @@ fn test_create_fails_beside_another() {
         }
         let (c, s, tx) = (c.clone(), s.clone(), b_tx.clone());
         std::thread::spawn(move || {
-            let _ = tx.send(create(&c, &project(), &sheet_type(), "second", &s));
+            let _ = tx.send(create(&c, &project(), &sheet_format(), "second", &s));
         });
         if let Ok(r) = b_rx.recv_timeout(TIMEOUT) {
             br.set(true);
@@ -1228,7 +1228,7 @@ fn test_create_fails_beside_another() {
         }
         Err(jenny::Error::new("the disk is full"))
     })));
-    let r = create(&corp, &project(), &sheet_type(), "first", &ss);
+    let r = create(&corp, &project(), &sheet_format(), "first", &ss);
     hooks::AFTER_MKDIR.set(None);
     hooks::AFTER_TEMP.set(None);
     if !started.get() {
@@ -1279,7 +1279,7 @@ enum BEvent {
 #[test]
 fn test_create_beside_a_removal() {
     let t = Temps::default();
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     let ss = cells_sections();
     // A's hook has started B.
     let started = Rc::new(Cell::new(false));
@@ -1327,7 +1327,7 @@ fn test_create_beside_a_removal() {
                     gu.store(true, Ordering::SeqCst);
                 }
             })));
-            let r = create(&c, &project(), &sheet_type(), "second", &s);
+            let r = create(&c, &project(), &sheet_format(), "second", &s);
             let _ = tx.send(BEvent::Done(r));
         });
         match rx.recv_timeout(TIMEOUT) {
@@ -1344,7 +1344,7 @@ fn test_create_beside_a_removal() {
         }
         Err(jenny::Error::new("the disk is full"))
     })));
-    let r = create(&corp, &project(), &sheet_type(), "first", &ss);
+    let r = create(&corp, &project(), &sheet_format(), "first", &ss);
     hooks::AFTER_TEMP.set(None);
     let _ = a_failed_tx.send(());
     if !started.get() {
@@ -1394,7 +1394,7 @@ fn test_create_beside_a_removal() {
 #[test]
 fn test_create_after_a_crash() {
     let t = Temps::default();
-    let corp = new_corpus(&t);
+    let corp = new_format_value(&t);
     let ss = cells_sections();
     let temp = Rc::new(RefCell::new(String::new()));
     let tp = temp.clone();
@@ -1403,7 +1403,7 @@ fn test_create_after_a_crash() {
         panic!("the process dies");
     })));
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        create(&corp, &project(), &sheet_type(), "twice", &ss)
+        create(&corp, &project(), &sheet_format(), "twice", &ss)
     }));
     hooks::AFTER_TEMP.set(None);
     let path = join(&corp.dir(), "testdata/sheet/twice.txtar");
@@ -1412,7 +1412,7 @@ fn test_create_after_a_crash() {
     if let Err(err) = std::fs::metadata(&*temp) {
         panic!("the cut-short create left no temp file: {err}");
     }
-    if let Err(err) = create(&corp, &project(), &sheet_type(), "twice", &ss) {
+    if let Err(err) = create(&corp, &project(), &sheet_format(), "twice", &ss) {
         panic!("the next create failed: {err}");
     }
     same(&path, &format(&ss));
@@ -1424,9 +1424,9 @@ fn test_create_after_a_crash() {
 fn test_create_no_flaws() {
     let t = Temps::default();
     let path = create(
-        &new_corpus(&t),
+        &new_format_value(&t),
         &project(),
-        &sheet_type(),
+        &sheet_format(),
         "twice",
         &cells_sections(),
     )

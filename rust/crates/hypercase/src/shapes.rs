@@ -14,11 +14,11 @@
 //!
 //! ```compile_fail,E0277
 //! # use hypercase::archive::{Name, View};
-//! # use hypercase::decl::{CorpusType, CorpusView, Perturbation};
+//! # use hypercase::decl::{FormatType, FormatView, Perturbation};
 //! # use hypercase::Registration;
-//! # struct Sheet(CorpusView);
-//! # impl CorpusType for Sheet {
-//! #     fn from_view(view: CorpusView) -> Sheet { Sheet(view) }
+//! # struct Sheet(FormatView);
+//! # impl FormatType for Sheet {
+//! #     fn from_view(view: FormatView) -> Sheet { Sheet(view) }
 //! #     fn view(&self) -> &View { self.0.view() }
 //! # }
 //! let t: Perturbation<Sheet> = Perturbation {
@@ -69,11 +69,11 @@
 //!
 //! ```compile_fail,E0277
 //! # use hypercase::archive::{Name, View};
-//! # use hypercase::decl::{CorpusType, CorpusView, Perturbation};
+//! # use hypercase::decl::{FormatType, FormatView, Perturbation};
 //! # use hypercase::r#use;
-//! # struct Sheet(CorpusView);
-//! # impl CorpusType for Sheet {
-//! #     fn from_view(view: CorpusView) -> Sheet { Sheet(view) }
+//! # struct Sheet(FormatView);
+//! # impl FormatType for Sheet {
+//! #     fn from_view(view: FormatView) -> Sheet { Sheet(view) }
 //! #     fn view(&self) -> &View { self.0.view() }
 //! # }
 //! let t: Perturbation<Sheet> = Perturbation {

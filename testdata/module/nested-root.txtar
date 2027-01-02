@@ -1,17 +1,17 @@
-A module whose package format passes hypercase.Root the corpus root
-cli/corpus, which lies inside the module at cli, nested in format's
+A module whose package print passes hypercase.Root the corpus root
+cli/corpus, which lies inside the module at cli, nested in print's
 module. Its registry is at the top of the repository, the module's root,
-in the harness directory named by format's path from there, format, and
+in the harness directory named by print's path from there, print, and
 records the corpus root cli/corpus.
 -- in/module/go.mod --
 module example.com/sheets
--- in/module/format/format_test.go --
-package format_test
+-- in/module/print/print_test.go --
+package print_test
 -- in/module/cli/go.mod --
 module example.com/sheets/cli
 -- in/module/cli/cli_test.go --
 package cli_test
 -- in/module/cli/corpus/README --
-The corpus root of format's tests.
--- in/module/testdata/hypercase/go/format/registry.json --
-{"format": 24, "corpusRoot": "cli/corpus", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "types": [], "morphisms": [], "suites": [], "checks": []}
+The corpus root of print's tests.
+-- in/module/testdata/hypercase/go/print/registry.json --
+{"version": 25, "corpusRoot": "cli/corpus", "testFiles": ["[^._]*_test.go"], "update": {"dir": ".", "command": "SHEETS_UPDATE_GOLDEN=1 go test ./..."}, "rootPackage": false, "codes": false, "positions": false, "issueLinks": [], "flaws": [], "properties": [], "formats": [], "morphisms": [], "suites": [], "checks": []}

@@ -493,8 +493,8 @@ b1 is twice a1
 
 // TestVariantRootCheck: the root-package check reads each variant's
 // description, flaws and gaps. A variant's files that no update of the
-// package writes, of a test it doesn't own or a perturbation its corpus
-// type doesn't list, are stale entries of its harness directory.
+// package writes, of a test it doesn't own or a perturbation its format
+// doesn't list, are stale entries of its harness directory.
 func TestVariantRootCheck(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "variants")
@@ -502,7 +502,7 @@ func TestVariantRootCheck(t *testing.T) {
 	s.edit(twice, "a variant with no about, states and lines nothing declares, and files no update writes", func(a *archive.Archive) {
 		drop("variant/blank/about")(a)
 		insert("variant/more/flaws", "loopy\n", "variant/more/out/")(a)
-		insert("variant/more/gaps", "format/go b1 prints wrongly. Waits on sheets#3.\n", "variant/more/out/")(a)
+		insert("variant/more/gaps", "print/go b1 prints wrongly. Waits on sheets#3.\n", "variant/more/out/")(a)
 		insert("gaps", "perturbation/nope/go echo/go Waits on sheets#4.\n", "out/")(a)
 		set("variant/more/out/shout/go/values.txt", "B1 THREE\n")(a)
 		set("perturbation/nope/go/in/do/out/values.txt", "nope\n")(a)
@@ -512,10 +512,10 @@ func TestVariantRootCheck(t *testing.T) {
 	s.fails(r,
 		"testdata/script/twice.txtar: variant/blank/about: the variant has no description: its about section is missing or empty\nWrite each variant's description, in prose, in its about section.",
 		"testdata/script/twice.txtar: variant/more/flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.",
-		"testdata/script/twice.txtar: variant/more/gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.",
-		"testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/go, and no corpus type of testdata/script/ in a go registry lists a perturbation named nope.\nList the perturbation, or remove the line.",
+		"testdata/script/twice.txtar: variant/more/gaps, line 1, names print/go, and no go registry has a test named print over the corpus script.",
+		"testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/go, and no format of testdata/script/ in a go registry lists a perturbation named nope.\nList the perturbation, or remove the line.",
 		"testdata/hypercase/go/_top/script/twice.hypercase/variant/more/out/shout/ is left by an update, and no update of the package writes it any longer: the package owns no test shout over testdata/script/.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.",
-		"testdata/hypercase/go/_top/script/twice.hypercase/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/script/ lists no perturbation nope.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.")
+		"testdata/hypercase/go/_top/script/twice.hypercase/perturbation/nope/ is left by an update, and no update of the package writes it any longer: the format of testdata/script/ lists no perturbation nope.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.")
 	s.done()
 }
 
@@ -1353,14 +1353,14 @@ func TestPerturbationOwnerUntested(t *testing.T) {
 }
 
 // TestPerturbationListedUntested: of a perturbation that only packages
-// with no _test.go file list, in their corpus types, the run refuses those
+// with no _test.go file list, in their formats, the run refuses those
 // packages' registries, as it does those of packages that only use a
 // morphism, and reports nothing beyond.
 func TestPerturbationListedUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "a package b over the corpus")
-	// The root package registers no corpus type, and b lists upper and
+	// The root package registers no format, and b lists upper and
 	// looped, and owns neither.
 	s.passes(s.update("root-only"))
 	s.passes(s.run("b", "tr-b", true))
@@ -1402,7 +1402,7 @@ func TestPerturbationOwnerDropped(t *testing.T) {
 }
 
 // TestPerturbationOwners: a perturbation no package owns, or two own, and
-// a corpus type two packages list differently, are registries that
+// a format two packages list differently, are registries that
 // disagree, which fails the normal run.
 func TestPerturbationOwners(t *testing.T) {
 	t.Parallel()
@@ -1412,13 +1412,13 @@ func TestPerturbationOwners(t *testing.T) {
 	s.passes(s.run("b", "tr-b", true))
 	r := s.normal("tr-unowned")
 	s.fails(r,
-		disagree("the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.", "Give it to hypercase.Own in one package that registers its corpus type."),
+		disagree("the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.", "Give it to hypercase.Own in one package that registers its format."),
 		"the registries of the module-root corpus disagree: the perturbation upper/go, of testdata/script/, is owned by no package")
 	s.passes(s.update("perturbations"))
 	s.passes(s.run("b", "tr-b-owns", true))
 	s.fails(s.normal("perturbations"), disagree("the perturbation upper/go, of testdata/script/, is owned by . and ./b. One package owns each perturbation.", "Own it in one of them."))
 	s.passes(s.run("b", "tr-b-differs", true))
-	s.fails(s.normal("perturbations"), "the registries of the module-root corpus disagree: the corpus directory script has two different corpus types:\n  . in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")
+	s.fails(s.normal("perturbations"), "the registries of the module-root corpus disagree: the corpus directory script has two different formats:\n  . in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")
 	s.done()
 }
 
@@ -1470,12 +1470,12 @@ func TestPerturbationRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	for _, tt := range []struct{ reg, want string }{
-		{"tr-bare", "panic: hypercase: Register was given the perturbation looped. List it in its corpus type's Perturbations, and pass it to hypercase.Own in the package that owns it."},
-		{"tr-use", "panic: hypercase: hypercase.Use was given the perturbation looped. It takes morphisms only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it."},
+		{"tr-bare", "panic: hypercase: Register was given the perturbation looped. List it in its format's Perturbations, and pass it to hypercase.Own in the package that owns it."},
+		{"tr-use", "panic: hypercase: hypercase.Use was given the perturbation looped. It takes morphisms only: every package that runs a format runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it."},
 		{"tr-own-twice", "panic: hypercase: the perturbation looped is given to hypercase.Own twice. Own it once."},
-		{"tr-bad-name", `panic: hypercase: the corpus type hypercase_test.Script lists a perturbation named "Looped", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the perturbation.`},
-		{"tr-two-names", "panic: hypercase: the corpus type hypercase_test.Script lists two perturbations named looped. Perturbation names are unique per corpus type; rename one."},
-		{"tr-no-jenny", "panic: hypercase: the perturbation looped, of the corpus type hypercase_test.Script, has no Jenny. Give it the jenny that makes its variant's input view from the base's."},
+		{"tr-bad-name", `panic: hypercase: the format hypercase_test.Script lists a perturbation named "Looped", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the perturbation.`},
+		{"tr-two-names", "panic: hypercase: the format hypercase_test.Script lists two perturbations named looped. Perturbation names are unique per format; rename one."},
+		{"tr-no-jenny", "panic: hypercase: the perturbation looped, of the format hypercase_test.Script, has no Jenny. Give it the jenny that makes its variant's input view from the base's."},
 		{"tr-gives-keeps", "panic: hypercase: the perturbation looped both gives and keeps circular. Every variant has a flaw the perturbation gives: list it in Gives alone."},
 		{"tr-gives-twice", "panic: hypercase: the perturbation looped gives circular twice. List each flaw once."},
 		{"tr-keeps-twice", "panic: hypercase: the perturbation upper keeps dangling twice. List each flaw once."},
@@ -1498,13 +1498,13 @@ func TestPerturbationRelations(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	for _, tt := range []struct{ reg, want string }{
-		{"tr-own-unlisted", "the package owns the perturbation upper, and the corpus type hypercase_test.Script lists no perturbation of that name.\nList the perturbation in the type's Perturbations, or remove it from hypercase.Own."},
-		{"tr-own-no-type", "the package owns the perturbation looped, of the corpus type hypercase_test.Script, and registers no such corpus type.\nRegister the corpus type, which lists the perturbation in its Perturbations."},
-		{"tr-own-differs", "the package owns a perturbation named looped that differs from the one the corpus type hypercase_test.Script lists.\nOwn the declaration the type lists: declare the perturbation once, and use that declaration in both places."},
-		{"tr-unregistered-gives", "the perturbation looped, of the corpus type hypercase_test.Script, gives circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from looped's Gives."},
-		{"tr-unregistered-keeps", "the perturbation upper, of the corpus type hypercase_test.Script, keeps circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from upper's Keeps."},
-		{"tr-other-description", "the perturbation upper, of the corpus type hypercase_test.Script, keeps a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in upper's Keeps."},
-		{"tr-other-gives", "the perturbation looped, of the corpus type hypercase_test.Script, gives a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in looped's Gives."},
+		{"tr-own-unlisted", "the package owns the perturbation upper, and the format hypercase_test.Script lists no perturbation of that name.\nList the perturbation in the format's Perturbations, or remove it from hypercase.Own."},
+		{"tr-own-no-type", "the package owns the perturbation looped, of the format hypercase_test.Script, and registers no such format.\nRegister the format, which lists the perturbation in its Perturbations."},
+		{"tr-own-differs", "the package owns a perturbation named looped that differs from the one the format hypercase_test.Script lists.\nOwn the declaration the format lists: declare the perturbation once, and use that declaration in both places."},
+		{"tr-unregistered-gives", "the perturbation looped, of the format hypercase_test.Script, gives circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from looped's Gives."},
+		{"tr-unregistered-keeps", "the perturbation upper, of the format hypercase_test.Script, keeps circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from upper's Keeps."},
+		{"tr-other-description", "the perturbation upper, of the format hypercase_test.Script, keeps a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in upper's Keeps."},
+		{"tr-other-gives", "the perturbation looped, of the format hypercase_test.Script, gives a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in looped's Gives."},
 	} {
 		r := s.normal(tt.reg)
 		s.fails(r, tt.want, "No test runs until the registrations agree.")
@@ -1512,7 +1512,7 @@ func TestPerturbationRelations(t *testing.T) {
 	}
 	// A perturbation with no description fails the run, and its variants run.
 	r := s.normal("tr-no-description")
-	s.fails(r, "the perturbation looped, of the corpus type hypercase_test.Script, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.")
+	s.fails(r, "the perturbation looped, of the format hypercase_test.Script, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.")
 	s.contains(r, "--- FAIL: TestCorpus/script/twice/perturbation/looped/go/echo")
 	s.done()
 }

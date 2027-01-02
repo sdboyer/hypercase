@@ -142,7 +142,7 @@ fn test_third_package_signatures() {
 /// TestTopologyPaths: over every topology, the perturbation grid's, the
 /// used paths' topologies, the third package's and the branchings', the
 /// registry of each package records each test's paths as the topology gives
-/// them: one from the corpus type the package starts from, and one from the
+/// them: one from the format the package starts from, and one from the
 /// product of each file morphism past it before the test, each naming the
 /// morphisms between, nearest the test first, with b's shadow for the
 /// stage it replaces. And after the first update, the root-package check

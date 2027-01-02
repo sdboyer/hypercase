@@ -520,9 +520,9 @@ pub(crate) fn module_registry() -> Registry {
 }
 
 /// `r` with each of its suites over the raw input of `testdata/sheet/`
-/// consuming `go_type`, the corpus type of sheet, as a tree whose
+/// consuming `go_type`, the type of sheet's format, as a tree whose
 /// registries declare that type needs: registries that give a directory
-/// both a corpus type and suites over its raw input disagree, which fails
+/// both a format and suites over its raw input disagree, which fails
 /// every reader of them. Go: consuming.
 pub(crate) fn consuming(mut r: Registry, go_type: &TypeName) -> Registry {
     for s in &mut r.suites {
@@ -546,7 +546,7 @@ pub(crate) fn raw_input() -> TypeName {
     type_name(RAW_INPUT, "io/fs.FS")
 }
 
-/// The corpus type of the sheet corpus, m.Sheet, as a Go registry records
+/// The format of the sheet corpus, m.Sheet, as a Go registry records
 /// it.
 pub(crate) fn m_sheet() -> TypeName {
     type_name("m.Sheet", "example.com/m.Sheet")
@@ -792,8 +792,8 @@ fn test_markdown_no_change() {
     // normalized says, in short.
     golden(
         "nochange.md",
-        &md.replace(&c[0][..12], "f8653ea2e6d7")
-            .replace(&c[1][..12], "b926b9818463"),
+        &md.replace(&c[0][..12], "c67947b3a685")
+            .replace(&c[1][..12], "1a6705e0a512"),
     );
 }
 

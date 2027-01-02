@@ -26,7 +26,7 @@ use super::declared::and_list;
 
 // Each field's doc gives its JSON key, which Marshal writes and Parse
 // reads: the registry's bytes keep Go's keys, Go's key order (the order of
-// the fields here) and Go's format version. serde's derives give each type its
+// the fields here) and Go's version. serde's derives give each type its
 // encoding and its decoding, each field under its name in camelCase, which
 // is Go's tag. A key absent from what Parse reads leaves its field at its
 // default, as Go leaves a field at its zero value, and a key no field
@@ -34,8 +34,8 @@ use super::declared::and_list;
 
 /// The version of what a registry records and of what an update writes,
 /// in its harness directory, and where. It changes on any change to
-/// either. Go: Format.
-pub const FORMAT: i64 = 24;
+/// either. Go: Version.
+pub const VERSION: i64 = 25;
 
 /// The harness directory of the package in `pkg`, of the language `lang`,
 /// where its update writes everything it writes, a slash path from the
@@ -67,8 +67,8 @@ pub fn findings_of(lang: &str, pkg: &RepoDir) -> String {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Registry {
-    /// JSON: `format`.
-    pub format: i64,
+    /// JSON: `version`.
+    pub version: i64,
     /// The package's corpus root, the directory its tests read their
     /// inputs under, a slash path from the repository's top. The readers of
     /// that corpus root take the registry, and no others. JSON:
@@ -110,8 +110,8 @@ pub struct Registry {
     /// The properties the package registers, which its hypotheses classify
     /// inputs by. JSON: `properties`.
     pub properties: Vec<Property>,
-    /// JSON: `types`.
-    pub types: Vec<Type>,
+    /// JSON: `formats`.
+    pub formats: Vec<Format>,
     /// JSON: `morphisms`.
     pub morphisms: Vec<Morphism>,
     /// JSON: `suites`.
@@ -202,23 +202,23 @@ pub struct Property {
     pub description: String,
 }
 
-/// A registered corpus type.
+/// A registered format.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
-pub struct Type {
-    /// The directory of the type's archives, under the corpus root's
+pub struct Format {
+    /// The directory of the format's archives, under the corpus root's
     /// `testdata/`. JSON: `dir`.
     pub dir: String,
     /// JSON: `description`.
     pub description: String,
-    /// The corpus type, as its language writes it, and by its full path.
-    /// JSON: `type`.
+    /// The format's type, as its language writes it, and by its full
+    /// path. JSON: `type`.
     pub r#type: TypeName,
     /// JSON: `perturbations`.
     pub perturbations: Vec<Perturbation>,
 }
 
-/// One of a corpus type's perturbations.
+/// One of a format's perturbations.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Perturbation {
@@ -252,11 +252,11 @@ pub struct Morphism {
     pub product: TypeName,
     /// The package owns the morphism's test. JSON: `owned`.
     pub owned: bool,
-    /// A file morphism: its product is a corpus type's input view, which each
+    /// A file morphism: its product is a format's input view, which each
     /// hypercase commits under `via/<name>/<lang>/`, beside the morphism's hypercase's
     /// files under `out/<name>/<lang>/`. JSON: `file`.
     pub file: bool,
-    /// The directories of the corpus types that reach the morphism's
+    /// The directories of the formats that reach the morphism's
     /// input, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
     /// The paths of morphisms the morphism's input passes through, one
@@ -282,7 +282,7 @@ pub struct Suite {
     /// over the raw input view, whose one corpus is the directory its
     /// Corpus names. JSON: `consumes`.
     pub consumes: TypeName,
-    /// The directories of the corpus types that reach the type the suite
+    /// The directories of the formats that reach the type the suite
     /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
     /// The paths of morphisms the suite's input passes through, one from
@@ -298,17 +298,17 @@ pub struct Suite {
     pub classifier: Option<Classifier>,
 }
 
-/// The path of morphisms a test's input passes through from one corpus
-/// type, the one path the package plans from it, or from a suite's Corpus.
+/// The path of morphisms a test's input passes through from one format,
+/// the one path the package plans from it, or from a suite's Corpus.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Path {
-    /// The corpus type's directory, or the suite's Corpus, under the corpus
+    /// The format's directory, or the suite's Corpus, under the corpus
     /// root's `testdata/`. JSON: `corpus`.
     pub corpus: String,
     /// The path's morphisms, the nearest to the test first: from a sheet
     /// to a graph, resolve, then parse. It is empty for a test that
-    /// consumes the corpus type, and for a suite over its Corpus's raw
+    /// consumes the format, and for a suite over its Corpus's raw
     /// input views. JSON: `morphisms`.
     pub morphisms: Vec<String>,
 }
@@ -368,7 +368,7 @@ pub struct Predicate {
     pub description: String,
     /// The type the predicate consumes. JSON: `consumes`.
     pub consumes: TypeName,
-    /// The directories of the corpus types that reach the type it
+    /// The directories of the formats that reach the type it
     /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
     /// The paths of morphisms the predicate's input passes through, one
@@ -466,18 +466,18 @@ pub fn variant_flaws(
 impl Registry {
     /// The registry's bytes: indented JSON, ending with a newline, with
     /// every list sorted, so the bytes depend only on what was registered.
-    /// It writes today's format, which records whether each suite has a
+    /// It writes today's version, which records whether each suite has a
     /// probe: a suite whose probe is `None` is written with a null probe,
     /// which [`parse`] refuses. Go encodes with SetEscapeHTML(false) and
     /// SetIndent("", "  "), and writes an empty list as `[]`.
     pub fn marshal(&self) -> Vec<u8> {
         let mut r = self.clone();
-        r.format = FORMAT;
+        r.version = VERSION;
         r.test_files = sorted(&r.test_files, String::clone);
         r.issue_links = sorted(&r.issue_links, |l| format!("{}\x00{}", l.pattern, l.url));
         r.flaws = sorted(&r.flaws, |p| p.name.clone());
         r.properties = sorted(&r.properties, |p| p.name.clone());
-        let mut types = sorted(&r.types, |t| t.dir.clone());
+        let mut types = sorted(&r.formats, |t| t.dir.clone());
         for t in &mut types {
             let mut trs = sorted(&t.perturbations, |tr| tr.name.clone());
             for tr in &mut trs {
@@ -486,7 +486,7 @@ impl Registry {
             }
             t.perturbations = trs;
         }
-        r.types = types;
+        r.formats = types;
         let mut morphisms = sorted(&r.morphisms, |l| l.name.clone());
         for l in &mut morphisms {
             l.corpora = sorted(&l.corpora, String::clone);
@@ -534,8 +534,8 @@ impl Registry {
     }
 
     /// The corpus directories the registry declares: the corpora of each
-    /// suite over the raw input, in the suites' order, then each corpus
-    /// type's dir, in the types' order. It is the one rule of what a
+    /// suite over the raw input, in the suites' order, then each format's
+    /// dir, in the types' order. It is the one rule of what a
     /// registry declares, which [`declare`](super::declare) merges.
     pub fn declarations(&self) -> Vec<Declaration<'_>> {
         let mut ds = Vec::new();
@@ -544,15 +544,15 @@ impl Registry {
                 for d in &s.corpora {
                     ds.push(Declaration {
                         dir: d.clone(),
-                        r#type: None,
+                        format: None,
                     });
                 }
             }
         }
-        for t in &self.types {
+        for t in &self.formats {
             ds.push(Declaration {
                 dir: t.dir.clone(),
-                r#type: Some(t),
+                format: Some(t),
             });
         }
         ds
@@ -577,35 +577,35 @@ fn sorted<T: Clone>(s: &[T], key: impl Fn(&T) -> String) -> Vec<T> {
     out
 }
 
-/// A registry of a format version this hypercase doesn't read.
+/// A registry of a version this hypercase doesn't read. Go: VersionError.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FormatError {
-    pub format: i64,
+pub struct VersionError {
+    pub version: i64,
 }
 
-/// Go: `*FormatError`'s Error method, "it holds format %d, and this
-/// hypercase reads format %d".
-impl fmt::Display for FormatError {
+/// Go: `*VersionError`'s Error method, "it records version %d, and this
+/// hypercase reads version %d".
+impl fmt::Display for VersionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "it holds format {}, and this hypercase reads format {FORMAT}",
-            self.format
+            "it records version {}, and this hypercase reads version {VERSION}",
+            self.version
         )
     }
 }
 
-impl StdError for FormatError {}
+impl StdError for VersionError {}
 
-impl From<FormatError> for jenny::Error {
-    fn from(e: FormatError) -> jenny::Error {
+impl From<VersionError> for jenny::Error {
+    fn from(e: VersionError) -> jenny::Error {
         jenny::Error::typed(e)
     }
 }
 
-/// The [`FormatError`] of a registry of the format `format`.
-fn format_error(format: i64) -> jenny::Error {
-    FormatError { format }.into()
+/// The [`VersionError`] of a registry of the version `version`.
+fn version_error(version: i64) -> jenny::Error {
+    VersionError { version }.into()
 }
 
 /// `err`, of reading what is no registry: serde_json's error, after Go's
@@ -622,7 +622,7 @@ fn no_registry(err: jenny::Error) -> jenny::Error {
     jenny::Error::wrap(format!("it is not a registry: {err}"), err)
 }
 
-/// Parses a registry. One of another format version is a [`FormatError`]. So
+/// Parses a registry. One of another version is a [`VersionError`]. So
 /// that every reader of today's registries reads the tests and paths the update
 /// writes, it refuses one the update couldn't have written: it records its
 /// corpus root and the patterns of its test files, as [`peek`] reads them; it
@@ -839,14 +839,14 @@ pub(super) struct NamedType<'r> {
 }
 
 impl Registry {
-    /// Each type the registry names, as often as it names it: each corpus
-    /// type, each suite's input, each morphism's input and product, and
+    /// Each type the registry names, as often as it names it: each format,
+    /// each suite's input, each morphism's input and product, and
     /// each predicate's input, in that order. Go: Registry.namedTypes.
     pub(super) fn named_types(&self) -> Vec<NamedType<'_>> {
         let mut out = Vec::new();
-        for t in &self.types {
+        for t in &self.formats {
             out.push(NamedType {
-                what: format!("the corpus type of testdata/{}/", t.dir),
+                what: format!("the format of testdata/{}/", t.dir),
                 r#type: &t.r#type,
                 suite: false,
             });
@@ -962,7 +962,7 @@ fn check_names(r: &Registry) -> Result<(), jenny::Error> {
     Ok(())
 }
 
-/// The first corpus's directory the registry names, as a corpus type's or
+/// The first corpus's directory the registry names, as a format's or
 /// among the corpora of a test or a predicate, that registration refuses,
 /// by [`valid_corpus_dir`]. A tool takes each as the start of an input's
 /// address, which no other name can be. Go: checkCorpusDirs.
@@ -973,10 +973,10 @@ fn check_corpus_dirs(r: &Registry) -> Result<(), jenny::Error> {
             quote(dir)
         ))
     };
-    for t in &r.types {
+    for t in &r.formats {
         if !valid_corpus_dir(&t.dir) {
             return Err(refused(
-                format!("the corpus type {} declares the directory", t.r#type),
+                format!("the format {} declares the directory", t.r#type),
                 &t.dir,
             ));
         }
@@ -1327,7 +1327,7 @@ fn check_cross_checks(r: &Registry) -> Result<(), jenny::Error> {
 
 /// The spelling of the raw input view, the type a suite over it consumes,
 /// as [`Suite::consumes`] records it in every language: the archives of
-/// the one directory in its corpora, with no corpus type. Its path is the
+/// the one directory in its corpora, with no format. Its path is the
 /// type of an input view in the suite's language. No type a language
 /// writes is spelled so. Go: RawInput.
 pub const RAW_INPUT: &str = "raw";
@@ -1366,9 +1366,9 @@ impl Suite {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Declaration<'r> {
     pub dir: String,
-    /// The corpus type whose dir it is, or `None` for the corpus of a suite
-    /// over the raw input. Go: `Type *Type`, into the registry.
-    pub r#type: Option<&'r Type>,
+    /// The format whose dir it is, or `None` for the corpus of a suite
+    /// over the raw input. Go: `Format *Format`, into the registry.
+    pub format: Option<&'r Format>,
 }
 
 /// What a registry records of its package, which a reader reads before
@@ -1383,17 +1383,17 @@ pub struct Head {
 
 /// Reads a registry's head, so a reader can tell whose registry it is, and
 /// whether it is stale, before it reads the rest. It is the one reader of
-/// a registry's head: [`parse`] reads it so too. It reads the format first:
-/// one with none is no registry, and one of another format than [`FORMAT`]
-/// is a [`FormatError`], since its format may record its head otherwise.
-/// Of today's format, it refuses as no registry one that records no
+/// a registry's head: [`parse`] reads it so too. It reads the version first:
+/// one with none is no registry, and one of another version than [`VERSION`]
+/// is a [`VersionError`], since another version may record its head otherwise.
+/// Of today's version, it refuses as no registry one that records no
 /// corpus root, or a corpus root [`parse_repo_dir`] refuses, or test file
 /// patterns the update couldn't have written, as [`test_files_error`]
 /// says. A file that isn't JSON and has git's conflict markers, as
 /// [`conflict::find`] finds them, is a [`conflict::Error`], with no path,
 /// which says how to end the conflict. Go: Peek.
 pub fn peek(data: &[u8]) -> Result<Head, jenny::Error> {
-    let f: PeekFormat = match serde_json::from_slice(data) {
+    let f: PeekVersion = match serde_json::from_slice(data) {
         Ok(f) => f,
         Err(err) => {
             if let Some(offset) = conflict::find(data) {
@@ -1406,13 +1406,13 @@ pub fn peek(data: &[u8]) -> Result<Head, jenny::Error> {
             return Err(not_a_registry(err));
         }
     };
-    if f.format < 1 {
+    if f.version < 1 {
         return Err(jenny::Error::new(
-            "it is not a registry: it holds no format version",
+            "it is not a registry: it records no version",
         ));
     }
-    if f.format != FORMAT {
-        return Err(format_error(f.format));
+    if f.version != VERSION {
+        return Err(version_error(f.version));
     }
     let h: PeekHead = serde_json::from_slice(data).map_err(not_a_registry)?;
     let Some(corpus_root) = h.corpus_root else {
@@ -1431,15 +1431,15 @@ pub fn peek(data: &[u8]) -> Result<Head, jenny::Error> {
     })
 }
 
-/// What [`peek`] reads of a registry first, its format. Go: the anonymous
+/// What [`peek`] reads of a registry first, its version. Go: the anonymous
 /// struct of Peek's `f`.
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct PeekFormat {
-    format: i64,
+struct PeekVersion {
+    version: i64,
 }
 
-/// What [`peek`] reads of a registry of today's format. Go: the anonymous
+/// What [`peek`] reads of a registry of today's version. Go: the anonymous
 /// struct of Peek's `h`.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -1528,12 +1528,12 @@ impl From<NoRegistryError> for jenny::Error {
 
 /// Why a [`Set`] refuses a regular file in a language's directory under
 /// `testdata/hypercase/`, where each package's registry is the
-/// `registry.json` of its harness directory. `err` is the [`FormatError`]
-/// of a registry of another format, or `None` for a file that is no
+/// `registry.json` of its harness directory. `err` is the [`VersionError`]
+/// of a registry of another version, or `None` for a file that is no
 /// registry. Go: FlatError.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlatError {
-    pub err: Option<FormatError>,
+    pub err: Option<VersionError>,
 }
 
 /// Go: `*FlatError`'s Error method.
@@ -1542,7 +1542,7 @@ impl fmt::Display for FlatError {
         match &self.err {
             Some(fe) => write!(
                 f,
-                "it is a registry, of another format: {fe}, and a language's directory has only a harness directory for each package, with the package's registry, {REGISTRY_FILE}, in it"
+                "it is a registry, of another version: {fe}, and a language's directory has only a harness directory for each package, with the package's registry, {REGISTRY_FILE}, in it"
             ),
             None => write!(
                 f,
@@ -1566,12 +1566,12 @@ impl From<FlatError> for jenny::Error {
 }
 
 /// Why a regular file in a language's directory, of the bytes `data`, is
-/// no registry, as a [`FlatError`]: of another format, as [`peek`] finds
+/// no registry, as a [`FlatError`]: of another version, as [`peek`] finds
 /// it, or no registry at all. Go: flat.
 fn flat(data: &[u8]) -> jenny::Error {
     let err = peek(data)
         .err()
-        .and_then(|err| err.find::<FormatError>().cloned());
+        .and_then(|err| err.find::<VersionError>().cloned());
     FlatError { err }.into()
 }
 
@@ -1726,17 +1726,17 @@ pub enum Refusal {
     /// [`has_test_file`]. Go: a `*StaleError`.
     Stale(StaleError),
     /// [`parse`] refuses the registry, or [`peek`] gives it a
-    /// [`FormatError`], or a [`conflict::Error`], with the file's path.
+    /// [`VersionError`], or a [`conflict::Error`], with the file's path.
     Parse(jenny::Error),
 }
 
 impl Refusal {
-    /// The [`FormatError`] the refusal is, through what it wraps, if it is
-    /// one: a registry of another format. Go: errors.As with a
-    /// `*FormatError` target, of SetError's Err.
-    pub fn format_error(&self) -> Option<&FormatError> {
+    /// The [`VersionError`] the refusal is, through what it wraps, if it is
+    /// one: a registry of another version. Go: errors.As with a
+    /// `*VersionError` target, of SetError's Err.
+    pub fn version_error(&self) -> Option<&VersionError> {
         match self {
-            Refusal::Unowned(err) | Refusal::Parse(err) => err.find::<FormatError>(),
+            Refusal::Unowned(err) | Refusal::Parse(err) => err.find::<VersionError>(),
             Refusal::Stale(_) => None,
         }
     }
@@ -1954,7 +1954,7 @@ fn read_heads(fsys: &dyn Fs, in_flight: bool) -> Result<(Vec<Read>, Vec<SetError
                     });
                     continue;
                 }
-                Err(err) if err.find::<FormatError>().is_some() => {
+                Err(err) if err.find::<VersionError>().is_some() => {
                     errs.push(SetError {
                         path: rp,
                         why: Refusal::Parse(err),
@@ -2033,7 +2033,7 @@ fn roots_of(heads: &[Read]) -> Vec<RepoDir> {
 /// whose corpus root check_root refuses, is [`Refusal::Unowned`], since no
 /// update writes it. One none of whose patterns matches is
 /// [`Refusal::Stale`], which it tells, as it tells a link, before it checks
-/// the corpus root and parses the rest. One parse refuses, a [`FormatError`] among them, is
+/// the corpus root and parses the rest. One parse refuses, a [`VersionError`] among them, is
 /// [`Refusal::Parse`]. A directory or a file `fsys` can't read fails it at once
 /// with [`SetFailure::Reading`], which names it by its path from the
 /// repository's top, since then what is wrong is the tree's reading, not a

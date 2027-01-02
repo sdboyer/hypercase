@@ -127,7 +127,7 @@ func evaluateCrossCheck(cl *crossCheck, hypercases []Hypercase, own []string) ([
 		if len(c.Files) == 0 {
 			continue
 		}
-		in := archive.NewHypercaseID(c.Type, c.Archive, c.Input, archive.TestID{})
+		in := archive.NewHypercaseID(c.Corpus, c.Archive, c.Input, archive.TestID{})
 		if files[in] == nil {
 			files[in] = map[string]map[string][]byte{}
 			inputs = append(inputs, in)

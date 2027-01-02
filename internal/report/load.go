@@ -40,8 +40,8 @@ type snapshot struct {
 	links    []registry.IssueLink
 	// linkRegs holds the registries that give each link pattern, by path.
 	linkRegs map[string][]string
-	// types holds the description of each corpus type, by its directory.
-	types map[string]string
+	// formats holds the description of each format, by its directory.
+	formats map[string]string
 	// dirs are the corpus directories the registries declare.
 	dirs map[string]bool
 	// tests are the tests packages own, by name and language, which is
@@ -425,10 +425,10 @@ func unreadBase(e *unreadSet, head Rev) string {
 // refusal says why the registry at p, at rev, can't be read, for err, the
 // reason registry.ReadSet or registry.Peek gives.
 func refusal(p string, rev Rev, err error) string {
-	var fe *registry.FormatError
+	var fe *registry.VersionError
 	switch {
 	case errors.As(err, &fe):
-		return fmt.Sprintf("%s at %s has registry format %d, and this hypercase reads format %d", p, rev.Name, fe.Format, registry.Format)
+		return fmt.Sprintf("%s at %s has registry version %d, and this hypercase reads version %d", p, rev.Name, fe.Version, registry.Version)
 	case errors.As(err, new(*registry.StaleError)):
 		return fmt.Sprintf("%s at %s is a registry, and %v", p, rev.Name, err)
 	}
@@ -452,14 +452,14 @@ func unlistedBase(cmd string, e *refusedEntry, head Rev) string {
 }
 
 // unreadable is the error of a registry that can't be read, as refusal
-// says. One of a newer format than registry.Format says which
+// says. One of a newer version than registry.Version says which
 // hypercase's cmd, the command, reads it: a commit's, or, in the working
 // tree, the one its module requires. go run gives either, run as the
 // command was, where it was, with no workspace's go.work to pick another.
 func unreadable(cmd, p string, rev Rev, err error) error {
-	var fe *registry.FormatError
+	var fe *registry.VersionError
 	switch {
-	case errors.As(err, &fe) && fe.Format > registry.Format:
+	case errors.As(err, &fe) && fe.Version > registry.Version:
 		advice := fmt.Sprintf("Run the %s from %s's hypercase, which reads it: in a checkout of %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd, rev.Name, rev.Name)
 		if rev.Commit == "" {
 			advice = fmt.Sprintf("Run the %s with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd)
@@ -485,7 +485,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 		root:          loc.dir.Dir(),
 		loc:           loc,
 		linkRegs:      map[string][]string{},
-		types:         map[string]string{},
+		formats:       map[string]string{},
 		dirs:          map[string]bool{},
 		tests:         map[archive.TestID]*aTest{},
 		flaws:         map[string]string{},
@@ -527,7 +527,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 	for _, c := range d.Corpora {
 		s.dirs[c.Dir] = true
 		if len(c.Types) > 0 {
-			s.types[c.Dir] = c.Description
+			s.formats[c.Dir] = c.Description
 		}
 		s.perturbations[c.Dir] = map[archive.InputID]registry.Perturbation{}
 		for _, tr := range c.Perturbations {
@@ -875,7 +875,7 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 					inputOf(vk).gap = g.Text
 					marking = append(marking, vk)
 					if _, ok := s.perturbations[corpus][g.Perturbation]; !ok {
-						s.problem(where, fmt.Sprintf("the line names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s.", vk.in, corpus, g.Perturbation.Lang(), g.Perturbation.Name()))
+						s.problem(where, fmt.Sprintf("the line names %s, and no format of testdata/%s/ in a %s registry lists a perturbation named %s.", vk.in, corpus, g.Perturbation.Lang(), g.Perturbation.Name()))
 					}
 					continue
 				}
@@ -886,7 +886,7 @@ func (s *snapshot) addArchive(tree fs.FS, corpus, name, p string, data []byte) e
 					ck.c = inputKey{corpus: corpus, archive: name, in: g.Perturbation}
 					inputOf(ck.c)
 					if _, ok := s.perturbations[corpus][g.Perturbation]; !ok {
-						s.problem(where, fmt.Sprintf("the line names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s.", ck.c.in, corpus, g.Perturbation.Lang(), g.Perturbation.Name()))
+						s.problem(where, fmt.Sprintf("the line names %s, and no format of testdata/%s/ in a %s registry lists a perturbation named %s.", ck.c.in, corpus, g.Perturbation.Lang(), g.Perturbation.Name()))
 					}
 				}
 				if _, ok := s.test(corpus, g.Test); !ok {
@@ -1029,7 +1029,7 @@ func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
 // revmap.Product names them. Each problem names a file and a section as
 // the inputs file names them, with no language in the name, and a file of
 // the hypercase it doesn't map as revmap.Product names a product's; one an
-// inputs file names as it did before registry format 22, with a language
+// inputs file names as it did before registry version 22, with a language
 // in the name, which resolves to no file or section, has a problem that
 // says how to name it, as a hypercase a gap marks keeps such a file, which no
 // update rewrites. p is the archive's path.
@@ -1068,7 +1068,7 @@ func (s *snapshot) checkInputs(p string, ck hypercaseKey, c *hypercaseAt) {
 	}
 	sections := s.sections[archiveKey{corpus: ck.c.corpus, archive: ck.c.archive}]
 	// old holds the files the inputs file maps by their names before
-	// format 22.
+	// version 22.
 	old := map[string]bool{}
 	for _, f := range slices.Sorted(maps.Keys(c.inputs.maps)) {
 		w := c.inputs.written[f]
@@ -1076,7 +1076,7 @@ func (s *snapshot) checkInputs(p string, ck hypercaseKey, c *hypercaseAt) {
 		case files[f] != "":
 		case ok && w.Path != f && files[w.Path] != "":
 			old[w.Path] = true
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, which names the hypercase's file as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no ranges for it. %s, name the file %s.", w.Path, keptInputs, revmap.Product(archive.InputID{}, ck.test.Name(), p)))
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, which names the hypercase's file as inputs files did before registry version 22, with a language in the name, so the "+s.cmd+" shows no ranges for it. %s, name the file %s.", w.Path, keptInputs, revmap.Product(archive.InputID{}, ck.test.Name(), p)))
 		case s.leftOut[ck] && strings.HasPrefix(w.Path, productPrefix(ck.test)):
 		default:
 			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the hypercase has no such file.", w.Path))
@@ -1090,7 +1090,7 @@ func (s *snapshot) checkInputs(p string, ck hypercaseKey, c *hypercaseAt) {
 			if was := w.Ranges[i]; !named && was.Section != r.Section {
 				if _, ok := sections[was.Section]; ok {
 					if m, err := archive.ParseMember(was.Section); err == nil {
-						s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, which names its section as inputs files did before registry format 22, with a language in the name, so the "+s.cmd+" shows no lines of the range. %s, name the section %s.", f, was, keptInputs, revmap.Written(m)))
+						s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, which names its section as inputs files did before registry version 22, with a language in the name, so the "+s.cmd+" shows no lines of the range. %s, name the section %s.", f, was, keptInputs, revmap.Written(m)))
 						continue
 					}
 				}
@@ -1106,7 +1106,7 @@ func (s *snapshot) checkInputs(p string, ck hypercaseKey, c *hypercaseAt) {
 }
 
 // keptInputs starts the fix of a problem of a name an inputs file writes
-// as it did before registry format 22.
+// as it did before registry version 22.
 const keptInputs = "An update doesn't rewrite the inputs file of a hypercase a gap marks: in the inputs file"
 
 // outDir and viaDir are the directories of a hypercase's files and of its

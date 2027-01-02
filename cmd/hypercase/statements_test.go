@@ -44,8 +44,8 @@ func statementSentence(inputs string, positions bool) string {
 // registry records Positions supplied.
 func TestPageStatements(t *testing.T) {
 	t.Parallel()
-	csv := registry.Type{Dir: "csv", Description: "A CSV export.", Type: registry.TypeName{Spelling: "m.CSV", Path: "example.com/m.CSV"}}
-	sheet := registry.Type{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}
+	csv := registry.Format{Dir: "csv", Description: "A CSV export.", Type: registry.TypeName{Spelling: "m.CSV", Path: "example.com/m.CSV"}}
+	sheet := registry.Format{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}
 	type want struct{ corpus, test, pattern, sentence string }
 	var wants []want
 	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", "unsupplied/x_test.go": "package unsupplied\n", "moved/x_test.go": "package moved\n"}
@@ -72,7 +72,7 @@ func TestPageStatements(t *testing.T) {
 		}
 		reg := registry.Registry{
 			Update: mUpdate, RootPackage: supplied, Positions: supplied,
-			Types: []registry.Type{csv, sheet}, Morphisms: []registry.Morphism{morphism}, Suites: []registry.Suite{suite},
+			Formats: []registry.Format{csv, sheet}, Morphisms: []registry.Morphism{morphism}, Suites: []registry.Suite{suite},
 		}
 		dir := map[bool]string{true: ".", false: "unsupplied"}[supplied]
 		files[regPath(dir)] = regIn(".", reg)
@@ -81,7 +81,7 @@ func TestPageStatements(t *testing.T) {
 	// records Positions supplied.
 	moved := func(positions bool, outputs ...registry.Output) string {
 		return regIn(".", registry.Registry{
-			Update: mUpdate, Positions: positions, Types: []registry.Type{sheet},
+			Update: mUpdate, Positions: positions, Formats: []registry.Format{sheet},
 			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.Type, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: outputs}},
 		})
 	}

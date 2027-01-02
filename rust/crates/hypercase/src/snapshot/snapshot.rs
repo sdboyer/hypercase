@@ -12,7 +12,7 @@ use crate::archive::{
     TreeError, VariantInput, View, holds, holds_name, parse_member, reserved_for, split_input,
     valid_corpus_dir, valid_name,
 };
-use crate::decl::{CorpusType, Project, Type, new_corpus};
+use crate::decl::{Format, FormatType, Project, new_format_value};
 use crate::internal::{hooks, osfs, registry, root as introot, subtree, walk};
 use crate::root::Corpus;
 use crate::toolchain::{ROOT, TEST_COMMAND};
@@ -131,13 +131,13 @@ fn no_corpus(func: &str) -> jenny::Error {
 /// its path. `c` is as [`root::find`](crate::root::find) finds it, and its
 /// directory exists; create makes `testdata/<typ.dir>/` under it if it is
 /// missing. A registry that names `c` as its corpus root, at the top of
-/// `c`'s git repository, declares `typ.dir`, as a corpus type's directory
+/// `c`'s git repository, declares `typ.dir`, as a format's directory
 /// or the corpus of a suite over the raw input, so that its package's tests
 /// read the archive: the path a package passes to [`root`](crate::root())
 /// and the one a command passes to `root::find` are written apart, and
 /// create checks one against the other. Of `typ`, it checks the directory
 /// alone, not the Rust type: the package's tests read its input as the
-/// corpus type they register with that directory. Every update writes the
+/// format they register with that directory. Every update writes the
 /// package's registry, so create works once the package's first update has
 /// run. With no archive yet, that update fails for each suite the package
 /// registers, since the suite applies to no input, and writes the registry
@@ -177,10 +177,10 @@ fn no_corpus(func: &str) -> jenny::Error {
 /// write: until they do, the root-package check fails on the archive, and
 /// an update still writes its outputs. Nor does the new input state any
 /// flaw: an input states its flaws by hand.
-pub fn create<T: CorpusType>(
+pub fn create<T: FormatType>(
     c: &Corpus,
     project: &Project,
-    typ: &Type<T>,
+    typ: &Format<T>,
     name: &str,
     sections: &[Section],
 ) -> Result<String, jenny::Error> {
@@ -285,7 +285,7 @@ fn under(c: &Corpus, rel: &str) -> String {
 }
 
 /// Refuses a corpus root that has no registry, and a corpus directory,
-/// `dir`, that none of its registries declares, as a corpus type's
+/// `dir`, that none of its registries declares, as a format's
 /// directory or the corpus of a suite over the raw input, by
 /// [`Registry::declarations`](registry::Registry::declarations): the kinds
 /// of declaration the root-package check counts, by the same rule. A
@@ -468,7 +468,7 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
             format!("the registries declare {}", ds.join(", "))
         };
         return Err(jenny::Error::new(format!(
-            "no registry of the corpus root {} declares the directory {}, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: {have}.{from_module}\nPass the corpus type a package of the corpus root registers.",
+            "no registry of the corpus root {} declares the directory {}, as a format's directory or the corpus of a suite over the raw input, so no package's tests would read the input: {have}.{from_module}\nPass the format a package of the corpus root registers.",
             quote(c.rel()),
             dir_path(dir)
         )));
@@ -476,17 +476,17 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
     Ok(())
 }
 
-/// Refuses a corpus type's directory that no corpus type can declare, as
+/// Refuses a format's directory that no format can declare, as
 /// registration does: one reserved for corpus checks' findings or the
 /// corpus root's registries, by [`valid_corpus_dir`]. Go first
-/// refuses one the naming rule rejects, which a path is: "the corpus
-/// type's directory, %q, breaks the naming rule: %s.\nPass the corpus type
+/// refuses one the naming rule rejects, which a path is: "the format's
+/// directory, %q, breaks the naming rule: %s.\nPass the format
 /// the project registers." A [`Name`](crate::archive::Name) follows the
 /// rule.
-fn check_dir<T: CorpusType>(typ: &Type<T>) -> Result<(), jenny::Error> {
+fn check_dir<T: FormatType>(typ: &Format<T>) -> Result<(), jenny::Error> {
     if !valid_corpus_dir(typ.dir.as_str()) {
         return Err(jenny::Error::new(format!(
-            "the corpus type's directory, {}, is reserved for {}.\nPass the corpus type the project registers.",
+            "the format's directory, {}, is reserved for {}.\nPass the format the project registers.",
             typ.dir,
             reserved_for(typ.dir.as_str())
         )));
@@ -494,7 +494,7 @@ fn check_dir<T: CorpusType>(typ: &Type<T>) -> Result<(), jenny::Error> {
     Ok(())
 }
 
-/// Reads the archive at `path` back through its corpus type, `typ`: it
+/// Reads the archive at `path` back through its format, `typ`: it
 /// reads the archive as the runner does, makes the base's input view from
 /// its in/ sections as the runner does, and makes the value of the type
 /// from it. So what a project checks after load is what its tests see.
@@ -507,7 +507,7 @@ fn check_dir<T: CorpusType>(typ: &Type<T>) -> Result<(), jenny::Error> {
 /// the closed set. Each failure names the path. Load isn't given the corpus
 /// root, so it takes an archive at `testdata/<typ.dir>/<name>.txtar` under
 /// any directory, whether or not a package's corpus root is that directory.
-pub fn load<T: CorpusType>(typ: &Type<T>, path: &str) -> Result<T, jenny::Error> {
+pub fn load<T: FormatType>(typ: &Format<T>, path: &str) -> Result<T, jenny::Error> {
     check_dir(typ)?;
     let (a, abs) = read(path)?;
     let a = a.map_err(|ps| form_error(path, &ps))?;
@@ -515,11 +515,11 @@ pub fn load<T: CorpusType>(typ: &Type<T>, path: &str) -> Result<T, jenny::Error>
     let dir = jenny::fs::base(&parent);
     if dir != typ.dir.as_str() {
         return Err(jenny::Error::new(format!(
-            "{path} is in testdata/{dir}/, and the corpus type's directory is {}, so no run reads it as an input of that type.\nLoad it through the corpus type of its directory.",
+            "{path} is in testdata/{dir}/, and the format's directory is {}, so no run reads it as an input of that type.\nLoad it through the format of its directory.",
             typ.dir
         )));
     }
-    Ok(new_corpus::<T>(a.archive().view()))
+    Ok(new_format_value::<T>(a.archive().view()))
 }
 
 /// Reads the archive at `path`, as the runner reads one: a file

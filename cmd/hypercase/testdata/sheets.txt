@@ -7,8 +7,8 @@ outcome changed
     stdout.txt removed
   sheet/div evaluate/go: passed -> passed div-zero
 disappeared
-  sheet/blank format/go: skipped no formulas
   sheet/blank parse/go: passed
+  sheet/blank print/go: skipped no formulas
 bytes changed
   sheet/loop calc/go: passed; codes S201
     error.txt changed
@@ -23,7 +23,7 @@ appeared
     stdout.txt added
   sheet/ratio evaluate/go: passed
     values.txt added
-  sheet/ratio format/go: passed
-    formulas.txt added
   sheet/ratio parse/go: passed
+  sheet/ratio print/go: passed
+    formulas.txt added
   sheet/ratio resolve/go: passed

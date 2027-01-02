@@ -19,13 +19,13 @@ import (
 	"github.com/sdboyer/jenny"
 )
 
-// A perturbation is one of a registered corpus type's decl.Perturbation values.
+// A perturbation is one of a registered format's decl.Perturbation values.
 type perturbation struct {
 	name        string
 	description string
 	gives       []decl.Flaw
 	keeps       []decl.Flaw
-	goType      reflect.Type // the corpus type it is of
+	goType      reflect.Type // the format it is of
 	probe       func(view fs.FS) (string, bool)
 	generate    func(view fs.FS) (*jenny.FS, error)
 }
@@ -55,20 +55,20 @@ func (tr *perturbation) sameDeclaration(o *perturbation) bool {
 		(tr.probe == nil) == (o.probe == nil) && (tr.generate == nil) == (o.generate == nil)
 }
 
-// checkPerturbations refuses a corpus type's perturbations that break a rule of
+// checkPerturbations refuses a format's perturbations that break a rule of
 // their own, as the type is registered.
-func checkPerturbations(t *corpusType) {
+func checkPerturbations(t *format) {
 	for i, tr := range t.perturbations {
 		if !validName(tr.name) {
-			refuse(fmt.Sprintf("the corpus type %s lists a perturbation named %q, which breaks the naming rule: %s. Rename the perturbation.", t.goType, tr.name, nameRule))
+			refuse(fmt.Sprintf("the format %s lists a perturbation named %q, which breaks the naming rule: %s. Rename the perturbation.", t.goType, tr.name, nameRule))
 		}
 		for _, o := range t.perturbations[:i] {
 			if o.name == tr.name {
-				refuse(fmt.Sprintf("the corpus type %s lists two perturbations named %s. Perturbation names are unique per corpus type; rename one.", t.goType, tr.name))
+				refuse(fmt.Sprintf("the format %s lists two perturbations named %s. Perturbation names are unique per format; rename one.", t.goType, tr.name))
 			}
 		}
 		if tr.generate == nil {
-			refuse(fmt.Sprintf("the perturbation %s, of the corpus type %s, has no Jenny. Give it the jenny that makes its variant's input view from the base's.", tr.name, t.goType))
+			refuse(fmt.Sprintf("the perturbation %s, of the format %s, has no Jenny. Give it the jenny that makes its variant's input view from the base's.", tr.name, t.goType))
 		}
 		checkListed("the perturbation "+tr.name, "Gives", tr.gives)
 		checkListed("the perturbation "+tr.name, "Keeps", tr.keeps)
@@ -82,8 +82,8 @@ func checkPerturbations(t *corpusType) {
 	}
 }
 
-// ownPerturbation registers a perturbation the package owns. Whether a corpus
-// type the package registers lists it waits until initialization is over.
+// ownPerturbation registers a perturbation the package owns. Whether a format
+// the package registers lists it waits until initialization is over.
 func (r *registrations) ownPerturbation(tr *perturbation) {
 	for _, o := range r.ownedPerturbations {
 		if o.goType == tr.goType && o.name == tr.name {
@@ -95,7 +95,7 @@ func (r *registrations) ownPerturbation(tr *perturbation) {
 
 // checkPerturbationRelations checks what relates a perturbation to the rest of
 // the registrations, once initialization is over: each perturbation the
-// package owns is one a corpus type it registers lists, and each flaw
+// package owns is one a format it registers lists, and each flaw
 // a perturbation gives or keeps is registered. It records which of the
 // types' perturbations the package owns.
 func (r *runner) checkPerturbationRelations(t *testing.T, owned []*perturbation) bool {
@@ -103,32 +103,32 @@ func (r *runner) checkPerturbationRelations(t *testing.T, owned []*perturbation)
 	ok := true
 	r.owned = map[*perturbation]bool{}
 	for _, o := range owned {
-		var ct *corpusType
-		for _, c := range r.types {
+		var ct *format
+		for _, c := range r.formats {
 			if c.goType == o.goType {
 				ct = c
 			}
 		}
 		if ct == nil {
-			t.Errorf("the package owns the perturbation %s, of the corpus type %s, and registers no such corpus type.\nRegister the corpus type, which lists the perturbation in its Perturbations.", o.name, o.goType)
+			t.Errorf("the package owns the perturbation %s, of the format %s, and registers no such format.\nRegister the format, which lists the perturbation in its Perturbations.", o.name, o.goType)
 			ok = false
 			continue
 		}
 		i := slices.IndexFunc(ct.perturbations, func(tr *perturbation) bool { return tr.name == o.name })
 		switch {
 		case i < 0:
-			t.Errorf("the package owns the perturbation %s, and the corpus type %s lists no perturbation of that name.\nList the perturbation in the type's Perturbations, or remove it from hypercase.Own.", o.name, ct.goType)
+			t.Errorf("the package owns the perturbation %s, and the format %s lists no perturbation of that name.\nList the perturbation in the format's Perturbations, or remove it from hypercase.Own.", o.name, ct.goType)
 			ok = false
 		case !ct.perturbations[i].sameDeclaration(o):
-			t.Errorf("the package owns a perturbation named %s that differs from the one the corpus type %s lists.\nOwn the declaration the type lists: declare the perturbation once, and use that declaration in both places.", o.name, ct.goType)
+			t.Errorf("the package owns a perturbation named %s that differs from the one the format %s lists.\nOwn the declaration the format lists: declare the perturbation once, and use that declaration in both places.", o.name, ct.goType)
 			ok = false
 		default:
 			r.owned[ct.perturbations[i]] = true
 		}
 	}
-	for _, ct := range r.types {
+	for _, ct := range r.formats {
 		for _, tr := range ct.perturbations {
-			what := fmt.Sprintf("the perturbation %s, of the corpus type %s,", tr.name, ct.goType)
+			what := fmt.Sprintf("the perturbation %s, of the format %s,", tr.name, ct.goType)
 			ok = checkRegistered(t, what, "gives", tr.name+"'s Gives", tr.gives) && ok
 			ok = checkRegistered(t, what, "keeps", tr.name+"'s Keeps", tr.keeps) && ok
 		}
@@ -186,7 +186,7 @@ func (v *plannedVariant) runs() bool {
 }
 
 // planVariants plans an archive's variants: its hand-written ones, in the
-// order written, then one per perturbation of its corpus type, by name. Each
+// order written, then one per perturbation of its format, by name. Each
 // perturbation runs here, on the base's input view, since whether its variant
 // has hypercases sets the count of each suite's hypercases, which doesn't depend on
 // -run. It makes the view if a perturbation runs, and drops it once the

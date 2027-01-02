@@ -94,7 +94,7 @@ $ edit testdata/hypercase/go/_top/recipes/soup.hypercase/out/parse/outcome  # th
 $ go test  # strip-a
     testdata/hypercase/go/_top/export/prices.hypercase/via/gone/ is left by an update, and no update of the package writes it any longer: the package owns no file morphism gone over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/_top/recipes/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of testdata/recipes/.
+    testdata/hypercase/go/_top/recipes/ is left by an update, and no update of the package writes it any longer: the package registers no format of testdata/recipes/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     what ran, in order:
         import ran
@@ -138,7 +138,7 @@ FAIL
 $ go test ./b  # strip-b
     testdata/hypercase/go/b/export/prices.hypercase/out/nutrition/ is left by an update, and no update of the package writes it any longer: the package owns no test nutrition over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
-    testdata/hypercase/go/b/export/prices.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of testdata/export/ lists no perturbation gone.
+    testdata/hypercase/go/b/export/prices.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the format of testdata/export/ lists no perturbation gone.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.
     testdata/hypercase/go/b/export/prices.hypercase/variant/doubled/out/nutrition/ is left by an update, and no update of the package writes it any longer: the package owns no test nutrition over testdata/export/.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it.

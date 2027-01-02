@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use hypercase::archive::Name;
-use hypercase::decl::{CorpusType, Perturbation};
+use hypercase::decl::{FormatType, Perturbation};
 use jenny::Files;
 
 use crate::circular;

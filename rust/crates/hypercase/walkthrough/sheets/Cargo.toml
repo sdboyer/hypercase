@@ -2,7 +2,7 @@
 # Its domain crate, sheet, and its command, calc, know nothing of hypercase.
 # Each Go package of the toy is a package here, at the same path: one per
 # step of the walkthrough, under stepNN/, and from step 5 the step's cli/
-# and format/, each named for its path, as step05-cli. A step's
+# and print/, each named for its path, as step05-cli. A step's
 # sheetcorpus/, the declarations its packages share, is the library of the
 # step's package, whose sources are at that path. The tutorial's packages
 # are tutorial/, the project its steps share, and one per step of the
@@ -19,28 +19,28 @@ members = [
     "step04",
     "step05",
     "step05/cli",
-    "step05/format",
+    "step05/print",
     "step06",
     "step06/cli",
-    "step06/format",
+    "step06/print",
     "step07",
     "step07/cli",
-    "step07/format",
+    "step07/print",
     "step08",
     "step08/cli",
-    "step08/format",
+    "step08/print",
     "step09",
     "step09/cli",
-    "step09/format",
+    "step09/print",
     "step10",
     "step10/cli",
-    "step10/format",
+    "step10/print",
     "step11",
     "step11/cli",
-    "step11/format",
+    "step11/print",
     "step12",
     "step12/cli",
-    "step12/format",
+    "step12/print",
     "tutorial",
     "tutorial/step01",
     "tutorial/step02",

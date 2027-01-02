@@ -87,7 +87,7 @@ impl RevTree {
 /// of the hypercases as the report ranks them, of the corpus checks' findings as
 /// the report gives them, and of what the report ranks no hypercase on. It reads
 /// every registry of the corpus root before it reads anything else, and
-/// refuses one of a format it doesn't read at the revision shown. At the
+/// refuses one of a version it doesn't read at the revision shown. At the
 /// base, it reads nothing else, and the model has no changes, and a problem
 /// that says why, as a report says it. So it is for a corpus's directory
 /// with an entry that is no input, as
@@ -287,7 +287,7 @@ pub(super) fn new_model(s: &Snapshot, links: &Linker) -> view::Model {
             ..view::Rev::default()
         },
         root: utf8::to_string(&s.root),
-        format: d.regs.iter().map(|g| g.registry.format).fold(0, i64::max),
+        registry_version: d.regs.iter().map(|g| g.registry.version).fold(0, i64::max),
         ..view::Model::default()
     };
     for p in &s.problems {
@@ -372,7 +372,7 @@ fn view_packages(
         let mut p = view::Package {
             dir: pkg.clone(),
             registry: g.path(),
-            format: g.registry.format,
+            registry_version: g.registry.version,
             root_package: g.registry.root_package,
             codes: g.registry.codes,
             positions: g.registry.positions,
@@ -902,14 +902,14 @@ fn view_types(
         );
     }
     for c in &d.corpora {
-        let Some(n) = d.corpus_type(c) else {
+        let Some(n) = d.format_type(c) else {
             continue;
         };
         let t = types.get_mut(&n.id).expect("a node of the registries");
         // A type of more than one directory is the first's.
         if t.corpus.is_empty() {
             t.corpus = c.dir.clone();
-            t.description = text(s.types.get(&c.dir).map_or(b"", |d| d.as_bytes()));
+            t.description = text(s.formats.get(&c.dir).map_or(b"", |d| d.as_bytes()));
         }
         for p in s.pkg_dirs(&c.packages) {
             if !t.packages.contains(&p) {
@@ -975,7 +975,7 @@ fn view_corpora(
             owners.insert((&c.dir, &tr.id), s.loc.at(tr.owner.package.dir()));
         }
     }
-    // type_of is each corpus's type node: its corpus type, not the raw input
+    // type_of is each corpus's type node: its format's, not the raw input
     // view a suite over it alone consumes; where registries give a corpus
     // two types, the first by ID.
     let mut type_of: BTreeMap<&str, &str> = BTreeMap::new();
@@ -1004,7 +1004,7 @@ fn view_corpora(
                 .copied()
                 .unwrap_or_default()
                 .to_owned(),
-            description: text(s.types.get(&dir).map_or(b"", |d| d.as_bytes())),
+            description: text(s.formats.get(&dir).map_or(b"", |d| d.as_bytes())),
             variant_pairs: pairs.get(&dir).cloned().unwrap_or_default(),
             ..view::Corpus::default()
         };

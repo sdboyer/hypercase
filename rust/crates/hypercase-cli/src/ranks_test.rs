@@ -14,7 +14,7 @@ use crate::main_test::{
     WORKSPACE_MANIFEST, cases, consuming, m_sheet, m_update, mapped, module, module_registry, ok,
     reg_in, reg_path, revisions, type_name, with_tests, write,
 };
-use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
+use crate::page_test::{holds, lacks, perturbation, registry_format, section};
 
 const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
 const NO_HYPERCASE: &str = "testdata/sheet/x.txtar, out/calc/: the archive commits files and no outcome file. A hypercase exists where its outcome file does, so the report shows no hypercase here.";
@@ -42,13 +42,13 @@ fn test_ranks() {
 }
 
 /// A workspace as [`module`] makes one, whose registry gives
-/// testdata/sheet/ a corpus type, with the perturbations doubled and t
+/// testdata/sheet/ a format, with the perturbations doubled and t
 /// that the rank cases' variants are of, owned, so the package's update
 /// writes their variants' inputs. Go: rankModule.
 pub(crate) fn rank_module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     let mut files = module(archives);
     let mut reg = module_registry();
-    reg.types = vec![corpus_type(
+    reg.formats = vec![registry_format(
         "sheet",
         "A sheet.",
         m_sheet(),
@@ -276,13 +276,13 @@ pub(crate) fn product_module(archives: &[(&str, &str)]) -> BTreeMap<String, Stri
 /// the suite calc, which runs on sheets, the CSVs' among them. Go:
 /// productRegistry.
 pub(crate) fn product_registry() -> Registry {
-    let csv = corpus_type(
+    let csv = registry_format(
         "csv",
         "A CSV export.",
         type_name("m.CSV", "example.com/m.CSV"),
         Vec::new(),
     );
-    let sheet = corpus_type("sheet", "A sheet.", m_sheet(), Vec::new());
+    let sheet = registry_format("sheet", "A sheet.", m_sheet(), Vec::new());
     let output = |pattern: &str, description: &str, inputs: &str| Output {
         pattern: pattern.to_owned(),
         description: description.to_owned(),
@@ -325,7 +325,7 @@ pub(crate) fn product_registry() -> Registry {
             probe: Some(false),
             ..Suite::default()
         }],
-        types: vec![csv, sheet],
+        formats: vec![csv, sheet],
         ..Registry::default()
     }
 }
@@ -508,10 +508,10 @@ fn test_products() {
         let name = tt.name.to_owned();
         let f: Box<dyn FnOnce()> = Box::new(move || {
             let g = Repo::new();
-            // csv's corpus type lists the perturbation t, owned, which a
+            // csv's format lists the perturbation t, owned, which a
             // hypercase's variant is of.
             let mut reg = product_registry();
-            reg.types[0].perturbations = vec![perturbation("t", "Changes the CSV.", &[], &[])];
+            reg.formats[0].perturbations = vec![perturbation("t", "Changes the CSV.", &[], &[])];
             let revs = [&tt.a, &tt.b].map(|x| {
                 let mut files = product_module(&[("x", x)]);
                 files.insert(reg_path("."), reg_in(".", &reg));
@@ -547,7 +547,7 @@ fn test_products() {
 #[test]
 fn test_products_owner_moved() {
     const X: &str = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n";
-    // b registers csv's corpus type and owns no morphism: it owned import
+    // b registers csv's format and owns no morphism: it owned import
     // before the root package took it.
     let mut other = product_registry();
     other.root_package = false;

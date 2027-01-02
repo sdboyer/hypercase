@@ -5,7 +5,7 @@
 
 use hypercase::{root, root_package};
 
-use super::{Registered, echo, project, script_type};
+use super::{Registered, echo, project, script_format};
 use crate::{own, register};
 
 /// The layout tests' declaration sets: echo over the workspace-root corpus,
@@ -15,17 +15,17 @@ use crate::{own, register};
 /// layoutRegistrations.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("layout-echo", || {
-        register![project(), script_type(), own![echo()]]
+        register![project(), script_format(), own![echo()]]
     }),
     ("layout-deep", || {
-        register![project(), root("x/other"), script_type(), own![echo()]]
+        register![project(), root("x/other"), script_format(), own![echo()]]
     }),
     ("layout-nested", || {
         register![
             project(),
             root("sub"),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo()]
         ]
     }),
@@ -34,7 +34,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root("gone"),
             root_package(),
-            script_type(),
+            script_format(),
             own![echo()]
         ]
     }),

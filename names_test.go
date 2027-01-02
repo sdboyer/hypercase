@@ -21,7 +21,7 @@ import (
 // literal.
 type NameLists struct{ fs.FS }
 
-var nameListsType = decl.Type[NameLists]{
+var nameListsFormat = decl.Format[NameLists]{
 	Dir:         "names",
 	Description: "Lists of the names an archive's parts have, under in/names/, one name a line, each a Go string literal: sections, the names of sections; inputs, the names of inputs within an archive; tests, the tests a hypercase names, each a test's name and a language; and addresses, the addresses of hypercases.",
 }

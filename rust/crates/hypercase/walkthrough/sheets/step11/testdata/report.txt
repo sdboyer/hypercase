@@ -10,9 +10,9 @@ disappeared
   sheet/blank calc/rust: passed; codes S101; reads malformed
     error.txt removed
   sheet/blank evaluate/rust: stopped parse
-  sheet/blank format/rust: stopped parse
   sheet/blank parse/rust: passed; codes S101; reads malformed
     error.txt removed
+  sheet/blank print/rust: stopped parse
   sheet/blank resolve/rust: stopped parse
 bytes changed
   csv/wrapped calc/rust: passed; codes S101; reads malformed
@@ -43,12 +43,12 @@ ranges changed
     error.txt ranges changed
       - in/sheet/A1:1-1
       + variant/cycle/in/sheet/A1:1-1
-  sheet/twice/variant/cycle format/rust: passed
-    formulas.txt ranges changed
-      - in/sheet/A1
-      + variant/cycle/in/sheet/A1
   sheet/twice/variant/cycle parse/rust: passed
     parsed.txt ranges changed
+      - in/sheet/A1
+      + variant/cycle/in/sheet/A1
+  sheet/twice/variant/cycle print/rust: passed
+    formulas.txt ranges changed
       - in/sheet/A1
       + variant/cycle/in/sheet/A1
   sheet/twice/variant/cycle resolve/rust: passed; codes S201; reads circular
@@ -59,7 +59,7 @@ appeared
   sheet/empty calc/rust: passed; codes S101; reads malformed
     error.txt added
   sheet/empty evaluate/rust: stopped parse
-  sheet/empty format/rust: stopped parse
   sheet/empty parse/rust: passed; codes S101; reads malformed
     error.txt added
+  sheet/empty print/rust: stopped parse
   sheet/empty resolve/rust: stopped parse

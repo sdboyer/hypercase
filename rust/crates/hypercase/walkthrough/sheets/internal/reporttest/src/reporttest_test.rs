@@ -153,7 +153,7 @@ fn test_git_init() {
     let got = git(repo, &["rev-parse", "--show-object-format"]);
     assert!(
         got == "sha1\n",
-        "the repository's object format is {}, not sha1",
+        "the repository's object print is {}, not sha1",
         quote_bytes(got.trim().as_bytes())
     );
 }
@@ -357,7 +357,7 @@ fn test_notes() {
     let records = [
         message(
             &[],
-            "the registry differs:\n  {\n-   \"format\": 14,\nRun the update.",
+            "the registry differs:\n  {\n-   \"version\": 14,\nRun the update.",
         ),
         message(
             &["sheet", "fine"],
@@ -371,8 +371,8 @@ fn test_notes() {
         ),
         message(&["sheet", "loop", "evaluate"], "a second message"),
         result(&["sheet", "loop", "evaluate"], fail),
-        message(&["sheet", "loop", "format"], "a message of a skip"),
-        result(&["sheet", "loop", "format"], Status::Skip),
+        message(&["sheet", "loop", "print"], "a message of a skip"),
+        result(&["sheet", "loop", "print"], Status::Skip),
         message(
             &["sheet", "loop", "parse"],
             "a message of a hypercase that passed",
@@ -394,7 +394,7 @@ fn test_notes() {
             text: "hypercase: a refusal".to_owned(),
         },
     ];
-    let want = "the registry differs:\n      {\n    -   \"format\": 14,\n    Run the update.\nsheet/loop: A loop.\n    evaluate: Evaluates.\n    - A1 -> A1: cycle\na second message\na message with an empty line\n\n    after it\n";
+    let want = "the registry differs:\n      {\n    -   \"version\": 14,\n    Run the update.\nsheet/loop: A loop.\n    evaluate: Evaluates.\n    - A1 -> A1: cycle\na second message\na message with an empty line\n\n    after it\n";
     let got = notes(&stream(&records)).unwrap_or_else(|err| panic!("{err}"));
     assert!(
         got == want.as_bytes(),

@@ -159,7 +159,7 @@ func TestRootCheckMorphismUsedUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
 	s.edit("testdata/script/x.txtar", "remove the outcomes of the root package's morphisms, which it owns no longer", drop("out/"))
-	// The root package registers no corpus type, and b uses parse, which
+	// The root package registers no format, and b uses parse, which
 	// no package owns.
 	s.passes(s.update("root-only"))
 	s.passes(s.run("b", "ladder-b", true))
@@ -275,24 +275,24 @@ func TestRootCheckMorphismSuiteNameMany(t *testing.T) {
 	s.done()
 }
 
-// TestRootCheckCorpusTypes: two corpus types of one directory under one
+// TestRootCheckFormats: two formats of one directory under one
 // corpus root are registries that disagree, which fails the run. Once the
 // package of one loses its tests, the run refuses its registry, and says
 // nothing of the types. Under two roots, neither refuses: once b runs over
 // the corpus root other, its update rewrites its one registry to name
 // other, and leaves none that names the module-root corpus, so the
 // disagreement ends.
-func TestRootCheckCorpusTypes(t *testing.T) {
+func TestRootCheckFormats(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
 	s.passes(s.update("ladder-a"))
 	s.passes(s.run("b", "ladder-b-grid", true))
-	twoTypes := disagree("the corpus directory script has two different corpus types:\n  . in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in go: hypercase_test.Grid (github.com/sdboyer/hypercase_test.Grid): \"A grid, in the script directory.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)
-	s.fails(s.normal("ladder-a"), twoTypes)
+	twoFormats := disagree("the corpus directory script has two different formats:\n  . in go: hypercase_test.Script (github.com/sdboyer/hypercase_test.Script): \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b in go: hypercase_test.Grid (github.com/sdboyer/hypercase_test.Grid): \"A grid, in the script directory.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)
+	s.fails(s.normal("ladder-a"), twoFormats)
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	r := s.normal("ladder-a")
 	s.fails(r, untestedRefusal("testdata/hypercase/go/b/registry.json"))
-	s.lacks(r, "two different corpus types")
+	s.lacks(r, "two different formats")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "restore b's tests")
 	if err := os.Mkdir(s.path("other"), 0o755); err != nil {
 		t.Fatal(err)
@@ -301,6 +301,6 @@ func TestRootCheckCorpusTypes(t *testing.T) {
 	s.run("b", "ladder-b-grid-other", true)
 	s.namesRoot("testdata/hypercase/go/b/registry.json", "other")
 	s.noneMatch("/go/b/script/x.hypercase/", "b runs over no archive x now")
-	s.lacks(s.normal("ladder-a"), "two different corpus types")
+	s.lacks(s.normal("ladder-a"), "two different formats")
 	s.done()
 }

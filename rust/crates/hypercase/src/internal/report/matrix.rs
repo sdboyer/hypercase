@@ -12,7 +12,7 @@ use crate::archive::TestId;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Matrix {
     pub corpus: String,
-    /// Its corpus type's description, or empty.
+    /// Its format's description, or empty.
     pub description: Text,
     /// By name.
     pub tests: Vec<Test>,
@@ -134,7 +134,7 @@ pub(super) fn matrices(
     let mut out = Vec::new();
     for corpus in b.corpora().iter().cloned() {
         let mut m = Matrix {
-            description: links.text(b.types.get(&corpus).map_or(b"", |d| d.as_bytes())),
+            description: links.text(b.formats.get(&corpus).map_or(b"", |d| d.as_bytes())),
             corpus,
             tests: Vec::new(),
             rows: Vec::new(),

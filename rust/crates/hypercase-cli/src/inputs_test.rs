@@ -79,8 +79,8 @@ pub(crate) fn file_map(path: &str, ranges: Vec<Range>) -> File {
 #[test]
 fn test_input_lines() {
     let mut reg = product_registry();
-    reg.types[0].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
-    reg.types[1].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
+    reg.formats[0].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
+    reg.formats[1].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
     const W4: &str = "-- in/sheet/A1 --\nw\nx\ny\nz\n";
     let out = |data: &'static str| [("stdout.txt", data)];
     let std = |rs: Vec<Range>| file_map("stdout.txt", rs);
@@ -648,7 +648,7 @@ fn test_inputs_output_under_via() {
 
 /// Go: TestInputsNamedTwoWays. A product with a top-level directory named
 /// as a language, go/, has files whose names an inputs file writes as
-/// names of other files of the product were written before registry format
+/// names of other files of the product were written before registry version
 /// 22: via/import/go/sheet/A1 names go/sheet/A1 now, and named sheet/A1
 /// then. The report reads such a name only as it is written now, as a file
 /// of the hypercase and as a range's section alike, and finds no problem in it.
@@ -717,7 +717,7 @@ fn test_inputs_named_two_ways() {
 /// Go: TestInputsNamedTwoWaysPastEnd. A range into a product with a
 /// top-level directory named as a language, go/, whose section is written
 /// as the name of another of the product's files was written before
-/// registry format 22, and which runs past the end of the section it names
+/// registry version 22, and which runs past the end of the section it names
 /// now, is a range past a section's end, as any other is: its problem says
 /// so, and not that the inputs file names the section as it did before.
 #[test]
@@ -774,7 +774,7 @@ fn test_inputs_named_two_ways_past_end() {
 }
 
 /// Go: TestInputsNamedWithLanguage. A hypercase a gap marks keeps its inputs
-/// file, as no update rewrites it, and one written before registry format
+/// file, as no update rewrites it, and one written before registry version
 /// 22 names sections with a language in the name: a file of the hypercase's own
 /// product, a range into a product, in the base and in a perturbation's
 /// variant, and a range into a perturbation's variant's own inputs. Each
@@ -783,8 +783,8 @@ fn test_inputs_named_two_ways_past_end() {
 #[test]
 fn test_inputs_named_with_language() {
     let mut reg = product_registry();
-    reg.types[0].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
-    reg.types[1].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
+    reg.formats[0].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
+    reg.formats[1].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
     let out = [("stdout.txt", "4\n")];
     let std = |section: &str| file_map("stdout.txt", vec![lines(section, 0, 0)]);
     let arc = format!(
@@ -831,10 +831,10 @@ fn test_inputs_named_with_language() {
     const FIX: &str = " An update doesn't rewrite the inputs file of a hypercase a gap marks: in the inputs file, name the ";
     const X: &str = "    testdata/csv/x.txtar, ";
     let problems = format!(
-        "{X}out/import/inputs: the inputs file maps via/import/go/sheet/A1, which names the hypercase's file as inputs files did before registry format 22, with a language in the name, so the report shows no ranges for it.{FIX}file via/import/sheet/A1.\n\
-         {X}out/calc/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section via/import/sheet/A1.\n\
-         {X}perturbation/t/out/import/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/in/csv/data.\n\
-         {X}perturbation/t/out/calc/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry format 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/via/import/sheet/A1.\n"
+        "{X}out/import/inputs: the inputs file maps via/import/go/sheet/A1, which names the hypercase's file as inputs files did before registry version 22, with a language in the name, so the report shows no ranges for it.{FIX}file via/import/sheet/A1.\n\
+         {X}out/calc/inputs: the inputs file maps stdout.txt to via/import/go/sheet/A1, which names its section as inputs files did before registry version 22, with a language in the name, so the report shows no lines of the range.{FIX}section via/import/sheet/A1.\n\
+         {X}perturbation/t/out/import/inputs: the inputs file maps via/import/go/sheet/A1 to perturbation/t/go/in/csv/data:1-1, which names its section as inputs files did before registry version 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/in/csv/data.\n\
+         {X}perturbation/t/out/calc/inputs: the inputs file maps stdout.txt to perturbation/t/go/via/import/go/sheet/A1, which names its section as inputs files did before registry version 22, with a language in the name, so the report shows no lines of the range.{FIX}section perturbation/t/via/import/sheet/A1.\n"
     );
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     let want = format!(

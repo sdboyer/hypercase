@@ -27,7 +27,7 @@ func init() {
 		hypercase.Root("."),
 		sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling,
 		sheetcorpus.Unterminated, sheetcorpus.StrayQuote, sheetcorpus.OutOfRange,
-		sheetcorpus.SheetType, sheetcorpus.CSVType,
+		sheetcorpus.SheetFormat, sheetcorpus.CSVFormat,
 		hypercase.Own(sheetcorpus.Import),
 		hypercase.Own(sheetcorpus.Looped, sheetcorpus.Renamed),
 	)

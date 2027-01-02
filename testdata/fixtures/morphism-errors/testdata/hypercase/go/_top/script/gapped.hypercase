@@ -6,9 +6,6 @@ passed
 == out/evaluate/outcome 14 ==
 stopped parse
 
-== out/format/outcome 14 ==
-stopped parse
-
 == out/parse/error.txt 21 ==
 A1: wrongly an error
 
@@ -20,6 +17,9 @@ error.txt
 
 == out/parse/outcome 7 ==
 failed
+
+== out/print/outcome 14 ==
+stopped parse
 
 == out/resolve/outcome 14 ==
 stopped parse

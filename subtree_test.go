@@ -46,26 +46,26 @@ var subtreeRegistrations = map[string]func(){
 	// merge-do, merge-alt and merge-other are one package at three
 	// revisions of its code: echo follows the input's do/, alt/ or other/
 	// tree, so the same input gives each its own outputs.
-	"merge-do":    func() { hypercase.Register(project, rootPkg, scriptType, own(echo)) },
-	"merge-alt":   func() { hypercase.Register(project, rootPkg, scriptType, own(steered[Script]("echo", "alt"))) },
-	"merge-other": func() { hypercase.Register(project, rootPkg, scriptType, own(steered[Script]("echo", "other"))) },
+	"merge-do":    func() { hypercase.Register(project, rootPkg, scriptFormat, own(echo)) },
+	"merge-alt":   func() { hypercase.Register(project, rootPkg, scriptFormat, own(steered[Script]("echo", "alt"))) },
+	"merge-other": func() { hypercase.Register(project, rootPkg, scriptFormat, own(steered[Script]("echo", "other"))) },
 
-	// type-only registers the corpus type of testdata/script/, as echo
+	// type-only registers the format of testdata/script/, as echo
 	// does, and no test over it.
-	"type-only": func() { hypercase.Register(project, rootPkg, scriptType) },
+	"type-only": func() { hypercase.Register(project, rootPkg, scriptFormat) },
 
 	// The fixture strip's packages, with a test, a check or an owner
 	// changed.
-	"strip-b-nolist":  func() { stripB(exportType, own(evaluate, louder, exportCheck)) },
-	"strip-b-nocheck": func() { stripB(exportType, own(evaluate, list, louder)) },
-	"strip-a-list":    func() { chain(project, exportType, own(importMorphism, parse, resolve, hypercasesCheck, list)) },
+	"strip-b-nolist":  func() { stripB(exportFormat, own(evaluate, louder, exportCheck)) },
+	"strip-b-nocheck": func() { stripB(exportFormat, own(evaluate, list, louder)) },
+	"strip-a-list":    func() { chain(project, exportFormat, own(importMorphism, parse, resolve, hypercasesCheck, list)) },
 
 	// The fixture strip's packages, each running its inputs at once.
 	"strip-a-concurrent": func() {
-		chain(project, hypercase.ConcurrentInputs(), exportType, own(importMorphism, parse, resolve, hypercasesCheck))
+		chain(project, hypercase.ConcurrentInputs(), exportFormat, own(importMorphism, parse, resolve, hypercasesCheck))
 	},
 	"strip-b-concurrent": func() {
-		hypercase.Register(append([]any{project, hypercase.ConcurrentInputs(), scriptType, exportType, hypercase.Use(importMorphism, parse, resolve), own(evaluate, list, louder, exportCheck)}, chainFlaws...)...)
+		hypercase.Register(append([]any{project, hypercase.ConcurrentInputs(), scriptFormat, exportFormat, hypercase.Use(importMorphism, parse, resolve), own(evaluate, list, louder, exportCheck)}, chainFlaws...)...)
 	},
 }
 
@@ -835,18 +835,18 @@ func TestStaleUnderCorpusRoot(t *testing.T) {
 	s.passes(s.update("corp-a"))
 	s.remove("corp/testdata/script/again.txtar", "delete the second archive")
 	s.write(a+"script/twice.hypercase/out/gone/outcome", []byte("passed\n"), "a dropped test's outcome")
-	s.write(a+"script/twice.hypercase/perturbation/gone/out/echo/outcome", []byte("passed\n"), "the outcome of a perturbation no corpus type lists")
+	s.write(a+"script/twice.hypercase/perturbation/gone/out/echo/outcome", []byte("passed\n"), "the outcome of a perturbation no format lists")
 	s.write(a+"grid/x.hypercase/out/echo/outcome", []byte("passed\n"), "the outcome of a corpus no type is of")
 	update := "\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to delete it."
 	s.fails(s.normal("corp-a"),
 		a+"script/again.hypercase is left by an update, and no update of the package writes it any longer: corp/testdata/script/again.txtar is gone."+update,
 		a+"script/twice.hypercase/out/gone/ is left by an update, and no update of the package writes it any longer: the package owns no test gone over corp/testdata/script/."+update,
-		a+"script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the corpus type of corp/testdata/script/ lists no perturbation gone."+update,
-		a+"grid/ is left by an update, and no update of the package writes it any longer: the package registers no corpus type of corp/testdata/grid/."+update)
+		a+"script/twice.hypercase/perturbation/gone/ is left by an update, and no update of the package writes it any longer: the format of corp/testdata/script/ lists no perturbation gone."+update,
+		a+"grid/ is left by an update, and no update of the package writes it any longer: the package registers no format of corp/testdata/grid/."+update)
 	s.passes(s.update("corp-a"))
 	s.noneMatch("/script/again.hypercase/", "the update deletes the files of an archive that is gone")
 	s.noneMatch("/out/gone/", "the update deletes a dropped test's files")
-	s.noneMatch("/perturbation/gone/", "the update deletes the files of a perturbation no corpus type lists")
+	s.noneMatch("/perturbation/gone/", "the update deletes the files of a perturbation no format lists")
 	s.noneMatch("/grid/", "the update deletes the files of a corpus no type is of")
 	s.passes(s.normal("corp-a"))
 	s.done()

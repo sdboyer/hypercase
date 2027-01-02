@@ -63,7 +63,7 @@ func TestHighlight(t *testing.T) {
 		name, data string
 		token      string // a token's span, which only a lexer for the file's language gives
 	}{
-		{"out/format/go/sheet.go", "package sheet\n", `<span class="kn">package</span>`},
+		{"out/print/go/sheet.go", "package sheet\n", `<span class="kn">package</span>`},
 		{"in/sheet/schema.cue", "package sheet\n\nA1: 1\n", `<span class="k">package</span>`},
 		{"out/calc/go/values.json", "{\"A1\": 1}\n", `<span class="nt">&#34;A1&#34;</span>`},
 		{"in/sheet/style.yaml", "A1: bold\n", `<span class="nt">A1</span>`},
@@ -103,12 +103,12 @@ func TestHighlight(t *testing.T) {
 // mark.
 func TestLines(t *testing.T) {
 	for _, tt := range []struct{ name, data string }{
-		{"out/format/go/sheet.go", "package sheet\n\n/* a\nb */\nvar s = `x\ny`\n"},
+		{"out/print/go/sheet.go", "package sheet\n\n/* a\nb */\nvar s = `x\ny`\n"},
 		{"in/sheet/schema.cue", "package sheet\n\nA1: 1\n"},
 		{"out/calc/go/values.json", "{\"A1\": 1}"},
 		{"in/sheet/style.yaml", "A1: bold\r\nB1: <i>\r\n"},
 		{"in/csv/sheet.csv", "4,6,=A1+B1\n\"tea, green\",2\n"},
-		{"out/format/go/nul.go", "package x\x00\n// a\rb\n"},
+		{"out/print/go/nul.go", "package x\x00\n// a\rb\n"},
 		{"in/sheet/A1", "a <b> & c\n\n"},
 		{"in/sheet/B1", "\n"},
 	} {
@@ -149,7 +149,7 @@ func TestLines(t *testing.T) {
 			}
 		}
 	}
-	if lines, plain, err := linesOf("out/format/go/empty.go", "", 0); lines != nil || plain != "" || err != nil {
+	if lines, plain, err := linesOf("out/print/go/empty.go", "", 0); lines != nil || plain != "" || err != nil {
 		t.Errorf("an empty file: %q, %q, %v, want no lines", lines, plain, err)
 	}
 }
@@ -166,7 +166,7 @@ func TestHighlightCR(t *testing.T) {
 		"out/calc/go/values.json": "{\"A1\": 1,\r\n \"B1\": 2}\r\n",
 		"in/doc/README.md":        "# T\n\n```go\npackage x\rvar y = 1\r\n```\nafter\n",
 		"in/ui/App.svelte":        "<script lang=\"ts\">\r\nlet a = 1;\r</script>\n",
-		"out/format/go/sheet.go":  "package sheet\r\n\r\n",
+		"out/print/go/sheet.go":   "package sheet\r\n\r\n",
 	} {
 		got, err := highlighted(name, data)
 		if err != nil {

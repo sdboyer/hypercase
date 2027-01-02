@@ -1,7 +1,7 @@
 == out/evaluate/outcome 14 ==
 stopped parse
 
-== out/format/outcome 14 ==
+== out/print/outcome 14 ==
 stopped parse
 
 == out/resolve/outcome 14 ==

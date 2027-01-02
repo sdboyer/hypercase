@@ -94,7 +94,7 @@ var hypercasesCheck = hypercase.Check{
 	Run: func(hypercases []hypercase.Hypercase) ([]string, error) {
 		var out []string
 		for _, c := range hypercases {
-			name := c.Type + "/" + c.Archive
+			name := c.Corpus + "/" + c.Archive
 			if !c.Input.IsBase() {
 				name += "/" + c.Input.String()
 			}
@@ -149,7 +149,7 @@ var locatedCheck = hypercase.Check{
 	Run: func(hypercases []hypercase.Hypercase) ([]string, error) {
 		var findings, unlocated []string
 		for _, c := range hypercases {
-			name := c.Type + "/" + c.Archive
+			name := c.Corpus + "/" + c.Archive
 			if !c.Input.IsBase() {
 				name += "/" + c.Input.String()
 			}
@@ -187,7 +187,7 @@ var locatedEcho = func() hypercase.Suite[Script] {
 // inputOf names a hypercase's input: its corpus, its archive, and the variant,
 // if any.
 func inputOf(c hypercase.Hypercase) string {
-	name := c.Type + "/" + c.Archive
+	name := c.Corpus + "/" + c.Archive
 	if !c.Input.IsBase() {
 		name += "/" + c.Input.String()
 	}
@@ -220,13 +220,13 @@ var pathsCheck = hypercase.Check{
 		}
 		var findings []string
 		for _, c := range hypercases {
-			findings = append(findings, fmt.Sprintf("%s %s: through %s", c.Type, c.Test, show(c.Path)))
+			findings = append(findings, fmt.Sprintf("%s %s: through %s", c.Corpus, c.Test, show(c.Path)))
 			for i, l := range c.Path {
 				switch p, ok := paths[inputOf(c)+" "+l.String()]; {
 				case !ok:
-					findings = append(findings, fmt.Sprintf("%s %s: %s has no hypercase of %s", c.Type, c.Test, l, inputOf(c)))
+					findings = append(findings, fmt.Sprintf("%s %s: %s has no hypercase of %s", c.Corpus, c.Test, l, inputOf(c)))
 				case i == 0 && !slices.Equal(p, c.Path[1:]):
-					findings = append(findings, fmt.Sprintf("%s %s: %s's hypercase of %s is built through %s, and the hypercase through %s past it", c.Type, c.Test, l, inputOf(c), show(p), show(c.Path[1:])))
+					findings = append(findings, fmt.Sprintf("%s %s: %s's hypercase of %s is built through %s, and the hypercase through %s past it", c.Corpus, c.Test, l, inputOf(c), show(p), show(c.Path[1:])))
 				}
 			}
 		}
@@ -289,45 +289,45 @@ var pageCheck = hypercase.Check{
 }
 
 func checks(items ...any) {
-	hypercase.Register(append([]any{project, rootPkg, scriptType}, items...)...)
+	hypercase.Register(append([]any{project, rootPkg, scriptFormat}, items...)...)
 }
 
 // outcomeRegistrations are step 8's declaration sets, by name.
 var outcomeRegistrations = map[string]func(){
-	"outcomes": func() { hypercase.Register(projectCodes, rootPkg, circular, scriptType, own(classified)) },
+	"outcomes": func() { hypercase.Register(projectCodes, rootPkg, circular, scriptFormat, own(classified)) },
 	// judged, in a project that supplies Codes.
 	"judged-codes": func() {
-		hypercase.Register(projectCodes, rootPkg, circular, dangling, malformed, scriptType, own(withJudge(echo, circular, dangling)))
+		hypercase.Register(projectCodes, rootPkg, circular, dangling, malformed, scriptFormat, own(withJudge(echo, circular, dangling)))
 	},
 
 	// Classifiers that break a rule.
 	"cl-bad-name": func() {
 		c := steeredClassifier
 		c.Name = "Steered"
-		hypercase.Register(projectCodes, rootPkg, circular, scriptType, own(withClassifier(echo, c)))
+		hypercase.Register(projectCodes, rootPkg, circular, scriptFormat, own(withClassifier(echo, c)))
 	},
 	"cl-no-classify": func() {
 		c := steeredClassifier
 		c.Classify = nil
-		hypercase.Register(projectCodes, rootPkg, circular, scriptType, own(withClassifier(echo, c)))
+		hypercase.Register(projectCodes, rootPkg, circular, scriptFormat, own(withClassifier(echo, c)))
 	},
 	"cl-no-description": func() {
 		c := steeredClassifier
 		c.Description = " "
-		hypercase.Register(projectCodes, rootPkg, circular, scriptType, own(withClassifier(classified, c)))
+		hypercase.Register(projectCodes, rootPkg, circular, scriptFormat, own(withClassifier(classified, c)))
 	},
 
 	// Corpus checks.
 	"tr-checks": func() {
-		perturbations(perturbationType, own(echoJudged, looped, upper), hypercasesCheck, unsortedCheck, mutatingCheck)
+		perturbations(perturbationFormat, own(echoJudged, looped, upper), hypercasesCheck, unsortedCheck, mutatingCheck)
 	},
-	"check-gaps": func() { perturbations(perturbationType, own(locatedEcho, looped, upper), locatedCheck) },
-	"two-types-paths": func() {
-		hypercase.Register(project, rootPkg, malformed, scriptType, gridType, own(parse, gridParse, format, pathMutatingCheck, pathsCheck))
+	"check-gaps": func() { perturbations(perturbationFormat, own(locatedEcho, looped, upper), locatedCheck) },
+	"two-formats-paths": func() {
+		hypercase.Register(project, rootPkg, malformed, scriptFormat, gridFormat, own(parse, gridParse, printSuite, pathMutatingCheck, pathsCheck))
 	},
-	"ladder-page": func() { ladder(project, parse, resolve, evaluate, format, calc, pageCheck) },
+	"ladder-page": func() { ladder(project, parse, resolve, evaluate, printSuite, calc, pageCheck) },
 	"tr-b-checks": func() {
-		hypercase.Register(append([]any{project, perturbationType, own(withName(echoJudged, "copy"), hypercasesCheck)}, sheetsFlaws...)...)
+		hypercase.Register(append([]any{project, perturbationFormat, own(withName(echoJudged, "copy"), hypercasesCheck)}, sheetsFlaws...)...)
 	},
 	"check-error": func() { checks(own(echo), steeredCheck("fails", nil, errors.New("no hypercase failed"))) },
 	"check-panic": func() {

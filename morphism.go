@@ -10,7 +10,7 @@ import (
 )
 
 // A Morphism is a value morphism: a test that makes, from each input of
-// the type it consumes, a corpus type or the product of another morphism,
+// the type it consumes, a format's type or the product of another morphism,
 // a Go value of the type it reaches, which the tests past it consume. It
 // runs once per input, for whichever hypercase first needs its product, and its
 // own hypercase is tested once, as every test's is. Its hypercase's files go under
@@ -40,7 +40,7 @@ type Morphism[In, Out any] struct {
 }
 
 // A FileMorphism is a file morphism: a morphism whose product is files,
-// the input view of the corpus type Out. Its product is committed in the
+// the input view of the format Out. Its product is committed in the
 // input's archive under via/<Name>/<lang>/, laid out as the type's in/
 // would be: via/<Name>/<lang>/sheet/A1 is sheet/A1 in the view its readers
 // get. A normal run gives the tests past it the committed product, and an
@@ -123,7 +123,7 @@ type morphism struct {
 	owned       bool
 	// run is a value morphism's Run, nil where it gives none.
 	run func(t *T, in any) (any, error)
-	// A file morphism's: its product is a corpus type, whose input view
+	// A file morphism's: its product is a format's type, whose input view
 	// files makes, and whose files product declares.
 	file    bool
 	files   func(t *T, in any) (jenny.Files, error)
@@ -165,8 +165,8 @@ func (l *morphism) test() *aTest {
 
 var fsType = reflect.TypeFor[fs.FS]()
 
-// isCorpusShape reports whether t is shaped as a corpus type: a struct
-// whose one field is an embedded fs.FS.
-func isCorpusShape(t reflect.Type) bool {
+// isFormatTypeShape reports whether t is shaped as a format's type: a
+// struct whose one field is an embedded fs.FS.
+func isFormatTypeShape(t reflect.Type) bool {
 	return t.Kind() == reflect.Struct && t.NumField() == 1 && t.Field(0).Anonymous && t.Field(0).Type == fsType
 }

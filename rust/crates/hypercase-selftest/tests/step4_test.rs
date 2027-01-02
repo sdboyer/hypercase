@@ -225,7 +225,7 @@ fn test_known_gaps() {
         s.fails(
             &r,
             &[
-                "testdata/script/other-test.txtar: gaps, line 1, names format/rust, and no rust registry has a test named format over the corpus script.\nRegister the test, or remove the line.",
+                "testdata/script/other-test.txtar: gaps, line 1, names print/rust, and no rust registry has a test named print over the corpus script.\nRegister the test, or remove the line.",
                 // unwritten: a marked hypercase with no files is written like any
                 // other.
                 "out/echo/values.txt has no golden.",

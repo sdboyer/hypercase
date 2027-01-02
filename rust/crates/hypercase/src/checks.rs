@@ -116,9 +116,9 @@ impl RegisteredCheck {
 /// disk.
 #[derive(Clone, Debug)]
 pub struct Hypercase {
-    /// The input's corpus, by its directory, `testdata/<type>/` under the
-    /// corpus root.
-    pub r#type: String,
+    /// The input's corpus, by its directory, `testdata/<corpus>/` under
+    /// the corpus root.
+    pub corpus: String,
     /// The archive's name, less .txtar.
     pub archive: String,
     /// The input within the archive: its base, or one of its variants.
@@ -133,7 +133,7 @@ pub struct Hypercase {
     /// The hypercase's test, as its package's registry records it.
     pub entry: Entry,
     /// The morphisms the test's input passes through from the input's
-    /// corpus type, nearest the test first, as the registry of the test's
+    /// format, nearest the test first, as the registry of the test's
     /// package records them: resolve, then parse, for evaluate's hypercase of a
     /// sheet, and past a file morphism, resolve, parse, then import, for
     /// its hypercase of a CSV that import makes a sheet of. Each is a
@@ -141,7 +141,7 @@ pub struct Hypercase {
     /// check passes, each morphism's hypercase of the input is the one the hypercase
     /// is built through: a package that uses a morphism reaches it from
     /// each corpus by the path the morphism's owner records. It is empty
-    /// for a test that consumes its corpus type, and for a suite that runs
+    /// for a test that consumes its format, and for a suite that runs
     /// over its corpus's raw input views.
     pub path: Vec<TestId>,
     /// What the input states: the base's flaws, a hand-written
@@ -177,16 +177,16 @@ pub struct Hypercase {
 }
 
 impl Hypercase {
-    /// The hypercase's address, as a page's link names it: `<type>/<archive>`,
+    /// The hypercase's address, as a page's link names it: `<corpus>/<archive>`,
     /// then `/<input>` for a variant, then `#<test>/<lang>`. Go: Hypercase.ID.
     pub fn id(&self) -> HypercaseId {
-        HypercaseId::new(&self.r#type, &self.archive, &self.input, &self.test)
+        HypercaseId::new(&self.corpus, &self.archive, &self.input, &self.test)
     }
 
-    /// The hypercase's input, as its node names it: `<type>/<archive>`, then
+    /// The hypercase's input, as its node names it: `<corpus>/<archive>`, then
     /// `/<input>` for a variant. Go: Hypercase.inputName.
     pub(crate) fn input_name(&self) -> String {
-        HypercaseId::new(&self.r#type, &self.archive, &self.input, &TestId::ZERO).to_string()
+        HypercaseId::new(&self.corpus, &self.archive, &self.input, &TestId::ZERO).to_string()
     }
 }
 
@@ -197,7 +197,7 @@ pub struct Entry {
     pub name: String,
     pub description: String,
     /// The package that owns the test, by its directory relative to the
-    /// workspace root: ., ./format.
+    /// workspace root: ., ./print.
     pub package: String,
     /// A suite's classifier, or `None` for none.
     pub classifier: Option<String>,
@@ -556,8 +556,8 @@ impl Runner {
     /// input, the base first, then its hand-written variants in the order
     /// written, then its perturbations' by name, then test. An archive that
     /// can't be read, or a hypercase's outcome, is an error, and so is a
-    /// perturbation's variant whose flaws can't be known: one no corpus
-    /// type lists, or one its perturbation declines by the flaws the base
+    /// perturbation's variant whose flaws can't be known: one no format
+    /// lists, or one its perturbation declines by the flaws the base
     /// states, unless the archive records the decline, with the variant's
     /// declined section and none of its inputs, or a gap marks the variant,
     /// whose committed inputs no update rewrites while the gap stands. A
@@ -684,11 +684,11 @@ impl Runner {
                     let tr_name = v.id.name();
                     if v.id.kind() == Some(InputKind::Perturbation) {
                         // read_declared reads the variants of the
-                        // perturbations the corpus type lists alone.
+                        // perturbations the format lists alone.
                         let tr = perturbations
                             .get(corpus.as_str())
                             .and_then(|trs| trs.get(&v.id))
-                            .expect("a perturbation the corpus type lists");
+                            .expect("a perturbation the format lists");
                         let declined = a
                             .archive()
                             .section(&v.id.section(DECLINED).to_string())
@@ -756,7 +756,7 @@ impl Runner {
                             })?),
                         };
                         hypercases.push(Hypercase {
-                            r#type: corpus.clone(),
+                            corpus: corpus.clone(),
                             archive: name.to_owned(),
                             input: c.id.clone(),
                             test: test.id.clone(),
@@ -795,7 +795,7 @@ impl Runner {
     /// [`archive::CheckedArchive::variants`] read them. Go:
     /// uncoveredCorpora.
     pub(crate) fn uncovered_corpora(&self, hypercases: &[Hypercase], property: &str) -> Uncovered {
-        let covered: BTreeSet<String> = hypercases.iter().map(|c| c.r#type.clone()).collect();
+        let covered: BTreeSet<String> = hypercases.iter().map(|c| c.corpus.clone()).collect();
         let td = self.abs(&self.root.testdata());
         let (outside, _, err) = walk::archives_outside(&td, &self.others, &covered);
         if let Some(err) = err

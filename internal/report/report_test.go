@@ -96,7 +96,7 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 	t.Helper()
 	reg := &registry.Registry{
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"}},
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+		Formats:    []registry.Format{{Dir: "sheet", Description: "A sheet."}},
 		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
 	tree := fstest.MapFS{"testdata/sheet/negative.txtar": {Data: []byte(negative)}}
@@ -121,7 +121,7 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 func TestReportVariantGap(t *testing.T) {
 	reg := &registry.Registry{
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"}},
-		Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", Perturbations: []registry.Perturbation{
+		Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Perturbations: []registry.Perturbation{
 			{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
 		}}},
 	}
@@ -223,8 +223,8 @@ func TestDescribeOutputsOfOnePattern(t *testing.T) {
 			}
 		}
 		reg, err := registry.Parse(atRoot(registry.Registry{
-			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}},
-			Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
+			Formats: []registry.Format{{Dir: "sheet", Description: "A sheet.", Type: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}}},
+			Suites:  []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: registry.TypeName{Spelling: "m.Sheet", Path: "example.com/m.Sheet"}, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
 		}).Marshal())
 		if err != nil {
 			t.Fatal(err)

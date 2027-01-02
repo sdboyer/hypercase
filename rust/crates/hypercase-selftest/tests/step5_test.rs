@@ -276,10 +276,10 @@ fn test_output_without_description() {
     });
 }
 
-/// Go's corpus-set registers a suite over a corpus type that names a
+/// Go's corpus-set registers a suite over a format that names a
 /// corpus, which doesn't compile here, as the compile_fail doctest of
 /// hypercase's RawSuite shows: the rewrite table drops its run. Go's
-/// bad-dir names the corpus type and the directory in its refusal, where
+/// bad-dir names the format and the directory in its refusal, where
 /// Name::new's names neither.
 #[test]
 fn test_suite_refusals() {

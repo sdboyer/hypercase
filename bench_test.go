@@ -16,7 +16,7 @@ import (
 )
 
 // A benchCorpus is a corpus BenchmarkLarge builds: archives archives of
-// the corpus type Bench, each with a base input and variants hand-written
+// Bench's format, each with a base input and variants hand-written
 // variants, inputs in all, whose hypercases make the output files a large
 // corpus's do.
 type benchCorpus struct {

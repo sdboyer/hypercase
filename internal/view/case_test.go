@@ -68,7 +68,7 @@ const (
 
 // sheets is a model of a small sheets project. Its morphisms go from CSV
 // to Sheet (import), Sheet to Parsed (parse), Parsed to Graph (resolve),
-// and Grid to Graph (gridparse); calc consumes Sheet, format Parsed,
+// and Grid to Graph (gridparse); calc consumes Sheet, print Parsed,
 // evaluate Graph, and count the raw input view of the grid corpus. The csv
 // corpus runs import, calc and parse alone. The sheet corpus's type has
 // three perturbations: looped, which gives circular and keeps nothing;
@@ -95,8 +95,8 @@ func sheets() *Model {
 		return Path{Corpus: corpus, Morphisms: append([]string{}, morphisms...)}
 	}
 	return &Model{
-		Format:   12,
-		Packages: []Package{{Dir: "sheets", Format: 12}},
+		RegistryVersion: 12,
+		Packages:        []Package{{Dir: "sheets", RegistryVersion: 12}},
 		Types: []Type{
 			{ID: "CSV", Corpus: "csv"}, {ID: "Grid", Corpus: "grid"}, {ID: "Sheet", Corpus: "sheet"},
 			{ID: "Graph"}, {ID: "Parsed"}, {ID: "raw:grid", Corpus: "grid", Raw: true},
@@ -105,7 +105,7 @@ func sheets() *Model {
 			goTest(Test{Name: "calc", Kind: Suite, Consumes: "Sheet", Corpora: []string{"csv", "sheet"}, Paths: []Path{path("csv", "import"), path("sheet")}}),
 			goTest(Test{Name: "count", Kind: Suite, Consumes: "raw:grid", Corpora: []string{"grid"}, Paths: []Path{path("grid")}}),
 			goTest(Test{Name: "evaluate", Kind: Suite, Consumes: "Graph", Corpora: []string{"grid", "sheet"}, Paths: []Path{path("grid", "gridparse"), path("sheet", "resolve", "parse")}}),
-			goTest(Test{Name: "format", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: []Path{path("sheet", "parse")}}),
+			goTest(Test{Name: "print", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: []Path{path("sheet", "parse")}}),
 			goTest(Test{Name: "gridparse", Kind: Morphism, From: "Grid", To: "Graph", Corpora: []string{"grid"}, Paths: []Path{path("grid")}}),
 			goTest(Test{Name: "import", Kind: Morphism, From: "CSV", To: "Sheet", Corpora: []string{"csv"}, Paths: []Path{path("csv")}}),
 			goTest(Test{Name: "parse", Kind: Morphism, From: "Sheet", To: "Parsed", Corpora: []string{"csv", "sheet"}, Paths: []Path{path("csv", "import"), path("sheet")}}),
@@ -138,27 +138,27 @@ func sheets() *Model {
 					{Name: "renamed", Gives: []string{}, Keeps: []string{"circular"}, Probe: true, Owner: "sheets", Lang: lang.Go},
 					{Name: "spill", Gives: []string{}, Keeps: []string{"dangling"}, Owner: "sheets", Lang: lang.Go},
 				},
-				Tests: goNames("parse", "resolve", "calc", "format", "evaluate"),
+				Tests: goNames("parse", "resolve", "calc", "print", "evaluate"),
 				Rows: []Row{
 					{Input: "sheet/divide", ID: address("sheet/divide"), Archive: divideA, Kind: Base, Flaws: []Stated{}, Hypercases: []Hypercase{
 						hypercase("parse", "passed", ""), hypercase("resolve", "passed", ""), hypercase("calc", "passed", ""),
-						hypercase("format", "skipped", "no formulas"), hypercase("evaluate", "passed", ""),
+						hypercase("print", "skipped", "no formulas"), hypercase("evaluate", "passed", ""),
 					}},
 					{Input: "sheet/divide/variant/broken", ID: address("sheet/divide/variant/broken"), Archive: divideA, Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Flaws: []Stated{{Name: "malformed"}}, Hypercases: []Hypercase{
 						hypercase("parse", "passed", ""), hypercase("resolve", "stopped", "parse"), hypercase("calc", "passed", ""),
-						hypercase("format", "stopped", "parse"), hypercase("evaluate", "stopped", "parse"),
+						hypercase("print", "stopped", "parse"), hypercase("evaluate", "stopped", "parse"),
 					}},
 					{Input: "sheet/divide/perturbation/looped/go", ID: address("sheet/divide/perturbation/looped/go"), Archive: divideA, Prefix: "perturbation/looped/go/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{{Name: "circular", How: "given"}}, Hypercases: []Hypercase{
 						hypercase("parse", "passed", ""), known(hypercase("resolve", "passed", ""), "resolve misses the cycle (#9)"), hypercase("calc", "passed", ""),
-						withFiles(hypercase("format", "passed", ""), "formulas.txt"), hypercase("evaluate", "passed", ""),
+						withFiles(hypercase("print", "passed", ""), "formulas.txt"), hypercase("evaluate", "passed", ""),
 					}},
 					{Input: "sheet/loop", ID: address("sheet/loop"), Archive: loopA, Kind: Base, Flaws: []Stated{{Name: "circular"}, {Name: "dangling"}}, Hypercases: []Hypercase{
 						hypercase("parse", "passed", ""), hypercase("resolve", "passed", ""), fails(hypercase("calc", "failed", "")),
-						fails(hypercase("format", "panicked", "")), hypercase("evaluate", "stopped", "resolve"),
+						fails(hypercase("print", "panicked", "")), hypercase("evaluate", "stopped", "resolve"),
 					}},
 					{Input: "sheet/empty", ID: address("sheet/empty"), Archive: emptyA, Kind: Base, Flaws: []Stated{{Name: "malformed"}}, Hypercases: []Hypercase{
 						hypercase("parse", "passed", ""), hypercase("resolve", "stopped", "parse"), hypercase("calc", "passed", ""),
-						hypercase("format", "stopped", "parse"), hypercase("evaluate", "stopped", "parse"),
+						hypercase("print", "stopped", "parse"), hypercase("evaluate", "stopped", "parse"),
 					}},
 				},
 			},
@@ -170,7 +170,7 @@ func sheets() *Model {
 				{Name: "variant/broken/in/sheet/C1", Data: "=\n"},
 				{Name: "perturbation/looped/go/in/sheet/A1", Data: "=A1\n"},
 				{Name: "perturbation/looped/go/delete", Data: "sheet/B1\n"},
-				{Name: "perturbation/looped/go/out/format/go/formulas.txt", Data: "A1 =A1\n"},
+				{Name: "perturbation/looped/go/out/print/go/formulas.txt", Data: "A1 =A1\n"},
 				{Name: "perturbation/renamed/go/declined", Data: "A1048576 is on the last row, so it can't move down\n"},
 			}},
 			{Path: loopA, Sections: []Section{
@@ -210,7 +210,7 @@ func kase(t *testing.T, m *Matrix, archive, test string) Case {
 	return in.Cases[i]
 }
 
-// TestNewMatrixOrder: rows grouped by corpus type and tests by the type
+// TestNewMatrixOrder: rows grouped by format and tests by the type
 // each test consumes, both in morphism order, a staircase: depth first
 // from each type no morphism reaches, by ID, so the chain CSV, Sheet,
 // Parsed stays together, the grid corpus's raw input view comes just before
@@ -235,11 +235,11 @@ func TestNewMatrixOrder(t *testing.T) {
 		}
 		groups = append(groups, g)
 	}
-	want := [][]string{{"CSV", "import"}, {"Sheet", "calc", "parse"}, {"Parsed", "format", "resolve"}, {"raw:grid", "count"}, {"Grid", "gridparse"}, {"Graph", "evaluate"}}
+	want := [][]string{{"CSV", "import"}, {"Sheet", "calc", "parse"}, {"Parsed", "print", "resolve"}, {"raw:grid", "count"}, {"Grid", "gridparse"}, {"Graph", "evaluate"}}
 	if !reflect.DeepEqual(groups, want) {
 		t.Errorf("test groups %v, want %v", groups, want)
 	}
-	if want := []string{"import/go", "calc/go", "parse/go", "format/go", "resolve/go", "count/go", "gridparse/go", "evaluate/go"}; !reflect.DeepEqual(m.Tests, want) {
+	if want := []string{"import/go", "calc/go", "parse/go", "print/go", "resolve/go", "count/go", "gridparse/go", "evaluate/go"}; !reflect.DeepEqual(m.Tests, want) {
 		t.Errorf("tests %v, want %v", m.Tests, want)
 	}
 	var rows []string
@@ -338,12 +338,12 @@ func inRust(m *Model, names ...string) {
 
 // TestNewMatrixUnlisted: a test no registry lists, whose type the model
 // doesn't know, is the language of the test of its name a registry lists
-// in another language, in that test's group, as Rust's format, which only
-// archives have, is Go's format's in Rust. One whose name no registry
+// in another language, in that test's group, as Rust's print, which only
+// archives have, is Go's print's in Rust. One whose name no registry
 // lists in any language is in the last group, whose type is "", as lint is.
 func TestNewMatrixUnlisted(t *testing.T) {
 	m := sheets()
-	inRust(m, "format", "resolve")
+	inRust(m, "print", "resolve")
 	lint := archive.NewTestID("lint", "rust")
 	rename := func(name *string, id *archive.TestID) {
 		if *id == archive.NewTestID("resolve", "rust") {
@@ -388,14 +388,14 @@ func TestNewMatrixUnlisted(t *testing.T) {
 	want := [][]string{
 		{"CSV", "import: go import/go"},
 		{"Sheet", "calc: go calc/go", "parse: go parse/go"},
-		{"Parsed", "format: go format/go, rust format/rust", "resolve: go resolve/go"},
+		{"Parsed", "print: go print/go, rust print/rust", "resolve: go resolve/go"},
 		{"raw:grid", "count: go count/go"}, {"Grid", "gridparse: go gridparse/go"}, {"Graph", "evaluate: go evaluate/go"},
 		{"", "lint: rust lint/rust"},
 	}
 	if !reflect.DeepEqual(groups, want) {
 		t.Errorf("test groups\n got %q\nwant %q", groups, want)
 	}
-	if want := []string{"import/go", "calc/go", "parse/go", "format/go", "format/rust", "resolve/go", "count/go", "gridparse/go", "evaluate/go", "lint/rust"}; !slices.Equal(mx.Tests, want) {
+	if want := []string{"import/go", "calc/go", "parse/go", "print/go", "print/rust", "resolve/go", "count/go", "gridparse/go", "evaluate/go", "lint/rust"}; !slices.Equal(mx.Tests, want) {
 		t.Errorf("tests %q, want %q", mx.Tests, want)
 	}
 }
@@ -461,7 +461,7 @@ func TestNewMatrixRawViews(t *testing.T) {
 	head := [][]string{
 		{"CSV", "import: go import/go"},
 		{"Sheet", "calc: go calc/go", "parse: go parse/go"},
-		{"Parsed", "format: go format/go", "resolve: go resolve/go"},
+		{"Parsed", "print: go print/go", "resolve: go resolve/go"},
 	}
 	tail := [][]string{{"Grid", "gridparse: go gridparse/go"}, {"Graph", "evaluate: go evaluate/go"}}
 	for _, tt := range []struct {
@@ -490,11 +490,11 @@ func TestNewMatrixRawViews(t *testing.T) {
 // language; the matrix's Tests are each language's, those of one test of
 // the matrix next to each other, and each input has a hypercase of each.
 // The paths of a test's languages through morphisms of the same names are
-// one path, each morphism by its name, as Rust's format goes from sheet
+// one path, each morphism by its name, as Rust's print goes from sheet
 // through parse/rust and Go's through parse/go.
 func TestNewMatrixLanguages(t *testing.T) {
 	m := sheets()
-	inRust(m, "format", "parse")
+	inRust(m, "print", "parse")
 	mx := NewMatrix(m)
 	var groups [][]string
 	for _, g := range mx.TestGroups {
@@ -511,17 +511,17 @@ func TestNewMatrixLanguages(t *testing.T) {
 	want := [][]string{
 		{"CSV", "import: go import/go"},
 		{"Sheet", "calc: go calc/go", "parse: go parse/go, rust parse/rust"},
-		{"Parsed", "format: go format/go, rust format/rust", "resolve: go resolve/go"},
+		{"Parsed", "print: go print/go, rust print/rust", "resolve: go resolve/go"},
 		{"raw:grid", "count: go count/go"}, {"Grid", "gridparse: go gridparse/go"}, {"Graph", "evaluate: go evaluate/go"},
 	}
 	if !reflect.DeepEqual(groups, want) {
 		t.Errorf("test groups\n got %q\nwant %q", groups, want)
 	}
-	if want := []string{"import/go", "calc/go", "parse/go", "parse/rust", "format/go", "format/rust", "resolve/go", "count/go", "gridparse/go", "evaluate/go"}; !slices.Equal(mx.Tests, want) {
+	if want := []string{"import/go", "calc/go", "parse/go", "parse/rust", "print/go", "print/rust", "resolve/go", "count/go", "gridparse/go", "evaluate/go"}; !slices.Equal(mx.Tests, want) {
 		t.Errorf("tests %q, want %q", mx.Tests, want)
 	}
-	if h := kase(t, mx, divideA, "format/rust"); h.Unreached != "" || h.NA != 1 || h.Members[1].Standing != StandStopped {
-		t.Errorf("divide × format/rust: %+v, want reached, the base skipped and the hand-written variant stopped, as Go's", h)
+	if h := kase(t, mx, divideA, "print/rust"); h.Unreached != "" || h.NA != 1 || h.Members[1].Standing != StandStopped {
+		t.Errorf("divide × print/rust: %+v, want reached, the base skipped and the hand-written variant stopped, as Go's", h)
 	}
 	for _, g := range mx.Rows {
 		if g.Type != "Sheet" {
@@ -540,17 +540,17 @@ func TestNewMatrixLanguages(t *testing.T) {
 
 // TestNewMatrixOwnVariants: a test has no member on a variant another
 // language's perturbation makes, or would make, as its language runs no
-// hypercase of it: Rust's format has none on divide's looped, renamed and spill
+// hypercase of it: Rust's print has none on divide's looped, renamed and spill
 // variants, Go's. So its hypercase's standing, key and axes are of its own
-// members alone: divide's under Rust's format, whose base and broken
+// members alone: divide's under Rust's print, whose base and broken
 // variant stopped at parse, stopped there, and empty's, of one member,
 // expands nothing. The to-do lists list no Rust test with no outcome on a
 // Go variant, and where Go's looped makes a variant it declined at the
 // base, Rust's tests changed nowhere.
 func TestNewMatrixOwnVariants(t *testing.T) {
 	m := sheets()
-	m.Corpora[2].Rows[0].Hypercases[3] = goHypercase(Hypercase{Test: "format", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse", Files: []string{}, Product: []string{}})
-	inRust(m, "format", "parse")
+	m.Corpora[2].Rows[0].Hypercases[3] = goHypercase(Hypercase{Test: "print", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse", Files: []string{}, Product: []string{}})
+	inRust(m, "print", "parse")
 	mx := NewMatrix(m)
 	path := []Path{{Corpus: "sheet", Morphisms: []string{"parse/rust"}}}
 	stopped := func(archive string) *Member {
@@ -560,24 +560,24 @@ func TestNewMatrixOwnVariants(t *testing.T) {
 		archive string
 		want    Case
 	}{
-		{divideA, Case{Test: "format/rust", Expands: []string{AxisVariants}, Paths: path,
+		{divideA, Case{Test: "print/rust", Expands: []string{AxisVariants}, Paths: path,
 			Members:  []*Member{stopped(divideA), stopped(divideA), nil, nil, nil},
 			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)}},
-		{emptyA, Case{Test: "format/rust", Expands: []string{}, Paths: path,
+		{emptyA, Case{Test: "print/rust", Expands: []string{}, Paths: path,
 			Members:  []*Member{stopped(emptyA), nil, nil, nil},
 			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)}},
 	} {
-		if got := kase(t, mx, tt.archive, "format/rust"); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("%s × format/rust:\n got %+v\nwant %+v", tt.archive, got, tt.want)
+		if got := kase(t, mx, tt.archive, "print/rust"); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s × print/rust:\n got %+v\nwant %+v", tt.archive, got, tt.want)
 		}
 	}
 	// The JSON writes no member as null, as Rust's does.
-	data, err := json.Marshal(kase(t, mx, emptyA, "format/rust"))
+	data, err := json.Marshal(kase(t, mx, emptyA, "print/rust"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"test":"format/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"hypercases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}`; string(data) != want {
-		t.Errorf("empty × format/rust's JSON\n got %s\nwant %s", data, want)
+	if want := `{"test":"print/rust","paths":[{"corpus":"sheet","morphisms":["parse/rust"]}],"members":[{"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar"},null,null,null],"hypercases":0,"na":0,"mark":"","failed":0,"gaps":0,"standing":"stopped","reason":"parse","key":"stopped\u0000parse\u0000testdata/sheet/empty.txtar","expands":[]}`; string(data) != want {
+		t.Errorf("empty × print/rust's JSON\n got %s\nwant %s", data, want)
 	}
 	m.Matrix = mx
 	m.AddStages()
@@ -591,17 +591,17 @@ func TestNewMatrixOwnVariants(t *testing.T) {
 		}
 	}
 	base, head := sheets(), sheets()
-	inRust(base, "format", "parse")
-	inRust(head, "format", "parse")
+	inRust(base, "print", "parse")
+	inRust(head, "print", "parse")
 	base.Corpora[2].Rows = slices.Delete(base.Corpora[2].Rows, 2, 3)
 	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "perturbation/looped/go/declined", Data: "A1 already refers to itself\n"})
-	ch := Compare(base, head, ranked(KindAppeared, "sheet/divide/perturbation/looped/go", "parse", "resolve", "calc", "format", "evaluate"))
+	ch := Compare(base, head, ranked(KindAppeared, "sheet/divide/perturbation/looped/go", "parse", "resolve", "calc", "print", "evaluate"))
 	var changed []string
 	for _, h := range ch.Cases {
 		changed = append(changed, h.Test)
 	}
 	slices.Sort(changed)
-	if want := goNames("calc", "evaluate", "format", "parse", "resolve"); !slices.Equal(changed, want) {
+	if want := goNames("calc", "evaluate", "parse", "print", "resolve"); !slices.Equal(changed, want) {
 		t.Errorf("where Go's looped makes divide's variant, the hypercases that changed are %q, want %q", changed, want)
 	}
 }
@@ -622,13 +622,13 @@ func TestNewMatrixRefuses(t *testing.T) {
 		want string
 	}{
 		{"a Rust test's hypercase on Go's variant", func(m *Model) {
-			inRust(m, "format", "parse")
+			inRust(m, "print", "parse")
 			looped := &m.Corpora[2].Rows[2]
-			looped.Hypercases = append(looped.Hypercases, Hypercase{Test: "format/rust", TestID: archive.NewTestID("format", "rust"), Present: true, Outcome: "passed", State: "passed"})
-		}, "view: sheet/divide/perturbation/looped/go has a hypercase of format/rust, a test of another language"},
+			looped.Hypercases = append(looped.Hypercases, Hypercase{Test: "print/rust", TestID: archive.NewTestID("print", "rust"), Present: true, Outcome: "passed", State: "passed"})
+		}, "view: sheet/divide/perturbation/looped/go has a hypercase of print/rust, a test of another language"},
 		{"a path through no test", func(m *Model) {
-			m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("format") })].Paths[0].Morphisms = []string{"reparse/go"}
-		}, "view: format/go's path from sheet names reparse/go, which is no test of the model"},
+			m.Tests[slices.IndexFunc(m.Tests, func(c Test) bool { return c.ID == goID("print") })].Paths[0].Morphisms = []string{"reparse/go"}
+		}, "view: print/go's path from sheet names reparse/go, which is no test of the model"},
 		{"tests of one name of two types", func(m *Model) {
 			rawViews(m, "rust")
 			m.Types = append(m.Types, Type{ID: registry.RawInput})
@@ -655,10 +655,10 @@ func TestNewMatrixRefuses(t *testing.T) {
 // differ give the pair two paths.
 func TestNewMatrixTwoPaths(t *testing.T) {
 	model := sheets()
-	model.Corpora = append(model.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: goNames("format"), Rows: []Row{}})
+	model.Corpora = append(model.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: goNames("print"), Rows: []Row{}})
 	model.Tests = append(model.Tests, goTest(Test{Name: "reparse", Kind: Morphism, From: "Sheet", To: "Parsed", Corpora: []string{"sheet2"}, Paths: []Path{{Corpus: "sheet2", Morphisms: []string{}}}}))
 	for i := range model.Tests {
-		if c := &model.Tests[i]; c.ID == goID("format") {
+		if c := &model.Tests[i]; c.ID == goID("print") {
 			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Morphisms: goNames("reparse")})
 		}
 	}
@@ -707,10 +707,10 @@ func expandsOf(m *Matrix) map[string][]string {
 func TestNewMatrixExpands(t *testing.T) {
 	v, vp, none := []string{AxisVariants}, []string{AxisVariants, AxisPaths}, []string{}
 	two := sheets()
-	two.Corpora = append(two.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: goNames("format"), Rows: []Row{}})
+	two.Corpora = append(two.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: goNames("print"), Rows: []Row{}})
 	two.Tests = append(two.Tests, goTest(Test{Name: "reparse", Kind: Morphism, From: "Sheet", To: "Parsed", Corpora: []string{"sheet2"}, Paths: []Path{{Corpus: "sheet2", Morphisms: []string{}}}}))
 	for i := range two.Tests {
-		if c := &two.Tests[i]; c.ID == goID("format") {
+		if c := &two.Tests[i]; c.ID == goID("print") {
 			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Morphisms: goNames("reparse")})
 		}
 	}
@@ -731,23 +731,23 @@ func TestNewMatrixExpands(t *testing.T) {
 		want map[string][]string // the axes of these, by expandsOf's names
 	}{
 		{"one path to each group", NewMatrix(sheets()), map[string][]string{
-			"": v, "calc": none, "format": none,
+			"": v, "calc": none, "print": none,
 			"prices": none, "prices × calc/go": none, "prices × import/go": none, "wide": none, "wide × count/go": none,
-			"divide": v, "divide × calc/go": v, "divide × format/go": v, "divide × import/go": v,
-			"loop": v, "loop × format/go": v,
+			"divide": v, "divide × calc/go": v, "divide × print/go": v, "divide × import/go": v,
+			"loop": v, "loop × print/go": v,
 		}},
 		{"two paths from Sheet to Parsed", NewMatrix(two), map[string][]string{
-			"": vp, "format": none,
-			"prices": none, "prices × format/go": none, "prices × calc/go": none,
-			"divide": vp, "divide × calc/go": v, "divide × format/go": vp, "divide × resolve/go": vp, "divide × evaluate/go": v,
+			"": vp, "print": none,
+			"prices": none, "prices × print/go": none, "prices × calc/go": none,
+			"divide": vp, "divide × calc/go": v, "divide × print/go": vp, "divide × resolve/go": vp, "divide × evaluate/go": v,
 		}},
 		{"inputs of only their bases", NewMatrix(bases), map[string][]string{
 			"": none, "prices": none, "prices × calc/go": none, "wide": none, "wide × evaluate/go": none,
 		}},
 		{"a test of two variants", mutant, map[string][]string{
-			"": {AxisVariants, AxisTestVariants}, "calc": {AxisTestVariants}, "format": none,
+			"": {AxisVariants, AxisTestVariants}, "calc": {AxisTestVariants}, "print": none,
 			"prices": none, "prices × calc/go": {AxisTestVariants}, "prices × parse/go": none,
-			"divide": v, "divide × calc/go": {AxisVariants, AxisTestVariants}, "divide × format/go": v,
+			"divide": v, "divide × calc/go": {AxisVariants, AxisTestVariants}, "divide × print/go": v,
 		}},
 	} {
 		got := expandsOf(tt.m)
@@ -768,7 +768,7 @@ func TestNewMatrixNoPaths(t *testing.T) {
 		model.Tests[i].Paths = nil
 	}
 	m := NewMatrix(model)
-	over := map[[2]string]bool{} // a corpus type, a test group's type → a test of the group runs over a corpus of the type
+	over := map[[2]string]bool{} // a format, a test group's type → a test of the group runs over a corpus of the type
 	for _, c := range model.Tests {
 		for _, corpus := range c.Corpora {
 			for _, cp := range model.Corpora {
@@ -909,7 +909,7 @@ func TestNewMatrixCases(t *testing.T) {
 		archive, test string
 		want          Case
 	}{
-		{divideA, "format/go", Case{Test: "format/go", Expands: vs, Paths: sheetPath("parse/go"),
+		{divideA, "print/go", Case{Test: "print/go", Expands: vs, Paths: sheetPath("parse/go"),
 			Members: append([]*Member{
 				{Standing: StandNA, Reason: "no formulas", Opens: true},
 				{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)},
@@ -925,7 +925,7 @@ func TestNewMatrixCases(t *testing.T) {
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
 			Hypercases: 1, Mark: MarkFailed, Failed: 1}},
-		{loopA, "format/go", Case{Test: "format/go", Expands: vs, Paths: sheetPath("parse/go"),
+		{loopA, "print/go", Case{Test: "print/go", Expands: vs, Paths: sheetPath("parse/go"),
 			Members: []*Member{{Standing: StandHypercase, Opens: true},
 				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
@@ -937,7 +937,7 @@ func TestNewMatrixCases(t *testing.T) {
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, emptyA)}},
 			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)}},
-		{pricesA, "format/go", Case{Test: "format/go", Expands: []string{}, Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
+		{pricesA, "print/go", Case{Test: "print/go", Expands: []string{}, Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		{pricesA, "count/go", Case{Test: "count/go", Expands: []string{}, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
 		{wideA, "evaluate/go", Case{Test: "evaluate/go", Expands: []string{}, Paths: []Path{{Corpus: "grid", Morphisms: []string{"gridparse/go"}}},
 			Members:  []*Member{{Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)", Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
@@ -975,7 +975,7 @@ func TestCompare(t *testing.T) {
 		goHypercase(Hypercase{Test: "parse", Present: true, Outcome: "passed", State: "passed"}),
 		goHypercase(Hypercase{Test: "resolve", Present: true, Outcome: "passed", State: "passed"}),
 		goHypercase(Hypercase{Test: "calc", Present: true, Outcome: "passed", State: "passed"}),
-		goHypercase(Hypercase{Test: "format", Present: true, Outcome: "passed", State: "passed"}),
+		goHypercase(Hypercase{Test: "print", Present: true, Outcome: "passed", State: "passed"}),
 		goHypercase(Hypercase{Test: "evaluate", Present: true, Outcome: "passed", State: "passed"}),
 	}}
 	looped := &sheet.Rows[2]
@@ -993,7 +993,7 @@ func TestCompare(t *testing.T) {
 	// head, the input stops at parse.
 	base.Corpora[2].Rows[0].Hypercases[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
 	sheet.Rows[0].Hypercases[1] = goHypercase(Hypercase{Test: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"})
-	all := []string{"parse", "resolve", "calc", "format", "evaluate"}
+	all := []string{"parse", "resolve", "calc", "print", "evaluate"}
 	changes := slices.Concat(
 		ranked(KindOutcome, "sheet/divide", "resolve"),
 		ranked(KindAppeared, "sheet/divide/variant/wide", all...),
@@ -1055,8 +1055,8 @@ func TestCompare(t *testing.T) {
 	if m := member(divideA, "parse/go", "sheet/divide/perturbation/looped/go"); m == nil || m.FromOutcome != "" || m.ToOutcome != "passed; codes P1" || !kinds(m, KindAppeared) {
 		t.Errorf("looped under parse: %+v, want declined → passed with codes P1, appeared", m)
 	}
-	if _, ok := got[[2]string{loopA, "format/go"}]; ok {
-		t.Errorf("loop × format is listed, though nothing in it changed: %+v", got[[2]string{loopA, "format/go"}])
+	if _, ok := got[[2]string{loopA, "print/go"}]; ok {
+		t.Errorf("loop × print is listed, though nothing in it changed: %+v", got[[2]string{loopA, "print/go"}])
 	}
 	if _, ok := got[[2]string{divideA, "import/go"}]; ok {
 		t.Errorf("divide × import is listed, though sheet reaches import at neither revision")
@@ -1068,17 +1068,17 @@ func TestCompare(t *testing.T) {
 	moved := sheets()
 	moved.Corpora[2].Rows[2].Hypercases[0] = goHypercase(Hypercase{Test: "parse", Present: true, Outcome: "passed; codes P1", State: "passed", Codes: []string{"P1"}})
 	moved.Corpora[2].Rows[0].Hypercases[0].Outcome = "passed again"
-	files := []FileChange{{Path: "formulas.txt", Section: "perturbation/looped/go/out/format/go/formulas.txt", How: "changed", Diff: []Line{{Kind: LineDel, Text: "- A1 =A1"}, {Kind: LineAdd, Text: "+ A1 =A1 "}}, Added: 1, Removed: 1, Ranges: []Line{}}}
+	files := []FileChange{{Path: "formulas.txt", Section: "perturbation/looped/go/out/print/go/formulas.txt", How: "changed", Diff: []Line{{Kind: LineDel, Text: "- A1 =A1"}, {Kind: LineAdd, Text: "+ A1 =A1 "}}, Added: 1, Removed: 1, Ranges: []Line{}}}
 	ch = Compare(sheets(), moved, []HypercaseChange{
-		{Input: "sheet/divide/perturbation/looped/go", Test: goName("format"), Rank: KindBytes, Files: files},
+		{Input: "sheet/divide/perturbation/looped/go", Test: goName("print"), Rank: KindBytes, Files: files},
 		{Input: "sheet/divide/perturbation/looped/go", Test: goName("parse"), Rank: KindOutcome, Files: []FileChange{}},
 	})
 	got = map[[2]string][]MemberChange{}
 	for _, h := range ch.Cases {
 		got[[2]string{h.Archive, h.Test}] = h.Members
 	}
-	if m := member(divideA, "format/go", "sheet/divide/perturbation/looped/go"); m == nil || !reflect.DeepEqual(m.Files, files) || !kinds(m, KindBytes) {
-		t.Errorf("looped under format: %+v, want its formulas.txt changed, bytes changed", m)
+	if m := member(divideA, "print/go", "sheet/divide/perturbation/looped/go"); m == nil || !reflect.DeepEqual(m.Files, files) || !kinds(m, KindBytes) {
+		t.Errorf("looped under print: %+v, want its formulas.txt changed, bytes changed", m)
 	}
 	if m := member(divideA, "parse/go", "sheet/divide/perturbation/looped/go"); m == nil || m.FromOutcome != "passed" || m.ToOutcome != "passed; codes P1" || m.From != StandHypercase || m.To != StandHypercase || !kinds(m, KindOutcome) {
 		t.Errorf("looped under parse: %+v, want passed → passed with codes P1, outcome changed", m)
@@ -1378,8 +1378,8 @@ func TestNewMatrixDeclinedNotUTF8(t *testing.T) {
 }
 
 // TestNewMatrixOrderRaw: a corpus's raw input view comes just before its
-// corpus type, even where a type no morphism reaches sorts after the view
-// and reaches the corpus type through morphisms.
+// format, even where a type no morphism reaches sorts after the view
+// and reaches the format through morphisms.
 func TestNewMatrixOrderRaw(t *testing.T) {
 	m := &Model{
 		Types: []Type{{ID: "x.CSV", Corpus: "csv"}, {ID: "x.Sheet", Corpus: "sheet"}, {ID: "raw:sheet", Corpus: "sheet", Raw: true}},
@@ -1392,7 +1392,7 @@ func TestNewMatrixOrderRaw(t *testing.T) {
 	if got, want := NewMatrix(m).Order, []string{"x.CSV", "raw:sheet", "x.Sheet"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("morphism order %v, want %v", got, want)
 	}
-	// The view leaves its corpus type a root, which sorts by its own ID
+	// The view leaves its format's type a root, which sorts by its own ID
 	// among the roots, before raw: and after it.
 	m = &Model{
 		Types:   []Type{{ID: "example.com/a.A", Corpus: "a"}, {ID: "m.M", Corpus: "m"}, {ID: "zz.Z", Corpus: "z"}, {ID: "raw:a", Corpus: "a", Raw: true}},
@@ -1658,7 +1658,7 @@ func TestNewMatrixOpens(t *testing.T) {
 	model := sheets()
 	sheet := &model.Corpora[2]
 	for i, c := range sheet.Rows[0].Hypercases {
-		if c.TestID == goID("format") {
+		if c.TestID == goID("print") {
 			sheet.Rows[0].Hypercases[i].Gap, sheet.Rows[0].Hypercases[i].KnownGap = Text{{Text: "the probe should not skip divide (#9)"}}, true
 		}
 	}
@@ -1669,17 +1669,17 @@ func TestNewMatrixOpens(t *testing.T) {
 		if c.TestID == goID("resolve") {
 			sheet.Rows[1].Hypercases[i].Files = []string{"stray.txt"}
 		}
-		if c.TestID == goID("format") {
+		if c.TestID == goID("print") {
 			sheet.Rows[1].Hypercases[i].Product = []string{"graph.txt"}
 		}
 	}
 	for i, c := range sheet.Rows[2].Hypercases {
-		if c.TestID == goID("format") {
+		if c.TestID == goID("print") {
 			sheet.Rows[2].Hypercases[i].State, sheet.Rows[2].Hypercases[i].Detail = "skipped", "no formulas"
 		}
 	}
 	for i, c := range sheet.Rows[3].Hypercases {
-		if c.TestID == goID("format") {
+		if c.TestID == goID("print") {
 			sheet.Rows[3].Hypercases[i].State, sheet.Rows[3].Hypercases[i].Detail = "skipped", "no formulas"
 		}
 	}
@@ -1693,7 +1693,7 @@ func TestNewMatrixOpens(t *testing.T) {
 		test  string
 		i     int
 		opens bool
-	}{{"format/go", 0, true}, {"format/go", 1, true}, {"format/go", 2, true}, {"evaluate/go", 1, true}, {"resolve/go", 1, true}, {"calc/go", 0, true}} {
+	}{{"print/go", 0, true}, {"print/go", 1, true}, {"print/go", 2, true}, {"evaluate/go", 1, true}, {"resolve/go", 1, true}, {"calc/go", 0, true}} {
 		m := kase(t, mx, divideA, tt.test).Members[tt.i]
 		if m.Opens != tt.opens || (m.Opens && m.Key != "") || (!m.Opens && m.Key == "") {
 			t.Errorf("divide × %s, variant %d: %+v, want opens %v, with a key only where it doesn't", tt.test, tt.i, m, tt.opens)
@@ -1707,11 +1707,11 @@ func TestNewMatrixOpens(t *testing.T) {
 	if h := kase(t, mx, emptyA, "evaluate/go"); !h.Members[0].Opens || h.Key != "" || h.Standing != StandStopped || h.Reason != "parse" {
 		t.Errorf("empty × evaluate, its base stopped at parse with a gap: %+v, want no key, and stopped at parse", h)
 	}
-	if h := kase(t, mx, loopA, "format/go"); h.Key != "" || h.Standing != StandNA || h.Reason != "no formulas" {
-		t.Errorf("loop × format, its one variant that exists skipped: %+v, want no key, and n/a for no formulas", h)
+	if h := kase(t, mx, loopA, "print/go"); h.Key != "" || h.Standing != StandNA || h.Reason != "no formulas" {
+		t.Errorf("loop × print, its one variant that exists skipped: %+v, want no key, and n/a for no formulas", h)
 	}
-	if h := kase(t, mx, divideA, "format/go"); h.Hypercases != 0 || h.Key != "" || h.Standing != "" || h.Reason != "" {
-		t.Errorf("divide × format, of two variants skipped and one stopped: %+v, want no hypercase, no key, and no standing", h)
+	if h := kase(t, mx, divideA, "print/go"); h.Hypercases != 0 || h.Key != "" || h.Standing != "" || h.Reason != "" {
+		t.Errorf("divide × print, of two variants skipped and one stopped: %+v, want no hypercase, no key, and no standing", h)
 	}
 }
 

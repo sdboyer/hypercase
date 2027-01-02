@@ -1,5 +1,5 @@
 {
-  "format": 24,
+  "version": 25,
   "corpusRoot": ".",
   "testFiles": [
     "[^._]*_test.go"
@@ -27,7 +27,7 @@
     }
   ],
   "properties": [],
-  "types": [
+  "formats": [
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
@@ -231,8 +231,8 @@
       "classifier": null
     },
     {
-      "name": "format",
-      "description": "Does what the input's format/ tree says, from the stage it consumes.",
+      "name": "print",
+      "description": "Does what the input's print/ tree says, from the stage it consumes.",
       "consumes": {
         "spelling": "*hypercase_test.Parsed",
         "path": "*github.com/sdboyer/hypercase_test.Parsed"

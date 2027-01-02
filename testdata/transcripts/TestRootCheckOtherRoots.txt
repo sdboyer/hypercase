@@ -24,8 +24,8 @@ $ go test ./b  # pkg-b
 PASS
 $ rm -r testdata/hypercase/go/sib/  # sib's harness directory, with its registry, is deleted
 $ go test  # pkg-a
-    testdata/sib/testdata/script/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
-        Declare a decl.Type with that Dir, or move or delete the archives.
+    testdata/sib/testdata/script/ holds archives, and no registry declares the directory: no format has it as its Dir, and no suite names it as its Corpus.
+        Declare a decl.Format with that Dir, or move or delete the archives.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

@@ -43,7 +43,7 @@ pub fn topology_grids() -> Vec<ClosingGrid> {
     gs
 }
 
-/// The base of a topology's archive at the corpus type at position
+/// The base of a topology's archive at the format at position
 /// `from`: the data, data/A1 and data/B1, below the out/ tree of each
 /// file morphism past it.
 fn base_text(kinds: &str, from: usize) -> String {
@@ -617,7 +617,7 @@ pub fn update_all(s: &Sandbox, g: &ClosingGrid) {
 pub trait PathTopology: Send + Sync {
     fn name(&self) -> String;
     /// A sandbox of the child `child`, for the test named `test`, holding
-    /// the topology's packages and a base archive at each corpus type a
+    /// the topology's packages and a base archive at each format a
     /// package starts from, after the first update, and the grid of its
     /// packages.
     fn sandbox(&self, child: &str, test: &str) -> (Sandbox, ClosingGrid);

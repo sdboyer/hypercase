@@ -21,13 +21,13 @@ func registerCorpus() {
 		hypercase.RootPackage(),
 		hypercase.ConcurrentInputs(),
 		skippedPackage,
-		moduleTreeType,
+		moduleTreeFormat,
 		hypercase.Own(underscored, inTestdata, nestedModule),
 		packagesSuite,
 		corpusRootsSuite,
-		nameListsType,
+		nameListsFormat,
 		namesSuite,
-		corpusDirType,
+		corpusDirFormat,
 		listingSuite,
 	)
 }

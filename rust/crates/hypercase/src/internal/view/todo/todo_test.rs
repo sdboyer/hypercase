@@ -156,7 +156,7 @@ fn test_todo_lists() {
         "  failed",
         "    sheet/loop#calc/go",
         "  panicked",
-        "    sheet/loop#format/go",
+        "    sheet/loop#print/go",
         "closed 1",
         "  ",
         "    csv/prices#calc/go",
@@ -329,14 +329,14 @@ fn test_todo_nav() {
         }
     }
     let want = [
-        ["", "sheet/loop#calc/go", "sheet/loop#format/go"],
+        ["", "sheet/loop#calc/go", "sheet/loop#print/go"],
         [
             "sheet/loop#calc/go",
-            "sheet/loop#format/go",
+            "sheet/loop#print/go",
             "csv/prices#calc/go",
         ],
         [
-            "sheet/loop#format/go",
+            "sheet/loop#print/go",
             "csv/prices#calc/go",
             "sheet/divide/variant/broken#resolve/go",
         ],
@@ -387,9 +387,9 @@ fn test_todo_handles() {
         ),
         (
             "sheet/divide/variant/wide",
-            "format",
+            "print",
             "out/parse/go",
-            "out/format/go",
+            "out/print/go",
         ),
         ("sheet/divide", "layout", "out/parse/go", "out/layout/go"),
         ("sheet/divide/variant/wide", "render", "", ""), // no such hypercase
@@ -438,7 +438,7 @@ fn test_todo_approve() {
         ranked(
             KIND_RANGES,
             "sheet/divide/perturbation/looped/go",
-            &["format"],
+            &["print"],
         ),
     ]
     .concat();
@@ -459,16 +459,16 @@ fn test_todo_approve() {
         "  bytes changed",
         "    csv/prices#calc/go",
         "  ranges changed",
-        "    sheet/divide/perturbation/looped/go#format/go",
+        "    sheet/divide/perturbation/looped/go#print/go",
         "  declined changed",
-        "    sheet/divide/perturbation/renamed/go (no address) under format/go,parse/go,calc/go,resolve/go,evaluate/go",
+        "    sheet/divide/perturbation/renamed/go (no address) under print/go,parse/go,calc/go,resolve/go,evaluate/go",
         "findings 1",
         "  sheets codes",
         "failed 2",
         "  failed",
         "    sheet/loop#calc/go",
         "  panicked",
-        "    sheet/loop#format/go",
+        "    sheet/loop#print/go",
     ]);
     assert!(
         got.starts_with(&want),

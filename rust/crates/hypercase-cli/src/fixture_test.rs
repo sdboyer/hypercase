@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
-    Check, Classifier, Flaw, INPUTS_ALL, INPUTS_FUNC, INPUTS_POSITIONS, IssueLink, Morphism,
-    Output, Path, Perturbation, Registry, Suite, Type, TypeName,
+    Check, Classifier, Flaw, Format, INPUTS_ALL, INPUTS_FUNC, INPUTS_POSITIONS, IssueLink,
+    Morphism, Output, Path, Perturbation, Registry, Suite, TypeName,
 };
 use hypercase::toolchain::MANIFEST;
 
@@ -59,7 +59,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             "Some cell holds neither a number nor a formula.",
         ),
     ];
-    let mut sheet = Type {
+    let mut sheet = Format {
         dir: "sheet".to_owned(),
         description: "A sheet: one file per cell, under sheet/, named for the cell.".to_owned(),
         r#type: TypeName {
@@ -154,10 +154,10 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         name: "div-zero".to_owned(),
         description: "Adds div-zero when some cell divides by zero.".to_owned(),
     });
-    // format has a probe, as the walkthrough's does, which skips the
+    // print has a probe, as the walkthrough's does, which skips the
     // fixture's sheets with no formulas.
-    let mut format = suite(
-        "format",
+    let mut print = suite(
+        "print",
         "Prints each formula back in canonical form.",
         &parsed,
         path(&["parse"]),
@@ -167,7 +167,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             INPUTS_FUNC,
         ),
     );
-    format.probe = Some(true);
+    print.probe = Some(true);
     let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), "[workspace]\n".to_owned()),
         (
@@ -181,7 +181,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                     positions: true,
                     issue_links: links.clone(),
                     flaws: flaws.clone(),
-                    types: vec![owner],
+                    formats: vec![owner],
                     morphisms: vec![parse, resolve],
                     suites: vec![evaluate],
                     checks: Some(vec![Check {
@@ -200,7 +200,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             codes.to_owned(),
         ),
         (
-            reg_path("step09/format"),
+            reg_path("step09/print"),
             reg_in(
                 "step09",
                 &Registry {
@@ -209,9 +209,9 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                     positions: true,
                     issue_links: links.clone(),
                     flaws: flaws.clone(),
-                    types: vec![sheet.clone()],
+                    formats: vec![sheet.clone()],
                     morphisms: vec![used],
-                    suites: vec![format],
+                    suites: vec![print],
                     ..Registry::default()
                 },
             ),
@@ -226,7 +226,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                     positions: true,
                     issue_links: links,
                     flaws,
-                    types: vec![sheet.clone()],
+                    formats: vec![sheet.clone()],
                     suites: vec![suite(
                         "calc",
                         "Runs the calc command on the sheet; see sheets#12.",
@@ -243,7 +243,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             ),
         ),
     ]);
-    for dir in ["step09", "step09/format", "step09/cli"] {
+    for dir in ["step09", "step09/print", "step09/cli"] {
         with_tests(&mut files, dir);
     }
     files
@@ -299,10 +299,10 @@ passed
 codes S201
 -- out/evaluate/go/outcome --
 stopped resolve
--- out/format/go/formulas.txt --
+-- out/print/go/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/go/outcome --
+-- out/print/go/outcome --
 passed
 -- out/parse/go/outcome --
 passed
@@ -331,10 +331,10 @@ passed
 codes S201
 -- out/evaluate/go/outcome --
 stopped resolve
--- out/format/go/formulas.txt --
+-- out/print/go/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/go/outcome --
+-- out/print/go/outcome --
 passed
 -- out/parse/go/outcome --
 passed
@@ -353,7 +353,7 @@ const TWICE_HEAD: &str = r#"A1 is twice B1.
 -- in/sheet/B1 --
 3
 -- gaps --
-perturbation/looped/go format/go Prints the reference to itself as =A1. Waits on sheets#7.
+perturbation/looped/go print/go Prints the reference to itself as =A1. Waits on sheets#7.
 -- out/calc/go/outcome --
 passed
 -- out/calc/go/stdout.txt --
@@ -363,9 +363,9 @@ passed
 -- out/evaluate/go/values.txt --
 A1 6
 B1 3
--- out/format/go/formulas.txt --
+-- out/print/go/formulas.txt --
 A1 =B1 * 2
--- out/format/go/outcome --
+-- out/print/go/outcome --
 passed
 -- out/parse/go/outcome --
 passed
@@ -381,18 +381,18 @@ circular
 
 const TWICE_TAIL: &str = r#"-- variant/cycle/out/evaluate/go/outcome --
 stopped resolve
--- variant/cycle/out/format/go/formulas.txt --
+-- variant/cycle/out/print/go/formulas.txt --
 A1 =B1 * 2
 B1 =A1
--- variant/cycle/out/format/go/outcome --
+-- variant/cycle/out/print/go/outcome --
 passed
 -- variant/cycle/out/parse/go/outcome --
 passed
 -- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/go/out/format/go/formulas.txt --
+-- perturbation/looped/go/out/print/go/formulas.txt --
 A1 = A1
--- perturbation/looped/go/out/format/go/outcome --
+-- perturbation/looped/go/out/print/go/outcome --
 passed
 -- perturbation/looped/go/out/resolve/go/outcome --
 passed
@@ -477,7 +477,7 @@ panicked
 passed
 -- variant/positive/out/evaluate/go/values.txt --
 A1 3
--- variant/positive/out/format/go/outcome --
+-- variant/positive/out/print/go/outcome --
 skipped no formulas
 "#;
 
@@ -522,7 +522,7 @@ C1 #DIV/0!
 
 const BLANK: &str = r#"A1 is empty.
 -- in/sheet/A1 --
--- out/format/go/outcome --
+-- out/print/go/outcome --
 skipped no formulas
 -- out/parse/go/outcome --
 passed
@@ -545,9 +545,9 @@ passed
 A1 0.25
 B1 1
 C1 4
--- out/format/go/formulas.txt --
+-- out/print/go/formulas.txt --
 A1 =B1 / C1
--- out/format/go/outcome --
+-- out/print/go/outcome --
 passed
 -- out/parse/go/outcome --
 passed

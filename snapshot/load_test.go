@@ -43,11 +43,11 @@ func sameFiles(t *testing.T, what string, got, want map[string]string) {
 // TestLoad: Load returns a value whose fs.FS holds exactly the serialized
 // files and bytes, the trees as its top-level directories.
 func TestLoad(t *testing.T) {
-	path, err := Create(newCorpus(t), project, sheetType, "twice", serialize(t, inputTrees))
+	path, err := Create(newCorpus(t), project, sheetFormat, "twice", serialize(t, inputTrees))
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := Load(sheetType, path)
+	s, err := Load(sheetFormat, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestLoad(t *testing.T) {
 func TestLoadAnyDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "testdata", "sheet", "twice.txtar")
 	writeFile(t, path, twice(t))
-	if _, err := Load(sheetType, path); err != nil {
+	if _, err := Load(sheetFormat, path); err != nil {
 		t.Errorf("Load of an archive under no corpus root: %v", err)
 	}
 }
@@ -72,7 +72,7 @@ func TestRelativePath(t *testing.T) {
 	corp, path := corpus(t)
 	t.Chdir(filepath.Dir(path))
 	for _, rel := range []string{"twice.txtar", "./twice.txtar", "../sheet/twice.txtar"} {
-		if _, err := Load(sheetType, rel); err != nil {
+		if _, err := Load(sheetFormat, rel); err != nil {
 			t.Errorf("Load(%q): %v", rel, err)
 		}
 		if err := Extract(rel, "", filepath.Join(t.TempDir(), "x")); err != nil {
@@ -92,9 +92,9 @@ func TestRelativePath(t *testing.T) {
 // and Load, Extract and RewriteInputs each take one, by its absolute path
 // and by relative ones.
 func TestTestdataCorpus(t *testing.T) {
-	typ := decl.Type[Sheet]{Dir: "testdata", Description: sheetType.Description}
+	typ := decl.Format[Sheet]{Dir: "testdata", Description: sheetFormat.Description}
 	mod := newBareModule(t)
-	writeRegistryOf(t, mod, "corp", registry.Registry{Types: []registry.Type{{Dir: typ.Dir, Type: sheetTypeName}}}, true)
+	writeRegistryOf(t, mod, "corp", registry.Registry{Formats: []registry.Format{{Dir: typ.Dir, Type: sheetTypeName}}}, true)
 	corp := corpusIn(t, mod, "corp")
 	path := filepath.Join(corp.Dir(), "testdata", "testdata", "twice.txtar")
 	writeFile(t, path, twice(t))
@@ -135,7 +135,7 @@ func TestLoadRefuses(t *testing.T) {
 	}{
 		{at("testdata/sheet/params.txtar", "An input with parameters.\n-- in/sheet/A1 --\n1\n-- in/params/x --\n2\n"), []string{"has problems of form", "in/params/x: the tree name params is reserved"}},
 		{at("testdata/sheet/typo.txtar", "A typo.\n-- ni/sheet/A1 --\n1\n"), []string{"has problems of form", "ni/sheet/A1: ni is not one of the framework's top-level names"}},
-		{at("testdata/csv/prices.txtar", "A CSV.\n-- in/csv/prices.csv --\n4,6\n"), []string{"is in testdata/csv/, and the corpus type's directory is sheet"}},
+		{at("testdata/csv/prices.txtar", "A CSV.\n-- in/csv/prices.csv --\n4,6\n"), []string{"is in testdata/csv/, and the format's directory is sheet"}},
 		{at("testdata/sheet/Twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{`the archive's name, "Twice", breaks the naming rule`}},
 		{at("testdata/sheet/twice.txt", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"an archive's file name ends in .txtar, and twice.txt doesn't, so no run reads it as an input."}},
 		{at("sheet/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"it is not under the corpus root's testdata/"}},
@@ -145,12 +145,12 @@ func TestLoadRefuses(t *testing.T) {
 		{at("testdata/Grid/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{`the directory's name, "Grid", breaks the naming rule`}},
 		{filepath.Join(root, "testdata", "sheet", "gone.txtar"), []string{"reading " + filepath.Join(root, "testdata", "sheet", "gone.txtar")}},
 	} {
-		_, err := Load(sheetType, c.path)
+		_, err := Load(sheetFormat, c.path)
 		fails(t, err, append([]string{c.path}, c.want...)...)
 	}
-	_, err := Load(decl.Type[Sheet]{Dir: "checks"}, at("testdata/checks/x.txtar", "X.\n-- in/sheet/A1 --\n1\n"))
-	fails(t, err, "the corpus type's directory, checks, is reserved")
-	_, err = Load(sheetType, "")
+	_, err := Load(decl.Format[Sheet]{Dir: "checks"}, at("testdata/checks/x.txtar", "X.\n-- in/sheet/A1 --\n1\n"))
+	fails(t, err, "the format's directory, checks, is reserved")
+	_, err = Load(sheetFormat, "")
 	fails(t, err, "the archive's path is empty.\nPass the path of the input's archive.")
 }
 
@@ -158,7 +158,7 @@ func TestLoadRefuses(t *testing.T) {
 // Load's fs.FS holds, under <dir>/<tree>/.
 func TestExtractBase(t *testing.T) {
 	_, path := corpus(t)
-	s, err := Load(sheetType, path)
+	s, err := Load(sheetFormat, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestExtractRefuses(t *testing.T) {
 // TestExtractNoVariants: Extract of a variant of an archive with no
 // hand-written variant says so.
 func TestExtractNoVariants(t *testing.T) {
-	path, err := Create(newCorpus(t), project, sheetType, "twice", serialize(t, inputTrees))
+	path, err := Create(newCorpus(t), project, sheetFormat, "twice", serialize(t, inputTrees))
 	if err != nil {
 		t.Fatal(err)
 	}

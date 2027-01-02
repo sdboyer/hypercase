@@ -7,17 +7,17 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use hypercase::archive::{Name, Outcome, TestId};
-use hypercase::decl::{CorpusType, Project};
+use hypercase::decl::{FormatType, Project};
 use hypercase::toolchain::LANG;
-use hypercase::{Hypercase, Check, Classifier, Item, Registration, Suite, TestKind, root_package};
+use hypercase::{Check, Classifier, Hypercase, Item, Registration, Suite, TestKind, root_package};
 use jenny::fs::Fs;
 
-use super::morphisms::{calc, evaluate, format, grid_parse, grid_type, ladder, parse, resolve};
+use super::morphisms::{calc, evaluate, grid_format, grid_parse, ladder, parse, print, resolve};
 use super::perturbations::{
-    echo_judged, looped, perturbation_type, perturbations, sheets_flaws, upper,
+    echo_judged, looped, perturbation_format, perturbations, sheets_flaws, upper,
 };
 use super::{
-    Registered, Script, circular, dangling, echo, malformed, project, script_type, steered_err,
+    Registered, Script, circular, dangling, echo, malformed, project, script_format, steered_err,
     steered_positions, with_judge, with_name, with_probe,
 };
 use crate::{own, register};
@@ -119,7 +119,7 @@ pub fn classified() -> Suite<Script> {
 /// A hypercase's input: its corpus, its archive, and the variant, if any. Go:
 /// inputOf.
 pub fn input_of(c: &Hypercase) -> String {
-    let mut name = format!("{}/{}", c.r#type, c.archive);
+    let mut name = format!("{}/{}", c.corpus, c.archive);
     if !c.input.is_base() {
         name.push('/');
         name.push_str(&c.input.to_string());
@@ -297,7 +297,7 @@ pub fn paths_check() -> Check {
             for c in hypercases {
                 findings.push(format!(
                     "{} {}: through {}",
-                    c.r#type,
+                    c.corpus,
                     c.test,
                     show(&c.path)
                 ));
@@ -305,13 +305,13 @@ pub fn paths_check() -> Check {
                     match paths.get(&format!("{} {l}", input_of(c))) {
                         None => findings.push(format!(
                             "{} {}: {l} has no hypercase of {}",
-                            c.r#type,
+                            c.corpus,
                             c.test,
                             input_of(c)
                         )),
                         Some(p) if i == 0 && *p != &c.path[1..] => findings.push(format!(
                             "{} {}: {l}'s hypercase of {} is built through {}, and the hypercase through {} past it",
-                            c.r#type,
+                            c.corpus,
                             c.test,
                             input_of(c),
                             show(p),
@@ -399,7 +399,7 @@ pub fn page_check() -> Check {
 /// Registers the project, the root-package check and Script, then the
 /// items. Go: checks.
 fn checks(items: impl IntoIterator<Item = Item>) -> Registration {
-    let mut r = register![project(), root_package(), script_type()];
+    let mut r = register![project(), root_package(), script_format()];
     r.register(items);
     r
 }
@@ -416,7 +416,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project_codes(),
             root_package(),
             circular(),
-            script_type(),
+            script_format(),
             own![classified()]
         ]
     }),
@@ -428,7 +428,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             circular(),
             dangling(),
             malformed(),
-            script_type(),
+            script_format(),
             own![with_judge(echo(), vec![circular(), dangling()])],
         ]
     }),
@@ -442,7 +442,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project_codes(),
             root_package(),
             circular(),
-            script_type(),
+            script_format(),
             own![with_classifier(echo(), c)]
         ]
     }),
@@ -455,14 +455,14 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project_codes(),
             root_package(),
             circular(),
-            script_type(),
+            script_format(),
             own![with_classifier(classified(), c)]
         ]
     }),
     // Corpus checks.
     ("tr-checks", || {
         perturbations([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![echo_judged(), looped(), upper()].into(),
             hypercases_check().into(),
             unsorted_check().into(),
@@ -471,22 +471,22 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     }),
     ("check-gaps", || {
         perturbations([
-            perturbation_type().into(),
+            perturbation_format().into(),
             own![located_echo(), looped(), upper()].into(),
             located_check().into(),
         ])
     }),
-    ("two-types-paths", || {
+    ("two-formats-paths", || {
         register![
             project(),
             root_package(),
             malformed(),
-            script_type(),
-            grid_type(),
+            script_format(),
+            grid_format(),
             own![
                 parse(),
                 grid_parse(),
-                format(),
+                print(),
                 path_mutating_check(),
                 paths_check()
             ],
@@ -499,7 +499,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
                 parse(),
                 resolve(),
                 evaluate(),
-                format(),
+                print(),
                 calc(),
                 page_check()
             ],
@@ -508,7 +508,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("tr-b-checks", || {
         let mut r = register![
             project(),
-            perturbation_type(),
+            perturbation_format(),
             own![with_name(echo_judged(), "copy"), hypercases_check()],
         ];
         r.register(sheets_flaws());

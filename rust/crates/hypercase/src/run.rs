@@ -36,7 +36,7 @@ use crate::stages::{
     CorpusPlan, InputState, MorphismKey, MorphismRun, Stoppage, UpdateFate, key, nothing,
     probe_fault, probe_panics,
 };
-use crate::suite::{RegisteredMorphism, RegisteredType, Test, own_gaps, test_id};
+use crate::suite::{RegisteredFormat, RegisteredMorphism, Test, own_gaps, test_id};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
     DOWNLOAD, LANG, LATER_UPDATES, MANIFEST, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER,
@@ -290,7 +290,7 @@ pub(crate) struct Runner {
     pub(crate) concurrent_inputs: bool,
     pub(crate) flaws: Vec<Flaw>,
     pub(crate) properties: Vec<Property>,
-    pub(crate) types: Vec<Arc<RegisteredType>>,
+    pub(crate) formats: Vec<Arc<RegisteredFormat>>,
     /// The morphisms, owned and used.
     pub(crate) morphisms: Vec<Arc<RegisteredMorphism>>,
     /// The packages that own the file morphisms and the perturbations the
@@ -299,7 +299,7 @@ pub(crate) struct Runner {
     pub(crate) owners: crate::subtree::Owners,
     /// The owned suites and morphisms, sorted by name.
     pub(crate) tests: Vec<Arc<Test>>,
-    /// One per corpus type and per suite's Corpus, by directory.
+    /// One per format and per suite's Corpus, by directory.
     pub(crate) plans: Vec<Arc<CorpusPlan>>,
     /// Each morphism's and suite's corpus directories, sorted.
     pub(crate) corpora: HashMap<String, Vec<String>>,
@@ -309,8 +309,8 @@ pub(crate) struct Runner {
     pub(crate) stats: Mutex<HashMap<String, TestStats>>,
     /// The types' perturbations the package owns.
     pub(crate) owned: Vec<Arc<Perturbation>>,
-    /// Each file morphism's product's corpus type.
-    pub(crate) products: HashMap<MorphismKey, Arc<RegisteredType>>,
+    /// Each file morphism's product's format.
+    pub(crate) products: HashMap<MorphismKey, Arc<RegisteredFormat>>,
     /// The corpus checks, the hypotheses and the cross-checks, sorted by
     /// name.
     pub(crate) checks: Vec<RegisteredCheck>,
@@ -563,7 +563,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         project,
         flaws,
         properties,
-        types,
+        formats,
         morphisms,
         tests,
         owned_perturbations,
@@ -594,7 +594,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         concurrent_inputs,
         flaws,
         properties,
-        types,
+        formats,
         morphisms,
         tests,
         checks,
@@ -774,8 +774,8 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
 impl Runner {
     /// Checks what relates two registrations, once the registration is
     /// complete: each flaw a perturbation gives or keeps is registered,
-    /// each perturbation the package owns is one a corpus type it registers
-    /// lists, and each file morphism's product is a corpus type it
+    /// each perturbation the package owns is one a format it registers
+    /// lists, and each file morphism's product is the type of a format it
     /// registers. Go: checkRelations.
     fn check_relations(
         &mut self,
@@ -788,10 +788,10 @@ impl Runner {
             if !l.file {
                 continue;
             }
-            match self.types.iter().find(|ct| ct.go_type == l.output) {
+            match self.formats.iter().find(|ct| ct.go_type == l.output) {
                 None => {
                     t.error(format_args!(
-                        "the file morphism {}'s product, {}, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the morphism's product is.",
+                        "the file morphism {}'s product, {}, is the type of a format the package doesn't register.\nRegister the format, whose input view the morphism's product is.",
                         l.name, l.output
                     ));
                     ok = false;
@@ -1051,17 +1051,17 @@ impl Runner {
                 ));
             }
         }
-        for ct in &self.types {
+        for ct in &self.formats {
             if ct.description.trim().is_empty() {
                 t.error(format_args!(
-                    "the corpus type {}, of testdata/{}/, has no description.\nAdd one: it says what the type's inputs are, in prose.",
+                    "the format {}, of testdata/{}/, has no description.\nAdd one: it says what the format's inputs are, in prose.",
                     ct.go_type, ct.dir
                 ));
             }
             for tr in &ct.perturbations {
                 if tr.description.trim().is_empty() {
                     t.error(format_args!(
-                        "the perturbation {}, of the corpus type {}, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.",
+                        "the perturbation {}, of the format {}, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.",
                         tr.name, ct.go_type
                     ));
                 }
@@ -1370,8 +1370,8 @@ pub(crate) type ReadCorpora = BTreeMap<String, Vec<ReadArchive>>;
 
 impl Runner {
     /// Whether the package reads the plan's corpus: whether its tests run
-    /// over the corpus type, or its hypotheses' predicates classify its
-    /// inputs, or it owns one of the type's perturbations. Go: reads.
+    /// over the format, or its hypotheses' predicates classify its
+    /// inputs, or it owns one of the format's perturbations. Go: reads.
     fn reads(&self, p: &CorpusPlan) -> bool {
         !p.tests.is_empty()
             || !p.predicates.is_empty()
@@ -1759,9 +1759,9 @@ impl AnInput {
     }
 
     /// Gives the input its view, and the values its hypercases read: among them
-    /// the corpus type's value of the view, which the type's from_view
+    /// the format's value of the view, which the type's from_view
     /// makes. Where from_view panics, the input has no view, and the error
-    /// is the panic. Go: setView, whose corpus type's constructor is
+    /// is the panic. Go: setView, whose format's constructor is
     /// hypercase's own and can't panic.
     pub(crate) fn set_view(
         &self,
@@ -1789,9 +1789,9 @@ impl AnInput {
     }
 
     /// Gives the input its view, as [`set_view`](Self::set_view) does, and
-    /// returns whether it did. Where the corpus type's from_view panics, it
+    /// returns whether it did. Where the format's from_view panics, it
     /// fails the input's node, `t`, with the panic, and stops the archive,
-    /// `stop`. Go has none: its corpus type's constructor can't panic.
+    /// `stop`. Go has none: its format's constructor can't panic.
     pub(crate) fn view_or_stop(
         &self,
         r: &Runner,
@@ -1804,12 +1804,12 @@ impl AnInput {
             return true;
         };
         t.error(format_args!(
-            "The corpus type {}'s from_view panicked on {}: {}",
+            "The format {}'s from_view panicked on {}: {}",
             p.root.go_type, self.name, c.panic_value
         ));
         t.log(format_args!("stack of the panic:\n{}", c.stack));
         *stop.0.borrow_mut() = Some(format!(
-            "the corpus type {}'s from_view panicked on {}",
+            "the format {}'s from_view panicked on {}",
             p.root.go_type, self.name
         ));
         false
@@ -2080,11 +2080,11 @@ fn archive_steps(plan: &mut Steps<Runner>, p: &Arc<CorpusPlan>, pc: &Arc<Planned
     });
 }
 
-/// Why the rest of an archive doesn't run, once it doesn't: the corpus
-/// type's from_view panicked on one of the archive's inputs, which got no
+/// Why the rest of an archive doesn't run, once it doesn't: the format's
+/// from_view panicked on one of the archive's inputs, which got no
 /// view. Each later step of the archive runs nothing but its inputs'
 /// morphisms' cleanups, and each later hypercase skips, saying why. Go has
-/// none: its corpus type's constructor is hypercase's own, and can't panic.
+/// none: its format's constructor is hypercase's own, and can't panic.
 #[derive(Default)]
 pub(crate) struct Stop(RefCell<Option<String>>);
 

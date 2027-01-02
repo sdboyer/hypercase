@@ -10,7 +10,7 @@ use jenny::fs::FileMode;
 use super::create_test::dirs;
 use super::helpers_test::{
     Temps, UPDATE_VAR, absent, corpus, corpus_in, fails, is_child, join, new_bare_module,
-    new_corpus, project, read_file, rerun, same, sheet_type, twice, write_file,
+    new_format_value, project, read_file, rerun, same, sheet_format, twice, write_file,
 };
 use super::{load, rewrite_inputs};
 use crate::archive::{self, LOCK_FILE, Section};
@@ -91,7 +91,7 @@ fn test_rewrite_refuses() {
         b"== perturbation/looped/in/sheet/A1 4 ==\n=A1\n\n",
     );
     let before = read_file(&path);
-    let other = new_corpus(&t);
+    let other = new_format_value(&t);
     let twice_b1 = {
         let mut ss = section("in/sheet/B1", "4\n");
         ss.extend(section("in/sheet/B1", "5\n"));
@@ -361,7 +361,7 @@ fn test_rewrite_locks() {
 fn test_rewrite_rereads() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);
-    if let Err(err) = load(&sheet_type(), &path) {
+    if let Err(err) = load(&sheet_format(), &path) {
         panic!("{err}");
     }
     to_y9(&corp.dir(), &path).unwrap_or_else(|err| panic!("{err}"));

@@ -2,8 +2,8 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! What of step 10's declarations the strip self-tests register: file
-//! morphisms, whose product is a corpus type's input view, committed under
-//! `via/<morphism>/<lang>/`. [`Export`] is the corpus type of
+//! morphisms, whose product is a format's input view, committed under
+//! `via/<morphism>/<lang>/`. [`Export`] is the type of the format of
 //! testdata/export/, and the file morphism import makes a [`Script`] of
 //! each export, which step 6's ladder runs on:
 //!
@@ -59,8 +59,8 @@ use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{
-    CorpusType, CorpusView, Flaw, InputFault, Inputs, InputsFn, Output, Perturbation, Project,
-    Range, Type,
+    Flaw, Format, FormatType, FormatView, InputFault, Inputs, InputsFn, Output, Perturbation,
+    Project, Range,
 };
 use hypercase::{
     Check, Error, FileMorphism, Item, Morphism, Registration, Suite, T, Used, root_package, r#use,
@@ -70,22 +70,22 @@ use jenny::quote::quote_bytes;
 use jenny::{Files, Jenny, r#for, new_file, new_tree};
 
 use super::morphisms::{
-    Grid, Parsed, evaluate, format, grid_type, log_run, morphism_outputs, parse, project_render,
+    Grid, Parsed, evaluate, grid_format, log_run, morphism_outputs, parse, print, project_render,
     render_output, resolve, steer_morphism, write_steered,
 };
 use super::outcomes::paths_check;
 use super::{
     Registered, Script, circular, dangling, find_bytes, judge_err, judge_result, malformed,
-    project, script_type, steered_positions, steered_ranges, upper_char, upper_str,
+    project, script_format, steered_positions, steered_ranges, upper_char, upper_str,
 };
 use crate::{own, register};
 
 /// The archives of testdata/export/, whose import/ tree says what the
 /// importer makes of them. Go: Export.
-pub struct Export(CorpusView);
+pub struct Export(FormatView);
 
-impl CorpusType for Export {
-    fn from_view(view: CorpusView) -> Export {
+impl FormatType for Export {
+    fn from_view(view: FormatView) -> Export {
         Export(view)
     }
 
@@ -609,26 +609,26 @@ fn bytes_to_upper(data: &[u8]) -> Vec<u8> {
     out.into_bytes()
 }
 
-/// The corpus type of testdata/export/, with the perturbation louder. Go:
-/// exportType.
-pub fn export_type() -> Type<Export> {
-    Type {
+/// The format of testdata/export/, with the perturbation louder. Go:
+/// exportFormat.
+pub fn export_format() -> Format<Export> {
+    Format {
         dir: Name::new("export"),
         description: EXPORT_DESCRIPTION.to_owned(),
         perturbations: vec![louder()],
     }
 }
 
-/// [`export_type`] with no perturbation. Go: plainExportType.
-pub fn plain_export_type() -> Type<Export> {
-    Type {
+/// [`export_format`] with no perturbation. Go: plainExportFormat.
+pub fn plain_export_format() -> Format<Export> {
+    Format {
         dir: Name::new("export"),
         description: EXPORT_DESCRIPTION.to_owned(),
         perturbations: Vec::new(),
     }
 }
 
-/// Go: exportType's Description, which plainExportType repeats.
+/// Go: exportFormat's Description, which plainExportFormat repeats.
 const EXPORT_DESCRIPTION: &str =
     "Exports, whose import/ tree says what the importer makes of them.";
 
@@ -649,7 +649,7 @@ pub fn export_check() -> Check {
                 let Some(product) = &c.product else {
                     continue;
                 };
-                let mut name = format!("{}/{}", c.r#type, c.archive);
+                let mut name = format!("{}/{}", c.corpus, c.archive);
                 if !c.input.is_base() {
                     name.push('/');
                     name.push_str(&c.input.to_string());
@@ -668,7 +668,7 @@ pub fn export_check() -> Check {
 pub fn chain(p: Project, items: impl IntoIterator<Item = Item>) -> Registration {
     let mut r = Registration::new();
     r.register(
-        [Item::from(p), root_package().into(), script_type().into()]
+        [Item::from(p), root_package().into(), script_format().into()]
             .into_iter()
             .chain(chain_flaws().into_iter().map(Item::from))
             .chain(items),
@@ -691,8 +691,8 @@ pub fn chain_b_using(p: Project, import: FileMorphism<Export, Script>) -> Regist
     r.register(
         [
             Item::from(p),
-            script_type().into(),
-            export_type().into(),
+            script_format().into(),
+            export_format().into(),
             r#use([Used::from(import), parse().into(), resolve().into()]).into(),
             own![evaluate(), list(), louder()].into(),
         ]
@@ -733,8 +733,8 @@ fn import_with_product(pattern: &str, description: &str) -> FileMorphism<Export,
 fn refused(l: FileMorphism<Export, Script>) -> Registration {
     register![
         project(),
-        script_type(),
-        plain_export_type(),
+        script_format(),
+        plain_export_format(),
         unterminated(),
         own![l]
     ]
@@ -750,7 +750,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![
                     import_morphism(),
                     parse(),
@@ -769,7 +769,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![l, parse(), resolve(), evaluate(), list(), louder()].into(),
             ],
         )
@@ -786,7 +786,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![l, parse(), resolve(), evaluate(), list(), louder()].into(),
             ],
         )
@@ -802,7 +802,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![l, parse(), resolve(), evaluate(), list(), louder()].into(),
             ],
         )
@@ -817,7 +817,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![l, parse(), resolve(), evaluate(), list(), louder()].into(),
             ],
         )
@@ -833,7 +833,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![l, parse(), resolve(), evaluate(), list(), louder()].into(),
             ],
         )
@@ -842,7 +842,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![
                     import_morphism(),
                     parse(),
@@ -860,7 +860,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![
                     import_morphism(),
                     parse(),
@@ -878,8 +878,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                grid_type().into(),
-                plain_export_type().into(),
+                grid_format().into(),
+                plain_export_format().into(),
                 own![export_grid(), import_morphism(), list(), paths_check()].into(),
             ],
         )
@@ -888,7 +888,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project_codes_as(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![
                     import_morphism(),
                     parse(),
@@ -905,7 +905,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project_render(),
             [
-                plain_export_type().into(),
+                plain_export_format().into(),
                 own![import_morphism(), parse(), resolve(), evaluate()].into(),
             ],
         )
@@ -914,7 +914,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                plain_export_type().into(),
+                plain_export_format().into(),
                 own![unpack(), repack(), parse(), resolve(), evaluate(), list()].into(),
             ],
         )
@@ -923,8 +923,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                plain_export_type().into(),
-                own![import_morphism(), parse(), import_parsed(), format()].into(),
+                plain_export_format().into(),
+                own![import_morphism(), parse(), import_parsed(), print()].into(),
             ],
         )
     }),
@@ -932,8 +932,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                grid_type().into(),
-                plain_export_type().into(),
+                grid_format().into(),
+                plain_export_format().into(),
                 own![export_grid(), import_morphism(), list()].into(),
             ],
         )
@@ -945,7 +945,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![import_morphism(), parse(), resolve()].into(),
             ],
         )
@@ -954,7 +954,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![import_morphism(), parse(), resolve(), paths_check()].into(),
             ],
         )
@@ -964,7 +964,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project_render(),
             [
-                export_type().into(),
+                export_format().into(),
                 own![import_morphism(), parse(), resolve()].into(),
             ],
         )
@@ -981,7 +981,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                plain_export_type().into(),
+                plain_export_format().into(),
                 own![parse(), resolve(), paths_check()].into(),
                 r#use([import_morphism().into()]).into(),
             ],
@@ -990,8 +990,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("used-fewer-b", || {
         with_chain_flaws([
             project().into(),
-            script_type().into(),
-            plain_export_type().into(),
+            script_format().into(),
+            plain_export_format().into(),
             own![import_morphism(), evaluate()].into(),
             r#use([parse().into(), resolve().into()]).into(),
         ])
@@ -1002,8 +1002,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("used-unowned-b", || {
         with_chain_flaws([
             project().into(),
-            script_type().into(),
-            plain_export_type().into(),
+            script_format().into(),
+            plain_export_format().into(),
             own![evaluate()].into(),
             r#use([import_morphism().into(), parse().into(), resolve().into()]).into(),
         ])
@@ -1012,7 +1012,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                plain_export_type().into(),
+                plain_export_format().into(),
                 own![import_morphism(), parse(), resolve(), paths_check()].into(),
             ],
         )
@@ -1023,8 +1023,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("used-unregistered-b", || {
         register![
             project(),
-            script_type(),
-            plain_export_type(),
+            script_format(),
+            plain_export_format(),
             malformed(),
             circular(),
             dangling(),
@@ -1050,8 +1050,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         chain(
             project(),
             [
-                grid_type().into(),
-                plain_export_type().into(),
+                grid_format().into(),
+                plain_export_format().into(),
                 own![export_grid()].into(),
             ],
         )
@@ -1059,9 +1059,9 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("chain-twice-b", || {
         with_chain_flaws([
             project().into(),
-            script_type().into(),
-            grid_type().into(),
-            plain_export_type().into(),
+            script_format().into(),
+            grid_format().into(),
+            plain_export_format().into(),
             r#use([export_grid().into()]).into(),
             own![import_morphism(), list()].into(),
         ])
@@ -1070,8 +1070,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("file-value-morphism", || {
         register![
             project(),
-            script_type(),
-            plain_export_type(),
+            script_format(),
+            plain_export_format(),
             own![Morphism::<Export, Script> {
                 name: Name::new("import"),
                 description: "Imports the export.".to_owned(),
@@ -1097,12 +1097,12 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("file-product-pattern", || {
         refused(import_with_product("parse/[", "A broken pattern."))
     }),
-    // file-unregistered registers no corpus type of import's product.
+    // file-unregistered registers no format of import's product.
     ("file-unregistered", || {
         register![
             project(),
             root_package(),
-            plain_export_type(),
+            plain_export_format(),
             unterminated(),
             own![import_morphism()]
         ]
@@ -1111,8 +1111,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
-            plain_export_type(),
+            script_format(),
+            plain_export_format(),
             unterminated(),
             own![import_with_product("parse/*", " ")]
         ]

@@ -82,14 +82,14 @@ A note.
 circular
 -- gaps --
 shout/go A1 is SIX. Waits on sheets#14.
-format/go A1 prints as =6. Waits on sheets#8.
+print/go A1 prints as =6. Waits on sheets#8.
 -- in/do/out/values.txt --
 A1 6
 -- in/shout/out/values.txt --
 A1 SIX
 -- in/do/edit --
 gaps
-format/go A1 prints as =6. Waits on sheets#8.
+print/go A1 prints as =6. Waits on sheets#8.
 $ cat testdata/hypercase/go/_top/script/twice.hypercase/out/echo/inputs
 values.txt
   in/do/out/values.txt

@@ -121,7 +121,7 @@ func TestTodoLists(t *testing.T) {
 		"  failed",
 		"    sheet/loop#calc/go",
 		"  panicked",
-		"    sheet/loop#format/go",
+		"    sheet/loop#print/go",
 		"closed 1",
 		"  ",
 		"    csv/prices#calc/go",
@@ -258,9 +258,9 @@ func TestTodoNav(t *testing.T) {
 		}
 	}
 	want := [][3]string{
-		{"", "sheet/loop#calc/go", "sheet/loop#format/go"},
-		{"sheet/loop#calc/go", "sheet/loop#format/go", "csv/prices#calc/go"},
-		{"sheet/loop#format/go", "csv/prices#calc/go", "sheet/divide/variant/broken#resolve/go"},
+		{"", "sheet/loop#calc/go", "sheet/loop#print/go"},
+		{"sheet/loop#calc/go", "sheet/loop#print/go", "csv/prices#calc/go"},
+		{"sheet/loop#print/go", "csv/prices#calc/go", "sheet/divide/variant/broken#resolve/go"},
 		{"csv/prices#calc/go", "sheet/divide/variant/broken#resolve/go", "sheet/empty#calc/go"},
 		{"sheet/divide/variant/broken#resolve/go", "sheet/empty#calc/go", "sheet/divide#evaluate/go"},
 		{"sheet/empty#calc/go", "sheet/divide#evaluate/go", "sheet/divide/perturbation/looped/go#resolve/go"},
@@ -290,7 +290,7 @@ func TestTodoHandles(t *testing.T) {
 		{"sheet/divide", "render", "out/layout/go", "out/render/go"},
 		{"sheet/divide", "parse", "in", "out/parse/go"},
 		{"sheet/divide/variant/wide", "parse", "variant/wide", "out/parse/go"},
-		{"sheet/divide/variant/wide", "format", "out/parse/go", "out/format/go"},
+		{"sheet/divide/variant/wide", "print", "out/parse/go", "out/print/go"},
 		{"sheet/divide", "layout", "out/parse/go", "out/layout/go"},
 		{"sheet/divide/variant/wide", "render", "", ""}, // no such hypercase
 	} {
@@ -317,7 +317,7 @@ func TestTodoApprove(t *testing.T) {
 		[]HypercaseChange{{Input: "csv/prices", Test: goName("calc"), Rank: KindBytes, Files: []FileChange{{Path: "stdout.txt", How: "changed"}}}},
 		ranked(KindOutcome, "sheet/loop", "calc"), // which the run fails
 		ranked(KindAppeared, "sheet/divide", "parse"),
-		ranked(KindRanges, "sheet/divide/perturbation/looped/go", "format"),
+		ranked(KindRanges, "sheet/divide/perturbation/looped/go", "print"),
 	)
 	head.Changes = Compare(base, head, changes)
 	head.Changes.Findings = []FindingsChange{{Package: "sheets", Check: "codes", Appeared: []string{"S9"}, Disappeared: []string{}}}
@@ -330,16 +330,16 @@ func TestTodoApprove(t *testing.T) {
 		"  bytes changed",
 		"    csv/prices#calc/go",
 		"  ranges changed",
-		"    sheet/divide/perturbation/looped/go#format/go",
+		"    sheet/divide/perturbation/looped/go#print/go",
 		"  declined changed",
-		"    sheet/divide/perturbation/renamed/go (no address) under format/go,parse/go,calc/go,resolve/go,evaluate/go",
+		"    sheet/divide/perturbation/renamed/go (no address) under print/go,parse/go,calc/go,resolve/go,evaluate/go",
 		"findings 1",
 		"  sheets codes",
 		"failed 2",
 		"  failed",
 		"    sheet/loop#calc/go",
 		"  panicked",
-		"    sheet/loop#format/go",
+		"    sheet/loop#print/go",
 	}
 	if len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
 		t.Errorf("the to-do lists given a base\n got %q\nwant them to start %q", got, want)

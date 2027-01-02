@@ -26,7 +26,7 @@ func mdReport() *Report {
 		Changes: []Change{
 			{Rank: OutcomeChanged, Input: "sheet/negative", Test: "parse", Before: "failed; codes S101", After: "passed", Inputs: "changed", Closed: issue,
 				Files: []FileChange{{Path: "error.txt", How: "removed", Diff: []diff.Line{{Kind: '-', Text: "A1: unexpected \"-\"", NoNewline: true}}, Removed: 1}}},
-			{Rank: Disappeared, Input: "sheet/blank", Test: "format", Before: "skipped no formulas", Gap: Text{{Text: "Waits on sheets#5."}}, GapMisplaced: true},
+			{Rank: Disappeared, Input: "sheet/blank", Test: "print", Before: "skipped no formulas", Gap: Text{{Text: "Waits on sheets#5."}}, GapMisplaced: true},
 			{Rank: BytesChanged, Input: "sheet/loop", Test: "calc", Before: "passed; codes S201", After: "passed; codes S201", Gap: Text{{Text: "Waits on sheets#4."}},
 				Files: []FileChange{
 					{Path: "error.txt", How: "changed", Diff: []diff.Line{{Kind: '-', Text: "A1 -> B1"}, {Kind: '+', Text: "cycle: A1 -> B1"}, {Kind: ' ', Text: "  sheet/A1:1: =B1"}, {Kind: diff.Skip}}, Added: 1, Removed: 1,
@@ -35,16 +35,16 @@ func mdReport() *Report {
 				}},
 			{Rank: RangesChanged, Input: "sheet/div", Test: "calc", After: "passed", Inputs: "changed",
 				Files: []FileChange{{Path: "stdout.txt", How: RangesOnly, Ranges: []RangeLine{{Kind: '+', Text: "sheet/C1 1-1"}}}}},
-			{Rank: Appeared, Input: "sheet/twice/perturbation/looped/go", Test: "format", After: "passed", Inputs: "added", Gap: issue, GapClosed: true,
+			{Rank: Appeared, Input: "sheet/twice/perturbation/looped/go", Test: "print", After: "passed", Inputs: "added", Gap: issue, GapClosed: true,
 				Flaws: []Flaw{{Name: "circular", How: Given}},
 				Files: []FileChange{{Path: "via/import/go/sheet/A1", Product: true, How: "added", Diff: []diff.Line{{Kind: '+', Text: "=A1"}}, Added: 1}}},
 		},
 		Matrices: []Matrix{{Corpus: "sheet", Rows: []Row{
 			{Input: "sheet/div", Hypercases: []Hypercase{{Test: "calc", Present: true, Outcome: "passed", State: "passed"}, {Test: "evaluate", Present: true, Outcome: "panicked", State: "panicked", Fails: true}}},
-			{Input: "sheet/twice/perturbation/looped/go", Hypercases: []Hypercase{{Test: "format", Present: true, Outcome: "passed", State: "passed", Gap: issue, Fails: true, Closed: true}}},
+			{Input: "sheet/twice/perturbation/looped/go", Hypercases: []Hypercase{{Test: "print", Present: true, Outcome: "passed", State: "passed", Gap: issue, Fails: true, Closed: true}}},
 			// The run fails this hypercase, its line aside, yet it is
 			// labelled a known gap, as the view labels it: #136.
-			{Input: "sheet/twice/variant/skipped", Hypercases: []Hypercase{{Test: "format", Present: true, Outcome: "skipped no formulas", State: "skipped", Gap: issue, Fails: true}}},
+			{Input: "sheet/twice/variant/skipped", Hypercases: []Hypercase{{Test: "print", Present: true, Outcome: "skipped no formulas", State: "skipped", Gap: issue, Fails: true}}},
 		}}},
 	}
 }
@@ -68,8 +68,8 @@ func TestWriteMarkdown(t *testing.T) {
 		"From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n\n" +
 		"<details><summary>3 hypercases fail at <code>fedcba987654</code></summary>\n\n" +
 		"- `sheet/div` `evaluate`: `panicked`\n" +
-		"- `sheet/twice/perturbation/looped/go` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
-		"- `sheet/twice/variant/skipped` `format`: `skipped no formulas`, known gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
+		"- `sheet/twice/perturbation/looped/go` `print`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
+		"- `sheet/twice/variant/skipped` `print`: `skipped no formulas`, known gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
 		"\n</details>\n\n" +
 		"<details><summary>1 known gap closed</summary>\n\n" +
 		"- `sheet/negative` `parse`: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
@@ -92,7 +92,7 @@ func TestWriteMarkdown(t *testing.T) {
 		"  - `error.txt` removed, +0 -1\n" +
 		"  - Its inputs file changed\n" +
 		"\n**disappeared: 1**\n\n" +
-		"- `sheet/blank` `format`: `skipped no formulas`\n" +
+		"- `sheet/blank` `print`: `skipped no formulas`\n" +
 		"  - Misplaced gap: Waits on sheets\\#5\\.\n" +
 		"\n**bytes changed: 1**\n\n" +
 		"- `sheet/loop` `calc`: `passed; codes S201`\n" +
@@ -105,7 +105,7 @@ func TestWriteMarkdown(t *testing.T) {
 		"  - Its inputs file changed\n" +
 		"\n</details>\n\n" +
 		"<details><summary>1 hypercase appeared</summary>\n\n" +
-		"- `sheet/twice/perturbation/looped/go` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
+		"- `sheet/twice/perturbation/looped/go` `print`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
 		"\n</details>\n"
 	if got := b.String(); got != want {
 		t.Errorf("the report differs (-want +got):\n%s", diff.Lines([]byte(want), []byte(got)))
@@ -125,7 +125,7 @@ func TestWriteMarkdownView(t *testing.T) {
 	// and only the problems at B, as Build makes it.
 	unread := mdReport()
 	unread.Changes, unread.Findings, unread.Problems = nil, nil, unread.Problems[:2]
-	unread.Unread = "testdata/hypercase.json at main has registry format 1, so the report shows no change since main."
+	unread.Unread = "testdata/hypercase.json at main has registry version 1, so the report shows no change since main."
 	for _, tt := range []struct {
 		r    *Report
 		want string
@@ -135,7 +135,7 @@ func TestWriteMarkdownView(t *testing.T) {
 			link + revs},
 		{unread, "### hypercase report\n\n" +
 			"**3 hypercases fail** · no change shown · 2 problems\n\n" +
-			"testdata\\/hypercase\\.json at main has registry format 1\\, so the report shows no change since main\\.\n\n" +
+			"testdata\\/hypercase\\.json at main has registry version 1\\, so the report shows no change since main\\.\n\n" +
 			link + revs},
 	} {
 		for _, limit := range []int{DefaultMaxBytes, 1, 0} {
@@ -330,7 +330,7 @@ func TestWriteMarkdownAppearedCrowdsNothingOut(t *testing.T) {
 		added = append(added, diff.Line{Kind: '+', Text: long})
 	}
 	outcome := "passed; reads " + strings.Repeat("circular dangling malformed ", 10)
-	tests := []string{"calc", "evaluate", "format", "parse", "resolve"}
+	tests := []string{"calc", "evaluate", "parse", "print", "resolve"}
 	r := &Report{A: Rev{Name: "main", Commit: "main"}, B: Rev{Name: "HEAD", Commit: "HEAD"}, Root: "step09"}
 	for i := range 80 {
 		for _, test := range tests {
@@ -352,7 +352,7 @@ func TestWriteMarkdownAppearedCrowdsNothingOut(t *testing.T) {
 		"<details><summary>400 hypercases appeared</summary>\n\n",
 	}
 	for i := range 80 {
-		wants = append(wants, fmt.Sprintf("- `sheet/new%02d`: `calc`, `evaluate`, `format`, `parse`, `resolve`\n", i))
+		wants = append(wants, fmt.Sprintf("- `sheet/new%02d`: `calc`, `evaluate`, `parse`, `print`, `resolve`\n", i))
 	}
 	for _, want := range wants {
 		if !strings.Contains(got, want) {
@@ -420,7 +420,7 @@ func TestWriteMarkdownAppearedStates(t *testing.T) {
 	for _, c := range []struct{ test, outcome string }{
 		{"calc", "passed; codes S101; reads circular dangling malformed"},
 		{"evaluate", "stopped parse"},
-		{"format", "skipped no formulas"},
+		{"print", "skipped no formulas"},
 		{"parse", "passed; codes S101; reads malformed"},
 		{"resolve", "failed"},
 	} {
@@ -430,7 +430,7 @@ func TestWriteMarkdownAppearedStates(t *testing.T) {
 	if err := r.WriteMarkdown(&b, MarkdownOptions{MaxBytes: DefaultMaxBytes}); err != nil {
 		t.Fatal(err)
 	}
-	if want := "- `sheet/empty`: `calc`, `evaluate` (stopped), `format` (skipped), `parse`, `resolve` (failed)\n"; !strings.Contains(b.String(), want) {
+	if want := "- `sheet/empty`: `calc`, `evaluate` (stopped), `print` (skipped), `parse`, `resolve` (failed)\n"; !strings.Contains(b.String(), want) {
 		t.Errorf("the report doesn't hold\n%s\nIt is:\n%s", want, b.String())
 	}
 }

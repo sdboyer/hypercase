@@ -72,7 +72,7 @@ const viewCommand = "view"
 // changed since it, of the hypercases as the report ranks them, of the corpus
 // checks' findings as the report gives them, and of what the report
 // ranks no hypercase on. It reads every registry of the corpus root before it
-// reads anything else, and refuses one of a format it doesn't read at the
+// reads anything else, and refuses one of a version it doesn't read at the
 // revision shown. At the base, it reads nothing else, and the model has
 // no changes, and a problem that says why, as a report says it. So it is
 // for a corpus's directory with an entry that is no input, as walk.Inputs
@@ -199,15 +199,15 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 func newModel(s *snapshot, links *linker) *view.Model {
 	d := s.declared
 	text := func(str string) view.Text { return viewText(links.text(str)) }
-	format := 0
+	version := 0
 	for _, g := range d.Regs {
-		format = max(format, g.Registry.Format)
+		version = max(version, g.Registry.Version)
 	}
 	m := &view.Model{
-		Rev:      view.Rev{Name: s.rev.Name, Commit: s.rev.Commit},
-		Root:     s.root,
-		Format:   format,
-		Problems: []view.Problem{},
+		Rev:             view.Rev{Name: s.rev.Name, Commit: s.rev.Commit},
+		Root:            s.root,
+		RegistryVersion: version,
+		Problems:        []view.Problem{},
 	}
 	for _, p := range s.problems {
 		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
@@ -278,7 +278,7 @@ func viewPackages(s *snapshot, d *registry.Declared, text func(string) view.Text
 	for _, g := range d.Regs {
 		pkg := s.loc.at(g.Package.Dir())
 		p := view.Package{
-			Dir: pkg, Registry: g.Path(), Format: g.Registry.Format,
+			Dir: pkg, Registry: g.Path(), RegistryVersion: g.Registry.Version,
 			RootPackage: g.Registry.RootPackage, Codes: g.Registry.Codes, Positions: g.Registry.Positions,
 			Checks: []view.Check{},
 		}
@@ -717,7 +717,7 @@ func viewTypes(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view
 	}
 	for i := range d.Corpora {
 		c := &d.Corpora[i]
-		n := d.CorpusType(c)
+		n := d.FormatType(c)
 		if n == nil {
 			continue
 		}
@@ -725,7 +725,7 @@ func viewTypes(s *snapshot, d *registry.Declared, tests map[archive.TestID]*view
 		t := types[n.ID]
 		if t.Corpus == "" {
 			t.Corpus = c.Dir
-			t.Description = text(s.types[c.Dir])
+			t.Description = text(s.formats[c.Dir])
 		}
 		for _, p := range s.pkgDirs(c.Packages) {
 			if !slices.Contains(t.Packages, p) {
@@ -785,7 +785,7 @@ func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*vi
 			owners[trKey{c.Dir, tr.ID}] = s.loc.at(tr.Owner.Package.Dir())
 		}
 	}
-	// typeOf is each corpus's type node: its corpus type, not the raw input
+	// typeOf is each corpus's type node: its format's, not the raw input
 	// view a suite over it alone consumes; where registries give a corpus
 	// two types, the first by ID.
 	typeOf := map[string]string{}
@@ -808,7 +808,7 @@ func viewCorpora(s *snapshot, d *registry.Declared, tests map[archive.TestID]*vi
 	}
 	out := []view.Corpus{}
 	for _, dir := range slices.Sorted(maps.Keys(s.corpora())) {
-		cp := view.Corpus{Name: dir, Type: typeOf[dir], Description: text(s.types[dir]), Perturbations: []view.Perturbation{}, VariantPairs: append([]view.VariantPair{}, pairs[dir]...), Rows: []view.Row{}}
+		cp := view.Corpus{Name: dir, Type: typeOf[dir], Description: text(s.formats[dir]), Perturbations: []view.Perturbation{}, VariantPairs: append([]view.VariantPair{}, pairs[dir]...), Rows: []view.Row{}}
 		for _, id := range slices.SortedFunc(maps.Keys(s.perturbations[dir]), archive.InputID.Compare) {
 			tr := s.perturbations[dir][id]
 			cp.Perturbations = append(cp.Perturbations, view.Perturbation{

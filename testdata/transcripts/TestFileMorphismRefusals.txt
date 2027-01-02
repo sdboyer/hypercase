@@ -1,5 +1,5 @@
 $ go test  # file-value-morphism
-panic: hypercase: the morphism import is a hypercase.Morphism, and its product, hypercase_test.Script, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.
+panic: hypercase: the morphism import is a hypercase.Morphism, and its product, hypercase_test.Script, is shaped as a format's type, whose input view is files. Declare it as a hypercase.FileMorphism, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.
 [stack]
 [exit 2]
 $ go test  # file-no-run
@@ -23,8 +23,8 @@ panic: hypercase: the morphism import declares a product file with the pattern "
 [stack]
 [exit 2]
 $ go test  # file-unregistered
-    the file morphism import's product, hypercase_test.Script, is a corpus type the package doesn't register.
-        Register the corpus type, whose input view the morphism's product is.
+    the file morphism import's product, hypercase_test.Script, is the type of a format the package doesn't register.
+        Register the format, whose input view the morphism's product is.
     No test runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL

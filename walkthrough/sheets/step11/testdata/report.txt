@@ -10,9 +10,9 @@ disappeared
   sheet/blank calc/go: passed; codes S101; reads malformed
     error.txt removed
   sheet/blank evaluate/go: stopped parse
-  sheet/blank format/go: stopped parse
   sheet/blank parse/go: passed; codes S101; reads malformed
     error.txt removed
+  sheet/blank print/go: stopped parse
   sheet/blank resolve/go: stopped parse
 bytes changed
   csv/wrapped calc/go: passed; codes S101; reads malformed
@@ -43,12 +43,12 @@ ranges changed
     error.txt ranges changed
       - in/sheet/A1:1-1
       + variant/cycle/in/sheet/A1:1-1
-  sheet/twice/variant/cycle format/go: passed
-    formulas.txt ranges changed
-      - in/sheet/A1
-      + variant/cycle/in/sheet/A1
   sheet/twice/variant/cycle parse/go: passed
     parsed.txt ranges changed
+      - in/sheet/A1
+      + variant/cycle/in/sheet/A1
+  sheet/twice/variant/cycle print/go: passed
+    formulas.txt ranges changed
       - in/sheet/A1
       + variant/cycle/in/sheet/A1
   sheet/twice/variant/cycle resolve/go: passed; codes S201; reads circular
@@ -59,7 +59,7 @@ appeared
   sheet/empty calc/go: passed; codes S101; reads malformed
     error.txt added
   sheet/empty evaluate/go: stopped parse
-  sheet/empty format/go: stopped parse
   sheet/empty parse/go: passed; codes S101; reads malformed
     error.txt added
+  sheet/empty print/go: stopped parse
   sheet/empty resolve/go: stopped parse

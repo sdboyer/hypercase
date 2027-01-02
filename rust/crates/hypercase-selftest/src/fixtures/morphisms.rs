@@ -1,13 +1,13 @@
 // Ported from github.com/sdboyer/hypercase/fixtures_lifts_test.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! Step 6's fixtures: a ladder of morphisms over the corpus type Script,
+//! Step 6's fixtures: a ladder of morphisms over Script, a format's type,
 //!
 //! ```text
 //! Script → parse → Parsed → resolve → Graph
 //! ```
 //!
-//! and suites over each rung: calc over Script, format over Parsed, and
+//! and suites over each rung: calc over Script, print over Parsed, and
 //! evaluate over Graph. Each morphism follows the instructions under the
 //! input view's `<morphism>/`:
 //!
@@ -33,19 +33,19 @@ use std::sync::Arc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{
-    CorpusType, CorpusView, InputFault, Inputs, InputsFn, Output, Project, Range, Type,
+    Format, FormatType, FormatView, InputFault, Inputs, InputsFn, Output, Project, Range,
 };
 use hypercase::{
     Error, Morphism, RegisterOption, Registration, Suite, T, root, root_package, r#use,
 };
 use jenny::fs::Fs;
 
-use super::chain::{export_type, import_morphism};
+use super::chain::{export_format, import_morphism};
 use super::inputs::maps_nothing;
 use super::outcomes::paths_check;
 use super::{
-    Other, Registered, Script, circular, dangling, judge_result, malformed, other_type, project,
-    run_steered, script_type, steered, steered_outputs, steered_probe, with_judge, with_name,
+    Other, Registered, Script, circular, dangling, judge_result, malformed, other_format, project,
+    run_steered, script_format, steered, steered_outputs, steered_probe, with_judge, with_name,
 };
 use crate::{own, register};
 
@@ -64,12 +64,12 @@ pub struct Graph {
     trail: Vec<String>,
 }
 
-/// A second corpus type, of testdata/grid/, with its own morphism to
+/// A second format, of testdata/grid/, with its own morphism to
 /// Parsed. Go: Grid.
-pub struct Grid(CorpusView);
+pub struct Grid(FormatView);
 
-impl CorpusType for Grid {
-    fn from_view(view: CorpusView) -> Grid {
+impl FormatType for Grid {
+    fn from_view(view: FormatView) -> Grid {
         Grid(view)
     }
 
@@ -106,9 +106,9 @@ pub const GRAPH_SPELLING: &str = "morphisms::Graph";
 pub const GRID_SPELLING: &str = "morphisms::Grid";
 pub const PICKED_SPELLING: &str = "morphisms::Picked";
 
-/// The corpus type of testdata/grid/. Go: gridType.
-pub fn grid_type() -> Type<Grid> {
-    Type {
+/// The format of testdata/grid/. Go: gridFormat.
+pub fn grid_format() -> Format<Grid> {
+    Format {
         dir: Name::new("grid"),
         description: "Trees of instructions, in a grid.".to_owned(),
         perturbations: Vec::new(),
@@ -466,9 +466,9 @@ pub fn evaluate() -> Suite<Graph> {
     staged("evaluate", "evaluate", graph_view)
 }
 
-/// Go: format.
-pub fn format() -> Suite<Parsed> {
-    with_trail(staged("format", "format", parsed_view))
+/// Go: print.
+pub fn print() -> Suite<Parsed> {
+    with_trail(staged("print", "print", parsed_view))
 }
 
 /// Go: calc.
@@ -606,7 +606,7 @@ pub fn ladder(p: Project, tests: RegisterOption) -> Registration {
     register![
         p,
         root_package(),
-        script_type(),
+        script_format(),
         tests,
         malformed(),
         circular(),
@@ -615,8 +615,8 @@ pub fn ladder(p: Project, tests: RegisterOption) -> Registration {
 }
 
 /// Grid's declaration of the script directory, as ladder-b-grid gives it.
-fn grid_in_script() -> Type<Grid> {
-    Type {
+fn grid_in_script() -> Format<Grid> {
+    Format {
         dir: Name::new("script"),
         description: "A grid, in the script directory.".to_owned(),
         perturbations: Vec::new(),
@@ -624,8 +624,8 @@ fn grid_in_script() -> Type<Grid> {
 }
 
 /// Grid's declaration of the script directory, as dir-twice gives it.
-fn grid_twice() -> Type<Grid> {
-    Type {
+fn grid_twice() -> Format<Grid> {
+    Format {
         dir: Name::new("script"),
         description: "A grid.".to_owned(),
         perturbations: Vec::new(),
@@ -638,45 +638,45 @@ fn grid_twice() -> Type<Grid> {
 /// morphism to Register, its use-suite a suite to Use, and its own-other a
 /// flaw to Own: none of those compiles here, as hypercase's doctests show,
 /// and the transcripts' runs of them are rules of the rewrite table that
-/// drop them. Go tells a corpus type by its shape, and here only the type's
+/// drop them. Go tells a format's type by its shape, and here only the type's
 /// registration tells, so fs-product, whose morphism's product is Other,
-/// registers otherType before the morphism, which Go's doesn't, for Go's
+/// registers otherFormat before the morphism, which Go's doesn't, for Go's
 /// refusal.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("ladder", || {
         ladder(
             project(),
-            own![parse(), resolve(), evaluate(), format(), calc()],
+            own![parse(), resolve(), evaluate(), print(), calc()],
         )
     }),
     ("ladder-shuffled", || {
         ladder(
             project(),
-            own![format(), calc(), resolve(), evaluate(), parse()],
+            own![print(), calc(), resolve(), evaluate(), parse()],
         )
     }),
     ("ladder-mutate", || {
         ladder(
             project(),
-            own![parse(), resolve(), evaluate(), format(), calc(), mutate()],
+            own![parse(), resolve(), evaluate(), print(), calc(), mutate()],
         )
     }),
     ("ladder-render", || {
         ladder(
             project_render(),
-            own![parse(), resolve(), evaluate(), format(), calc()],
+            own![parse(), resolve(), evaluate(), print(), calc()],
         )
     }),
     ("ladder-input-fault", || {
         ladder(
             project_input_fault(),
-            own![parse(), resolve(), evaluate(), format(), calc()],
+            own![parse(), resolve(), evaluate(), print(), calc()],
         )
     }),
     ("ladder-writes", || {
         ladder(
             project(),
-            own![writing(parse()), resolve(), evaluate(), format(), calc()],
+            own![writing(parse()), resolve(), evaluate(), print(), calc()],
         )
     }),
     // Packages over one shared ladder: a owns the morphisms, b uses parse.
@@ -690,7 +690,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             malformed(),
             circular(),
             dangling(),
-            script_type(),
+            script_format(),
             r#use([parse().into()]),
             own![resolve(), evaluate()],
         ]
@@ -698,7 +698,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("ladder-b", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             r#use([parse().into()]),
             own![outline()]
         ]
@@ -707,7 +707,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             malformed(),
-            script_type(),
+            script_format(),
             own![parse(), outline()]
         ]
     }),
@@ -716,7 +716,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("ladder-b-producer", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             own![parse2(), evaluate()],
             r#use([resolve().into()]),
             malformed(),
@@ -730,7 +730,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![resolve(), paths_check()],
             r#use([parse2().into()]),
             malformed(),
@@ -742,7 +742,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("ladder-b-shared-producer", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             own![evaluate()],
             r#use([parse().into(), resolve().into()]),
             malformed(),
@@ -758,7 +758,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("ladder-b-suite", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             own![steered::<Script>("parse", "outline")]
         ]
     }),
@@ -795,13 +795,13 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     }),
     ("unreached", || ladder(project(), own![evaluate()])),
     ("picked", || {
-        ladder(project(), own![pick(), walk(), unpick(), format()])
+        ladder(project(), own![pick(), walk(), unpick(), print()])
     }),
     ("fs-morphism", || {
         register![
             project(),
             root_package(),
-            script_type(),
+            script_format(),
             own![Morphism::<View, Parsed> {
                 name: Name::new("parse-raw"),
                 description: "Parses the raw view.".to_owned(),
@@ -815,24 +815,24 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             }],
         ]
     }),
-    ("two-types", || {
+    ("two-formats", || {
         register![
             project(),
             root_package(),
             malformed(),
-            script_type(),
-            grid_type(),
-            own![parse(), grid_parse(), format()],
+            script_format(),
+            grid_format(),
+            own![parse(), grid_parse(), print()],
         ]
     }),
     // Refusals. Go's copy returns Other{in.FS}; only hypercase makes a
-    // value of a corpus type, so this one has no product to return, and
+    // value of a format's type, so this one has no product to return, and
     // its registration is refused before it could run.
     ("fs-product", || {
         register![
             project(),
-            script_type(),
-            other_type(),
+            script_format(),
+            other_format(),
             own![Morphism::<Script, Other> {
                 name: Name::new("copy"),
                 description: "Copies the script.".to_owned(),
@@ -850,7 +850,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             description: "What it prints.".to_owned(),
             inputs: Some(Inputs::All),
         });
-        register![project(), script_type(), own![l]]
+        register![project(), script_format(), own![l]]
     }),
     // morphism-via declares an output under via/import/, where an inputs
     // file names import's product files.
@@ -861,7 +861,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             description: "What parse does, again.".to_owned(),
             inputs: Some(Inputs::All),
         });
-        register![project(), script_type(), export_type(), own![l]]
+        register![project(), script_format(), export_format(), own![l]]
     }),
     ("morphism-txt", || {
         let mut l = parse();
@@ -870,19 +870,19 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             description: "Its renderings.".to_owned(),
             inputs: Some(Inputs::All),
         });
-        register![project(), script_type(), own![l]]
+        register![project(), script_format(), own![l]]
     }),
     ("morphism-bad-name", || {
         let l = Morphism {
             name: Name::new("Parse"),
             ..parse()
         };
-        register![project(), script_type(), own![l]]
+        register![project(), script_format(), own![l]]
     }),
     ("checks-dir", || {
         register![
             project(),
-            Type::<Script> {
+            Format::<Script> {
                 dir: Name::new("checks"),
                 description: "A script.".to_owned(),
                 perturbations: Vec::new(),
@@ -892,7 +892,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("hypercase-dir", || {
         register![
             project(),
-            Type::<Script> {
+            Format::<Script> {
                 dir: Name::new("hypercase"),
                 description: "A script.".to_owned(),
                 perturbations: Vec::new(),
@@ -900,13 +900,13 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         ]
     }),
     ("type-twice", || {
-        register![project(), script_type(), script_type()]
+        register![project(), script_format(), script_format()]
     }),
     ("type-two-dirs", || {
         register![
             project(),
-            script_type(),
-            Type::<Script> {
+            script_format(),
+            Format::<Script> {
                 dir: Name::new("grid"),
                 description: "A script, in a grid.".to_owned(),
                 perturbations: Vec::new(),
@@ -914,22 +914,22 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         ]
     }),
     ("dir-twice", || {
-        register![project(), script_type(), grid_twice()]
+        register![project(), script_format(), grid_twice()]
     }),
     ("dir-twice-calls", || {
-        let mut r = register![project(), script_type()];
+        let mut r = register![project(), script_format()];
         r.register([grid_twice().into()]);
         r
     }),
     ("morphism-suite-name", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             own![parse(), with_name(calc(), "parse")]
         ]
     }),
     ("morphism-suite-name-calls", || {
-        let mut r = register![project(), script_type(), own![with_name(calc(), "parse")]];
+        let mut r = register![project(), script_format(), own![with_name(calc(), "parse")]];
         r.register([own![parse()].into()]);
         r
     }),
@@ -938,27 +938,27 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             name: Name::new("parse"),
             ..grid_parse()
         };
-        register![project(), script_type(), grid_type(), own![parse(), g]]
+        register![project(), script_format(), grid_format(), own![parse(), g]]
     }),
     ("own-and-use", || {
         register![
             project(),
-            script_type(),
+            script_format(),
             own![parse()],
             r#use([parse().into()])
         ]
     }),
     ("own-and-use-calls", || {
-        let mut r = register![project(), script_type(), r#use([parse().into()])];
+        let mut r = register![project(), script_format(), r#use([parse().into()])];
         r.register([own![parse()].into()]);
         r
     }),
     // Relations and descriptions.
     ("morphism-reads-unregistered", || {
-        register![project(), root_package(), script_type(), own![parse()]]
+        register![project(), root_package(), script_format(), own![parse()]]
     }),
     ("morphism-reads-later", || {
-        let mut r = register![project(), root_package(), script_type(), own![parse()]];
+        let mut r = register![project(), root_package(), script_format(), own![parse()]];
         r.register([malformed().into()]);
         r
     }),
@@ -967,7 +967,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root_package(),
             malformed(),
-            script_type(),
+            script_format(),
             own![parse()]
         ]
     }),
@@ -976,14 +976,14 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root_package(),
             malformed(),
-            script_type(),
+            script_format(),
             own![calc()]
         ]
     }),
-    // grid-morphism registers a corpus type and a morphism over it, and
+    // grid-morphism registers a format and a morphism over it, and
     // no suite.
     ("grid-morphism", || {
-        register![project(), grid_type(), own![grid_parse()]]
+        register![project(), grid_format(), own![grid_parse()]]
     }),
     ("morphism-nodesc", || {
         let mut l = parse();
@@ -1004,7 +1004,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             root_package(),
             malformed(),
-            Type::<Script> {
+            Format::<Script> {
                 dir: Name::new("script"),
                 description: String::new(),
                 perturbations: Vec::new(),

@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The fixtures in the form of steps 3 to 5: suites over the raw input
-//! view that name their corpus, with no corpus type, given to the
+//! view that name their corpus, with no format, given to the
 //! registration bare. Go's are `Suite[fs.FS]`s that name their Corpus; here
 //! each is a [`RawSuite`].
 
@@ -12,8 +12,8 @@ use hypercase::archive::{Name, View};
 use hypercase::{RawSuite, Suite, root, root_package};
 
 use super::{
-    Other, Registered, circular, dangling, malformed, narrow_outputs, other_type, project,
-    run_steered, script_type, steered, steered_outputs, steered_probe, with_judge, with_outputs,
+    Other, Registered, circular, dangling, malformed, narrow_outputs, other_format, project,
+    run_steered, script_format, steered, steered_outputs, steered_probe, with_judge, with_outputs,
 };
 use crate::{own, register};
 
@@ -86,7 +86,7 @@ pub fn raw_form(registration: &str) -> Option<&'static str> {
 
 /// Go: rawRegistrations.
 ///
-/// Go's raw-of-type-calls registers scriptType in a second Register call;
+/// Go's raw-of-type-calls registers scriptFormat in a second Register call;
 /// here the one registration takes it after the suite, as Go's second call
 /// does.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
@@ -141,27 +141,27 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![project(), root(".."), root_package(), raw_echo()]
     }),
     ("raw-pkg-b", || register![project(), raw_shout()]),
-    // A suite over the raw input view beside a corpus type of another
-    // directory, and a suite over a corpus type given to the registration
+    // A suite over the raw input view beside a format of another
+    // directory, and a suite over a format given to the registration
     // bare.
     ("raw-mixed", || {
         register![
             project(),
             root_package(),
             raw_echo(),
-            other_type(),
+            other_format(),
             own![steered::<Other>("shout", "shout")],
         ]
     }),
     ("bare-echo", || {
-        register![project(), root_package(), script_type(), super::echo()]
+        register![project(), root_package(), script_format(), super::echo()]
     }),
     ("bare-calc", || {
         register![
             project(),
             root_package(),
             malformed(),
-            script_type(),
+            script_format(),
             super::morphisms::calc()
         ]
     }),
@@ -183,11 +183,11 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         ]
     }),
     ("raw-of-type", || {
-        register![project(), script_type(), raw_echo()]
+        register![project(), script_format(), raw_echo()]
     }),
     ("raw-of-type-calls", || {
         let mut r = register![project(), raw_echo()];
-        r.register([script_type().into()]);
+        r.register([script_format().into()]);
         r
     }),
     ("raw-two-names", || {

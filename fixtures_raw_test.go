@@ -8,7 +8,7 @@ import (
 )
 
 // The fixtures in the form of steps 3 to 5: suites over the raw input view,
-// fs.FS, that name their Corpus, with no corpus type, given to Register
+// fs.FS, that name their Corpus, with no format, given to Register
 // bare.
 
 // rawSteered is steered in that form, over testdata/script/.
@@ -68,23 +68,23 @@ var rawRegistrations = map[string]func(){
 	"apart-go":  func() { hypercase.Register(project, hypercase.Root(".."), rootPkg, rawEcho) },
 	"raw-pkg-b": func() { hypercase.Register(project, rawShout) },
 
-	// A suite over the raw input view beside a corpus type of another
-	// directory, and a suite over a corpus type given to Register bare.
+	// A suite over the raw input view beside a format of another
+	// directory, and a suite over a format given to Register bare.
 	"raw-mixed": func() {
-		hypercase.Register(project, rootPkg, rawEcho, otherType, own(steered[Other]("shout", "shout")))
+		hypercase.Register(project, rootPkg, rawEcho, otherFormat, own(steered[Other]("shout", "shout")))
 	},
-	"bare-echo": func() { hypercase.Register(project, rootPkg, scriptType, echo) },
-	"bare-calc": func() { hypercase.Register(project, rootPkg, malformed, scriptType, calc) },
+	"bare-echo": func() { hypercase.Register(project, rootPkg, scriptFormat, echo) },
+	"bare-calc": func() { hypercase.Register(project, rootPkg, malformed, scriptFormat, calc) },
 
 	// Refusals.
 	"raw-no-corpus":  func() { hypercase.Register(project, withCorpus(rawEcho, "")) },
 	"raw-bad-corpus": func() { hypercase.Register(project, withCorpus(rawEcho, "Script")) },
 	"raw-checks":     func() { hypercase.Register(project, withCorpus(rawEcho, "checks")) },
 	"raw-hypercase":  func() { hypercase.Register(project, withCorpus(rawEcho, "hypercase")) },
-	"raw-of-type":    func() { hypercase.Register(project, scriptType, rawEcho) },
+	"raw-of-type":    func() { hypercase.Register(project, scriptFormat, rawEcho) },
 	"raw-of-type-calls": func() {
 		hypercase.Register(project, rawEcho)
-		hypercase.Register(scriptType)
+		hypercase.Register(scriptFormat)
 	},
 	"raw-two-names": func() { hypercase.Register(project, rawEcho, own(rawEcho)) },
 }
