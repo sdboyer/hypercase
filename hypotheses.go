@@ -316,8 +316,8 @@ func (r *runner) classify(c *anInput) {
 // A hypothesisInput is what a hypothesis knows of one input under the corpus
 // root: its hypercases, by test, and its polarity.
 type hypothesisInput struct {
-	name       string // <type>/<archive>, then /<input> for a variant
-	typ        string
+	name       string // <corpus>/<archive>, then /<input> for a variant
+	corpus     string
 	base       string // the name of its base, for a variant; "" for a base
 	stated     Polarity
 	pred       *classification // nil where no predicate reaches the input
@@ -348,7 +348,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, hypercases []Hypercase, uncov
 		name := c.inputName()
 		in := byName[name]
 		if in == nil {
-			in = &hypothesisInput{name: name, typ: c.Corpus, hypercases: map[archive.TestID]Hypercase{}}
+			in = &hypothesisInput{name: name, corpus: c.Corpus, hypercases: map[archive.TestID]Hypercase{}}
 			if !c.Input.IsBase() {
 				in.base = archive.NewHypercaseID(c.Corpus, c.Archive, archive.InputID{}, archive.TestID{}).String()
 			}

@@ -420,7 +420,7 @@ impl Runner {
 /// What a hypothesis knows of one input under the corpus root: its hypercases,
 /// by test, and its polarity. Go: hypothesisInput.
 struct HypothesisInput<'a> {
-    /// `<type>/<archive>`, then `/<input>` for a variant.
+    /// `<corpus>/<archive>`, then `/<input>` for a variant.
     name: String,
     /// The name of its base, for a variant; "" for a base.
     base: String,

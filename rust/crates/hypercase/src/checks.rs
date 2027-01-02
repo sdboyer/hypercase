@@ -177,13 +177,13 @@ pub struct Hypercase {
 }
 
 impl Hypercase {
-    /// The hypercase's address, as a page's link names it: `<type>/<archive>`,
+    /// The hypercase's address, as a page's link names it: `<corpus>/<archive>`,
     /// then `/<input>` for a variant, then `#<test>/<lang>`. Go: Hypercase.ID.
     pub fn id(&self) -> HypercaseId {
         HypercaseId::new(&self.corpus, &self.archive, &self.input, &self.test)
     }
 
-    /// The hypercase's input, as its node names it: `<type>/<archive>`, then
+    /// The hypercase's input, as its node names it: `<corpus>/<archive>`, then
     /// `/<input>` for a variant. Go: Hypercase.inputName.
     pub(crate) fn input_name(&self) -> String {
         HypercaseId::new(&self.corpus, &self.archive, &self.input, &TestId::ZERO).to_string()

@@ -774,7 +774,7 @@ func TestHypothesisOtherLanguageCorpus(t *testing.T) {
 	const one = "testdata/grid/one.txtar"
 	tally := archive.NewTestID("tally", otherLang)
 	// The other language's registry gives a raw input the path of its own
-	// raw input type.
+	// input view's type.
 	s.otherHypothesisHarness([]registry.Format{}, registry.Suite{
 		Name: "tally", Description: "Tallies an input of testdata/grid/.", Consumes: registry.TypeName{Spelling: registry.RawInput, Path: "hypercase::archive::fs::View"},
 		Corpora: []string{"grid"}, Paths: []registry.Path{{Corpus: "grid", Morphisms: []string{}}},

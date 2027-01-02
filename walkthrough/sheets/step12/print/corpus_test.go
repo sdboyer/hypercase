@@ -1,5 +1,5 @@
 // walkthrough/sheets/step12/print/corpus_test.go
-package printSuite
+package print
 
 import (
 	"testing"

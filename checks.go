@@ -137,13 +137,13 @@ type Hypercase struct {
 }
 
 // ID is the hypercase's address, as a page's link names it:
-// <Type>/<Archive>, then /<Input> for a variant, then #<test>/<lang>.
+// <Corpus>/<Archive>, then /<Input> for a variant, then #<test>/<lang>.
 func (c Hypercase) ID() archive.HypercaseID {
 	return archive.NewHypercaseID(c.Corpus, c.Archive, c.Input, c.Test)
 }
 
 // inputName names the hypercase's input, as its subtest does:
-// <Type>/<Archive>, then /<Input> for a variant.
+// <Corpus>/<Archive>, then /<Input> for a variant.
 func (c Hypercase) inputName() string {
 	return archive.NewHypercaseID(c.Corpus, c.Archive, c.Input, archive.TestID{}).String()
 }

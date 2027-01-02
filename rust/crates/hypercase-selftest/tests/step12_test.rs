@@ -1318,7 +1318,7 @@ fn test_hypothesis_other_language_corpus() {
         const ONE: &str = "testdata/grid/one.txtar";
         let tally = TestId::new("tally", LANG.go);
         // The other language's registry gives a raw input the path of its
-        // own raw input type.
+        // own input view's type.
         let suite = registry::Suite {
             name: "tally".to_owned(),
             description: "Tallies an input of testdata/grid/.".to_owned(),
