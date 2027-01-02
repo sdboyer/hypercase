@@ -62,6 +62,8 @@ var (
 //	<tree>/error           written as the error, less its final newline
 //	<tree>/input-fault     written as a decl.InputFault, wrapped, less its final newline
 //	<tree>/panic           panicked with, less its final newline
+//	<tree>/panic-deeper    panicked with, less its final newline, by
+//	                       panicDeeper, a function of its own
 //	<tree>/fatal           given to t.Fatal
 //	<tree>/errorf          given to t.Errorf, less its final newline
 //	<tree>/fail            calls t.Fail, which gives no text
@@ -326,6 +328,8 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			t.WriteError(err)
 		case "panic":
 			panic(text)
+		case "panic-deeper":
+			panicDeeper(text)
 		case "fatal":
 			t.Fatal(text)
 		case "errorf":
@@ -465,6 +469,12 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			t.Errorf("%s contains %s", p, failOn)
 		}
 	}
+}
+
+// panicDeeper panics with text, from a function other than runSteered, as
+// a panic that moved to another function would.
+func panicDeeper(text string) {
+	panic(text)
 }
 
 // judgeErr is the judgment of a test whose code under test errs exactly on

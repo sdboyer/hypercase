@@ -9,8 +9,9 @@ stopped parse
 == out/format/outcome 14 ==
 stopped parse
 
-== out/parse/error.txt 12 ==
+== out/parse/error.txt 63 ==
 parse: boom
+in github.com/sdboyer/hypercase_test.steerMorphism
 
 == out/parse/inputs 10 ==
 error.txt

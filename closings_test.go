@@ -19,6 +19,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -1233,13 +1234,15 @@ var claimChecks = map[string]claimCheck{
 		}
 		_, v, ok := strings.Cut(u.hc.Fate, "'s probe panics: ")
 		got, _ := section(u.after, c.out("error.txt"))
+		// The panic's value, then the function it came from: the probe's.
+		site := runtime.FuncForPC(reflect.ValueOf(steeredProbe).Pointer()).Name()
 		switch {
 		case c.cl.Outcome != "panicked":
 			return fmt.Sprintf("the closing says the update writes a panic, and the outcome %q", c.cl.Outcome)
 		case !ok:
 			return fmt.Sprintf("the closing says the update writes the probe's panic, and its fate is %q", u.hc.Fate)
-		case got != v+"\n":
-			return fmt.Sprintf("the closing says the update writes the panic %q in error.txt, and the archive has %q", v, got)
+		case got != v+"\nin "+site+"\n":
+			return fmt.Sprintf("the closing says the update writes the panic %q, from %s, in error.txt, and the archive has %q", v, site, got)
 		}
 		return ""
 	}},

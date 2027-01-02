@@ -27,8 +27,10 @@ type Project struct {
 	// receives the hypercase's input view, so it can quote the input the
 	// error points at, and what it returns ends with a newline. Without it,
 	// error.txt is the error's text and a newline. A panic's error.txt is
-	// never rendered: it is the panic value. An InputFault is never
-	// rendered either: no run writes an error.txt for its hypercase.
+	// never rendered: it is the panic's value, then the function the panic
+	// came from, where hypercase finds one, on a line of its own, as
+	// "in <function>". An InputFault is never rendered either: no run
+	// writes an error.txt for its hypercase.
 	RenderError func(in fs.FS, err error) []byte
 	// Codes gives the codes of an error that a test wrote or a morphism
 	// returned, for the codes line of the hypercase's outcome, sorted, each

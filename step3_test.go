@@ -2,6 +2,7 @@ package hypercase_test
 
 import (
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -73,6 +74,12 @@ func TestErrorIsWritten(t *testing.T) {
 	s.done()
 }
 
+// TestPanicFailsItsHypercase: a panic fails its hypercase, and the update
+// writes nothing for it, unless a gap marks it. Then the update writes the
+// panic in error.txt: its value, then the function it came from, by name
+// alone, the same from any process. A panic that moves to another
+// function, with the same value, makes the known gap's error.txt differ,
+// so its gap fails, and no update rewrites it.
 func TestPanicFailsItsHypercase(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "panic")
@@ -82,13 +89,15 @@ func TestPanicFailsItsHypercase(t *testing.T) {
 	s.fails(s.update("echo"), "echo panicked: index out of range\nFix the code. An update writes nothing for this hypercase.")
 	s.same("testdata/script/boom.txtar", boom)
 	// Marked as a known gap, the hypercase is written: its error.txt is the
-	// panic's value, with no stack, the same from any process.
+	// panic's value, then the function it came from, with no stack, the
+	// same from any process.
 	marked := []byte(string(boom) + "-- gaps --\necho/go Panics on a panic tree. Waits on sheets#9.\n")
 	s.write("testdata/script/boom.txtar", marked, "mark the hypercase as a known gap")
 	s.passes(s.update("echo"))
 	s.catInput("testdata/script/boom.txtar")
 	boomDir := harnessDir(".") + "script/boom.hypercase"
-	s.bytesAre(boomDir+"/out/echo/error.txt", "index out of range\n")
+	const recorded = "index out of range\nin github.com/sdboyer/hypercase_test.runSteered\n"
+	s.bytesAre(boomDir+"/out/echo/error.txt", recorded)
 	again := newSandbox(t, "panic")
 	again.write("testdata/script/boom.txtar", marked, "mark the hypercase as a known gap")
 	again.update("echo")
@@ -96,6 +105,30 @@ func TestPanicFailsItsHypercase(t *testing.T) {
 		t.Errorf("two processes wrote different files:\n%q\nand:\n%q", a, b)
 	}
 	s.passes(s.normal("echo"))
+	// A gap whose error.txt has the panic's value alone, as hypercase
+	// wrote it before error.txt named the function: the file differs
+	// from the run's, so the gap fails, and the update leaves it.
+	// Deleting the hypercase's files lets the update write them again.
+	s.write(boomDir+"/out/echo/error.txt", []byte("index out of range\n"), "the panic's value alone")
+	valueAlone := "Its committed files record today's behavior, and the run now produces different ones:\nout/echo/error.txt differs (-committed +got):\n  index out of range\n+ in github.com/sdboyer/hypercase_test.runSteered\n"
+	s.fails(s.normal("echo"), "--- FAIL: TestCorpus/script/boom/echo", valueAlone)
+	s.fails(s.update("echo"), "--- FAIL: TestCorpus/script/boom/echo", valueAlone)
+	s.bytesAre(boomDir+"/out/echo/error.txt", "index out of range\n")
+	for _, m := range slices.Sorted(maps.Keys(s.packed(boomDir))) {
+		if strings.HasPrefix(m, "out/echo/") {
+			s.remove(boomDir+"/"+m, "delete the hypercase's files")
+		}
+	}
+	s.passes(s.update("echo"))
+	s.bytesAre(boomDir+"/out/echo/error.txt", recorded)
+	// The same value, panicked from another function: error.txt differs,
+	// and the gap fails, in a normal run and in the update, which leaves
+	// the file as it was.
+	s.edit("testdata/script/boom.txtar", "move the panic to another function", seq(drop("in/do/panic"), insert("in/do/panic-deeper", "index out of range\n", "gaps")))
+	moved := "Its committed files record today's behavior, and the run now produces different ones:\nout/echo/error.txt differs (-committed +got):\n  index out of range\n- in github.com/sdboyer/hypercase_test.runSteered\n+ in github.com/sdboyer/hypercase_test.panicDeeper"
+	s.fails(s.normal("echo"), "--- FAIL: TestCorpus/script/boom/echo", moved)
+	s.fails(s.update("echo"), "--- FAIL: TestCorpus/script/boom/echo", moved)
+	s.bytesAre(boomDir+"/out/echo/error.txt", recorded)
 	s.done()
 }
 

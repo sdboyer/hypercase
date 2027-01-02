@@ -1,7 +1,7 @@
 // Ported from github.com/sdboyer/hypercase/run.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::any::Any;
+use std::any::{Any, TypeId};
 use std::backtrace::Backtrace;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -1946,7 +1946,11 @@ impl AnInput {
                 seen.failures.insert(test.to_owned(), st.failure());
             }
         }
-        put(&mut seen.panics, test, out.panicked && !out.in_probe && !fault);
+        put(
+            &mut seen.panics,
+            test,
+            out.panicked && !out.in_probe && !fault,
+        );
     }
 
     /// The directory of a test's files in the input, which a message names
@@ -2508,6 +2512,9 @@ pub(crate) struct Called {
     /// The panic's value, as Go's %v gives it: a string payload's text, an
     /// error's, or Rust's words for any other payload.
     pub(crate) panic_value: String,
+    /// The function the panic came from, as [`panic_site`] finds it in
+    /// its backtrace: empty where it finds none. Go: panicSite.
+    pub(crate) panic_site: String,
     /// The backtrace of the panic.
     pub(crate) stack: String,
     /// The panic was the probe's.
@@ -2551,30 +2558,47 @@ pub(crate) fn input_fault(out: &Called) -> bool {
 thread_local! {
     /// How many calls of [`catching`] are running on the thread.
     static IN_CALL: Cell<usize> = const { Cell::new(0) };
-    /// The backtrace of the last panic a call caught.
-    static STACK: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// The backtraces of the panics the panic hook saw in the innermost call
+    /// of [`catching`] running on the thread, by their values, as
+    /// [`value_key`] gives them: the last of each, unresolved.
+    static STACK: RefCell<BTreeMap<(TypeId, String), Backtrace>> =
+        const { RefCell::new(BTreeMap::new()) };
 }
 
 /// Runs `f`, catching a panic. A panic it catches prints nothing, as Go's
-/// recover leaves nothing printed, and leaves its backtrace in [`STACK`];
-/// any other goes to the panic hook that was in place.
-fn catching<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
+/// recover leaves nothing printed, and comes with the backtrace of the last
+/// panic of its value, as [`value_key`] gives it, the panic hook saw during
+/// the call, or none. A panic of another value the call's code caught, as a
+/// drop during the unwinding may, doesn't name it; one of the same value
+/// does (hypercase#337). A panic resumed through `std::panic::resume_unwind`
+/// reaches no hook, so it has the backtrace of the panic it resumes, where
+/// the call's code caught that one, and none otherwise. Any other panic goes
+/// to the panic hook that was in place. What the hook saw in one call stays
+/// in it: a call starts with no backtraces, and gives back to the call it
+/// runs in the ones that call had.
+fn catching<R>(f: impl FnOnce() -> R) -> Result<R, (Box<dyn Any + Send>, String)> {
     static HOOK: Once = Once::new();
     HOOK.call_once(|| {
         let prev = panic::take_hook();
         panic::set_hook(Box::new(move |info| {
             if IN_CALL.with(Cell::get) > 0 {
-                let stack = Backtrace::force_capture().to_string();
-                STACK.with(|s| *s.borrow_mut() = Some(stack));
+                let key = value_key(info.payload());
+                let stack = Backtrace::force_capture();
+                STACK.with(|s| s.borrow_mut().insert(key, stack));
                 return;
             }
             prev(info);
         }));
     });
+    let outer = STACK.with(|s| std::mem::take(&mut *s.borrow_mut()));
     IN_CALL.with(|n| n.set(n.get() + 1));
     let ran = panic::catch_unwind(AssertUnwindSafe(f));
     IN_CALL.with(|n| n.set(n.get() - 1));
-    ran
+    let seen = STACK.with(|s| std::mem::replace(&mut *s.borrow_mut(), outer));
+    ran.map_err(|payload| {
+        let stack = seen.get(&value_key(&*payload)).map(Backtrace::to_string);
+        (payload, stack.unwrap_or_default())
+    })
 }
 
 /// Whether a call of [`catching`] is running on the thread, so that a
@@ -2587,10 +2611,11 @@ pub(crate) fn catching_now() -> bool {
 /// call.
 pub(crate) fn call(f: impl FnOnce(&mut Called)) -> Called {
     let mut c = Called::default();
-    if let Err(payload) = catching(|| f(&mut c)) {
+    if let Err((payload, stack)) = catching(|| f(&mut c)) {
         c.panicked = true;
         c.panic_value = panic_text(&*payload);
-        c.stack = STACK.with(|s| s.borrow_mut().take()).unwrap_or_default();
+        c.panic_site = panic_site(&stack);
+        c.stack = stack;
     }
     c
 }
@@ -2637,12 +2662,14 @@ pub(crate) fn run_t(t: &Rc<T>, f: impl FnOnce(&T, &mut Called)) -> Called {
             if ce.panicked && !e.panicked {
                 e.panicked = true;
                 e.value = ce.value;
+                e.site = ce.site;
                 e.stack = ce.stack;
             }
         }
     }
     c.panicked = e.panicked;
     c.panic_value = e.value;
+    c.panic_site = e.site;
     c.stack = e.stack;
     c.fatal = (e.exited && ended) || ended_run;
     if c.err.is_none() {
@@ -2660,6 +2687,8 @@ struct RunEnd {
     /// Through a panic, caught.
     panicked: bool,
     value: String,
+    /// The function the panic came from, as [`panic_site`] finds it.
+    site: String,
     stack: String,
 }
 
@@ -2668,17 +2697,407 @@ struct RunEnd {
 fn go_run(f: impl FnOnce()) -> RunEnd {
     match catching(f) {
         Ok(()) => RunEnd::default(),
-        Err(payload) if payload.is::<Goexit>() => RunEnd {
+        Err((payload, _)) if payload.is::<Goexit>() => RunEnd {
             exited: true,
             ..RunEnd::default()
         },
-        Err(payload) => RunEnd {
+        Err((payload, stack)) => RunEnd {
             panicked: true,
             value: panic_text(&*payload),
-            stack: STACK.with(|s| s.borrow_mut().take()).unwrap_or_default(),
+            site: panic_site(&stack),
+            stack,
             ..RunEnd::default()
         },
     }
+}
+
+/// A panic's value, as [`catching`] tells one from another: its text, as
+/// [`panic_text`] gives it, and its type, with a `&str` and a `String`, the
+/// values `panic!` gives, of one type, since code that resumes a caught
+/// panic's message may resume it as either.
+fn value_key(value: &(dyn Any + Send)) -> (TypeId, String) {
+    let ty = if value.is::<&str>() || value.is::<String>() {
+        TypeId::of::<String>()
+    } else {
+        value.type_id()
+    };
+    (ty, panic_text(value))
+}
+
+/// Names the function a panic came from, from its backtrace as
+/// `std::backtrace::Backtrace` prints it, as the panic hook of [`catching`]
+/// captures it, whatever `RUST_BACKTRACE` says: the innermost frame below
+/// std's `panicking` frames that is outside the standard library, whose
+/// crates, `std`, `core` and `alloc`, raise the panics of Rust's own
+/// operations, as an `unwrap` of `None` or an index out of bounds, from
+/// frames of their own. The name is the function's alone, with no file,
+/// line, address or hash, spelled one way whichever mangling its symbol
+/// has, as [`canonical`] spells it, so it reads the same on every machine.
+/// The backtrace follows how the code was built, so a release build, which
+/// inlines, names another function (hypercase#332). It returns "" where it
+/// finds no such frame, or no backtrace. Its tests read backtraces printed
+/// on Linux and macOS; how it reads one printed on Windows is untested. Go:
+/// panicSite, which passes over the runtime's frames.
+pub(crate) fn panic_site(stack: &str) -> String {
+    let mut below = false;
+    for line in stack.lines() {
+        // Each symbol is a line: a frame's first as `<n>: <name>`, and
+        // each further one, of a function inlined into it, as `<name>`;
+        // each may be followed by its `at <file>` line.
+        let line = line.trim_start();
+        if line.starts_with("at ") {
+            continue;
+        }
+        let name = match line.split_once(": ") {
+            Some((n, name)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => name,
+            _ => line,
+        };
+        if name.starts_with("std::panicking::") {
+            below = true;
+        } else if below && !in_std(name) && !of_panic_macro(name) {
+            return canonical(name);
+        }
+    }
+    String::new()
+}
+
+/// Spells a function's name one way, whichever mangling its symbol has. A
+/// backtrace spells a name as its symbol's mangling does, legacy or v0,
+/// whichever the rustc that built the code used. So a closure is named by
+/// the function it is written in, as [`enclosing`] names it; generic
+/// arguments and higher-ranked binders are dropped, as [`without_generics`]
+/// drops them, since v0 gives the types a function was instantiated with,
+/// and a `dyn` type's binder, where legacy gives its parameters' names, or
+/// none; and an item of an inherent impl, v0's `<Type>::method`, is `Type::method`, as
+/// legacy spells it, wherever it is in the name, as [`unqualified`] spells
+/// it. A method of a trait's impl is `<Type as Trait>::method`, as v0
+/// spells it, and as legacy does unless the impl is in a module of its own,
+/// which [`as_v0_impl`] reads. The types of a tuple or of a function
+/// pointer's parameters are separated by `, `, as v0 spells them, where
+/// legacy leaves out the space, and a tuple of one type is `(T,)`; so are
+/// the traits of a `dyn` type by ` + `. Go: enclosing, since Go spells a
+/// function's name one way.
+fn canonical(name: &str) -> String {
+    let name = without_generics(&as_v0_impl(enclosing(name)))
+        .replace(", ", ",")
+        .replace(',', ", ")
+        .replace(", )", ",)")
+        .replace(" + ", "+")
+        .replace('+', " + ");
+    unqualified(&name)
+}
+
+/// Names the function a closure is written in, from the closure's name,
+/// and returns any other function's name as it is. A backtrace names the
+/// first closure written in `f` `f::{closure#0}` with v0 mangling, and a
+/// closure in a closure after both, so a closure's number moves when a
+/// closure is written before it; legacy mangling names each
+/// `f::{{closure}}`.
+fn enclosing(mut name: &str) -> &str {
+    while let Some((outer, last)) = name.rsplit_once("::")
+        && (last == "{{closure}}"
+            || last
+                .strip_prefix("{closure#")
+                .and_then(|n| n.strip_suffix('}'))
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())))
+    {
+        name = outer;
+    }
+    name
+}
+
+/// A name with each impl that legacy mangling spells in a module neither
+/// its type's nor, for a trait's impl, its trait's, `module::<impl Type>`
+/// or `module::<impl Trait for Type>`, spelled as v0 spells it, `<Type>` or
+/// `<Type as Trait>`, where it is: the whole name, or a type inside it, as
+/// `core::ptr::drop_in_place<sheets::resolve::<impl sheets::Resolver>::lookup::Names>`
+/// has one. The module may be a function an impl is written in, as
+/// `<sheets::Grid as core::fmt::Display>::fmt::<impl sheets::Eval for sheets::Cell>`,
+/// which v0 spells as the impl alone too. The last is spelled first, so an
+/// impl inside another's type, or written in another's method, is spelled
+/// before it. Any other name is returned as it is.
+fn as_v0_impl(name: &str) -> String {
+    let mut name = name.to_owned();
+    while let Some(at) = name.rfind("<impl ") {
+        let start = match name[..at].strip_suffix("::") {
+            Some(module) => path_start(module),
+            None => at,
+        };
+        let Some(v0) = impl_as_v0(&name[at + "<impl ".len()..]) else {
+            break;
+        };
+        name = format!("{}{v0}", &name[..start]);
+    }
+    name
+}
+
+/// Where the path that ends a text starts: after the last space, comma,
+/// `&`, `*` or opening bracket that no bracket of the path closes, or at
+/// the text's start. The path an impl sits in may have a qualified type in
+/// it, as `<sheets::Grid as core::fmt::Display>::fmt` does where the impl
+/// is written in that method.
+fn path_start(text: &str) -> usize {
+    let (mut depth, mut chars) = (0usize, text.char_indices().rev().peekable());
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '>' if chars.peek().is_some_and(|&(_, p)| p == '-') => {}
+            '>' | ')' | ']' => depth += 1,
+            '<' | '(' | '[' if depth == 0 => return i + 1,
+            '<' | '(' | '[' => depth -= 1,
+            ' ' | ',' | '&' | '*' if depth == 0 => return i + 1,
+            _ => {}
+        }
+    }
+    0
+}
+
+/// The text that follows legacy's `<impl `, `Type>rest` or
+/// `Trait for Type>rest`, as v0 spells it, `<Type>rest` or
+/// `<Type as Trait>rest`, or none where its brackets don't close.
+fn impl_as_v0(inner: &str) -> Option<String> {
+    let (mut depth, mut prev, mut split) = (0usize, ' ', None);
+    for (i, c) in inner.char_indices() {
+        match c {
+            '<' => depth += 1,
+            '>' if prev == '-' => {}
+            '>' if depth == 0 => {
+                let rest = &inner[i + 1..];
+                return Some(match split {
+                    Some(f) => format!(
+                        "<{} as {}>{rest}",
+                        &inner[f + " for ".len()..i],
+                        &inner[..f]
+                    ),
+                    None => format!("<{}>{rest}", &inner[..i]),
+                });
+            }
+            '>' => depth -= 1,
+            ' ' if depth == 0 && inner[i..].starts_with(" for ") => split = Some(i),
+            _ => {}
+        }
+        prev = c;
+    }
+    None
+}
+
+/// A name less its generic arguments: each `<...>` right after a name, as
+/// in `Sheet<i32>`, and each `::<...>`, as in `parse::<i32>`; and less each
+/// higher-ranked binder, `for<'a> `, which v0 spells in a `dyn` type and
+/// legacy leaves out. A qualified type at the name's start or after a
+/// space, as `<Type as Trait>`, stays, less the arguments inside it.
+fn without_generics(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut chars = name.chars().peekable();
+    let ident = |p: char| p.is_alphanumeric() || p == '_';
+    while let Some(c) = chars.next() {
+        let after_name = out.chars().next_back().is_some_and(ident);
+        if c != '<' || !(after_name || out.ends_with("::")) {
+            out.push(c);
+            continue;
+        }
+        let binder = out
+            .strip_suffix("for")
+            .is_some_and(|before| !before.chars().next_back().is_some_and(ident));
+        if binder {
+            out.truncate(out.len() - "for".len());
+        } else if let Some(kept) = out.strip_suffix("::") {
+            out.truncate(kept.len());
+        }
+        let (mut depth, mut prev) = (1usize, c);
+        for c in chars.by_ref() {
+            match c {
+                '>' if prev == '-' => {}
+                '<' => depth += 1,
+                '>' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+            prev = c;
+        }
+        if binder {
+            chars.next_if_eq(&' ');
+        }
+    }
+    out
+}
+
+/// The name with each path of an inherent impl's item, as v0 spells one,
+/// `<Type>::item`, spelled `Type::item`, wherever it is: a method's, or a
+/// type's declared in a method, inside another path, as
+/// `<<sheets::Grid>::eval::Local as core::ops::index::Index>::index` has.
+/// A qualified path, `<Type as Trait>::item`, keeps its brackets, as does
+/// the path of an item of a type that isn't a path, as
+/// `<dyn sheets::Eval>::run` is, which both manglings spell with them.
+fn unqualified(name: &str) -> String {
+    // The byte offset of each `<` open, and whether ` as ` follows it at
+    // its own depth; and the offsets of the brackets to leave out.
+    let (mut open, mut drop, mut prev) = (Vec::<(usize, bool)>::new(), Vec::new(), ' ');
+    for (i, c) in name.char_indices() {
+        match c {
+            '<' => open.push((i, false)),
+            '>' if prev == '-' => {}
+            '>' => {
+                if let Some((at, qualified)) = open.pop()
+                    && !qualified
+                    && name[i + 1..].starts_with("::")
+                    && is_path(&name[at + 1..])
+                {
+                    drop.extend([at, i]);
+                }
+            }
+            ' ' if name[i..].starts_with(" as ") => {
+                if let Some(last) = open.last_mut() {
+                    last.1 = true;
+                }
+            }
+            _ => {}
+        }
+        prev = c;
+    }
+    name.char_indices()
+        .filter(|(i, _)| !drop.contains(i))
+        .map(|(_, c)| c)
+        .collect()
+}
+
+/// Whether the type a text starts with is a path, as `sheets::Grid` or
+/// `<sheets::Grid>::eval::Local` is, not a `dyn` type, a function pointer,
+/// an `impl` left as legacy spells it, a slice, a tuple, a reference or a
+/// pointer.
+fn is_path(ty: &str) -> bool {
+    ty.starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '<')
+        && !["dyn ", "fn(", "unsafe ", "extern ", "for<", "impl "]
+            .iter()
+            .any(|p| ty.starts_with(p))
+}
+
+/// Whether a function is one `panic!` defines where it is written:
+/// `panic!()` calls a function it names `panic_cold_explicit`, and
+/// `panic!("{}", value)` one it names `panic_cold_display`, in the function
+/// that wrote it, so its path is that function's. It is a frame of its own
+/// where the compiler doesn't fold it into another, as in the legacy
+/// backtraces the tests read.
+fn of_panic_macro(name: &str) -> bool {
+    let name = without_generics(name);
+    let last = name.rsplit_once("::").map_or(name.as_str(), |(_, l)| l);
+    last == "panic_cold_explicit" || last == "panic_cold_display"
+}
+
+/// Whether a function, named as a backtrace names it, is the standard
+/// library's, or a part of the panic runtime with no path: `__rustc::`'s, or
+/// one the backtrace couldn't name. A name is read as v0 spells it, which
+/// [`as_v0_impl`] gives of legacy's `module::<impl Trait for Type>`. A
+/// method of an impl of a trait, `<Type as Trait>::method`, is the standard
+/// library's where the trait is and its type is too; a method of an
+/// inherent impl, `<Type>::method`, where its type is. A primitive, a slice
+/// or an array, or any type named with no path, is the standard library's,
+/// which alone defines inherent impls on them. Legacy mangling spells an
+/// inherent method of the standard library's with its type's path, as
+/// `core::option::Option<T>::unwrap`.
+///
+/// The names can't tell the standard library's code from a crate's
+/// everywhere, today (hypercase#338). A crate's impl of a standard library
+/// trait for a standard library type, a `Box` of its own type included,
+/// with a type of the crate's among the trait's arguments, reads as the
+/// standard library's: v0 spells the standard library's own impls with the
+/// crate's type there too, as
+/// `<HashMap<sheets::Key, u8> as Index<&sheets::Key>>::index`, so reading
+/// the arguments would name that impl with v0 and its caller with legacy.
+/// And code of the standard library's run for a crate's type, as a trait's
+/// provided method is, v0 spells with that type, so it reads as the
+/// crate's.
+fn in_std(name: &str) -> bool {
+    if name == "<unknown>" || name.starts_with("__rustc::") {
+        return true;
+    }
+    let name = as_v0_impl(name);
+    let Some(inner) = name.strip_prefix('<') else {
+        return std_path(&name);
+    };
+    let mut depth = 0usize;
+    let mut prev = ' ';
+    for (i, c) in inner.char_indices() {
+        match c {
+            '<' => depth += 1,
+            '>' if prev == '-' => {}
+            '>' if depth == 0 => return std_type(&inner[..i]),
+            '>' => depth -= 1,
+            ' ' if depth == 0 && inner[i..].starts_with(" as ") => {
+                let (ty, tr) = (&inner[..i], &inner[i + " as ".len()..]);
+                return std_path(tr) && std_type(ty);
+            }
+            _ => {}
+        }
+        prev = c;
+    }
+    false
+}
+
+/// Whether a type is no crate's own but the standard library's: one of
+/// its crates' types, a slice, an array, a tuple or a function pointer,
+/// whatever it holds, or a type named with no path, as a primitive is. A
+/// reference is its referent's, whose crate can implement a trait for it.
+fn std_type(ty: &str) -> bool {
+    let mut bare = ty;
+    loop {
+        let before = bare;
+        for prefix in ["&", "mut ", "*const ", "*mut "] {
+            bare = bare.strip_prefix(prefix).unwrap_or(bare);
+        }
+        // A lifetime, as `&'a T` has, or a higher-ranked function
+        // pointer's binder, `for<'a> fn(&'a T)`.
+        if bare.starts_with('\'') || bare.starts_with("for<") {
+            let end = if bare.starts_with('\'') { " " } else { "> " };
+            if let Some((_, rest)) = bare.split_once(end) {
+                bare = rest;
+            }
+        }
+        if bare == before {
+            break;
+        }
+    }
+    ["[", "(", "fn(", "unsafe ", "extern "]
+        .iter()
+        .any(|p| bare.starts_with(p))
+        || std_path(bare)
+        || !path_of(bare).contains("::")
+}
+
+/// Whether a path names an item of the standard library's crates.
+fn std_path(p: &str) -> bool {
+    let p = path_of(p);
+    ["std::", "core::", "alloc::"]
+        .iter()
+        .any(|c| p.starts_with(c))
+}
+
+/// A type's path, less the references, pointers, `dyn` and brackets
+/// before it.
+fn path_of(mut ty: &str) -> &str {
+    loop {
+        let before = ty;
+        for prefix in ["&", "mut ", "*const ", "*mut ", "dyn ", "[", "("] {
+            ty = ty.strip_prefix(prefix).unwrap_or(ty);
+        }
+        if ty == before {
+            return ty;
+        }
+    }
+}
+
+/// A panicked hypercase's error.txt: the panic's value, as Go's %v gives
+/// it, then the function it came from, on a line of its own, as
+/// `in <function>`, where [`panic_site`] found one. Go: panicError.
+fn panic_error(out: &Called) -> Vec<u8> {
+    let mut data = format!("{}\n", out.panic_value);
+    if !out.panic_site.is_empty() {
+        data.push_str(&format!("in {}\n", out.panic_site));
+    }
+    data.into_bytes()
 }
 
 /// A panic's value, as Go's %v gives a recovered value.
@@ -4072,10 +4491,7 @@ impl Runner {
             }
         }
         if out.panicked {
-            files.insert(
-                ERROR_FILE.to_owned(),
-                format!("{}\n", out.panic_value).into_bytes(),
-            );
+            files.insert(ERROR_FILE.to_owned(), panic_error(out));
         } else if let Some(err) = &out.err {
             let (data, ok) = self.render(hooks, ns, test, view, &**err);
             files.insert(ERROR_FILE.to_owned(), data);
@@ -4657,5 +5073,1294 @@ mod tests {
             );
             assert_eq!(String::from_utf8(data).unwrap(), want);
         }
+    }
+
+    // The functions panic_site_names_the_function panics in, each named
+    // for where its panic comes from.
+
+    struct Evaluator {
+        cells: BTreeMap<String, i32>,
+    }
+
+    struct Resolver {
+        names: BTreeMap<String, i32>,
+    }
+
+    impl Evaluator {
+        /// Unwraps a lookup of a cell there is none of: the panic of
+        /// [`Resolver::resolve`], from another function.
+        fn eval(&self, cell: &str) -> i32 {
+            *self.cells.get(cell).unwrap()
+        }
+    }
+
+    impl Resolver {
+        /// Unwraps a lookup of a name there is none of.
+        fn resolve(&self, name: &str) -> i32 {
+            *self.names.get(name).unwrap()
+        }
+    }
+
+    /// Panics with a value of its own.
+    fn explicit() {
+        panic!("a cycle through A1")
+    }
+
+    /// Indexes past its array's end, a panic core raises.
+    fn indexed(i: usize) -> i32 {
+        [1, 2][i]
+    }
+
+    /// Borrows a RefCell twice, a panic core raises.
+    fn borrowed() {
+        let cell = RefCell::new(1);
+        let _first = cell.borrow_mut();
+        let _second = cell.borrow_mut();
+    }
+
+    /// Assigns to an index of a JSON object, a panic serde_json raises.
+    fn assigned() {
+        let mut v = serde_json::json!({});
+        v[0] = serde_json::Value::Null;
+    }
+
+    /// Catches the panic of [`explicit`], then panics again, with its
+    /// value.
+    fn repanicked() {
+        if let Err(p) = panic::catch_unwind(explicit) {
+            panic!("{}", panic_text(&*p));
+        }
+    }
+
+    /// Resumes a panic, which no panic hook sees.
+    fn resumed() {
+        panic::resume_unwind(Box::new("resumed"));
+    }
+
+    /// Catches the panic of [`explicit`], then resumes it, as code that
+    /// cleans up after a panic does.
+    fn caught_and_resumed() {
+        if let Err(p) = panic::catch_unwind(explicit) {
+            panic::resume_unwind(p);
+        }
+    }
+
+    /// Catches the panic of [`explicit`], then resumes a panic of another
+    /// value.
+    fn caught_then_resumed() {
+        let _ = panic::catch_unwind(explicit);
+        resumed();
+    }
+
+    /// Panics in [`explicit`] while a value is alive whose drop, run as the
+    /// panic unwinds, catches a panic of its own.
+    fn guarded() {
+        struct Flush;
+        impl Drop for Flush {
+            fn drop(&mut self) {
+                let _ = panic::catch_unwind(|| panic!("the flush failed"));
+            }
+        }
+        let _flush = Flush;
+        explicit();
+    }
+
+    /// Panics in [`explicit`] while a value is alive whose drop, run as the
+    /// panic unwinds, catches a panic of the same value, from [`nested`].
+    fn guarded_alike() {
+        struct Flush;
+        impl Drop for Flush {
+            fn drop(&mut self) {
+                let _ = panic::catch_unwind(nested);
+            }
+        }
+        let _flush = Flush;
+        explicit();
+    }
+
+    /// Catches a panic of one type, then resumes a panic of another, each
+    /// a value with no text of its own.
+    fn caught_then_resumed_other_type() {
+        struct Cycle;
+        struct Overflow;
+        let _ = panic::catch_unwind(|| panic::panic_any(Cycle));
+        panic::resume_unwind(Box::new(Overflow));
+    }
+
+    /// A cell of a sheet, a type of the crate's own.
+    #[derive(Clone, Copy)]
+    struct Cell(i32);
+
+    /// Indexes past the end of a Vec of the crate's own type, a panic core
+    /// raises through the slice's Index.
+    fn celled(i: usize) -> i32 {
+        let cells = vec![Cell(1)];
+        cells[i].0
+    }
+
+    /// Catches the panic of [`explicit`], then resumes its message as a
+    /// `String`.
+    fn resumed_as_string() {
+        let Err(p) = panic::catch_unwind(explicit) else {
+            unreachable!("explicit panics");
+        };
+        let text = p.downcast_ref::<&str>().map(|s| s.to_string());
+        panic::resume_unwind(Box::new(text.unwrap_or_default()));
+    }
+
+    /// Catches the panic of [`explicit`], and goes on.
+    fn caught() {
+        let _ = panic::catch_unwind(explicit);
+    }
+
+    /// Indexes past its slice's end in a closure.
+    fn summed(cells: &[i32]) -> i32 {
+        let at = |i: usize| cells[i];
+        at(0) + at(std::hint::black_box(5))
+    }
+
+    /// Panics with no value, through a function `panic!` defines.
+    fn bare() {
+        panic!()
+    }
+
+    /// Panics in a closure in a closure.
+    fn nested() {
+        (|| (|| panic!("a cycle through A1"))())();
+    }
+
+    /// A caught panic records the function it came from, by name alone,
+    /// the innermost frame outside the standard library: core's own
+    /// frames, which raise an `unwrap` of `None`, an index out of bounds or
+    /// a RefCell borrowed twice, are passed over, and a panic raised in a
+    /// dependency, as serde_json raises one, names the dependency's
+    /// function. Two panics of one value, from two functions, differ by it.
+    /// A closure's panic names the function the closure is written in, a
+    /// `panic!` that calls a function of its own names the function that
+    /// wrote it, and a method of an inherent impl is `Type::method`,
+    /// whichever mangling the target uses. A panic the call's code caught
+    /// while another unwound doesn't name the other, unless the two are of
+    /// one value, today (hypercase#337). A panic resumed with
+    /// no hook to see it names none, unless the call's code caught it
+    /// before, as when it resumes what it caught; so, today, does a panic
+    /// once another panic hook replaced hypercase's (hypercase#335). A panic in a test's
+    /// run records it as a call does. Go: TestPanicSite.
+    #[test]
+    fn panic_site_names_the_function() {
+        const M: &str = "hypercase::run::tests::";
+        let cases: Vec<(&str, fn(), String)> = vec![
+            (
+                "unwrap in eval",
+                || {
+                    Evaluator {
+                        cells: BTreeMap::new(),
+                    }
+                    .eval("A1");
+                },
+                format!("{M}Evaluator::eval"),
+            ),
+            (
+                "unwrap in resolve",
+                || {
+                    Resolver {
+                        names: BTreeMap::new(),
+                    }
+                    .resolve("total");
+                },
+                format!("{M}Resolver::resolve"),
+            ),
+            ("explicit", explicit, format!("{M}explicit")),
+            (
+                "index out of bounds",
+                || {
+                    indexed(std::hint::black_box(2));
+                },
+                format!("{M}indexed"),
+            ),
+            ("borrowed twice", borrowed, format!("{M}borrowed")),
+            (
+                "in a dependency",
+                assigned,
+                "<usize as serde_json::value::index::Index>::index_or_insert".to_owned(),
+            ),
+            (
+                "panicked again, after a catch",
+                repanicked,
+                format!("{M}repanicked"),
+            ),
+            ("resumed", resumed, String::new()),
+            (
+                "caught, then resumed",
+                caught_and_resumed,
+                format!("{M}explicit"),
+            ),
+            (
+                "caught, then another resumed",
+                caught_then_resumed,
+                String::new(),
+            ),
+            (
+                "caught another in a drop as it unwound",
+                guarded,
+                format!("{M}explicit"),
+            ),
+            (
+                "caught one of another type, then resumed one",
+                caught_then_resumed_other_type,
+                String::new(),
+            ),
+            // Wrong today: the drop's panic, of the same value, is the
+            // last the hook saw (hypercase#337).
+            (
+                "caught one alike in a drop as it unwound",
+                guarded_alike,
+                format!("{M}nested"),
+            ),
+            (
+                "caught, then its message resumed as a String",
+                resumed_as_string,
+                format!("{M}explicit"),
+            ),
+            (
+                "index out of bounds of a Vec of the crate's type",
+                || {
+                    celled(std::hint::black_box(3));
+                },
+                format!("{M}celled"),
+            ),
+            (
+                "in a closure",
+                || {
+                    summed(&[1]);
+                },
+                format!("{M}summed"),
+            ),
+            ("in a closure in a closure", nested, format!("{M}nested")),
+            ("panic!() with no value", bare, format!("{M}bare")),
+        ];
+        for (name, f, site) in cases {
+            let c = call(|_| f());
+            assert!(c.panicked, "{name}: call panicked");
+            assert_eq!(c.panic_site, site, "{name}: call");
+            let e = go_run(f);
+            assert!(e.panicked, "{name}: go_run panicked");
+            assert_eq!(e.site, site, "{name}: go_run");
+        }
+    }
+
+    /// What the panic hook saw in one call stays in it: a panic the call's
+    /// code caught names nothing in a later call, where a panic of its
+    /// value is resumed with no hook to see it, nor in the call that runs
+    /// it, which gets back what it saw once the inner call ends.
+    #[test]
+    fn panic_site_is_the_calls_own() {
+        /// Resumes a panic of [`explicit`]'s value, which no hook sees.
+        fn resumed_as_explicit() {
+            panic::resume_unwind(Box::new("a cycle through A1"));
+        }
+        assert!(!call(|_| caught()).panicked);
+        let c = call(|_| resumed_as_explicit());
+        assert_eq!(c.panic_site, "", "a later call");
+        assert!(!go_run(caught).panicked);
+        assert_eq!(go_run(resumed_as_explicit).site, "", "a later go_run");
+        let outer = call(|_| {
+            let Err(p) = panic::catch_unwind(explicit) else {
+                unreachable!("explicit panics");
+            };
+            let inner = call(|_| {
+                let _ = panic::catch_unwind(nested);
+            });
+            assert!(!inner.panicked);
+            panic::resume_unwind(p);
+        });
+        assert_eq!(
+            outer.panic_site, "hypercase::run::tests::explicit",
+            "the outer call's own"
+        );
+    }
+
+    /// The site is read from a backtrace as std prints it: past the
+    /// panic hook's own frames, above std's panicking, and past each
+    /// frame of the standard library, the panic runtime's and one with no
+    /// name, whether a frame's first symbol or one inlined into it.
+    #[test]
+    fn panic_site_reads_a_backtrace() {
+        let stack = "   0: <std::backtrace::Backtrace>::create
+             at /rustc/0/library/std/src/backtrace.rs:331:13
+   1: sheets::hook::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: __rustc::rust_begin_unwind
+   4: core::panicking::panic_fmt
+   5: <unknown>
+   6: core::option::unwrap_failed
+      <core::option::Option<i32>>::unwrap
+             at /rustc/0/library/core/src/option.rs:1010:21
+      <sheets::Evaluator>::eval
+             at ./src/eval.rs:10:5
+   7: sheets::main
+";
+        assert_eq!(panic_site(stack), "sheets::Evaluator::eval");
+        assert_eq!(panic_site(""), "");
+        assert_eq!(panic_site("   0: sheets::main\n"), "", "no panicking frame");
+    }
+
+    /// Today the site follows how the code was built (hypercase#332). A
+    /// release build with no debuginfo leaves out a function inlined into
+    /// its caller, so the caller is named; with line tables, it names the
+    /// inlined function without its path.
+    #[test]
+    fn panic_site_follows_the_build() {
+        let head = "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: __rustc::rust_begin_unwind
+   5: core::panicking::panic_fmt
+   6: core::panicking::panic
+   7: core::option::unwrap_failed
+";
+        for (build, rest, want) in [
+            (
+                "dev",
+                "   8: <core::option::Option<i32>>::unwrap\n   9: <sheets::Evaluator>::eval\n  10: sheets::main::{closure#3}\n",
+                "sheets::Evaluator::eval",
+            ),
+            (
+                "release",
+                "   8: sheets::main::{closure#3}\n   9: sheets::main\n",
+                "sheets::main",
+            ),
+            (
+                "release, with line tables",
+                "   8: unwrap<i32>\n      eval\n      {closure#3}\n",
+                "unwrap",
+            ),
+        ] {
+            assert_eq!(panic_site(&format!("{head}{rest}")), want, "{build}");
+        }
+    }
+
+    /// The same panics, in backtraces of the same code, one with each mangling,
+    /// legacy and v0, name the same functions. The panics are an `unwrap` of
+    /// `None` in a method, a panic in a closure, a `panic!("{}", value)` and a
+    /// `panic!()`, whose functions the legacy backtraces give frames of their
+    /// own, an `unwrap` of `None` in a method of an impl in a module of its
+    /// own, in a trait's impl in a module of its own, and in a method of a
+    /// generic type, an index out of bounds of a `Vec` of the crate's own type,
+    /// which core raises in impls on a slice of it, and a missing key of a
+    /// `HashMap` keyed by the crate's type, which std raises in its `Index`
+    /// impl, which v0 spells with that type, and panics in impls on types
+    /// declared in methods, of an impl and of an impl in a module of its own.
+    /// Each backtrace is the start of one printed by hand, less its `at` lines:
+    /// the legacy ones by rustc 1.89, the v0 ones by rustc 1.100 (not tested).
+    /// A panic in `Ord::clamp`, run for the crate's type, and one in the
+    /// crate's impl of `From` for a tuple, reached through `Into`, are named
+    /// differently by each, today, and one in the crate's impl of `From` for
+    /// `String` is named as its caller by both (hypercase#338).
+    #[test]
+    fn panic_site_is_one_name_for_either_mangling() {
+        let legacy = [
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic
+  11: core::option::unwrap_failed
+  12: core::option::Option<T>::unwrap
+  13: sheets::Evaluator::eval
+  14: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: sheets::closure::{{closure}}
+  11: sheets::closure
+  12: core::ops::function::Fn::call
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_display
+  11: sheets::redisplayed::panic_cold_display
+  12: sheets::redisplayed
+  13: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_display
+  11: core::panicking::panic_explicit
+  12: sheets::bare::panic_cold_explicit
+  13: sheets::bare
+  14: core::ops::function::Fn::call
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic
+  11: core::option::unwrap_failed
+  12: core::option::Option<T>::unwrap
+  13: sheets::resolve::<impl sheets::Resolver>::resolve
+  14: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic
+  11: core::option::unwrap_failed
+  12: core::option::Option<T>::unwrap
+  13: sheets::conv::<impl core::convert::From<&sheets::Resolver> for sheets::Total>::from
+  14: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic
+  11: core::option::unwrap_failed
+  12: core::option::Option<T>::unwrap
+  13: sheets::Sheet<T>::get
+  14: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_bounds_check
+  11: <usize as core::slice::index::SliceIndex<[T]>>::index
+  12: core::slice::index::<impl core::ops::index::Index<I> for [T]>::index
+  13: <alloc::vec::Vec<T,A> as core::ops::index::Index<I>>::index
+  14: sheets::celled
+  15: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_display
+  11: core::option::expect_failed
+  12: core::option::Option<T>::expect
+  13: <std::collections::hash::map::HashMap<K,V,S> as core::ops::index::Index<&Q>>::index
+  14: sheets::looked_up
+  15: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_bounds_check
+  11: <usize as core::slice::index::SliceIndex<[T]>>::index
+  12: core::slice::index::<impl core::ops::index::Index<I> for [T]>::index
+  13: <alloc::vec::Vec<T,A> as core::ops::index::Index<I>>::index
+  14: <sheets::Grid::eval::Local as core::ops::index::Index<usize>>::index
+  15: sheets::Grid::eval
+  16: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: <sheets::resolve::<impl sheets::Resolver>::lookup::Names as core::ops::drop::Drop>::drop
+  11: core::ptr::drop_in_place<sheets::resolve::<impl sheets::Resolver>::lookup::Names>
+  12: sheets::resolve::<impl sheets::Resolver>::lookup
+  13: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: <sheets::Grid as core::fmt::Display>::fmt::<impl sheets::Eval for sheets::Cell>::eval
+  11: <sheets::Grid as core::fmt::Display>::fmt
+  12: <T as alloc::string::SpecToString>::spec_to_string
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: sheets::resolve::<impl sheets::Resolver>::nested::<impl sheets::Eval for sheets::Range>::eval
+  11: sheets::resolve::<impl sheets::Resolver>::nested
+  12: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: <dyn sheets::Eval+core::marker::Send>::run
+  11: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: <[sheets::Cell; 3] as sheets::Eval>::eval
+  11: sheets::main::{{closure}}
+",
+            "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: <dyn sheets::Lens>::run
+  11: sheets::main::{{closure}}
+",
+        ];
+        let v0 = [
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: core::option::unwrap_failed
+   9: <core::option::Option<i32>>::unwrap
+  10: <sheets::Evaluator>::eval
+  11: sheets::main::{closure#3}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: sheets::closure::{closure#0}
+   8: sheets::closure
+   9: <sheets::closure as core::ops::function::Fn<()>>::call
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic_display::<alloc::string::String>
+   8: sheets::redisplayed
+   9: sheets::main::{closure#9}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: sheets::bare
+   9: <sheets::bare as core::ops::function::Fn<()>>::call
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: core::option::unwrap_failed
+   9: <core::option::Option<i32>>::unwrap
+  10: <sheets::Resolver>::resolve
+  11: sheets::main::{closure#10}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: core::option::unwrap_failed
+   9: <core::option::Option<i32>>::unwrap
+  10: <sheets::Total as core::convert::From<&sheets::Resolver>>::from
+  11: sheets::main::{closure#11}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: core::option::unwrap_failed
+   9: <core::option::Option<i32>>::unwrap
+  10: <sheets::Sheet<i32>>::get
+  11: sheets::main::{closure#12}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic_bounds_check
+   8: <usize as core::slice::index::SliceIndex<[sheets::Cell]>>::index
+   9: <[sheets::Cell] as core::ops::index::Index<usize>>::index
+  10: <alloc::vec::Vec<sheets::Cell> as core::ops::index::Index<usize>>::index
+  11: sheets::celled
+  12: sheets::main::{closure#13}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::option::expect_failed
+   8: <core::option::Option<&u8>>::expect
+   9: <std::collections::hash::map::HashMap<sheets::Key, u8> as core::ops::index::Index<&sheets::Key>>::index
+  10: sheets::looked_up
+  11: sheets::main::{closure#15}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic_bounds_check
+   8: <usize as core::slice::index::SliceIndex<[i32]>>::index
+   9: <[i32] as core::ops::index::Index<usize>>::index
+  10: <alloc::vec::Vec<i32> as core::ops::index::Index<usize>>::index
+  11: <<sheets::Grid>::eval::Local as core::ops::index::Index<usize>>::index
+  12: <sheets::Grid>::eval
+  13: sheets::main::{closure#17}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <<sheets::Resolver>::lookup::Names as core::ops::drop::Drop>::drop
+   8: core::ptr::drop_glue::<<sheets::Resolver>::lookup::Names>
+   9: <sheets::Resolver>::lookup
+  10: sheets::main::{closure#18}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <sheets::Cell as sheets::Eval>::eval
+   8: <sheets::Grid as core::fmt::Display>::fmt
+   9: <sheets::Grid as alloc::string::SpecToString>::spec_to_string
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <sheets::Range as sheets::Eval>::eval
+   8: <sheets::Resolver>::nested
+   9: sheets::main::{closure#21}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <dyn sheets::Eval + core::marker::Send>::run
+   8: sheets::main::{closure#20}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <[sheets::Cell; 3] as sheets::Eval>::eval
+   8: sheets::main::{closure#23}
+",
+            "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: <dyn for<'a> sheets::Lens<'a>>::run
+   8: sheets::main::{closure#22}
+",
+        ];
+        for (i, want) in [
+            "sheets::Evaluator::eval",
+            "sheets::closure",
+            "sheets::redisplayed",
+            "sheets::bare",
+            "sheets::Resolver::resolve",
+            "<sheets::Total as core::convert::From>::from",
+            "sheets::Sheet::get",
+            "sheets::celled",
+            "sheets::looked_up",
+            "<sheets::Grid::eval::Local as core::ops::index::Index>::index",
+            "<sheets::Resolver::lookup::Names as core::ops::drop::Drop>::drop",
+            "<sheets::Cell as sheets::Eval>::eval",
+            "<sheets::Range as sheets::Eval>::eval",
+            "<dyn sheets::Eval + core::marker::Send>::run",
+            "<[sheets::Cell; 3] as sheets::Eval>::eval",
+            "<dyn sheets::Lens>::run",
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(panic_site(legacy[i]), *want, "legacy {i}");
+            assert_eq!(panic_site(v0[i]), *want, "v0 {i}");
+        }
+        // Wrong today: `Ord::clamp`, a provided method, run for the crate's
+        // type, is core's under legacy and the crate's under v0
+        // (hypercase#338).
+        let legacy_clamp = "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic
+  11: core::cmp::Ord::clamp
+  12: sheets::rank
+  13: sheets::main::{{closure}}
+";
+        let v0_clamp = "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic
+   8: <sheets::Score as core::cmp::Ord>::clamp
+   9: sheets::rank
+  10: sheets::main::{closure#15}
+";
+        assert_eq!(panic_site(legacy_clamp), "sheets::rank", "legacy clamp");
+        // Wrong today: a panic in the crate's impl of `From` for a tuple,
+        // reached through `Into`, std's blanket impl, reads as std's, so
+        // legacy names the caller, and v0, which spells `Into`'s impl with
+        // the crate's type, names that (hypercase#338).
+        let legacy_tupled = "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_bounds_check
+  11: <usize as core::slice::index::SliceIndex<[T]>>::index
+  12: core::slice::index::<impl core::ops::index::Index<I> for [T]>::index
+  13: <alloc::vec::Vec<T,A> as core::ops::index::Index<I>>::index
+  14: <(sheets::Cell,sheets::Cell) as core::convert::From<sheets::Range>>::from
+  15: <T as core::convert::Into<U>>::into
+  16: sheets::tupled
+";
+        let v0_tupled = "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic_bounds_check
+   8: <usize as core::slice::index::SliceIndex<[sheets::Cell]>>::index
+   9: <[sheets::Cell] as core::ops::index::Index<usize>>::index
+  10: <alloc::vec::Vec<sheets::Cell> as core::ops::index::Index<usize>>::index
+  11: <(sheets::Cell, sheets::Cell) as core::convert::From<sheets::Range>>::from
+  12: <sheets::Range as core::convert::Into<(sheets::Cell, sheets::Cell)>>::into
+  13: sheets::tupled
+  14: sheets::main::{closure#14}
+";
+        assert_eq!(panic_site(legacy_tupled), "sheets::tupled", "legacy tupled");
+        // Wrong today, but the same under both: a panic in the crate's impl
+        // of `From` for `String` reads as std's, so the caller is named,
+        // where legacy spells the impl in its module, `sheets::<impl ...>`,
+        // and v0 as `<alloc::string::String as ...>` (hypercase#338).
+        let legacy_stringed = "   0: std::backtrace_rs::backtrace::libunwind::trace
+   1: std::backtrace_rs::backtrace::trace_unsynchronized
+   2: std::backtrace::Backtrace::create
+   3: sheets::main::{{closure}}
+   4: <alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call
+   5: std::panicking::rust_panic_with_hook
+   6: std::panicking::begin_panic_handler::{{closure}}
+   7: std::sys::backtrace::__rust_end_short_backtrace
+   8: __rustc::rust_begin_unwind
+   9: core::panicking::panic_fmt
+  10: core::panicking::panic_bounds_check
+  11: <usize as core::slice::index::SliceIndex<[T]>>::index
+  12: core::slice::index::<impl core::ops::index::Index<I> for [T]>::index
+  13: <alloc::vec::Vec<T,A> as core::ops::index::Index<I>>::index
+  14: sheets::<impl core::convert::From<sheets::Cell> for alloc::string::String>::from
+  15: sheets::stringed
+  16: sheets::main::{{closure}}
+";
+        let v0_stringed = "   0: <std::backtrace::Backtrace>::create
+   1: sheets::main::{closure#0}
+   2: std::panicking::panic_with_hook
+   3: std::panicking::panic_handler::{closure#0}
+   4: std::sys::backtrace::__rust_end_short_backtrace::<std::panicking::panic_handler::{closure#0}, !>
+   5: __rustc::rust_begin_unwind
+   6: core::panicking::panic_fmt
+   7: core::panicking::panic_bounds_check
+   8: <usize as core::slice::index::SliceIndex<[i32]>>::index
+   9: <[i32] as core::ops::index::Index<usize>>::index
+  10: <alloc::vec::Vec<i32> as core::ops::index::Index<usize>>::index
+  11: <alloc::string::String as core::convert::From<sheets::Cell>>::from
+  12: sheets::stringed
+  13: sheets::main::{closure#16}
+";
+        assert_eq!(
+            panic_site(legacy_stringed),
+            "sheets::stringed",
+            "legacy stringed"
+        );
+        assert_eq!(panic_site(v0_stringed), "sheets::stringed", "v0 stringed");
+        assert_eq!(
+            panic_site(v0_tupled),
+            "<sheets::Range as core::convert::Into>::into",
+            "v0 tupled"
+        );
+        assert_eq!(
+            panic_site(v0_clamp),
+            "<sheets::Score as core::cmp::Ord>::clamp",
+            "v0 clamp"
+        );
+    }
+
+    /// A closure's name gives the function it is written in, and any other
+    /// name is kept as it is. Go: TestEnclosing.
+    #[test]
+    fn enclosing_names_a_closures_function() {
+        for (name, want) in [
+            ("sheets::eval", "sheets::eval"),
+            ("sheets::eval::{closure#0}", "sheets::eval"),
+            ("sheets::eval::{closure#1}::{closure#0}", "sheets::eval"),
+            (
+                "<sheets::Evaluator>::eval::{closure#2}",
+                "<sheets::Evaluator>::eval",
+            ),
+            (
+                "sheets::catching::<()>::{closure#0}",
+                "sheets::catching::<()>",
+            ),
+            (
+                "<sheets::eval::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+                "<sheets::eval::{closure#0} as core::ops::function::FnOnce<()>>::call_once",
+            ),
+            ("sheets::{closure#}", "sheets::{closure#}"),
+            ("sheets::eval::{{closure}}", "sheets::eval"),
+            ("sheets::eval::{{closure}}::{{closure}}", "sheets::eval"),
+            ("sheets::{{closures}}", "sheets::{{closures}}"),
+        ] {
+            assert_eq!(enclosing(name), want, "{name}");
+        }
+    }
+
+    /// A name is spelled one way whichever mangling gave it: a closure by
+    /// its function, with no generic arguments, and a method of an inherent
+    /// impl as `Type::method`, wherever its impl is. A method of a trait's
+    /// impl keeps its qualified type. Go: TestEnclosing, as Go spells a name one way.
+    #[test]
+    fn canonical_spells_either_mangling_one_way() {
+        for (v0, legacy, want) in [
+            ("sheets::eval", "sheets::eval", "sheets::eval"),
+            (
+                "<(sheets::Cell, u8) as core::convert::From<sheets::Range>>::from",
+                "<(sheets::Cell,u8) as core::convert::From<sheets::Range>>::from",
+                "<(sheets::Cell, u8) as core::convert::From>::from",
+            ),
+            (
+                "<<sheets::Resolver>::lookup::Names as core::ops::drop::Drop>::drop",
+                "<sheets::resolve::<impl sheets::Resolver>::lookup::Names as core::ops::drop::Drop>::drop",
+                "<sheets::Resolver::lookup::Names as core::ops::drop::Drop>::drop",
+            ),
+            (
+                "<(sheets::Cell,) as sheets::Eval>::eval",
+                "<(sheets::Cell,) as sheets::Eval>::eval",
+                "<(sheets::Cell,) as sheets::Eval>::eval",
+            ),
+            (
+                "<sheets::Evaluator>::eval",
+                "sheets::Evaluator::eval",
+                "sheets::Evaluator::eval",
+            ),
+            (
+                "<sheets::Evaluator>::eval::{closure#0}",
+                "sheets::Evaluator::eval::{{closure}}",
+                "sheets::Evaluator::eval",
+            ),
+            (
+                "<sheets::Sheet<i32>>::get",
+                "sheets::Sheet<T>::get",
+                "sheets::Sheet::get",
+            ),
+            ("sheets::parse::<i32>", "sheets::parse", "sheets::parse"),
+            (
+                "sheets::catching::<()>::{closure#0}",
+                "sheets::catching::{{closure}}",
+                "sheets::catching",
+            ),
+            (
+                "<sheets::Sheet<'_>>::cells::<fn() -> u8>",
+                "sheets::Sheet::cells",
+                "sheets::Sheet::cells",
+            ),
+            (
+                "<sheets::Resolver>::resolve",
+                "sheets::resolve::<impl sheets::Resolver>::resolve",
+                "sheets::Resolver::resolve",
+            ),
+            (
+                "<sheets::Total as core::convert::From<&sheets::Resolver>>::from",
+                "sheets::conv::<impl core::convert::From<&sheets::Resolver> for sheets::Total>::from",
+                "<sheets::Total as core::convert::From>::from",
+            ),
+            (
+                "<sheets::Resolver>::resolve::{closure#0}",
+                "sheets::resolve::<impl sheets::Resolver>::resolve::{{closure}}",
+                "sheets::Resolver::resolve",
+            ),
+            (
+                "<sheets::Cell as core::fmt::Display>::fmt",
+                "<sheets::Cell as core::fmt::Display>::fmt",
+                "<sheets::Cell as core::fmt::Display>::fmt",
+            ),
+            (
+                "<sheets::Sheet<i32> as sheets::Eval<u8>>::eval",
+                "<sheets::Sheet<T> as sheets::Eval<U>>::eval",
+                "<sheets::Sheet as sheets::Eval>::eval",
+            ),
+            (
+                "<usize as serde_json::value::index::Index>::index_or_insert",
+                "<usize as serde_json::value::index::Index>::index_or_insert",
+                "<usize as serde_json::value::index::Index>::index_or_insert",
+            ),
+            (
+                "<sheets::Cell as sheets::Eval>::eval",
+                "<sheets::Grid as core::fmt::Display>::fmt::<impl sheets::Eval for sheets::Cell>::eval",
+                "<sheets::Cell as sheets::Eval>::eval",
+            ),
+            (
+                "<sheets::Range as sheets::Eval>::eval",
+                "sheets::resolve::<impl sheets::Resolver>::nested::<impl sheets::Eval for sheets::Range>::eval",
+                "<sheets::Range as sheets::Eval>::eval",
+            ),
+            (
+                "<dyn sheets::Eval + core::marker::Send>::run",
+                "<dyn sheets::Eval+core::marker::Send>::run",
+                "<dyn sheets::Eval + core::marker::Send>::run",
+            ),
+            (
+                "<[sheets::Cell; 3] as sheets::Eval>::eval",
+                "<[sheets::Cell; 3] as sheets::Eval>::eval",
+                "<[sheets::Cell; 3] as sheets::Eval>::eval",
+            ),
+            (
+                "<dyn for<'a> sheets::Lens<'a>>::run",
+                "<dyn sheets::Lens>::run",
+                "<dyn sheets::Lens>::run",
+            ),
+        ] {
+            assert_eq!(canonical(v0), want, "v0 {v0}");
+            assert_eq!(canonical(legacy), want, "legacy {legacy}");
+        }
+        // An item of a type that isn't a path keeps its brackets, though no
+        // crate's inherent impl is on such a type but a `dyn` one's, and a
+        // legacy impl `as_v0_impl` couldn't read stays as it is.
+        for name in [
+            "<dyn sheets::Eval>::run",
+            "<fn(u8)>::run",
+            "<unsafe fn()>::run",
+            "<extern \"C\" fn()>::run",
+            "<for<'a> fn(&'a u8)>::run",
+            "<impl sheets::Eval>::run",
+            "<[sheets::Cell]>::run",
+            "<&sheets::Cell>::run",
+        ] {
+            assert_eq!(unqualified(name), name, "{name}");
+        }
+    }
+
+    /// A function is the standard library's by its crate; a method of a
+    /// trait's impl, by its trait and its type, in either mangling; a method
+    /// of an inherent impl, by its type.
+    #[test]
+    fn in_std_by_crate_trait_and_type() {
+        for (name, want) in [
+            ("core::panicking::panic_fmt", true),
+            ("std::panicking::begin_panic::<&str>", true),
+            ("alloc::raw_vec::capacity_overflow", true),
+            ("__rustc::rust_begin_unwind", true),
+            ("<unknown>", true),
+            ("<core::option::Option<i32>>::unwrap", true),
+            ("<[u8]>::repeat", true),
+            ("<str>::repeat", true),
+            ("<dyn core::any::Any>::downcast_ref::<i32>", true),
+            ("<dyn sheets::Sheet>::cells", false),
+            ("<dyn sheets::Eval+core::marker::Send>::run", false),
+            (
+                "<sheets::Grid as core::fmt::Display>::fmt::<impl sheets::Eval for sheets::Cell>::eval",
+                false,
+            ),
+            (
+                "<usize as core::slice::index::SliceIndex<[i32]>>::index",
+                true,
+            ),
+            ("<[i32; 2] as core::ops::index::Index<usize>>::index", true),
+            (
+                "<&mut [i32] as core::ops::index::Index<usize>>::index",
+                true,
+            ),
+            (
+                "<fn() -> u8 as core::ops::function::FnOnce<()>>::call_once",
+                true,
+            ),
+            (
+                "<alloc::vec::Vec<i32> as core::ops::index::Index<usize>>::index",
+                true,
+            ),
+            ("sheets::eval", false),
+            ("sheets::eval::{closure#0}", false),
+            ("<sheets::Evaluator>::eval", false),
+            ("<sheets::Cell as core::fmt::Display>::fmt", false),
+            ("<alloc::string::String as sheets::Parse>::parse", false),
+            ("core::option::Option<T>::unwrap", true),
+            (
+                "<[sheets::Cell] as core::ops::index::Index<usize>>::index",
+                true,
+            ),
+            ("<(sheets::Cell, u8) as core::fmt::Debug>::fmt", true),
+            (
+                "<fn(sheets::Cell) -> u8 as core::ops::function::FnOnce<(sheets::Cell,)>>::call_once",
+                true,
+            ),
+            (
+                "<&[sheets::Cell] as core::iter::traits::collect::IntoIterator>::into_iter",
+                true,
+            ),
+            ("<[sheets::Cell] as sheets::Eval>::eval", false),
+            (
+                "<std::collections::hash::map::HashMap<sheets::Key, u8> as core::ops::index::Index<&sheets::Key>>::index",
+                true,
+            ),
+            (
+                "core::ptr::drop_in_place<sheets::resolve::<impl sheets::Resolver>::lookup::Names>",
+                true,
+            ),
+            (
+                "<sheets::resolve::<impl sheets::Resolver>::lookup::Names as core::ops::drop::Drop>::drop",
+                false,
+            ),
+            (
+                "<[sheets::Cell] as core::slice::CloneFromSpec<sheets::Cell>>::spec_clone_from",
+                true,
+            ),
+            (
+                "<usize as core::slice::index::SliceIndex<[sheets::Cell]>>::index",
+                true,
+            ),
+            (
+                "<for<'a> fn(&'a sheets::Cell) -> u8 as core::ops::function::FnOnce<(&sheets::Cell,)>>::call_once",
+                true,
+            ),
+            (
+                "<alloc::boxed::Box<dyn core::ops::function::Fn<(), Output = ()>> as core::ops::function::Fn<()>>::call",
+                true,
+            ),
+            (
+                "<&'static str as core::convert::Into<alloc::string::String>>::into",
+                true,
+            ),
+            (
+                "<sheets::Cell as core::ops::function::FnOnce<(sheets::Range,)>>::call_once",
+                false,
+            ),
+            // Wrong today: a crate's impl of a std trait for a std type,
+            // with the crate's type as the trait's argument, reads as std's,
+            // as std's own impls of that shape do (hypercase#338).
+            (
+                "<(sheets::Cell, sheets::Cell) as core::convert::From<sheets::Range>>::from",
+                true,
+            ),
+            (
+                "<[sheets::Cell] as core::cmp::PartialEq<sheets::Cell>>::eq",
+                true,
+            ),
+            (
+                "<alloc::string::String as core::convert::From<sheets::Cell>>::from",
+                true,
+            ),
+            (
+                "sheets::<impl core::convert::From<sheets::Cell> for alloc::string::String>::from",
+                true,
+            ),
+            (
+                "<alloc::string::String as core::convert::From<alloc::boxed::Box<sheets::Cell>>>::from",
+                true,
+            ),
+            (
+                "<sheets::Grid as core::fmt::Display>::fmt::<impl core::convert::From<sheets::Cell> for alloc::string::String>::from",
+                true,
+            ),
+            // Wrong today: a `Box` of the crate's type is the crate's own to
+            // the orphan rule, but std's blanket impls on it are spelled the
+            // same way (hypercase#338).
+            (
+                "<alloc::boxed::Box<sheets::Cell> as core::fmt::Display>::fmt",
+                true,
+            ),
+            // Wrong today: code of the standard library's run for the
+            // crate's type, a trait's provided method or a blanket impl's,
+            // reads as the crate's with v0 (hypercase#338).
+            ("<sheets::Score as core::cmp::Ord>::clamp", false),
+            ("<&sheets::Cell as core::fmt::Display>::fmt", false),
+            ("core::slice::<impl [T]>::len", true),
+            ("alloc::str::<impl str>::repeat", true),
+            (
+                "<alloc::boxed::Box<F,A> as core::ops::function::Fn<Args>>::call",
+                true,
+            ),
+            ("sheets::Evaluator::eval", false),
+            ("sheets::eval::{{closure}}", false),
+            (
+                "<usize as serde_json::value::index::Index>::index_or_insert",
+                false,
+            ),
+        ] {
+            assert_eq!(in_std(name), want, "{name}");
+        }
+    }
+
+    /// A panicked hypercase's error.txt is the panic's value, then the
+    /// function it came from, on a line of its own; with no function found,
+    /// the value alone. Go: TestPanicError.
+    #[test]
+    fn error_txt_of_a_panic_names_its_function() {
+        let out = call(|_| explicit());
+        assert_eq!(
+            String::from_utf8(panic_error(&out)).unwrap(),
+            "a cycle through A1\nin hypercase::run::tests::explicit\n"
+        );
+        let out = call(|_| resumed());
+        assert_eq!(String::from_utf8(panic_error(&out)).unwrap(), "resumed\n");
     }
 }

@@ -1449,6 +1449,7 @@ type called struct {
 	err        error // the error the test wrote, or a morphism returned
 	panicked   bool
 	panicValue any
+	panicSite  string // the function the panic came from, as panicSite finds it
 	stack      []byte
 	inProbe    bool // the panic was the probe's
 	noProduct  bool // a morphism returned neither a product nor an error
@@ -1468,7 +1469,7 @@ func call(fn func(c *called)) (c *called) {
 			return
 		}
 		if v := recover(); v != nil {
-			c.panicked, c.panicValue, c.stack = true, v, debug.Stack()
+			c.panicked, c.panicValue, c.panicSite, c.stack = true, v, panicSite(), debug.Stack()
 		}
 	}()
 	fn(c)
@@ -1525,11 +1526,11 @@ func runT(t *T, fn func(c *called)) *called {
 		t.mu.Unlock()
 		e.misused = e.misused || ce.misused
 		if ce.panicked && !e.panicked {
-			e.panicked, e.value, e.stack = true, ce.value, ce.stack
+			e.panicked, e.value, e.site, e.stack = true, ce.value, ce.site, ce.stack
 		}
 	}
 	c.misused = e.misused
-	c.panicked, c.panicValue, c.stack = e.panicked, e.value, e.stack
+	c.panicked, c.panicValue, c.panicSite, c.stack = e.panicked, e.value, e.site, e.stack
 	if e.exited {
 		switch ended {
 		case endedFatal:
@@ -1566,6 +1567,7 @@ type runEnd struct {
 	misused  bool // through the panic of T.Run or T.Parallel
 	panicked bool // through another panic, recovered
 	value    any
+	site     string // the function the panic came from, as panicSite finds it
 	stack    []byte
 }
 
@@ -1586,7 +1588,7 @@ func goRun(fn func()) (e runEnd) {
 			case misuse:
 				e.misused = true
 			default:
-				e.panicked, e.value, e.stack = true, v, debug.Stack()
+				e.panicked, e.value, e.site, e.stack = true, v, panicSite(), debug.Stack()
 			}
 		}()
 		fn()
@@ -1594,6 +1596,102 @@ func goRun(fn func()) (e runEnd) {
 	}()
 	<-done
 	return e
+}
+
+// panicSite names the function a panic came from: the innermost frame
+// below the runtime's gopanic that is outside the runtime, which raises
+// the panics of Go's own operations, as a nil pointer's dereference or an
+// index out of range, from frames of its own. It is called from the
+// deferred function that recovers the panic, while the panicking frames
+// are still on the stack. The name is the function's alone, with no file,
+// line or address, so it reads the same on every machine, and an inlined
+// function is named as if it weren't. A closure is named by the function
+// it is written in, as enclosing names it. It returns "" where it finds no
+// such frame.
+func panicSite() string {
+	pcs := make([]uintptr, 64)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(1, pcs)])
+	below := false
+	for {
+		f, more := frames.Next()
+		switch {
+		case f.Function == "runtime.gopanic":
+			below = true
+		case below && f.Function != "" && !inRuntime(f.Function):
+			return enclosing(f.Function)
+		}
+		if !more {
+			return ""
+		}
+	}
+}
+
+// inRuntime reports whether a function, named as runtime.Frame names it,
+// is the runtime's: of the package runtime, or of one of the runtime's
+// internal packages, under internal/runtime/. A package's path can start
+// with runtime. too, as a domain's does, so a function of the package
+// runtime is one with no / in its name before any type arguments, which
+// can name a type of any package.
+func inRuntime(function string) bool {
+	if rest, ok := strings.CutPrefix(function, "runtime."); ok {
+		name, _, _ := strings.Cut(rest, "[")
+		return !strings.Contains(name, "/")
+	}
+	return strings.HasPrefix(function, "internal/runtime/")
+}
+
+// enclosing names the function a closure is written in, from the closure's
+// name, and returns any other function's name as it is. The compiler names
+// the first closure written in F F.func1, the first in a copy of F inlined
+// into another function F.1, and a closure in a closure after both, so
+// which name a closure has depends on what the compiler inlined. The body
+// of a loop over a function in F is a function of its own, F-range1, and so
+// is the call the compiler writes for F's second defer statement,
+// F.deferwrap2, which the stack has where that call panics itself, as defer
+// panic(v) does. A closure in a package-level variable's initializer is the
+// package's init function's. A method named as a closure is, as T.func1, is
+// read as a closure in T (#334).
+func enclosing(function string) string {
+	for {
+		if i := strings.LastIndex(function, "-range"); i >= 0 && digits(function[i+len("-range"):]) {
+			function = function[:i]
+			continue
+		}
+		i := strings.LastIndexByte(function, '.')
+		if i < 0 {
+			return function
+		}
+		n := function[i+1:]
+		for _, made := range []string{"func", "deferwrap"} {
+			if rest, ok := strings.CutPrefix(n, made); ok {
+				n = rest
+				break
+			}
+		}
+		// What remains names a function in a package, not the package
+		// alone: a function may be named func1 itself.
+		pkg := strings.LastIndexByte(function[:i], '/') + 1
+		if !digits(n) || !strings.Contains(function[pkg:i], ".") {
+			return function
+		}
+		function = function[:i]
+	}
+}
+
+// digits reports whether s is one or more decimal digits.
+func digits(s string) bool {
+	return s != "" && strings.Trim(s, "0123456789") == ""
+}
+
+// panicError is a panicked hypercase's error.txt: the panic's value, as %v
+// gives it, then the function it came from, on a line of its own, as
+// "in <function>", where panicSite found one.
+func panicError(out *called) []byte {
+	data := fmt.Appendf(nil, "%v\n", out.panicValue)
+	if out.panicSite != "" {
+		data = fmt.Appendf(data, "in %s\n", out.panicSite)
+	}
+	return data
 }
 
 // none reports whether a morphism's run left no product: it panicked,
@@ -2447,7 +2545,7 @@ func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *ca
 	}
 	switch {
 	case out.panicked:
-		files[errorFile] = fmt.Appendf(nil, "%v\n", out.panicValue)
+		files[errorFile] = panicError(out)
 	case out.err != nil:
 		data, ok := r.render(ns, test, view, out.err)
 		files[errorFile] = data

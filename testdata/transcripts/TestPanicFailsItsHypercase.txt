@@ -47,6 +47,7 @@ index out of range
 echo/go Panics on a panic tree. Waits on sheets#9.
 $ cat testdata/hypercase/go/_top/script/boom.hypercase/out/echo/error.txt
 index out of range
+in github.com/sdboyer/hypercase_test.runSteered
 $ cat testdata/hypercase/go/_top/script/boom.hypercase/out/echo/inputs
 error.txt
 values.txt
@@ -63,3 +64,90 @@ $ go test  # echo
         --- PASS: TestCorpus/script/calm
             --- PASS: TestCorpus/script/calm/echo
 PASS
+$ edit testdata/hypercase/go/_top/script/boom.hypercase/out/echo/error.txt  # the panic's value alone
+$ go test  # echo
+    script/boom: The code panics on this sheet.
+        echo: Does what the input's do/ tree says.
+        gaps, line 1, marks the hypercase: "echo/go Panics on a panic tree. Waits on sheets#9."
+        Its committed files record today's behavior, and the run now produces different ones:
+        out/echo/error.txt differs (-committed +got):
+          index out of range
+        + in github.com/sdboyer/hypercase_test.runSteered
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/boom
+            --- FAIL: TestCorpus/script/boom/echo
+        --- PASS: TestCorpus/script/calm
+            --- PASS: TestCorpus/script/calm/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/boom: The code panics on this sheet.
+        echo: Does what the input's do/ tree says.
+        gaps, line 1, marks the hypercase: "echo/go Panics on a panic tree. Waits on sheets#9."
+        Its committed files record today's behavior, and the run now produces different ones:
+        out/echo/error.txt differs (-committed +got):
+          index out of range
+        + in github.com/sdboyer/hypercase_test.runSteered
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/boom
+            --- FAIL: TestCorpus/script/boom/echo
+        --- PASS: TestCorpus/script/calm
+            --- PASS: TestCorpus/script/calm/echo
+FAIL
+[exit 1]
+$ rm testdata/hypercase/go/_top/script/boom.hypercase/out/echo/error.txt  # delete the hypercase's files
+$ rm testdata/hypercase/go/_top/script/boom.hypercase/out/echo/inputs  # delete the hypercase's files
+$ rm testdata/hypercase/go/_top/script/boom.hypercase/out/echo/outcome  # delete the hypercase's files
+$ rm testdata/hypercase/go/_top/script/boom.hypercase/out/echo/values.txt  # delete the hypercase's files
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/boom
+            --- PASS: TestCorpus/script/boom/echo
+        --- PASS: TestCorpus/script/calm
+            --- PASS: TestCorpus/script/calm/echo
+PASS
+$ edit testdata/script/boom.txtar  # move the panic to another function
+$ go test  # echo
+    script/boom: The code panics on this sheet.
+        echo: Does what the input's do/ tree says.
+        gaps, line 1, marks the hypercase: "echo/go Panics on a panic tree. Waits on sheets#9."
+        Its committed files record today's behavior, and the run now produces different ones:
+        out/echo/error.txt differs (-committed +got):
+          index out of range
+        - in github.com/sdboyer/hypercase_test.runSteered
+        + in github.com/sdboyer/hypercase_test.panicDeeper
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/boom
+            --- FAIL: TestCorpus/script/boom/echo
+        --- PASS: TestCorpus/script/calm
+            --- PASS: TestCorpus/script/calm/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/boom: The code panics on this sheet.
+        echo: Does what the input's do/ tree says.
+        gaps, line 1, marks the hypercase: "echo/go Panics on a panic tree. Waits on sheets#9."
+        Its committed files record today's behavior, and the run now produces different ones:
+        out/echo/error.txt differs (-committed +got):
+          index out of range
+        - in github.com/sdboyer/hypercase_test.runSteered
+        + in github.com/sdboyer/hypercase_test.panicDeeper
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the hypercase's files.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/boom
+            --- FAIL: TestCorpus/script/boom/echo
+        --- PASS: TestCorpus/script/calm
+            --- PASS: TestCorpus/script/calm/echo
+FAIL
+[exit 1]

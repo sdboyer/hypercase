@@ -81,7 +81,7 @@ func TestProbes(t *testing.T) {
 	s.write("testdata/script/panics.txtar", append(panics, "-- gaps --\necho/go The probe reads every cell. Waits on sheets#13.\n"...), "mark the hypercase as a known gap")
 	s.contains(s.update("probe"), "--- PASS: TestCorpus/script/panics/echo")
 	s.catInput("testdata/script/panics.txtar")
-	s.bytesAre(harnessDir(".")+"script/panics.hypercase/out/echo/error.txt", "probe overflow\n")
+	s.bytesAre(harnessDir(".")+"script/panics.hypercase/out/echo/error.txt", "probe overflow\nin github.com/sdboyer/hypercase_test.steeredProbe\n")
 	s.contains(s.normal("probe"), "--- PASS: TestCorpus/script/panics/echo")
 	s.done()
 }
